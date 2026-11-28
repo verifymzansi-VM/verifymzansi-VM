@@ -1,5 +1,4 @@
 import { CalendarDays, LockKeyhole, ReceiptText, ShieldCheck } from "lucide-react";
-import { CURRENT_EDIT_RULE } from "@/lib/posting/package-rules";
 
 import { TrialPolicy } from "@/components/billing/trial-policy";
 import { BillingFaq } from "@/components/billing/billing-faq";
@@ -11,6 +10,7 @@ import { Reveal } from "@/components/marketing/reveal";
 import { PricingOffers } from "@/components/billing/pricing-offers";
 import { getCommercialCatalog } from "@/lib/commercial/plans";
 import { PACKAGES_ON_SALE } from "@/lib/constants/pricing";
+import { SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
 import { getTrustPublicConfig } from "@/lib/trust-public-config";
 import { readVatStatusWording } from "@/lib/foundation/vat-registration";
 
@@ -101,7 +101,7 @@ export default async function PricingPage() {
         >
           <div className="mx-auto mb-7 max-w-2xl text-center">
             <h2 id="plans-title" className="section-title">
-              Posting slots
+              Plans
             </h2>
             <p className="section-lede mx-auto">A slot keeps one of your posts live.</p>
           </div>
@@ -110,17 +110,9 @@ export default async function PricingPage() {
               offers={catalog.retail}
               onSale={catalog.onSale}
               showMultiListing={PACKAGES_ON_SALE}
+              showSponsors={SHOW_SPONSOR_OFFER}
             />
           </Reveal>
-        </section>
-
-        <section aria-labelledby="package-rules-title" className="container-page pb-10 sm:pb-14">
-          <div className="mx-auto max-w-3xl rounded-3xl border border-border p-5 sm:p-6">
-            <h2 id="package-rules-title" className="font-display text-lg font-bold">
-              Editing your post
-            </h2>
-            <p className="mt-3 text-sm text-muted-foreground">{CURRENT_EDIT_RULE}</p>
-          </div>
         </section>
 
         <section aria-label="Paying safely" className="container-page pb-10 sm:pb-14">

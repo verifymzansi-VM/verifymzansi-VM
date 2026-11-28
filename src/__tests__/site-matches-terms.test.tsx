@@ -7,7 +7,6 @@ import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { BillingFaq } from "@/components/billing/billing-faq";
 import { PricingOffers } from "@/components/billing/pricing-offers";
-import { RetailPricing } from "@/components/billing/retail-pricing";
 import { INDIVIDUAL_SLOT_LIMIT, POSTS_PER_SLOT_PER_30_DAYS } from "@/lib/billing/slot-checkout";
 import postingTermsV6 from "@/lib/legal/terms-documents/posting-v6.json";
 import { TrialPolicy } from "@/components/billing/trial-policy";
@@ -83,18 +82,7 @@ describe("the free first post (Terms: Free first post & visibility)", () => {
     );
   });
 
-  it("says one free post per ID-reviewed person on the plan cards and the free post card", () => {
-    render(
-      <RetailPricing
-        offers={RETAIL_OFFERS.map((offer) => ({ ...offer, planIds: {} as never }))}
-        onSale
-        defaultArea="PROMOTIONS_EVENTS"
-      />
-    );
-    expect(
-      screen.getByText("One free post per ID-reviewed person. No payment, nothing renews.")
-    ).toBeInTheDocument();
-
+  it("says one free post per ID-reviewed person on the free post card", () => {
     render(<TrialPolicy />);
     expect(screen.getByText("One per ID-reviewed person.")).toBeInTheDocument();
   });
@@ -103,9 +91,12 @@ describe("the free first post (Terms: Free first post & visibility)", () => {
 describe("paid add-ons (removed, item 37)", () => {
   it("are not listed on the plan cards or in the plan features", () => {
     const { container } = render(
-      <RetailPricing
+      <PricingOffers
         offers={RETAIL_OFFERS.map((offer) => ({ ...offer, planIds: {} as never }))}
         onSale
+        showMultiListing
+        showSponsors
+        renewalNote
       />
     );
     expect(container.textContent).not.toMatch(/Urgent|Boost|Featured|add-on/i);
@@ -152,7 +143,7 @@ describe("the pricing page's offers (Terms: Pricing)", () => {
     expect(text).toContain("Market, Business or Tourism");
     // Free events.
     expect(terms).toContain("Events are free until the event ends");
-    expect(text).toContain("live until the event ends");
+    expect(text).toMatch(/live until the event ends/i);
     // Nothing on hold or not built.
     expect(text).not.toMatch(/sponsor|Urgent|Boost|Featured|renews automatically|team/i);
   });
