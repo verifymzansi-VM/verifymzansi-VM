@@ -103,7 +103,6 @@ export default async function PricingPage() {
             <h2 id="plans-title" className="section-title">
               Plans
             </h2>
-            <p className="section-lede mx-auto">A slot keeps one of your posts live.</p>
           </div>
           <Reveal>
             <PricingOffers
