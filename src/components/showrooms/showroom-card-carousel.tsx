@@ -24,7 +24,7 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useAutoplayPolicy } from "@/contexts/autoplay-policy-context";
 import { PosterCardShell } from "@/components/listings/poster-card-shell";
 import { isVideoUrl } from "@/components/ui/video-card-player";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ── Types ─────────────────────────────────────────────────── */
@@ -53,11 +53,10 @@ export interface CarouselItem {
 
 export interface ShowroomCardCarouselProps {
   items: CarouselItem[];
-  /** How long image-only cards stay visible (default: 8 000 ms). */
+  /** How long image-only cards stay visible (default: 6 000 ms). */
   imageDisplayMs?: number;
   /** Safety timeout for video cards in case the video fails to load (default: 45 000 ms). */
   videoFallbackMs?: number;
-  pauseOnInteractionMs?: number;
   className?: string;
   /** Fallback title when items is empty */
   emptyTitle?: string;
@@ -76,9 +75,8 @@ export interface ShowroomCardCarouselProps {
 
 /* ── Constants ─────────────────────────────────────────────── */
 
-const IMAGE_DISPLAY_MS = 8_000;
+const IMAGE_DISPLAY_MS = 6_000;
 const VIDEO_FALLBACK_MS = 45_000;
-const DEFAULT_PAUSE_MS = 20_000;
 const SWIPE_THRESHOLD = 50;
 const VELOCITY_THRESHOLD = 0.4; // px/ms — fast flick triggers swipe below distance threshold
 const FLICK_DISTANCE_THRESHOLD = 32;
@@ -158,7 +156,7 @@ function getInitialSlideStyle(index: number, count: number): CSSProperties {
 
 /* ── Arrow controls ───────────────────────────────────────── */
 
-/** The round glass button shared by the arrows and the pause control. */
+/** The round glass button used by the arrows. */
 const CONTROL_BUTTON_CLASSES = cn(
   "absolute z-30 h-11 w-11 items-center justify-center rounded-full",
   "border border-slate-900/10 bg-white/75 text-slate-800 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.35)] backdrop-blur-md",
@@ -207,32 +205,6 @@ function ShowroomArrowButton({
   );
 }
 
-/**
- * Stops and restarts the automatic slide changes (WCAG 2.2.2). Shown only
- * where the showroom moves by itself: not on touch screens or with reduced
- * motion, where it never does.
- */
-function ShowroomRotationButton({ paused, onClick }: { paused: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      data-carousel-control="true"
-      onClick={onClick}
-      aria-label={paused ? "Play slides" : "Pause slides"}
-      className={cn(
-        CONTROL_BUTTON_CLASSES,
-        "bottom-4 right-4 flex motion-reduce:hidden xl:right-10"
-      )}
-    >
-      {paused ? (
-        <Play className="h-4 w-4" aria-hidden="true" />
-      ) : (
-        <Pause className="h-4 w-4" aria-hidden="true" />
-      )}
-    </button>
-  );
-}
-
 /* ── SA flag section wrapper ───────────────────────────────── */
 
 /* ── Component ─────────────────────────────────────────────── */
@@ -255,7 +227,6 @@ export function ShowroomCardCarousel({
   items,
   imageDisplayMs = IMAGE_DISPLAY_MS,
   videoFallbackMs = VIDEO_FALLBACK_MS,
-  pauseOnInteractionMs = DEFAULT_PAUSE_MS,
   className,
   emptyTitle = "Welcome to VerifyMzansi",
   emptyDescription = "Explore business profiles, listings, tourism, and events.",
@@ -270,6 +241,9 @@ export function ShowroomCardCarousel({
   // only advances via explicit user interaction (swipe, arrows, keyboard).
   const { disableAutoplay } = useAutoplayPolicy();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  // Once the visitor has swiped, clicked, used a key or an arrow, or played a
+  // card video, the showroom stops moving by itself for the rest of the visit.
+  const [interacted, setInteracted] = useState(false);
   const pausedRef = useRef(false);
   // Hovering or focusing the showroom holds it still (WCAG 2.2.2 pause on hover/focus).
   const holdRef = useRef(false);
@@ -277,10 +251,6 @@ export function ShowroomCardCarousel({
   // so its moves are then the visitor's own and are announced.
   const [focusHeld, setFocusHeld] = useState(false);
   const focusHeldRef = useRef(false);
-  // The pause button: no automatic moves until the visitor presses play.
-  const [userPaused, setUserPaused] = useState(false);
-  const userPausedRef = useRef(false);
-  const pauseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [isHalfVisible, setIsHalfVisible] = useState(false);
 
@@ -351,11 +321,8 @@ export function ShowroomCardCarousel({
 
   const pauseAutoSwipe = useCallback(() => {
     pausedRef.current = true;
-    if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
-    pauseTimeoutRef.current = setTimeout(() => {
-      pausedRef.current = false;
-    }, pauseOnInteractionMs);
-  }, [pauseOnInteractionMs]);
+    setInteracted(true);
+  }, []);
 
   const releasePointerCapture = useCallback((element: HTMLElement | null, pointerId: number) => {
     try {
@@ -690,6 +657,10 @@ export function ShowroomCardCarousel({
 
   const handleClickCapture = useCallback(
     (e: React.MouseEvent) => {
+      // Pressing play or pause on a card's video is the visitor taking over.
+      const button = (e.target as Element | null)?.closest?.("button");
+      if (button && /^(play|pause)\b/i.test(button.getAttribute("aria-label") ?? ""))
+        pauseAutoSwipe();
       if (didDragRef.current) {
         e.preventDefault();
         e.stopPropagation();
@@ -701,7 +672,7 @@ export function ShowroomCardCarousel({
         setCarouselLinkInteractivity(true);
       }
     },
-    [setCarouselLinkInteractivity]
+    [setCarouselLinkInteractivity, pauseAutoSwipe]
   );
 
   useEffect(() => {
@@ -808,13 +779,7 @@ export function ShowroomCardCarousel({
   const videoEndedRef = useRef(false);
 
   const handleVideoEnded = useCallback(() => {
-    if (
-      pausedRef.current ||
-      holdRef.current ||
-      userPausedRef.current ||
-      activeInputModeRef.current ||
-      disableAutoplay
-    )
+    if (pausedRef.current || holdRef.current || activeInputModeRef.current || disableAutoplay)
       return;
     videoEndedRef.current = true;
     nextRef.current();
@@ -829,12 +794,7 @@ export function ShowroomCardCarousel({
 
   // The showroom moves by itself only with a mouse-like pointer and motion allowed.
   const autoplayAvailable = count > 1 && !reducedMotion && !disableAutoplay;
-  const rotating = autoplayAvailable && !userPaused && !focusHeld;
-
-  const toggleUserPaused = useCallback(() => {
-    userPausedRef.current = !userPausedRef.current;
-    setUserPaused(userPausedRef.current);
-  }, []);
+  const rotating = autoplayAvailable && !interacted && !focusHeld;
 
   const holdForFocus = useCallback(() => {
     holdRef.current = true;
@@ -849,36 +809,34 @@ export function ShowroomCardCarousel({
     [holdForFocus]
   );
 
-  const releaseFocusHold = useCallback(
-    (event: ReactFocusEvent<HTMLElement>) => {
-      // Moving between slides keeps the hold; a keyboard move to an arrow
-      // takes it again in that arrow's focus handler.
-      if (!focusHeldRef.current) return;
-      if (coverflowRef.current?.contains(event.relatedTarget as Node | null)) return;
-      holdRef.current = false;
-      focusHeldRef.current = false;
-      setFocusHeld(false);
-      pauseAutoSwipe();
-    },
-    [pauseAutoSwipe]
-  );
+  const releaseFocusHold = useCallback((event: ReactFocusEvent<HTMLElement>) => {
+    // Moving between slides keeps the hold; a keyboard move to an arrow
+    // takes it again in that arrow's focus handler.
+    if (!focusHeldRef.current) return;
+    if (coverflowRef.current?.contains(event.relatedTarget as Node | null)) return;
+    holdRef.current = false;
+    focusHeldRef.current = false;
+    setFocusHeld(false);
+  }, []);
 
   useEffect(() => {
-    if (!autoplayAvailable || userPaused || focusHeld || !isVisible) return;
+    if (!autoplayAvailable || interacted || focusHeld || !isVisible) return;
 
     // For video cards, set a safety fallback timeout only.
     // The primary advance is triggered by the video's onEnded callback.
     const delayMs = activeIsVideo ? videoFallbackMs : imageDisplayMs;
 
-    const id = setTimeout(() => {
-      if (
-        !pausedRef.current &&
-        !holdRef.current &&
-        !activeInputModeRef.current &&
-        !videoEndedRef.current
-      )
-        nextRef.current();
-    }, delayMs);
+    let id: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      id = setTimeout(() => {
+        if (pausedRef.current || videoEndedRef.current) return;
+        // Held by hover, focus or a drag in progress: look again after another
+        // full turn rather than leaving the showroom stuck once the hold ends.
+        if (holdRef.current || activeInputModeRef.current) arm();
+        else nextRef.current();
+      }, delayMs);
+    };
+    arm();
     return () => clearTimeout(id);
   }, [
     displayIndex,
@@ -887,7 +845,7 @@ export function ShowroomCardCarousel({
     videoFallbackMs,
     isVisible,
     autoplayAvailable,
-    userPaused,
+    interacted,
     focusHeld,
   ]);
 
@@ -895,7 +853,6 @@ export function ShowroomCardCarousel({
 
   useEffect(() => {
     return () => {
-      if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
       if (dragResetTimeoutRef.current) clearTimeout(dragResetTimeoutRef.current);
     };
   }, []);
@@ -1005,10 +962,6 @@ export function ShowroomCardCarousel({
         )}
         aria-hidden="true"
       />
-      {/* First in the tab order, before the slides (ARIA carousel pattern). */}
-      {autoplayAvailable && (
-        <ShowroomRotationButton paused={userPaused} onClick={toggleUserPaused} />
-      )}
       {/* Card coverflow area */}
       <div
         ref={coverflowRef}
@@ -1031,7 +984,6 @@ export function ShowroomCardCarousel({
         onMouseLeave={() => {
           // Keyboard focus on the slides keeps holding them after the mouse leaves.
           if (!focusHeldRef.current) holdRef.current = false;
-          pauseAutoSwipe();
         }}
         onFocus={holdForFocus}
         onBlur={releaseFocusHold}

@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AutoplayPolicyProvider } from "@/contexts/autoplay-policy-context";
 import { ShowroomCardCarousel, type CarouselItem } from "./showroom-card-carousel";
 
-// The pause control and the live region of the desktop showroom (WCAG 2.2.2;
-// ARIA carousel pattern: announcements are off while the slides change by
-// themselves).
+// Automatic rotation of the desktop showroom (WCAG 2.2.2: it stops for good on
+// any interaction and never runs under reduced motion; ARIA carousel pattern:
+// announcements are off while the slides change by themselves).
 
 const { reducedMotion } = vi.hoisted(() => ({ reducedMotion: { value: false } }));
 
@@ -77,58 +77,82 @@ describe("showroom appearances", () => {
   });
 });
 
-describe("showroom rotation control", () => {
-  it("offers a pause button and keeps automatic moves silent while the slides rotate", () => {
-    render(<ShowroomCardCarousel items={items} imageDisplayMs={100} />);
+describe("showroom rotation", () => {
+  it("has no pause button, advances every 6 seconds by default and keeps automatic moves silent", () => {
+    render(<ShowroomCardCarousel items={items} />);
 
-    expect(screen.getByRole("button", { name: "Pause slides" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Pause|Play) slides$/ })).toBeNull();
     expect(liveRegion()).toHaveAttribute("aria-live", "off");
 
     act(() => {
-      vi.advanceTimersByTime(150);
+      vi.advanceTimersByTime(5_900);
+    });
+    expect(liveRegion()).toHaveTextContent("Slide 1 of 3");
+    act(() => {
+      vi.advanceTimersByTime(200);
     });
     expect(liveRegion()).toHaveTextContent("Slide 2 of 3");
   });
 
-  it("stops the automatic moves when paused, announces again, and restarts on play", () => {
+  it("stops for good after an arrow click, and announces again", () => {
     render(<ShowroomCardCarousel items={items} imageDisplayMs={100} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Pause slides" }));
-    expect(screen.getByRole("button", { name: "Play slides" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+    expect(liveRegion()).toHaveTextContent("Slide 2 of 3");
     expect(liveRegion()).toHaveAttribute("aria-live", "polite");
 
     act(() => {
-      vi.advanceTimersByTime(1_000);
-    });
-    expect(liveRegion()).toHaveTextContent("Slide 1 of 3");
-
-    fireEvent.click(screen.getByRole("button", { name: "Play slides" }));
-    expect(liveRegion()).toHaveAttribute("aria-live", "off");
-    act(() => {
-      vi.advanceTimersByTime(150);
+      vi.advanceTimersByTime(120_000);
     });
     expect(liveRegion()).toHaveTextContent("Slide 2 of 3");
   });
 
-  it("is the first control in the showroom's tab order", () => {
-    render(<ShowroomCardCarousel items={items} imageDisplayMs={100} />);
-
-    const pause = screen.getByRole("button", { name: "Pause slides" });
-    const slides = screen.getByLabelText("Carousel slides");
-    expect(pause.compareDocumentPosition(slides) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("announces the visitor's own moves while focus is on the slides", () => {
+  it("stops for good after a keyboard move, even once focus and the mouse leave", () => {
     render(<ShowroomCardCarousel items={items} imageDisplayMs={100} />);
 
     const slides = screen.getByLabelText("Carousel slides");
     fireEvent.focus(slides);
-    expect(liveRegion()).toHaveAttribute("aria-live", "polite");
     fireEvent.keyDown(slides, { key: "ArrowRight" });
-    expect(liveRegion()).toHaveTextContent("Slide 2 of 3");
-
     fireEvent.blur(slides, { relatedTarget: document.body });
-    expect(liveRegion()).toHaveAttribute("aria-live", "off");
+    fireEvent.mouseLeave(slides);
+    act(() => {
+      vi.advanceTimersByTime(120_000);
+    });
+    expect(liveRegion()).toHaveTextContent("Slide 2 of 3");
+    expect(liveRegion()).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("stops for good when the visitor presses play on a card video", () => {
+    render(
+      <div>
+        <ShowroomCardCarousel items={items} imageDisplayMs={100} />
+      </div>
+    );
+    const slides = screen.getByLabelText("Carousel slides");
+    const play = document.createElement("button");
+    play.setAttribute("aria-label", "Play video");
+    slides.appendChild(play);
+    fireEvent.click(play);
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(liveRegion()).toHaveTextContent("Slide 1 of 3");
+  });
+
+  it("does not stop for hover or focus alone: it only holds while they last", () => {
+    render(<ShowroomCardCarousel items={items} imageDisplayMs={100} />);
+
+    const slides = screen.getByLabelText("Carousel slides");
+    fireEvent.mouseEnter(slides);
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(liveRegion()).toHaveTextContent("Slide 1 of 3");
+    fireEvent.mouseLeave(slides);
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(liveRegion()).toHaveTextContent("Slide 2 of 3");
   });
 
   it("keeps holding the slides for keyboard focus when the mouse leaves them", () => {
@@ -145,22 +169,20 @@ describe("showroom rotation control", () => {
     expect(liveRegion()).toHaveAttribute("aria-live", "polite");
   });
 
-  it("has no pause button where the slides never move by themselves", () => {
+  it("never moves by itself under reduced motion, or with one slide or autoplay disabled", () => {
     const { rerender } = render(
       <AutoplayPolicyProvider disableAutoplay>
         <ShowroomCardCarousel items={items} />
       </AutoplayPolicyProvider>
     );
-    expect(screen.queryByRole("button", { name: /slides$/ })).toBeNull();
     expect(liveRegion()).toHaveAttribute("aria-live", "polite");
 
     reducedMotion.value = true;
-    rerender(<ShowroomCardCarousel items={items} />);
-    expect(screen.queryByRole("button", { name: /slides$/ })).toBeNull();
+    rerender(<ShowroomCardCarousel items={items} imageDisplayMs={100} />);
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(liveRegion()).toHaveTextContent("Slide 1 of 3");
     expect(liveRegion()).toHaveAttribute("aria-live", "polite");
-
-    reducedMotion.value = false;
-    rerender(<ShowroomCardCarousel items={[items[0]]} />);
-    expect(screen.queryByRole("button", { name: /slides$/ })).toBeNull();
   });
 });

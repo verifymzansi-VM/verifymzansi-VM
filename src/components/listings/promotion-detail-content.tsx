@@ -572,14 +572,14 @@ export function PromotionDetailContent({
                 </div>
               ) : null}
 
-              {/* In full screen the thumbnails are out of sight: arrows lead to the other photos and videos. */}
+              {/* Arrows lead to the other photos and videos, in the page and in full screen. */}
               {mediaItems.length > 1 ? (
                 <>
                   <button
                     type="button"
                     onClick={() => goTo(activeMediaIndex - 1)}
                     disabled={!canPrevious}
-                    className="absolute top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible [:fullscreen_&]:flex left-3"
+                    className="absolute top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible left-3"
                     aria-label="Previous photo or video"
                     data-carousel-control="true"
                   >
@@ -589,7 +589,7 @@ export function PromotionDetailContent({
                     type="button"
                     onClick={() => goTo(activeMediaIndex + 1)}
                     disabled={!canNext}
-                    className="absolute top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible [:fullscreen_&]:flex right-3"
+                    className="absolute top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible right-3"
                     aria-label="Next photo or video"
                     data-carousel-control="true"
                   >

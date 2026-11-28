@@ -123,37 +123,27 @@ export function registerKeyboardA11yChecks() {
       await expect(empty.getByRole("button", { name: /clear all filters/i })).toBeVisible();
     });
 
-    test("the desktop showroom has a pause control and is silent while it rotates", async ({
+    test("the desktop showroom is silent while it rotates and announces once the visitor takes over", async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/dev/showroom-drag");
       const slides = page.getByLabel("Carousel slides");
       const live = page.locator("[aria-live]").filter({ hasText: /^Slide \d+ of \d+$/ });
-      const pause = page.getByRole("button", { name: "Pause slides" });
 
-      await expect(pause).toBeVisible();
+      await expect(page.getByRole("button", { name: /^(Pause|Play) slides$/ })).toHaveCount(0);
       await expect(live).toHaveAttribute("aria-live", "off");
 
-      // The control comes before the slides in the tab order.
-      await pause.focus();
-      await page.keyboard.press("Tab");
-      await expect(slides).toBeFocused();
       // Focus on the slides holds them, so the visitor's own moves are announced.
+      await slides.focus();
       await expect(live).toHaveAttribute("aria-live", "polite");
-
-      await pause.focus();
-      await expect(live).toHaveAttribute("aria-live", "off");
-      await page.keyboard.press("Enter");
-      const play = page.getByRole("button", { name: "Play slides" });
-      await expect(play).toBeFocused();
+      await page.keyboard.press("ArrowRight");
+      await slides.blur();
+      // After any interaction the showroom no longer moves by itself.
       await expect(live).toHaveAttribute("aria-live", "polite");
-      await page.keyboard.press("Enter");
-      await expect(pause).toBeFocused();
-      await expect(live).toHaveAttribute("aria-live", "off");
     });
 
-    test("the showroom shows no pause control when it never moves by itself", async ({ page }) => {
+    test("the showroom stays announced when it never moves by itself", async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/dev/showroom-drag");
