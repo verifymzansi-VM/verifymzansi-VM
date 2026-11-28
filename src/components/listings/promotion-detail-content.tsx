@@ -10,6 +10,8 @@ import {
   Building2,
   CalendarPlus,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Globe,
   MapPin,
@@ -50,6 +52,7 @@ import { EVENT_AGE_RESTRICTIONS, EVENT_TYPES } from "@/lib/constants/categories"
 import { computeTrustLevel } from "@/lib/constants/trust-scale";
 import { readAccountVerificationStatus } from "@/lib/account/compat";
 import { ProfileVideoPlayer } from "@/components/ui/profile-video-player";
+import { leaveFullscreen } from "@/lib/utils/fullscreen";
 import type { EventDetails, TicketTier } from "@/types/tourism-details";
 import { useHorizontalSwipeNavigation } from "@/hooks/use-horizontal-swipe-navigation";
 import { useTrackContentView } from "@/hooks/use-track-content-view";
@@ -310,6 +313,8 @@ export function PromotionDetailContent({
           poster: leadPoster,
         }));
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Full screen shows this whole frame, with arrows to the photos, not the video alone.
+  const mediaFrameRef = useRef<HTMLDivElement>(null);
   const manager = useVideoPlaybackManager();
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const activeMedia = mediaItems[activeMediaIndex] ?? null;
@@ -336,6 +341,7 @@ export function PromotionDetailContent({
   });
 
   const openLightbox = (idx: number) => {
+    leaveFullscreen();
     const v = videoRef.current;
     wasPlayingRef.current = v ? !v.paused : false;
     setLightboxStart(idx);
@@ -503,6 +509,7 @@ export function PromotionDetailContent({
             {...media.handlers}
           >
             <div
+              ref={mediaFrameRef}
               className={cn(
                 "relative aspect-[9/16] overflow-hidden bg-black touch-pan-y",
                 // The sticky contact bar is public-only; previews keep the full frame.
@@ -528,6 +535,7 @@ export function PromotionDetailContent({
                     videoClassName="bg-black object-contain"
                     skipSeconds={10}
                     showErrorState
+                    fullscreenTargetRef={mediaFrameRef}
                   />
                 </VideoViewTracker>
               ) : (
@@ -562,6 +570,32 @@ export function PromotionDetailContent({
                     </Badge>
                   )}
                 </div>
+              ) : null}
+
+              {/* In full screen the thumbnails are out of sight: arrows lead to the other photos and videos. */}
+              {mediaItems.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => goTo(activeMediaIndex - 1)}
+                    disabled={!canPrevious}
+                    className="absolute top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible [:fullscreen_&]:flex left-3"
+                    aria-label="Previous photo or video"
+                    data-carousel-control="true"
+                  >
+                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goTo(activeMediaIndex + 1)}
+                    disabled={!canNext}
+                    className="absolute top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible [:fullscreen_&]:flex right-3"
+                    aria-label="Next photo or video"
+                    data-carousel-control="true"
+                  >
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </>
               ) : null}
 
               <PostMediaCaption

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Maximize2, Play } from "lucide-react";
 import { BrandShield } from "@/components/shared/brand-shield";
@@ -12,6 +12,7 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
 import type { FeedSlide } from "@/lib/feed/types";
 import { cn } from "@/lib/utils";
+import { leaveFullscreen } from "@/lib/utils/fullscreen";
 
 /** How long a photo stays before the next photo or video of the same post. */
 const PHOTO_SECONDS = 6;
@@ -23,7 +24,7 @@ export type MediaChangeCause = "user" | "auto";
 
 /** Arrows and expand: on mouse-over or keyboard focus; always on touch screens (no hover there). A disabled arrow (first or last item) is never shown: `invisible` wins over the hover opacity. */
 const ARROW_CLASS =
-  "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-brand-green-950/70 text-white transition-colors hover:bg-brand-green-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300 disabled:pointer-events-none disabled:invisible opacity-0 group-hover/stage:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100";
+  "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-brand-green-950/70 text-white transition-colors hover:bg-brand-green-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300 disabled:pointer-events-none disabled:invisible opacity-0 group-hover/stage:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100 [:fullscreen_&]:opacity-100";
 
 /**
  * The centre frame: one post's media at 9:16. Videos come first, then photos;
@@ -56,6 +57,12 @@ export function ImmersiveStage({
   const index = Math.min(mediaIndex, Math.max(0, media.length - 1));
   const item = media[index];
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  // Full screen shows this whole frame, with arrows to the photos, not the video alone.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const openLightbox = useCallback(() => {
+    leaveFullscreen();
+    setLightboxOpen(true);
+  }, []);
   const canPrevious = index > 0;
   const canNext = index < media.length - 1;
   const goTo = useCallback(
@@ -121,7 +128,11 @@ export function ImmersiveStage({
   }
 
   return (
-    <div className="group/stage relative h-full w-full" {...swipe}>
+    <div
+      ref={frameRef}
+      className="group/stage relative h-full w-full [&:fullscreen]:bg-black"
+      {...swipe}
+    >
       {item.kind === "video" ? (
         active ? (
           <VideoViewTracker
@@ -146,6 +157,7 @@ export function ImmersiveStage({
               skipSeconds={10}
               showErrorState
               className="bg-black"
+              fullscreenTargetRef={frameRef}
             />
           </VideoViewTracker>
         ) : (
@@ -161,7 +173,7 @@ export function ImmersiveStage({
       ) : (
         <button
           type="button"
-          onClick={() => setLightboxOpen(true)}
+          onClick={openLightbox}
           className="absolute inset-0 block overflow-hidden bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-gold-300"
           aria-label={`Open photo ${index + 1} of ${media.length} full screen`}
           tabIndex={active ? 0 : -1}
@@ -244,7 +256,7 @@ export function ImmersiveStage({
         <button
           type="button"
           data-carousel-control="true"
-          onClick={() => setLightboxOpen(true)}
+          onClick={openLightbox}
           className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-brand-green-950/70 text-white opacity-0 transition-colors hover:bg-brand-green-950 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300 group-hover/stage:opacity-100 [@media(hover:none)]:opacity-100"
           aria-label="View full screen"
           tabIndex={active ? 0 : -1}

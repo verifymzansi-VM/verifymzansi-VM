@@ -11,8 +11,9 @@ interface VideoAutoplayState {
  * presses play on the showroom's centre card, each card that moves to the
  * centre keeps playing by itself (muted); after the user presses pause, none
  * does until the user presses play again. Data saver, reduced data and
- * reduced motion always override it. Feed cards' Preview does not change it.
- * Persisted across sessions.
+ * reduced motion always override it. Feed cards' play and pause buttons set
+ * it too, so after play the card the visitor moves to keeps playing, and pause
+ * stops every card. Persisted across sessions.
  */
 export const useVideoAutoplayStore = create<VideoAutoplayState>()(
   persist(

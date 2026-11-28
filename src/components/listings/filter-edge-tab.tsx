@@ -9,8 +9,10 @@ const BOTTOM_CLEARANCE = 92;
 
 /**
  * Phones and tablets: the lists' filters live in a drop of liquid on the right
- * wall (the same control as Video mode's tab). Tap it or pull it away from the
- * wall to open the filters; slide it up or down to move it out of the way.
+ * wall (the same control as Video mode's tab). It starts at the bottom of the
+ * wall, just above the tab bar, so it never sits over the middle of the cards.
+ * Tap it or pull it away from the wall to open the filters; slide it up or down
+ * to move it out of the way.
  */
 export function FilterEdgeTab({
   label,
@@ -33,12 +35,13 @@ export function FilterEdgeTab({
       pulse={count}
       ariaExpanded={open}
       ariaHasPopup="dialog"
-      storageKey="vm:filters:tab-y"
+      // Offsets saved against the old mid-screen resting place must not carry over.
+      storageKey="vm:filters:tab-bottom-y"
       bounds={(restingTop, height) => ({
         min: TOP_CLEARANCE - restingTop,
         max: window.innerHeight - BOTTOM_CLEARANCE - restingTop - height,
       })}
-      className="fixed right-[env(safe-area-inset-right)] top-[calc(50dvh-36px)] z-40 lg:hidden"
+      className="fixed right-[env(safe-area-inset-right)] bottom-[calc(92px+env(safe-area-inset-bottom))] z-40 lg:hidden"
     >
       <SlidersHorizontal className="h-4 w-4" />
     </LiquidEdgeTab>

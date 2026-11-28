@@ -435,8 +435,8 @@ export function VideoCardPlayer({
     );
   }
 
-  // Touch-device feed mode: a tap opens the post; a labelled Preview button
-  // plays the video inline. Feed cards never play by themselves. Applies when a hover card falls back to ambient on touch devices, or when
+  // Touch-device feed mode: a tap opens the post; a round play button plays
+  // the video inline, and after that the focused card plays by itself. Applies when a hover card falls back to ambient on touch devices, or when
   // ambient mode is used directly on a touch device with a video.
   // Excludes showroom/carousel players that have explicit playback controls.
   const isTouchFeed =
@@ -1588,7 +1588,7 @@ function FeedTapIndicator({ action }: { action: "play" | "pause" }) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Mobile feed video player (tap opens the post, Preview plays inline) */
+/*  Mobile feed video player (tap opens the post, play button plays inline) */
 /* ------------------------------------------------------------------ */
 
 interface FeedVideoPlayerProps {
@@ -1849,20 +1849,19 @@ function FeedVideoPlayer({
       />
 
       {/* A tap anywhere else on the card opens the post (the card's link sits
-          under these controls); this small labelled button previews inline. */}
+          under these controls); this round play button plays inline. */}
       {!hasError && !isPlaying ? (
         <div className="pointer-events-none absolute inset-0 z-[11] flex items-center justify-center">
           <button
             type="button"
             data-carousel-control="true"
             data-video-preview="true"
-            className="pointer-events-auto inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3.5 text-xs font-semibold text-white shadow-lg transition-colors select-none touch-manipulation hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="pointer-events-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white shadow-lg transition-colors select-none touch-manipulation hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={handleTap}
-            aria-label={alt ? `Preview video: ${alt}` : "Preview video"}
+            aria-label={alt ? `Play video: ${alt}` : "Play video"}
           >
-            <Play className="h-3.5 w-3.5 fill-white" aria-hidden="true" />
-            <span>Preview</span>
+            <Play className="h-5 w-5 translate-x-px fill-white" aria-hidden="true" />
           </button>
         </div>
       ) : null}

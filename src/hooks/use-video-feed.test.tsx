@@ -40,7 +40,7 @@ function visibility(ratio: number) {
   });
 }
 
-describe("touch feed card preview", () => {
+describe("touch feed card playback", () => {
   beforeEach(() => {
     observers = [];
     useVideoAutoplayStore.setState({ autoplayEnabled: false });
@@ -93,7 +93,7 @@ describe("touch feed card preview", () => {
     expect(video).toHaveProperty("paused", true);
   });
 
-  it("does not autoplay even after the shared showroom intent is on", () => {
+  it("plays the visible card by itself once the visitor has pressed play", () => {
     useVideoAutoplayStore.setState({ autoplayEnabled: true });
     render(
       <VideoPlaybackProvider>
@@ -101,8 +101,34 @@ describe("touch feed card preview", () => {
       </VideoPlaybackProvider>
     );
     visibility(1);
-    expect(screen.getByTestId("video").getAttribute("src")).toBeNull();
-    expect(screen.getByTestId("video")).toHaveProperty("paused", true);
+    expect(screen.getByTestId("video").getAttribute("src")).toBe("https://example.com/clip.mp4");
+    expect(screen.getByTestId("video")).toHaveProperty("paused", false);
+  });
+
+  it("hands playback to the next focused card after play was pressed", () => {
+    const { rerender } = render(
+      <VideoPlaybackProvider>
+        <Probe label="A" />
+        <Probe label="B" src="https://example.com/other.mp4" eligible={false} />
+      </VideoPlaybackProvider>
+    );
+    visibility(0.75);
+    fireEvent.click(screen.getByRole("button", { name: "PreviewA" }));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.getByTestId("videoA")).toHaveProperty("paused", false);
+    rerender(
+      <VideoPlaybackProvider>
+        <Probe label="A" eligible={false} />
+        <Probe label="B" src="https://example.com/other.mp4" />
+      </VideoPlaybackProvider>
+    );
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.getByTestId("videoA")).toHaveProperty("paused", true);
+    expect(screen.getByTestId("videoB")).toHaveProperty("paused", false);
   });
 
   it("plays inline when Preview is pressed, and only that card", () => {
@@ -120,19 +146,21 @@ describe("touch feed card preview", () => {
     expect(screen.getByTestId("videoB")).toHaveProperty("paused", false);
     expect(screen.getByTestId("videoB").getAttribute("src")).toBe("https://example.com/other.mp4");
     expect(screen.getByTestId("videoA")).toHaveProperty("paused", true);
-    expect(screen.getByTestId("videoA").getAttribute("src")).toBeNull();
   });
 
-  it("leaves the shared showroom intent alone", () => {
+  it("play turns the shared intent on and pause turns it off for every card", () => {
     render(
       <VideoPlaybackProvider>
         <Probe />
       </VideoPlaybackProvider>
     );
+    visibility(0.75);
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
-    expect(useVideoAutoplayStore.getState().autoplayEnabled).toBe(false);
+    expect(useVideoAutoplayStore.getState().autoplayEnabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(useVideoAutoplayStore.getState().autoplayEnabled).toBe(false);
+    visibility(1);
+    expect(screen.getByTestId("video")).toHaveProperty("paused", true);
   });
 
   it("keeps a preview playing while the card stays in view", () => {
@@ -149,7 +177,7 @@ describe("touch feed card preview", () => {
     expect(screen.getByTestId("video")).toHaveProperty("paused", true);
   });
 
-  it("stops a preview below 25 percent visibility and does not resume by itself", () => {
+  it("stops below 25 percent visibility and plays again when back in view", () => {
     render(
       <VideoPlaybackProvider>
         <Probe />
@@ -160,7 +188,7 @@ describe("touch feed card preview", () => {
     visibility(0.2);
     expect(screen.getByTestId("video")).toHaveProperty("paused", true);
     visibility(0.75);
-    expect(screen.getByTestId("video")).toHaveProperty("paused", true);
+    expect(screen.getByTestId("video")).toHaveProperty("paused", false);
   });
 
   it("stops a preview when the card is no longer the focused card of its rail", () => {

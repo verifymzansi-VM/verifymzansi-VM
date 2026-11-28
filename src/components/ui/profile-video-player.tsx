@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type RefObject,
 } from "react";
 import { AlertTriangle, Maximize2, Play, RotateCcw } from "lucide-react";
 import Image from "next/image";
@@ -37,6 +38,11 @@ interface ProfileVideoPlayerProps {
   showErrorState?: boolean;
   /** Called when playback reaches the end (only fires when `loop` is off). */
   onEnded?: () => void;
+  /**
+   * The post's whole media frame. Full screen then shows that frame, with its
+   * arrows to the post's photos, instead of the video alone.
+   */
+  fullscreenTargetRef?: RefObject<HTMLElement | null>;
 }
 
 function getMediaFitClassName(mediaFit: "contain" | "cover") {
@@ -61,6 +67,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
       skipSeconds = 10,
       showErrorState = false,
       onEnded,
+      fullscreenTargetRef,
     },
     forwardedRef
   ) {
@@ -180,11 +187,12 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
       const video = localVideoRef.current;
       if (!video) return;
       setFullscreenError(false);
+      const target = fullscreenTargetRef?.current ?? containerRef.current;
       try {
         if (document.fullscreenElement) {
           await document.exitFullscreen();
-        } else if (containerRef.current?.requestFullscreen) {
-          await containerRef.current.requestFullscreen();
+        } else if (target?.requestFullscreen) {
+          await target.requestFullscreen();
         } else if (
           (video as HTMLVideoElement & { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen
         ) {
@@ -195,7 +203,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
       } catch {
         setFullscreenError(true);
       }
-    }, []);
+    }, [fullscreenTargetRef]);
 
     const handleVideoError = useCallback(() => {
       onError?.();

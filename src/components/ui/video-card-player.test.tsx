@@ -845,20 +845,20 @@ describe("one tap opens a video card on touch screens", () => {
     expect(togglePlayback).not.toHaveBeenCalled();
   });
 
-  it("plays inline from a labelled Preview button of at least 44 px", () => {
+  it("plays inline from a round icon-only play button of at least 44 px", () => {
     const { openPost, togglePlayback } = renderFeedCardInLink();
 
-    const preview = screen.getByRole("button", { name: "Preview video: Clip" });
+    const preview = screen.getByRole("button", { name: "Play video: Clip" });
     expect(preview.tagName).toBe("BUTTON");
-    expect(preview).toHaveTextContent("Preview");
-    expect(preview).toHaveClass("min-h-11", "min-w-11");
+    expect(preview).toHaveTextContent("");
+    expect(preview).toHaveClass("h-12", "w-12", "rounded-full");
 
     fireEvent.click(preview);
     expect(togglePlayback).toHaveBeenCalledOnce();
     expect(openPost).not.toHaveBeenCalled();
   });
 
-  it("swaps Preview for Pause while the preview plays", () => {
+  it("swaps the play button for Pause while the video plays", () => {
     const togglePlayback = vi.fn();
     useVideoFeedMock.mockReturnValue({
       videoRef: { current: null },
@@ -867,7 +867,7 @@ describe("one tap opens a video card on touch screens", () => {
       reducedMotion: true,
     });
     render(<VideoCardPlayer src="https://example.com/clip.mp4" alt="Clip" mode="hover" />);
-    expect(screen.queryByRole("button", { name: /preview/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^play video/i })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Pause video" }));
     expect(togglePlayback).toHaveBeenCalledOnce();
   });
