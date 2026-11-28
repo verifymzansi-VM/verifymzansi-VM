@@ -14,8 +14,9 @@ const PLAYING_MIN_RATIO = 0.25;
  * Hook for the play button on touch-screen video cards.
  *
  * - A tap on the card opens the post; the round play button plays the video
- *   inline. Until the visitor presses play once, cards never start by
- *   themselves and set no video `src` (no mobile data spent).
+ *   inline. Until the visitor presses play, cards never start by themselves
+ *   and set no video `src` (no mobile data spent). The choice is remembered
+ *   (shared with the showroom), so a later visit keeps playing until pause.
  * - Play and pause drive the shared autoplay intent (like the sound button):
  *   after play, the card the visitor swipes or scrolls to keeps playing by
  *   itself (muted, one at a time, the most visible card wins); after pause,
@@ -89,6 +90,9 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
         eligible &&
         (ratio >= AUTOPLAY_MIN_RATIO || (ratio >= PLAYING_MIN_RATIO && !el.paused));
       if (competes) {
+        // Once the card played from its button is less than half on screen,
+        // the most visible card takes over.
+        if (ratio < AUTOPLAY_MIN_RATIO) manager.releasePriority(el);
         if (el.getAttribute("src") !== videoSrc) el.src = videoSrc;
         // The manager plays the most visible competing card and pauses the rest.
         manager.updateVisibility(el, ratio);

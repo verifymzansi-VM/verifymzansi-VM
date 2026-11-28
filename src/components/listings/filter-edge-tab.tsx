@@ -3,9 +3,8 @@
 import { SlidersHorizontal } from "lucide-react";
 import { LiquidEdgeTab } from "@/components/ui/liquid-edge-tab";
 
-/** Stay below the header and above the phone tab bar. */
+/** Stay below the header; the resting place already sits above the phone tab bar. */
 const TOP_CLEARANCE = 72;
-const BOTTOM_CLEARANCE = 92;
 
 /**
  * Phones and tablets: the lists' filters live in a drop of liquid on the right
@@ -37,9 +36,10 @@ export function FilterEdgeTab({
       ariaHasPopup="dialog"
       // Offsets saved against the old mid-screen resting place must not carry over.
       storageKey="vm:filters:tab-bottom-y"
-      bounds={(restingTop, height) => ({
+      bounds={(restingTop) => ({
         min: TOP_CLEARANCE - restingTop,
-        max: window.innerHeight - BOTTOM_CLEARANCE - restingTop - height,
+        // It rests at the bottom: never lower, into the phone's home bar.
+        max: 0,
       })}
       className="fixed right-[env(safe-area-inset-right)] bottom-[calc(92px+env(safe-area-inset-bottom))] z-40 lg:hidden"
     >
