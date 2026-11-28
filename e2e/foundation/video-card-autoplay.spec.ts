@@ -13,8 +13,8 @@ import { requireTestData } from "../support/test-data";
 const WEBKIT_SKIP = ["webkit", "mobile-safari"];
 const isMobileProject = (name: string) => name === "mobile-chrome" || name === "mobile-safari";
 // Desktop (reduced motion): the "Play video" button. Touch screens: the small
-// labelled "Preview" button; a tap anywhere else on the card opens the post.
-const CARD_PLAY_BUTTON = /^(Play video$|Preview video)/;
+// round play button; a tap anywhere else on the card opens the post.
+const CARD_PLAY_BUTTON = /^Play video(: |$)/;
 const WEBKIT_SKIP_MSG =
   "WebKit media playback under headless CI is unreliable for autoplay assertions.";
 
@@ -365,10 +365,10 @@ test.describe("Card video autoplay", () => {
         )
       ).toBe(0);
 
-      // A labelled Preview button of at least 44 px plays the video in place.
-      const preview = card.getByRole("button", { name: /^Preview video/ });
+      // A round, icon-only play button of at least 44 px plays the video in place.
+      const preview = card.getByRole("button", { name: /^Play video: / });
       await expect(preview).toBeVisible();
-      await expect(preview).toHaveText("Preview");
+      await expect(preview).toHaveText("");
       const previewBounds = await preview.boundingBox();
       expect(previewBounds!.width).toBeGreaterThanOrEqual(44);
       expect(previewBounds!.height).toBeGreaterThanOrEqual(44);

@@ -29,7 +29,7 @@ import {
 
 const VIDEO_FIXTURE = path.join("public", "video", "advert-browsing", "market-motion.webm");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const CARD_PLAY_BUTTON = /^(Play video$|Preview video)/;
+const CARD_PLAY_BUTTON = /^Play video(: |$)/;
 const MEDIA_KEY = /^media\/[0-9a-f-]{36}$/;
 
 test.use({ serviceWorkers: "block" });
@@ -307,7 +307,7 @@ test.describe("Video posts", () => {
         await expect(card).toHaveCount(1);
         await card.evaluate((element) => element.scrollIntoView({ block: "center" }));
         await expect(video).toHaveCount(1);
-        // Desktop: "Play video"; touch screens: the small labelled "Preview".
+        // Desktop: "Play video"; touch screens: the round "Play video: <title>".
         await expect(card.getByRole("button", { name: CARD_PLAY_BUTTON })).toBeVisible();
       });
 

@@ -139,6 +139,25 @@ describe("ProfileVideoPlayer", () => {
     );
   });
 
+  it("fullscreens the post's whole media frame when given one, so its arrows stay", () => {
+    function Frame() {
+      const frameRef = React.useRef<HTMLDivElement>(null);
+      return (
+        <div ref={frameRef} data-testid="frame">
+          <ProfileVideoPlayer
+            src="/video.mp4"
+            title="Profile clip"
+            fullscreenTargetRef={frameRef}
+          />
+          <button type="button">Next photo or video</button>
+        </div>
+      );
+    }
+    render(<Frame />);
+    fireEvent.click(screen.getByRole("button", { name: "Fullscreen" }));
+    expect(requestFullscreenMock.mock.contexts[0]).toBe(screen.getByTestId("frame"));
+  });
+
   it("does not intercept Space or playback shortcuts on focused buttons", () => {
     render(<ProfileVideoPlayer src="/video.mp4" title="Profile clip" />);
     const video = screen.getByLabelText("Profile clip video") as HTMLVideoElement;

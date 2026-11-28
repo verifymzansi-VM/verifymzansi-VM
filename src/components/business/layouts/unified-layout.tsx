@@ -46,6 +46,7 @@ import { ManagedByCard } from "@/components/business/shared/business-sidebar-car
 import { BusinessDetailsAccordion } from "@/components/business/shared/business-details-accordion";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { ProfileVideoPlayer } from "@/components/ui/profile-video-player";
+import { leaveFullscreen } from "@/lib/utils/fullscreen";
 import { PromotionCard } from "@/components/listings/promotion-card";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import type { TourismCategoryDetails } from "@/types/tourism-details";
@@ -133,6 +134,8 @@ function MediaColumn({
   onViewRecorded: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Full screen shows this whole frame, arrows included, not the video alone.
+  const mediaFrameRef = useRef<HTMLDivElement>(null);
   const heroMediaItems = useMemo<BusinessHeroMediaItem[]>(() => {
     const items: BusinessHeroMediaItem[] = [];
     const normalizedPoster =
@@ -220,6 +223,7 @@ function MediaColumn({
           }`;
 
   function openLightbox(idx: number) {
+    leaveFullscreen();
     const video = videoRef.current;
     wasPlayingRef.current = video ? !video.paused : false;
     setLightboxStart(idx);
@@ -249,10 +253,11 @@ function MediaColumn({
         <div className="relative overflow-hidden rounded-[28px] border border-slate-200/70 bg-slate-950 shadow-[0_35px_80px_-48px_rgba(15,23,42,0.55)] dark:border-white/10">
           <div
             className={cn(
-              "relative aspect-[9/16] overflow-hidden touch-pan-y",
+              "relative aspect-[9/16] overflow-hidden touch-pan-y [&:fullscreen]:bg-black",
               // The sticky contact bar is public-only; previews keep the full frame.
               layoutMode === "public" && POST_MEDIA_FIRST_SCREEN_HEIGHT
             )}
+            ref={mediaFrameRef}
             {...swipeHandlers}
             {...media.handlers}
           >
@@ -275,6 +280,7 @@ function MediaColumn({
                   videoClassName="object-contain"
                   skipSeconds={10}
                   showErrorState
+                  fullscreenTargetRef={mediaFrameRef}
                 />
               </VideoViewTracker>
             ) : activeMedia?.kind === "photo" ? (

@@ -9,6 +9,7 @@ import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { cn } from "@/lib/utils";
 import { normalizeMediaUrls } from "@/lib/utils/media-url";
 import { ProfileVideoPlayer } from "@/components/ui/profile-video-player";
+import { leaveFullscreen } from "@/lib/utils/fullscreen";
 import { useHorizontalSwipeNavigation } from "@/hooks/use-horizontal-swipe-navigation";
 import { useTrackContentView } from "@/hooks/use-track-content-view";
 import { PostMediaCaption, useMediaPlaying } from "@/components/listings/poster-caption";
@@ -106,6 +107,8 @@ export function ListingDetailClient({
 
   /* ---- video controls state ---- */
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  // Full screen shows this whole frame, arrows included, not the video alone.
+  const mediaFrameRef = useRef<HTMLDivElement>(null);
   const [videoError, setVideoError] = useState(false);
   const [videoRetries, setVideoRetries] = useState(0);
 
@@ -115,6 +118,7 @@ export function ListingDetailClient({
   const wasPlayingRef = useRef(false);
 
   const openLightbox = useCallback((idx: number) => {
+    leaveFullscreen();
     const v = videoRef.current;
     wasPlayingRef.current = v ? !v.paused : false;
     setLightboxStart(idx);
@@ -181,7 +185,10 @@ export function ListingDetailClient({
         {...swipeHandlers}
         {...media.handlers}
       >
-        <div className={`${heroAspectClassName} relative`}>
+        <div
+          ref={mediaFrameRef}
+          className={`${heroAspectClassName} relative [&:fullscreen]:bg-black`}
+        >
           {!hasActiveUrl ? (
             <div className="w-full h-full flex items-center justify-center bg-muted text-muted-foreground text-sm">
               Media could not load
@@ -232,6 +239,7 @@ export function ListingDetailClient({
                   mediaFit="contain"
                   videoClassName={heroMediaClassName ?? "rounded-xl bg-black object-contain"}
                   skipSeconds={10}
+                  fullscreenTargetRef={mediaFrameRef}
                 />
               </VideoViewTracker>
             </>

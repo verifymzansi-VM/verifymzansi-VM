@@ -200,7 +200,7 @@ test.describe("Singleton video playback", () => {
     if (isMobileProject(testInfo.project.name)) {
       await firstVideo
         .locator("xpath=ancestor::div[@data-card-variant]")
-        .getByRole("button", { name: /^Preview video/ })
+        .getByRole("button", { name: /^Play video: / })
         .click();
     } else {
       await firstVideo.evaluate((el) => (el as HTMLVideoElement).play());
@@ -214,10 +214,11 @@ test.describe("Singleton video playback", () => {
     // Now scroll the second video into view and trigger play via the manager
     await secondVideo.scrollIntoViewIfNeeded();
     if (isMobileProject(testInfo.project.name)) {
-      await secondVideo
+      // After the first play the focused card may already be playing by itself.
+      const secondPlay = secondVideo
         .locator("xpath=ancestor::div[@data-card-variant]")
-        .getByRole("button", { name: /^Preview video/ })
-        .click();
+        .getByRole("button", { name: /^Play video: / });
+      if (await secondPlay.isVisible()) await secondPlay.click();
     } else {
       await secondVideo.evaluate((el) => (el as HTMLVideoElement).play());
     }
