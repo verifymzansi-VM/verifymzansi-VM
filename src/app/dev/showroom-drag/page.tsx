@@ -56,7 +56,7 @@ export default function ShowroomDragPage() {
             This page keeps the showroom carousel deterministic for browser drag verification.
           </p>
         </div>
-        <ShowroomCardCarousel items={demoItems} pauseOnInteractionMs={5_000} />
+        <ShowroomCardCarousel items={demoItems} />
       </div>
     </main>
   );

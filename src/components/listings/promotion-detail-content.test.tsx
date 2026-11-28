@@ -252,6 +252,63 @@ describe("PromotionDetailContent", () => {
     expect(screen.getAllByText(/CIPC registered · checked/).length).toBeGreaterThan(0);
   });
 
+  it("shows next and previous arrows on the main media of an event with 2+ photos, and they move between them", () => {
+    render(
+      <PromotionDetailContent
+        promotion={{
+          id: "promotion-gallery",
+          owner_id: "owner-1",
+          business_id: null,
+          title: "Beach Fest",
+          description: "Music on the beach.",
+          promotion_type: "event",
+          category: null,
+          category_key: null,
+          photos: ["https://example.com/one.jpg", "https://example.com/two.jpg"],
+          videos: [],
+          video_thumbnail: null,
+          logo_url: null,
+          price_cents: 0,
+          price_negotiable: false,
+          location_province: "KwaZulu-Natal",
+          location_city: "Durban",
+          location_town: null,
+          location_address: null,
+          contact_methods: ["form"],
+          start_date: "2099-03-10T08:00:00.000Z",
+          end_date: "2099-03-10T15:00:00.000Z",
+          boost_until: null,
+          featured_until: null,
+          view_count: 0,
+          created_at: "2099-03-01T08:00:00.000Z",
+        }}
+        advertiserProfile={null}
+        linkedBusiness={null}
+        showContactActions={false}
+        trackView={false}
+      />
+    );
+
+    const previous = screen.getByRole("button", { name: "Previous photo or video" });
+    const next = screen.getByRole("button", { name: "Next photo or video" });
+    // Shown over the media in the page itself, not only in full screen.
+    for (const arrow of [previous, next]) {
+      expect(arrow.className).not.toMatch(/\bhidden\b/);
+      expect(arrow.className).not.toContain("fullscreen");
+    }
+    const mainPhoto = () => screen.getByAltText("Beach Fest").getAttribute("src");
+    expect(mainPhoto()).toContain("one.jpg");
+    expect(previous).toBeDisabled();
+    expect(next).toBeEnabled();
+
+    fireEvent.click(next);
+    expect(mainPhoto()).toContain("two.jpg");
+    expect(next).toBeDisabled();
+
+    fireEvent.click(previous);
+    expect(mainPhoto()).toContain("one.jpg");
+  });
+
   it("keeps a video clear: the Event chip and the logo follow under it, beside the title", () => {
     const { container } = render(
       <PromotionDetailContent
