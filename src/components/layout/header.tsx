@@ -365,11 +365,11 @@ function HeaderInner({
         {/* Mobile actions stay visible when the menu is closed. */}
         <div className="flex shrink-0 items-center gap-1 justify-self-end lg:hidden">
           {/* The logo needs this room on narrow phones (signed out under 375 px, signed in
-              under 400 px); the theme switch is then the menu's last item instead. */}
+              under 410 px); the theme switch is then the menu's last item instead. */}
           {renderThemeToggle(
             cn(
               "relative h-11 w-11 shrink-0",
-              isAuthenticated ? "max-[399px]:hidden" : "max-[374px]:hidden"
+              isAuthenticated ? "max-[409px]:hidden" : "max-[374px]:hidden"
             )
           )}
           {/* Phones: Video mode holds the tab bar's second slot, so Search sits here. */}
@@ -544,7 +544,7 @@ function HeaderInner({
               type="button"
               className={cn(
                 "flex min-h-11 items-center gap-2 text-sm font-medium",
-                isAuthenticated ? "min-[400px]:hidden" : "min-[375px]:hidden"
+                isAuthenticated ? "min-[410px]:hidden" : "min-[375px]:hidden"
               )}
               onClick={handleThemeToggle}
             >
