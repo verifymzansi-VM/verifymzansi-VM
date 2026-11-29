@@ -86,7 +86,20 @@ function clampIndex(index: number, itemCount: number): number {
 function getCenteredIndex(container: HTMLDivElement, itemCount: number): number {
   const step = getScrollStep(container);
   if (step <= 0) return 0;
+  // A rail cannot scroll its last card to the start position, so at the end of a
+  // scrolling rail the last card (fully on screen) is the focused one, not the
+  // half-hidden card before it.
+  const maxScrollLeft = container.scrollWidth - container.clientWidth;
+  if (itemCount > 1 && maxScrollLeft > 8 && container.scrollLeft >= maxScrollLeft - 8) {
+    return itemCount - 1;
+  }
   return clampIndex(Math.round(container.scrollLeft / step), itemCount);
+}
+
+/** Scroll position that brings an item to the start, or as far as the rail goes. */
+function getItemScrollLeft(container: HTMLDivElement, index: number): number {
+  const maxScrollLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+  return Math.min(index * getScrollStep(container), maxScrollLeft);
 }
 
 export function AutoScrollRail({
@@ -485,7 +498,21 @@ export function AutoScrollRail({
       e.stopPropagation();
       e.preventDefault();
       queueDragReset();
+      return;
     }
+
+    // Only the focused card may play, so pressing play on another visible card
+    // focuses it first (and brings it into place); otherwise it stops at once
+    // and the focused card plays instead.
+    const playButton = (e.target as Element | null)?.closest?.('button[aria-label^="Play video"]');
+    const item = playButton?.closest<HTMLElement>("[data-rail-item-index]");
+    const container = containerRef.current;
+    if (!item || !container) return;
+    const index = Number(item.dataset.railItemIndex);
+    if (!Number.isInteger(index) || index === activeIndex) return;
+    pauseAndResume();
+    setActiveIndex(index);
+    container.scrollTo({ left: getItemScrollLeft(container, index), behavior: "smooth" });
   };
 
   const railContextValue = useMemo(

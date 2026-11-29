@@ -328,6 +328,56 @@ describe("AutoScrollRail", () => {
     expect(screen.getByTestId("rail-item-three")).toHaveAttribute("data-active", "true");
   });
 
+  it("focuses the last card at the end of the rail, not the half-hidden one before it", () => {
+    render(
+      <AutoScrollRail ariaLabel="End rail">
+        {["one", "two", "three", "four", "five"].map((label) => (
+          <RailItemProbe key={label} label={label} />
+        ))}
+      </AutoScrollRail>
+    );
+
+    const rail = screen.getByLabelText("End rail") as HTMLDivElement;
+    mockRailLayout(rail, 0);
+
+    act(() => {
+      // Furthest the rail can scroll (900 - 300); 600 / 240 alone would pick card four.
+      rail.scrollLeft = 600;
+      fireEvent.scroll(rail);
+      vi.runAllTimers();
+    });
+
+    expect(screen.getByTestId("rail-item-five")).toHaveAttribute("data-active", "true");
+    expect(screen.getByTestId("rail-item-four")).toHaveAttribute("data-active", "false");
+  });
+
+  it("focuses a card and scrolls to it when its play button is pressed", () => {
+    render(
+      <AutoScrollRail ariaLabel="Play rail">
+        <RailItemProbe label="one" />
+        <div>
+          <RailItemProbe label="two" />
+          <button type="button" aria-label="Play video: two">
+            Play
+          </button>
+        </div>
+        <RailItemProbe label="three" />
+      </AutoScrollRail>
+    );
+
+    const rail = screen.getByLabelText("Play rail") as HTMLDivElement;
+    mockRailLayout(rail, 0);
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(screen.getByTestId("rail-item-one")).toHaveAttribute("data-active", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Play video: two" }));
+
+    expect(screen.getByTestId("rail-item-two")).toHaveAttribute("data-active", "true");
+    expect(rail.scrollTo).toHaveBeenCalledWith({ left: 240, behavior: "smooth" });
+  });
+
   it("marks the rail as dragging while desktop pointer dragging is active", () => {
     render(
       <AutoScrollRail ariaLabel="Dragging rail">

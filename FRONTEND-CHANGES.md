@@ -200,7 +200,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 957. Video upload, gallery and posting forms: quick batch (item 93) (and the group 957 part of 28 rows elsewhere) | awaiting owner | Video upload, the full-screen gallery, the post viewer arrows, all posting forms, My posts, My slots and event pages: the fixes listed in group 957 |
 | 958. Video cards, filter tab and video full screen (owner request 2026-11-28) | keep | Card play buttons are round icons; after play, the next card plays by itself and pause stops all; the filter tab starts at the bottom; a video's full screen keeps the arrows to the post's photos |
 | 959. Profile caption, event arrows, showroom auto-advance, pricing and billing cards (owner request 2026-11-28) (and the group 959 part of 10 rows elsewhere) | approved by owner 2026-11-29 | Smaller business name and logo over the profile photo; event page arrows; showroom moves every 6 s with no pause button; pricing and billing tabs of cards |
-| 960. Empty showroom card, home rail taps and phone header logo (owner request 2026-11-29) | awaiting owner (and the group 960 part of 9 rows elsewhere) | Showrooms with no posts show the dark shield tile instead of mock-up artwork; a tap on a playing home rail card opens the post instead of pausing it; the phone header name and kicker are a little smaller and stay visible when signed in (theme switch moves into the menu under 410 px) |
+| 960. Empty showroom card, home rail taps and phone header logo (owner request 2026-11-29) | awaiting owner (and the group 960 part of 9 rows elsewhere) | Showrooms with no posts show the dark shield tile instead of mock-up artwork; a tap on a playing home rail card opens the post instead of pausing it; the last rail card plays at the end and play works on any card; the phone header name and kicker are a little smaller and stay visible when signed in (theme switch moves into the menu under 410 px) |
 
 Questions for the owner:
 
@@ -5378,14 +5378,17 @@ no database update.
   with the shield instead of the mock-up artwork.
 - Home page rails on phones: a finger on a card only counts as a swipe once the
   rail scrolls, so a tap on a playing card opens the post instead of pausing it.
+- Home page rails (owner report 2026-11-30): the last card plays when you swipe
+  to the end, and pressing play on any card plays that card, not the card next
+  to it.
 - Phone header: the name and the kicker line are a little smaller; signed in under
   410 px the theme switch moves into the menu so the full logo stays visible.
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `src/components/brand/brand-mark.tsx` | visual | Group 960: below 640 px the wordmark is 18.4 px (was 20.8 px) and the kicker 8 px (was 9 px), so the logo fits beside the signed-in header buttons. | Phone header and every medium logo below 640 px: the name and the 'Trusted marketplace' line are slightly smaller | keep | awaiting owner | 2026-11-29 | 53059592de39 |
-| `src/components/home/auto-scroll-rail.tsx` | wording-behaviour | Group 960: a touch only marks the rail as dragging once it scrolls; before, touching a playing card stopped its video and put the play button under the finger, so the tap paused or played instead of opening the post. | Home page rails on phones: tapping a playing card opens the post | keep | awaiting owner | 2026-11-29 | 88f1e4791050 |
-| `src/components/home/auto-scroll-rail.test.tsx` | test | Group 960: tests that a touch tap does not count as a drag and that a touch which scrolls does. | Nothing (not part of a page) | keep | awaiting owner | 2026-11-29 | 41559ad270ef |
+| `src/components/home/auto-scroll-rail.tsx` | wording-behaviour | Group 960: a touch only marks the rail as dragging once it scrolls; before, touching a playing card stopped its video and put the play button under the finger, so the tap paused or played instead of opening the post. Owner report 2026-11-30: at the end of a rail the last card is the focused one (before, the half-hidden card before it kept playing and the last card could not play); pressing play on any card focuses it and scrolls it into place. | Home page rails on phones: tapping a playing card opens the post; the last card plays when you swipe to it, and pressing play on any card plays that card | keep | awaiting owner | 2026-11-29 | a1dc13ee1013 |
+| `src/components/home/auto-scroll-rail.test.tsx` | test | Group 960: tests that a touch tap does not count as a drag and that a touch which scrolls does, that the last card is focused at the end of the rail, and that pressing play focuses and scrolls to that card. | Nothing (not part of a page) | keep | awaiting owner | 2026-11-29 | e8781f63b657 |
 
 <!-- frontend-ledger:end -->
 
