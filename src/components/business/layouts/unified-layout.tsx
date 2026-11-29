@@ -334,19 +334,19 @@ function MediaColumn({
                 media.playing ? "opacity-0" : "opacity-100"
               )}
             >
-              <div className="flex items-end gap-3">
-                <div className="h-14 w-14 overflow-hidden rounded-2xl border border-white/20 bg-white p-1 shadow-lg dark:bg-warm-900">
+              <div className="flex items-end gap-2.5 drop-shadow-md">
+                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/30 bg-white shadow-md dark:bg-warm-900">
                   {business.logo_url ? (
                     <Image
                       src={normalizeMediaUrl(business.logo_url)}
                       alt={`${business.business_name} logo`}
-                      width={56}
-                      height={56}
-                      className="h-full w-full rounded-xl object-contain"
+                      width={32}
+                      height={32}
+                      className="h-full w-full rounded-full object-contain"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                      <Store className="h-5 w-5" />
+                    <div className="flex h-full w-full items-center justify-center rounded-full bg-muted text-muted-foreground">
+                      <Store className="h-4 w-4" />
                     </div>
                   )}
                 </div>
@@ -358,7 +358,7 @@ function MediaColumn({
                         ? "Business Profile"
                         : "Featured Profile"}
                   </p>
-                  <p className="line-clamp-2 font-display text-2xl font-semibold leading-tight">
+                  <p className="line-clamp-2 text-sm font-semibold leading-tight sm:text-lg">
                     {business.business_name}
                   </p>
                   {captionPlace ? (

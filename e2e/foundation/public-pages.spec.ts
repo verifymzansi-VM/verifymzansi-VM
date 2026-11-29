@@ -432,7 +432,7 @@ test.describe("pricing and organisations", () => {
       await expect(
         main.getByTestId(`retail-offer-${tier}`).getByRole("link", { name: /^choose /i })
       ).toHaveAttribute("href", `/billing/checkout?plan=${id}`);
-    await expect(main.getByTestId("free-events")).toContainText("live until the event ends");
+    await expect(main.getByTestId("free-events")).toContainText("Live until the event ends");
     await expect(main).not.toContainText(
       /Save R|Best value|R50\b|R140|R250|R1,200|R15,000|R650|R450|12 months|Growth|Starter/
     );
@@ -440,11 +440,16 @@ test.describe("pricing and organisations", () => {
     await expect(main.getByRole("radio")).toHaveCount(0);
     await expect(main).toContainText("Market, Business or Tourism");
     await expect(main).toContainText("Up to 4 posts per 30 days");
-    // PACKAGES_ON_SALE is on: an Individual and a Multi-listing tab, and the
-    // Multi-listing tab shows the package price and leads to its page.
+    // PACKAGES_ON_SALE and SHOW_SPONSOR_OFFER are on: Individual, Multi-listing
+    // and Business Sponsors tabs; the Multi-listing tab shows one card per term
+    // with the package price, each leading to the package page.
     const tabs = main.getByRole("tablist", { name: "Offers" });
     await expect(tabs).toBeVisible();
-    await expect(tabs.getByRole("tab")).toHaveText(["Individual", "Multi-listing"]);
+    await expect(tabs.getByRole("tab")).toHaveText([
+      "Individual",
+      "Multi-listing",
+      "Business Sponsors",
+    ]);
     await expect(tabs.getByRole("tab", { name: "Individual" })).toHaveAttribute(
       "aria-selected",
       "true"
@@ -456,11 +461,11 @@ test.describe("pricing and organisations", () => {
       await expect(multiListing).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
     }).toPass({ timeout: 15_000 });
     const packages = main.getByRole("tabpanel");
-    await expect(packages).toContainText("R100");
-    await expect(packages).toContainText("per slot per 30 days");
+    await expect(packages).toContainText("R100 per slot per 30 days");
     // The amount is formatted for South Africa: a space groups the thousands.
-    await expect(packages).toContainText(/Example: 10 slots for 30 days = R1\s000(?!\d)/);
-    await expect(packages.getByRole("link", { name: "Choose your package" })).toHaveAttribute(
+    const thirtyDays = packages.getByTestId("package-offer-30");
+    await expect(thirtyDays).toContainText(/Example: 10 slots = R1\s000(?!\d)/);
+    await expect(thirtyDays.getByRole("link", { name: "Choose 30 days" })).toHaveAttribute(
       "href",
       "/pricing/multi-listing"
     );

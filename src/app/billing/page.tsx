@@ -3,8 +3,9 @@ import { BillingFaq } from "@/components/billing/billing-faq";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { getCommercialCatalog } from "@/lib/commercial/plans";
-import { MultiListingNudge } from "@/components/billing/multi-listing-nudge";
-import { RetailPricing } from "@/components/billing/retail-pricing";
+import { PricingOffers } from "@/components/billing/pricing-offers";
+import { PACKAGES_ON_SALE } from "@/lib/constants/pricing";
+import { SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
 import { BrandSurface } from "@/components/brand";
 import { PageHeader } from "@/components/layout/page-header";
 import { getTrustPublicConfig } from "@/lib/trust-public-config";
@@ -41,8 +42,13 @@ export default async function BillingPage() {
         <div className="container-page space-y-10 py-8 sm:py-10">
           <TrialPolicy variant="banner" />
 
-          <RetailPricing offers={catalog.retail} onSale={catalog.onSale} />
-          <MultiListingNudge className="mt-6" />
+          <PricingOffers
+            offers={catalog.retail}
+            onSale={catalog.onSale}
+            showMultiListing={PACKAGES_ON_SALE}
+            showSponsors={SHOW_SPONSOR_OFFER}
+            renewalNote
+          />
 
           <BillingFaq
             merchantName={trustConfig.ozowMerchantName}
