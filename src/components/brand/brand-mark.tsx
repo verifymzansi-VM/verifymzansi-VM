@@ -24,8 +24,9 @@ const SIZES: Record<
     gap: "gap-2.5",
     shield: "h-9 w-9 sm:h-10 sm:w-10 lg:h-14 lg:w-14",
     px: 56,
-    kicker: "text-[9px] tracking-[0.22em]",
-    word: "text-[1.3rem] sm:text-[1.45rem]",
+    // Phones get a slightly smaller mark so it still fits beside the signed-in buttons.
+    kicker: "text-[8px] tracking-[0.2em] sm:text-[9px] sm:tracking-[0.22em]",
+    word: "text-[1.15rem] sm:text-[1.45rem]",
   },
   lg: {
     gap: "gap-3",

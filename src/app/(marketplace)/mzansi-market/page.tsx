@@ -64,7 +64,6 @@ export default async function MzansiMarketPage() {
           surface="showroom:market"
           emptyTitle="Mzansi Market"
           emptyDescription={categorySeo.description}
-          emptyMediaUrl="/images/fallbacks/hero-listing.svg"
           background={mzansiMarketShowroomBackground}
         />
 

@@ -60,7 +60,6 @@ export default async function PromotionsPage() {
             title: "Tourism & Events",
             description: categorySeo.description,
             location: "South Africa",
-            mediaUrl: "/images/fallbacks/hero-shop.svg",
           }}
           background={tourismEventsShowroomBackground}
         />

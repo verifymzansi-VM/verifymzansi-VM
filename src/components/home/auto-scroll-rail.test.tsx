@@ -468,7 +468,29 @@ describe("AutoScrollRail", () => {
     expect(screen.getByTestId("rail-item-two")).toHaveAttribute("data-dragging", "false");
   });
 
-  it("marks the rail as dragging immediately on touch start and clears after settle", () => {
+  it("keeps a touch tap from counting as a drag, so a playing card stays playing", () => {
+    render(
+      <AutoScrollRail ariaLabel="Touch tap rail">
+        <RailItemProbe label="one" />
+        <RailItemProbe label="two" />
+      </AutoScrollRail>
+    );
+
+    const rail = screen.getByLabelText("Touch tap rail") as HTMLDivElement;
+    mockRailLayout(rail, 0);
+
+    fireEvent.touchStart(rail);
+    expect(screen.getByTestId("rail-item-one")).toHaveAttribute("data-dragging", "false");
+
+    act(() => {
+      fireEvent.touchEnd(rail);
+      vi.advanceTimersByTime(150);
+    });
+
+    expect(screen.getByTestId("rail-item-one")).toHaveAttribute("data-dragging", "false");
+  });
+
+  it("marks the rail as dragging once a touch scrolls it and clears after settle", () => {
     render(
       <AutoScrollRail ariaLabel="Touch dragging rail">
         <RailItemProbe label="one" />
@@ -480,6 +502,7 @@ describe("AutoScrollRail", () => {
     mockRailLayout(rail, 0);
 
     fireEvent.touchStart(rail);
+    fireEvent.scroll(rail);
     expect(screen.getByTestId("rail-item-one")).toHaveAttribute("data-dragging", "true");
 
     act(() => {

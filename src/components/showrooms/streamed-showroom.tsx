@@ -14,7 +14,6 @@ export interface StreamedShowroomProps {
   background: ShowroomDecorativeBackground;
   emptyTitle: string;
   emptyDescription: string;
-  emptyMediaUrl?: string;
   /** Shown as the only card when the feed has no posts. */
   emptyItem?: CarouselItem;
 }
@@ -39,7 +38,6 @@ export async function ShowroomWithData({
   background,
   emptyTitle,
   emptyDescription,
-  emptyMediaUrl,
   emptyItem,
 }: StreamedShowroomProps) {
   const items = await loadShowroomItems(feed);
@@ -50,7 +48,6 @@ export async function ShowroomWithData({
       surface={surface}
       emptyTitle={emptyTitle}
       emptyDescription={emptyDescription}
-      emptyMediaUrl={emptyMediaUrl}
       background={background}
     />
   );
