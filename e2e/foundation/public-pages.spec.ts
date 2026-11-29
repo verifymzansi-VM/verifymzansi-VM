@@ -432,7 +432,7 @@ test.describe("pricing and organisations", () => {
       await expect(
         main.getByTestId(`retail-offer-${tier}`).getByRole("link", { name: /^choose /i })
       ).toHaveAttribute("href", `/billing/checkout?plan=${id}`);
-    await expect(main.getByTestId("free-events")).toContainText("live until the event ends");
+    await expect(main.getByTestId("free-events")).toContainText("Live until the event ends");
     await expect(main).not.toContainText(
       /Save R|Best value|R50\b|R140|R250|R1,200|R15,000|R650|R450|12 months|Growth|Starter/
     );
