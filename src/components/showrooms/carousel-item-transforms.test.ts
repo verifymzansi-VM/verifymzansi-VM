@@ -61,9 +61,9 @@ describe("listingToCarouselItem", () => {
     expect(item.mediaUrl).toContain("/photo.jpg");
   });
 
-  it("falls back to SVG when no video or photo", () => {
+  it("leaves media unset (shield tile) when no video or photo", () => {
     const item = listingToCarouselItem({ ...base, videos: null, photos: null });
-    expect(item.mediaUrl).toContain("hero-listing.svg");
+    expect(item.mediaUrl).toBeUndefined();
   });
 
   it("uses photo as posterUrl when no video_thumbnail", () => {
@@ -138,9 +138,9 @@ describe("businessToCarouselItem", () => {
     expect(item.mediaUrl).toContain("/cover.jpg");
   });
 
-  it("falls back to SVG when no media", () => {
+  it("leaves media unset (shield tile) when no media", () => {
     const item = businessToCarouselItem({ ...base, cover_video: null, cover_photo: null });
-    expect(item.mediaUrl).toContain("hero-business.svg");
+    expect(item.mediaUrl).toBeUndefined();
   });
 
   it("returns undefined posterUrl when no thumbnail or photo", () => {
@@ -201,9 +201,9 @@ describe("promotionToCarouselItem", () => {
     expect(item.mediaUrl).toContain("/event.jpg");
   });
 
-  it("falls back to area-branded SVG when no media", () => {
+  it("leaves media unset (shield tile) when no media", () => {
     const item = promotionToCarouselItem({ ...base, videos: null, photos: null });
-    expect(item.mediaUrl).toContain("hero-shop.svg");
+    expect(item.mediaUrl).toBeUndefined();
   });
 
   it("returns null price/eyebrow when no price_cents", () => {

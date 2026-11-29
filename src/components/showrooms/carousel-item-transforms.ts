@@ -8,6 +8,11 @@ const formatCardPrice = formatZARShort;
 
 export type { CarouselItem };
 
+/** No media: leave it unset so the card shows its dark shield tile, never stand-in artwork. */
+function optionalMediaUrl(url: string | null | undefined): string | undefined {
+  return url ? normalizeMediaUrl(url) : undefined;
+}
+
 /* ── Listing → CarouselItem ─────────────────────────────── */
 
 export function listingToCarouselItem(
@@ -43,9 +48,7 @@ export function listingToCarouselItem(
     title: l.title,
     description: l.description ?? undefined,
     location: l.location_city || l.location_province || "South Africa",
-    mediaUrl: normalizeMediaUrl(
-      l.videos?.[0] ?? l.photos?.[0] ?? "/images/fallbacks/hero-listing.svg"
-    ),
+    mediaUrl: optionalMediaUrl(l.videos?.[0] ?? l.photos?.[0]),
     posterUrl: l.video_thumbnail
       ? normalizeMediaUrl(l.video_thumbnail)
       : l.photos?.[0]
@@ -93,9 +96,7 @@ export function businessToCarouselItem(
     title: b.business_name,
     description: b.description ?? undefined,
     location: b.location_city || b.location_province || "South Africa",
-    mediaUrl: normalizeMediaUrl(
-      b.cover_video ?? b.cover_photo ?? "/images/fallbacks/hero-business.svg"
-    ),
+    mediaUrl: optionalMediaUrl(b.cover_video ?? b.cover_photo),
     posterUrl: b.video_thumbnail
       ? normalizeMediaUrl(b.video_thumbnail)
       : b.cover_photo
@@ -151,9 +152,7 @@ export function promotionToCarouselItem(
     title: p.title,
     description: p.description ?? undefined,
     location: p.location_city || p.location_province || "South Africa",
-    mediaUrl: normalizeMediaUrl(
-      p.videos?.[0] ?? p.photos?.[0] ?? "/images/fallbacks/hero-shop.svg"
-    ),
+    mediaUrl: optionalMediaUrl(p.videos?.[0] ?? p.photos?.[0]),
     posterUrl: p.video_thumbnail
       ? normalizeMediaUrl(p.video_thumbnail)
       : p.photos?.[0]

@@ -75,7 +75,6 @@ export default async function MzansiBusinessPage() {
             title: "Mzansi Business",
             description: categorySeo.description,
             location: "South Africa",
-            mediaUrl: "/images/fallbacks/hero-business.svg",
           }}
           background={mzansiBusinessShowroomBackground}
         />

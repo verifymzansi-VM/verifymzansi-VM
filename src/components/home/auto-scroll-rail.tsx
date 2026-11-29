@@ -120,6 +120,9 @@ export function AutoScrollRail({
   const startX = useRef(0);
   const scrollLeftStr = useRef(0);
   const dragMoved = useRef(false);
+  // A finger is on the rail. It only counts as a swipe once the rail scrolls, so a
+  // plain tap on a playing card still opens the post instead of stopping the video.
+  const touchActiveRef = useRef(false);
   const settleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRafRef = useRef<number | null>(null);
   const dragResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -213,6 +216,7 @@ export function AutoScrollRail({
     };
 
     const handleScroll = () => {
+      if (touchActiveRef.current) setDragging(true);
       scheduleUpdate();
       scheduleSettle();
     };
@@ -311,11 +315,12 @@ export function AutoScrollRail({
     };
 
     const handleTouchStart = () => {
-      setDragging(true);
+      touchActiveRef.current = true;
       pauseAndResume();
     };
 
     const handleTouchEnd = () => {
+      touchActiveRef.current = false;
       scheduleSettle();
     };
 

@@ -62,8 +62,6 @@ export interface ShowroomCardCarouselProps {
   emptyTitle?: string;
   /** Fallback description when items is empty */
   emptyDescription?: string;
-  /** Area-branded artwork for the empty-state card (default: homepage artwork). */
-  emptyMediaUrl?: string;
   /** Optional decorative photo background for market pages. */
   background?: ShowroomDecorativeBackground;
   /**
@@ -230,7 +228,6 @@ export function ShowroomCardCarousel({
   className,
   emptyTitle = "Welcome to VerifyMzansi",
   emptyDescription = "Explore business profiles, listings, tourism, and events.",
-  emptyMediaUrl = "/images/fallbacks/hero-home.svg",
   background,
   surface = "showroom",
 }: ShowroomCardCarouselProps) {
@@ -917,14 +914,13 @@ export function ShowroomCardCarousel({
       >
         <div className="container-page flex items-center justify-center lg:h-full">
           <div className="flex w-full max-w-5xl flex-col items-center gap-6 sm:gap-8 lg:flex-row lg:justify-center lg:gap-14">
-            {/* Area-branded artwork card */}
+            {/* No posts yet: the card's dark tile with the shield, never stand-in artwork. */}
             <div className={cn(CARD_W, "shrink-0")}>
               <PosterCardShell
                 href="/search"
                 title={emptyTitle}
                 description={emptyDescription}
                 location="South Africa"
-                mediaUrl={emptyMediaUrl}
                 cardVariant="hero"
               />
             </div>
@@ -1003,7 +999,6 @@ export function ShowroomCardCarousel({
             description="Hidden layout sizing element"
             location=""
             eyebrow=""
-            mediaUrl="/images/fallbacks/hero-shop.svg"
             cardVariant="hero"
           />
         </div>
