@@ -9,6 +9,22 @@
  */
 export const IDENTITY_CHECK_CONSENT_VERSION = "identity-check-consent-v1";
 
+/**
+ * The member's consent before staff compare their selfie with their ID photo
+ * (the staff route; launch checklist item 92, owner decision Q22 of 28 Nov
+ * 2026): the same separate, recorded consent as the automatic check, given on
+ * the ID step before the ID photo is sent. The database names the same words
+ * (internal.identity_review_consent_version()); change both together whenever
+ * the words change.
+ */
+export const IDENTITY_REVIEW_CONSENT_VERSION = "identity-review-consent-v1";
+
+/** The answer (and its code) when the ID photo or phone link comes without
+ * that consent. */
+export const IDENTITY_REVIEW_CONSENT_CODE = "identity_review_consent_required";
+export const IDENTITY_REVIEW_CONSENT_MESSAGE =
+  "Tick the box to agree that our staff compare your selfie with your ID photo, then try again.";
+
 /** Didit's notices for people it verifies (docs.didit.me, white label,
  * "Compliance responsibilities"). */
 export const DIDIT_PRIVACY_NOTICE_URL = "https://didit.me/terms/verification-privacy-notice";

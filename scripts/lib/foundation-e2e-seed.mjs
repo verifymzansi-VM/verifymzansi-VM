@@ -201,7 +201,9 @@ async function verifyIdentity({ api, sql, owner, reviewer, sequence }) {
     sql(`select version from private.evidence_cases where id=${quote(caseId)};`)
   );
   const submitted = await api.call(
-    "register_identity_submission",
+    // The copy replays every update: a staff-route submission carries the
+    // member's consent for staff to compare the photos.
+    "register_identity_submission_with_consent",
     {
       p_case: caseId,
       p_expected_version: version,
@@ -212,6 +214,7 @@ async function verifyIdentity({ api, sql, owner, reviewer, sequence }) {
       p_encrypted_number: processed.encryptedNumber,
       p_receipt: randomUUID(),
       p_risk_score: 10,
+      p_consent_version: "identity-review-consent-v1",
     },
     null,
     true

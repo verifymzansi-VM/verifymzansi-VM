@@ -66,6 +66,9 @@ async function computerMakesLink(page: Page, member: VerifiedMember) {
   await page.getByLabel("13-digit SA ID number").fill(syntheticIdNumber());
   await expect(page.getByText("ID number valid")).toBeVisible();
   await page.getByRole("button", { name: "Open camera" }).click();
+  await page
+    .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
+    .check();
   await page.getByRole("button", { name: "Continue on your phone" }).click();
   await expect(page.getByText("Waiting for your phone…")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Never send this code to anyone.")).toBeVisible();

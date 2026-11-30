@@ -18,6 +18,10 @@ import { foundationEvidenceMetadataSchema } from "./evidence-metadata";
 import { foundationVerificationStatusSchema } from "./verification-status";
 import { processIdentityNumber } from "../domains/verification/identity-processing";
 import { recordImagesTransformations } from "../media/images-allowance";
+import {
+  IDENTITY_REVIEW_CONSENT_MESSAGE,
+  IDENTITY_REVIEW_CONSENT_VERSION,
+} from "../verification/identity-check-consent";
 
 const encryptedNumber = z.strictObject({
   ciphertext: z.string().regex(/^[a-f0-9]{26}$/),
@@ -142,8 +146,11 @@ export async function submitFoundationIdentity(
   owner: string,
   idNumber: string,
   document: File,
-  selfie: File
+  selfie: File,
+  consentVersion: string
 ) {
+  if (consentVersion !== IDENTITY_REVIEW_CONSENT_VERSION)
+    throw new FoundationVerificationError(400, IDENTITY_REVIEW_CONSENT_MESSAGE);
   if (!/^\d{13}$/.test(idNumber) || !validateSaIdChecksum(idNumber))
     throw new FoundationVerificationError(400, "Check the 13-digit South African ID number");
   const dob = extractDobFromSaId(idNumber);
@@ -192,7 +199,7 @@ export async function submitFoundationIdentity(
   const id = await persistEvidence(api, service, owner, current.case_id, "id_front", idBytes);
   const face = await persistEvidence(api, service, owner, current.case_id, "selfie", faceBytes);
   const receipt = randomUUID();
-  const submitted = await service.rpc("register_identity_submission", {
+  const submitted = await service.rpc("register_identity_submission_with_consent", {
     p_case: current.case_id,
     // Completion returns the version under the same database lock as the last
     // upload transition. Later changes must still conflict at registration.
@@ -204,6 +211,9 @@ export async function submitFoundationIdentity(
     p_encrypted_number: identity.encryptedNumber,
     p_receipt: receipt,
     p_risk_score: risk.risk_score,
+    // The member's consent for staff to compare the photos, checked by the
+    // route; the database records it with the submission.
+    p_consent_version: consentVersion,
   });
   if (submitted.error)
     throw new FoundationVerificationError(

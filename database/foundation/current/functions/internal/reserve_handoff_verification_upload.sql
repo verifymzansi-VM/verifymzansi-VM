@@ -32,6 +32,10 @@ begin
     raise exception 'this phone link has both photos' using errcode='PT409',detail='handoff_done'; end if;
   if p_purpose='id_front' and h.fingerprint is null then
     raise exception 'ID details required' using errcode='PT409',detail='handoff_needs_id'; end if;
+  -- A link made before the consent was recorded cannot take the ID photo.
+  if p_purpose='id_front' and (h.consent_version is distinct from internal.identity_review_consent_version()
+      or h.consented_at is null) then
+    raise exception 'identity review consent required' using errcode='PT409',detail='identity_review_consent_required'; end if;
   perform c.id from private.evidence_cases c where c.id=h.case_id and c.subject_id=h.owner_id
     and c.kind='kyc' and c.status='open' for update;
   if p_purpose='selfie' then
@@ -45,9 +49,10 @@ begin
     returning id into artifact;
   select c.version into version from private.evidence_cases c where c.id=h.case_id;
   insert into private.frontend_verification_uploads(owner_id,request_id,session_id,case_id,case_version,purpose,
-      request_digest,artifact_id,id_request,capture_method,browser_liveness_passed)
+      request_digest,artifact_id,id_request,capture_method,browser_liveness_passed,consent_version,consented_at)
     values(h.owner_id,p_request,h.session_id,h.case_id,version,p_purpose,p_digest,artifact,prior,
-      case when p_purpose='selfie' then 'camera' end,p_browser_liveness_passed);
+      case when p_purpose='selfie' then 'camera' end,p_browser_liveness_passed,
+      case when p_purpose='id_front' then h.consent_version end,case when p_purpose='id_front' then h.consented_at end);
   return jsonb_build_object('artifact_id',artifact,'completed',false,
     'identity',case when p_purpose='id_front' then
       jsonb_build_object('fingerprint',h.fingerprint,'encrypted_number',h.encrypted_number) end);

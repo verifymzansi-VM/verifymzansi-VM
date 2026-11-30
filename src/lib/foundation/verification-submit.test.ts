@@ -4,6 +4,7 @@ import { File } from "node:buffer";
 import { randomBytes } from "node:crypto";
 import { submitFoundationIdentity } from "./verification-runtime";
 import { uploadToR2 } from "../services/storage";
+import { IDENTITY_REVIEW_CONSENT_VERSION } from "../verification/identity-check-consent";
 vi.mock("../services/storage", () => ({
   uploadToR2: vi.fn(async (value) => ({ key: value.key })),
   getR2ObjectBytes: vi.fn(),
@@ -64,30 +65,32 @@ const submit = () =>
     id(9),
     "8001015009087",
     image() as never,
-    image() as never
+    image() as never,
+    IDENTITY_REVIEW_CONSENT_VERSION
   );
 it("uses opaque journal keys and the revision returned by the last completed upload", async () => {
   await expect(submit()).resolves.toEqual({ submitted: true });
   expect(uploadToR2).toHaveBeenCalledTimes(2);
   expect(service.rpc).toHaveBeenCalledWith(
-    "register_identity_submission",
+    "register_identity_submission_with_consent",
     expect.objectContaining({
       p_expected_version: 7,
       p_id_artifact: id(2),
       p_selfie_artifact: id(3),
+      p_consent_version: IDENTITY_REVIEW_CONSENT_VERSION,
     })
   );
 });
 it("does not reread or retry registration to hide a concurrent revision change", async () => {
   const normal = service.rpc.getMockImplementation()!;
   service.rpc.mockImplementation((name, args) =>
-    name === "register_identity_submission"
+    name === "register_identity_submission_with_consent"
       ? Promise.resolve({ data: null, error: { code: "PT409" } })
       : normal(name, args)
   );
   await expect(submit()).rejects.toMatchObject({ status: 409 });
   expect(
-    service.rpc.mock.calls.filter(([name]) => name === "register_identity_submission")
+    service.rpc.mock.calls.filter(([name]) => name === "register_identity_submission_with_consent")
   ).toHaveLength(1);
   expect(api.rpc.mock.calls.filter(([name]) => name === "open_verification_case")).toHaveLength(1);
 });
@@ -99,5 +102,21 @@ it("refuses an object key outside the authorised case before writing storage", a
     return result;
   });
   await expect(submit()).rejects.toMatchObject({ status: 503 });
+  expect(uploadToR2).not.toHaveBeenCalled();
+});
+it("refuses without the member's consent for staff to compare the photos, before any write", async () => {
+  await expect(
+    submitFoundationIdentity(
+      api as never,
+      service as never,
+      id(9),
+      "8001015009087",
+      image() as never,
+      image() as never,
+      "identity-review-consent-v0"
+    )
+  ).rejects.toMatchObject({ status: 400 });
+  expect(service.rpc).not.toHaveBeenCalled();
+  expect(api.rpc).not.toHaveBeenCalled();
   expect(uploadToR2).not.toHaveBeenCalled();
 });

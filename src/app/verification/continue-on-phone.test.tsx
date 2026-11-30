@@ -2,7 +2,12 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContinueOnPhonePanel, type HandoffCodeCache } from "./continue-on-phone";
 
-const details = { idNumber: "8001015009087", firstName: "Thando", lastName: "Dlamini" };
+const details = {
+  idNumber: "8001015009087",
+  firstName: "Thando",
+  lastName: "Dlamini",
+  consentVersion: "identity-review-consent-v1",
+};
 const code = () => ({
   qr: { size: 21, path: "M0 0h1v1H0z" },
   expiresAt: new Date(Date.now() + 14 * 60_000).toISOString(),
