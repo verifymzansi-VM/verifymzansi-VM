@@ -45,10 +45,27 @@ const object = (n: number) => ({
 });
 const file = (name: string, size = 10) =>
   new File([new Uint8Array(size)], name, { type: "image/png" });
-function request(files: File[], { csrfValid = true, videoSource = "" } = {}) {
+const headers = {
+  origin: "https://verifymzansi.com",
+  cookie: `vm_csrf=${csrf}`,
+  "x-csrf-token": csrf,
+};
+/** A video sent as the whole body, as the posting forms send it. */
+function videoRequest(bytes: Uint8Array, extra: Record<string, string> = {}) {
+  return new NextRequest("https://verifymzansi.com/api/media/upload", {
+    method: "POST",
+    body: new Blob([bytes.slice()]),
+    headers: {
+      ...headers,
+      "content-type": "video/mp4",
+      "content-length": String(bytes.length),
+      ...extra,
+    },
+  });
+}
+function request(files: File[], { csrfValid = true } = {}) {
   const form = new FormData();
   for (const item of files) form.append("files", item);
-  if (videoSource) form.append("video_source", videoSource);
   return new NextRequest("https://verifymzansi.com/api/media/upload", {
     method: "POST",
     body: form,
@@ -99,10 +116,9 @@ describe("uploadFoundationMediaRequest", () => {
       [api, service],
       [api, service],
     ]);
-    expect(vi.mocked(uploadFoundationMedia).mock.calls.map((call) => call[2].name)).toEqual([
-      "a.png",
-      "b.png",
-    ]);
+    expect(
+      vi.mocked(uploadFoundationMedia).mock.calls.map((call) => (call[2] as File).name)
+    ).toEqual(["a.png", "b.png"]);
     expect(checkRateLimit).toHaveBeenCalledWith({
       key: "fixture-ip",
       action: "media:upload",
@@ -175,9 +191,9 @@ describe("uploadFoundationMediaRequest", () => {
 
   it("skips empty files and uploads the rest", async () => {
     await uploadFoundationMediaRequest(request([file("empty.png", 0), file("a.png")]));
-    expect(vi.mocked(uploadFoundationMedia).mock.calls.map((call) => call[2].name)).toEqual([
-      "a.png",
-    ]);
+    expect(
+      vi.mocked(uploadFoundationMedia).mock.calls.map((call) => (call[2] as File).name)
+    ).toEqual(["a.png"]);
   });
 
   it("reports a partial upload as 207 with the stored files and a neutral error", async () => {
@@ -237,18 +253,61 @@ describe("uploadFoundationMediaRequest", () => {
     });
   });
 
-  it("passes how a single video was prepared to the upload, and ignores unknown values", async () => {
-    await uploadFoundationMediaRequest(request([file("a.mp4")], { videoSource: "converted" }));
-    await uploadFoundationMediaRequest(request([file("b.mp4")], { videoSource: "uploaded" }));
-    await uploadFoundationMediaRequest(
-      request([file("c.mp4"), file("d.mp4")], { videoSource: "kept" })
+  it("reads a video sent as the body once, with the form's report from its headers", async () => {
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    vi.mocked(uploadFoundationMedia).mockResolvedValue({ ...object(1), kind: "video" });
+    const response = await uploadFoundationMediaRequest(
+      videoRequest(bytes, {
+        "x-video-source": "converted",
+        "x-video-encoder": "webcodecs",
+        "x-video-original-bytes": "2200000",
+      })
     );
-    expect(vi.mocked(uploadFoundationMedia).mock.calls.map((call) => call[5])).toEqual([
-      "converted",
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect(response.status).toBe(200);
+    expect(readBoundedRequestFormData).not.toHaveBeenCalled();
+    const call = vi.mocked(uploadFoundationMedia).mock.calls[0]!;
+    expect(call[2]).toEqual({ type: "video/mp4", size: 4, bytes });
+    expect(call[5]).toEqual({ source: "converted", encoder: "webcodecs", originalBytes: 2200000 });
+  });
+
+  it("ignores an unknown report and reads a video body sent without its length", async () => {
+    await uploadFoundationMediaRequest(
+      videoRequest(new Uint8Array([1]), { "x-video-source": "uploaded" })
+    );
+    expect(vi.mocked(uploadFoundationMedia).mock.calls[0]![5]).toBeUndefined();
+    const unsized = new NextRequest("https://verifymzansi.com/api/media/upload", {
+      method: "POST",
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1]));
+          controller.close();
+        },
+      }),
+      headers: { ...headers, "content-type": "video/mp4" },
+      duplex: "half",
+    } as ConstructorParameters<typeof NextRequest>[1]);
+    expect((await uploadFoundationMediaRequest(unsized)).status).toBe(200);
+    expect(vi.mocked(uploadFoundationMedia).mock.calls[1]![2]).toEqual({
+      type: "video/mp4",
+      size: 1,
+      bytes: new Uint8Array([1]),
+    });
+  });
+
+  it("refuses a video body that is longer than it said", async () => {
+    const response = await uploadFoundationMediaRequest(
+      videoRequest(new Uint8Array([1, 2, 3]), { "content-length": "2" })
+    );
+    expect(response.status).toBe(413);
+    expect(uploadFoundationMedia).not.toHaveBeenCalled();
+  });
+
+  it("refuses a video body over 50 MB before reading it", async () => {
+    const response = await uploadFoundationMediaRequest(
+      videoRequest(new Uint8Array(1), { "content-length": String(50 * 1024 * 1024 + 1) })
+    );
+    expect(response.status).toBe(413);
+    expect(uploadFoundationMedia).not.toHaveBeenCalled();
   });
 
   it.each([

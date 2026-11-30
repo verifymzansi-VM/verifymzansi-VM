@@ -273,7 +273,7 @@ it("stores only the 800 px WebP copy of a photo before completing its upload", a
   for (const call of vi.mocked(putImmutableR2Bytes).mock.calls.slice(1))
     expect(call[3]).toEqual({
       contentType: "image/webp",
-      cacheControl: "public, max-age=31536000, immutable",
+      cacheControl: "public, max-age=604800, immutable",
     });
 });
 
@@ -548,7 +548,7 @@ describe("video length and stored size at upload (M4.4)", () => {
           url: `https://media.verifymzansi.com/${input.key}`,
         })),
         {} as NodeJS.ProcessEnv,
-        "remuxed"
+        { source: "remuxed" }
       )
     ).resolves.toMatchObject({ kind: "video" });
     expect(attest).toHaveBeenCalledWith(
@@ -582,7 +582,7 @@ describe("video length and stored size at upload (M4.4)", () => {
         new File([bytes.slice().buffer], "clip.mp4", { type: "video/mp4" }),
         undefined,
         { VIDEO_UPLOAD_RULE: "enforce" } as unknown as NodeJS.ProcessEnv,
-        "kept"
+        { source: "kept" }
       ).then((result) => ({ result, attest }));
     };
     const done = await Promise.all([upload(), upload()]);

@@ -21,7 +21,10 @@ begin
         or (f.key='faststart' and jsonb_typeof(f.value)='boolean')
         or (f.key='problem' and (jsonb_typeof(f.value)='null'
           or (jsonb_typeof(f.value)='string' and length(f.value#>>'{}') between 1 and 20)))
-        or (f.key='source' and jsonb_typeof(f.value)='string' and f.value#>>'{}' in ('kept','remuxed','converted'))))) then
+        or (f.key='source' and jsonb_typeof(f.value)='string' and f.value#>>'{}' in ('kept','remuxed','converted'))
+        or (f.key='encoder' and jsonb_typeof(f.value)='string' and f.value#>>'{}' in ('webcodecs','ffmpeg'))
+        or (f.key='original_bytes' and case when jsonb_typeof(f.value)='number'
+          then f.value::numeric between 1 and 314572800 and f.value::numeric%1=0 else false end)))) then
     raise exception 'video facts invalid' using errcode='22023',detail='video_facts_invalid';end if;
   select m.* into object from private.media_objects m where m.id=p_object_id for update;
   if not found or object.kind<>'video' then

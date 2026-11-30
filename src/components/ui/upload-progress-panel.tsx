@@ -17,6 +17,8 @@ export interface UploadSlot {
 export interface UploadProgressValue {
   percent: number;
   phase?: "preparing" | "uploading";
+  /** While a video converts: about how many seconds are left (null: not known yet). */
+  secondsLeft?: number | null;
 }
 
 interface UploadProgressPanelProps {
@@ -32,6 +34,7 @@ interface UploadProgressPanelProps {
 interface ProgressPart {
   percent: number;
   phase?: "preparing" | "uploading";
+  secondsLeft?: number | null;
 }
 
 interface ProgressState {
@@ -80,7 +83,15 @@ function computeShown(
     if (previous && previous.phase === phase && previous.percent > percent) {
       percent = previous.percent;
     }
-    shown[slot] = { percent, phase };
+    // The slowest video still converting sets the slot's estimate.
+    const left = reported
+      .filter(([, part]) => part.phase === "preparing" && part.secondsLeft != null)
+      .map(([, part]) => part.secondsLeft as number);
+    shown[slot] = {
+      percent,
+      phase,
+      ...(phase === "preparing" && left.length ? { secondsLeft: Math.max(...left) } : {}),
+    };
   }
   return shown;
 }
@@ -97,7 +108,12 @@ export function useUploadProgress() {
   const setPart = useCallback((key: string, part: ProgressPart) => {
     setState((current) => {
       const previous = current.parts[key];
-      if (previous && previous.percent === part.percent && previous.phase === part.phase) {
+      if (
+        previous &&
+        previous.percent === part.percent &&
+        previous.phase === part.phase &&
+        previous.secondsLeft === part.secondsLeft
+      ) {
         return current;
       }
       const next = { ...current, parts: { ...current.parts, [key]: part } };
@@ -123,12 +139,16 @@ export function useUploadProgress() {
           weights.current[`${key}:${index}`] = file.size;
         });
         return (
-          value: Required<Pick<UploadProgressValue, "percent" | "phase">> & { file?: File }
+          value: Required<Pick<UploadProgressValue, "percent" | "phase">> & {
+            file?: File;
+            secondsLeft?: number | null;
+          }
         ) => {
           const index = files && value.file ? files.indexOf(value.file) : -1;
           setPart(index >= 0 ? `${key}:${index}` : key, {
             percent: value.percent,
             phase: value.phase,
+            secondsLeft: value.secondsLeft ?? null,
           });
         };
       },
@@ -149,6 +169,12 @@ function slotProgress(
   if (parts.length === 0) return null;
   const percent = Math.round(parts.reduce((sum, part) => sum + part.percent, 0) / parts.length);
   return { percent, phase: parts[0].phase };
+}
+
+/** "About 40 s left" or "About 2 min left" (rounded up to 5 s under a minute). */
+export function timeLeftLabel(seconds: number): string {
+  if (seconds < 60) return `About ${Math.max(5, Math.ceil(seconds / 5) * 5)} s left`;
+  return `About ${Math.round(seconds / 60)} min left`;
 }
 
 export function UploadProgressPanel({ slots, visible, progress }: UploadProgressPanelProps) {
@@ -224,6 +250,12 @@ export function UploadProgressPanel({ slots, visible, progress }: UploadProgress
                         : `${current.percent}%`}
                   </span>
                 </div>
+              )}
+              {current?.phase === "preparing" && current.secondsLeft != null && (
+                // Hidden from screen readers for the same reason as the number above.
+                <p className="mt-1 text-xs text-muted-foreground" aria-hidden="true">
+                  {timeLeftLabel(current.secondsLeft)}
+                </p>
               )}
             </div>
           </div>

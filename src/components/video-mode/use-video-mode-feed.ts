@@ -12,6 +12,13 @@ import {
 import { fetchSlides, mergeSlides, withoutRefs } from "@/lib/feed/slides-client";
 import type { FeedRef, FeedSlide } from "@/lib/feed/types";
 
+/** The feed's order and its first post, read with the page (src/app/video-mode/page.tsx). */
+export type VideoModeStart = {
+  refs: string[];
+  terminal: FeedTerminal;
+  slide: FeedSlide | null;
+};
+
 /** Post data (not media) for the next two posts and the one behind. */
 const LOOK_AHEAD = 2;
 /** The slides endpoint accepts at most four refs per request. */
@@ -77,25 +84,44 @@ function resumable(ctx: string | null, browse: FeedBrowse): FeedSession | null {
 
 export function useVideoModeFeed({
   initialBrowse,
+  start,
   ctx,
   activeId,
   fixtures,
 }: {
   initialBrowse: FeedBrowse;
+  /** The feed and its first post, read with the page: no request before the first post shows. */
+  start?: VideoModeStart | null;
   ctx: string | null;
   activeId: string | null;
   /** Development demo: fixed posts, no storage and no network. */
   fixtures?: FeedSlide[];
 }): VideoModeFeed {
   const [browse, setBrowse] = useState(initialBrowse);
-  // Refresh and Back from a post resume the stored session without a request.
-  const [resumed] = useState(() => (fixtures ? null : resumable(ctx, initialBrowse)));
+  // Refresh and Back from a post resume the stored session, and a fresh visit
+  // starts from the feed read with the page: either way without a request.
+  const [resumed] = useState(() => {
+    if (fixtures) return null;
+    const stored = resumable(ctx, initialBrowse);
+    if (stored || !start) return stored;
+    const refs = start.refs.map(decodeRef).filter((ref): ref is FeedRef => Boolean(ref));
+    return createBrowseSession(
+      initialBrowse,
+      describeBrowse(initialBrowse),
+      refs,
+      start.terminal,
+      null
+    );
+  });
   const [session, setSession] = useState<FeedSession | null>(resumed);
   const [status, setStatus] = useState<VideoModeFeed["status"]>(resumed ? "ready" : "loading");
   const [attempt, setAttempt] = useState(0);
-  const [slides, setSlides] = useState<Map<string, FeedSlide | null>>(
-    () => new Map((fixtures ?? []).map((slide) => [slide.id, usable(slide)]))
-  );
+  const [slides, setSlides] = useState<Map<string, FeedSlide | null>>(() => {
+    if (fixtures) return new Map(fixtures.map((slide) => [slide.id, usable(slide)]));
+    // The first post read with the page (only when this session came from it).
+    const first = start && resumed && start.refs[0] ? decodeRef(start.refs[0]) : null;
+    return new Map(first ? [[first.id, usable(start!.slide)]] : []);
+  });
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const inFlight = useRef(new Set<string>());
   const [reload, setReload] = useState(0);

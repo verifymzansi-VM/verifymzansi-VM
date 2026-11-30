@@ -101,7 +101,7 @@ describe("GET /api/media/serve for keys without a file extension", () => {
       expect(res.headers.get("Content-Length")).toBe("1024");
       expect(res.headers.get("Accept-Ranges")).toBe("bytes");
       expect(res.headers.get("Content-Type")).toBe("video/mp4");
-      expect(res.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+      expect(res.headers.get("Cache-Control")).toBe("public, max-age=604800, immutable");
       expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
       expect(res.headers.get("ETag")).toBe('"etag-video"');
       expect(sentCommands()).toEqual([

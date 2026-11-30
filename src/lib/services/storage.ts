@@ -9,6 +9,7 @@ import {
 import type { R2Bucket } from "@cloudflare/workers-types";
 import { createLogger } from "@/lib/utils/logger";
 import { isPlaywrightFoundationCopy } from "@/lib/supabase/playwright-mode";
+import { MEDIA_CACHE_CONTROL } from "@/lib/media/upload-policy";
 
 const log = createLogger("Storage");
 
@@ -406,7 +407,7 @@ export async function uploadToR2(params: UploadParams): Promise<UploadResult> {
   const cacheControl =
     params.bucket === (process.env.R2_PRIVATE_BUCKET || "verifymzansi-private")
       ? "private, no-store"
-      : "public, max-age=31536000, immutable";
+      : MEDIA_CACHE_CONTROL;
   const binding = await getR2BucketBinding(params.bucket);
   if (binding) {
     const result = await binding.put(params.key, new Uint8Array(buffer), {

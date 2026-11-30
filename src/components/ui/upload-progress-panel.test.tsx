@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { act, render, renderHook, screen } from "@testing-library/react";
-import { UploadProgressPanel, useUploadProgress, type UploadSlot } from "./upload-progress-panel";
+import {
+  timeLeftLabel,
+  UploadProgressPanel,
+  useUploadProgress,
+  type UploadSlot,
+} from "./upload-progress-panel";
 
 const slots: UploadSlot[] = [
   {
@@ -112,5 +117,54 @@ describe("useUploadProgress", () => {
     expect(result.current.values.videos?.percent).toBe(25);
     act(() => track({ phase: "uploading", percent: 100, file: videos[0] }));
     expect(result.current.values.videos?.percent).toBe(100);
+  });
+
+  it("shows about how long a conversion has left, under the bar, only while converting", () => {
+    const { rerender } = render(
+      <UploadProgressPanel
+        visible
+        slots={slots}
+        progress={{ video: { phase: "preparing", percent: 40, secondsLeft: 72 } }}
+      />
+    );
+    expect(screen.getByText("About 1 min left")).toBeInTheDocument();
+    rerender(
+      <UploadProgressPanel
+        visible
+        slots={slots}
+        progress={{ video: { phase: "preparing", percent: 3, secondsLeft: null } }}
+      />
+    );
+    expect(screen.queryByText(/left$/)).not.toBeInTheDocument();
+    rerender(
+      <UploadProgressPanel
+        visible
+        slots={slots}
+        progress={{ video: { phase: "uploading", percent: 40 } }}
+      />
+    );
+    expect(screen.queryByText(/left$/)).not.toBeInTheDocument();
+  });
+
+  it("words the estimate in seconds (rounded up to 5) or minutes", () => {
+    expect(timeLeftLabel(1)).toBe("About 5 s left");
+    expect(timeLeftLabel(41)).toBe("About 45 s left");
+    expect(timeLeftLabel(60)).toBe("About 1 min left");
+    expect(timeLeftLabel(150)).toBe("About 3 min left");
+  });
+
+  it("passes the slowest converting video's estimate to its slot", () => {
+    const { result } = renderHook(() => useUploadProgress());
+    const videos = [file(300), file(100)];
+    let track!: ReturnType<typeof result.current.trackVideo>;
+    act(() => {
+      track = result.current.trackVideo("videos", videos);
+    });
+    act(() => track({ phase: "preparing", percent: 50, file: videos[0], secondsLeft: 30 }));
+    act(() => track({ phase: "preparing", percent: 20, file: videos[1], secondsLeft: 90 }));
+    expect(result.current.values.videos?.secondsLeft).toBe(90);
+    act(() => track({ phase: "uploading", percent: 10, file: videos[0] }));
+    act(() => track({ phase: "uploading", percent: 10, file: videos[1] }));
+    expect(result.current.values.videos?.secondsLeft).toBeUndefined();
   });
 });
