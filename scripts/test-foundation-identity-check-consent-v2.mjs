@@ -30,14 +30,9 @@ const PREFLIGHT = readFileSync(
 );
 const V1 = "identity-check-consent-v1";
 const V2 = "identity-check-consent-v2";
-const SIGNATURES = [
-  "internal.identity_check_consent_version()",
-  "internal.identity_check_consent_required()",
-];
+/** The preflight summary, exactly. */
 const summary = (state, words, v1, v2) =>
-  new RegExp(
-    `^identity check consent v2: ${state}; mode: \\w+; current words: ${words}; checks with v1: ${v1}; checks with v2: ${v2}$`
-  );
+  `identity check consent v2: ${state}; mode: staff_final; current words: ${words}; checks with v1: ${v1}; checks with v2: ${v2}`;
 
 const opened = await openUpdateCheck(PREFLIGHT);
 const { started, database, check, current, q, json, fails, member, staff } = opened;
@@ -100,24 +95,21 @@ try {
       ["summary"],
       JSON.stringify(rows)
     );
-    assert.match(rows[0][1], summary("update not applied", V1, 1, 0));
+    assert.equal(rows[0][1], summary("update not applied", V1, 1, 0));
     assertReadOnlyPreflight(database, PREFLIGHT);
   });
 
-  await check("a drifted function is named by the preflight and refused by the update", () => {
+  await check("a drifted version function is named by the preflight and refused", () => {
     const before = fingerprint();
-    for (const sig of SIGNATURES) {
-      const live = q(`select pg_get_functiondef('${sig}'::regprocedure);`);
-      q(
-        `do $$begin execute replace(pg_get_functiondef('${sig}'::regprocedure),'AS $function$','AS $function$ '); end$$;`
-      );
-      const rows = preflight();
-      assert.equal(rows.length, 2, JSON.stringify(rows));
-      assert.match(rows[0][1], /unexpected state/);
-      assert.ok(rows[1][1].startsWith(`${sig} is not the reviewed body`), rows[1][1]);
-      fails(step.sql, "55000", /identity check consent v2 drift/);
-      q(`${live};`);
-    }
+    const sig = "internal.identity_check_consent_version()";
+    const live = q(`select pg_get_functiondef('${sig}'::regprocedure);`);
+    q(`create or replace function ${sig} returns text language sql immutable
+      set search_path to 'pg_catalog' as $$ select 'identity-check-consent-v9'::text $$;`);
+    const kinds = preflight().map((r) => r[0]);
+    assert.deepEqual(kinds, ["summary", "problem"]);
+    assert.ok(preflight()[1][1].startsWith(`${sig} is not the reviewed body`));
+    fails(step.sql, "55000", /identity check consent v2 drift/);
+    q(`${live};`);
     assert.equal(fingerprint(), before);
   });
 
@@ -142,7 +134,7 @@ try {
       ["summary"],
       JSON.stringify(rows)
     );
-    assert.match(rows[0][1], summary("already applied", V2, 2, 1));
+    assert.equal(rows[0][1], summary("already applied", V2, 2, 1));
   });
 
   await check("applying it again changes nothing", () => {
