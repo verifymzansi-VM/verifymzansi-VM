@@ -89,16 +89,23 @@ describe("the ID check setting", () => {
     );
   });
 
-  it("stays Manual until consent recording is live: the Didit settings are refused (409)", async () => {
-    const { api: writer, rpc } = api({ data: null, error: null });
-    for (const mode of ["staff_final", "automatic"] as const)
-      expect(await refusalOf(setIdentityCheckMode(writer, { mode, reason: "Launch" }))).toEqual({
-        status: 409,
-        reason: "identity_check_consent_pending",
-        error:
-          "The Didit settings switch on once consent recording is live. The setting stays Manual.",
+  it("saves the two Didit settings like Manual", async () => {
+    for (const mode of ["staff_final", "automatic"] as const) {
+      const { api: writer, rpc } = api({
+        data: { mode, changed: true, resumed: false },
+        error: null,
       });
-    expect(rpc).not.toHaveBeenCalled();
+      expect(await setIdentityCheckMode(writer, { mode, reason: "Launch: Didit on" })).toEqual({
+        mode,
+        changed: true,
+        resumed: false,
+      });
+      expect(rpc).toHaveBeenCalledWith(
+        "set_identity_check_mode",
+        { p_mode: mode, p_reason: "Launch: Didit on" },
+        { get: false }
+      );
+    }
   });
 
   it("can be changed only by staff with a recent 2-step check: an expired one is sent to verify again", async () => {

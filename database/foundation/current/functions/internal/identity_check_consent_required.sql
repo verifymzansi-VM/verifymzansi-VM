@@ -7,7 +7,8 @@ CREATE OR REPLACE FUNCTION internal.identity_check_consent_required()
  SET search_path TO 'pg_catalog'
 AS $function$
 begin
-  if new.consent_version is distinct from internal.identity_check_consent_version() or new.consented_at is null then
+  if new.consented_at is null or new.consent_version is null
+    or new.consent_version not in (internal.identity_check_consent_version(), 'identity-check-consent-v1') then
     raise exception 'identity check consent required' using errcode='PT409',detail='identity_check_consent_required';
   end if;
   return new;

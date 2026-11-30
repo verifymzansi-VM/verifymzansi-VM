@@ -118,6 +118,35 @@ reviewed bodies (or this update's). Read-only preflight:
 the website first). Behaviour test:
 `scripts/test-foundation-deleted-post-media.mjs`.
 
+## New consent words for the automatic ID check, 30 November 2026
+
+`20261130220032_identity_check_consent_v2.sql` is pending (see the applied
+register). On "Didit, staff have the final say", and when Didit is unsure or a
+member asks a person to look again, VerifyMzansi staff also compare the member's
+selfie with the ID photo, so the consent words of the automatic check now name
+staff too ("and that, where needed, VerifyMzansi staff also compare my selfie
+with my ID photo"). The version changes with the words, on both sides together.
+
+- **The version.** `internal.identity_check_consent_version()` returns
+  `identity-check-consent-v2`, the website's `IDENTITY_CHECK_CONSENT_VERSION`.
+- **A short window for the earlier words.**
+  `internal.identity_check_consent_required()` (the trigger on new checks, full
+  body) accepts the current words and, for now, `identity-check-consent-v1` too,
+  so the live website keeps starting checks between the apply and the deploy. A
+  later update removes `identity-check-consent-v1` once the new website is
+  deployed; that changes only the trigger function's body, so it needs no
+  contract step. Checks already recorded keep the version the member agreed to.
+- **Guard.** It refuses with 55000 unless both functions have the bodies of
+  `20261124235920_identity_check_consent.sql` (or this update's).
+
+Expand only: no command, argument, grant, column or trigger changes. ORDER:
+**apply-first** (apply, then merge and deploy): the website of this pull request
+sends `identity-check-consent-v2`, which the database refuses until the update
+is applied; after it, both versions are accepted. Read-only preflight:
+`../preflight/20261130220032_identity_check_consent_v2.check.sql`. No rollback
+file: undo it with a forward update. Behaviour checks:
+`scripts/test-foundation-identity-check-consent-v2.mjs`.
+
 ## The member's consent before staff compare the photos, 30 November 2026
 
 `20261130180549_identity_review_consent.sql` was applied on 30 November 2026
@@ -9322,5 +9351,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (fingerprint.sql, read-only, 21:05 UTC) matched the full replay (except the
   known schema grant difference)
 - `20261130190500_deleted_post_media_and_video_report.sql`: pending; apply-first
+- `20261130220032_identity_check_consent_v2.sql`: pending; apply-first
+  (preflight `../preflight/20261130220032_identity_check_consent_v2.check.sql`)
 
 <!-- applied-register:end -->

@@ -51,6 +51,11 @@ describe("automatic ID checks, member side", () => {
   it("names the provider on the consent step with links to its two notices", () => {
     const consent = readFileSync(join(root, CONSENT_STEP), "utf8");
     expect(consent).toMatch(/VerifyMzansi asks Didit, our independent verification partner/);
+    // Staff also compare the photos on "Didit, staff have the final say" and
+    // when the member asks a person to look again (consent v2).
+    expect(consent.replace(/\s+/g, " ")).toContain(
+      "where needed, VerifyMzansi staff also compare my selfie with my ID photo"
+    );
     // Where Didit handles the data, as the Privacy Policy's Didit entry says
     // (settled legal answer D3: every country named at the ID consent step).
     expect(consent.replace(/\s+/g, " ")).toContain(

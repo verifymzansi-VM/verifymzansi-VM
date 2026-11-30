@@ -255,7 +255,8 @@ export function IndependentCheckStart({
         >
           I agree that VerifyMzansi asks Didit, our independent verification partner, to check my ID
           and my face, with my data held in Ireland (European Union) and some of Didit&apos;s
-          providers in the United States, as described in the{" "}
+          providers in the United States, and that, where needed, VerifyMzansi staff also compare my
+          selfie with my ID photo, as described in the{" "}
           <Link href="/privacy" prefetch={false} target="_blank" rel="noopener" className={LINK}>
             privacy policy
           </Link>
