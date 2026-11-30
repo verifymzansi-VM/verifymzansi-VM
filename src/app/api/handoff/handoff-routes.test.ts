@@ -158,6 +158,7 @@ describe("the computer makes a link", () => {
         idNumber: "8001015009087",
         firstName: "Thando Sipho",
         lastName: "Dlamini",
+        consentVersion: "identity-review-consent-v1",
       })
     );
     expect(res.status).toBe(200);
@@ -171,6 +172,7 @@ describe("the computer makes a link", () => {
       p_first_name: "Thando Sipho",
       p_last_name: "Dlamini",
       p_with_id: true,
+      p_consent_version: "identity-review-consent-v1",
     });
     const attach = serviceRpc.mock.calls.find((c) => c[0] === "attach_capture_handoff_identity")!;
     expect(attach[1]).toEqual({
@@ -186,6 +188,37 @@ describe("the computer makes a link", () => {
     );
     // Without a configured address, the link uses this request's own origin.
     expect(vi.mocked(handoffLink).mock.calls[0][0]).toBe("https://verifymzansi.com");
+  });
+
+  it("makes a link with the ID photo only with the member's consent for staff to compare the photos", async () => {
+    for (const consentVersion of [undefined, "", "identity-review-consent-v0"]) {
+      const res = await start(
+        json("/api/verification/handoff", {
+          idNumber: "8001015009087",
+          firstName: "Thando Sipho",
+          lastName: "Dlamini",
+          ...(consentVersion === undefined ? {} : { consentVersion }),
+        })
+      );
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ code: "identity_review_consent_required" });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+    // The database's refusal gets the same answer.
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "PT409", details: "identity_review_consent_required" },
+    });
+    const refused = await start(
+      json("/api/verification/handoff", {
+        idNumber: "8001015009087",
+        firstName: "Thando Sipho",
+        lastName: "Dlamini",
+        consentVersion: "identity-review-consent-v1",
+      })
+    );
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: "identity_review_consent_required" });
   });
 
   it("needs a signed-in member, valid details and a same-site request", async () => {

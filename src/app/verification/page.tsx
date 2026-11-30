@@ -55,6 +55,7 @@ import { CameraCapture } from "@/components/ui/camera-capture";
 import { isValidSaPhone, sanitizeSaPhoneInput } from "@/lib/utils/phone";
 import { SHOW_LOCATION_DETECTION } from "@/lib/hidden-features";
 import { identityCheckView } from "@/lib/verification/identity-check-view";
+import { IDENTITY_REVIEW_CONSENT_VERSION } from "@/lib/verification/identity-check-consent";
 import {
   AutomaticCheckFallbackNote,
   IndependentCheckApproved,
@@ -64,6 +65,7 @@ import {
   IndependentCheckLoading,
   IndependentCheckStart,
   IndependentCheckWithStaff,
+  StaffReviewConsent,
   useCheckDocument,
   useIdentityCheck,
   useIdentityCheckPolling,
@@ -562,6 +564,9 @@ export default function VerificationPage() {
   // Capture tokens issued when each camera started (sent with the photo).
   const [idCaptureToken, setIdCaptureToken] = useState<string | null>(null);
   const [selfieCaptureToken, setSelfieCaptureToken] = useState<string | null>(null);
+  // The member's consent for staff to compare the selfie with the ID photo,
+  // sent with the ID photo or the phone link (owner decision Q22).
+  const [reviewConsent, setReviewConsent] = useState(false);
   const [province, setProvince] = useState("");
   const [city, setCity] = useState("");
 
@@ -687,6 +692,9 @@ export default function VerificationPage() {
   );
   const isPhoneReady = phoneVerified || persistedPhoneVerified || completedSteps.includes("phone");
   const isIdReady = persistedIdUploaded || isIdFormReady;
+  // Asked once, before the ID photo is sent; an ID photo already sent carries
+  // its own recorded consent.
+  const reviewConsentNeeded = !persistedIdUploaded && !uploadReceipts.id_doc;
   const isSelfieReady = persistedSelfieUploaded || isSelfieFormReady;
   const persistedLocationSubmitted = ["approved"].includes(
     serverStepMap.get("location")?.status ?? ""
@@ -1297,6 +1305,7 @@ export default function VerificationPage() {
       fd.append("idDocumentType", "sa_id");
       fd.append("captureMethod", "camera");
       if (idCaptureToken) fd.append("captureToken", idCaptureToken);
+      if (reviewConsent) fd.append("consentVersion", IDENTITY_REVIEW_CONSENT_VERSION);
       return fd;
     }, "ID document");
 
@@ -1377,9 +1386,22 @@ export default function VerificationPage() {
       });
       return;
     }
+    if (!reviewConsent) {
+      toast({
+        title: "Tick the box to agree first",
+        description: "Then continue on your phone.",
+        variant: "destructive",
+      });
+      return;
+    }
     setHandoff({
       step: "id_doc",
-      details: { idNumber, firstName: normalizedFirstName, lastName: normalizedLastName },
+      details: {
+        idNumber,
+        firstName: normalizedFirstName,
+        lastName: normalizedLastName,
+        consentVersion: IDENTITY_REVIEW_CONSENT_VERSION,
+      },
     });
   }
 
@@ -2117,6 +2139,14 @@ export default function VerificationPage() {
                           )}
                         </div>
 
+                        {reviewConsentNeeded && (
+                          <StaffReviewConsent
+                            checked={reviewConsent}
+                            disabled={verificationSubmissionBlocked || isUploadingId}
+                            onChange={setReviewConsent}
+                          />
+                        )}
+
                         <div className="space-y-3">
                           <FieldGroupHeading
                             title={idReviewing ? "Check your photo" : "Photo of your ID"}
@@ -2165,7 +2195,12 @@ export default function VerificationPage() {
                           </Button>
                           <Button
                             onClick={goToSelfieStep}
-                            disabled={!isIdReady || isUploadingId || verificationSubmissionBlocked}
+                            disabled={
+                              !isIdReady ||
+                              (reviewConsentNeeded && !reviewConsent) ||
+                              isUploadingId ||
+                              verificationSubmissionBlocked
+                            }
                             variant="trust-verified"
                             size="lg"
                             className="w-full sm:w-auto sm:min-w-40"

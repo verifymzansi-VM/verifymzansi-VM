@@ -47,6 +47,11 @@ import { hasDatabaseReason } from "./error-reasons";
 import { grantChannel, issueCaptureToken } from "./capture-token";
 import { refuseWhileAutomaticCheckOpen } from "./identity-check";
 import {
+  IDENTITY_REVIEW_CONSENT_CODE,
+  IDENTITY_REVIEW_CONSENT_MESSAGE,
+  IDENTITY_REVIEW_CONSENT_VERSION,
+} from "../verification/identity-check-consent";
+import {
   CAPTURE_TOKEN_UNAVAILABLE,
   failure as tokenFailure,
   readKind,
@@ -112,6 +117,9 @@ const startBody = z.union([
     idNumber: z.string().regex(/^\d{13}$/),
     firstName: z.string().min(1).max(400),
     lastName: z.string().min(1).max(400),
+    // The member's consent for staff to compare the photos, given on the
+    // computer before the phone takes the ID photo.
+    consentVersion: z.string().max(100).optional(),
   }),
 ]);
 
@@ -148,11 +156,24 @@ export async function handleStartCaptureHandoff(request: NextRequest): Promise<N
           )
         : null;
     if (details && "error" in details) return reply(400, { error: details.error });
+    // The server forwards the member's tick only: without it, no link with
+    // the ID photo.
+    const consentVersion = "consentVersion" in body.data ? body.data.consentVersion : undefined;
+    if (details && consentVersion !== IDENTITY_REVIEW_CONSENT_VERSION)
+      return reply(400, {
+        error: IDENTITY_REVIEW_CONSENT_MESSAGE,
+        code: IDENTITY_REVIEW_CONSENT_CODE,
+      });
     const token = newHandoffSecret();
     const started = await caller.api.rpc("start_capture_handoff", {
       p_token_sha256: sha256Hex(token),
       ...(details
-        ? { p_first_name: details.firstName, p_last_name: details.lastName, p_with_id: true }
+        ? {
+            p_first_name: details.firstName,
+            p_last_name: details.lastName,
+            p_with_id: true,
+            p_consent_version: IDENTITY_REVIEW_CONSENT_VERSION,
+          }
         : {}),
     });
     if (started.error) {
@@ -160,6 +181,11 @@ export async function handleStartCaptureHandoff(request: NextRequest): Promise<N
       if (error.code === "PT429") return reply(429, { error: HANDOFF_MESSAGES.rateLimited });
       if (hasDatabaseReason(error, "handoff_needs_id"))
         return reply(409, { error: HANDOFF_MESSAGES.needsId, code: "handoff_needs_id" });
+      if (hasDatabaseReason(error, IDENTITY_REVIEW_CONSENT_CODE))
+        return reply(409, {
+          error: IDENTITY_REVIEW_CONSENT_MESSAGE,
+          code: IDENTITY_REVIEW_CONSENT_CODE,
+        });
       // No live, confirmed, active account behind this session.
       if (error.code === "42501") return reply(403, { error: HANDOFF_MESSAGES.inactive });
       rpcFailure(error);
@@ -297,6 +323,12 @@ function phoneRefusal(
     };
   if (hasDatabaseReason(error, "handoff_done"))
     return { status: 409, body: { error: HANDOFF_MESSAGES.done, code: "handoff_done" } };
+  // A link made before the consent was recorded cannot take the ID photo.
+  if (hasDatabaseReason(error, IDENTITY_REVIEW_CONSENT_CODE))
+    return {
+      status: 409,
+      body: { error: HANDOFF_MESSAGES.unavailable, code: IDENTITY_REVIEW_CONSENT_CODE },
+    };
   if (hasDatabaseReason(error, "handoff_unavailable"))
     return {
       status: 409,

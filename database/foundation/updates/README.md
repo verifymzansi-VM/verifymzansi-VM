@@ -118,6 +118,87 @@ reviewed bodies (or this update's). Read-only preflight:
 the website first). Behaviour test:
 `scripts/test-foundation-deleted-post-media.mjs`.
 
+## The member's consent before staff compare the photos, 30 November 2026
+
+`20261130180549_identity_review_consent.sql` is pending (see the applied
+register). Launch checklist item 92 (the owner's answer to Q22, 28 November
+2026; legal review pack question L1; settled answers D5 and D6): before staff
+compare the selfie with the ID photo, the Get verified flow asks for the same
+separate, recorded consent as the automatic route, and SQL refuses a staff-route
+submission without it.
+
+- **One place for the version.** `internal.identity_review_consent_version()`
+  returns `identity-review-consent-v1`, the website's
+  `IDENTITY_REVIEW_CONSENT_VERSION`. Change both together when the words change.
+- **Given on the ID step.** `api.reserve_frontend_verification_upload` gains the
+  optional argument `p_consent_version` (the member's own call). A new ID photo
+  receipt is refused without the current version (PT409, detail
+  `identity_review_consent_required`) and records it with the time
+  (`private.frontend_verification_uploads` gains `consent_version` and
+  `consented_at`). `api.start_capture_handoff` gains the same argument: a
+  "Continue on your phone" link that takes the ID photo needs it and records it
+  (`private.capture_handoffs` gains the two columns), and the phone's ID photo
+  receipt takes it (`internal.reserve_handoff_verification_upload`, full body; a
+  link without it cannot take the ID photo). A selfie, or a selfie-only link,
+  asks nothing more: the consent given with the ID photo covers it.
+- **Kept with the submission.** `private.verification_identity_submissions`
+  gains `consent_version` and `consented_at`, so the consent lasts exactly as
+  long as the identity record it allowed and goes with it (D5).
+  `internal.register_identity_submission` gains `p_consent_version` and
+  `p_consented_at` (both or neither, never in the future) and refuses a
+  staff-route submission without the current version (PT409, detail
+  `identity_review_consent_required`). The upload completion
+  (`internal.complete_frontend_verification_upload`, full body) passes the
+  consent of the submission's ID photo. The new service command
+  `api.register_identity_submission_with_consent` registers a submission the
+  website's server makes itself (the older multipart route) with the member's
+  consent, recorded at the time of the call. The baseline service command
+  `api.register_identity_submission` keeps its arguments and body; without
+  consent it now registers only automatic-route submissions (a later contract
+  step can remove it). A submission whose receipt is an automatic identity check
+  asks nothing more (its check holds its own recorded consent), so nobody is
+  asked twice. `internal.verification_submission_immutable` (full body) keeps
+  the recorded consent unchangeable.
+- **Guard.** It refuses with 55000 unless the eight functions it replaces and
+  `api.register_identity_submission` have their reviewed bodies, and all 18 new
+  pieces are absent or all present.
+
+Expand only: every command keeps its name and every existing call; each new
+argument is optional. Existing receipts, links and submissions keep their empty
+consent and carry on; only a new ID photo, a new link with the ID photo, and a
+new staff-route submission need it. ORDER: **apply-first** (apply, then merge
+and deploy straight after): the website of this pull request sends the new
+argument, which exists only once the update is applied. Between the apply and
+the deploy the live website sends no consent, so a member who sends an ID photo
+or makes a phone link in those minutes is refused and sends it again from the
+new page, and a member who sent the ID photo before the apply is refused at the
+selfie and starts the ID step again. Read-only preflight:
+`../preflight/20261130180549_identity_review_consent.check.sql`. No rollback
+file: recorded consent is evidence, so undo it with a forward update. Behaviour
+checks: `scripts/test-foundation-identity-review-consent.mjs`.
+
+## Multi-listing packages on sale, 30 November 2026
+
+`20261130180449_package_sales_on.sql` is pending (see the applied register).
+Launch checklist item 89 (the owner's answer to Q10, 28 November 2026: "Switch
+it on. Do not put any restrictions."): the packages sales switch
+`private.slot_package_sales` is turned on with its reason and time. No command,
+argument, grant, function body or other row changes, and no limit is added: the
+existing minimum, the online maximum per payment and invoices for larger orders
+stay as they are. The website already shows the Multi-listing page and the
+package checkout; from the update they sell instead of answering "Multi-listing
+packages are not on sale yet."
+
+- **Guard.** It refuses with 55000 unless the switch table has its reviewed
+  columns and its one row, and the current posting terms state the package rules
+  (posting-v6 or later). Applying it again changes nothing.
+
+ORDER: **apply-first** (or any time): the live website already follows the
+switch. Read-only preflight:
+`../preflight/20261130180449_package_sales_on.check.sql` (the switch, when and
+why it last changed, the posting terms, and package counts). To switch packages
+off again, write a forward update.
+
 ## Posting form display fields; business numbers from the verified phone, 28 November 2026
 
 `20261128012529_posting_form_display_fields.sql` was applied on 28 November 2026
@@ -9231,7 +9312,9 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   UTC; apply-first; preflight before it: not applied, 0 business posts with a
   different stored number; production fingerprint after it (fingerprint.sql,
   read-only) matched the full replay (except the known schema grant difference)
-
+- `20261130180449_package_sales_on.sql`: pending; apply-first (or any time)
+- `20261130180549_identity_review_consent.sql`: pending; apply-first (apply,
+  then merge and deploy straight after)
 - `20261130190500_deleted_post_media_and_video_report.sql`: pending; apply-first
 
 <!-- applied-register:end -->

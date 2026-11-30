@@ -34,6 +34,8 @@
       "triggers": "534926ff5fd0890045de1f0a6122bcd6"
     },
     "pendingApplication": [
+      "20261130180449_package_sales_on.sql",
+      "20261130180549_identity_review_consent.sql",
       "20261130190500_deleted_post_media_and_video_report.sql"
     ]
   },
@@ -41,7 +43,7 @@
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 137,
+  "updateCount": 139,
   "lastUpdate": "20261130190500_deleted_post_media_and_video_report.sql",
   "categories": {
     "column_grants": {
@@ -49,8 +51,8 @@
       "fingerprint": "5e5623672e80b927048d8553487d5442"
     },
     "columns": {
-      "items": 1549,
-      "fingerprint": "a9c783fed542f6c4fb8a22b5e246587d"
+      "items": 1555,
+      "fingerprint": "e3927e81399bfc39e5ef43b3e9bc6a0f"
     },
     "constraints": {
       "items": 1351,
@@ -61,16 +63,16 @@
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1220,
-      "fingerprint": "6ae57150622156318f5163f2b7141bf6"
+      "items": 1222,
+      "fingerprint": "cb89f92e0ec115150186d991dbf24cc9"
     },
     "function_grants": {
-      "items": 874,
-      "fingerprint": "fcef91c4817b006d6ab932ff1fae92dc"
+      "items": 875,
+      "fingerprint": "737b3ad83dc6d9de95d0ef63d499ad42"
     },
     "function_metadata": {
-      "items": 1220,
-      "fingerprint": "4f07f09fb268b52548646e1e645ea87e"
+      "items": 1222,
+      "fingerprint": "af8a762c090c7f85000a8496a28c9ba4"
     },
     "indexes": {
       "items": 620,
