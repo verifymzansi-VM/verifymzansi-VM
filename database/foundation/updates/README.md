@@ -80,6 +80,44 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## A deleted post's files go at the next clean-up; the video report, 30 November 2026
+
+`20261130190500_deleted_post_media_and_video_report.sql` is pending (see the
+applied register). Video plan, launch checklist item 86 (findings 241 and 273).
+Two replaced function bodies; no command, argument, result, table, column or
+grant changes.
+
+- **A deleted post's files go at once.** `internal.delete_post` (full body), the
+  owner's Delete, marks the deleted post's photos and videos, and its edit
+  copy's, `cleanup_required` with no lease when nothing else uses them (no other
+  post, staff hold, profile or organisation: `internal.media_object_in_use`, the
+  clean-up's own test). The media clean-up (every 5 minutes) deletes them from
+  storage and then purges the edge cache by prefix
+  (`src/lib/foundation/retention-jobs.ts`, inert until the owner sets
+  `MEDIA_CACHE_PURGE_TOKEN`), instead of a day after the unlink. Edits, the post
+  lifecycle and account erasure keep the day's wait (an edit moves its files
+  between rows).
+- **Reposts get new ids (finding 273).** `reserve_frontend_media_upload` reuses
+  only `intent` or `ready` files, so an identical repost after a delete gets a
+  new file and key, and a live repost is never deleted or purged.
+- **The posting form's video report.** `internal.complete_frontend_video_upload`
+  (full body) also accepts `encoder` (`webcodecs`, the phone's own encoder, or
+  `ffmpeg`) and `original_bytes` (the picked file's size, 1 to 300 MB) in
+  `p_facts`. Measurements only; nothing is decided from them.
+- **Copies expire within 7 days.** Stored files are written with
+  `Cache-Control: public, max-age=604800, immutable` from this release
+  (`MEDIA_CACHE_CONTROL`); files stored before keep the one-year header until
+  the Cloudflare cache rule on the media host caps it (owner step).
+
+ORDER: apply first, then merge. The live website sends neither new fact and
+deletes posts as before. It refuses with 55000 unless both functions have their
+reviewed bodies (or this update's). Read-only preflight:
+`../preflight/20261130190500_deleted_post_media_and_video_report.check.sql`
+(expect one summary row reading "update not applied"); rollback:
+`../rollback/20261130190500_deleted_post_media_and_video_report.down.sql` (undo
+the website first). Behaviour test:
+`scripts/test-foundation-deleted-post-media.mjs`.
+
 ## New consent words for the automatic ID check, 30 November 2026
 
 `20261130220032_identity_check_consent_v2.sql` is pending (see the applied
@@ -9312,6 +9350,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   photo; after it: already applied; production fingerprint after it
   (fingerprint.sql, read-only, 21:05 UTC) matched the full replay (except the
   known schema grant difference)
+- `20261130190500_deleted_post_media_and_video_report.sql`: pending; apply-first
 - `20261130220032_identity_check_consent_v2.sql`: pending; apply-first
   (preflight `../preflight/20261130220032_identity_check_consent_v2.check.sql`)
 

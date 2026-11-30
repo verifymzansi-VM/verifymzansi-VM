@@ -10,7 +10,7 @@ import {
   uploadMediaFileViaServer,
   uploadMediaViaServer,
 } from "@/app/post/_lib/server-media-upload";
-import type { VideoSource } from "@/lib/media/video-rule";
+import type { VideoReport } from "@/lib/media/video-rule";
 import type { UploadArea } from "@/types/enums";
 
 const log = createLogger("ListingMediaUpload");
@@ -70,12 +70,12 @@ async function uploadListingVideoViaServer({
   file,
   area,
   onProgress,
-  videoSource,
+  videoReport,
 }: {
   file: File;
   area: UploadArea;
   onProgress?: (percent: number) => void;
-  videoSource: VideoSource;
+  videoReport: VideoReport;
 }): Promise<string> {
   return uploadMediaFileViaServer({
     file,
@@ -83,7 +83,7 @@ async function uploadListingVideoViaServer({
     fallbackMessage: VIDEO_FIELD_MESSAGE,
     preferPayloadError: true,
     onProgress,
-    videoSource,
+    videoReport,
   });
 }
 
@@ -121,12 +121,12 @@ export async function uploadListingVideoFiles({
           file,
           area,
           onProgress,
-          uploadViaServer: (uploadFile, onUploadProgress, videoSource) =>
+          uploadViaServer: (uploadFile, onUploadProgress, videoReport) =>
             uploadListingVideoViaServer({
               file: uploadFile,
               area,
               onProgress: onUploadProgress,
-              videoSource,
+              videoReport,
             }),
         })
       )

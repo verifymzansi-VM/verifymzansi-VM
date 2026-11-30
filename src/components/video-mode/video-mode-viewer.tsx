@@ -30,7 +30,11 @@ import { useAutoHide } from "@/components/video-mode/use-auto-hide";
 import { captionBottom, captionTop } from "@/components/video-mode/letterbox";
 import { useConstrainedNetwork, VideoModeMedia } from "@/components/video-mode/video-mode-media";
 import { VideoModeSeek } from "@/components/video-mode/video-mode-seek";
-import { useVideoModeFeed, type VideoModePost } from "@/components/video-mode/use-video-mode-feed";
+import {
+  useVideoModeFeed,
+  type VideoModePost,
+  type VideoModeStart,
+} from "@/components/video-mode/use-video-mode-feed";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDwellView } from "@/components/immersive/use-dwell-view";
 import {
@@ -334,9 +338,12 @@ type Gesture = {
 
 export function VideoModeViewer({
   initialBrowse,
+  start,
   fixtures,
 }: {
   initialBrowse: FeedBrowse;
+  /** The feed and its first post, read with the page (a fresh visit only). */
+  start?: VideoModeStart | null;
   /** Development demo at /dev/video-mode: fixed posts, no analytics, no storage. */
   fixtures?: FeedSlide[];
 }) {
@@ -370,6 +377,7 @@ export function VideoModeViewer({
 
   const feed = useVideoModeFeed({
     initialBrowse,
+    start: initialPosition.ctx || initialPosition.post ? null : start,
     ctx: initialPosition.ctx,
     activeId: active.id,
     fixtures,

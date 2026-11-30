@@ -5,7 +5,9 @@ import { readVideoBlobFacts, readVideoBytesFacts, type VideoFileFacts } from "./
 import {
   MAX_KEPT_VIDEO_BITS_PER_SECOND,
   VIDEO_RULE_MESSAGE,
+  readVideoReport,
   videoPreparation,
+  videoReportHeaders,
   videoRuleProblem,
   videoUploadFacts,
   type VideoRuleProblem,
@@ -269,10 +271,49 @@ describe("videoPreparation (what the phone does before upload, phase 1b)", () =>
 
   it("stores how the form prepared the video, and only the three known values", async () => {
     const facts = await factsOf(clip());
-    expect(videoUploadFacts(facts, null, "remuxed")).toMatchObject({ source: "remuxed" });
+    expect(videoUploadFacts(facts, null, { source: "remuxed" })).toMatchObject({
+      source: "remuxed",
+    });
     expect(videoUploadFacts(facts, null)).not.toHaveProperty("source");
-    expect(videoUploadFacts(facts, null, "uploaded" as unknown as VideoSource)).not.toHaveProperty(
-      "source"
-    );
+    expect(
+      videoUploadFacts(facts, null, { source: "uploaded" as unknown as VideoSource })
+    ).not.toHaveProperty("source");
+  });
+
+  it("stores the encoder and the original's size the form reports", async () => {
+    const facts = await factsOf(clip());
+    expect(
+      videoUploadFacts(facts, null, {
+        source: "converted",
+        encoder: "webcodecs",
+        originalBytes: 2_200_000,
+      })
+    ).toMatchObject({ source: "converted", encoder: "webcodecs", original_bytes: 2_200_000 });
+  });
+
+  it("reads a report from upload headers and drops what it does not know", () => {
+    const read = (values: Record<string, string>) => readVideoReport(new Headers(values));
+    const report = {
+      source: "converted",
+      encoder: "ffmpeg",
+      originalBytes: 123_456,
+    } as const;
+    expect(read(videoReportHeaders(report))).toEqual(report);
+    expect(read({})).toBeUndefined();
+    expect(read({ "x-video-source": "uploaded" })).toBeUndefined();
+    // A kept video was not encoded; unknown encoders and sizes are dropped.
+    expect(read({ "x-video-source": "kept", "x-video-encoder": "ffmpeg" })).toEqual({
+      source: "kept",
+    });
+    expect(
+      read({
+        "x-video-source": "remuxed",
+        "x-video-encoder": "gpu",
+        "x-video-original-bytes": "314572801",
+      })
+    ).toEqual({ source: "remuxed" });
+    expect(read({ "x-video-source": "remuxed", "x-video-original-bytes": "-5" })).toEqual({
+      source: "remuxed",
+    });
   });
 });

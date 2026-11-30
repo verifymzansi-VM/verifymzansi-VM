@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildFixtureSlides } from "@/app/dev/immersive/fixtures";
 import { defaultBrowse } from "@/lib/feed/browse";
+import { encodeRef, slideRef } from "@/lib/feed/refs";
 import { VideoModeViewer } from "./video-mode-viewer";
 import { AUTO_HIDE_MS } from "./use-auto-hide";
 
@@ -164,5 +165,31 @@ describe("Video mode auto-hide", () => {
     );
     expect(names[0]).toMatch(/^Tourism and events/);
     expect(names.slice(1)).toEqual(["Business", "Market", "Province and filters"]);
+  });
+});
+
+describe("Video mode first post (launch checklist item 42)", () => {
+  it("shows the first post read with the page at once, with no request first", async () => {
+    const slides = buildFixtureSlides();
+    const first = slides.find((slide) => slide.media[0]?.kind === "photo") ?? slides[0]!;
+    // A fresh visit: no position left in the address by the tests above.
+    window.history.replaceState(null, "", "/video-mode");
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => new Promise<Response>(() => {}));
+    render(
+      <VideoModeViewer
+        initialBrowse={defaultBrowse(first.vertical)}
+        start={{ refs: [encodeRef(slideRef(first))], terminal: "exhausted", slide: first }}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    // No reply ever arrives, yet the first post is on screen.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(first.title);
+    const requested = fetchSpy.mock.calls.map(([input]) => String(input));
+    expect(requested.some((url) => url.includes("/api/feed/browse"))).toBe(false);
+    expect(requested.some((url) => url.includes("/api/feed/slides"))).toBe(false);
   });
 });

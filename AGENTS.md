@@ -42,9 +42,11 @@ baseline. Read `FRONTEND-RESTORE.md` before continuing integration work.
    `database/foundation/contract-steps.json` naming the earlier expand update,
    which `main` must already record as applied; CI
    (`scripts/check-foundation-update-order.mjs`) enforces it.
-3. Prove it locally: `pnpm test:foundation:native` (needs Docker Desktop's
-   `desktop-linux` context) and the replay and contract steps in
-   `database/foundation/README.md`.
+3. Prove it in CI, not in local Docker: open the pull request as Ready for
+   review (a draft skips the native lane) and let CI's native, replay and
+   contract lanes run once. Locally, run only
+   `node scripts/check-foundation-api-contracts.mjs` and regenerate the
+   generated contract files. See "No local Docker tests" below.
 4. The change travels in the same pull request as the code that needs it. The
    owner approves the update before either step, and its pull request states its
    order: **apply-first** (the default: apply in production, then merge) or
@@ -96,9 +98,14 @@ approval.
 
 - `pnpm lint` and `pnpm typecheck`.
 - The tests for what changed: `pnpm test` (blocking unit and database lanes),
-  `pnpm test:tooling` for scripts and workflows, `pnpm test:foundation:native`
-  for foundation SQL, and `node scripts/check-foundation-api-contracts.mjs` for
-  API contracts.
+  `pnpm test:tooling` for scripts and workflows, and
+  `node scripts/check-foundation-api-contracts.mjs` for API contracts.
+- **No local Docker tests (owner's rule).** Never run in local Docker a test
+  that CI runs: no `pnpm test:foundation:native`, no replay or contract-step
+  runs on a local stack, no local e2e or visual suites. CI runs them once, on a
+  pull request marked Ready for review. When a CI lane fails, read its log and
+  fix that failure; do not reproduce it in Docker. The only exceptions are a
+  test CI cannot run, or the owner asking for a local run for one named task.
 - Local production builds need `NODE_OPTIONS=--max-old-space-size=6144`.
 
 ## Glossary

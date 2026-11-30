@@ -2,14 +2,23 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
+  convertedVideoBitrate,
   prepareVideoUpload,
   videoNeedsConversion,
   VideoTranscodeError,
 } from "@/lib/media/compress-before-upload";
 import { syntheticMp4 } from "@/test/synthetic-video";
 
-const transcodeVideo = vi.fn();
-vi.mock("@/lib/media/video-compressor", () => ({ transcodeVideo }));
+const transcodeVideo = vi.hoisted(() => vi.fn());
+const webCodecs = vi.hoisted(() => ({ available: false, transcode: vi.fn() }));
+vi.mock("@/lib/media/video-webcodecs", () => ({
+  webCodecsAvailable: () => webCodecs.available,
+  transcodeWithWebCodecs: webCodecs.transcode,
+}));
+vi.mock("@/lib/media/video-compressor", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  transcodeVideo,
+}));
 
 const FIXTURES = "src/lib/media/__fixtures__/video-rule";
 
@@ -44,7 +53,12 @@ describe("prepareVideoUpload (phase 1b: keep, remux or convert)", () => {
     transcodeVideo.mockResolvedValueOnce(output);
     const file = sample(name, type);
     expect(await videoNeedsConversion(file)).toBe(true);
-    await expect(prepareVideoUpload(file)).resolves.toEqual({ file: output, source: "remuxed" });
+    await expect(prepareVideoUpload(file)).resolves.toEqual({
+      file: output,
+      source: "remuxed",
+      encoder: "ffmpeg",
+      originalBytes: file.size,
+    });
     expect(transcodeVideo).toHaveBeenLastCalledWith(
       file,
       expect.objectContaining({ mode: "remuxed", signal: expect.any(AbortSignal) })
@@ -63,6 +77,8 @@ describe("prepareVideoUpload (phase 1b: keep, remux or convert)", () => {
     await expect(prepareVideoUpload(file)).resolves.toEqual({
       file: output,
       source: "converted",
+      encoder: "ffmpeg",
+      originalBytes: file.size,
     });
     expect(transcodeVideo).toHaveBeenLastCalledWith(
       file,
@@ -96,7 +112,7 @@ describe("prepareVideoUpload (phase 1b: keep, remux or convert)", () => {
     const good = sample("pass-converter-baseline-720p.mp4", "video/mp4", "out.mp4");
     const stillBroken = sample("fail-moov-at-end.mp4", "video/mp4", "out.mp4");
     transcodeVideo.mockResolvedValueOnce(stillBroken).mockResolvedValueOnce(good);
-    await expect(prepareVideoUpload(sample("fail-moov-at-end.mp4"))).resolves.toEqual({
+    await expect(prepareVideoUpload(sample("fail-moov-at-end.mp4"))).resolves.toMatchObject({
       file: good,
       source: "converted",
     });
@@ -198,5 +214,109 @@ describe("prepareVideoUpload (phase 1b: keep, remux or convert)", () => {
     await expect(failed).rejects.toBeInstanceOf(VideoTranscodeError);
     await expect(next).resolves.toMatchObject({ file: output });
     expect(onProgress).toHaveBeenCalledWith(40);
+  });
+});
+
+describe("the phone's own encoder first (video plan, phase 2)", () => {
+  it("converts with WebCodecs when the browser has it, and says so", async () => {
+    webCodecs.available = true;
+    try {
+      transcodeVideo.mockClear();
+      const output = sample("pass-converter-baseline-720p.mp4", "video/mp4", "out.mp4");
+      webCodecs.transcode.mockResolvedValueOnce(output);
+      const file = sample("fail-2560x1440.mp4");
+      await expect(prepareVideoUpload(file)).resolves.toEqual({
+        file: output,
+        source: "converted",
+        encoder: "webcodecs",
+        originalBytes: file.size,
+      });
+      expect(transcodeVideo).not.toHaveBeenCalled();
+    } finally {
+      webCodecs.available = false;
+    }
+  });
+
+  it("falls back to FFmpeg when WebCodecs fails or its output breaks the rule", async () => {
+    webCodecs.available = true;
+    try {
+      const good = sample("pass-converter-baseline-720p.mp4", "video/mp4", "out.mp4");
+      webCodecs.transcode.mockRejectedValueOnce(new Error("no H.264 encoder"));
+      transcodeVideo.mockResolvedValueOnce(good);
+      await expect(prepareVideoUpload(sample("fail-2560x1440.mp4"))).resolves.toMatchObject({
+        encoder: "ffmpeg",
+      });
+      webCodecs.transcode.mockResolvedValueOnce(
+        sample("fail-1920x1080-60fps.mp4", "video/mp4", "out.mp4")
+      );
+      transcodeVideo.mockResolvedValueOnce(good);
+      await expect(prepareVideoUpload(sample("fail-2560x1440.mp4"))).resolves.toMatchObject({
+        file: good,
+        encoder: "ffmpeg",
+      });
+    } finally {
+      webCodecs.available = false;
+    }
+  });
+
+  it("gives up a hung WebCodecs attempt on its own budget, so FFmpeg still gets its own", async () => {
+    webCodecs.available = true;
+    vi.useFakeTimers();
+    try {
+      const good = sample("pass-converter-baseline-720p.mp4", "video/mp4", "out.mp4");
+      webCodecs.transcode.mockImplementationOnce(() => new Promise(() => {}));
+      transcodeVideo.mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(good), 80))
+      );
+      const result = prepareVideoUpload(sample("fail-2560x1440.mp4"), { timeoutMs: 100 });
+      const expectation = expect(result).resolves.toMatchObject({ file: good, encoder: "ffmpeg" });
+      await vi.advanceTimersByTimeAsync(250);
+      await expectation;
+    } finally {
+      vi.useRealTimers();
+      webCodecs.available = false;
+    }
+  });
+
+  it("tries the WebCodecs conversion before FFmpeg, and never repeats a remux that broke the rule", async () => {
+    webCodecs.available = true;
+    try {
+      transcodeVideo.mockClear();
+      webCodecs.transcode.mockClear();
+      const good = sample("pass-converter-baseline-720p.mp4", "video/mp4", "out.mp4");
+      const stillBroken = sample("fail-moov-at-end.mp4", "video/mp4", "out.mp4");
+      webCodecs.transcode.mockResolvedValueOnce(stillBroken).mockResolvedValueOnce(good);
+      await expect(prepareVideoUpload(sample("fail-moov-at-end.mp4"))).resolves.toMatchObject({
+        file: good,
+        source: "converted",
+        encoder: "webcodecs",
+      });
+      expect(transcodeVideo).not.toHaveBeenCalled();
+      // Both WebCodecs ways fail: FFmpeg converts, without repeating the remux.
+      webCodecs.transcode
+        .mockResolvedValueOnce(stillBroken)
+        .mockRejectedValueOnce(new Error("no H.264 encoder"));
+      transcodeVideo.mockResolvedValueOnce(good);
+      await expect(prepareVideoUpload(sample("fail-moov-at-end.mp4"))).resolves.toMatchObject({
+        encoder: "ffmpeg",
+        source: "converted",
+      });
+      expect(transcodeVideo).toHaveBeenCalledTimes(1);
+      expect(transcodeVideo).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ mode: "converted" })
+      );
+    } finally {
+      webCodecs.available = false;
+    }
+  });
+
+  it("caps a conversion at 2 Mbps and at the picked file's own bitrate (finding 268)", () => {
+    const facts = { seconds: 20 } as Parameters<typeof convertedVideoBitrate>[0];
+    // A 2.2 MB, 20 s HEVC clip (0.88 Mbps) is not converted to 3 Mbps.
+    expect(convertedVideoBitrate(facts, 2_200_000)).toBe(880_000);
+    expect(convertedVideoBitrate(facts, 50_000_000)).toBe(2_000_000);
+    expect(convertedVideoBitrate(facts, 100_000)).toBe(600_000);
+    expect(convertedVideoBitrate(null, 2_200_000)).toBe(2_000_000);
   });
 });
