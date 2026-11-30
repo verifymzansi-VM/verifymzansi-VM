@@ -120,8 +120,8 @@ the website first). Behaviour test:
 
 ## New consent words for the automatic ID check, 30 November 2026
 
-`20261130220032_identity_check_consent_v2.sql` is pending (see the applied
-register). On "Didit, staff have the final say", and when Didit is unsure or a
+`20261130220032_identity_check_consent_v2.sql` was applied on 30 November 2026
+(see the applied register). On "Didit, staff have the final say", and when Didit is unsure or a
 member asks a person to look again, VerifyMzansi staff also compare the member's
 selfie with the ID photo, so the consent words of the automatic check now name
 staff too ("and that, where needed, VerifyMzansi staff also compare my selfie
@@ -9351,7 +9351,12 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (fingerprint.sql, read-only, 21:05 UTC) matched the full replay (except the
   known schema grant difference)
 - `20261130190500_deleted_post_media_and_video_report.sql`: pending; apply-first
-- `20261130220032_identity_check_consent_v2.sql`: pending; apply-first
-  (preflight `../preflight/20261130220032_identity_check_consent_v2.check.sql`)
+- `20261130220032_identity_check_consent_v2.sql`: applied 2026-11-30 23:01 UTC;
+  apply-first (#437 merged straight after, 23:02 UTC); preflight before it
+  (`../preflight/20261130220032_identity_check_consent_v2.check.sql`): not
+  applied, mode manual, current words identity-check-consent-v1, 0 checks with
+  v1 or v2; after it: already applied, current words identity-check-consent-v2;
+  production fingerprint after it (fingerprint.sql, read-only, 23:02 UTC)
+  matched the full replay (except the known schema grant difference)
 
 <!-- applied-register:end -->

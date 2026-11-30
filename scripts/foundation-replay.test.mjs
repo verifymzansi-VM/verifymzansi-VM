@@ -18,13 +18,13 @@ test("the recorded fingerprint keeps the production-matched values", () => {
   // below. Reviewed updates after it are listed as pending until the owner has
   // applied them and production is captured again.
   const check = recorded.productionCheck;
-  assert.equal(check.matchedThroughUpdate, "20261130180549_identity_review_consent.sql");
+  assert.equal(check.matchedThroughUpdate, "20261130220032_identity_check_consent_v2.sql");
   assert.deepEqual(check.matchedFingerprints, {
     column_grants: "5e5623672e80b927048d8553487d5442",
     columns: "e3927e81399bfc39e5ef43b3e9bc6a0f",
     constraints: "a3a1ff925de179c05f462c2167ecf3b7",
     event_triggers: "821f7d069c595c075754fad9309136ac",
-    function_bodies: "c9bb32b2796a72e11d5d408c9966d7dc",
+    function_bodies: "3a9c5e08f0418b3bf2505da8807d42ca",
     function_grants: "737b3ad83dc6d9de95d0ef63d499ad42",
     function_metadata: "af8a762c090c7f85000a8496a28c9ba4",
     indexes: "2f19c47ab5c875caf360ea831259afd1",
