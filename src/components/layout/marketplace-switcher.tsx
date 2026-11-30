@@ -25,8 +25,7 @@ const AREA_TABS: AreaTab[] = [
     slug: "/mzansi-market",
     icon: ShoppingBag,
     iconColor: "text-brand-green",
-    activeClass:
-      "bg-card text-brand-green-700 shadow-sm ring-1 ring-brand-green/30 dark:text-brand-gold-300",
+    activeClass: "bg-card text-link shadow-sm ring-1 ring-brand-green/30",
     hoverClass: "hover:bg-card/70 hover:text-foreground",
   },
   {
@@ -57,7 +56,7 @@ export function MarketplaceSwitcher() {
 
   return (
     <nav
-      className="mx-auto flex w-full items-center justify-center gap-0.5 overflow-x-auto rounded-full border border-border/60 bg-muted/70 p-1 scrollbar-hide lg:w-fit lg:max-w-full lg:overflow-visible lg:border-border/50 lg:bg-background/70 lg:shadow-xs lg:backdrop-blur-md"
+      className="mx-auto flex w-full items-center justify-center gap-0.5 overflow-x-auto rounded-full border border-border/60 bg-muted/70 p-1 scrollbar-hide lg:w-fit lg:max-w-full lg:border-border/50 lg:bg-background/70 lg:shadow-xs lg:backdrop-blur-md"
       aria-label="Marketplace areas"
     >
       {AREA_TABS.map((tab) => {

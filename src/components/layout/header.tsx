@@ -170,7 +170,7 @@ function HeaderInner({
   // This is an inline disclosure, so the page remains scrollable while it is open.
   // Reset it at the desktop breakpoint instead of keeping a hidden menu open.
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 1024px)");
+    const desktop = window.matchMedia("(min-width: 1280px)");
     const closeOnDesktop = () => {
       if (desktop.matches) setMobileOpen(false);
     };
@@ -209,8 +209,8 @@ function HeaderInner({
         </>
       ) : null}
 
-      <div className="container-page grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:h-[4.25rem] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <div className="flex min-w-0 items-center gap-1.5 lg:justify-self-start">
+      <div className="container-page grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:h-[4.25rem] xl:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 items-center gap-1.5 xl:justify-self-start">
           <Link
             href="/"
             prefetch={false}
@@ -229,13 +229,13 @@ function HeaderInner({
           </Link>
         </div>
 
-        {/* Marketplace Switcher — hidden on mobile, shown lg+ */}
-        <div className="hidden lg:flex lg:justify-self-center">
+        {/* Marketplace Switcher — compact row below xl, where the full bar would overlap the actions */}
+        <div className="hidden min-w-0 xl:flex xl:justify-self-center">
           <MarketplaceSwitcher />
         </div>
 
         {/* Desktop Right — Auth */}
-        <div className="hidden items-center gap-2 lg:flex lg:justify-self-end">
+        <div className="hidden items-center gap-2 xl:flex xl:justify-self-end">
           {renderSearchLink("flex")}
           {/* Theme toggle */}
           {renderThemeToggle("relative")}
@@ -345,7 +345,7 @@ function HeaderInner({
               <Button
                 asChild
                 variant="outline"
-                className="rounded-full border-brand-green/40 hover:border-brand-green hover:bg-brand-green/5 hover:text-brand-green-800 dark:hover:text-brand-gold-100"
+                className="rounded-full border-brand-green/40 hover:border-brand-green hover:bg-brand-green/5 hover:text-link"
                 size="sm"
               >
                 <a href={LOGIN_HREF}>Sign in</a>
@@ -363,7 +363,7 @@ function HeaderInner({
         </div>
 
         {/* Mobile actions stay visible when the menu is closed. */}
-        <div className="flex shrink-0 items-center gap-1 justify-self-end lg:hidden">
+        <div className="flex shrink-0 items-center gap-1 justify-self-end xl:hidden">
           {/* The logo needs this room on narrow phones (signed out under 375 px, signed in
               under 410 px); the theme switch is then the menu's last item instead. */}
           {renderThemeToggle(
@@ -391,7 +391,7 @@ function HeaderInner({
       </div>
 
       {/* Mobile Marketplace Tabs — always visible on mobile */}
-      <div className="lg:hidden w-full border-t border-border/40">
+      <div className="xl:hidden w-full border-t border-border/40">
         <div className="flex items-center gap-2 px-3 py-2">
           <div className="min-w-0 flex-1">
             <MarketplaceSwitcher />
@@ -405,7 +405,7 @@ function HeaderInner({
         id="mobile-nav-menu"
         aria-label="Mobile navigation"
         hidden={!mobileOpen}
-        className={`lg:hidden max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain border-t border-border/60 bg-background/95 backdrop-blur-xl ${
+        className={`xl:hidden max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain border-t border-border/60 bg-background/95 backdrop-blur-xl ${
           mobileOpen ? "animate-fade-in-up" : "hidden"
         }`}
       >
