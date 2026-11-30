@@ -66,7 +66,7 @@ export function videoRuleProblem(
 
 /** How the posting form prepares a picked video (phase 1b), sent with its facts. */
 export type VideoSource = "kept" | "remuxed" | "converted";
-export const VIDEO_SOURCES: readonly VideoSource[] = ["kept", "remuxed", "converted"];
+const VIDEO_SOURCES: readonly VideoSource[] = ["kept", "remuxed", "converted"];
 /** What remuxed or converted it: the phone's video chip (WebCodecs) or FFmpeg in the page. */
 export type VideoEncoderName = "webcodecs" | "ffmpeg";
 const VIDEO_ENCODERS: readonly VideoEncoderName[] = ["webcodecs", "ffmpeg"];

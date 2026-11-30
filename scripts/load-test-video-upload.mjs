@@ -4,10 +4,12 @@
 // server, and how long the server's own work takes, for the multipart form the
 // site used before and for the video sent as the whole request body.
 //
-// Each run streams a 50 MiB, 2-minute synthetic MP4 (the largest file the keep
-// rule stores) into a Request in 64 KiB chunks, as the network delivers it,
-// then runs the real server code: reading the body, the header and keep-rule
-// checks, the location scrub, the digest and the storage write
+// Each run streams a 50 MiB MP4 (the largest stored file: a real H.264/AAC
+// sample from the keep-rule fixtures with a filler box after it) into a
+// Request in 64 KiB chunks, as the network delivers it, then runs the real
+// server code: reading the body, the header and keep-rule checks (in log mode,
+// as the filler lifts the bitrate), the location scrub, the digest and the
+// storage write
 // (src/lib/foundation/media-upload.ts). The database calls and the storage
 // bucket are local stand-ins, so nothing leaves this machine. Memory is the
 // peak of Node's ArrayBuffer memory above the level before the run, sampled
@@ -18,9 +20,9 @@
 //
 // It measures this machine's Node, not a Cloudflare Worker (128 MB of memory
 // in total); the live 50 MB test is done on the site itself.
+import { readFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { parseArgs } from "node:util";
-import { syntheticMp4 } from "../src/test/synthetic-video.ts";
 import {
   readBoundedRequestBytes,
   readBoundedRequestFormData,
@@ -76,13 +78,16 @@ const service = {
   }),
 };
 
-const header = syntheticMp4(120, { faststart: true, audioSeconds: 120, padding: 0 });
-const video = syntheticMp4(120, {
-  faststart: true,
-  audioSeconds: 120,
-  padding: SIZE - header.length,
-});
-if (video.length !== SIZE) throw new Error(`Synthetic video is ${video.length} bytes`);
+const sample = readFileSync(
+  "src/lib/media/__fixtures__/video-rule/pass-720x1280-high-30fps-aac.mp4"
+);
+const video = new Uint8Array(SIZE);
+video.set(sample);
+// A "free" box fills the rest, as a phone's padding would.
+new DataView(video.buffer).setUint32(sample.length, SIZE - sample.length);
+video.set([0x66, 0x72, 0x65, 0x65], sample.length + 4);
+/** The keep rule logs instead of refusing: the filler lifts the average bitrate. */
+const environment = { VIDEO_UPLOAD_RULE: "log" };
 
 /** The network: the body arrives in 64 KiB pieces (views of one source buffer). */
 function streamOf(parts) {
@@ -130,7 +135,7 @@ const modes = {
       }),
       SIZE + MB
     );
-    return uploadFoundationMedia(api, service, form.get("files"), undefined, {});
+    return uploadFoundationMedia(api, service, form.get("files"), undefined, environment);
   },
   /** Now: the video is the whole body, read once into one buffer. */
   async raw() {
@@ -143,7 +148,7 @@ const modes = {
       service,
       { type: "video/mp4", size: SIZE, bytes },
       undefined,
-      {}
+      environment
     );
   },
 };
