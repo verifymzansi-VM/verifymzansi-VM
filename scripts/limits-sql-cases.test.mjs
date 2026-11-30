@@ -137,9 +137,10 @@ describe("ID cases", () => {
           (${lit(idArtifact)},${lit(c)},${lit(owner.id)},'id_front','evidence/'||gen_random_uuid(),'clean',${lit(digest("i"))},${lit(digest("i"))}),
           (${lit(selfie)},${lit(c)},${lit(owner.id)},'selfie','evidence/'||gen_random_uuid(),'intent',null,null);
         insert into private.frontend_verification_uploads(owner_id,request_id,session_id,case_id,case_version,purpose,request_digest,artifact_id,
-            fingerprint,encrypted_number,completed_at)
+            fingerprint,encrypted_number,completed_at,consent_version,consented_at)
           values(${lit(owner.id)},${lit(idRequest)},${lit(owner.session)},${lit(c)},1,'id_front',${lit(digest("i"))},${lit(idArtifact)},
-            ${fingerprintSql(owner.id)},${json({ ciphertext: "a".repeat(26), iv: "b".repeat(24), tag: "c".repeat(32), key_id: "identity-number-v1" })},now());
+            ${fingerprintSql(owner.id)},${json({ ciphertext: "a".repeat(26), iv: "b".repeat(24), tag: "c".repeat(32), key_id: "identity-number-v1" })},now(),
+            'identity-review-consent-v1',now());
         insert into private.frontend_verification_uploads(owner_id,request_id,session_id,case_id,case_version,purpose,request_digest,artifact_id,
             id_request,capture_method,browser_liveness_passed)
           values(${lit(owner.id)},${lit(request)},${lit(owner.session)},${lit(c)},1,'selfie',${lit(digest("s"))},${lit(selfie)},${lit(idRequest)},'camera',true);`);
@@ -169,9 +170,11 @@ describe("ID cases", () => {
     const grant = digest(`grant-${owner.id}`);
     await h.seed(`
       insert into private.evidence_cases(id,subject_id,kind) values(${lit(c)},${lit(owner.id)},'kyc');
-      insert into private.capture_handoffs(token_sha256,owner_id,case_id,session_id,created_at,expires_at,used_at,grant_sha256,expects_id,fingerprint,encrypted_number)
+      insert into private.capture_handoffs(token_sha256,owner_id,case_id,session_id,created_at,expires_at,used_at,grant_sha256,expects_id,fingerprint,encrypted_number,
+          consent_version,consented_at)
         values(${lit(digest(`token-${owner.id}`))},${lit(owner.id)},${lit(c)},${lit(owner.session)},now(),now()+interval '15 minutes',now(),${lit(grant)},true,
-          ${fingerprintSql(owner.id)},${json({ ciphertext: "a".repeat(26), iv: "b".repeat(24), tag: "c".repeat(32), key_id: "identity-number-v1" })});
+          ${fingerprintSql(owner.id)},${json({ ciphertext: "a".repeat(26), iv: "b".repeat(24), tag: "c".repeat(32), key_id: "identity-number-v1" })},
+          'identity-review-consent-v1',now());
       insert into private.evidence_artifacts(case_id,owner_id,purpose,object_key)
         select ${lit(c)},${lit(owner.id)},'id_front','evidence/'||gen_random_uuid() from generate_series(1,4);`);
     const reserve = (n) =>

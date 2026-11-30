@@ -667,6 +667,7 @@ export type FoundationRuntimeAuthenticatedDatabase = {
           p_digest: string;
           p_first_name?: string;
           p_last_name?: string;
+          p_consent_version?: string;
         };
         Returns: Json;
       };
@@ -702,6 +703,7 @@ export type FoundationRuntimeAuthenticatedDatabase = {
           p_first_name?: string;
           p_last_name?: string;
           p_with_id?: boolean;
+          p_consent_version?: string;
         };
         Returns: Json;
       };
@@ -933,6 +935,21 @@ export type FoundationRuntimeServiceDatabase = {
       };
       attach_capture_handoff_identity: {
         Args: { p_owner: string; p_token_sha256: string; p_identity: Json };
+        Returns: Json;
+      };
+      register_identity_submission_with_consent: {
+        Args: {
+          p_case: string;
+          p_expected_version: number;
+          p_id_artifact: string;
+          p_selfie_artifact: string;
+          p_fingerprint: string;
+          p_identity_key: string;
+          p_encrypted_number: Json;
+          p_receipt: string;
+          p_risk_score: number;
+          p_consent_version: string;
+        };
         Returns: Json;
       };
       redeem_capture_handoff: {

@@ -8,6 +8,7 @@
  * Only headers are read (video-length.ts), nothing is decoded. Profiles 66,
  * 77 and 100 (Baseline, Main, High) are 8-bit 4:2:0 by definition.
  */
+import { MAX_VIDEO_ORIGINAL_BYTES } from "./upload-policy";
 import type { VideoFileFacts } from "./video-length";
 
 /** The stored-video cap (also checked before any parsing). */
@@ -65,7 +66,55 @@ export function videoRuleProblem(
 
 /** How the posting form prepares a picked video (phase 1b), sent with its facts. */
 export type VideoSource = "kept" | "remuxed" | "converted";
-export const VIDEO_SOURCES: readonly VideoSource[] = ["kept", "remuxed", "converted"];
+const VIDEO_SOURCES: readonly VideoSource[] = ["kept", "remuxed", "converted"];
+/** What remuxed or converted it: the phone's video chip (WebCodecs) or FFmpeg in the page. */
+export type VideoEncoderName = "webcodecs" | "ffmpeg";
+const VIDEO_ENCODERS: readonly VideoEncoderName[] = ["webcodecs", "ffmpeg"];
+
+/**
+ * What the posting form says about a prepared video: how it was made, by
+ * which encoder and how big the picked original was. Measurements only, stored
+ * with the video's facts; nothing is decided from them.
+ */
+export type VideoReport = {
+  source: VideoSource;
+  encoder?: VideoEncoderName;
+  originalBytes?: number;
+};
+
+/** The request headers that carry a video's report with its upload. */
+const VIDEO_REPORT_HEADERS = {
+  source: "x-video-source",
+  encoder: "x-video-encoder",
+  originalBytes: "x-video-original-bytes",
+} as const;
+
+export function videoReportHeaders(report: VideoReport | undefined): Record<string, string> {
+  if (!report) return {};
+  return {
+    [VIDEO_REPORT_HEADERS.source]: report.source,
+    ...(report.encoder ? { [VIDEO_REPORT_HEADERS.encoder]: report.encoder } : {}),
+    ...(report.originalBytes
+      ? { [VIDEO_REPORT_HEADERS.originalBytes]: String(report.originalBytes) }
+      : {}),
+  };
+}
+
+/** The report a request carries; anything unknown or out of range is left out. */
+export function readVideoReport(headers: Pick<Headers, "get">): VideoReport | undefined {
+  const source = VIDEO_SOURCES.find((value) => value === headers.get(VIDEO_REPORT_HEADERS.source));
+  if (!source) return undefined;
+  const encoder = VIDEO_ENCODERS.find(
+    (value) => value === headers.get(VIDEO_REPORT_HEADERS.encoder)
+  );
+  const bytes = headers.get(VIDEO_REPORT_HEADERS.originalBytes) ?? "";
+  const originalBytes = /^[1-9][0-9]{0,9}$/.test(bytes) ? Number(bytes) : 0;
+  return {
+    source,
+    ...(encoder && source !== "kept" ? { encoder } : {}),
+    ...(originalBytes <= MAX_VIDEO_ORIGINAL_BYTES && originalBytes > 0 ? { originalBytes } : {}),
+  };
+}
 
 /**
  * What the phone does with a picked video before upload:
@@ -111,18 +160,21 @@ function printableCodec(codec: string): string {
 
 /**
  * The facts stored with an uploaded video (`video_facts` on its media row):
- * what the file is, and which rule it broke (null when none). Length, size
- * and so bitrate are already stored on the row.
+ * what the file is, which rule it broke (null when none) and the posting
+ * form's report (how it was made, by which encoder, the original's size).
+ * Length, size and so bitrate are already stored on the row.
  */
 export function videoUploadFacts(
   facts: VideoFileFacts,
   problem: VideoRuleProblem | null,
-  source?: VideoSource
+  report?: VideoReport
 ) {
   const { video } = facts;
   return {
-    // How the posting form prepared it, as the form says (a measurement only).
-    ...(source && VIDEO_SOURCES.includes(source) ? { source } : {}),
+    // The posting form's report, as the form says (measurements only).
+    ...(report && VIDEO_SOURCES.includes(report.source) ? { source: report.source } : {}),
+    ...(report?.encoder ? { encoder: report.encoder } : {}),
+    ...(report?.originalBytes ? { original_bytes: report.originalBytes } : {}),
     codec: printableCodec(video.codec),
     ...(video.profile === null ? {} : { profile: video.profile }),
     ...(video.level === null ? {} : { level: video.level }),

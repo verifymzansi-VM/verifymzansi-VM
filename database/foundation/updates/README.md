@@ -80,10 +80,159 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## A deleted post's files go at the next clean-up; the video report, 30 November 2026
+
+`20261130190500_deleted_post_media_and_video_report.sql` was applied on 30
+November 2026 (see the applied register). Video plan, launch checklist item 86
+(findings 241 and 273). Two replaced function bodies; no command, argument,
+result, table, column or grant changes.
+
+- **A deleted post's files go at once.** `internal.delete_post` (full body), the
+  owner's Delete, marks the deleted post's photos and videos, and its edit
+  copy's, `cleanup_required` with no lease when nothing else uses them (no other
+  post, staff hold, profile or organisation: `internal.media_object_in_use`, the
+  clean-up's own test). The media clean-up (every 5 minutes) deletes them from
+  storage and then purges the edge cache by prefix
+  (`src/lib/foundation/retention-jobs.ts`, inert until the owner sets
+  `MEDIA_CACHE_PURGE_TOKEN`), instead of a day after the unlink. Edits, the post
+  lifecycle and account erasure keep the day's wait (an edit moves its files
+  between rows).
+- **Reposts get new ids (finding 273).** `reserve_frontend_media_upload` reuses
+  only `intent` or `ready` files, so an identical repost after a delete gets a
+  new file and key, and a live repost is never deleted or purged.
+- **The posting form's video report.** `internal.complete_frontend_video_upload`
+  (full body) also accepts `encoder` (`webcodecs`, the phone's own encoder, or
+  `ffmpeg`) and `original_bytes` (the picked file's size, 1 to 300 MB) in
+  `p_facts`. Measurements only; nothing is decided from them.
+- **Copies expire within 7 days.** Stored files are written with
+  `Cache-Control: public, max-age=604800, immutable` from this release
+  (`MEDIA_CACHE_CONTROL`); files stored before keep the one-year header until
+  the Cloudflare cache rule on the media host caps it (owner step).
+
+ORDER: apply first, then merge. The live website sends neither new fact and
+deletes posts as before. It refuses with 55000 unless both functions have their
+reviewed bodies (or this update's). Read-only preflight:
+`../preflight/20261130190500_deleted_post_media_and_video_report.check.sql`
+(expect one summary row reading "update not applied"); rollback:
+`../rollback/20261130190500_deleted_post_media_and_video_report.down.sql` (undo
+the website first). Behaviour test:
+`scripts/test-foundation-deleted-post-media.mjs`.
+
+## New consent words for the automatic ID check, 30 November 2026
+
+`20261130220032_identity_check_consent_v2.sql` is pending (see the applied
+register). On "Didit, staff have the final say", and when Didit is unsure or a
+member asks a person to look again, VerifyMzansi staff also compare the member's
+selfie with the ID photo, so the consent words of the automatic check now name
+staff too ("and that, where needed, VerifyMzansi staff also compare my selfie
+with my ID photo"). The version changes with the words, on both sides together.
+
+- **The version.** `internal.identity_check_consent_version()` returns
+  `identity-check-consent-v2`, the website's `IDENTITY_CHECK_CONSENT_VERSION`.
+- **A short window for the earlier words.**
+  `internal.identity_check_consent_required()` (the trigger on new checks, full
+  body) accepts the current words and, for now, `identity-check-consent-v1` too,
+  so the live website keeps starting checks between the apply and the deploy. A
+  later update removes `identity-check-consent-v1` once the new website is
+  deployed; that changes only the trigger function's body, so it needs no
+  contract step. Checks already recorded keep the version the member agreed to.
+- **Guard.** It refuses with 55000 unless both functions have the bodies of
+  `20261124235920_identity_check_consent.sql` (or this update's).
+
+Expand only: no command, argument, grant, column or trigger changes. ORDER:
+**apply-first** (apply, then merge and deploy): the website of this pull request
+sends `identity-check-consent-v2`, which the database refuses until the update
+is applied; after it, both versions are accepted. Read-only preflight:
+`../preflight/20261130220032_identity_check_consent_v2.check.sql`. No rollback
+file: undo it with a forward update. Behaviour checks:
+`scripts/test-foundation-identity-check-consent-v2.mjs`.
+
+## The member's consent before staff compare the photos, 30 November 2026
+
+`20261130180549_identity_review_consent.sql` was applied on 30 November 2026
+(see the applied register). Launch checklist item 92 (the owner's answer to Q22,
+28 November 2026; legal review pack question L1; settled answers D5 and D6):
+before staff compare the selfie with the ID photo, the Get verified flow asks
+for the same separate, recorded consent as the automatic route, and SQL refuses
+a staff-route submission without it.
+
+- **One place for the version.** `internal.identity_review_consent_version()`
+  returns `identity-review-consent-v1`, the website's
+  `IDENTITY_REVIEW_CONSENT_VERSION`. Change both together when the words change.
+- **Given on the ID step.** `api.reserve_frontend_verification_upload` gains the
+  optional argument `p_consent_version` (the member's own call). A new ID photo
+  receipt is refused without the current version (PT409, detail
+  `identity_review_consent_required`) and records it with the time
+  (`private.frontend_verification_uploads` gains `consent_version` and
+  `consented_at`). `api.start_capture_handoff` gains the same argument: a
+  "Continue on your phone" link that takes the ID photo needs it and records it
+  (`private.capture_handoffs` gains the two columns), and the phone's ID photo
+  receipt takes it (`internal.reserve_handoff_verification_upload`, full body; a
+  link without it cannot take the ID photo). A selfie, or a selfie-only link,
+  asks nothing more: the consent given with the ID photo covers it.
+- **Kept with the submission.** `private.verification_identity_submissions`
+  gains `consent_version` and `consented_at`, so the consent lasts exactly as
+  long as the identity record it allowed and goes with it (D5).
+  `internal.register_identity_submission` gains `p_consent_version` and
+  `p_consented_at` (both or neither, never in the future) and refuses a
+  staff-route submission without the current version (PT409, detail
+  `identity_review_consent_required`). The upload completion
+  (`internal.complete_frontend_verification_upload`, full body) passes the
+  consent of the submission's ID photo. The new service command
+  `api.register_identity_submission_with_consent` registers a submission the
+  website's server makes itself (the older multipart route) with the member's
+  consent, recorded at the time of the call. The baseline service command
+  `api.register_identity_submission` keeps its arguments and body; without
+  consent it now registers only automatic-route submissions (a later contract
+  step can remove it). A submission whose receipt is an automatic identity check
+  asks nothing more (its check holds its own recorded consent), so nobody is
+  asked twice. `internal.verification_submission_immutable` (full body) keeps
+  the recorded consent unchangeable.
+- **Guard.** It refuses with 55000 unless the eight functions it replaces and
+  `api.register_identity_submission` have their reviewed bodies, and all 18 new
+  pieces are absent or all present.
+
+Expand only: every command keeps its name and every existing call; each new
+argument is optional. Existing receipts, links and submissions keep their empty
+consent and carry on; only a new ID photo, a new link with the ID photo, and a
+new staff-route submission need it. ORDER: **apply-first** (apply, then merge
+and deploy straight after): the website of this pull request sends the new
+argument, which exists only once the update is applied. Between the apply and
+the deploy the live website sends no consent, so a member who sends an ID photo
+or makes a phone link in those minutes is refused and sends it again from the
+new page, and a member who sent the ID photo before the apply is refused at the
+selfie and starts the ID step again. Read-only preflight:
+`../preflight/20261130180549_identity_review_consent.check.sql`. No rollback
+file: recorded consent is evidence, so undo it with a forward update. Behaviour
+checks: `scripts/test-foundation-identity-review-consent.mjs`.
+
+## Multi-listing packages on sale, 30 November 2026
+
+`20261130180449_package_sales_on.sql` was applied on 30 November 2026 (see the
+applied register). Launch checklist item 89 (the owner's answer to Q10, 28
+November 2026: "Switch it on. Do not put any restrictions."): the packages sales
+switch `private.slot_package_sales` is turned on with its reason and time. No
+command, argument, grant, function body or other row changes, and no limit is
+added: the existing minimum, the online maximum per payment and invoices for
+larger orders stay as they are. The website already shows the Multi-listing page
+and the package checkout; from the update they sell instead of answering
+"Multi-listing packages are not on sale yet."
+
+- **Guard.** It refuses with 55000 unless the switch table has its reviewed
+  columns and its one row, and the current posting terms state the package rules
+  (posting-v6 or later). Applying it again changes nothing.
+
+ORDER: **apply-first** (or any time): the live website already follows the
+switch. Read-only preflight:
+`../preflight/20261130180449_package_sales_on.check.sql` (the switch, when and
+why it last changed, the posting terms, and package counts). To switch packages
+off again, write a forward update.
+
 ## Posting form display fields; business numbers from the verified phone, 28 November 2026
 
 `20261128012529_posting_form_display_fields.sql` was applied on 28 November 2026
-(see the applied register). The posting forms batch (launch checklist item 84, ledger group 956).
+(see the applied register). The posting forms batch (launch checklist item 84,
+ledger group 956).
 
 - **New display keys on the public read.**
   `internal.public_post_presentation_data` (full body) lists the new details the
@@ -9188,9 +9337,25 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   website-first (after the #395 deploy); production fingerprint after it
   (fingerprint.sql, read-only, 02:10 UTC) matched the full replay (except the
   known schema grant difference)
-- `20261128012529_posting_form_display_fields.sql`: applied 2026-11-28 06:21 UTC;
-  apply-first; preflight before it: not applied, 0 business posts with a
+- `20261128012529_posting_form_display_fields.sql`: applied 2026-11-28 06:21
+  UTC; apply-first; preflight before it: not applied, 0 business posts with a
   different stored number; production fingerprint after it (fingerprint.sql,
   read-only) matched the full replay (except the known schema grant difference)
+- `20261130180449_package_sales_on.sql`: applied 2026-11-30 21:04 UTC;
+  apply-first (before #432 merged); preflight before it: not applied (off),
+  posting terms posting-v6, 0 packages, 0 package payments; after it: on sale
+- `20261130180549_identity_review_consent.sql`: applied 2026-11-30 21:05 UTC;
+  apply-first (#432 merged straight after, 21:05 UTC); preflight before it: not
+  applied, 0 ID photos waiting for a selfie, 0 open phone links with the ID
+  photo; after it: already applied; production fingerprint after it
+  (fingerprint.sql, read-only, 21:05 UTC) matched the full replay (except the
+  known schema grant difference)
+- `20261130190500_deleted_post_media_and_video_report.sql`: applied 2026-11-30
+  22:10 UTC; apply-first (before #433 merged); preflight before it: update not
+  applied, 0 unused files waiting; after it: already applied; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
+- `20261130220032_identity_check_consent_v2.sql`: pending; apply-first
+  (preflight `../preflight/20261130220032_identity_check_consent_v2.check.sql`)
 
 <!-- applied-register:end -->

@@ -73,8 +73,16 @@ export function createTrustedPostingFixture({ rpc, sql, reviewer }) {
       sql("select version from private.evidence_cases where id='" + caseId + "';")
     );
     assert.ok(Number.isSafeInteger(version) && version > 0 && version < 2147483647);
+    // On the replayed schema (every update), a staff-route submission carries
+    // the member's consent for staff to compare the photos
+    // (20261130180549_identity_review_consent.sql); the prototype fixture has
+    // no such command.
+    const withConsent =
+      sql(
+        "select to_regprocedure('api.register_identity_submission_with_consent(uuid,integer,uuid,uuid,text,text,jsonb,uuid,integer,text)') is not null;"
+      ).trim() === "t";
     const submitted = await call(
-      "register_identity_submission",
+      withConsent ? "register_identity_submission_with_consent" : "register_identity_submission",
       {
         p_case: caseId,
         p_expected_version: version,
@@ -85,6 +93,7 @@ export function createTrustedPostingFixture({ rpc, sql, reviewer }) {
         p_encrypted_number: processed.encryptedNumber,
         p_receipt: randomUUID(),
         p_risk_score: 10,
+        ...(withConsent ? { p_consent_version: "identity-review-consent-v1" } : {}),
       },
       null,
       true

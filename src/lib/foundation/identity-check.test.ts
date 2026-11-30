@@ -248,7 +248,7 @@ describe("starting a check", () => {
     // 20261124235920_identity_check_consent (part 7a, PR #361). Hard-coded
     // until database/foundation/current/functions/internal/
     // identity_check_consent_version.sql is on main; then read it from there.
-    expect(IDENTITY_CHECK_CONSENT_VERSION).toBe("identity-check-consent-v1");
+    expect(IDENTITY_CHECK_CONSENT_VERSION).toBe("identity-check-consent-v2");
   });
 
   it("saves the typed names as the member's name claim before the check starts", async () => {

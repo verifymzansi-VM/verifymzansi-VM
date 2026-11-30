@@ -240,8 +240,8 @@ export default function PrivacyPolicyPage() {
           <p className="max-w-prose text-[15px] leading-7 text-foreground">
             Comparing your selfie with your ID photo can use biometric information, which POPIA
             treats as special personal information. We use it only to confirm who you are and to
-            prevent fraud, and when Didit checks your face we ask for your consent first. It is
-            never shown publicly.
+            prevent fraud, and we ask for your consent first, whether Didit or our staff compare the
+            photos. It is never shown publicly.
           </p>
         </div>
       ),

@@ -20,6 +20,8 @@ create table private.verification_identity_submissions (
   risk_score integer not null,
   created_at timestamp with time zone default clock_timestamp() not null,
   number_erased_at timestamp with time zone,
+  consent_version text,
+  consented_at timestamp with time zone,
   constraint verification_identity_submissions_case_id_owner_id_fkey FOREIGN KEY (case_id, owner_id) REFERENCES private.evidence_cases(id, subject_id),
   constraint verification_identity_submissions_case_version_check CHECK (case_version > 0),
   constraint verification_identity_submissions_check CHECK (id_artifact_id <> selfie_artifact_id),
@@ -48,3 +50,5 @@ CREATE INDEX verification_submissions_owner_idx ON private.verification_identity
 CREATE TRIGGER snapshot_identity_submission_names AFTER INSERT ON private.verification_identity_submissions FOR EACH ROW EXECUTE FUNCTION internal.snapshot_identity_submission_names();
 CREATE TRIGGER verification_submission_immutable BEFORE UPDATE ON private.verification_identity_submissions FOR EACH ROW EXECUTE FUNCTION internal.verification_submission_immutable();
 revoke all on private.verification_identity_submissions from public;
+comment on column private.verification_identity_submissions.consent_version is 'Staff-route submissions: the version of the consent words the member agreed to before staff compare the selfie with the ID photo. Kept as long as the submission. Empty on automatic-route submissions (their identity check holds the consent) and on submissions made before the consent was recorded.';
+comment on column private.verification_identity_submissions.consented_at is 'Staff-route submissions: when the member agreed to the consent words.';

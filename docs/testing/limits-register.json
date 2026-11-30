@@ -14420,6 +14420,11 @@
     },
     {
       "file": "database/foundation/current/functions/internal/complete_frontend_video_upload.sql",
+      "contains": "then f.value::numeric between 1 and 314572800 and f.value::numeric%1=0 else false end)))) then",
+      "reason": "range of the original's size the posting form reports with a video (video-rule.ts readVideoReport keeps it within MAX_VIDEO_ORIGINAL_BYTES, 300 MB, the limit LIM-APP-video-original-size, checked on the phone); a shape check on a stored measurement, not a limit on members"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/complete_frontend_video_upload.sql",
       "contains": "or (jsonb_typeof(f.value)='string' and length(f.value#>>'{}') between 1 and 20)))",
       "reason": "the keep-rule reason code (1 to 20 characters) in the facts the upload server reads from a stored video's headers (video-rule.ts videoUploadFacts, which keeps them in these ranges); a shape check on server-written data, not a limit on members"
     },

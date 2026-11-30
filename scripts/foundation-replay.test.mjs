@@ -18,15 +18,18 @@ test("the recorded fingerprint keeps the production-matched values", () => {
   // below. Reviewed updates after it are listed as pending until the owner has
   // applied them and production is captured again.
   const check = recorded.productionCheck;
-  assert.equal(check.matchedThroughUpdate, "20261128012529_posting_form_display_fields.sql");
+  assert.equal(
+    check.matchedThroughUpdate,
+    "20261130190500_deleted_post_media_and_video_report.sql"
+  );
   assert.deepEqual(check.matchedFingerprints, {
     column_grants: "5e5623672e80b927048d8553487d5442",
-    columns: "a9c783fed542f6c4fb8a22b5e246587d",
+    columns: "e3927e81399bfc39e5ef43b3e9bc6a0f",
     constraints: "a3a1ff925de179c05f462c2167ecf3b7",
     event_triggers: "821f7d069c595c075754fad9309136ac",
-    function_bodies: "f0b2f41414254b356fa4b37492b9eb72",
-    function_grants: "fcef91c4817b006d6ab932ff1fae92dc",
-    function_metadata: "4f07f09fb268b52548646e1e645ea87e",
+    function_bodies: "cb89f92e0ec115150186d991dbf24cc9",
+    function_grants: "737b3ad83dc6d9de95d0ef63d499ad42",
+    function_metadata: "af8a762c090c7f85000a8496a28c9ba4",
     indexes: "2f19c47ab5c875caf360ea831259afd1",
     policies: "085a305fbc41d38d34eb40c3748c0793",
     row_level_security: "833c95cfe0709cc6ab0ed86504463fef",

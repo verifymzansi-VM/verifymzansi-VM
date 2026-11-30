@@ -93,9 +93,15 @@ try {
       key_id: "identity-number-v1",
     },
   });
+  // From 20261130180549_identity_review_consent.sql (a later update) an ID
+  // photo carries the member's consent for staff to compare the photos.
+  const consent = () =>
+    bodyOf("internal.identity_review_consent_version()") === "missing"
+      ? ""
+      : ",'identity-review-consent-v1'";
   const reserve = (owner, purpose) => {
     const request = randomUUID();
-    const names = purpose === "id_front" ? ",'Fixture','Member'" : "";
+    const names = purpose === "id_front" ? `,'Fixture','Member'${consent()}` : "";
     const reserved = json(
       member(
         owner,

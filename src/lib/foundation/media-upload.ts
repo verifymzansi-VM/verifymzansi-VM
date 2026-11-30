@@ -21,6 +21,7 @@ import {
   variantKeysFor,
   variantWidthsFor,
 } from "../media/photo-variants";
+import { MEDIA_CACHE_CONTROL } from "../media/upload-policy";
 import { openImagesAllowance, type ImagesAllowance } from "../media/images-allowance";
 import { createLogger } from "../utils/logger";
 import {
@@ -33,11 +34,10 @@ import {
   VIDEO_RULE_MESSAGE,
   videoRuleProblem,
   videoUploadFacts,
-  type VideoSource,
+  type VideoReport,
 } from "../media/video-rule";
 
 const log = createLogger("FoundationMediaUpload");
-const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 
 const intent = z.strictObject({
   object_id: z.uuid(),
@@ -181,7 +181,7 @@ async function storePhotoVariants(
               bucket,
               variant.key,
               Buffer.from(variant.bytes.buffer, variant.bytes.byteOffset, variant.bytes.byteLength),
-              { contentType: "image/webp", cacheControl: IMMUTABLE_CACHE }
+              { contentType: "image/webp", cacheControl: MEDIA_CACHE_CONTROL }
             )
       )
     );
@@ -193,6 +193,12 @@ async function storePhotoVariants(
   }
 }
 
+/**
+ * A file to store: a form's File, or a video read straight from the request
+ * body (its bytes are then the only copy the server holds).
+ */
+export type UploadFile = File | { type: string; size: number; bytes: Uint8Array };
+
 /** Bytes are inspected before reserving storage. The caller-bound reservation
  * authorizes quota/ownership; only the service role may attest the stored bytes.
  * Every uncertain write remains in the DB journal for bounded cleanup. Images
@@ -200,15 +206,15 @@ async function storePhotoVariants(
 export async function uploadFoundationMedia(
   api: FoundationAuthenticatedApi,
   service: FoundationServiceApi,
-  file: File,
+  file: UploadFile,
   write: typeof uploadToR2 | undefined = undefined,
   environment = process.env,
   /** How the posting form prepared the video, as it says (stored with the facts). */
-  videoSource?: VideoSource
+  videoReport?: VideoReport
 ): Promise<FoundationUploadedMedia> {
   const usage: { allowance?: ImagesAllowance } = {};
   try {
-    return await uploadCheckedMedia(api, service, file, write, environment, usage, videoSource);
+    return await uploadCheckedMedia(api, service, file, write, environment, usage, videoReport);
   } finally {
     await usage.allowance?.save();
   }
@@ -217,11 +223,11 @@ export async function uploadFoundationMedia(
 async function uploadCheckedMedia(
   api: FoundationAuthenticatedApi,
   service: FoundationServiceApi,
-  file: File,
+  file: UploadFile,
   write: typeof uploadToR2 | undefined,
   environment: NodeJS.ProcessEnv,
   usage: { allowance?: ImagesAllowance },
-  videoSource: VideoSource | undefined
+  videoReport: VideoReport | undefined
 ): Promise<FoundationUploadedMedia> {
   // Stored videos are MP4 only (M4.4): the site converts WebM and MOV on the
   // phone first, and browser-made WebM often has no readable length.
@@ -234,7 +240,7 @@ async function uploadCheckedMedia(
       : null;
   const maximum = kind === "image" ? 5242880 : 52428800;
   if (!kind || !file.size || file.size > maximum) throw new FoundationMediaError(400);
-  let bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes = file instanceof Blob ? new Uint8Array(await file.arrayBuffer()) : file.bytes;
   if (
     detectMimeFromMagicBytes(bytes) !== file.type ||
     !scanForMalware(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), file.type).safe
@@ -263,7 +269,7 @@ async function uploadCheckedMedia(
     // The keep rule (src/lib/media/video-rule.ts). VIDEO_UPLOAD_RULE=log
     // stores a video that breaks it and records which rule it broke.
     const broken = videoRuleProblem(facts!, bytes.length);
-    videoFacts = videoUploadFacts(facts!, broken, videoSource);
+    videoFacts = videoUploadFacts(facts!, broken, videoReport);
     const enforce = environment.VIDEO_UPLOAD_RULE !== "log";
     log.info("Video upload rule", {
       result: broken ?? "pass",
@@ -328,15 +334,18 @@ async function uploadCheckedMedia(
         contentType: file.type,
       });
     else {
+      const sent = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       const actual = await putImmutableR2Bytes(
         environment.R2_PUBLIC_BUCKET || "verifymzansi-public",
         reserved.object_key,
-        Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
-        { contentType: file.type, cacheControl: IMMUTABLE_CACHE }
+        sent,
+        { contentType: file.type, cacheControl: MEDIA_CACHE_CONTROL }
       );
+      // The bytes just sent are already hashed; only an earlier winner is checked.
       if (
-        actual.length !== bytes.length ||
-        createHash("sha256").update(actual).digest("hex") !== digest
+        actual !== sent &&
+        (actual.length !== bytes.length ||
+          createHash("sha256").update(actual).digest("hex") !== digest)
       )
         throw new FoundationMediaError(409);
       stored = { key: reserved.object_key, url: publicUrl };

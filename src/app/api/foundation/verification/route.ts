@@ -19,6 +19,11 @@ import {
   CameraRequiredError,
 } from "@/lib/foundation/restored-verification-upload";
 import { refuseWhileAutomaticCheckOpen } from "@/lib/foundation/identity-check";
+import {
+  IDENTITY_REVIEW_CONSENT_CODE,
+  IDENTITY_REVIEW_CONSENT_MESSAGE,
+  IDENTITY_REVIEW_CONSENT_VERSION,
+} from "@/lib/verification/identity-check-consent";
 const log = createLogger("FoundationVerification");
 const headers = { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store" };
 async function handle(request: NextRequest, mutate: boolean) {
@@ -65,6 +70,16 @@ async function handle(request: NextRequest, mutate: boolean) {
           { status: 400, headers }
         )
       );
+    // Staff compare the selfie with the ID photo only with the member's
+    // separate consent (recorded with the submission; the database refuses a
+    // submission without it too).
+    if (form.get("consent_version") !== IDENTITY_REVIEW_CONSENT_VERSION)
+      return context.respond(
+        NextResponse.json(
+          { error: IDENTITY_REVIEW_CONSENT_MESSAGE, code: IDENTITY_REVIEW_CONSENT_CODE },
+          { status: 400, headers }
+        )
+      );
     // Photos are taken with the camera on the page only: the same checks as
     // the verification page's upload (they cannot prove a live camera).
     await assertCameraPhoto(document, form.get("capture_method"), "id_front");
@@ -86,7 +101,8 @@ async function handle(request: NextRequest, mutate: boolean) {
           caller.accountId,
           id,
           document,
-          selfie
+          selfie,
+          IDENTITY_REVIEW_CONSENT_VERSION
         ),
         { headers }
       )

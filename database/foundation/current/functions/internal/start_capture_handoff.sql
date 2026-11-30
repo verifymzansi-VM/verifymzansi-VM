@@ -1,7 +1,7 @@
 -- Generated from the replay of database/foundation by `pnpm db:foundation:snapshot`.
 -- Do not edit; change the schema with a reviewed file in database/foundation/updates/.
 
-CREATE OR REPLACE FUNCTION internal.start_capture_handoff(p_token_sha256 text, p_first_name text DEFAULT NULL::text, p_last_name text DEFAULT NULL::text, p_with_id boolean DEFAULT false)
+CREATE OR REPLACE FUNCTION internal.start_capture_handoff(p_token_sha256 text, p_first_name text DEFAULT NULL::text, p_last_name text DEFAULT NULL::text, p_with_id boolean DEFAULT false, p_consent_version text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -14,6 +14,12 @@ begin
     raise exception 'phone link token required' using errcode='22023'; end if;
   if p_with_id is null or (p_first_name is null)<>(p_last_name is null) or (p_first_name is not null)<>p_with_id then
     raise exception 'names and ID details come together' using errcode='22023'; end if;
+  if not p_with_id and p_consent_version is not null then
+    raise exception 'unexpected consent' using errcode='22023'; end if;
+  -- The phone takes the ID photo staff compare with the selfie: the member's
+  -- separate consent to the current words comes first.
+  if p_with_id and p_consent_version is distinct from internal.identity_review_consent_version() then
+    raise exception 'identity review consent required' using errcode='PT409',detail='identity_review_consent_required'; end if;
   perform internal.lock_verification_subject(actor);
   actor:=internal.price_draft_actor();
   if (select count(*) from private.capture_handoffs x where x.owner_id=actor
@@ -33,14 +39,16 @@ begin
   if not p_with_id and internal.capture_handoff_prior_id(actor,(opened->>'case_id')::uuid) is null then
     raise exception 'ID details required' using errcode='PT409',detail='handoff_needs_id'; end if;
   made:=clock_timestamp();
-  insert into private.capture_handoffs(token_sha256,owner_id,case_id,session_id,created_at,expires_at,expects_id)
+  insert into private.capture_handoffs(token_sha256,owner_id,case_id,session_id,created_at,expires_at,expects_id,
+      consent_version,consented_at)
     values(p_token_sha256,actor,(opened->>'case_id')::uuid,(auth.jwt()->>'session_id')::uuid,made,
-      made+interval '15 minutes',p_with_id)
+      made+interval '15 minutes',p_with_id,
+      case when p_with_id then p_consent_version end,case when p_with_id then made end)
     returning * into h;
   perform internal.price_draft_actor();
   return jsonb_build_object('expires_at',h.expires_at,'needs_id',h.expects_id);
 end;
 $function$;
-alter function internal.start_capture_handoff(text,text,text,boolean) owner to postgres;
-revoke all on function internal.start_capture_handoff(text,text,text,boolean) from public;
-grant execute on function internal.start_capture_handoff(text,text,text,boolean) to authenticated;
+alter function internal.start_capture_handoff(text,text,text,boolean,text) owner to postgres;
+revoke all on function internal.start_capture_handoff(text,text,text,boolean,text) from public;
+grant execute on function internal.start_capture_handoff(text,text,text,boolean,text) to authenticated;

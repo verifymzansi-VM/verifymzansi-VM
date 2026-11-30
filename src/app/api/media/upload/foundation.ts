@@ -8,12 +8,18 @@ import {
   FoundationMediaError,
   IMAGES_ALLOWANCE_EXHAUSTED_MESSAGE,
   type FoundationUploadedMedia,
+  type UploadFile,
 } from "@/lib/foundation/media-upload";
-import { VIDEO_SOURCES } from "@/lib/media/video-rule";
+import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
+import { readVideoReport, type VideoReport } from "@/lib/media/video-rule";
 import { enforceMutationRequest } from "@/lib/utils/mutation-guard";
 import { createLogger } from "@/lib/utils/logger";
 import { checkRateLimit, getClientRateLimitIdentity } from "@/lib/utils/rate-limit";
-import { readBoundedRequestFormData, RequestBodyTooLargeError } from "@/lib/utils/request-body";
+import {
+  readBoundedRequestBytes,
+  readBoundedRequestFormData,
+  RequestBodyTooLargeError,
+} from "@/lib/utils/request-body";
 const log = createLogger("FoundationMediaUpload");
 
 export async function uploadFoundationMediaRequest(request: NextRequest) {
@@ -45,18 +51,24 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
         )
       );
     const caller = await context.authenticateCaller();
-    const form = await readBoundedRequestFormData(request, 52428800 + 1048576);
-    const files = form
-      .getAll("files")
-      .filter((value): value is File => value instanceof File && value.size > 0);
+    let files: UploadFile[];
+    let videoReport: VideoReport | undefined;
+    if (request.headers.get("content-type") === "video/mp4") {
+      // A video is sent as the whole body (server-media-upload.ts), so its
+      // bytes are read once into one buffer; with its report in headers.
+      const bytes = await readBoundedRequestBytes(request, MAX_VIDEO_UPLOAD_BYTES);
+      files = [{ type: "video/mp4", size: bytes.length, bytes }];
+      videoReport = readVideoReport(request.headers);
+    } else {
+      const form = await readBoundedRequestFormData(request, MAX_VIDEO_UPLOAD_BYTES + 1048576);
+      files = form
+        .getAll("files")
+        .filter((value): value is File => value instanceof File && value.size > 0);
+    }
     if (!files.length || files.length > 10)
       return context.respond(
         NextResponse.json({ error: "Choose one to ten media files" }, { status: 400 })
       );
-    // How the posting form prepared a single video (a measurement, stored with its facts).
-    const sent = form.get("video_source");
-    const videoSource =
-      files.length === 1 ? VIDEO_SOURCES.find((source) => source === sent) : undefined;
     const objects: FoundationUploadedMedia[] = [];
     const errors: string[] = [];
     let status = 400;
@@ -69,7 +81,7 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
             file,
             undefined,
             process.env,
-            videoSource
+            videoReport
           )
         );
       } catch (error) {
