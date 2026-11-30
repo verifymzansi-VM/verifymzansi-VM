@@ -84,10 +84,11 @@ export async function readBoundedRequestFormData(
 }
 
 /**
- * A file sent as the whole request body (a video upload), read straight into
- * one buffer of the declared size: the only copy the server holds. A declared
- * Content-Length must be at most `maxBytes` and match the body exactly; a body
- * without one is read into a buffer of `maxBytes` and may not exceed it.
+ * A file sent as the whole request body (a video upload), read into one buffer
+ * of the declared size, allocated only once the first bytes arrive: the only
+ * copy the server holds. A declared Content-Length must be at most `maxBytes`
+ * and match the body exactly; a body without one grows its buffer as bytes
+ * arrive (doubling, up to `maxBytes`) and may not exceed the limit.
  */
 export async function readBoundedRequestBytes(
   request: Pick<Request, "body" | "headers">,
@@ -97,22 +98,28 @@ export async function readBoundedRequestBytes(
   if (!request.body) throw new TypeError("A file upload needs a body");
   const declared = request.headers.get("content-length") ?? "";
   const size = /^[1-9]\d*$/.test(declared) ? Number(declared) : 0;
-  // Without a declared length the buffer is the limit, and the file a part of it.
-  const bytes = new Uint8Array(size || maxBytes);
+  const limit = size || maxBytes;
+  let bytes = new Uint8Array(0);
   const reader = request.body.getReader();
   let filled = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (filled + value.byteLength > bytes.length) {
+      const needed = filled + value.byteLength;
+      if (needed > limit) {
         void reader.cancel().catch(() => {
           // Not awaited; the request is refused below either way.
         });
         throw new RequestBodyTooLargeError();
       }
+      if (needed > bytes.length) {
+        const grown = new Uint8Array(size || Math.min(limit, Math.max(needed, bytes.length * 2)));
+        grown.set(bytes.subarray(0, filled));
+        bytes = grown;
+      }
       bytes.set(value, filled);
-      filled += value.byteLength;
+      filled = needed;
     }
   } finally {
     reader.releaseLock();

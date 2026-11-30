@@ -38,7 +38,7 @@ const REVIEWED = {
   [COMPLETE]: "253bc5ca5f4c9f8d85484e9a8bdfb7b7",
 };
 const UPDATED = {
-  [DELETE]: "d940c1f7abaae39a330bec55ed0072d9",
+  [DELETE]: "547ede863e26cf603feb75e079554203",
   [COMPLETE]: "d8c83c6aeda8ea7a27d1efba2ddb6d81",
 };
 const LABEL = "deleted post media";

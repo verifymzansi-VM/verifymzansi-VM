@@ -6,7 +6,8 @@
 -- - internal.delete_post (the owner's Delete) marks the deleted post's photos
 --   and videos, and its edit copy's, for clean-up (cleanup_required, no
 --   lease) when nothing else uses them: no other post, staff hold, profile or
---   organisation (internal.media_object_in_use, the clean-up's own test). The
+--   organisation (internal.media_object_in_use, the clean-up's own test, run
+--   after the files are locked, so a link committed meanwhile counts). The
 --   media clean-up (every 5 minutes) then deletes them from storage and purges
 --   the edge cache by prefix, instead of waiting a day after the unlink. An
 --   identical repost cannot reuse a marked file (reserve_frontend_media_upload
@@ -35,7 +36,7 @@ do $$
 declare body record; reviewed integer:=0; applied integer:=0;
 begin
   for body in select * from (values
-      ('internal.delete_post(uuid,integer)', '009322bbbd81a75ceaa3ec8fe3f4fef3', 'd940c1f7abaae39a330bec55ed0072d9'),
+      ('internal.delete_post(uuid,integer)', '009322bbbd81a75ceaa3ec8fe3f4fef3', '547ede863e26cf603feb75e079554203'),
       ('internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb)', '253bc5ca5f4c9f8d85484e9a8bdfb7b7', 'd8c83c6aeda8ea7a27d1efba2ddb6d81')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
@@ -92,6 +93,10 @@ begin
   -- Files nothing else uses go at the next media clean-up (every 5 minutes),
   -- which deletes them from storage and then purges the edge cache; not a day
   -- after the unlink. A marked file is never reused by an identical repost.
+  -- Lock the files first: a link another post commits while this waits is
+  -- then seen by the separate statement below, as in the clean-up's claim.
+  perform 1 from private.media_objects m where m.id = any(media) and m.state = 'ready'
+    order by m.id for update;
   update private.media_objects m set state = 'cleanup_required', cleanup_lease_until = null
     where m.id = any(media) and m.state = 'ready' and not internal.media_object_in_use(m.id);
   perform internal.price_draft_actor(); -- final live owner/session check after all waits

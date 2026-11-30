@@ -9,7 +9,8 @@
  * times out) blocks the upload: the original is never published.
  *
  * The phone's own encoder (WebCodecs, video-webcodecs.ts) is tried first and
- * FFmpeg WASM (video-compressor.ts) is the fallback. Both are lazy-loaded only
+ * FFmpeg WASM (video-compressor.ts) is the fallback, each with its own time
+ * budget. Both are lazy-loaded only
  * for a remux or conversion, so a kept file and pages without uploads pay
  * nothing.
  */
@@ -61,6 +62,8 @@ export function convertedVideoBitrate(facts: VideoFileFacts | null, sizeBytes: n
 
 // Phone encodes can take several minutes, especially on a cold WASM download.
 const PREPARATION_TIMEOUT_MS = 10 * 60_000;
+/** The phone's own encoder is fast when it works; a stalled one is given up sooner. */
+const WEBCODECS_TIMEOUT_MS = 4 * 60_000;
 let preparationQueue: Promise<void> = Promise.resolve();
 
 function createTimeoutSignal(ms: number): {
@@ -174,16 +177,35 @@ async function prepareVideo(file: File, options?: VideoPreparationOptions): Prom
   // container the copy cannot fix) falls back to a conversion.
   const modes: Array<"remuxed" | "converted"> =
     source === "remuxed" ? ["remuxed", "converted"] : ["converted"];
-  // One deadline for every attempt together.
-  const timeout = createTimeoutSignal(options?.timeoutMs ?? PREPARATION_TIMEOUT_MS);
-  timeout.promise.catch(() => {
-    // Raced by each attempt, which reports it; it may also fire between two
-    // attempts, when timedOut() stops the next one.
-  });
+  // The phone's encoder gets a shorter budget of its own, so a hung attempt
+  // still leaves FFmpeg (downloaded only when needed) its whole deadline.
+  const total = options?.timeoutMs ?? PREPARATION_TIMEOUT_MS;
+  const deadlines = new Map<VideoEncoderName, ReturnType<typeof createTimeoutSignal>>();
+  const deadline = (encoder: VideoEncoderName) => {
+    let timeout = deadlines.get(encoder);
+    if (!timeout) {
+      timeout = createTimeoutSignal(
+        encoder === "webcodecs" ? Math.min(WEBCODECS_TIMEOUT_MS, total) : total
+      );
+      timeout.promise.catch(() => {
+        // Raced by each attempt, which reports it.
+      });
+      deadlines.set(encoder, timeout);
+    }
+    return timeout;
+  };
   let tooLarge = false;
+  // Set when a remux finished but its output broke the rule: another remux
+  // copies the same streams into the same container, so it is not repeated.
+  let remuxBrokeRule = false;
   try {
-    for (const mode of modes) {
-      for (const encoder of encoders) {
+    // Every way of the phone's encoder (cheap) before FFmpeg (a 32 MB download
+    // that holds the whole original in memory).
+    for (const encoder of encoders) {
+      for (const mode of modes) {
+        if (mode === "remuxed" && remuxBrokeRule) continue;
+        const timeout = deadline(encoder);
+        if (timeout.timedOut()) break;
         let output: File;
         try {
           output = await Promise.race([
@@ -191,7 +213,9 @@ async function prepareVideo(file: File, options?: VideoPreparationOptions): Prom
             timeout.promise,
           ]);
         } catch (error) {
-          if (timeout.timedOut()) throw new VideoTranscodeError(VIDEO_TOO_SLOW_MESSAGE);
+          if (timeout.timedOut() && encoder === "ffmpeg") {
+            throw new VideoTranscodeError(VIDEO_TOO_SLOW_MESSAGE);
+          }
           console.warn("[video] preparation failed", { mode, encoder, error });
           continue;
         }
@@ -199,11 +223,13 @@ async function prepareVideo(file: File, options?: VideoPreparationOptions): Prom
         if (problem === null && output.size <= MAX_VIDEO_UPLOAD_BYTES)
           return { file: output, source: mode, encoder, originalBytes: file.size };
         tooLarge ||= problem === "file_size" || output.size > MAX_VIDEO_UPLOAD_BYTES;
+        if (mode === "remuxed") remuxBrokeRule = true;
         console.warn("[video] output breaks the keep rule", { mode, encoder, problem });
       }
     }
+    if (deadlines.get("ffmpeg")?.timedOut()) throw new VideoTranscodeError(VIDEO_TOO_SLOW_MESSAGE);
   } finally {
-    timeout.cancel();
+    for (const timeout of deadlines.values()) timeout.cancel();
   }
   throw new VideoTranscodeError(tooLarge ? VIDEO_TOO_LARGE_MESSAGE : undefined);
 }

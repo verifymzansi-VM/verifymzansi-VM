@@ -28,7 +28,16 @@ const uploadedVideos = new WeakMap<
 type PreparationListener = (percent: number, secondsLeft: number | null) => void;
 const preparationProgress = new Map<
   File,
-  { percent: number; startedAt: number; listeners: Set<PreparationListener> }
+  {
+    /** The bar: never goes back, also when a fallback encoder takes over. */
+    percent: number;
+    /** The current encoder's own percent, which the estimate is paced by. */
+    attempt: number;
+    /** Where the bar was when the current encoder started. */
+    base: number;
+    startedAt: number;
+    listeners: Set<PreparationListener>;
+  }
 >();
 
 /** The video's progress on the submit screen: converting first, then sending. */
@@ -64,7 +73,7 @@ export function pendingVideoPreparationCount(): number {
 function watchPreparation(file: File, listener: PreparationListener): () => void {
   const entry = preparationProgress.get(file);
   if (!entry) return () => {};
-  listener(entry.percent, conversionSecondsLeft(entry.startedAt, entry.percent));
+  listener(entry.percent, conversionSecondsLeft(entry.startedAt, entry.attempt));
   entry.listeners.add(listener);
   return () => entry.listeners.delete(listener);
 }
@@ -101,16 +110,24 @@ async function prepareVideoForUpload(file: File): Promise<PreparedVideo> {
 
   const progress = {
     percent: 0,
+    attempt: 0,
+    base: 0,
     startedAt: Date.now(),
     listeners: new Set<PreparationListener>(),
   };
   preparationProgress.set(file, progress);
-  const onProgress = (percent: number) => {
-    // A fallback encoder starts again from 0%: the pace starts again with it.
-    if (percent < progress.percent) progress.startedAt = Date.now();
-    progress.percent = percent;
-    const left = conversionSecondsLeft(progress.startedAt, percent);
-    for (const listener of progress.listeners) listener(percent, left);
+  const onProgress = (attempt: number) => {
+    // A fallback encoder starts again from 0%: the estimate's pace starts again
+    // with it, and the bar fills what is left from where it stood, so both
+    // reach the end together.
+    if (attempt < progress.attempt) {
+      progress.startedAt = Date.now();
+      progress.base = progress.percent;
+    }
+    progress.attempt = attempt;
+    progress.percent = Math.round(progress.base + ((100 - progress.base) * attempt) / 100);
+    const left = conversionSecondsLeft(progress.startedAt, attempt);
+    for (const listener of progress.listeners) listener(progress.percent, left);
   };
 
   // Kept as it is when it meets the keep rule, else remuxed or converted; a

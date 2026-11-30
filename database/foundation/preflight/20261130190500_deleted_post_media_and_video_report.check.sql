@@ -15,7 +15,7 @@ do $$begin
   set transaction read only;
 end$$;
 with expected(sig, reviewed, updated) as (values
-  ('internal.delete_post(uuid,integer)', '009322bbbd81a75ceaa3ec8fe3f4fef3', 'd940c1f7abaae39a330bec55ed0072d9'),
+  ('internal.delete_post(uuid,integer)', '009322bbbd81a75ceaa3ec8fe3f4fef3', '547ede863e26cf603feb75e079554203'),
   ('internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb)', '253bc5ca5f4c9f8d85484e9a8bdfb7b7', 'd8c83c6aeda8ea7a27d1efba2ddb6d81')
 ),
 bodies as (

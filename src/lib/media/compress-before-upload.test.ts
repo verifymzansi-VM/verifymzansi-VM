@@ -259,6 +259,58 @@ describe("the phone's own encoder first (video plan, phase 2)", () => {
     }
   });
 
+  it("gives up a hung WebCodecs attempt on its own budget, so FFmpeg still gets its own", async () => {
+    webCodecs.available = true;
+    vi.useFakeTimers();
+    try {
+      const good = sample("pass-converter-baseline-720p.mp4", "video/mp4", "out.mp4");
+      webCodecs.transcode.mockImplementationOnce(() => new Promise(() => {}));
+      transcodeVideo.mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(good), 80))
+      );
+      const result = prepareVideoUpload(sample("fail-2560x1440.mp4"), { timeoutMs: 100 });
+      const expectation = expect(result).resolves.toMatchObject({ file: good, encoder: "ffmpeg" });
+      await vi.advanceTimersByTimeAsync(250);
+      await expectation;
+    } finally {
+      vi.useRealTimers();
+      webCodecs.available = false;
+    }
+  });
+
+  it("tries the WebCodecs conversion before FFmpeg, and never repeats a remux that broke the rule", async () => {
+    webCodecs.available = true;
+    try {
+      transcodeVideo.mockClear();
+      webCodecs.transcode.mockClear();
+      const good = sample("pass-converter-baseline-720p.mp4", "video/mp4", "out.mp4");
+      const stillBroken = sample("fail-moov-at-end.mp4", "video/mp4", "out.mp4");
+      webCodecs.transcode.mockResolvedValueOnce(stillBroken).mockResolvedValueOnce(good);
+      await expect(prepareVideoUpload(sample("fail-moov-at-end.mp4"))).resolves.toMatchObject({
+        file: good,
+        source: "converted",
+        encoder: "webcodecs",
+      });
+      expect(transcodeVideo).not.toHaveBeenCalled();
+      // Both WebCodecs ways fail: FFmpeg converts, without repeating the remux.
+      webCodecs.transcode
+        .mockResolvedValueOnce(stillBroken)
+        .mockRejectedValueOnce(new Error("no H.264 encoder"));
+      transcodeVideo.mockResolvedValueOnce(good);
+      await expect(prepareVideoUpload(sample("fail-moov-at-end.mp4"))).resolves.toMatchObject({
+        encoder: "ffmpeg",
+        source: "converted",
+      });
+      expect(transcodeVideo).toHaveBeenCalledTimes(1);
+      expect(transcodeVideo).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ mode: "converted" })
+      );
+    } finally {
+      webCodecs.available = false;
+    }
+  });
+
   it("caps a conversion at 2 Mbps and at the picked file's own bitrate (finding 268)", () => {
     const facts = { seconds: 20 } as Parameters<typeof convertedVideoBitrate>[0];
     // A 2.2 MB, 20 s HEVC clip (0.88 Mbps) is not converted to 3 Mbps.

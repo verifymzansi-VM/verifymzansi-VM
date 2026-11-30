@@ -169,7 +169,7 @@ describe("bounded multipart request bodies", () => {
 
 describe("a file sent as the whole body", () => {
   const body = (...chunks: number[][]) =>
-    new ReadableStream<Uint8Array>({
+    new ReadableStream<Uint8Array<ArrayBuffer>>({
       start(controller) {
         for (const chunk of chunks) controller.enqueue(new Uint8Array(chunk));
         controller.close();
@@ -204,6 +204,8 @@ describe("a file sent as the whole body", () => {
 
   it("reads a body without a declared length up to the limit, and not one byte more", async () => {
     expect(await read([[1, 2], [3]], null)).toEqual(new Uint8Array([1, 2, 3]));
+    // The buffer grows with the bytes that arrive, not to the limit up front.
+    expect((await read([[1, 2], [3]], null, 1000)).buffer.byteLength).toBe(4);
     await expect(read([[1, 2, 3, 4, 5, 6, 7, 8, 9]], null)).rejects.toThrow(
       RequestBodyTooLargeError
     );
