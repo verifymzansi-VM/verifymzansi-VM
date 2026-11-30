@@ -170,6 +170,16 @@ describe("foundationFeedSlides business stickers", () => {
     });
     expect(vi.mocked(presentListingSlide).mock.calls[0]![0]).not.toHaveProperty("cipc_verified_at");
   });
+
+  it("still returns the slides when the sticker read fails", async () => {
+    const business = uuid(12);
+    vi.mocked(restoredPublicDetailWithoutTotals).mockResolvedValueOnce(
+      detail({ kind: "business", area: "business" }, { id: business }) as never
+    );
+    vi.mocked(readPublicBusinessStickers).mockRejectedValueOnce(new Error("rpc down"));
+    const slides = await foundationFeedSlides([{ kind: "b", id: business }]);
+    expect([...slides.values()]).toEqual([{ slide: "business" }]);
+  });
 });
 
 describe("foundationBrowseSequence", () => {

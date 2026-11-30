@@ -21,7 +21,13 @@ export async function YourPatches({ idReviewed }: { idReviewed: boolean }) {
   try {
     const { api } = await readFoundationServerSession();
     const businesses = await listRestoredOwnerPosts(api, "business");
-    businessIds = businesses.slice(0, MAX_BUSINESSES).map((business) => business.id);
+    businessIds = businesses
+      .filter(
+        (business) =>
+          !business.deletes_at && !["draft", "rejected", "archived"].includes(business.status)
+      )
+      .slice(0, MAX_BUSINESSES)
+      .map((business) => business.id);
     if (!businessIds.length) return null;
     const checks = await Promise.all(businessIds.map((id) => readMyBusinessChecks(api, id)));
     for (const { stickers } of checks) {

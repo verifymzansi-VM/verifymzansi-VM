@@ -241,6 +241,9 @@ function PatchWithPopover({
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        // Close only the explanation, not the viewer or dialog around it.
+        event.preventDefault();
+        event.stopPropagation();
         setOpen(false);
         buttonRef.current?.focus();
       }

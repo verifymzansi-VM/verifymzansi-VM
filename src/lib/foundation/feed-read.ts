@@ -21,7 +21,10 @@ export async function foundationFeedSlides(refs: FeedRef[]) {
   ];
   const [totals, stickers] = await Promise.all([
     restoredPostEngagement(refs.map((ref) => ref.id)),
-    readPublicBusinessStickers(foundationServerPublicApi(), businessIds),
+    // Patches are extra: a failed sticker read must not blank the whole feed.
+    readPublicBusinessStickers(foundationServerPublicApi(), businessIds).catch(
+      () => new Map<string, never>()
+    ),
   ]);
   return new Map(
     await Promise.all(
