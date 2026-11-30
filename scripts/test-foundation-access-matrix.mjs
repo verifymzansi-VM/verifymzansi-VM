@@ -1273,9 +1273,9 @@ try {
       p_phone: world.verified.phone,
       p_invoice_number: world.otherInvoice,
       // The current ID check consent words
-      // (20261124235920_identity_check_consent.sql), so every principal's
+      // (20261130220032_identity_check_consent_v2.sql), so every principal's
       // start reaches the checks after the consent.
-      p_consent_version: "identity-check-consent-v1",
+      p_consent_version: "identity-check-consent-v2",
     })[name] ?? "Synthetic access sweep value";
   const bodies = (fn) =>
     sweepBodies(fn, {

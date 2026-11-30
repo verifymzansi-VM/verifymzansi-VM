@@ -1,13 +1,17 @@
 /**
  * The member's consent to the automatic ID check (owner decision L, 20 Nov
  * 2026): the consent step says VerifyMzansi asks Didit, our independent
- * verification partner, to check the member's ID and face, and links Didit's
- * two notices. Safe in client components.
+ * verification partner, to check the member's ID and face, and that, where
+ * needed, VerifyMzansi staff also compare the selfie with the ID photo (v2,
+ * 30 Nov 2026: on "Didit, staff have the final say" and when a member asks a
+ * person to look again), and links Didit's two notices. Safe in client
+ * components.
  *
- * The version names the consent words below. Change it whenever the words
- * change.
+ * The version names the consent words below. The database names the same
+ * words (internal.identity_check_consent_version()); change both together
+ * whenever the words change.
  */
-export const IDENTITY_CHECK_CONSENT_VERSION = "identity-check-consent-v1";
+export const IDENTITY_CHECK_CONSENT_VERSION = "identity-check-consent-v2";
 
 /**
  * The member's consent before staff compare their selfie with their ID photo

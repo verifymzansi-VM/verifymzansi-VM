@@ -1299,7 +1299,7 @@ describe("VerificationPage", () => {
       await waitFor(() => expect(posts()).toHaveLength(1));
       expect(JSON.parse(String((posts()[0][1] as RequestInit).body))).toEqual({
         consent: true,
-        consentVersion: "identity-check-consent-v1",
+        consentVersion: "identity-check-consent-v2",
         firstName: "Thando Sipho",
         lastName: "Dlamini",
       });

@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION internal.identity_check_consent_version()
  IMMUTABLE
  SET search_path TO 'pg_catalog'
 AS $function$
-  select 'identity-check-consent-v1'::text;
+  select 'identity-check-consent-v2'::text;
 $function$;
 alter function internal.identity_check_consent_version() owner to postgres;
 revoke all on function internal.identity_check_consent_version() from public;
