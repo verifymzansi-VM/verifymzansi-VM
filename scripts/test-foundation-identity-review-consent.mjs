@@ -47,19 +47,19 @@ const RESERVE = "api.reserve_frontend_verification_upload(uuid,text,text,text,te
 const START = "api.start_capture_handoff(text,text,text,boolean,text)";
 
 const {
-  started,
-  database,
+  bodyMd5,
   check,
   current,
-  passed: checks,
-  q,
-  json,
+  database,
   fails,
-  member,
-  service,
   fingerprint,
-  bodyMd5,
+  json,
+  member,
+  passed: checks,
   preflightRows: preflight,
+  q,
+  service,
+  started,
   syntheticMember,
 } = await openUpdateCheck(PREFLIGHT);
 try {
