@@ -84,7 +84,7 @@ export function RecentLeads({ leads, hasPosts }: RecentLeadsProps) {
                     className={cn(
                       "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold",
                       isNew
-                        ? "bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200"
+                        ? "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/15"
                         : "bg-muted text-muted-foreground"
                     )}
                   >
@@ -96,7 +96,7 @@ export function RecentLeads({ leads, hasPosts }: RecentLeadsProps) {
                         {lead.buyer_name || "A buyer"}
                       </span>
                       {isNew ? (
-                        <span className="shrink-0 rounded-full bg-brand-gold-100 px-2 py-0.5 text-[11px] font-semibold text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200">
+                        <span className="shrink-0 rounded-full bg-brand-gold-100 px-2 py-0.5 text-[11px] font-semibold text-meaning-star dark:bg-brand-gold-400/15">
                           New
                         </span>
                       ) : null}
@@ -108,7 +108,7 @@ export function RecentLeads({ leads, hasPosts }: RecentLeadsProps) {
                       About {about}
                     </span>
                     {lead.message ? (
-                      <span className="mt-1 line-clamp-2 block text-sm text-foreground/80">
+                      <span className="mt-1 line-clamp-2 block text-sm text-foreground">
                         {lead.message}
                       </span>
                     ) : null}

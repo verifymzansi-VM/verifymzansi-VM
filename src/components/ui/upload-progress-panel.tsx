@@ -183,16 +183,13 @@ export function UploadProgressPanel({ slots, visible, progress }: UploadProgress
             <div className="relative flex h-5 w-5 items-center justify-center">
               {isActive ? (
                 <Loader2
-                  className="h-4 w-4 animate-spin text-brand-green-700 motion-reduce:animate-none dark:text-brand-gold-300"
+                  className="h-4 w-4 animate-spin text-link motion-reduce:animate-none"
                   aria-hidden="true"
                 />
               ) : isDone ? (
-                <CheckCircle2
-                  className="h-4 w-4 text-brand-green-700 dark:text-brand-gold-300"
-                  aria-hidden="true"
-                />
+                <CheckCircle2 className="h-4 w-4 text-meaning-ok" aria-hidden="true" />
               ) : (
-                <CircleDashed className="h-4 w-4 text-muted-foreground/70" aria-hidden="true" />
+                <CircleDashed className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               )}
             </div>
             <div className="min-w-0">

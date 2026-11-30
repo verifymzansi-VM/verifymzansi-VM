@@ -12,9 +12,8 @@ const toneStyles: Record<
 > = {
   green: {
     icon: ShoppingBag,
-    iconClassName:
-      "bg-brand-green/10 text-brand-green-700 dark:bg-brand-green/15 dark:text-brand-gold-300",
-    accentClassName: "text-brand-green-700 dark:text-brand-gold-300",
+    iconClassName: "bg-brand-green/10 text-link dark:bg-muted",
+    accentClassName: "text-link",
   },
   blue: {
     icon: Building2,

@@ -33,7 +33,7 @@ export function EvidenceMetadataPanel({
     <div className="grid gap-4 md:grid-cols-2">
       {/* Step metadata */}
       {step && (
-        <Card className="border-warm-200/70 dark:border-warm-700/70">
+        <Card className="border-border">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm font-medium">
               <Info className="h-4 w-4 text-muted-foreground" />
@@ -79,7 +79,7 @@ export function EvidenceMetadataPanel({
             {step.metadata && Object.keys(step.metadata).length > 0 && (
               <div className="pt-1">
                 <p className="mb-1 font-medium text-muted-foreground">Metadata</p>
-                <pre className="max-h-32 overflow-auto rounded bg-warm-50 p-2 text-[10px] dark:bg-muted">
+                <pre className="max-h-32 overflow-auto rounded bg-muted p-2 text-[10px] dark:bg-muted">
                   {JSON.stringify(step.metadata, null, 2)}
                 </pre>
               </div>
@@ -90,7 +90,7 @@ export function EvidenceMetadataPanel({
 
       {/* Artifact metadata */}
       {artifact && (
-        <Card className="border-warm-200/70 dark:border-warm-700/70">
+        <Card className="border-border">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm font-medium">
               <Shield className="h-4 w-4 text-muted-foreground" />
@@ -124,7 +124,7 @@ export function EvidenceMetadataPanel({
 
       {/* Provider results */}
       {providerResults.length > 0 && (
-        <Card className="border-warm-200/70 dark:border-warm-700/70">
+        <Card className="border-border">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm font-medium">
               <Shield className="h-4 w-4 text-brand-blue" />
@@ -133,10 +133,7 @@ export function EvidenceMetadataPanel({
           </CardHeader>
           <CardContent className="space-y-2">
             {providerResults.map((pr) => (
-              <div
-                key={pr.id}
-                className="rounded-md border border-warm-200/70 dark:border-warm-700/70 p-2 text-xs"
-              >
+              <div key={pr.id} className="rounded-md border border-border p-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-medium">{pr.provider_name}</span>
                   <Badge
@@ -179,7 +176,7 @@ export function EvidenceMetadataPanel({
 
       {/* Access log */}
       {accessLog.length > 0 && (
-        <Card className="border-warm-200/70 dark:border-warm-700/70">
+        <Card className="border-border">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm font-medium">
               <Clock className="h-4 w-4 text-muted-foreground" />
@@ -191,7 +188,7 @@ export function EvidenceMetadataPanel({
               {accessLog.map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-center justify-between border-b border-warm-100 dark:border-warm-800 py-1 last:border-0"
+                  className="flex items-center justify-between border-b border-border py-1 last:border-0"
                 >
                   <span className="flex items-center gap-1 text-muted-foreground">
                     <User className="h-3 w-3" />

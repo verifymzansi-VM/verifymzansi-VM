@@ -790,7 +790,7 @@ export function CameraCapture({
       <div className="space-y-4">
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-brand-gold-300/70 bg-brand-gold-50 p-3.5 text-sm leading-6 text-brand-gold-900 dark:border-brand-gold-400/25 dark:bg-brand-gold-400/10 dark:text-brand-gold-100"
+          className="flex items-start gap-3 rounded-2xl border border-brand-gold-300/70 bg-brand-gold-50 p-3.5 text-sm leading-6 text-meaning-star dark:border-brand-gold-400/25 dark:bg-brand-gold-400/10"
         >
           <span
             aria-hidden="true"
@@ -894,17 +894,11 @@ export function CameraCapture({
         </div>
         <ul className="space-y-1.5 text-sm">
           {checks.map(({ label, ok }) => (
-            <li key={label} className="flex items-center gap-2 text-foreground/85">
+            <li key={label} className="flex items-center gap-2 text-foreground">
               {ok === false ? (
-                <AlertTriangle
-                  className="h-4 w-4 shrink-0 text-brand-gold-700 dark:text-brand-gold-300"
-                  aria-hidden="true"
-                />
+                <AlertTriangle className="h-4 w-4 shrink-0 text-meaning-star" aria-hidden="true" />
               ) : ok ? (
-                <CheckCircle2
-                  className="h-4 w-4 shrink-0 text-brand-green-700 dark:text-brand-gold-300"
-                  aria-hidden="true"
-                />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-meaning-ok" aria-hidden="true" />
               ) : (
                 <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               )}
@@ -1208,7 +1202,7 @@ export function CameraCapture({
       {state === "idle" && inAppBrowser && (
         <p
           role="note"
-          className="rounded-2xl border border-brand-gold-300/70 bg-brand-gold-50 p-3.5 text-xs leading-5 text-brand-gold-900 dark:border-brand-gold-400/25 dark:bg-brand-gold-400/10 dark:text-brand-gold-100"
+          className="rounded-2xl border border-brand-gold-300/70 bg-brand-gold-50 p-3.5 text-xs leading-5 text-meaning-star dark:border-brand-gold-400/25 dark:bg-brand-gold-400/10"
         >
           You&apos;re inside an app such as WhatsApp, Facebook or Instagram, which may block the
           camera. If it doesn&apos;t open, open this page in Chrome or Safari: tap ⋮ or the share
@@ -1218,7 +1212,7 @@ export function CameraCapture({
       {state === "idle" && (
         <div className="rounded-2xl border-2 border-dashed border-border bg-muted/30 p-4 sm:p-5">
           {requireLiveness ? (
-            <ul className="mb-4 space-y-2.5 text-sm text-foreground/85">
+            <ul className="mb-4 space-y-2.5 text-sm text-foreground">
               {[
                 { icon: Sun, text: "Good, even light" },
                 {
@@ -1228,10 +1222,7 @@ export function CameraCapture({
                 { icon: ScanFace, text: "Follow two short moves. We snap the photo." },
               ].map(({ icon: TipIcon, text }) => (
                 <li key={text} className="flex items-start gap-2.5">
-                  <TipIcon
-                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-green-700 dark:text-brand-gold-300"
-                    aria-hidden="true"
-                  />
+                  <TipIcon className="mt-0.5 h-4 w-4 shrink-0 text-link" aria-hidden="true" />
                   <span>{text}</span>
                 </li>
               ))}
@@ -1240,7 +1231,7 @@ export function CameraCapture({
             <div className="mb-4 flex items-center gap-3 text-sm text-muted-foreground">
               <span
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card text-brand-green-700 dark:text-brand-gold-300"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card text-link"
               >
                 {documentGuide ? <IdCard className="h-5 w-5" /> : <Camera className="h-5 w-5" />}
               </span>

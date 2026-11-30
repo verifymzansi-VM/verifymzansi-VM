@@ -104,13 +104,7 @@ export function BrandMark({
           )}
         >
           <span className={inverse ? "text-white" : "text-foreground"}>Verify</span>{" "}
-          <span
-            className={
-              inverse ? "text-brand-green-300" : "text-brand-green-700 dark:text-brand-green-300"
-            }
-          >
-            Mzansi
-          </span>
+          <span className={inverse ? "text-brand-green-300" : "text-link"}>Mzansi</span>
         </span>
       </span>
     </span>

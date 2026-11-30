@@ -83,7 +83,7 @@ export default async function TermsPage() {
           {aboutRows.map((row) => (
             <div key={row.label} className="contents">
               <dt className="font-semibold text-foreground">{row.label}</dt>
-              <dd className="text-foreground/80">{row.value}</dd>
+              <dd className="text-foreground">{row.value}</dd>
             </div>
           ))}
         </dl>
@@ -95,11 +95,11 @@ export default async function TermsPage() {
       title: "Privacy & contact",
       content: (
         <div className="max-w-prose space-y-4">
-          <p className="text-[15px] leading-7 text-foreground/80">
+          <p className="text-[15px] leading-7 text-foreground">
             Your use of VerifyMzansi is also governed by our Privacy Policy, which also explains how
             we keep your information secure.
           </p>
-          <p className="text-[15px] leading-7 text-foreground/80">
+          <p className="text-[15px] leading-7 text-foreground">
             To keep a copy of these Terms, use your browser&apos;s Print or Save as PDF.
           </p>
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
@@ -111,7 +111,7 @@ export default async function TermsPage() {
             </Link>
             <a
               href={`mailto:${LEGAL_CONTACT_EMAIL}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-brand-green-700 underline underline-offset-4 hover:text-brand-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-brand-gold-300 dark:hover:text-brand-gold-100"
+              className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-link underline underline-offset-4 hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <Mail className="h-4 w-4" aria-hidden="true" />
               {LEGAL_CONTACT_EMAIL}

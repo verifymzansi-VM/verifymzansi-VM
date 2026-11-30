@@ -290,7 +290,7 @@ export default async function GovernanceRolesPage({
                     {removed ? (
                       <UserMinus className="mt-0.5 h-4 w-4 flex-shrink-0 text-destructive" />
                     ) : (
-                      <UserPlus className="mt-0.5 h-4 w-4 flex-shrink-0 text-brand-green-600" />
+                      <UserPlus className="mt-0.5 h-4 w-4 flex-shrink-0 text-link" />
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="text-sm">

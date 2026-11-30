@@ -57,7 +57,7 @@ const date = new Intl.DateTimeFormat("en-ZA", {
   dateStyle: "medium",
   timeZone: "Africa/Johannesburg",
 });
-const input = "mt-1 block w-full rounded-md border bg-background p-2";
+const input = "mt-1 block w-full rounded-md border border-input bg-muted p-2 text-foreground";
 
 function askReason(): string | null {
   const reason = window.prompt("Reason (audited, 5–500 characters)") ?? "";

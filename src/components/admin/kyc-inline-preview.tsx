@@ -271,7 +271,7 @@ export function KycInlinePreview({
   return (
     <div
       ref={containerRef}
-      className="flex-shrink-0 w-[100px] h-[100px] rounded-lg border border-warm-200/70 dark:border-warm-700/70 bg-warm-50 dark:bg-warm-900 overflow-hidden relative cursor-pointer group"
+      className="flex-shrink-0 w-[100px] h-[100px] rounded-lg border border-border bg-muted overflow-hidden relative cursor-pointer group"
       onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
       role="button"
@@ -296,14 +296,14 @@ export function KycInlinePreview({
         <div className="flex flex-col items-center justify-center h-full w-full p-2 text-center">
           {error === "No document uploaded" ? (
             <>
-              <FileText className="h-5 w-5 text-muted-foreground/50" />
+              <FileText className="h-5 w-5 text-muted-foreground" />
               <span className="text-[9px] text-muted-foreground mt-1 leading-tight">
                 No document
               </span>
             </>
           ) : (
             <>
-              <AlertTriangle className="h-4 w-4 text-destructive/60" />
+              <AlertTriangle className="h-4 w-4 text-destructive" />
               <span className="text-[9px] text-destructive mt-1 leading-tight">{error}</span>
               <Button
                 type="button"
@@ -339,7 +339,7 @@ export function KycInlinePreview({
             className="pointer-events-none absolute inset-0 flex items-center justify-center"
             aria-hidden="true"
           >
-            <span className="select-none text-[8px] font-bold tracking-wide opacity-25 text-red-500 -rotate-[30deg] whitespace-nowrap">
+            <span className="select-none text-[8px] font-bold tracking-wide opacity-25 text-destructive -rotate-[30deg] whitespace-nowrap">
               CONFIDENTIAL
             </span>
           </div>
@@ -365,7 +365,7 @@ export function KycInlinePreview({
       {/* Not yet in viewport placeholder */}
       {!isVisible && !loading && !error && !blobUrl && (
         <div className="flex items-center justify-center h-full w-full">
-          <ImageIcon className="h-5 w-5 text-muted-foreground/30" />
+          <ImageIcon className="h-5 w-5 text-muted-foreground" />
         </div>
       )}
 

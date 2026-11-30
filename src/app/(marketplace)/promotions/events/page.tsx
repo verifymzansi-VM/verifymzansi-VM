@@ -126,7 +126,7 @@ export default async function EventsPage() {
             {monthGroups.map((group) => (
               <section key={group.label} className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <Calendar className="h-5 w-5 text-purple-500" />
+                  <Calendar className="h-5 w-5 text-meaning-event" />
                   <h2 className="text-xl font-display font-semibold">{group.label}</h2>
                   <Badge className="bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
                     {group.events.length}

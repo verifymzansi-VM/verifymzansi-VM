@@ -96,14 +96,14 @@ function MobileNavBar({ pathname }: { pathname: string }) {
                 isPostAction
                   ? "text-foreground"
                   : isActive
-                    ? "text-brand-green-700 dark:text-brand-gold-300"
+                    ? "text-link"
                     : "text-muted-foreground hover:text-foreground"
               )}
             >
               {isPostAction ? (
                 <span
                   aria-hidden="true"
-                  className="-mt-1 flex h-10 w-12 items-center justify-center rounded-2xl bg-brand-green-600 text-white shadow-md shadow-brand-green/30 transition-transform group-active:scale-95 dark:bg-brand-green-500 dark:text-brand-green-950"
+                  className="-mt-1 flex h-10 w-12 items-center justify-center rounded-2xl bg-brand-green-600 text-white shadow-md shadow-brand-green/30 transition-transform group-active:scale-95"
                 >
                   <Icon className="h-6 w-6" strokeWidth={2.5} />
                 </span>
@@ -112,7 +112,7 @@ function MobileNavBar({ pathname }: { pathname: string }) {
                   aria-hidden="true"
                   className={cn(
                     "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
-                    isActive && "bg-brand-green/10 dark:bg-brand-green/15"
+                    isActive && "bg-brand-green/10 dark:bg-muted"
                   )}
                 >
                   <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.4 : 2} />

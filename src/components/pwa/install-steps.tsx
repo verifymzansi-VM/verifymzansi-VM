@@ -50,7 +50,7 @@ function InstallStepList({ steps }: { steps: Step[] }) {
     <ol className="space-y-2.5">
       {steps.map(({ icon: Icon, text }, index) => (
         <li key={text} className="flex items-center gap-3 text-sm">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-green/10 text-brand-green dark:bg-brand-green/15 dark:text-brand-gold-300">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-green/10 text-brand-green dark:bg-muted dark:text-link">
             <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
           <span>

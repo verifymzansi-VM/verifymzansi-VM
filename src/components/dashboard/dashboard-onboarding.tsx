@@ -92,7 +92,7 @@ export function DashboardOnboarding({
                   className={cn(
                     "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold",
                     step.completed
-                      ? "bg-brand-green-600 text-white dark:bg-brand-green-500"
+                      ? "bg-brand-green-600 text-white"
                       : "border border-border bg-background text-foreground"
                   )}
                 >
@@ -102,9 +102,7 @@ export function DashboardOnboarding({
                   <span
                     className={cn(
                       "flex items-center gap-2 text-sm font-semibold",
-                      step.completed
-                        ? "text-brand-green-700 dark:text-brand-gold-300"
-                        : "text-foreground"
+                      step.completed ? "text-link" : "text-foreground"
                     )}
                   >
                     <Icon aria-hidden="true" className="h-4 w-4 shrink-0 opacity-70" />

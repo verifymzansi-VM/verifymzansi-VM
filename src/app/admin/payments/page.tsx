@@ -206,7 +206,7 @@ export default async function PaymentsAdminPage({
           <select
             name="status"
             defaultValue={status ?? ""}
-            className="mt-1 block rounded-md border bg-background p-2"
+            className="mt-1 block rounded-md border border-input bg-muted p-2 text-foreground"
           >
             <option value="">All</option>
             <option value="needs_attention">needs attention (paid, not delivered)</option>

@@ -548,7 +548,7 @@ export function MediaUpload({
       return (
         <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
           <ImagePlus className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          <span className="text-[11px] leading-tight text-muted-foreground">
+          <span className="text-[13px] leading-tight text-muted-foreground">
             Preview unavailable
           </span>
           <span className="sr-only">{`Preview unavailable for "${tile.name}"`}</span>
@@ -588,7 +588,7 @@ export function MediaUpload({
             className={cn(
               "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
               totalCount > 0
-                ? "bg-brand-green-100 text-brand-green-800 dark:bg-brand-green-900/40 dark:text-brand-gold-200"
+                ? "bg-brand-green-100 text-link dark:bg-muted"
                 : "bg-muted text-muted-foreground"
             )}
             aria-hidden="true"
@@ -632,8 +632,8 @@ export function MediaUpload({
             disabled || maxFiles <= 0
               ? "cursor-not-allowed border-border bg-muted/40 opacity-60"
               : isDragOver
-                ? "border-brand-green-500 bg-brand-green-50 dark:bg-brand-green-950/40"
-                : "border-border bg-muted/30 hover:border-brand-green-500/60 hover:bg-brand-green-50/50 dark:hover:bg-brand-green-950/20",
+                ? "border-brand-green-500 bg-brand-green-50 dark:bg-muted"
+                : "border-border bg-muted/30 hover:border-brand-green-500/60 hover:bg-brand-green-50/50 dark:hover:bg-muted/70",
             error && !isDragOver && "border-destructive/60"
           )}
         >
@@ -718,7 +718,7 @@ export function MediaUpload({
           className={cn(
             "rounded-2xl border p-2 transition-colors motion-reduce:transition-none",
             isDragOver
-              ? "border-brand-green-500 bg-brand-green-50/60 dark:bg-brand-green-950/30"
+              ? "border-brand-green-500 bg-brand-green-50/60 dark:bg-muted"
               : "border-border bg-muted/20",
             error && !isDragOver && "border-destructive/60"
           )}
@@ -768,13 +768,13 @@ export function MediaUpload({
                   type="button"
                   onClick={openPicker}
                   aria-describedby={describedBy || undefined}
-                  className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border bg-background text-center text-foreground transition-colors hover:border-brand-green-500/70 hover:bg-brand-green-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-brand-green-950/20 motion-reduce:transition-none"
+                  className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border bg-background text-center text-foreground transition-colors hover:border-brand-green-500/70 hover:bg-brand-green-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-muted/70 motion-reduce:transition-none"
                 >
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-green-600 text-white">
                     <Plus className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <span className="text-xs font-semibold">Add more</span>
-                  <span className="text-[11px] text-muted-foreground">{remaining} left</span>
+                  <span className="text-[13px] text-muted-foreground">{remaining} left</span>
                 </button>
               </li>
             )}

@@ -59,7 +59,7 @@ const POST_OPTIONS: readonly PostOption[] = [
     tile: "area-market-tile",
     accent: "bg-brand-green-600",
     glow: "glow-market",
-    mark: "text-brand-green-600",
+    mark: "text-link",
     href: "/post/create-listing",
   },
   {
@@ -215,7 +215,7 @@ export function PostCreateClient({
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-gold-100 text-brand-gold-800 dark:bg-brand-gold-900/50 dark:text-brand-gold-200">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-900/50">
                 <ShieldAlert className="h-5 w-5" />
               </span>
               <div>
@@ -278,7 +278,7 @@ export function PostCreateClient({
                   <OptionIcon className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-muted-foreground">{option.area}</p>
+                  <p className="text-[13px] font-semibold text-muted-foreground">{option.area}</p>
                   <div className="flex items-center gap-2">
                     <h2
                       id={headingId}
@@ -294,10 +294,10 @@ export function PostCreateClient({
                   </div>
                 </div>
               </div>
-              <p className="mt-3 text-sm leading-6 text-foreground/80">{option.about}</p>
+              <p className="mt-3 text-sm leading-6 text-foreground">{option.about}</p>
 
               <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                <span className="font-semibold text-foreground/80">Covers: </span>
+                <span className="font-semibold text-foreground">Covers: </span>
                 {option.covers}
               </p>
               <div className="mt-auto pt-4">

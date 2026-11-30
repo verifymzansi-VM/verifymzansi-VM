@@ -400,7 +400,7 @@ export function MembersManager({
             type="checkbox"
             checked={onlySponsored}
             onChange={(e) => setOnlySponsored(e.target.checked)}
-            className="h-4 w-4"
+            className="h-4 w-4 accent-brand-green-600"
           />
           Sponsored or waiting only
         </label>
@@ -442,7 +442,7 @@ export function MembersManager({
                 <span className="text-muted-foreground">Relationship</span>
                 <select
                   aria-label={`Relationship for ${m.business_name}`}
-                  className="h-10 rounded-md border bg-background px-2 text-sm"
+                  className="h-10 rounded-md border border-input bg-muted px-2 text-sm text-foreground"
                   value={m.affiliation_type ?? "participant"}
                   disabled={busy !== null}
                   onChange={(event) =>

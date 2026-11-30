@@ -14,20 +14,20 @@ const toneClasses: Record<Tone, { bar: string; dot: string; text: string; bg: st
   brand: {
     bar: "bg-brand-green-600 dark:bg-brand-green-400",
     dot: "bg-brand-green-600 dark:bg-brand-green-400",
-    text: "text-brand-green-700 dark:text-brand-gold-300",
-    bg: "bg-brand-green-50 dark:bg-brand-green-950/40",
+    text: "text-link",
+    bg: "bg-brand-green-50 dark:bg-muted",
   },
   gold: {
     bar: "bg-brand-gold-400",
     dot: "bg-brand-gold-400",
-    text: "text-brand-gold-800 dark:text-brand-gold-300",
+    text: "text-meaning-star",
     bg: "bg-brand-gold-50 dark:bg-brand-gold-950/30",
   },
   emerald: {
     bar: "bg-emerald-500",
     dot: "bg-emerald-500",
-    text: "text-emerald-700 dark:text-brand-gold-300",
-    bg: "bg-emerald-50 dark:bg-emerald-950/30",
+    text: "text-emerald-700 dark:text-link",
+    bg: "bg-emerald-50 dark:bg-muted",
   },
   sky: {
     bar: "bg-sky-500",

@@ -59,7 +59,7 @@ const SPONSOR_PROPOSAL_HREF = "/contact?topic=organisation_proposal";
 const MULTI_LISTING_EXAMPLE_SLOTS = 10;
 
 const linkClass =
-  "rounded-sm font-semibold text-brand-green-700 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-gold-300";
+  "rounded-sm font-semibold text-link underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const cardButtonClass = "h-11 w-full rounded-full";
 
@@ -72,12 +72,10 @@ function Bullet({ children, strong }: { children: ReactNode; strong?: boolean })
     <li
       className={cn(
         "flex items-start gap-2.5 text-sm leading-5",
-        strong
-          ? "font-semibold text-brand-green-700 dark:text-brand-gold-300"
-          : "text-foreground/85"
+        strong ? "font-semibold text-link" : "text-foreground"
       )}
     >
-      <span className="mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-brand-green/15 text-brand-green-700 dark:bg-brand-green/20 dark:text-brand-gold-300">
+      <span className="mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-brand-green/15 text-link dark:bg-muted">
         <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
       </span>
       <span className="min-w-0">{children}</span>
@@ -91,7 +89,7 @@ function SectionsBullet() {
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       <span>Market, Business or Tourism</span>
       <span aria-hidden="true" className="inline-flex gap-1.5">
-        <ShoppingBag className="h-3.5 w-3.5 text-brand-green-700 dark:text-brand-gold-300" />
+        <ShoppingBag className="h-3.5 w-3.5 text-link" />
         <Building2 className="h-3.5 w-3.5 text-brand-blue-700 dark:text-brand-blue-300" />
         <TreePalm className="h-3.5 w-3.5 text-teal-700 dark:text-teal-300" />
       </span>
@@ -137,7 +135,7 @@ function OfferCard({
         // hover lift doesn't fight a resting offset.
         "spotlight flex min-w-0 flex-col rounded-3xl border p-5 text-card-foreground sm:p-6",
         highlighted
-          ? "border-brand-green-600/70 bg-card ring-4 ring-brand-green/10 elev-lg dark:border-brand-green-500/70 lg:-mt-2"
+          ? "border-brand-green-600/70 bg-card ring-4 ring-brand-green/10 elev-lg dark:border-border lg:-mt-2"
           : events
             ? "border-dashed border-teal-300/70 bg-teal-50/50 elev-xs dark:border-teal-800/70 dark:bg-teal-950/20"
             : "border-border/70 bg-card elev-xs"
@@ -523,7 +521,7 @@ export function PricingOffers({
                   className={cn(
                     "inline-flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
                     selected
-                      ? "bg-brand-green-600 text-white shadow-sm dark:bg-brand-green-500 dark:text-brand-green-950"
+                      ? "bg-brand-green-600 text-white shadow-sm"
                       : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   )}
                 >

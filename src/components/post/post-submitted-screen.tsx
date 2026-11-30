@@ -43,10 +43,7 @@ export function PostSubmittedScreen({
       className="surface-card mx-auto max-w-xl space-y-5 p-6 text-center sm:p-8"
       data-post-submitted
     >
-      <CheckCircle2
-        aria-hidden="true"
-        className="mx-auto h-12 w-12 text-brand-green-600 dark:text-brand-gold-300"
-      />
+      <CheckCircle2 aria-hidden="true" className="mx-auto h-12 w-12 text-meaning-ok" />
       <div className="space-y-2">
         <h1
           id="post-submitted-title"
@@ -65,7 +62,7 @@ export function PostSubmittedScreen({
         className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border px-4 py-3 text-left hover:bg-muted/50"
       >
         <span className="min-w-0 truncate font-semibold text-foreground">{postTitle}</span>
-        <span className="shrink-0 rounded-full bg-brand-gold-100 px-2.5 py-0.5 text-xs font-semibold text-brand-gold-900 dark:bg-brand-gold-900/40 dark:text-brand-gold-100">
+        <span className="shrink-0 rounded-full bg-brand-gold-100 px-2.5 py-0.5 text-xs font-semibold text-meaning-star dark:bg-brand-gold-900/40">
           In review
         </span>
       </Link>

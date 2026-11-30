@@ -115,11 +115,7 @@ interface SectionHeadingProps {
 export function SectionHeading({ id, title, lede, kicker, className }: SectionHeadingProps) {
   return (
     <div className={cn("max-w-3xl", className)}>
-      {kicker && (
-        <p className="text-sm font-semibold text-brand-green-700 dark:text-brand-gold-300">
-          {kicker}
-        </p>
-      )}
+      {kicker && <p className="text-sm font-semibold text-link">{kicker}</p>}
       <h2 id={id} className={cn("section-title", kicker && "mt-1.5")}>
         {title}
       </h2>

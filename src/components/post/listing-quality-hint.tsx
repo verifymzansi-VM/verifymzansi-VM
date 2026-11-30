@@ -13,24 +13,23 @@ export function ListingQualityHint(input: QualityInput) {
   const level = score >= 80 ? "strong" : score >= 50 ? "fair" : "weak";
   const tone = {
     strong: {
-      panel:
-        "border-brand-green-200 bg-brand-green-50/70 dark:border-brand-green-800/70 dark:bg-brand-green-950/30",
+      panel: "border-brand-green-200 bg-brand-green-50/70 dark:border-border dark:bg-muted",
       bar: "bg-brand-green-600 dark:bg-brand-green-400",
-      icon: "text-brand-green-700 dark:text-brand-gold-300",
+      icon: "text-link",
       label: "Looking good",
     },
     fair: {
       panel:
         "border-brand-gold-200 bg-brand-gold-50/70 dark:border-brand-gold-800/60 dark:bg-brand-gold-950/25",
       bar: "bg-brand-gold-500 dark:bg-brand-gold-400",
-      icon: "text-brand-gold-800 dark:text-brand-gold-300",
+      icon: "text-meaning-star",
       label: "Nearly there",
     },
     weak: {
       panel:
         "border-brand-red-200 bg-brand-red-50/70 dark:border-brand-red-900/70 dark:bg-brand-red-950/25",
       bar: "bg-brand-red-600 dark:bg-brand-red-400",
-      icon: "text-brand-red-700 dark:text-brand-red-300",
+      icon: "text-destructive",
       label: "Needs a bit more",
     },
   }[level];
@@ -55,7 +54,7 @@ export function ListingQualityHint(input: QualityInput) {
         </div>
       </div>
       {issues.length > 0 ? (
-        <ul className="mt-3 space-y-1.5 text-[13px] leading-5 text-foreground/85">
+        <ul className="mt-3 space-y-1.5 text-[13px] leading-5 text-foreground">
           {issues.map((issue) => (
             <li key={issue.code} className="flex gap-2">
               <span

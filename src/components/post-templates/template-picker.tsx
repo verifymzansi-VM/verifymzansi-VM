@@ -83,7 +83,7 @@ export function TemplatePicker({
             <div className="flex items-start gap-3">
               <span
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-green-50 text-brand-green-700 dark:bg-brand-green-950/60 dark:text-brand-gold-300"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-green-50 text-link dark:bg-muted"
               >
                 <FileText className="h-5 w-5" />
               </span>

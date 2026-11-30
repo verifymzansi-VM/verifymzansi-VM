@@ -61,7 +61,7 @@ export function AffiliationBadge({ businessId }: { businessId: string | null | u
       : `${first.label} — ${first.organisation_name}`;
   return (
     <p
-      className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-muted-foreground"
+      className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] leading-4 text-muted-foreground"
       data-testid="affiliation-badge"
     >
       {first.logo_url ? (

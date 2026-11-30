@@ -34,8 +34,7 @@ const defaultChips = (counts: {
     value: counts.unreadLeads,
     href: "/dashboard/leads",
     icon: MessageSquare,
-    toneClassName:
-      "bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200",
+    toneClassName: "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/15",
     notify: counts.unreadLeads > 0,
   },
   {

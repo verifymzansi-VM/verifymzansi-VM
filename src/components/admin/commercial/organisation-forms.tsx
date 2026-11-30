@@ -62,7 +62,7 @@ export interface AdminOrganisation {
   display_order: number;
 }
 
-const input = "mt-1 block w-full rounded-md border bg-background p-2";
+const input = "mt-1 block w-full rounded-md border border-input bg-muted p-2 text-foreground";
 
 function slugify(value: string) {
   return value
@@ -215,7 +215,7 @@ function ProfileFields({ org }: { org?: AdminOrganisation }) {
               type="checkbox"
               name="isPublic"
               defaultChecked={org.is_public}
-              className="h-4 w-4"
+              className="h-4 w-4 accent-brand-green-600"
             />
             Public organisation profile
           </label>
@@ -224,7 +224,7 @@ function ProfileFields({ org }: { org?: AdminOrganisation }) {
               type="checkbox"
               name="acceptingApplications"
               defaultChecked={org.accepting_applications}
-              className="h-4 w-4"
+              className="h-4 w-4 accent-brand-green-600"
             />
             Accepting affiliation requests
           </label>
@@ -239,7 +239,7 @@ function ProfileFields({ org }: { org?: AdminOrganisation }) {
                 type="checkbox"
                 name="showOnStrip"
                 defaultChecked={org.show_on_strip}
-                className="h-4 w-4"
+                className="h-4 w-4 accent-brand-green-600"
               />
               Show on the Business Sponsors strip (Mzansi Business)
             </label>
@@ -248,7 +248,7 @@ function ProfileFields({ org }: { org?: AdminOrganisation }) {
                 type="checkbox"
                 name="showOnHome"
                 defaultChecked={org.show_on_home}
-                className="h-4 w-4"
+                className="h-4 w-4 accent-brand-green-600"
               />
               Show in the home page partners section
             </label>
@@ -647,11 +647,15 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
                 <input name="city" className={input} />
               </label>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="enabled" className="h-4 w-4" />
+                <input type="checkbox" name="enabled" className="h-4 w-4 accent-brand-green-600" />
                 Enabled
               </label>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="sponsoredOnly" className="h-4 w-4" />
+                <input
+                  type="checkbox"
+                  name="sponsoredOnly"
+                  className="h-4 w-4 accent-brand-green-600"
+                />
                 Sponsored businesses only
               </label>
             </>

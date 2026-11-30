@@ -63,7 +63,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         >
           <div
             aria-hidden="true"
-            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-red/10 text-brand-red-700 dark:bg-brand-red/15 dark:text-brand-red-300"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-red/10 text-destructive dark:bg-brand-red/15"
           >
             <AlertTriangle className="h-6 w-6" />
           </div>

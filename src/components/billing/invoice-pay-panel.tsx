@@ -272,14 +272,14 @@ export function InvoicePayPanel({
                   />
                   <label
                     htmlFor="invoice-cooling-off"
-                    className="cursor-pointer text-sm leading-6 text-foreground/80"
+                    className="cursor-pointer text-sm leading-6 text-foreground"
                   >
                     {consentWording}{" "}
                     <Link
                       href="/terms#refunds"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+                      className="font-medium text-link underline underline-offset-2"
                     >
                       Refunds
                     </Link>

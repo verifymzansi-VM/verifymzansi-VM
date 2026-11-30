@@ -12,12 +12,10 @@ import { cn } from "@/lib/utils";
 export type CaseIdentityCheck = IdentityCheckForCase & { typedNames: string };
 
 const STATUS_TONE: Partial<Record<IdentityCheckForCase["status"], string>> = {
-  approved:
-    "border-brand-green-600/30 bg-brand-green-50 text-brand-green-800 dark:bg-brand-green-500/10 dark:text-brand-gold-200",
+  approved: "border-brand-green-600/30 bg-brand-green-50 text-link dark:bg-muted",
   with_staff:
     "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
-  declined:
-    "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200",
+  declined: "border-red-300 bg-red-50 text-destructive dark:border-red-800 dark:bg-red-950/40",
 };
 
 /**

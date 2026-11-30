@@ -1,7 +1,6 @@
 import Link from "next/link";
 
-const linkClassName =
-  "font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300";
+const linkClassName = "font-medium text-link underline underline-offset-2";
 
 /**
  * The Terms and Refunds links after a checkout's consent box (ECTA s43: the

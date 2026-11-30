@@ -126,7 +126,7 @@ export function MySlotPackage({
                 {post.title ?? "Untitled post"}
               </Link>
               {post.moving ? (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-green-700 dark:text-brand-gold-300">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-link">
                   <ArrowRightLeft aria-hidden="true" className="h-3.5 w-3.5" />
                   Moved in from an Individual slot
                 </span>
@@ -139,14 +139,11 @@ export function MySlotPackage({
           ))}
           {empty > 0 ? (
             <li className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
-              <Plus
-                aria-hidden="true"
-                className="h-5 w-5 text-brand-green-700 dark:text-brand-gold-300"
-              />
+              <Plus aria-hidden="true" className="h-5 w-5 text-link" />
               <span className="font-medium text-foreground">{`${empty} empty`}</span>
               <Link
                 href="/post/create"
-                className="inline-flex min-h-11 items-center font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+                className="inline-flex min-h-11 items-center font-medium text-link underline underline-offset-2"
               >
                 Create a post
               </Link>

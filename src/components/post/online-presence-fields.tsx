@@ -49,8 +49,7 @@ const LINK_FIELDS: FieldConfig[] = [
     label: "Location pin (Google Maps link)",
     placeholder: "https://maps.app.goo.gl/…",
     icon: MapPin,
-    iconClass:
-      "bg-brand-red-50 text-brand-red-600 dark:bg-brand-red-950/40 dark:text-brand-red-300",
+    iconClass: "bg-brand-red-50 text-destructive dark:bg-brand-red-950/40",
   },
   {
     field: "socialFacebook",

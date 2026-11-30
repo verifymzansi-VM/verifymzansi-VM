@@ -140,7 +140,7 @@ export function EvidenceViewer({
   const watermarkText = `CONFIDENTIAL — ${new Date().toISOString().slice(0, 16)}`;
 
   return (
-    <Card className="border-warm-200/70 dark:border-warm-700/70">
+    <Card className="border-border">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2 text-sm font-medium">
@@ -168,7 +168,7 @@ export function EvidenceViewer({
 
         {error && (
           <div className="flex flex-col items-center justify-center py-6">
-            <AlertTriangle className="h-8 w-8 text-destructive/60" />
+            <AlertTriangle className="h-8 w-8 text-destructive" />
             <p className="mt-2 text-sm text-destructive">{error}</p>
             <Button
               variant="outline"
@@ -193,7 +193,7 @@ export function EvidenceViewer({
                 <img
                   src={blobUrl}
                   alt={`Evidence: ${artifact.step_type}`}
-                  className="max-h-[500px] w-full rounded-md border border-warm-200/70 dark:border-warm-700/70 object-contain bg-warm-50 dark:bg-warm-900 select-none"
+                  className="max-h-[500px] w-full rounded-md border border-border object-contain bg-muted select-none"
                   draggable={false}
                 />
                 {/* Watermark overlay */}
@@ -201,7 +201,7 @@ export function EvidenceViewer({
                   className="pointer-events-none absolute inset-0 flex items-center justify-center"
                   aria-hidden="true"
                 >
-                  <span className="select-none text-2xl font-bold tracking-widest opacity-20 text-red-500 -rotate-[30deg] whitespace-nowrap [text-shadow:0_0_4px_rgba(0,0,0,0.1)]">
+                  <span className="select-none text-2xl font-bold tracking-widest opacity-20 text-destructive -rotate-[30deg] whitespace-nowrap [text-shadow:0_0_4px_rgba(0,0,0,0.1)]">
                     {watermarkText}
                   </span>
                 </div>
@@ -213,14 +213,14 @@ export function EvidenceViewer({
                 <iframe
                   src={blobUrl}
                   title={`Evidence: ${artifact.step_type}`}
-                  className="h-[500px] w-full rounded-md border border-warm-200/70 dark:border-warm-700/70"
+                  className="h-[500px] w-full rounded-md border border-border"
                 />
                 {/* Watermark overlay for PDF */}
                 <div
                   className="pointer-events-none absolute inset-0 flex items-center justify-center"
                   aria-hidden="true"
                 >
-                  <span className="select-none text-2xl font-bold tracking-widest opacity-20 text-red-500 -rotate-[30deg] whitespace-nowrap [text-shadow:0_0_4px_rgba(0,0,0,0.1)]">
+                  <span className="select-none text-2xl font-bold tracking-widest opacity-20 text-destructive -rotate-[30deg] whitespace-nowrap [text-shadow:0_0_4px_rgba(0,0,0,0.1)]">
                     {watermarkText}
                   </span>
                 </div>
@@ -228,7 +228,7 @@ export function EvidenceViewer({
             )}
 
             {!isImage && !isPdf && (
-              <div className="flex flex-col items-center justify-center rounded-md border border-warm-200/70 dark:border-warm-700/70 bg-warm-50 dark:bg-warm-900 py-6">
+              <div className="flex flex-col items-center justify-center rounded-md border border-border bg-muted py-6">
                 <FileText className="h-8 w-8 text-muted-foreground" />
                 <p className="mt-2 text-sm text-muted-foreground">
                   Preview not available for {artifact.content_type}
@@ -248,7 +248,7 @@ export function EvidenceViewer({
             )}
 
             {/* Security notice */}
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               This content was decrypted server-side and is displayed in-memory only. Do not
               screenshot or download evidence outside of authorised review.
             </p>

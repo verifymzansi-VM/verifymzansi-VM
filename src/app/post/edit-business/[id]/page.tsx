@@ -130,7 +130,7 @@ function priceFromCents(text: string): number | undefined {
 }
 
 const selectClass =
-  "flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-shadow sm:h-10 sm:text-sm";
+  "flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-shadow sm:h-10 sm:text-sm text-foreground";
 
 export default function EditBusinessPage() {
   const router = useRouter();
@@ -1077,7 +1077,7 @@ export default function EditBusinessPage() {
                                     [field.name]: e.target.checked,
                                   }))
                                 }
-                                className="rounded"
+                                className="rounded accent-brand-green-600"
                               />
                               {field.label}
                             </label>
@@ -1358,7 +1358,7 @@ export default function EditBusinessPage() {
                       aria-label="Delivery available"
                       checked={deliveryOptions.length > 0}
                       onChange={(event) => setDeliveryAvailable(event.target.checked)}
-                      className="mt-0.5 rounded"
+                      className="mt-0.5 rounded accent-brand-green-600"
                     />
                     <span className="space-y-1">
                       <span className="block font-medium">Delivery available</span>
@@ -1621,7 +1621,7 @@ export default function EditBusinessPage() {
                         type="checkbox"
                         checked={paymentMethods.includes(option.value)}
                         onChange={() => togglePaymentMethod(option.value)}
-                        className="rounded"
+                        className="rounded accent-brand-green-600"
                       />
                       {option.label}
                     </label>

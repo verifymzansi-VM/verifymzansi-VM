@@ -79,7 +79,7 @@ export function StatCard({
               className={cn(
                 "hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:flex",
                 busy
-                  ? "bg-brand-gold-100 text-brand-gold-800 dark:bg-brand-gold-300/15 dark:text-brand-gold-200"
+                  ? "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-300/15"
                   : alarming
                     ? "bg-destructive/10 text-destructive"
                     : "bg-muted text-muted-foreground"
@@ -102,7 +102,7 @@ export function StatCard({
         className={cn(
           "font-display text-3xl font-bold tabular-nums tracking-tight",
           !available && "font-sans text-base font-medium tracking-normal text-muted-foreground",
-          clear && "text-muted-foreground/60",
+          clear && "text-muted-foreground",
           alarming && "text-destructive"
         )}
       >
@@ -172,7 +172,7 @@ export function MetricList({
               "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
               flagged > 0
                 ? "bg-destructive/10 text-destructive"
-                : "bg-brand-green-50 text-brand-green-700 dark:bg-brand-green-300/10 dark:text-brand-gold-300"
+                : "bg-brand-green-50 text-link dark:bg-muted"
             )}
           >
             {flagged > 0 ? (
@@ -203,7 +203,7 @@ export function MetricList({
                 className={cn(
                   "shrink-0 text-lg font-bold tabular-nums",
                   typeof row.value === "string" && "text-sm",
-                  row.value === 0 && "font-semibold text-muted-foreground/60",
+                  row.value === 0 && "font-semibold text-muted-foreground",
                   !available && "text-sm font-medium text-muted-foreground",
                   alarming && "text-destructive"
                 )}
@@ -245,7 +245,7 @@ export function OldestLine({ at }: { at: string | null | undefined }) {
   if (!at) return null;
   const relative = formatRelativeTime(at);
   return isStale(at) ? (
-    <p className="mt-0.5 inline-flex items-center gap-1 font-medium text-brand-gold-800 dark:text-brand-gold-300">
+    <p className="mt-0.5 inline-flex items-center gap-1 font-medium text-meaning-star">
       <Clock className="h-3 w-3" aria-hidden="true" />
       {relative.endsWith(" ago")
         ? `Oldest has waited ${relative.slice(0, -4)}`

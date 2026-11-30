@@ -138,7 +138,7 @@ export default function GlobalError({
           showNextSteps
           footnote={
             <details open={debugVisible} className="group">
-              <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-foreground/80 hover:text-foreground">
+              <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-foreground hover:text-foreground">
                 Technical details
               </summary>
               <div className="space-y-1 pb-1">
@@ -146,7 +146,7 @@ export default function GlobalError({
                 <p className="break-all">{error.message || "(no message)"}</p>
                 {debugVisible ? (
                   <pre
-                    className="mt-2 overflow-auto rounded-xl bg-muted p-3 text-left text-xs text-brand-red-700 dark:text-brand-red-300"
+                    className="mt-2 overflow-auto rounded-xl bg-muted p-3 text-left text-xs text-destructive"
                     aria-label="Error details"
                   >
                     {`${error.message}\n${error.stack ?? "(no stack)"}`}

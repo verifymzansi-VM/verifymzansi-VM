@@ -343,7 +343,7 @@ export function KycQueueTable({
                               </Button>
                             )}
                             {claim.blocked && (
-                              <p className="text-[11px] text-muted-foreground">
+                              <p className="text-[13px] text-muted-foreground">
                                 Claim this case first
                               </p>
                             )}
@@ -408,7 +408,7 @@ export function KycQueueTable({
                                   {step.reviewed_at && step.status === "pending" && (
                                     <Badge
                                       variant="outline"
-                                      className="text-[10px] border-amber-500 text-amber-600"
+                                      className="text-[10px] border-meaning-warn text-meaning-warn"
                                     >
                                       Resubmission
                                     </Badge>
@@ -489,7 +489,7 @@ export function KycQueueTable({
                                     </Button>
                                   </div>
                                   {claim.blockedReason && (
-                                    <p className="text-[11px] text-muted-foreground">
+                                    <p className="text-[13px] text-muted-foreground">
                                       {claim.blockedReason}
                                     </p>
                                   )}

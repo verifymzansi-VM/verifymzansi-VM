@@ -104,7 +104,7 @@ function SlotBlockNotice({
     <div
       role="status"
       data-testid={`slot-block-${block}`}
-      className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground/80"
+      className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
     >
       {block === "id_review" ? (
         <>
@@ -160,7 +160,7 @@ function InvoiceOption({ href }: { href: string }) {
   return (
     <div data-testid="invoice-option" className="text-center text-sm text-muted-foreground">
       {open ? (
-        <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-left leading-6 text-foreground/80">
+        <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-left leading-6 text-foreground">
           <p>
             We email you an invoice for this order. Pay it with Pay now (Ozow) or by bank transfer;
             your slots start once it is paid.
@@ -183,7 +183,7 @@ function InvoiceOption({ href }: { href: string }) {
             type="button"
             aria-expanded={open}
             onClick={() => setOpen(true)}
-            className="inline-flex min-h-11 items-center font-medium text-brand-green-700 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-gold-300 sm:min-h-0"
+            className="inline-flex min-h-11 items-center font-medium text-link underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
           >
             Get an invoice
           </button>
@@ -213,7 +213,7 @@ function RenewalSlotList({
       <div
         role="status"
         data-testid="renewal-none"
-        className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground/80"
+        className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
       >
         <p>
           {unreadable
@@ -428,7 +428,7 @@ export function CheckoutConfirm({
         // review fits one screen. Phones stack them with the pay button pinned below.
         <div className="grid w-full max-w-md rounded-3xl border border-border/70 bg-card elev-md lg:max-w-4xl lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr]">
           <div className="p-5 pb-0 sm:p-7 sm:pb-0 lg:col-start-1 lg:row-start-1">
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground/80">
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
               <ReceiptText aria-hidden="true" className="h-3.5 w-3.5" />
               Review before you pay
             </p>
@@ -470,7 +470,7 @@ export function CheckoutConfirm({
                           className={cn(
                             "flex h-11 cursor-pointer items-center justify-center rounded-full text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-ring",
                             active
-                              ? "bg-muted text-foreground shadow-sm ring-1 ring-border dark:bg-warm-800"
+                              ? "bg-muted text-foreground shadow-sm ring-1 ring-border"
                               : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                           )}
                         >
@@ -647,14 +647,14 @@ export function CheckoutConfirm({
                 />
                 <label
                   htmlFor="cooling-off-consent"
-                  className="cursor-pointer text-sm leading-6 text-foreground/80"
+                  className="cursor-pointer text-sm leading-6 text-foreground"
                 >
                   {consentText}{" "}
                   {renewing ? (
                     <>
                       <a
                         href={RENEWAL_CANCEL_HREF}
-                        className="font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+                        className="font-medium text-link underline underline-offset-2"
                       >
                         Ask to cancel
                       </a>

@@ -82,10 +82,9 @@ interface ProviderResult {
 }
 
 const SIGNAL_SEVERITY_CLASSES: Record<string, string> = {
-  block:
-    "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200",
-  warn: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
-  info: "border-warm-200 bg-warm-50 text-warm-800 dark:border-warm-700 dark:bg-muted dark:text-warm-200",
+  block: "border-red-300 bg-red-50 text-destructive dark:border-red-800 dark:bg-red-950/40",
+  warn: "border-meaning-warn/40 bg-meaning-warn/10 text-foreground",
+  info: "border-border bg-muted text-foreground dark:bg-muted",
 };
 
 /** Human-friendly labels for the signal codes an admin is likely to see here. */
@@ -581,7 +580,7 @@ export function KycComparisonViewer({
       return (
         <Card className="border-dashed">
           <CardContent className="flex min-h-[24rem] flex-col items-center justify-center gap-3 p-6 text-center">
-            <FileText className="h-10 w-10 text-muted-foreground/70" />
+            <FileText className="h-10 w-10 text-muted-foreground" />
             <div>
               <p className="text-sm font-medium text-foreground">Document missing</p>
               <p className="text-sm text-muted-foreground">
@@ -655,8 +654,8 @@ export function KycComparisonViewer({
         <CardContent className="p-2 pt-0 sm:p-3">
           {artifactError ? (
             <div className="flex min-h-[24rem] flex-col items-center justify-center gap-3 rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-              <AlertTriangle className="h-8 w-8 text-red-600" />
-              <p className="text-sm font-medium text-red-900">{artifactError}</p>
+              <AlertTriangle className="h-8 w-8 text-destructive" />
+              <p className="text-sm font-medium text-destructive">{artifactError}</p>
             </div>
           ) : blobUrl ? (
             <div
@@ -771,9 +770,9 @@ export function KycComparisonViewer({
           {error && (
             <Card className="border-red-200 bg-red-50">
               <CardContent className="flex items-center gap-3 p-4">
-                <AlertTriangle className="h-5 w-5 text-red-600 shrink-0" />
+                <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-red-900">{error}</p>
+                  <p className="text-sm font-medium text-destructive">{error}</p>
                 </div>
                 <Button
                   variant="outline"
@@ -797,12 +796,12 @@ export function KycComparisonViewer({
                 <div
                   className={`flex items-start gap-3 rounded-md border p-3 text-sm ${
                     livenessVerdict.tone === "bad"
-                      ? "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+                      ? "border-red-300 bg-red-50 text-destructive dark:border-red-800 dark:bg-red-950/40"
                       : livenessVerdict.tone === "warn"
-                        ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                        ? "border-meaning-warn/40 bg-meaning-warn/10 text-foreground"
                         : livenessVerdict.tone === "ok"
-                          ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-brand-gold-200"
-                          : "border-warm-300 bg-warm-50 text-warm-900 dark:border-warm-700 dark:bg-muted dark:text-warm-200"
+                          ? "border-meaning-ok/40 bg-meaning-ok/10 text-foreground"
+                          : "border-border bg-muted text-foreground"
                   }`}
                 >
                   {livenessVerdict.tone === "ok" ? (
@@ -819,7 +818,7 @@ export function KycComparisonViewer({
 
               {/* Face-match score when a provider returned one. */}
               {selfieProvider && typeof selfieProvider.face_match_score === "number" && (
-                <div className="flex items-center gap-2 rounded-md border border-warm-200 bg-warm-50 p-3 text-sm dark:border-warm-700 dark:bg-muted">
+                <div className="flex items-center gap-2 rounded-md border border-border bg-muted p-3 text-sm dark:bg-muted">
                   <ScanFace className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <p>
                     Face match (selfie vs ID):{" "}
@@ -900,7 +899,7 @@ export function KycComparisonViewer({
                     <label key={label} className="flex items-start gap-3 text-sm">
                       <input
                         type="checkbox"
-                        className="mt-0.5 h-4 w-4 shrink-0"
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-brand-green-600"
                         checked={reviewChecks.includes(label)}
                         onChange={(e) =>
                           setReviewChecks((prev) =>

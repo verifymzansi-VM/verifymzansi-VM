@@ -24,7 +24,7 @@ export interface SearchResultCardData {
 }
 
 const EYEBROW_TONE: Record<SearchArea["tone"], string> = {
-  market: "text-brand-green-700 dark:text-brand-gold-300",
+  market: "text-link",
   business: "text-brand-blue-700 dark:text-brand-blue-300",
   tourism: "text-teal-700 dark:text-teal-300",
 };
@@ -93,7 +93,7 @@ export function SearchResultCard({ item, area }: { item: SearchResultCardData; a
               </span>
             ) : null}
             {item.date ? (
-              <span className="inline-flex items-center gap-1 font-medium text-foreground/80">
+              <span className="inline-flex items-center gap-1 font-medium text-foreground">
                 <CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />
                 {item.date}
               </span>

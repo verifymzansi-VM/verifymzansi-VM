@@ -75,7 +75,7 @@ const CONTACT_OPTIONS: ContactSwitchOption[] = [
 ];
 
 const selectClass =
-  "flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-shadow sm:h-10 sm:text-sm";
+  "flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-shadow sm:h-10 sm:text-sm text-foreground";
 
 export default function EditPromotionPage() {
   const router = useRouter();
@@ -1160,7 +1160,7 @@ export default function EditPromotionPage() {
                                       : [...prev, option.value]
                                   )
                                 }
-                                className="rounded"
+                                className="rounded accent-brand-green-600"
                               />
                               {option.label}
                             </label>
@@ -1217,7 +1217,7 @@ export default function EditPromotionPage() {
                       type="checkbox"
                       checked={parkingAvailable}
                       onChange={(e) => setParkingAvailable(e.target.checked)}
-                      className="rounded"
+                      className="rounded accent-brand-green-600"
                     />
                     Parking available
                   </label>
@@ -1226,7 +1226,7 @@ export default function EditPromotionPage() {
                       type="checkbox"
                       checked={foodDrinksAvailable}
                       onChange={(e) => setFoodDrinksAvailable(e.target.checked)}
-                      className="rounded"
+                      className="rounded accent-brand-green-600"
                     />
                     Food &amp; drinks available
                   </label>
@@ -1246,7 +1246,7 @@ export default function EditPromotionPage() {
                           className={
                             active
                               ? "inline-flex min-h-9 items-center rounded-full border border-teal-600 bg-teal-50 px-3 text-xs font-semibold text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-teal-400 dark:bg-teal-950/40 dark:text-teal-200"
-                              : "inline-flex min-h-9 items-center rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground/80 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              : "inline-flex min-h-9 items-center rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           }
                           onClick={() =>
                             setAccessibility((prev) =>

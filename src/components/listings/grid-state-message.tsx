@@ -7,8 +7,7 @@ type GridStateTone = "green" | "blue" | "teal";
 type GridStateKind = "empty" | "filtered-empty" | "error";
 
 const toneTileClasses: Record<GridStateTone, string> = {
-  green:
-    "bg-brand-green-50 text-brand-green ring-brand-green/15 dark:bg-brand-green-950/60 dark:ring-brand-green/25",
+  green: "bg-brand-green-50 text-brand-green ring-brand-green/15 dark:bg-muted dark:ring-border",
   blue: "bg-brand-blue/10 text-brand-blue ring-brand-blue/20 dark:bg-brand-blue/15 dark:ring-brand-blue/30",
   teal: "bg-teal-500/10 text-teal-600 ring-teal-500/20 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-400/30",
 };

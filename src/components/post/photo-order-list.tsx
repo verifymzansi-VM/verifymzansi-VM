@@ -38,7 +38,7 @@ export function PhotoOrderList({
               type="button"
               disabled={index === 0}
               onClick={() => move(index, index - 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-foreground/70 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
               aria-label="Move photo left"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -47,7 +47,7 @@ export function PhotoOrderList({
               type="button"
               disabled={index === files.length - 1}
               onClick={() => move(index, index + 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-foreground/70 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
               aria-label="Move photo right"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />

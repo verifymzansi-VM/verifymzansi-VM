@@ -232,7 +232,7 @@ export default function RegisterPage() {
             Free to join. Verify your ID only when you post. Have an account?{" "}
             <Link
               href="/login"
-              className="font-semibold text-brand-green-700 underline underline-offset-4 hover:text-brand-green-800 dark:text-brand-gold-300 dark:hover:text-brand-gold-100"
+              className="font-semibold text-link underline underline-offset-4 hover:text-link"
             >
               Sign in
             </Link>
@@ -356,14 +356,14 @@ export default function RegisterPage() {
             />
             <Label
               htmlFor="acceptTerms"
-              className="cursor-pointer text-sm font-normal leading-6 text-foreground/80"
+              className="cursor-pointer text-sm font-normal leading-6 text-foreground"
             >
               I agree to the{" "}
               <Link
                 href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+                className="font-medium text-link underline underline-offset-2"
               >
                 Terms of Service
               </Link>{" "}
@@ -372,7 +372,7 @@ export default function RegisterPage() {
                 href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+                className="font-medium text-link underline underline-offset-2"
               >
                 Privacy Policy
               </Link>

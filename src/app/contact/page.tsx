@@ -370,7 +370,7 @@ export default function ContactPage() {
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
                   For {selectedCategory?.label.toLowerCase()}, contact{" "}
                   <a
-                    className="break-all font-semibold text-brand-green-700 underline underline-offset-4 hover:text-brand-green-800 dark:text-brand-gold-300 dark:hover:text-brand-gold-100"
+                    className="break-all font-semibold text-link underline underline-offset-4 hover:text-link"
                     href={`mailto:${categoryEmail}`}
                   >
                     {categoryEmail}
@@ -384,7 +384,7 @@ export default function ContactPage() {
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
                   Email{" "}
                   <a
-                    className="break-all font-semibold text-brand-green-700 underline underline-offset-4 hover:text-brand-green-800 dark:text-brand-gold-300 dark:hover:text-brand-gold-100"
+                    className="break-all font-semibold text-link underline underline-offset-4 hover:text-link"
                     href={`mailto:${SUPPORT_CONTACT_EMAIL}?subject=Complaint`}
                   >
                     {SUPPORT_CONTACT_EMAIL}
@@ -401,7 +401,7 @@ export default function ContactPage() {
                     <li key={href}>
                       <Link
                         href={href}
-                        className="flex min-h-12 items-center gap-3 py-2 text-sm font-medium text-foreground transition-colors hover:text-brand-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-brand-gold-200"
+                        className="flex min-h-12 items-center gap-3 py-2 text-sm font-medium text-foreground transition-colors hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <Icon
                           className="h-4 w-4 shrink-0 text-muted-foreground"
@@ -414,7 +414,7 @@ export default function ContactPage() {
                 </ul>
               </div>
 
-              <div className="rounded-2xl border border-brand-red/25 bg-brand-red-50 p-5 text-sm leading-6 text-foreground/85 dark:border-brand-red/30 dark:bg-brand-red-950/30">
+              <div className="rounded-2xl border border-brand-red/25 bg-brand-red-50 p-5 text-sm leading-6 text-foreground dark:border-brand-red/30 dark:bg-brand-red-950/30">
                 <p className="font-semibold text-foreground">In danger right now?</p>
                 <p className="mt-0.5">
                   Call SAPS on{" "}

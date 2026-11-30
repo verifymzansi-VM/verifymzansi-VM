@@ -554,7 +554,7 @@ function RejectedListingList({ listings }: { listings: DashboardItem[] }) {
                       Rejected
                     </Badge>
                   </div>
-                  <p className="mt-0.5 text-sm font-semibold text-foreground/80">
+                  <p className="mt-0.5 text-sm font-semibold text-foreground">
                     {getDisplayPrice(listing)}
                   </p>
                   <ItemMeta item={listing} />
@@ -562,15 +562,10 @@ function RejectedListingList({ listings }: { listings: DashboardItem[] }) {
               </div>
 
               <div className="flex items-start gap-2.5 rounded-xl border border-brand-red-200 bg-brand-red-50 p-3 dark:border-brand-red-500/30 dark:bg-brand-red-500/10">
-                <XCircle
-                  aria-hidden="true"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-red-700 dark:text-brand-red-300"
-                />
+                <XCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
                 <div className="text-sm">
-                  <p className="font-semibold text-brand-red-800 dark:text-brand-red-200">
-                    Reason for rejection
-                  </p>
-                  <p className="mt-0.5 text-foreground/80">
+                  <p className="font-semibold text-destructive">Reason for rejection</p>
+                  <p className="mt-0.5 text-foreground">
                     {listing.status_reason ||
                       "This item was rejected. No specific reason was provided."}
                   </p>
@@ -641,7 +636,7 @@ function DraftList({
                         Draft
                       </Badge>
                     </div>
-                    <p className="mt-0.5 text-sm font-semibold text-brand-green-700 dark:text-brand-gold-300">
+                    <p className="mt-0.5 text-sm font-semibold text-link">
                       {getDisplayPrice(draft)}
                     </p>
                     {deletesAt.get(draft.id) ? (
@@ -716,7 +711,7 @@ function ListingList({
                         <StatusBadges item={listing} />
                       </div>
                     </div>
-                    <p className="mt-0.5 text-sm font-semibold text-brand-green-700 dark:text-brand-gold-300">
+                    <p className="mt-0.5 text-sm font-semibold text-link">
                       {getDisplayPrice(listing)}
                     </p>
                     <ItemMeta item={listing} />
@@ -724,7 +719,7 @@ function ListingList({
                       <ExpiryCountdownBadge
                         expiresAt={getPostExpiresAt(listing)}
                         showDate
-                        className="mt-2 rounded-lg bg-brand-gold-50 px-2 py-1 text-xs font-medium text-brand-gold-900 ring-1 ring-inset ring-brand-gold-300/60 dark:bg-brand-gold-400/10 dark:text-brand-gold-200 dark:ring-brand-gold-400/25"
+                        className="mt-2 rounded-lg bg-brand-gold-50 px-2 py-1 text-xs font-medium text-meaning-star ring-1 ring-inset ring-brand-gold-300/60 dark:bg-brand-gold-400/10 dark:ring-brand-gold-400/25"
                       />
                     ) : null}
                   </div>
@@ -861,7 +856,7 @@ function Thumbnail({ item, muted = false }: { item: DashboardItem; muted?: boole
           className="h-full w-full bg-muted object-contain"
         />
       ) : (
-        <div className="flex h-full items-center justify-center text-muted-foreground/60">
+        <div className="flex h-full items-center justify-center text-muted-foreground">
           <Package aria-hidden="true" className="h-5 w-5" />
           <span className="sr-only">No photo</span>
         </div>

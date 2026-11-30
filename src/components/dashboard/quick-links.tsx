@@ -35,14 +35,13 @@ export function QuickLinks({ planLabel }: QuickLinksProps) {
       subtitle: planLabel ?? "No paid plan yet",
       href: "/billing",
       icon: CreditCard,
-      toneClassName:
-        "bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200",
+      toneClassName: "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/15",
     },
     {
       label: "Profile and settings",
       href: "/dashboard/profile",
       icon: UserRound,
-      toneClassName: "bg-muted text-foreground/80",
+      toneClassName: "bg-muted text-foreground",
     },
   ];
 
