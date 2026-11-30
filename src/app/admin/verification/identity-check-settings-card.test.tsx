@@ -35,17 +35,30 @@ describe("the ID checks card", () => {
     expect(screen.queryByLabelText(/Reason for the change/i)).not.toBeInTheDocument();
   });
 
-  it("shows the Didit settings disabled until consent recording is live", () => {
+  it("lets an admin choose and save each Didit setting", async () => {
     render(<IdentityCheckSettingsCard settings={settings()} canChange />);
-    expect(screen.getByRole("radio", { name: /^Manual/ })).toBeEnabled();
-    for (const name of [/Didit, staff have the final say/, /Didit fully automatic/]) {
-      const radio = screen.getByRole("radio", { name });
-      expect(radio).toBeDisabled();
-      expect(radio).not.toBeChecked();
+    for (const name of [/^Manual/, /Didit, staff have the final say/, /Didit fully automatic/])
+      expect(screen.getByRole("radio", { name })).toBeEnabled();
+    expect(screen.queryByText(/switch on once consent recording is live/)).not.toBeInTheDocument();
+    for (const [name, mode] of [
+      [/Didit, staff have the final say/, "staff_final"],
+      [/Didit fully automatic/, "automatic"],
+    ] as const) {
+      postStaffCommand.mockClear();
+      fireEvent.click(screen.getByRole("radio", { name }));
+      expect(screen.getByRole("radio", { name })).toBeChecked();
+      fireEvent.change(screen.getByLabelText(/Reason for the change/i), {
+        target: { value: "Launch: Didit on" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /Save setting/i }));
+      await waitFor(() =>
+        expect(postStaffCommand).toHaveBeenCalledWith(
+          "/api/admin/identity-check-settings",
+          { mode, reason: "Launch: Didit on" },
+          expect.any(String)
+        )
+      );
     }
-    expect(
-      screen.getByText("The two Didit settings switch on once consent recording is live.")
-    ).toBeTruthy();
   });
 
   it("saves a new setting with its reason", async () => {
