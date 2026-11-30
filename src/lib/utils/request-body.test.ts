@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import {
+  readBoundedRequestBytes,
   readBoundedRequestText,
   readBoundedRequestFormData,
   RequestBodyTooLargeError,
@@ -161,6 +162,49 @@ describe("bounded multipart request bodies", () => {
     const form = new FormData();
     form.set("field", "éé");
     await expect(readBoundedRequestFormData({ formData: async () => form }, 8)).rejects.toThrow(
+      RequestBodyTooLargeError
+    );
+  });
+});
+
+describe("a file sent as the whole body", () => {
+  const body = (...chunks: number[][]) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new Uint8Array(chunk));
+        controller.close();
+      },
+    });
+  const read = (chunks: number[][], length: string | null, max = 8) =>
+    readBoundedRequestBytes(
+      {
+        body: body(...chunks),
+        headers: new Headers(length === null ? {} : { "content-length": length }),
+      },
+      max
+    );
+
+  it("reads the declared length into one buffer of exactly that size, at the exact limit", async () => {
+    const bytes = await read(
+      [
+        [1, 2, 3],
+        [4, 5, 6, 7, 8],
+      ],
+      "8"
+    );
+    expect(bytes).toEqual(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]));
+    expect(bytes.buffer.byteLength).toBe(8);
+  });
+
+  it("refuses a body over the limit, longer or shorter than it said", async () => {
+    await expect(read([[1]], "9")).rejects.toThrow(RequestBodyTooLargeError);
+    await expect(read([[1, 2, 3]], "2")).rejects.toThrow(RequestBodyTooLargeError);
+    await expect(read([[1, 2]], "3")).rejects.toThrow("ended early");
+  });
+
+  it("reads a body without a declared length up to the limit, and not one byte more", async () => {
+    expect(await read([[1, 2], [3]], null)).toEqual(new Uint8Array([1, 2, 3]));
+    await expect(read([[1, 2, 3, 4, 5, 6, 7, 8, 9]], null)).rejects.toThrow(
       RequestBodyTooLargeError
     );
   });

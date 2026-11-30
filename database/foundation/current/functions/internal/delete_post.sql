@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION internal.delete_post(p_post_id uuid, p_expected_revis
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare actor uuid := internal.price_draft_actor(); post private.posts;
+declare actor uuid := internal.price_draft_actor(); post private.posts; media uuid[];
 begin
   perform internal.assert_post_revision(p_expected_revision);
   -- Match hold placement/closure ordering: account subject before post rows.
@@ -37,7 +37,19 @@ begin
   update private.event_submissions set released_at = statement_timestamp(), release_reason = 'owner_deleted'
     where post_id = post.id and owner_id = actor and released_at is null
       and exists (select 1 from private.event_details e where e.post_id = post.id and e.ends_at > statement_timestamp());
+  -- The post's photos and videos, and its edit copy's, before the links go.
+  select array_agg(distinct l.object_id) into media from (
+    select pm.object_id from private.post_media pm join private.posts p on p.id = pm.post_id
+      where p.id = post.id or p.edit_of = post.id
+    union all
+    select pp.object_id from private.post_presentation_media pp join private.posts p on p.id = pp.post_id
+      where p.id = post.id or p.edit_of = post.id) l;
   delete from private.posts where id = post.id; -- with its edit copy, links and queue claim
+  -- Files nothing else uses go at the next media clean-up (every 5 minutes),
+  -- which deletes them from storage and then purges the edge cache; not a day
+  -- after the unlink. A marked file is never reused by an identical repost.
+  update private.media_objects m set state = 'cleanup_required', cleanup_lease_until = null
+    where m.id = any(media) and m.state = 'ready' and not internal.media_object_in_use(m.id);
   perform internal.price_draft_actor(); -- final live owner/session check after all waits
   return jsonb_build_object('id', post.id, 'status', 'deleted');
 end;

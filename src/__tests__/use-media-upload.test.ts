@@ -171,8 +171,10 @@ describe("useMediaUpload", () => {
       );
     });
 
-    const sent = mockFetch.mock.calls[0][1].body as FormData;
-    expect(sent.get("video_source")).toBe("kept");
+    // The video goes as the whole body, with how it was made in a header.
+    const sent = mockFetch.mock.calls[0][1] as RequestInit;
+    expect(sent.body).toBe(videoFile);
+    expect((sent.headers as Headers).get("x-video-source")).toBe("kept");
     expect(uploadResult).toBe("https://media.verifymzansi.com/media/listing/user1/video.mp4");
     expect(result.current.isUploading).toBe(false);
     expect(result.current.progress).toBe(100);

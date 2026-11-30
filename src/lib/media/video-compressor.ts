@@ -1,6 +1,8 @@
 /**
  * Client-side video remux and conversion using FFmpeg WASM (video plan,
- * phase 1b). Only files the keep rule (video-rule.ts) does not keep get here.
+ * phase 1b): the fallback where the phone's own encoder (video-webcodecs.ts)
+ * is missing or fails. Only files the keep rule (video-rule.ts) does not keep
+ * get here.
  *
  * Lazy-loads the ~32 MB WASM binary only when it is needed. The core is
  * self-hosted under /vendor (see scripts/vendor-wasm-assets.mjs) so the CSP
@@ -9,7 +11,8 @@
  * that would break Cloudflare Turnstile and analytics scripts.
  *
  * Remux: the first video and sound streams copied into a faststart MP4.
- * Convert: H.264 High (level 4.0), up to 720p, CRF 23 capped at 3 Mbps,
+ * Convert: H.264 High (level 4.0), up to 720p, CRF 23 capped at the target
+ * bitrate (convertedVideoBitrate in compress-before-upload.ts),
  * 2-second keyframes; AAC sound copied, other sound encoded as AAC 128 kbps;
  * faststart. The caller checks the output against the keep rule.
  */
@@ -20,6 +23,8 @@ export interface TranscodeOptions {
   mode: "remuxed" | "converted";
   /** The picked file's facts, when its headers could be read. */
   facts: VideoFileFacts | null;
+  /** A conversion's video bitrate cap, in bits per second (2 Mbps when not given). */
+  bitrate?: number;
   /** Progress callback (0-100) */
   onProgress?: (percent: number) => void;
   /** AbortSignal to cancel the work */
@@ -27,8 +32,10 @@ export interface TranscodeOptions {
 }
 
 /** Converted size: long edge 1280, short edge 720, never upscaled. */
-const MAX_LONG_EDGE = 1280;
-const MAX_SHORT_EDGE = 720;
+export const MAX_CONVERTED_LONG_EDGE = 1280;
+export const MAX_CONVERTED_SHORT_EDGE = 720;
+/** The highest video bitrate of a conversion (finding 268: 3 Mbps made files bigger). */
+export const MAX_CONVERTED_BITS_PER_SECOND = 2_000_000;
 /** Clips up to this long use the sharper (slower) preset. */
 const SHARP_PRESET_MAX_SECONDS = 30;
 const FFMPEG_CORE_BASE_PATH = "/vendor/ffmpeg-core";
@@ -54,21 +61,25 @@ async function loadFfmpegWasmURL(signal?: AbortSignal): Promise<string> {
 }
 
 /** The ffmpeg arguments after the input for a remux or a conversion. */
-export function transcodeArguments(mode: TranscodeOptions["mode"], facts: VideoFileFacts | null) {
+export function transcodeArguments(
+  mode: TranscodeOptions["mode"],
+  facts: VideoFileFacts | null,
+  bitrate = MAX_CONVERTED_BITS_PER_SECOND
+) {
   const streams = ["-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1"];
   if (mode === "remuxed") return [...streams, "-c", "copy", "-movflags", "+faststart"];
   // Cap both edges for portrait, landscape and square video; min() never
   // upscales, and the pad keeps both sizes even (an H.264 requirement).
-  const scale = `scale='min(iw,if(gte(iw,ih),${MAX_LONG_EDGE},${MAX_SHORT_EDGE}))':'min(ih,if(gte(iw,ih),${MAX_SHORT_EDGE},${MAX_LONG_EDGE}))':force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2`;
+  const scale = `scale='min(iw,if(gte(iw,ih),${MAX_CONVERTED_LONG_EDGE},${MAX_CONVERTED_SHORT_EDGE}))':'min(ih,if(gte(iw,ih),${MAX_CONVERTED_SHORT_EDGE},${MAX_CONVERTED_LONG_EDGE}))':force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2`;
   // 30 fps only when the source is faster (or its rate is unknown).
   const fps = facts && facts.video.fps > 0 && facts.video.fps <= 30.5 ? "" : "fps=30,";
   const sharp = facts !== null && facts.seconds <= SHARP_PRESET_MAX_SECONDS;
-  // The buffer lets a clip briefly exceed 3 Mbps: over T seconds the video
-  // averages at most 3 + buffer / T Mbps. A fixed 6 Mbit would lift a short
-  // clip above the keep rule's 4 Mbps, so the buffer is 0.5 Mbit per second
-  // of clip (3.5 Mbps at most), at least 0.5 Mbit and at most 6 Mbit (from
-  // 12 s). Under 1 second the floor allows more than 3.5 Mbps; an output over
-  // the rule is refused before upload (compress-before-upload.ts).
+  // The buffer lets a clip briefly exceed the cap: over T seconds the video
+  // averages at most cap + buffer / T. A fixed 6 Mbit would lift a short clip
+  // above the keep rule's 4 Mbps, so the buffer is 0.5 Mbit per second of clip
+  // (cap + 0.5 Mbps at most), at least 0.5 Mbit and at most 6 Mbit (from 12 s).
+  // Under 1 second the floor allows more; an output over the rule is refused
+  // before upload (compress-before-upload.ts).
   const buffer = facts ? Math.min(6000, Math.max(500, Math.round(facts.seconds * 500))) : 6000;
   return [
     ...streams,
@@ -89,7 +100,7 @@ export function transcodeArguments(mode: TranscodeOptions["mode"], facts: VideoF
     "-crf",
     "23",
     "-maxrate",
-    "3000k",
+    `${Math.round(bitrate / 1000)}k`,
     "-bufsize",
     `${buffer}k`,
     "-g",
@@ -187,7 +198,7 @@ export async function transcodeVideo(file: File, options: TranscodeOptions): Pro
     const args = [
       "-i",
       inputPath,
-      ...transcodeArguments(options.mode, options.facts),
+      ...transcodeArguments(options.mode, options.facts, options.bitrate),
       "-y",
       outputName,
     ];
@@ -236,7 +247,7 @@ function getExtension(filename: string): string {
   return match ? match[0].toLowerCase() : ".mp4";
 }
 
-function withMp4Extension(filename: string): string {
+export function withMp4Extension(filename: string): string {
   const trimmed = filename.trim();
   const safeName = trimmed || "video";
   return /\.[^.]+$/.test(safeName) ? safeName.replace(/\.[^.]+$/, ".mp4") : `${safeName}.mp4`;

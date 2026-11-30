@@ -35,6 +35,7 @@ vi.mock("@/lib/utils/logger", () => ({
 }));
 
 const {
+  conversionSecondsLeft,
   isVideoPreparing,
   pendingVideoPreparationCount,
   prepareVideoForCover,
@@ -189,7 +190,11 @@ describe("uploadVideoWithFastPath", () => {
       uploadVideoWithFastPath({ file: original, area: "listing", uploadViaServer })
     ).resolves.toBe("https://media.example.com/samsung.mp4");
     expect(mockPrepare).toHaveBeenCalledWith(original, { onProgress: expect.any(Function) });
-    expect(uploadViaServer).toHaveBeenCalledWith(output, expect.any(Function), "converted");
+    expect(uploadViaServer).toHaveBeenCalledWith(
+      output,
+      expect.any(Function),
+      expect.objectContaining({ source: "converted" })
+    );
   });
 
   it("converts a WebM with no duration (MediaRecorder) and measures the converted MP4", async () => {
@@ -201,7 +206,11 @@ describe("uploadVideoWithFastPath", () => {
     await expect(
       uploadVideoWithFastPath({ file: original, area: "listing", uploadViaServer })
     ).resolves.toBe("https://media.example.com/recorded.mp4");
-    expect(uploadViaServer).toHaveBeenCalledWith(output, expect.any(Function), "converted");
+    expect(uploadViaServer).toHaveBeenCalledWith(
+      output,
+      expect.any(Function),
+      expect.objectContaining({ source: "converted" })
+    );
   });
 
   it("refuses a converted WebM over an event's limit", async () => {
@@ -272,7 +281,11 @@ describe("uploadVideoWithFastPath", () => {
     mockPrepare.mockResolvedValueOnce(converted(output));
     const uploadViaServer = vi.fn().mockResolvedValue("https://media.example.com/large.mp4");
     await uploadVideoWithFastPath({ file: large, area: "listing", uploadViaServer });
-    expect(uploadViaServer).toHaveBeenCalledWith(output, expect.any(Function), "converted");
+    expect(uploadViaServer).toHaveBeenCalledWith(
+      output,
+      expect.any(Function),
+      expect.objectContaining({ source: "converted" })
+    );
 
     const huge = new File(["huge"], "huge.mp4", { type: "video/mp4" });
     Object.defineProperty(huge, "size", { value: 300 * 1024 * 1024 + 1 });
@@ -290,7 +303,11 @@ describe("uploadVideoWithFastPath", () => {
     expect(url).toBe("https://media.example.com/server.mp4");
     expect(mockPrepare).toHaveBeenCalledWith(file, { onProgress: expect.any(Function) });
     // How it was prepared travels with the upload (stored with the video's facts).
-    expect(uploadViaServer).toHaveBeenCalledWith(file, expect.any(Function), "kept");
+    expect(uploadViaServer).toHaveBeenCalledWith(
+      file,
+      expect.any(Function),
+      expect.objectContaining({ source: "kept" })
+    );
     expect(networkFetch).not.toHaveBeenCalled();
   });
 
@@ -307,7 +324,11 @@ describe("uploadVideoWithFastPath", () => {
     });
 
     expect(url).toBe("https://media.example.com/converted.mp4");
-    expect(uploadViaServer).toHaveBeenCalledWith(output, expect.any(Function), "converted");
+    expect(uploadViaServer).toHaveBeenCalledWith(
+      output,
+      expect.any(Function),
+      expect.objectContaining({ source: "converted" })
+    );
   });
 
   it("reuses a background-prepared video during submit", async () => {
@@ -325,7 +346,11 @@ describe("uploadVideoWithFastPath", () => {
 
     expect(url).toBe("https://media.example.com/prepared.mp4");
     expect(mockPrepare).toHaveBeenCalledTimes(1);
-    expect(uploadViaServer).toHaveBeenCalledWith(prepared, expect.any(Function), "converted");
+    expect(uploadViaServer).toHaveBeenCalledWith(
+      prepared,
+      expect.any(Function),
+      expect.objectContaining({ source: "converted" })
+    );
   });
 
   it("refuses an empty URL from the server upload so the form can retry", async () => {
@@ -415,6 +440,17 @@ describe("video upload progress", () => {
   });
 });
 
+describe("conversionSecondsLeft", () => {
+  it("estimates from the pace so far, once there is one", () => {
+    const start = 1_000_000;
+    // 20 s for 40%: 30 s more for the other 60%.
+    expect(conversionSecondsLeft(start, 40, start + 20_000)).toBe(30);
+    expect(conversionSecondsLeft(start, 4, start + 20_000)).toBeNull();
+    expect(conversionSecondsLeft(start, 40, start + 2_000)).toBeNull();
+    expect(conversionSecondsLeft(start, 100, start + 20_000)).toBeNull();
+  });
+});
+
 describe("prepareVideoForCover", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -436,7 +472,11 @@ describe("prepareVideoForCover", () => {
     await uploadVideoWithFastPath({ file: original, area: "listing", uploadViaServer });
     await expect(forCover).resolves.toBe(output);
     expect(mockPrepare).toHaveBeenCalledTimes(1);
-    expect(uploadViaServer).toHaveBeenCalledWith(output, expect.any(Function), "converted");
+    expect(uploadViaServer).toHaveBeenCalledWith(
+      output,
+      expect.any(Function),
+      expect.objectContaining({ source: "converted" })
+    );
   });
 
   it("falls back to the picked file when the preparation fails", async () => {

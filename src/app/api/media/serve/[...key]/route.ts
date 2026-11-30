@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { S3Client, GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 import { createLogger } from "@/lib/utils/logger";
+import { MEDIA_CACHE_CONTROL } from "@/lib/media/upload-policy";
 import { checkLocalRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { isPlaywrightFoundationCopy } from "@/lib/supabase/playwright-mode";
 import {
@@ -161,8 +162,6 @@ const MIME_MAP: Record<string, string> = {
   mov: "video/quicktime",
 };
 
-const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
-
 /** The type a key's file extension names, if it names one (own entries only). */
 function extensionContentType(ext: string): string | undefined {
   return Object.hasOwn(MIME_MAP, ext) ? MIME_MAP[ext] : undefined;
@@ -219,7 +218,7 @@ function partialContent(
       "Content-Length": String(range.length),
       "Content-Range": `bytes ${range.start}-${range.end}/${size}`,
       "Accept-Ranges": "bytes",
-      "Cache-Control": IMMUTABLE_CACHE,
+      "Cache-Control": MEDIA_CACHE_CONTROL,
       "Content-Disposition": `inline; filename="${deriveFilename(key)}"`,
       ...(etag ? { ETag: etag } : {}),
       "X-Content-Type-Options": "nosniff",
@@ -306,7 +305,7 @@ async function serveViaR2Binding(
     await obj.body.cancel();
     return new NextResponse(null, {
       status: 304,
-      headers: { ETag: obj.etag, "Cache-Control": "public, max-age=31536000, immutable" },
+      headers: { ETag: obj.etag, "Cache-Control": MEDIA_CACHE_CONTROL },
     });
   }
 
@@ -320,7 +319,7 @@ async function serveViaR2Binding(
         "Content-Type": contentType,
         "Content-Length": String(obj.size),
         "Accept-Ranges": "bytes",
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": MEDIA_CACHE_CONTROL,
         "Content-Disposition": `inline; filename="${deriveFilename(key)}"`,
         ETag: obj.etag,
         "X-Content-Type-Options": "nosniff",
@@ -338,7 +337,7 @@ async function serveViaR2Binding(
     headers: {
       "Content-Type": contentType,
       "Content-Length": String(obj.size),
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": MEDIA_CACHE_CONTROL,
       "Content-Disposition": disposition,
       ETag: obj.etag,
       "X-Content-Type-Options": "nosniff",
@@ -393,7 +392,7 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
           "Content-Type": contentType,
           "Content-Length": String(buffer.length),
           ...(isVideoContentType(contentType) ? { "Accept-Ranges": "bytes" } : {}),
-          "Cache-Control": "public, max-age=31536000, immutable",
+          "Cache-Control": MEDIA_CACHE_CONTROL,
           "Content-Disposition": `inline; filename="${deriveFilename(key)}"`,
           "X-Content-Type-Options": "nosniff",
         },
@@ -504,7 +503,7 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
       await response.Body.transformToWebStream().cancel();
       return new NextResponse(null, {
         status: 304,
-        headers: { ETag: response.ETag, "Cache-Control": "public, max-age=31536000, immutable" },
+        headers: { ETag: response.ETag, "Cache-Control": MEDIA_CACHE_CONTROL },
       });
     }
 
@@ -523,7 +522,7 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
             ? { "Content-Length": String(response.ContentLength) }
             : {}),
           "Accept-Ranges": "bytes",
-          "Cache-Control": "public, max-age=31536000, immutable",
+          "Cache-Control": MEDIA_CACHE_CONTROL,
           "Content-Disposition": `inline; filename="${deriveFilename(key)}"`,
           ...(response.ETag ? { ETag: response.ETag } : {}),
           "X-Content-Type-Options": "nosniff",
@@ -548,7 +547,7 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
         ...(response.ContentLength != null
           ? { "Content-Length": String(response.ContentLength) }
           : {}),
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": MEDIA_CACHE_CONTROL,
         "Content-Disposition": disposition,
         ...(response.ETag ? { ETag: response.ETag } : {}),
         "X-Content-Type-Options": "nosniff",

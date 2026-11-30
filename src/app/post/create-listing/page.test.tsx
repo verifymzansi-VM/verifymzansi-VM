@@ -253,6 +253,11 @@ vi.mock("@/lib/utils/format", async (importOriginal) => ({
   formatZAR: (cents: number) => `R ${(cents / 100).toFixed(2)}`,
 }));
 
+/** A video goes up as the whole request body (server-media-upload.ts). */
+function sentVideo(init?: RequestInit) {
+  return init?.body instanceof File && init.body.type.startsWith("video/");
+}
+
 describe("CreateListingPage", () => {
   const mockPush = vi.fn();
   const mockToast = vi.fn();
@@ -705,7 +710,7 @@ describe("CreateListingPage", () => {
   it("uploads listing videos through the validated upload endpoint only", async () => {
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (input === "/api/media/upload") {
-        const area = init?.body instanceof FormData ? init.body.get("area") : null;
+        const area = sentVideo(init) ? "listing_video" : null;
         return {
           ok: true,
           status: 200,
@@ -760,14 +765,7 @@ describe("CreateListingPage", () => {
 
     const calls = fetchMock.mock.calls;
     expect(calls.some((call) => String(call[0]).startsWith("/api/media/upload-"))).toBe(false);
-    expect(
-      calls.some(
-        (call) =>
-          call[0] === "/api/media/upload" &&
-          call[1]?.body instanceof FormData &&
-          call[1].body.get("area") === "listing_video"
-      )
-    ).toBe(true);
+    expect(calls.some((call) => call[0] === "/api/media/upload" && sentVideo(call[1]))).toBe(true);
 
     const request = calls.find((call) => call[0] === "/api/listings");
     expect(request).toBeDefined();
@@ -783,7 +781,7 @@ describe("CreateListingPage", () => {
     const coverUrl = "https://media.verifymzansi.com/media/00000000-0000-4000-8000-000000000001";
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (input === "/api/media/upload") {
-        const area = init?.body instanceof FormData ? init.body.get("area") : null;
+        const area = sentVideo(init) ? "listing_video" : null;
         return {
           ok: true,
           status: 200,
@@ -851,12 +849,11 @@ describe("CreateListingPage", () => {
         if (input === "/api/media/upload") {
           const form = init?.body instanceof FormData ? init.body : null;
           const name = (form?.get("files") as File | null)?.name ?? "";
-          const url =
-            form?.get("area") === "listing_video"
-              ? videoUrl
-              : name.endsWith("_poster.jpg")
-                ? coverUrl
-                : photoUrl;
+          const url = sentVideo(init)
+            ? videoUrl
+            : name.endsWith("_poster.jpg")
+              ? coverUrl
+              : photoUrl;
           return { ok: true, status: 200, json: async () => ({ urls: [url], errors: [] }) };
         }
         if (input === "/api/listings") return { ok: true, json: async () => ({ id: "listing-1" }) };
@@ -999,7 +996,7 @@ describe("CreateListingPage", () => {
   it("keeps users on the media step with a videos field error when listing video upload fails", async () => {
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (input === "/api/media/upload") {
-        const area = init?.body instanceof FormData ? init.body.get("area") : null;
+        const area = sentVideo(init) ? "listing_video" : null;
         if (area === "listing_video") {
           return {
             ok: false,

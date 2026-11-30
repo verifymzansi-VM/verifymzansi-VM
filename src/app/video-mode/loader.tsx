@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { defaultBrowse, type FeedBrowse } from "@/lib/feed/browse";
 import { listHrefForBrowse, readRememberedVertical } from "@/lib/feed/video-mode";
 import { VIDEO_MODE_DESKTOP_QUERY } from "@/lib/feed/video-mode-keys";
+import type { VideoModeStart } from "@/components/video-mode/use-video-mode-feed";
 
 function BrandLoading() {
   return (
@@ -26,7 +27,7 @@ const VideoModeViewer = dynamic(
   { ssr: false, loading: BrandLoading }
 );
 
-function Viewer({ browse }: { browse: FeedBrowse | null }) {
+function Viewer({ browse, start }: { browse: FeedBrowse | null; start: VideoModeStart | null }) {
   const router = useRouter();
   // Without a section in the address, open the one used last (Market at first).
   const [initial] = useState(() => browse ?? defaultBrowse(readRememberedVertical()));
@@ -35,11 +36,21 @@ function Viewer({ browse }: { browse: FeedBrowse | null }) {
   useEffect(() => {
     if (desktop) router.replace(listHrefForBrowse(initial));
   }, [desktop, initial, router]);
-  return desktop ? <BrandLoading /> : <VideoModeViewer initialBrowse={initial} />;
+  return desktop ? (
+    <BrandLoading />
+  ) : (
+    <VideoModeViewer initialBrowse={initial} start={browse ? start : null} />
+  );
 }
 
 const ClientViewer = dynamic(() => Promise.resolve(Viewer), { ssr: false, loading: BrandLoading });
 
-export function VideoModeLoader({ browse }: { browse: FeedBrowse | null }) {
-  return <ClientViewer browse={browse} />;
+export function VideoModeLoader({
+  browse,
+  start,
+}: {
+  browse: FeedBrowse | null;
+  start: VideoModeStart | null;
+}) {
+  return <ClientViewer browse={browse} start={start} />;
 }

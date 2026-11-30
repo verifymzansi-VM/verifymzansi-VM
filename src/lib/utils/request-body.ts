@@ -83,6 +83,45 @@ export async function readBoundedRequestFormData(
   }
 }
 
+/**
+ * A file sent as the whole request body (a video upload), read straight into
+ * one buffer of the declared size: the only copy the server holds. A declared
+ * Content-Length must be at most `maxBytes` and match the body exactly; a body
+ * without one is read into a buffer of `maxBytes` and may not exceed it.
+ */
+export async function readBoundedRequestBytes(
+  request: Pick<Request, "body" | "headers">,
+  maxBytes: number
+): Promise<Uint8Array> {
+  await checkDeclaredBodySize(request, maxBytes);
+  if (!request.body) throw new TypeError("A file upload needs a body");
+  const declared = request.headers.get("content-length") ?? "";
+  const size = /^[1-9]\d*$/.test(declared) ? Number(declared) : 0;
+  // Without a declared length the buffer is the limit, and the file a part of it.
+  const bytes = new Uint8Array(size || maxBytes);
+  const reader = request.body.getReader();
+  let filled = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (filled + value.byteLength > bytes.length) {
+        void reader.cancel().catch(() => {
+          // Not awaited; the request is refused below either way.
+        });
+        throw new RequestBodyTooLargeError();
+      }
+      bytes.set(value, filled);
+      filled += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (!size) return bytes.subarray(0, filled);
+  if (filled !== size) throw new TypeError("The upload ended early");
+  return bytes;
+}
+
 /** Limit actual UTF-8 bytes, including requests without a Content-Length header. */
 export async function readBoundedRequestText(
   request: TextRequest,

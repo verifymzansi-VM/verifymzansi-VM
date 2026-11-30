@@ -3,7 +3,9 @@ import { uploadMediaViaServer } from "./server-media-upload";
 import { MAX_VIDEO_UPLOAD_BYTES, mediaUploadTimeoutMs } from "@/lib/media/upload-policy";
 const fetchRetry = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/utils/fetch-retry", () => ({ fetchWithRetry: fetchRetry }));
-vi.mock("@/lib/utils/csrf", () => ({ withCsrfHeaders: () => ({}) }));
+vi.mock("@/lib/utils/csrf", () => ({
+  withCsrfHeaders: (headers?: HeadersInit) => new Headers(headers),
+}));
 beforeEach(() => {
   fetchRetry.mockReset();
   fetchRetry.mockResolvedValue({
@@ -61,17 +63,38 @@ it.each([
   ).rejects.toThrow("Some images failed");
 });
 
-it("sends how a single prepared video was made, and nothing for other uploads", async () => {
+it("sends a single video as the whole body, with how it was made in headers", async () => {
   const video = new File(["video"], "clip.mp4", { type: "video/mp4" });
   await uploadMediaViaServer({
     files: [video],
     area: "listing",
     fallbackMessage: "failed",
-    videoSource: "remuxed",
+    videoReport: { source: "converted", encoder: "webcodecs", originalBytes: 9_000_000 },
   });
   await uploadMediaViaServer({ files: [video], area: "listing", fallbackMessage: "failed" });
-  const sent = fetchRetry.mock.calls.map(([, init]) => (init.body as FormData).get("video_source"));
-  expect(sent).toEqual(["remuxed", null]);
+  const [first, second] = fetchRetry.mock.calls.map(([, init]) => init as RequestInit);
+  expect(first!.body).toBe(video);
+  const headers = first!.headers as Headers;
+  expect(headers.get("content-type")).toBe("video/mp4");
+  expect(headers.get("x-video-source")).toBe("converted");
+  expect(headers.get("x-video-encoder")).toBe("webcodecs");
+  expect(headers.get("x-video-original-bytes")).toBe("9000000");
+  expect(second!.body).toBe(video);
+  expect((second!.headers as Headers).get("x-video-source")).toBeNull();
+});
+
+it("sends photos as a form", async () => {
+  fetchRetry.mockResolvedValue({
+    ok: true,
+    json: async () => ({ urls: ["https://media.example.com/a.jpg"] }),
+  });
+  await uploadMediaViaServer({
+    files: [new File(["a"], "a.jpg", { type: "image/jpeg" })],
+    area: "listing",
+    fallbackMessage: "failed",
+  });
+  const body = (fetchRetry.mock.calls[0]![1] as RequestInit).body as FormData;
+  expect(body.getAll("files")).toHaveLength(1);
 });
 
 it("shows the server's reason when it cannot store a video as it is", async () => {
