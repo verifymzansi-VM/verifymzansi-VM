@@ -104,10 +104,10 @@ const CHECKS = {
     "Phone number verified",
     "SA ID or SA passport and a selfie reviewed by our team or our verification partner",
     "Every post reviewed before it goes live",
-    "Stickers show what we reviewed and when: ID reviewed, CIPC registered, Seen by VerifyMzansi",
+    "Patches show what we reviewed and when: ID reviewed, CIPC registered, Seen by VerifyMzansi",
   ],
   no: [
-    "We only visit a business (in person or on live video) if it asks for the Seen sticker",
+    "We only visit a business (in person or on live video) if it asks for the Seen patch",
     "We do not check property, vehicles or quality",
     "We do not hold money or guarantee transactions",
     ...(SHOW_SPONSOR_OFFER ? ["“Supported by” is programme membership, not a verification"] : []),
@@ -191,7 +191,7 @@ const PACKAGES: readonly PackageDetail[] = [
     ],
     includes: [
       "1 to 4 live slots at a time in Mzansi Market, Mzansi Business or Tourism & Events, one post each",
-      "An ID reviewed sticker, plus optional CIPC registered and Seen stickers for businesses",
+      "An ID reviewed patch, plus optional CIPC registered and Seen patches for businesses",
       "Photos and a short video on your post",
       "Calls and WhatsApp straight to you, with no commission",
       "Your first post free once your ID is reviewed (7 days), then 30, 90 or 180 days",
@@ -330,9 +330,7 @@ function PackageSection({
           <span className="icon-tile h-11 w-11 rounded-2xl area-business-tile">
             <Icon aria-hidden="true" className="h-5 w-5" />
           </span>
-          <p className="mt-4 text-xs font-bold text-brand-green-700 dark:text-brand-gold-300">
-            {eyebrow}
-          </p>
+          <p className="mt-4 text-xs font-bold text-link">{eyebrow}</p>
           <h2 id={`${id}-title`} className="section-title mt-2">
             {title}
           </h2>
@@ -341,10 +339,7 @@ function PackageSection({
           <ul className="mt-3 space-y-2 text-sm">
             {includes.map((text) => (
               <li key={text} className="flex gap-2">
-                <Check
-                  aria-hidden="true"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-green-600 dark:text-brand-gold-300"
-                />
+                <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-link" />
                 {text}
               </li>
             ))}
@@ -360,7 +355,7 @@ function PackageSection({
                 <li key={text} className="flex gap-2.5">
                   <BadgeCheck
                     aria-hidden="true"
-                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold-700 dark:text-brand-gold-300"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-meaning-star"
                   />
                   {text}
                 </li>
@@ -553,9 +548,7 @@ export default async function AdvertisePage() {
         >
           <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:gap-16">
             <Reveal>
-              <p className="text-xs font-bold text-brand-green-700 dark:text-brand-gold-300">
-                Video
-              </p>
+              <p className="text-xs font-bold text-link">Video</p>
               <h2 id="advertise-video-title" className="section-title mt-2">
                 A short video sells what a photo can&rsquo;t
               </h2>
@@ -570,7 +563,7 @@ export default async function AdvertisePage() {
                     key={title}
                     className="flex gap-4 rounded-2xl border border-border/70 bg-card p-4 elev-xs"
                   >
-                    <span className="icon-tile h-11 w-11 rounded-2xl bg-brand-gold/20 text-brand-gold-800 dark:bg-brand-gold/15 dark:text-brand-gold-300">
+                    <span className="icon-tile h-11 w-11 rounded-2xl bg-meaning-star/15 text-meaning-star">
                       <Icon aria-hidden="true" className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
@@ -598,9 +591,7 @@ export default async function AdvertisePage() {
         {/* 2 ── Why post here ───────────────────────────────── */}
         <section aria-labelledby="advertise-why-title" className="container-page py-12 sm:py-16">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold text-brand-green-700 dark:text-brand-gold-300">
-              Why post here
-            </p>
+            <p className="text-xs font-bold text-link">Why post here</p>
             <h2 id="advertise-why-title" className="section-title mt-2">
               People buy from people they trust
             </h2>
@@ -617,7 +608,7 @@ export default async function AdvertisePage() {
                   key={title}
                   className="rounded-2xl border border-border/70 bg-card p-5 elev-xs"
                 >
-                  <span className="icon-tile h-11 w-11 rounded-2xl bg-brand-gold/20 text-brand-gold-800 dark:bg-brand-gold/15 dark:text-brand-gold-300">
+                  <span className="icon-tile h-11 w-11 rounded-2xl bg-meaning-star/15 text-meaning-star">
                     <Icon aria-hidden="true" className="h-5 w-5" />
                   </span>
                   <h3 className="mt-4 font-body text-base font-bold text-foreground">{title}</h3>
@@ -709,7 +700,7 @@ export default async function AdvertisePage() {
                     <div className="mt-4 flex flex-wrap gap-x-4">
                       <Link
                         href={href}
-                        className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-green-700 underline-offset-4 hover:underline dark:text-brand-gold-300"
+                        className="inline-flex min-h-11 items-center text-sm font-semibold text-link underline-offset-4 hover:underline"
                       >
                         Post here
                       </Link>
@@ -738,10 +729,7 @@ export default async function AdvertisePage() {
               <ul className="mt-3 space-y-2 text-sm">
                 {CHECKS.yes.map((text) => (
                   <li key={text} className="flex gap-2">
-                    <Check
-                      aria-hidden="true"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-brand-green-600 dark:text-brand-gold-300"
-                    />
+                    <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-link" />
                     {text}
                   </li>
                 ))}
@@ -777,10 +765,10 @@ export default async function AdvertisePage() {
               <figure className="mt-7 max-w-3xl rounded-2xl border border-border/70 bg-card p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="flex items-center gap-2 font-semibold">
-                    <BarChart3 aria-hidden="true" className="h-5 w-5 text-brand-green-600" />
+                    <BarChart3 aria-hidden="true" className="h-5 w-5 text-link" />
                     30-day activity summary
                   </p>
-                  <span className="rounded-full bg-brand-gold/20 px-2.5 py-1 text-xs font-bold text-brand-gold-900 dark:text-brand-gold-200">
+                  <span className="rounded-full bg-muted px-2.5 py-1 text-[13px] font-bold text-foreground">
                     Example — not real results
                   </span>
                 </div>

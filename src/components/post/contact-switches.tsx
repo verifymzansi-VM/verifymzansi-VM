@@ -75,7 +75,7 @@ export function ContactSwitches({
                   aria-hidden="true"
                   className={cn(
                     "w-7 text-right text-xs font-semibold",
-                    on ? "text-brand-green-700 dark:text-brand-gold-300" : "text-muted-foreground"
+                    on ? "text-link" : "text-muted-foreground"
                   )}
                 >
                   {on ? "On" : "Off"}
@@ -95,7 +95,7 @@ export function ContactSwitches({
                     )
                   }
                   // Covers the whole on/off control, so a tap anywhere on it works.
-                  className="peer absolute inset-0 z-[1] m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                  className="peer absolute inset-0 z-[1] m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed accent-brand-green-600"
                 />
                 <span
                   aria-hidden="true"

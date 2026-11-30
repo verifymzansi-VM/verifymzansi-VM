@@ -281,7 +281,7 @@ describe("ListingDetailContent", () => {
   // Item 17b: a listing in a checked business's storefront names the business,
   // with its logo, or its initials when it has none (owner decision 6).
   it.each([null, "https://media.verifymzansi.com/media/business/logo.png"])(
-    "names the storefront's business, its stickers and a link to its stock (logo %s)",
+    "names the storefront's business, its patches and a link to its stock (logo %s)",
     (logoUrl) => {
       listingDetailClientState.shouldThrow = false;
       const { container } = render(
@@ -334,7 +334,8 @@ describe("ListingDetailContent", () => {
         expect(screen.queryByText("SM")).toBeNull();
       } else expect(screen.getByText("SM")).toBeInTheDocument();
       expect(screen.queryByText("Thando D.")).toBeNull();
-      expect(screen.getByText("CIPC registered")).toBeInTheDocument();
+      // Small patches after the name: the names are the patch buttons' accessible names.
+      expect(screen.getByRole("button", { name: /^CIPC registered/ })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: /See all 18 cars/ })).toHaveAttribute(
         "href",
         "/mzansi-business/11111111-1111-4111-8111-111111111111#stock"

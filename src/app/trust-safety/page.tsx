@@ -4,7 +4,6 @@ import {
   Building2,
   Check,
   CreditCard,
-  Eye,
   FileLock2,
   Fingerprint,
   LifeBuoy,
@@ -19,6 +18,7 @@ import { BrandShield } from "@/components/shared/brand-shield";
 import { brandGoldButtonClassName, brandOutlineButtonClassName } from "@/components/brand";
 import { InfoHero, SectionHeading } from "@/components/safety/info-hero";
 import { TrustBadge } from "@/components/trust/trust-badge";
+import { TrustPatchArt } from "@/components/trust/trust-patch";
 import { VerifiedTick } from "@/components/trust/verified-tick";
 import { Button } from "@/components/ui/button";
 import { SAFETY_RULES as safetyRules } from "@/lib/constants/safety-rules";
@@ -49,9 +49,9 @@ const journeySteps = [
   { icon: BrandShield, title: "Badge shown", body: "On their profile and posts." },
 ] as const;
 
-const businessStickers = [
-  { icon: Building2, label: "CIPC registered" },
-  { icon: Eye, label: "Seen by VerifyMzansi" },
+const businessPatches = [
+  { kind: "cipc", label: "CIPC registered" },
+  { kind: "seen", label: "Seen by VerifyMzansi" },
 ] as const;
 
 const tierOrder: TrustLevel[] = [3, 2, 1, 0];
@@ -62,8 +62,7 @@ const reportSteps = [
   { title: "Report it", description: "Tell us, and SAPS for crimes." },
 ] as const;
 
-const textLink =
-  "font-semibold text-brand-green-700 underline underline-offset-4 hover:text-brand-green-800 dark:text-brand-gold-300 dark:hover:text-brand-gold-100";
+const textLink = "font-semibold text-link underline underline-offset-4";
 
 function InfoCard({
   title,
@@ -94,7 +93,7 @@ function ExampleProfileCard() {
       <div className="mt-4 flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-gold-100 font-display text-lg font-bold text-brand-gold-900 dark:bg-brand-gold-900/40 dark:text-brand-gold-200"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-muted font-display text-lg font-bold text-foreground"
         >
           You
         </span>
@@ -109,8 +108,8 @@ function ExampleProfileCard() {
       <TrustBadge level={3} size="lg" className="mt-4" />
       <ul className="mt-5 space-y-2.5 border-t border-border/60 pt-4">
         {journeySteps.slice(0, 3).map(({ title }) => (
-          <li key={title} className="flex items-center gap-2.5 text-sm text-foreground/85">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-green/15 text-brand-green-700 dark:text-brand-gold-300">
+          <li key={title} className="flex items-center gap-2.5 text-sm text-foreground">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-meaning-ok/15 text-meaning-ok">
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             {title}
@@ -167,13 +166,11 @@ export default async function TrustSafetyPage() {
                       className="absolute -bottom-4 left-6 top-14 w-px bg-brand-green/30 lg:-right-6 lg:bottom-auto lg:left-16 lg:top-6 lg:h-px lg:w-auto"
                     />
                   )}
-                  <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-green-600 text-white elev-sm dark:bg-brand-green-500 dark:text-brand-green-950">
+                  <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-white elev-sm">
                     <Icon className="h-6 w-6" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 pb-4 lg:mt-4 lg:pb-0">
-                    <p className="text-xs font-semibold text-brand-green-700 dark:text-brand-gold-300">
-                      Step {index + 1}
-                    </p>
+                    <p className="text-xs font-semibold text-link">Step {index + 1}</p>
                     <h3 className="mt-0.5 font-body text-base font-semibold text-foreground">
                       {title}
                     </h3>
@@ -191,20 +188,17 @@ export default async function TrustSafetyPage() {
 
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <span className="text-sm text-muted-foreground">Businesses can also earn:</span>
-              {businessStickers.map(({ icon: Icon, label }) => (
+              {businessPatches.map(({ kind, label }) => (
                 <span key={label} className="chip">
-                  <Icon
-                    className="h-3.5 w-3.5 text-brand-green-700 dark:text-brand-gold-300"
-                    aria-hidden="true"
-                  />
+                  <TrustPatchArt kind={kind} />
                   {label}
                 </span>
               ))}
               <Link
                 href="/help/business-verification"
-                className="text-sm font-semibold text-brand-green-700 underline-offset-2 hover:underline dark:text-brand-gold-300"
+                className="text-sm font-semibold text-link underline-offset-2 hover:underline"
               >
-                What each sticker means
+                What each patch means
               </Link>
             </div>
           </section>
@@ -220,7 +214,7 @@ export default async function TrustSafetyPage() {
                 title="What each badge means"
                 lede="Badges describe account checks. They are not a guarantee."
               />
-              <ul className="mt-6 space-y-2.5 text-sm text-foreground/85">
+              <ul className="mt-6 space-y-2.5 text-sm text-foreground">
                 <li className="flex items-center gap-2.5">
                   <VerifiedTick className="h-5 w-5" decorative />
                   Green tick: ID reviewed
@@ -252,7 +246,7 @@ export default async function TrustSafetyPage() {
               <ul className="surface-card divide-y divide-border/60">
                 {safetyRules.map((rule) => (
                   <li key={rule} className="flex items-center gap-3 px-4 py-3.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-gold/15 text-brand-gold-800 dark:text-brand-gold-300">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-meaning-star/15 text-meaning-star">
                       <BrandShield className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <p className="text-sm leading-6 text-foreground">{rule}</p>
@@ -332,14 +326,14 @@ export default async function TrustSafetyPage() {
                 <div className="grid gap-1">
                   <a
                     href={`mailto:${trustConfig.supportEmail}`}
-                    className="inline-flex min-h-10 items-center gap-2 break-all font-medium text-foreground hover:text-brand-green-700 dark:hover:text-brand-gold-200"
+                    className="inline-flex min-h-10 items-center gap-2 break-all font-medium text-foreground hover:text-link"
                   >
                     <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {trustConfig.supportEmail}
                   </a>
                   <a
                     href={`mailto:${trustConfig.securityEmail}`}
-                    className="inline-flex min-h-10 items-center gap-2 break-all font-medium text-foreground hover:text-brand-green-700 dark:hover:text-brand-gold-200"
+                    className="inline-flex min-h-10 items-center gap-2 break-all font-medium text-foreground hover:text-link"
                   >
                     <Scale className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {trustConfig.securityEmail}

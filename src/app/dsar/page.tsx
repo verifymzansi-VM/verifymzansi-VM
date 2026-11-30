@@ -253,9 +253,7 @@ export default function DsarPage() {
                           >
                             <Icon
                               className={`mt-0.5 h-4 w-4 shrink-0 ${
-                                selected
-                                  ? "text-brand-green-700 dark:text-brand-gold-300"
-                                  : "text-muted-foreground"
+                                selected ? "text-link" : "text-muted-foreground"
                               }`}
                               aria-hidden="true"
                             />
@@ -435,7 +433,7 @@ export default function DsarPage() {
                 <p className="mt-0.5">
                   <a
                     href={`mailto:${PRIVACY_CONTACT_EMAIL}`}
-                    className="break-all font-semibold text-brand-green-700 underline underline-offset-4 dark:text-brand-gold-300"
+                    className="break-all font-semibold text-link underline underline-offset-4"
                   >
                     {PRIVACY_CONTACT_EMAIL}
                   </a>

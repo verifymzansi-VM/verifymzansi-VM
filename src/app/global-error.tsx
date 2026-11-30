@@ -74,7 +74,7 @@ export default function GlobalError({
               Need help?{" "}
               <a
                 href={`mailto:${SUPPORT_CONTACT_EMAIL}`}
-                className="font-semibold text-brand-green-700 underline underline-offset-4"
+                className="font-semibold text-link underline underline-offset-4"
               >
                 Email support
               </a>

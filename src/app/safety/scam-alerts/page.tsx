@@ -92,7 +92,7 @@ export default function ScamAlertsPage() {
                     className="flex flex-col overflow-hidden rounded-3xl border border-border/70 bg-card elev-xs"
                   >
                     <div className="flex items-start gap-3 p-5 pb-4">
-                      <span className="icon-tile bg-brand-gold/15 text-brand-gold-800 dark:text-brand-gold-300">
+                      <span className="icon-tile bg-meaning-warn/15 text-meaning-warn">
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
@@ -104,27 +104,27 @@ export default function ScamAlertsPage() {
                     </div>
 
                     <div className="grid flex-1 gap-3 px-5 pb-5">
-                      <div className="rounded-2xl bg-brand-red-50 p-4 dark:bg-brand-red-950/30">
-                        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-brand-red-700 dark:text-brand-red-300">
+                      <div className="rounded-2xl bg-meaning-bad/10 p-4">
+                        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-meaning-bad">
                           <TriangleAlert className="h-4 w-4" aria-hidden="true" />
                           Red flags
                         </h4>
                         <ul className="mt-1.5 space-y-1">
                           {scam.redFlags.map((flag) => (
-                            <li key={flag} className="text-sm leading-6 text-foreground/85">
+                            <li key={flag} className="text-sm leading-6 text-foreground">
                               {flag}
                             </li>
                           ))}
                         </ul>
                       </div>
-                      <div className="rounded-2xl bg-brand-green/5 p-4 dark:bg-brand-green/10">
-                        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-brand-green-800 dark:text-brand-gold-300">
-                          <Check className="h-4 w-4" aria-hidden="true" />
+                      <div className="rounded-2xl bg-muted p-4">
+                        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-link">
+                          <Check className="h-4 w-4 text-meaning-ok" aria-hidden="true" />
                           What to do
                         </h4>
                         <ul className="mt-1.5 space-y-1">
                           {scam.whatToDo.map((tip) => (
-                            <li key={tip} className="text-sm leading-6 text-foreground/85">
+                            <li key={tip} className="text-sm leading-6 text-foreground">
                               {tip}
                             </li>
                           ))}
@@ -132,7 +132,7 @@ export default function ScamAlertsPage() {
                         {"link" in scam && (
                           <Link
                             href={scam.link.href}
-                            className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-brand-green-700 underline underline-offset-4 hover:text-brand-green-800 dark:text-brand-gold-300"
+                            className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-link underline underline-offset-4"
                           >
                             {scam.link.label}
                           </Link>
@@ -148,7 +148,7 @@ export default function ScamAlertsPage() {
           {/* ── If you've been scammed ────────────────────────────── */}
           <section
             aria-labelledby="scammed-title"
-            className="rounded-3xl border border-brand-red/25 bg-brand-red-50 p-5 dark:border-brand-red/30 dark:bg-brand-red-950/30 sm:p-7"
+            className="rounded-3xl border border-meaning-bad/25 bg-meaning-bad/10 p-5 sm:p-7"
           >
             <div className="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-center lg:gap-10">
               <div>
@@ -158,7 +158,7 @@ export default function ScamAlertsPage() {
                 >
                   If you&apos;ve been scammed
                 </h2>
-                <p className="mt-1 text-sm text-foreground/80">Act fast and keep all evidence.</p>
+                <p className="mt-1 text-sm text-foreground">Act fast and keep all evidence.</p>
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   <Button asChild variant="destructive">
                     <Link href="/contact?topic=fraud_report">Report a scam</Link>
@@ -196,10 +196,7 @@ export default function ScamAlertsPage() {
                   key={rule}
                   className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border/70 bg-card px-4 text-sm font-medium text-foreground"
                 >
-                  <Check
-                    className="h-4 w-4 shrink-0 text-brand-green-700 dark:text-brand-gold-300"
-                    aria-hidden="true"
-                  />
+                  <Check className="h-4 w-4 shrink-0 text-link" aria-hidden="true" />
                   {rule}
                 </li>
               ))}
@@ -208,7 +205,7 @@ export default function ScamAlertsPage() {
               Seen something suspicious?{" "}
               <Link
                 href="/contact?topic=fraud_report"
-                className="font-semibold text-brand-green-700 underline underline-offset-4 dark:text-brand-gold-300"
+                className="font-semibold text-link underline underline-offset-4"
               >
                 Report it
               </Link>

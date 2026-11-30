@@ -31,9 +31,7 @@ export function PasswordRequirements({
             key={requirement.label}
             className={cn(
               "flex items-center gap-2 whitespace-nowrap text-[13px] leading-5 transition-colors duration-200 short:gap-1.5 short:text-xs",
-              requirement.met
-                ? "font-medium text-brand-green-700 dark:text-brand-gold-300"
-                : "text-muted-foreground"
+              requirement.met ? "font-medium text-link" : "text-muted-foreground"
             )}
           >
             <span
@@ -41,7 +39,7 @@ export function PasswordRequirements({
               className={cn(
                 "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-200",
                 requirement.met
-                  ? "border-brand-green-600 bg-brand-green-600 text-white dark:border-brand-green-400 dark:bg-brand-green-400 dark:text-brand-green-950"
+                  ? "border-brand-green-600 bg-brand-green-600 text-white"
                   : "border-muted-foreground/40"
               )}
             >

@@ -37,12 +37,12 @@ export default function BusinessDetailLoading() {
 
         {/* Sidebar */}
         <div className="space-y-4">
-          <div className="rounded-xl border border-warm-200 dark:border-warm-700 p-4 space-y-3">
+          <div className="rounded-xl border border-border p-4 space-y-3">
             <Skeleton className="h-5 w-32" />
             <Skeleton className="h-10 w-full rounded-lg" />
             <Skeleton className="h-10 w-full rounded-lg" />
           </div>
-          <div className="rounded-xl border border-warm-200 dark:border-warm-700 p-4 space-y-3">
+          <div className="rounded-xl border border-border p-4 space-y-3">
             <Skeleton className="h-5 w-40" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-2/3" />

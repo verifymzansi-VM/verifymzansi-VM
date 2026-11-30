@@ -31,7 +31,7 @@ export function InstallPanel() {
     current = (
       <Card title="You're using the app">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CircleCheck className="h-5 w-5 text-brand-green" aria-hidden="true" />
+          <CircleCheck className="h-5 w-5 text-meaning-ok" aria-hidden="true" />
           VerifyMzansi is on your home screen.
         </p>
       </Card>

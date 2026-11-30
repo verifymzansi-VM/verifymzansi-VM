@@ -30,11 +30,11 @@ export default function MeetingChecklistPage() {
 
           <section
             aria-labelledby="emergency-title"
-            className="rounded-3xl border border-brand-red/25 bg-brand-red-50 p-5 dark:border-brand-red/30 dark:bg-brand-red-950/30 sm:p-7"
+            className="rounded-3xl border border-meaning-bad/25 bg-meaning-bad/10 p-5 sm:p-7"
           >
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
               <div className="flex items-start gap-4">
-                <span className="icon-tile bg-brand-red/15 text-brand-red-700 dark:text-brand-red-300">
+                <span className="icon-tile bg-meaning-bad/10 text-meaning-bad">
                   <TriangleAlert className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
@@ -44,11 +44,11 @@ export default function MeetingChecklistPage() {
                   >
                     Feel unsafe? Call for help.
                   </h2>
-                  <p className="mt-1 text-sm leading-6 text-foreground/80">
+                  <p className="mt-1 text-sm leading-6 text-foreground">
                     Then{" "}
                     <Link
                       href="/contact?topic=fraud_report"
-                      className="font-semibold text-brand-red-700 underline underline-offset-4 dark:text-brand-red-300"
+                      className="font-semibold text-destructive underline underline-offset-4"
                     >
                       report the account to us
                     </Link>

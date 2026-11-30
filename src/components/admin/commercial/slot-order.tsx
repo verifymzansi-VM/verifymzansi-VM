@@ -131,7 +131,7 @@ export function SlotOrderFields({
           name="termDays"
           value={order.term}
           onChange={(event) => order.setTerm(Number(event.target.value) as SlotTerm)}
-          className="mt-1 block w-full rounded-md border bg-background p-2"
+          className="mt-1 block w-full rounded-md border bg-muted p-2"
         >
           {TERMS.map((days) => (
             <option key={days} value={days}>
@@ -198,7 +198,12 @@ export function BankReferenceFields() {
         />
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <input name="coolingOffWaiver" type="checkbox" required className="mt-0.5 h-4 w-4" />
+        <input
+          name="coolingOffWaiver"
+          type="checkbox"
+          required
+          className="mt-0.5 h-4 w-4 accent-brand-green-600"
+        />
         <span>
           The customer agreed in writing that their slots start now and the 7-day cooling-off does
           not apply.

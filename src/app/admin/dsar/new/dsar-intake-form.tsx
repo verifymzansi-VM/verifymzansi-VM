@@ -79,7 +79,7 @@ export function DsarIntakeForm() {
           id="dsar-type"
           value={type}
           onChange={(e) => setType(e.target.value as typeof type)}
-          className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+          className="flex h-11 w-full rounded-md border border-input bg-muted px-3 text-sm"
           disabled={submitting}
         >
           {TYPES.map((t) => (

@@ -105,7 +105,7 @@ export function AppealResolveForm({
           id={statusFieldId}
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+          className="flex h-9 w-full rounded-md border border-input bg-muted px-3 py-1 text-sm"
         >
           {RESOLUTION_OPTIONS.filter(
             (option) => canShorten || option.value !== "partially_overturned"

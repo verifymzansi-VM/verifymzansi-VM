@@ -19,7 +19,7 @@ function ClearLists({ lists }: { lists: { label: string; href: string }[] }) {
   if (lists.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed bg-card/60 px-3 py-2.5 sm:px-4">
-      <span className="mr-1 inline-flex items-center gap-1.5 text-sm font-medium text-brand-green-700 dark:text-brand-gold-300">
+      <span className="mr-1 inline-flex items-center gap-1.5 text-sm font-medium text-link">
         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
         Clear
       </span>
@@ -31,7 +31,7 @@ function ClearLists({ lists }: { lists: { label: string; href: string }[] }) {
               className="inline-flex min-h-9 items-center rounded-full border bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {list.label}
-              <span className="ml-1.5 tabular-nums text-muted-foreground/60">0</span>
+              <span className="ml-1.5 tabular-nums text-muted-foreground">0</span>
             </Link>
           </li>
         ))}

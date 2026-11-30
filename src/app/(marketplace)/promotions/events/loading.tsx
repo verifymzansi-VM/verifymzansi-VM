@@ -11,10 +11,7 @@ export default function EventsLoading() {
       {/* Event cards skeleton */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5 xl:gap-6">
         {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={i}
-            className="rounded-xl border border-warm-200 dark:border-warm-700 p-3 space-y-3"
-          >
+          <div key={i} className="rounded-xl border border-border p-3 space-y-3">
             <Skeleton className="h-40 w-full rounded-lg" />
             <Skeleton className="h-5 w-3/4" />
             <Skeleton className="h-4 w-1/2" />

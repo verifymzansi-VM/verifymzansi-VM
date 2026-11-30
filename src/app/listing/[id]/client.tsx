@@ -181,7 +181,7 @@ export function ListingDetailClient({
     <div className="space-y-3">
       {/* ── Main Image / Video ──────────────────────────── */}
       <div
-        className="relative group overflow-hidden rounded-xl bg-warm-100 dark:bg-warm-800 touch-pan-y"
+        className="relative group overflow-hidden rounded-xl bg-muted touch-pan-y"
         {...swipeHandlers}
         {...media.handlers}
       >

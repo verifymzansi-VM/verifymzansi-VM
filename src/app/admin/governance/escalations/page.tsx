@@ -43,7 +43,7 @@ export default async function GovernanceEscalationsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Escalated</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-orange-500" />
+            <AlertTriangle className="h-4 w-4 text-meaning-warn" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{escalated.length}</div>
@@ -80,7 +80,7 @@ export default async function GovernanceEscalationsPage() {
                 >
                   <div className="flex items-center gap-3">
                     {decision.status === "escalated" ? (
-                      <AlertTriangle className="h-4 w-4 text-orange-500" />
+                      <AlertTriangle className="h-4 w-4 text-meaning-warn" />
                     ) : (
                       <Scale className="h-4 w-4 text-blue-500" />
                     )}

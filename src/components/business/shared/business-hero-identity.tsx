@@ -73,13 +73,13 @@ export function BusinessHeroIdentity({
         >
           <Badge
             variant="outline"
-            className={`text-[10px] ${variant === "overlay" ? "border-white/40 text-white" : ""}`}
+            className={`text-[13px] ${variant === "overlay" ? "border-white/40 text-white" : ""}`}
           >
             {BUSINESS_TYPE_LABELS[businessType]}
           </Badge>
           <Badge
             variant="secondary"
-            className={`text-[10px] ${variant === "overlay" ? "bg-white/20 text-white" : ""}`}
+            className={`text-[13px] ${variant === "overlay" ? "bg-white/20 text-white" : ""}`}
           >
             {BUSINESS_CATEGORY_LABELS[businessCategory]}
           </Badge>

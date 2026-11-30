@@ -33,10 +33,8 @@ type Detail = NonNullable<CaseDetail>;
 type DirectorMatch = Detail["parsed"]["directors"][number];
 
 const CHIP = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium";
-const CHIP_OK =
-  "bg-brand-green-50 text-brand-green-900 dark:bg-brand-green-500/10 dark:text-brand-gold-100";
-const CHIP_WARN =
-  "bg-brand-gold-50 text-brand-gold-900 dark:bg-brand-gold-400/10 dark:text-brand-gold-100";
+const CHIP_OK = "bg-meaning-ok/10 text-foreground";
+const CHIP_WARN = "bg-meaning-warn/10 text-foreground";
 const CHIP_PLAIN = "bg-muted text-muted-foreground";
 
 /** Each director on a document against the owner's reviewed ID and name. */
@@ -131,7 +129,7 @@ const REASONS: Array<{ code: string; label: string; note: string }> = [
   {
     code: "conflict_other_owner",
     label: "Held by another owner",
-    note: "Another account already holds this company's sticker. Contact support so we can look into it.",
+    note: "Another account already holds this company's patch. Contact support so we can look into it.",
   },
   {
     code: "unreadable",
@@ -153,17 +151,17 @@ const SEEN_REASONS: typeof REASONS = [
 const SEVERITY = {
   attention: {
     icon: CircleAlert,
-    cls: "border-brand-red-300 bg-brand-red-50 text-brand-red-900 dark:border-brand-red-500/40 dark:bg-brand-red-500/10 dark:text-brand-red-100",
+    cls: "border-meaning-bad/40 bg-meaning-bad/10 text-foreground",
     label: "Needs attention",
   },
   check: {
     icon: AlertTriangle,
-    cls: "border-brand-gold-300 bg-brand-gold-50 text-brand-gold-900 dark:border-brand-gold-400/40 dark:bg-brand-gold-400/10 dark:text-brand-gold-100",
+    cls: "border-meaning-warn/40 bg-meaning-warn/10 text-foreground",
     label: "Check",
   },
   ok: {
     icon: Check,
-    cls: "border-brand-green-300 bg-brand-green-50 text-brand-green-900 dark:border-brand-green-500/40 dark:bg-brand-green-500/10 dark:text-brand-gold-100",
+    cls: "border-meaning-ok/40 bg-meaning-ok/10 text-foreground",
     label: "OK",
   },
 } as const;
@@ -236,7 +234,7 @@ function FileViewer({ file }: { file: Detail["files"][number] }) {
           {file.producer ? ` · ${file.producer}` : ""}
           {file.revision_count && file.revision_count > 1 ? ` · saved ${file.revision_count}×` : ""}
         </span>
-        {file.quarantined && <span className="font-semibold text-brand-red-700">Quarantined</span>}
+        {file.quarantined && <span className="font-semibold text-destructive">Quarantined</span>}
         {file.purged_at ? (
           <span className="text-muted-foreground">Deleted (retention)</span>
         ) : (
@@ -259,7 +257,7 @@ function FileViewer({ file }: { file: Detail["files"][number] }) {
         )}
       </div>
       {state.error && (
-        <p role="alert" className="text-sm text-brand-red-700">
+        <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>
       )}
@@ -342,7 +340,7 @@ function Compare({ detail }: { detail: Detail }) {
                 "border-t",
                 (differs.has(field) ||
                   (field === "Owner on director list" && differs.has("Directors"))) &&
-                  "bg-brand-red-50 dark:bg-brand-red-500/10"
+                  "bg-meaning-bad/10"
               )}
             >
               <th scope="row" className="py-2 pr-3 text-left font-medium">
@@ -360,8 +358,8 @@ function Compare({ detail }: { detail: Detail }) {
           className={cn(
             "mt-3 flex items-center gap-2 rounded-xl p-3 text-sm font-medium",
             copy.differences.length
-              ? "bg-brand-red-50 text-brand-red-900 dark:bg-brand-red-500/10 dark:text-brand-red-100"
-              : "bg-brand-green-50 text-brand-green-900 dark:bg-brand-green-500/10 dark:text-brand-gold-100"
+              ? "bg-meaning-bad/10 text-foreground"
+              : "bg-meaning-ok/10 text-foreground"
           )}
         >
           {copy.differences.length ? (
@@ -475,7 +473,7 @@ function AdminCopyForm({
         Attach and compare
       </Button>
       {error && (
-        <p role="alert" className="text-sm text-brand-red-700">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
@@ -563,7 +561,7 @@ function OfficeForm({
         Save registered office
       </Button>
       {msg && (
-        <p role="alert" className="text-sm text-brand-red-700">
+        <p role="alert" className="text-sm text-destructive">
           {msg}
         </p>
       )}
@@ -620,7 +618,7 @@ function Messages({ detail, onDone }: { detail: Detail; onDone: () => void }) {
           <Send aria-hidden="true" className="h-4 w-4" /> Send
         </Button>
         {error && (
-          <p role="alert" className="text-sm text-brand-red-700">
+          <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
@@ -702,18 +700,16 @@ function Decide({
           disabled={!reason || !note.trim() || busy !== null}
           onClick={() => run("revoke", { reasonCode: reason, note })}
         >
-          Remove sticker
+          Remove patch
         </Button>
         {error && (
-          <p role="alert" className="text-sm text-brand-red-700">
+          <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
       </div>
     ) : (
-      <p className="text-sm">
-        Approved. Only a governance controller or admin can remove a sticker.
-      </p>
+      <p className="text-sm">Approved. Only a governance controller or admin can remove a patch.</p>
     );
   }
   if (!open) {
@@ -790,7 +786,7 @@ function Decide({
             </fieldset>
           )}
           {missing.length > 0 && (
-            <ul className="space-y-1 rounded-xl bg-brand-red-50 p-3 text-sm text-brand-red-900 dark:bg-brand-red-500/10 dark:text-brand-red-100">
+            <ul className="space-y-1 rounded-xl bg-meaning-bad/10 p-3 text-sm text-foreground">
               {missing.map((m) => (
                 <li key={m}>• {m}</li>
               ))}
@@ -870,7 +866,7 @@ function Decide({
         </p>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-brand-red-700">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
@@ -903,7 +899,7 @@ function ReasonPicker({
             const preset = reasons.find((r) => r.code === e.target.value)?.note;
             if (preset && !note.trim()) setNote(preset);
           }}
-          className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
+          className="h-11 w-full rounded-xl border border-input bg-muted px-3 text-sm"
         >
           <option value="">Choose…</option>
           {reasons.map((r) => (
@@ -948,8 +944,8 @@ export function CaseReview({
           className={cn(
             "rounded-2xl border p-4 text-sm",
             detail.suggestion.action === "approve"
-              ? "border-brand-green-300 bg-brand-green-50 dark:bg-brand-green-500/10"
-              : "border-brand-gold-300 bg-brand-gold-50 dark:bg-brand-gold-400/10"
+              ? "border-meaning-ok/40 bg-meaning-ok/10"
+              : "border-meaning-warn/40 bg-meaning-warn/10"
           )}
         >
           <p className="text-xs font-semibold uppercase tracking-wide opacity-70">

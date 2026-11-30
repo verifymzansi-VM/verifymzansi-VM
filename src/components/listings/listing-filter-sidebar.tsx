@@ -86,7 +86,7 @@ export function ListingFilterSidebar() {
         </Label>
         <select
           id="market-sidebar-category"
-          className="h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs ring-offset-background transition-colors hover:border-brand-green/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="h-10 w-full rounded-xl border border-input bg-muted px-3 py-2 text-xs ring-offset-background transition-colors hover:border-brand-green/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-foreground"
           value={filters.category || ""}
           onChange={(e) => setFilter("category", e.target.value || undefined)}
         >
@@ -104,7 +104,7 @@ export function ListingFilterSidebar() {
         <legend className="mb-2 text-sm font-semibold leading-none">Location</legend>
         <select
           aria-label="Province"
-          className="h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs ring-offset-background transition-colors hover:border-brand-green/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="h-10 w-full rounded-xl border border-input bg-muted px-3 py-2 text-xs ring-offset-background transition-colors hover:border-brand-green/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-foreground"
           value={filters.province || ""}
           onChange={(e) => {
             setFilter("province", e.target.value || undefined);

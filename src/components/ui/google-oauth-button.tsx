@@ -127,7 +127,7 @@ export function GoogleOAuthButton({ mode }: GoogleOAuthButtonProps) {
           href="/terms"
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+          className="font-medium text-link underline underline-offset-2"
         >
           Terms of Service
         </Link>{" "}
@@ -136,7 +136,7 @@ export function GoogleOAuthButton({ mode }: GoogleOAuthButtonProps) {
           href="/privacy"
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+          className="font-medium text-link underline underline-offset-2"
         >
           Privacy Policy
         </Link>

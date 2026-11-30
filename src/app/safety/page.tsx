@@ -32,20 +32,20 @@ const GUIDES = [
     icon: BrandShieldAlert,
     title: "Scam alerts",
     body: "Red flags to watch for",
-    tile: "bg-brand-red/10 text-brand-red-700 dark:bg-brand-red/15 dark:text-brand-red-300",
+    tile: "bg-meaning-bad/10 text-meaning-bad",
   },
   {
     href: "/safety/meeting-checklist",
     icon: Users,
     title: "Meeting checklist",
     body: "Before, during and after",
-    tile: "bg-brand-gold/15 text-brand-gold-800 dark:text-brand-gold-300",
+    tile: "bg-meaning-star/15 text-meaning-star",
   },
   {
     href: "/help/business-verification",
     icon: BrandShield,
     title: "Business verification",
-    body: "What each sticker means",
+    body: "What each patch means",
     tile: "area-market-tile",
   },
   {
@@ -141,7 +141,7 @@ export default function SafetyCentrePage() {
             className="hero-panel grid gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-12"
           >
             <div>
-              <span className="icon-tile bg-brand-red/10 text-brand-red-700 dark:bg-brand-red/15 dark:text-brand-red-300">
+              <span className="icon-tile bg-meaning-bad/10 text-meaning-bad">
                 <Flag className="h-5 w-5" aria-hidden="true" />
               </span>
               <h2 id="report-title" className="mt-4 section-title">
@@ -167,7 +167,7 @@ export default function SafetyCentrePage() {
                 >
                   <span
                     aria-hidden="true"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-green-600 text-sm font-bold text-white dark:bg-brand-green-500 dark:text-brand-green-950"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white"
                   >
                     {index + 1}
                   </span>
@@ -186,11 +186,11 @@ export default function SafetyCentrePage() {
           <section
             id="emergency"
             aria-labelledby="emergency-title"
-            className="scroll-mt-32 rounded-3xl border border-brand-red/25 bg-brand-red-50 p-5 dark:border-brand-red/30 dark:bg-brand-red-950/30 sm:p-8"
+            className="scroll-mt-32 rounded-3xl border border-meaning-bad/25 bg-meaning-bad/10 p-5 sm:p-8"
           >
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
               <div className="flex items-start gap-4">
-                <span className="icon-tile bg-brand-red/15 text-brand-red-700 dark:text-brand-red-300">
+                <span className="icon-tile bg-meaning-bad/10 text-meaning-bad">
                   <Gavel className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
@@ -200,7 +200,7 @@ export default function SafetyCentrePage() {
                   >
                     Crime? Report it to SAPS.
                   </h2>
-                  <p className="mt-1 text-sm leading-6 text-foreground/80">
+                  <p className="mt-1 text-sm leading-6 text-foreground">
                     We can remove content, but can&apos;t recover money or goods.
                   </p>
                 </div>

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Building2, Eye, IdCard } from "lucide-react";
 
 import { CipcDocumentGuide } from "@/components/business-verification/cipc-document-guide";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { InfoHero, SectionHeading } from "@/components/safety/info-hero";
+import { TrustPatchArt, type TrustPatchKind } from "@/components/trust/trust-patch";
 import { brandGoldButtonClassName } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 
@@ -13,25 +13,25 @@ export const metadata: Metadata = {
   title: "Business verification",
   alternates: { canonical: "/help/business-verification" },
   description:
-    "What the ID reviewed, CIPC registered and Seen by VerifyMzansi stickers mean, and how to get them.",
+    "What the ID reviewed, CIPC registered and Seen by VerifyMzansi patches mean, and how to get them.",
 };
 
-const STICKERS = [
+const PATCHES: { kind: TrustPatchKind; name: string; means: string; not: string }[] = [
   {
-    icon: IdCard,
+    kind: "id",
     name: "ID reviewed",
     means: "We reviewed the phone, ID and selfie of the person who runs the profile.",
     not: "It doesn't check the business itself.",
   },
   {
-    icon: Building2,
+    kind: "cipc",
     name: "CIPC registered",
     means:
       "The company is registered with CIPC and In Business, and the person who runs the profile is a director or a confirmed company representative. We check CIPC's own records, not just the document you send.",
     not: "It is not a tax, B-BBEE or credit check.",
   },
   {
-    icon: Eye,
+    kind: "seen",
     name: "Seen by VerifyMzansi",
     means:
       "We saw the business operating — in person or on a live video call — including its premises, stock or work. Open to every business, registered or not.",
@@ -80,7 +80,7 @@ export default function BusinessVerificationHelpPage() {
       <main id="main-content" className="flex-1">
         <InfoHero
           title="Business verification"
-          description="Three stickers that show buyers what we've reviewed."
+          description="Three patches that show buyers what we've reviewed."
           breadcrumbs={[
             { label: "Help", href: "/help/verification" },
             { label: "Business verification" },
@@ -93,21 +93,19 @@ export default function BusinessVerificationHelpPage() {
         />
 
         <div className="container-page max-w-4xl space-y-14 py-10 sm:py-14">
-          <section aria-labelledby="stickers-title">
+          <section aria-labelledby="patches-title">
             <SectionHeading
-              id="stickers-title"
-              title="The three stickers"
+              id="patches-title"
+              title="What the patches mean"
               lede="Each one is reviewed before it shows."
             />
             <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-              {STICKERS.map((s) => (
+              {PATCHES.map((s) => (
                 <li key={s.name} className="surface-card space-y-2 p-5">
-                  <span className="icon-tile area-market-tile">
-                    <s.icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
+                  <TrustPatchArt kind={s.kind} size="lg" />
                   <h3 className="font-body text-base font-semibold">{s.name}</h3>
                   <p className="text-sm leading-6 text-muted-foreground">{s.means}</p>
-                  <p className="text-xs text-muted-foreground">{s.not}</p>
+                  <p className="text-[13px] text-muted-foreground">{s.not}</p>
                 </li>
               ))}
             </ul>
@@ -199,7 +197,7 @@ export default function BusinessVerificationHelpPage() {
                 street address appears only if you choose to show it.
               </li>
               <li>
-                The CIPC and Seen stickers last 12 months. Renewing CIPC is a fresh records check;
+                The CIPC and Seen patches last 12 months. Renewing CIPC is a fresh records check;
                 renewing Seen needs a new visit or video call.
               </li>
             </ul>

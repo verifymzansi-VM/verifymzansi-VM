@@ -603,7 +603,7 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
             <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_132px]">
               {allMedia.length > 0 ? (
                 <div className="space-y-2">
-                  <div className="relative group rounded-lg overflow-hidden bg-warm-100 dark:bg-warm-800">
+                  <div className="relative group rounded-lg overflow-hidden bg-muted">
                     <div className="aspect-video relative">
                       {isVideo ? (
                         <VideoWithPoster
@@ -1120,7 +1120,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
         {/* ── Media Gallery ─────────────────────────── */}
         {allMedia.length > 0 ? (
           <div className="space-y-2">
-            <div className="relative group rounded-lg overflow-hidden bg-warm-100 dark:bg-warm-800">
+            <div className="relative group rounded-lg overflow-hidden bg-muted">
               <div className="aspect-video relative">
                 {isVideo ? (
                   <VideoWithPoster
@@ -1266,7 +1266,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
         {locationParts.length > 0 && (
           <div className="flex items-center gap-2 text-sm">
             <div className="rounded-full bg-brand-green/10 p-1.5">
-              <MapPin className="h-3.5 w-3.5 text-brand-green" />
+              <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
             <span className="text-muted-foreground">{locationParts.join(", ")}</span>
           </div>

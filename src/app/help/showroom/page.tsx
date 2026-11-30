@@ -122,7 +122,7 @@ export default function ShowroomHelpPage() {
             <ul className="mt-6 grid gap-3 md:grid-cols-3">
               {COUNTING_RULES.map((rule) => (
                 <li key={rule.name} className="surface-card p-5">
-                  <span className="icon-tile bg-muted text-foreground/80">
+                  <span className="icon-tile bg-muted text-foreground">
                     <rule.icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <h3 className="mt-3 font-body text-base font-semibold text-foreground">

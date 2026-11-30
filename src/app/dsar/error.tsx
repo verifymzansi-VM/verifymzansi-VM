@@ -23,7 +23,7 @@ export default function DsarError({
       <Header />
       <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-16">
         <div className="hero-panel w-full max-w-md p-6 text-center sm:p-8">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-red/10 text-brand-red-700 dark:bg-brand-red/15 dark:text-brand-red-300">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-red/10 text-destructive dark:bg-brand-red/15">
             <TriangleAlert className="h-7 w-7" aria-hidden="true" />
           </span>
           <h1 className="mt-4 font-display text-2xl font-bold tracking-tight">
@@ -34,7 +34,7 @@ export default function DsarError({
             happening, email{" "}
             <a
               href={`mailto:${PRIVACY_CONTACT_EMAIL}`}
-              className="font-semibold text-brand-green-700 underline underline-offset-4 dark:text-brand-gold-300"
+              className="font-semibold text-link underline underline-offset-4"
             >
               {PRIVACY_CONTACT_EMAIL}
             </a>

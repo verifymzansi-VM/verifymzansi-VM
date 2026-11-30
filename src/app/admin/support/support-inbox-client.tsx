@@ -130,7 +130,7 @@ export function SupportInboxClient({
                   Reference: {supportReference(sub.id)}
                 </p>
 
-                <p className="whitespace-pre-wrap text-sm text-foreground/90">{sub.message}</p>
+                <p className="whitespace-pre-wrap text-sm text-foreground">{sub.message}</p>
                 <div className="text-xs text-muted-foreground space-y-1">
                   {sub.emailActivity?.length ? (
                     sub.emailActivity.map((event, index) => (

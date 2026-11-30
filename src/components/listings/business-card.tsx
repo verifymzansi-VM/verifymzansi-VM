@@ -110,7 +110,7 @@ export function BusinessCard({
       title={businessName}
       description={cardDescription}
       location={city || null}
-      badges={stickers ? <BusinessStickers state={stickers} /> : null}
+      badges={stickers ? <BusinessStickers state={stickers} interactive={false} /> : null}
       affiliation={<AffiliationBadge businessId={id} />}
       mediaUrl={displayCover}
       isVideo={Boolean(coverVideo)}

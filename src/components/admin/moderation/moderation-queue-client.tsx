@@ -173,7 +173,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                   </div>
                 ) : (
                   <div className="h-14 w-14 flex-shrink-0 rounded-md bg-muted flex items-center justify-center">
-                    <Package className="h-5 w-5 text-muted-foreground/50" />
+                    <Package className="h-5 w-5 text-muted-foreground" />
                   </div>
                 )}
                 <div className="min-w-0">
@@ -273,7 +273,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         <ClaimBadge type={claimTypeOf(item)} id={item.id} />
                         {claim.blockedReason && (
-                          <p className="text-[11px] text-muted-foreground">{claim.blockedReason}</p>
+                          <p className="text-[13px] text-muted-foreground">{claim.blockedReason}</p>
                         )}
                       </div>
                     </div>

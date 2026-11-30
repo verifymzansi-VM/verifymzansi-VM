@@ -38,11 +38,9 @@ interface NeedsAttentionProps {
 }
 
 const iconTones = {
-  destructive:
-    "bg-brand-red-100 text-brand-red-700 dark:bg-brand-red-500/15 dark:text-brand-red-300",
-  warning:
-    "bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200",
-  info: "bg-brand-blue-100 text-brand-blue-700 dark:bg-brand-blue-500/15 dark:text-brand-blue-300",
+  destructive: "bg-meaning-bad/15 text-meaning-bad",
+  warning: "bg-meaning-warn/15 text-meaning-warn",
+  info: "bg-meaning-info/15 text-meaning-info",
 };
 
 export function NeedsAttention({

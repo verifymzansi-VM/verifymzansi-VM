@@ -128,10 +128,7 @@ export default async function AdminBusinessVerificationPage({
               return (
                 <li key={r.id} className="rounded-2xl border bg-card">
                   <div className="flex flex-wrap items-center gap-3 p-4">
-                    <Icon
-                      aria-hidden="true"
-                      className="h-5 w-5 shrink-0 text-brand-green-700 dark:text-brand-gold-300"
-                    />
+                    <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-link" />
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/admin/business-verification/${r.id}`}
@@ -147,14 +144,14 @@ export default async function AdminBusinessVerificationPage({
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                       {r.red > 0 && (
-                        <span className="inline-flex items-center gap-1 text-brand-red-700 dark:text-brand-red-300">
+                        <span className="inline-flex items-center gap-1 text-destructive">
                           <CircleAlert aria-hidden="true" className="h-4 w-4" />
                           {r.red}
                           <span className="sr-only">items need attention</span>
                         </span>
                       )}
                       {r.amber > 0 && (
-                        <span className="inline-flex items-center gap-1 text-brand-gold-800 dark:text-brand-gold-300">
+                        <span className="inline-flex items-center gap-1 text-meaning-warn">
                           <AlertTriangle aria-hidden="true" className="h-4 w-4" />
                           {r.amber}
                           <span className="sr-only">items to check</span>
@@ -165,7 +162,7 @@ export default async function AdminBusinessVerificationPage({
                           className={cn(
                             "inline-flex items-center gap-1",
                             wait.hours >= SLA_HOURS
-                              ? "font-semibold text-brand-red-700 dark:text-brand-red-300"
+                              ? "font-semibold text-destructive"
                               : "text-muted-foreground"
                           )}
                           title={`Target: ${SLA_HOURS} hours`}

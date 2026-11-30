@@ -4,7 +4,7 @@ export default function MarketplaceLoading() {
   return (
     <div className="space-y-0" aria-busy="true" aria-label="Loading">
       {/* Showroom hero skeleton — full width */}
-      <div className="relative w-full aspect-[21/9] md:aspect-[3/1] bg-warm-100 dark:bg-warm-900">
+      <div className="relative w-full aspect-[21/9] md:aspect-[3/1] bg-muted">
         <div className="absolute inset-0 flex items-end p-6 md:p-10">
           <div className="space-y-3 w-full max-w-lg">
             <Skeleton className="h-4 w-24 rounded-full" />
@@ -16,7 +16,7 @@ export default function MarketplaceLoading() {
       </div>
 
       {/* Trust strip skeleton */}
-      <div className="h-8 bg-warm-50 dark:bg-warm-900 border-y border-warm-200 dark:border-warm-800" />
+      <div className="h-8 bg-muted border-y border-border" />
 
       {/* Main content area */}
       <div className="container-page py-6 space-y-4">
@@ -36,10 +36,7 @@ export default function MarketplaceLoading() {
         {/* Grid skeleton */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5 xl:gap-6">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className="rounded-xl border border-warm-200 dark:border-warm-700 p-3 space-y-3"
-            >
+            <div key={i} className="rounded-xl border border-border p-3 space-y-3">
               <Skeleton className="h-44 w-full rounded-lg" />
               <Skeleton className="h-5 w-3/4" />
               <Skeleton className="h-4 w-1/2" />

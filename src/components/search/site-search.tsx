@@ -354,7 +354,7 @@ function PageResults({
           id="results-pages-title"
           label="Help & website pages"
           icon={FileText}
-          tileClassName="bg-muted text-foreground/75"
+          tileClassName="bg-muted text-foreground"
           onSeeAll={pages.length > 3 ? onSeeAll : undefined}
         />
       ) : (

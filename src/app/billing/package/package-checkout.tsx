@@ -257,7 +257,7 @@ export function PackageCheckout({
     <CheckoutShell>
       <div className="grid w-full max-w-md rounded-3xl border border-border/70 bg-card elev-md lg:max-w-4xl lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr]">
         <div className="p-5 pb-0 sm:p-7 sm:pb-0 lg:col-start-1 lg:row-start-1">
-          <p className="inline-flex rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground/80">
+          <p className="inline-flex rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
             Multi-listing
           </p>
           <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-foreground">
@@ -343,7 +343,7 @@ export function PackageCheckout({
                     className={cn(
                       "h-11 rounded-full border text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       slots === size
-                        ? "border-brand-green-700 bg-brand-green-700 text-white dark:border-brand-green-400 dark:bg-brand-green-600"
+                        ? "border-brand-green-700 bg-brand-green-700 text-white dark:bg-brand-green-600"
                         : "border-border/80 bg-card text-foreground hover:bg-muted/60"
                     )}
                   >
@@ -377,7 +377,7 @@ export function PackageCheckout({
                       className={cn(
                         "flex h-11 cursor-pointer items-center justify-center rounded-full text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-ring",
                         active
-                          ? "bg-muted text-foreground shadow-sm ring-1 ring-border dark:bg-warm-800"
+                          ? "bg-muted text-foreground shadow-sm ring-1 ring-border"
                           : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                       )}
                     >
@@ -447,7 +447,7 @@ export function PackageCheckout({
             <p
               role="status"
               data-testid="package-unpaid-invoices"
-              className="rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground/80"
+              className="rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
             >
               {unpaidInvoices.length === 1
                 ? `You have an unpaid invoice for Individual slots (${unpaidInvoices[0]}). `
@@ -457,7 +457,7 @@ export function PackageCheckout({
               }
               <Link
                 href="/billing/invoices"
-                className="font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+                className="font-medium text-link underline underline-offset-2"
               >
                 Invoices
               </Link>
@@ -468,7 +468,7 @@ export function PackageCheckout({
             <div
               role="status"
               data-testid={`package-block-${block}`}
-              className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground/80"
+              className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
             >
               {block === "id_review" ? (
                 <>
@@ -494,11 +494,11 @@ export function PackageCheckout({
               <div
                 role="status"
                 data-testid="package-invoice"
-                className="flex items-start gap-3 rounded-xl border border-brand-gold-300/70 bg-brand-gold-50/70 p-3.5 text-sm leading-6 text-foreground/80 dark:border-brand-gold-700/50 dark:bg-brand-gold-950/30"
+                className="flex items-start gap-3 rounded-xl border border-brand-gold-300/70 bg-brand-gold-50/70 p-3.5 text-sm leading-6 text-foreground dark:border-brand-gold-700/50 dark:bg-brand-gold-950/30"
               >
                 <ReceiptText
                   aria-hidden="true"
-                  className="mt-0.5 h-5 w-5 shrink-0 text-brand-gold-700 dark:text-brand-gold-300"
+                  className="mt-0.5 h-5 w-5 shrink-0 text-meaning-star"
                 />
                 <p>
                   {requestedThisOrder ? (
@@ -508,7 +508,7 @@ export function PackageCheckout({
                       }
                       <Link
                         href="/billing/invoices"
-                        className="font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+                        className="font-medium text-link underline underline-offset-2"
                       >
                         Invoices
                       </Link>
@@ -534,7 +534,7 @@ export function PackageCheckout({
                   />
                   <label
                     htmlFor={`${ids}-invoice-consent`}
-                    className="cursor-pointer text-sm leading-6 text-foreground/80"
+                    className="cursor-pointer text-sm leading-6 text-foreground"
                   >
                     {INVOICE_COOLING_OFF_CONSENT} <CheckoutTermsLinks />
                   </label>
@@ -552,7 +552,7 @@ export function PackageCheckout({
               />
               <label
                 htmlFor={`${ids}-consent`}
-                className="cursor-pointer text-sm leading-6 text-foreground/80"
+                className="cursor-pointer text-sm leading-6 text-foreground"
               >
                 {PACKAGE_COOLING_OFF_CONSENT} <CheckoutTermsLinks />
               </label>

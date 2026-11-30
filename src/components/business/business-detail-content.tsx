@@ -433,7 +433,7 @@ export function TourismDetailsCard({ details }: { details: TourismCategoryDetail
             <span className="text-muted-foreground">Rating</span>
             <span className="flex gap-0.5" role="img" aria-label={`${details.star_rating} stars`}>
               {Array.from({ length: details.star_rating }).map((_, i) => (
-                <Star key={i} className="h-4 w-4 fill-amber-400 text-amber-400" />
+                <Star key={i} className="h-4 w-4 fill-meaning-star text-meaning-star" />
               ))}
             </span>
           </div>

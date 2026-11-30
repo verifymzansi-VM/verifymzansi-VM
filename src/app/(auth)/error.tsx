@@ -55,10 +55,7 @@ export default function AuthError({
 
       <p className="text-center text-sm text-muted-foreground">
         Still stuck?{" "}
-        <Link
-          href="/contact"
-          className="font-semibold text-brand-green-700 underline underline-offset-4 dark:text-brand-gold-300"
-        >
+        <Link href="/contact" className="font-semibold text-link underline underline-offset-4">
           Contact support
         </Link>
       </p>

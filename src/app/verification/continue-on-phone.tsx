@@ -183,12 +183,12 @@ export function ContinueOnPhonePanel({
       </div>
       {code && !expired && (
         <p
-          className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/40 px-3.5 py-3 text-sm text-foreground/85"
+          className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/40 px-3.5 py-3 text-sm text-foreground"
           role="status"
           aria-live="polite"
         >
           <Loader2
-            className="h-4 w-4 shrink-0 animate-spin text-brand-green-700 motion-reduce:animate-none dark:text-brand-gold-300"
+            className="h-4 w-4 shrink-0 animate-spin text-link motion-reduce:animate-none"
             aria-hidden="true"
           />
           Waiting for your phone…

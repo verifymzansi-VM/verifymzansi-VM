@@ -36,7 +36,7 @@ export function SponsorLogo({
           unoptimized
         />
       ) : (
-        <Landmark aria-hidden="true" className="h-1/2 w-1/2 text-brand-green-700" />
+        <Landmark aria-hidden="true" className="h-1/2 w-1/2 text-link" />
       )}
     </span>
   );

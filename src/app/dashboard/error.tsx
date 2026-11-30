@@ -24,7 +24,7 @@ export default function DashboardError({
     <div className="mx-auto flex max-w-md flex-col items-center gap-5 py-16 text-center">
       <span
         aria-hidden="true"
-        className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-red-100 text-brand-red-700 dark:bg-brand-red-500/15 dark:text-brand-red-300"
+        className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-red-100 text-destructive dark:bg-brand-red-500/15"
       >
         <AlertTriangle className="h-7 w-7" />
       </span>

@@ -516,7 +516,7 @@ export function KycPreviewLightbox({
 
         {/* Document viewer area */}
         <div
-          className="shrink-0 max-h-[50dvh] overflow-auto rounded-md border border-warm-200/70 dark:border-warm-700/70 bg-warm-50 dark:bg-warm-900 evidence-protected"
+          className="shrink-0 max-h-[50dvh] overflow-auto rounded-md border border-border bg-muted evidence-protected"
           onContextMenu={handleContextMenu}
           role="presentation"
         >
@@ -531,7 +531,7 @@ export function KycPreviewLightbox({
 
           {error && (
             <div className="flex flex-col items-center justify-center py-6">
-              <AlertTriangle className="h-8 w-8 text-destructive/60" />
+              <AlertTriangle className="h-8 w-8 text-destructive" />
               <p className="mt-2 text-sm text-destructive">{error}</p>
               <Button
                 variant="outline"
@@ -594,7 +594,7 @@ export function KycPreviewLightbox({
                 className="pointer-events-none absolute inset-0 flex items-center justify-center"
                 aria-hidden="true"
               >
-                <span className="select-none text-3xl font-bold tracking-widest opacity-15 text-red-500 -rotate-[30deg] whitespace-nowrap [text-shadow:0_0_4px_rgba(0,0,0,0.1)]">
+                <span className="select-none text-3xl font-bold tracking-widest opacity-15 text-destructive -rotate-[30deg] whitespace-nowrap [text-shadow:0_0_4px_rgba(0,0,0,0.1)]">
                   {watermarkText}
                 </span>
               </div>
@@ -700,7 +700,7 @@ export function KycPreviewLightbox({
                         setOverrideReasonCode(e.target.value);
                         setDecisionError("");
                       }}
-                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
+                      className="w-full rounded-md border border-input bg-muted px-3 py-2 text-base sm:text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
                     >
                       <option value="">Select override reason…</option>
                       {OVERRIDE_REASON_CODES.map((code) => (
@@ -723,7 +723,7 @@ export function KycPreviewLightbox({
                     title="Reason code"
                     value={reasonCode}
                     onChange={(e) => setReasonCode(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="mt-1 w-full rounded-md border border-input bg-muted px-3 py-1.5 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
                   >
                     <option value="">Select a reason...</option>
                     {KYC_REVIEW_REASON_CODES.map((rc) => (
@@ -785,7 +785,7 @@ export function KycPreviewLightbox({
         )}
 
         {/* Security / print protection */}
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Decrypted server-side, displayed in-memory only. Do not screenshot or download.
         </p>
         {/* Print protection — moved to globals.css for CSP nonce compliance */}

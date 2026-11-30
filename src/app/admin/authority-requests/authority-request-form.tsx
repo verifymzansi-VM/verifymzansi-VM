@@ -22,7 +22,7 @@ import {
 } from "@/lib/admin/authority-requests";
 
 const SELECT =
-  "flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-11 w-full rounded-lg border border-input bg-muted px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground";
 
 /** Which field a refusal is about, so the screen can point at it. */
 const FIELD_OF: Record<string, string> = {

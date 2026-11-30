@@ -40,14 +40,14 @@ const STEP_ICONS: Record<string, React.ReactNode> = {
 };
 
 const RISK_COLORS: Record<string, string> = {
-  critical: "bg-red-100 text-red-800 border-red-200",
+  critical: "bg-destructive/10 text-destructive border-destructive/30",
   high: "bg-orange-100 text-orange-800 border-orange-200",
   medium: "bg-yellow-100 text-yellow-800 border-yellow-200",
   low: "bg-green-100 text-green-800 border-green-200",
 };
 
 const SIGNAL_SEVERITY_COLORS: Record<string, string> = {
-  block: "bg-red-100 text-red-800 border-red-200",
+  block: "bg-destructive/10 text-destructive border-destructive/30",
   warn: "bg-yellow-100 text-yellow-800 border-yellow-200",
   info: "bg-green-100 text-green-800 border-green-200",
 };
@@ -172,7 +172,7 @@ export function EvidenceDeskClient({
   return (
     <div className="space-y-6">
       {/* Search bar */}
-      <Card className="border-warm-200/70 dark:border-warm-700/70">
+      <Card className="border-border">
         <CardContent className="pt-6">
           <form noValidate onSubmit={handleSearch} className="flex flex-wrap items-end gap-4">
             <div className="space-y-1.5">
@@ -229,7 +229,7 @@ export function EvidenceDeskClient({
           <div className="space-y-4 xl:col-span-1">
             {/* Account info */}
             {accountProfile && (
-              <Card className="border-warm-200/70 dark:border-warm-700/70">
+              <Card className="border-border">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium">Account Profile</CardTitle>
                 </CardHeader>
@@ -250,7 +250,7 @@ export function EvidenceDeskClient({
             )}
 
             {/* Steps list */}
-            <Card className="border-warm-200/70 dark:border-warm-700/70">
+            <Card className="border-border">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium">Verification Steps</CardTitle>
               </CardHeader>
@@ -268,10 +268,10 @@ export function EvidenceDeskClient({
                           getLatestArtifactForStep(metadata.artifacts, s.step_type)
                         );
                       }}
-                      className={`w-full rounded-md border p-3 text-left text-sm transition-colors hover:bg-warm-50 dark:hover:bg-warm-900 ${
+                      className={`w-full rounded-md border p-3 text-left text-sm transition-colors hover:bg-muted ${
                         selectedStep?.id === s.id
                           ? "border-brand-blue bg-brand-blue/5"
-                          : "border-warm-200/70 dark:border-warm-700/70"
+                          : "border-border"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -319,10 +319,10 @@ export function EvidenceDeskClient({
 
             {/* Risk signals */}
             {metadata.riskSignals.length > 0 && (
-              <Card className="border-warm-200/70 dark:border-warm-700/70">
+              <Card className="border-border">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                    <AlertTriangle className="h-4 w-4 text-amber-500" />
+                    <AlertTriangle className="h-4 w-4 text-meaning-warn" />
                     Risk signals
                   </CardTitle>
                 </CardHeader>
@@ -331,8 +331,7 @@ export function EvidenceDeskClient({
                     <div
                       key={rs.id}
                       className={`rounded-md border p-2 text-xs ${
-                        SIGNAL_SEVERITY_COLORS[rs.severity] ??
-                        "border-warm-200/70 dark:border-warm-700/70"
+                        SIGNAL_SEVERITY_COLORS[rs.severity] ?? "border-border"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -344,7 +343,7 @@ export function EvidenceDeskClient({
                         </Badge>
                       </div>
                       {rs.value_json && Object.keys(rs.value_json).length > 0 && (
-                        <pre className="mt-1 max-h-24 overflow-auto rounded bg-warm-50 p-1.5 text-[10px] break-all whitespace-pre-wrap text-muted-foreground dark:bg-muted">
+                        <pre className="mt-1 max-h-24 overflow-auto rounded bg-muted p-1.5 text-[10px] break-all whitespace-pre-wrap text-muted-foreground dark:bg-muted">
                           {JSON.stringify(rs.value_json, null, 2)}
                         </pre>
                       )}
@@ -370,7 +369,7 @@ export function EvidenceDeskClient({
                 const canCompare = !!(idArtifact && selfieArtifact);
 
                 return (
-                  <Card className="border-warm-200/70 dark:border-warm-700/70">
+                  <Card className="border-border">
                     <CardContent className="flex flex-wrap items-center gap-2 pt-4">
                       {metadata.artifacts.map((a) => (
                         <Button
@@ -426,9 +425,9 @@ export function EvidenceDeskClient({
               (selectedArtifact ? (
                 <EvidenceViewer artifact={selectedArtifact} onInspected={recordInspectedArtifact} />
               ) : (
-                <Card className="border-warm-200/70 dark:border-warm-700/70">
+                <Card className="border-border">
                   <CardContent className="flex flex-col items-center justify-center py-6 text-center">
-                    <Eye className="h-8 w-8 text-muted-foreground/30" />
+                    <Eye className="h-8 w-8 text-muted-foreground" />
                     <p className="mt-3 text-sm text-muted-foreground">
                       No artifact selected. Select a step or artifact to view evidence.
                     </p>
@@ -448,9 +447,9 @@ export function EvidenceDeskClient({
       )}
 
       {!metadata && !loading && (
-        <Card className="border-warm-200/70 dark:border-warm-700/70">
+        <Card className="border-border">
           <CardContent className="flex flex-col items-center justify-center py-6 text-center">
-            <ShieldCheck className="h-8 w-8 text-muted-foreground/30" />
+            <ShieldCheck className="h-8 w-8 text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground">
               Enter a Step ID or User ID above to load verification evidence.
             </p>

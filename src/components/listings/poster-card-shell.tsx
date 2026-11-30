@@ -67,7 +67,7 @@ interface PosterCardShellProps {
   location?: string | null;
   /** Secondary organisation affiliation line (never replaces verification or branding). */
   affiliation?: ReactNode;
-  /** Verification stickers; shown on the image overlay in immersive cards. */
+  /** Verification patches, after the title; on the image overlay in immersive cards. */
   badges?: ReactNode;
   /** ISO date string — shown as compact relative time ("2h ago") */
   createdAt?: string | null;
@@ -200,16 +200,10 @@ export function PosterCardShell({
     ? "text-sm sm:text-[15px]"
     : isShowcaseVariant
       ? "text-[13px] sm:text-[14px]"
-      : "text-xs sm:text-sm";
-  const descriptionClassName = isHeroVariant
-    ? "text-[12px] leading-[18px]"
-    : "text-xs sm:text-[13px]";
-  const locationClassName = isHeroVariant
-    ? "text-[11.5px] leading-[17px]"
-    : "text-[11px] sm:text-xs";
-  const eyebrowTextClassName = isHeroVariant
-    ? "text-[11.5px] leading-[17px]"
-    : "text-[11px] sm:text-xs";
+      : "text-[13px] sm:text-sm";
+  const descriptionClassName = isHeroVariant ? "text-[13px] leading-[18px]" : "text-[13px]";
+  const locationClassName = isHeroVariant ? "text-[13px] leading-[17px]" : "text-[13px]";
+  const eyebrowTextClassName = isHeroVariant ? "text-[13px] leading-[17px]" : "text-[13px]";
   const wrapperClassName = cn(
     "group/poster group relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
     rootRadiusClassName,
@@ -268,17 +262,21 @@ export function PosterCardShell({
 
       {/* Text meta — title, optional supporting line, one combined info row */}
       <div className="min-w-0 flex-1">
-        <h3
-          className={cn(
-            "font-display font-semibold leading-tight text-foreground",
-            // Hero/showroom metadata is height-capped (64px); a wrapped title
-            // would overflow the row, so keep it to a single line there.
-            isHeroVariant ? "truncate" : "line-clamp-2",
-            titleClassName
-          )}
-        >
-          {title}
-        </h3>
+        <div className="flex min-w-0 items-start gap-1.5">
+          <h3
+            className={cn(
+              "min-w-0 font-display font-semibold leading-tight text-foreground",
+              // Hero/showroom metadata is height-capped (64px); a wrapped title
+              // would overflow the row, so keep it to a single line there.
+              isHeroVariant ? "truncate" : "line-clamp-2",
+              titleClassName
+            )}
+          >
+            {title}
+          </h3>
+          {/* Patches sit right after the name. */}
+          {badges && !isHeroVariant ? <div className="shrink-0">{badges}</div> : null}
+        </div>
         {description && !isHeroVariant ? (
           // Showroom (hero) metadata is capped at two compact rows
           // (title + location/price); other surfaces keep the extra line.
@@ -310,7 +308,7 @@ export function PosterCardShell({
               </span>
             ) : null}
             {eyebrow && location ? (
-              <span aria-hidden="true" className="shrink-0 text-muted-foreground/50">
+              <span aria-hidden="true" className="shrink-0 text-muted-foreground">
                 ·
               </span>
             ) : null}
@@ -322,7 +320,6 @@ export function PosterCardShell({
             ) : null}
           </p>
         ) : null}
-        {badges && !isHeroVariant ? <div className="mt-1">{badges}</div> : null}
         {affiliation && !isHeroVariant ? affiliation : null}
       </div>
     </div>

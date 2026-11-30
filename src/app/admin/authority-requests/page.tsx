@@ -59,7 +59,7 @@ export default async function AuthorityRequestsPage() {
       <Header />
       <div
         role="status"
-        className="flex max-w-4xl items-start gap-3 rounded-2xl border border-brand-green-200 bg-brand-green-50 p-4 text-sm text-brand-green-900"
+        className="flex max-w-4xl items-start gap-3 rounded-2xl border border-brand-green-200 bg-brand-green-50 p-4 text-sm text-foreground dark:bg-muted dark:border-border"
       >
         <KeyRound className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>

@@ -838,7 +838,7 @@ export default function ProfilePage() {
                     className="bg-muted"
                   />
                   {phoneCooldownUntil ? (
-                    <p className="flex items-center gap-1 text-xs text-brand-gold-800 dark:text-brand-gold-300">
+                    <p className="flex items-center gap-1 text-xs text-meaning-star">
                       <AlertCircle aria-hidden="true" className="h-3 w-3" />
                       Phone changes unlock on {formatSaLongDate(phoneCooldownUntil)}.
                     </p>
@@ -859,7 +859,7 @@ export default function ProfilePage() {
                     <select
                       id="province"
                       title="Select province"
-                      className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-foreground"
                       value={province}
                       onChange={(e) => {
                         setProvince(e.target.value);
@@ -879,7 +879,7 @@ export default function ProfilePage() {
                     <select
                       id="city"
                       title="Select city"
-                      className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-foreground"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       disabled={!province}

@@ -10,8 +10,7 @@ const FILTER_AREAS: MarketplaceArea[] = ["MZANSI_MARKET", "MZANSI_BUSINESS", "PR
 const ACTIVE_CLASSES: Record<MarketplaceArea | "ALL", string> = {
   // No black chips (owner, group 66): "All areas" uses the light tourism teal.
   ALL: lightTealSelectedClassName,
-  MZANSI_MARKET:
-    "border-brand-green-600 bg-brand-green-600 text-white dark:border-brand-green-500 dark:bg-brand-green-500 dark:text-brand-green-950",
+  MZANSI_MARKET: "border-brand-green-600 bg-brand-green-600 text-white",
   MZANSI_BUSINESS:
     "border-brand-blue-600 bg-brand-blue-600 text-white dark:border-brand-blue-500 dark:bg-brand-blue-500",
   PROMOTIONS_EVENTS:
@@ -61,7 +60,7 @@ export function AreaFilter() {
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               isActive
                 ? ACTIVE_CLASSES[option.key]
-                : "border-border bg-card text-foreground/80 hover:border-foreground/25 hover:bg-muted"
+                : "border-border bg-card text-foreground hover:border-foreground/25 hover:bg-muted"
             )}
           >
             {option.label}

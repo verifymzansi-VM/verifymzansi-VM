@@ -16,7 +16,7 @@ export function VerificationAlertBanner({ pendingCount }: VerificationAlertBanne
     <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-4">
       <div className="flex items-center gap-3">
         <div className="flex-shrink-0">
-          <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+          <AlertTriangle className="h-5 w-5 text-meaning-warn" />
         </div>
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-200">

@@ -32,7 +32,7 @@ export function PackageConfirmed({ details }: { details: PackageConfirmation }) 
     <div className="container-page max-w-lg">
       <div className="rounded-3xl border border-border/70 bg-card p-6 elev-md sm:p-8">
         <div aria-live="polite" className="text-center">
-          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-green/10 text-brand-green-700 dark:bg-brand-green/15 dark:text-brand-gold-300">
+          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-green/10 text-link dark:bg-muted">
             <Check aria-hidden="true" className="h-8 w-8" strokeWidth={3} />
           </span>
           <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-foreground">
@@ -54,7 +54,7 @@ export function PackageConfirmed({ details }: { details: PackageConfirmation }) 
           ))}
         </dl>
 
-        <p className="mt-4 flex items-start gap-2 rounded-2xl bg-muted/60 p-4 text-sm leading-6 text-foreground/85">
+        <p className="mt-4 flex items-start gap-2 rounded-2xl bg-muted/60 p-4 text-sm leading-6 text-foreground">
           <Info aria-hidden="true" className="mt-1 h-4 w-4 shrink-0" />
           {/* Draft n1's reminder sentence comes back with package reminders (P4d). */}
           Nothing renews automatically.

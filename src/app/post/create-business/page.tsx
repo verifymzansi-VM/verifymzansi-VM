@@ -133,7 +133,7 @@ import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import { VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
 
 const SELECT_CLASS =
-  "flex h-11 w-full rounded-xl border border-input bg-card px-3.5 py-2 text-base shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 sm:h-10 sm:text-sm";
+  "flex h-11 w-full rounded-xl border border-input bg-muted px-3.5 py-2 text-base shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground";
 const STEPS: PostFormStep[] = [
   {
     label: "About your business",
@@ -1559,7 +1559,7 @@ function CreateBusinessContent() {
                                             [field.name]: e.target.checked,
                                           }))
                                         }
-                                        className="rounded"
+                                        className="rounded accent-brand-green-600"
                                       />
                                       {field.label}
                                     </label>

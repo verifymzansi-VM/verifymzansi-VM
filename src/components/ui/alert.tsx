@@ -9,11 +9,9 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: "bg-background text-foreground",
-        info: "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100",
-        success:
-          "border-brand-green-200 bg-brand-green-50 text-brand-green-900 dark:border-brand-green-800 dark:bg-brand-green-950 dark:text-brand-gold-100",
-        warning:
-          "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100",
+        info: "border-border bg-muted text-foreground",
+        success: "border-meaning-ok/40 bg-meaning-ok/10 text-foreground",
+        warning: "border-meaning-warn/40 bg-meaning-warn/10 text-foreground",
         destructive:
           "border-destructive/50 bg-destructive/10 text-destructive dark:border-destructive/50 dark:bg-destructive/10",
       },
@@ -32,6 +30,15 @@ const alertIcons = {
   destructive: XCircle,
 } as const;
 
+/** One colour per meaning (trust-patches-and-colours spec). */
+const alertIconColours = {
+  default: "text-meaning-info",
+  info: "text-meaning-info",
+  success: "text-meaning-ok",
+  warning: "text-meaning-warn",
+  destructive: "text-destructive",
+} as const;
+
 export interface AlertProps
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof alertVariants> {
   /** Hide the default icon */
@@ -43,7 +50,11 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     const IconComponent = alertIcons[variant ?? "default"];
     return (
       <div ref={ref} role="alert" className={cn(alertVariants({ variant }), className)} {...props}>
-        {!hideIcon && <IconComponent className="h-4 w-4 mt-0.5 flex-shrink-0" />}
+        {!hideIcon && (
+          <IconComponent
+            className={cn("h-4 w-4 mt-0.5 flex-shrink-0", alertIconColours[variant ?? "default"])}
+          />
+        )}
         <div className="flex-1">{children}</div>
       </div>
     );

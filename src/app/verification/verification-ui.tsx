@@ -32,31 +32,30 @@ const OVERALL_STATE_COPY: Record<
 > = {
   not_started: {
     label: "Not started",
-    className: "border-border bg-muted text-foreground/80",
+    className: "border-border bg-muted text-foreground",
     icon: Info,
   },
   in_progress: {
     label: "In progress",
     className:
-      "border-brand-green-600/20 bg-brand-green-50 text-brand-green-800 dark:border-brand-green-400/25 dark:bg-brand-green-500/10 dark:text-brand-gold-200",
+      "border-brand-green-600/20 bg-brand-green-50 text-link dark:border-border dark:bg-muted",
     icon: Clock3,
   },
   pending: {
     label: "Submitted – pending review",
     className:
-      "border-brand-gold-300/70 bg-brand-gold-50 text-brand-gold-900 dark:border-brand-gold-400/30 dark:bg-brand-gold-400/10 dark:text-brand-gold-100",
+      "border-brand-gold-300/70 bg-brand-gold-50 text-meaning-star dark:border-brand-gold-400/30 dark:bg-brand-gold-400/10",
     icon: Clock3,
   },
   verified: {
     label: "Verified",
-    className:
-      "border-brand-green-600/25 bg-brand-green-600 text-white dark:border-brand-green-400/30 dark:bg-brand-green-500 dark:text-brand-green-950",
+    className: "border-brand-green-600/25 bg-brand-green-600 text-white",
     icon: ShieldCheck,
   },
   attention: {
     label: "Needs attention",
     className:
-      "border-brand-red-600/25 bg-brand-red-50 text-brand-red-800 dark:border-brand-red-400/30 dark:bg-brand-red-500/15 dark:text-brand-red-200",
+      "border-brand-red-600/25 bg-brand-red-50 text-destructive dark:border-brand-red-400/30 dark:bg-brand-red-500/15",
     icon: AlertTriangle,
   },
 };
@@ -92,18 +91,18 @@ export type CalloutTone = "success" | "pending" | "attention" | "neutral";
 
 const CALLOUT_TONES: Record<CalloutTone, { box: string; icon: string; Icon: IconType }> = {
   success: {
-    box: "border-brand-green-600/20 bg-brand-green-50 text-brand-green-900 dark:border-brand-green-400/20 dark:bg-brand-green-500/10 dark:text-brand-gold-100",
-    icon: "bg-brand-green-600/10 text-brand-green-700 dark:bg-brand-green-400/15 dark:text-brand-gold-300",
+    box: "border-brand-green-600/20 bg-brand-green-50 text-foreground dark:border-border dark:bg-muted",
+    icon: "bg-meaning-ok/10 text-meaning-ok",
     Icon: CheckCircle2,
   },
   pending: {
-    box: "border-brand-gold-300/70 bg-brand-gold-50 text-brand-gold-900 dark:border-brand-gold-400/25 dark:bg-brand-gold-400/10 dark:text-brand-gold-100",
-    icon: "bg-brand-gold-400/20 text-brand-gold-800 dark:bg-brand-gold-400/15 dark:text-brand-gold-200",
+    box: "border-brand-gold-300/70 bg-brand-gold-50 text-meaning-star dark:border-brand-gold-400/25 dark:bg-brand-gold-400/10",
+    icon: "bg-brand-gold-400/20 text-meaning-star dark:bg-brand-gold-400/15",
     Icon: Clock3,
   },
   attention: {
-    box: "border-brand-red-600/20 bg-brand-red-50 text-brand-red-800 dark:border-brand-red-400/25 dark:bg-brand-red-500/10 dark:text-brand-red-100",
-    icon: "bg-brand-red-600/10 text-brand-red-700 dark:bg-brand-red-400/15 dark:text-brand-red-300",
+    box: "border-brand-red-600/20 bg-brand-red-50 text-destructive dark:border-brand-red-400/25 dark:bg-brand-red-500/10",
+    icon: "bg-brand-red-600/10 text-destructive dark:bg-brand-red-400/15",
     Icon: AlertTriangle,
   },
   neutral: {
@@ -191,7 +190,7 @@ export function StepCard({
           <div className="min-w-0">
             {/* The accessible name stays "Step N: Title" — e2e journeys find steps by it. */}
             <h2 id={id} aria-label={`Step ${stepNumber}: ${title}`} className="font-body">
-              <span className="block text-xs font-semibold text-brand-green-700 dark:text-brand-gold-300 sm:text-sm">
+              <span className="block text-xs font-semibold text-link sm:text-sm">
                 Step {stepNumber} of {totalSteps}
               </span>{" "}
               <span className="mt-0.5 block font-display text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">
@@ -201,10 +200,7 @@ export function StepCard({
           </div>
         </div>
         <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-muted-foreground">
-          <Lock
-            className="mt-1 h-4 w-4 shrink-0 text-brand-green-700 dark:text-brand-gold-300"
-            aria-hidden="true"
-          />
+          <Lock className="mt-1 h-4 w-4 shrink-0 text-link" aria-hidden="true" />
           {why}
         </p>
       </div>
@@ -263,10 +259,10 @@ export function PrivacyPanel({ independent = false }: { independent?: boolean })
       </h2>
       <ul className="mt-3 space-y-2.5">
         {points.map(({ icon: Icon, title }) => (
-          <li key={title} className="flex items-center gap-3 text-sm text-foreground/85">
+          <li key={title} className="flex items-center gap-3 text-sm text-foreground">
             <span
               aria-hidden="true"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"
             >
               <Icon className="h-4 w-4" />
             </span>
@@ -277,7 +273,7 @@ export function PrivacyPanel({ independent = false }: { independent?: boolean })
       <Link
         href="/privacy#retention"
         prefetch={false}
-        className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-green-700 underline-offset-4 hover:underline dark:text-brand-gold-300"
+        className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-link underline-offset-4 hover:underline"
       >
         What we keep, and for how long
       </Link>
@@ -313,10 +309,10 @@ export function WhatHappensNextPanel({
       </h2>
       <ol className="mt-3 space-y-2.5">
         {items.map((item, index) => (
-          <li key={item} className="flex items-center gap-3 text-sm text-foreground/85">
+          <li key={item} className="flex items-center gap-3 text-sm text-foreground">
             <span
               aria-hidden="true"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-green-600/10 text-xs font-bold text-brand-green-700 dark:bg-brand-green-400/15 dark:text-brand-gold-300"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-green-600/10 text-xs font-bold text-link dark:bg-muted"
             >
               {index + 1}
             </span>
@@ -341,7 +337,7 @@ export function HelpLinkCard() {
     >
       <span
         aria-hidden="true"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/70"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground"
       >
         <LifeBuoy className="h-5 w-5" />
       </span>

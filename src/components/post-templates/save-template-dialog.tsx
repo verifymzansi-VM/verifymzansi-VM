@@ -118,10 +118,7 @@ export function SaveTemplateDialog({
           <ul className="space-y-2.5 text-sm">
             {KEEPS.map((item) => (
               <li key={item} className="flex gap-3">
-                <Check
-                  aria-label="Kept"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-green-600 dark:text-brand-gold-300"
-                />
+                <Check aria-label="Kept" className="mt-0.5 h-4 w-4 shrink-0 text-link" />
                 <span>{item}</span>
               </li>
             ))}

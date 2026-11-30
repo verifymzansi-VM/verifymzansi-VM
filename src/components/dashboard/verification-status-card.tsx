@@ -115,7 +115,7 @@ export function VerificationStatusCard({
             className={cn(
               "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl",
               isRejected
-                ? "bg-brand-red-100 text-brand-red-700 dark:bg-brand-red-500/15 dark:text-brand-red-300"
+                ? "bg-brand-red-100 text-destructive dark:bg-brand-red-500/15"
                 : "area-market-tile"
             )}
           >
@@ -149,8 +149,7 @@ export function VerificationStatusCard({
             key={step.key}
             className={cn(
               "flex items-center gap-2.5 rounded-xl border px-3 py-2.5",
-              step.state === "done" &&
-                "border-brand-green/25 bg-brand-green-50/70 dark:bg-brand-green-500/10",
+              step.state === "done" && "border-brand-green/25 bg-brand-green-50/70 dark:bg-muted",
               step.state === "submitted" &&
                 "border-brand-gold-300/70 bg-brand-gold-50 dark:border-brand-gold-400/30 dark:bg-brand-gold-400/10",
               step.state === "fix" &&
@@ -162,9 +161,9 @@ export function VerificationStatusCard({
               aria-hidden="true"
               className={cn(
                 "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                step.state === "done" && "bg-brand-green-600 text-white dark:bg-brand-green-500",
+                step.state === "done" && "bg-brand-green-600 text-white",
                 step.state === "submitted" &&
-                  "bg-brand-gold-200 text-brand-gold-900 dark:bg-brand-gold-400/25 dark:text-brand-gold-200",
+                  "bg-brand-gold-200 text-meaning-star dark:bg-brand-gold-400/25",
                 step.state === "fix" && "bg-brand-red-600 text-white",
                 step.state === "todo" && "bg-muted text-muted-foreground"
               )}

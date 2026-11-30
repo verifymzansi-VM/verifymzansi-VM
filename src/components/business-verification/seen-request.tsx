@@ -73,8 +73,7 @@ export function SeenRequest({
             aria-label={`${label}. ${hint}`}
             className={cn(
               "flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border p-3",
-              method === value &&
-                "border-brand-green-600 bg-brand-green-50 dark:bg-brand-green-500/10"
+              method === value && "border-link bg-muted"
             )}
           >
             <input
@@ -155,7 +154,7 @@ export function SeenRequest({
         Book my check
       </Button>
       {error && (
-        <p role="alert" className="text-brand-red-700 dark:text-brand-red-300">
+        <p role="alert" className="text-destructive">
           {error}
         </p>
       )}

@@ -167,6 +167,23 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // Accent text and links (mint in dark mode); see textColor below.
+        link: "hsl(var(--link))",
+        // One colour per meaning, light and dark values in globals.css.
+        meaning: {
+          id: "hsl(var(--meaning-id))",
+          cipc: "hsl(var(--meaning-cipc))",
+          seen: "hsl(var(--meaning-seen))",
+          "seen-rim": "hsl(var(--meaning-seen-rim))",
+          ok: "hsl(var(--meaning-ok))",
+          warn: "hsl(var(--meaning-warn))",
+          bad: "hsl(var(--meaning-bad))",
+          info: "hsl(var(--meaning-info))",
+          deal: "hsl(var(--meaning-deal))",
+          star: "hsl(var(--meaning-star))",
+          event: "hsl(var(--meaning-event))",
+          like: "hsl(var(--meaning-like))",
+        },
         // Trust Scale colors
         trust: {
           unregistered: "#9ca3af",
@@ -174,6 +191,15 @@ const config: Config = {
           pending: "#f9a826",
           verified: "#0b7a55",
           premium: "#f9a826",
+        },
+      },
+
+      /* Primary fills stay brand green; primary-coloured text uses the link
+         token so it stays readable on dark surfaces (mint in dark mode). */
+      textColor: {
+        primary: {
+          DEFAULT: "hsl(var(--link))",
+          foreground: "hsl(var(--primary-foreground))",
         },
       },
 

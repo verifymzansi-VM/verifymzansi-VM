@@ -84,7 +84,7 @@ function NavList({
           ) : (
             <p
               id={`admin-nav-${section.id}`}
-              className="mb-1 px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70"
+              className="mb-1 px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground"
             >
               {section.label}
             </p>

@@ -217,13 +217,13 @@ export default async function AdminDSARPage({
                           ` · ${req.assigned_to ? `Assigned to ${req.assigned_to === user.id ? "you" : (assigneeNames.get(req.assigned_to) ?? "a staff member")}` : "Unassigned"}`}
                       </p>
                       {req.legal_basis && (
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-[13px] text-muted-foreground">
                           Deadline basis: {req.legal_basis}
                           {rule && !rule.statutory && " (internal target)"}
                         </p>
                       )}
                       {req.extension_reason && (
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-[13px] text-muted-foreground">
                           Extension reason: {req.extension_reason}
                           {!req.extension_notified_at && " · requester notice pending"}
                         </p>

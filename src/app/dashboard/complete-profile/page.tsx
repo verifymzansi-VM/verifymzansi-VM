@@ -370,7 +370,7 @@ export default function CompleteProfilePage() {
             <div className="space-y-4">
               <div className="rounded-lg border border-brand-green/30 bg-brand-green-50 p-4 text-sm text-brand-green-950">
                 <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-brand-green" />
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-meaning-ok" />
                   <div className="space-y-1">
                     <p className="font-semibold">This phone number is verified.</p>
                     <p>
