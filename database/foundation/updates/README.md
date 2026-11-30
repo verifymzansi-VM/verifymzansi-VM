@@ -82,12 +82,12 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## The member's consent before staff compare the photos, 30 November 2026
 
-`20261130180549_identity_review_consent.sql` is pending (see the applied
-register). Launch checklist item 92 (the owner's answer to Q22, 28 November
-2026; legal review pack question L1; settled answers D5 and D6): before staff
-compare the selfie with the ID photo, the Get verified flow asks for the same
-separate, recorded consent as the automatic route, and SQL refuses a staff-route
-submission without it.
+`20261130180549_identity_review_consent.sql` was applied on 30 November 2026
+(see the applied register). Launch checklist item 92 (the owner's answer to Q22,
+28 November 2026; legal review pack question L1; settled answers D5 and D6):
+before staff compare the selfie with the ID photo, the Get verified flow asks
+for the same separate, recorded consent as the automatic route, and SQL refuses
+a staff-route submission without it.
 
 - **One place for the version.** `internal.identity_review_consent_version()`
   returns `identity-review-consent-v1`, the website's
@@ -141,15 +141,15 @@ checks: `scripts/test-foundation-identity-review-consent.mjs`.
 
 ## Multi-listing packages on sale, 30 November 2026
 
-`20261130180449_package_sales_on.sql` is pending (see the applied register).
-Launch checklist item 89 (the owner's answer to Q10, 28 November 2026: "Switch
-it on. Do not put any restrictions."): the packages sales switch
-`private.slot_package_sales` is turned on with its reason and time. No command,
-argument, grant, function body or other row changes, and no limit is added: the
-existing minimum, the online maximum per payment and invoices for larger orders
-stay as they are. The website already shows the Multi-listing page and the
-package checkout; from the update they sell instead of answering "Multi-listing
-packages are not on sale yet."
+`20261130180449_package_sales_on.sql` was applied on 30 November 2026 (see the
+applied register). Launch checklist item 89 (the owner's answer to Q10, 28
+November 2026: "Switch it on. Do not put any restrictions."): the packages sales
+switch `private.slot_package_sales` is turned on with its reason and time. No
+command, argument, grant, function body or other row changes, and no limit is
+added: the existing minimum, the online maximum per payment and invoices for
+larger orders stay as they are. The website already shows the Multi-listing page
+and the package checkout; from the update they sell instead of answering
+"Multi-listing packages are not on sale yet."
 
 - **Guard.** It refuses with 55000 unless the switch table has its reviewed
   columns and its one row, and the current posting terms state the package rules
@@ -9274,8 +9274,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   UTC; apply-first; preflight before it: not applied, 0 business posts with a
   different stored number; production fingerprint after it (fingerprint.sql,
   read-only) matched the full replay (except the known schema grant difference)
-- `20261130180449_package_sales_on.sql`: pending; apply-first (or any time)
-- `20261130180549_identity_review_consent.sql`: pending; apply-first (apply,
-  then merge and deploy straight after)
+- `20261130180449_package_sales_on.sql`: applied 2026-11-30 21:04 UTC;
+  apply-first (before #432 merged); preflight before it: not applied (off),
+  posting terms posting-v6, 0 packages, 0 package payments; after it: on sale
+- `20261130180549_identity_review_consent.sql`: applied 2026-11-30 21:05 UTC;
+  apply-first (#432 merged straight after, 21:05 UTC); preflight before it: not
+  applied, 0 ID photos waiting for a selfie, 0 open phone links with the ID
+  photo; after it: already applied; production fingerprint after it
+  (fingerprint.sql, read-only, 21:05 UTC) matched the full replay (except the
+  known schema grant difference)
 
 <!-- applied-register:end -->
