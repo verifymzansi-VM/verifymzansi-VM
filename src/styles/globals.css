@@ -17,36 +17,56 @@
        Fallbacks below only apply if the font variables are absent. */
     --desktop-page-scale: 1;
 
-    /* Soft stone canvas: crisp white cards float above it. */
-    --background: 60 14% 96%;
-    --foreground: 153 18% 8%;
+    /* Neutral off-white canvas; white cards with visible edges.
+       Values: docs trust-patches-and-colours spec (owner, 30 Nov 2026). */
+    --background: 60 11.1% 96.5%; /* #F7F7F5 */
+    --foreground: 204 10.2% 9.6%; /* #16191B */
 
     --card: 0 0% 100%;
-    --card-foreground: 153 18% 8%;
+    --card-foreground: 204 10.2% 9.6%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 153 18% 8%;
+    --popover-foreground: 204 10.2% 9.6%;
 
-    /* Verified Emerald */
-    --primary: 160 84% 26%;
+    /* Verified Emerald: fills (buttons, bands) with white text. */
+    --primary: 160.6 81.4% 23.1%; /* #0B6B4C */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 60 10% 92%;
-    --secondary-foreground: 153 14% 14%;
+    /* Accent text and links; text-primary reads this token (tailwind textColor). */
+    --link: 160.6 81.4% 23.1%; /* #0B6B4C */
 
-    --muted: 60 9% 93%;
-    --muted-foreground: 155 6% 38%;
+    /* Raised: inputs, secondary, muted. */
+    --secondary: 90 11.8% 93.3%; /* #EEF0EC */
+    --secondary-foreground: 204 10.2% 9.6%;
 
-    /* Marigold */
-    --accent: 37 95% 56%;
-    --accent-foreground: 153 18% 8%;
+    --muted: 90 11.8% 93.3%; /* #EEF0EC */
+    --muted-foreground: 210 9.2% 29.8%; /* #454C53 */
 
-    --destructive: 8 72% 49%;
+    /* Gold fill (dark text on it). */
+    --accent: 35.5 71% 42%; /* #B7791F */
+    --accent-foreground: 204 10.2% 9.6%;
+
+    --destructive: 4.2 76.5% 40%; /* #B42318 */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 60 7% 87%;
-    --input: 60 6% 82%;
-    --ring: 160 84% 26%;
+    --border: 96 6.8% 85.7%; /* #DADDD8 */
+    /* Input border: at least 3:1 on background, card and raised. */
+    --input: 135 3.3% 52.5%; /* #828A84 */
+    --ring: 160.6 81.4% 23.1%;
+
+    /* One colour per meaning (text and icons reach 4.5:1 on background and card). */
+    --meaning-id: 224.3 76.3% 48%; /* #1D4ED8 */
+    --meaning-cipc: 15 79.1% 33.7%; /* #9A3412 */
+    --meaning-seen: 162 69.4% 14.1%; /* #0B3D2E */
+    --meaning-seen-rim: 40.4 67.7% 53.9%; /* #D9A53A */
+    --meaning-ok: 142.4 71.8% 29.2%; /* #15803D */
+    --meaning-warn: 35.5 91.7% 32.9%; /* #A16207 */
+    --meaning-bad: 4.2 76.5% 40%; /* #B42318 */
+    --meaning-info: 215.3 19.3% 34.5%; /* #475569 */
+    --meaning-deal: 335.1 77.6% 42%; /* #BE185D */
+    --meaning-star: 35.6 71.1% 33.9%; /* #946219 */
+    --meaning-event: 175.3 77.4% 26.1%; /* #0F766E */
+    --meaning-like: 4.2 76.5% 40%; /* #B42318 */
 
     --radius: 14px;
 
@@ -69,36 +89,52 @@
   }
 
   /* ── Dark Theme ──────────────────────────────────────────── */
-  /* Dark mode wears the profile viewer's deep Mzansi green, not near-black. */
+  /* Neutral charcoal surfaces; brand green only for fills and the deep green
+     bands, soft mint for accent text and links. */
   .dark {
-    --background: 167 86% 8%;
-    --foreground: 80 14% 96%;
+    --background: 210 10.5% 7.5%; /* #111315 */
+    --foreground: 210 11.8% 93.3%; /* #ECEEF0 */
 
-    --card: 169 80% 12%;
-    --card-foreground: 80 14% 96%;
+    --card: 210 10.3% 11.4%; /* #1A1D20 */
+    --card-foreground: 210 11.8% 93.3%;
 
-    --popover: 169 72% 13%;
-    --popover-foreground: 80 14% 96%;
+    --popover: 210 10.3% 11.4%;
+    --popover-foreground: 210 11.8% 93.3%;
 
-    --primary: 160 67% 40%;
-    /* Dark text on the brighter dark-mode green keeps AA contrast (white is ~3:1). */
-    --primary-foreground: 153 18% 8%;
+    --primary: 160.6 81.4% 23.1%; /* #0B6B4C */
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 167 53% 18%;
-    --secondary-foreground: 60 8% 88%;
+    --link: 155.2 56.9% 60%; /* #5FD3A3 */
 
-    --muted: 168 62% 15%;
-    --muted-foreground: 160 15% 76%;
+    --secondary: 210 10.3% 15.3%; /* #23272B */
+    --secondary-foreground: 210 11.8% 93.3%;
 
-    --accent: 37 95% 55%;
-    --accent-foreground: 153 18% 8%;
+    --muted: 210 10.3% 15.3%; /* #23272B */
+    --muted-foreground: 212.3 8.2% 68.8%; /* #A9AFB6 */
 
-    --destructive: 8 70% 50%;
-    --destructive-foreground: 0 0% 100%;
+    --accent: 42.2 74.3% 57.3%; /* #E3B341 */
+    --accent-foreground: 204 10.2% 9.6%;
 
-    --border: 163 21% 27%;
-    --input: 163 21% 30%;
-    --ring: 160 67% 40%;
+    /* Light red passes 4.5:1 as text; dark text on it as a fill. */
+    --destructive: 0 90.6% 70.8%; /* #F87171 */
+    --destructive-foreground: 204 10.2% 9.6%;
+
+    --border: 210 10.3% 22.7%; /* #343A40 */
+    --input: 208.4 8.2% 45.7%; /* #6B757E */
+    --ring: 155.2 56.9% 60%;
+
+    --meaning-id: 222 100% 73.9%; /* #7AA2FF */
+    --meaning-cipc: 24.5 88% 67.3%; /* #F59E62 */
+    --meaning-seen: 162 69.4% 14.1%; /* #0B3D2E */
+    --meaning-seen-rim: 40.4 67.7% 53.9%; /* #D9A53A */
+    --meaning-ok: 141.9 69.2% 58%; /* #4ADE80 */
+    --meaning-warn: 47.9 95.8% 53.1%; /* #FACC15 */
+    --meaning-bad: 0 90.6% 70.8%; /* #F87171 */
+    --meaning-info: 213.6 17% 71.2%; /* #A9B4C2 */
+    --meaning-deal: 328.6 85.5% 70.2%; /* #F472B6 */
+    --meaning-star: 42.2 74.3% 57.3%; /* #E3B341 */
+    --meaning-event: 172.5 66% 50.4%; /* #2DD4BF */
+    --meaning-like: 0 90.6% 70.8%; /* #F87171 */
 
     --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 2px 6px -1px rgb(0 0 0 / 0.3);
@@ -490,7 +526,7 @@
   }
 
   .inline-form-error {
-    @apply text-[13px] font-medium leading-snug text-red-700 dark:text-red-300;
+    @apply text-[13px] font-medium leading-snug text-destructive;
   }
 
   /* ── Marketplace area accent chips ───────────────────────── */
@@ -881,13 +917,6 @@
   .mzansi-pattern {
     background-image: url("/images/patterns/mzansi-pattern.svg");
     background-size: 56px 56px;
-  }
-
-  /* On the deep-green dark ground, green accent text disappears into the page:
-     primary-coloured text turns brand gold instead (fills stay green). */
-  .dark .text-primary,
-  .dark .hover\:text-primary:hover {
-    color: theme("colors.brand-gold.300");
   }
 
   /* Small pill chip for meta info, filters and highlights */
@@ -1444,6 +1473,7 @@
   --popover-foreground: 60 10% 94%;
   --primary: 160 67% 40%;
   --primary-foreground: 153 18% 8%;
+  --link: 160 67% 40%;
   --secondary: 156 10% 13%;
   --secondary-foreground: 60 8% 88%;
   --muted: 156 9% 12%;
@@ -1483,6 +1513,7 @@
   --popover-foreground: 153 18% 8%;
   --primary: 160 84% 26%;
   --primary-foreground: 0 0% 100%;
+  --link: 160 84% 26%;
   --secondary: 60 10% 92%;
   --secondary-foreground: 153 14% 14%;
   --muted: 60 9% 93%;

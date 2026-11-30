@@ -1,6 +1,8 @@
 import { Building2, Eye, IdCard } from "lucide-react";
 
 import type { BusinessStickerState } from "@/lib/business-verification/public";
+import { TrustPatch } from "@/components/trust/trust-patch";
+import { TRUST_PATCH_COPY } from "@/components/trust/trust-patch-copy";
 import { cn } from "@/lib/utils";
 
 function monthYear(iso: string): string {
@@ -12,23 +14,27 @@ function monthYear(iso: string): string {
   });
 }
 
-/** Visible short names on the larger (profile) stickers; touch has no hover. */
+/** Visible short names on the larger (profile) patches; touch has no hover. */
 const SHORT = { id: "ID reviewed", cipc: "CIPC registered", seen: "Seen" } as const;
 
-/** Tooltip copy for each sticker, in display order. Missing stickers are omitted. */
-function businessStickerLabels(
-  state: BusinessStickerState,
-  idLabel: string
-): Array<{
+type PatchLabel = {
   key: "id" | "cipc" | "seen";
+  /** Accessible name: name plus the checked line. */
   label: string;
-}> {
-  const labels: Array<{ key: "id" | "cipc" | "seen"; label: string }> = [];
+  /** Checked line shown in the patch explanation. */
+  detail?: string;
+};
+
+/** Accessible names for each patch, in display order. Missing patches are omitted. */
+function businessStickerLabels(state: BusinessStickerState, idLabel: string): PatchLabel[] {
+  const labels: PatchLabel[] = [];
   if (state.idReviewed) labels.push({ key: "id", label: idLabel });
   if (state.cipcCheckedAt) {
+    const month = monthYear(state.cipcCheckedAt);
     labels.push({
       key: "cipc",
-      label: `CIPC registered · checked ${monthYear(state.cipcCheckedAt)}`,
+      label: `CIPC registered · checked ${month}`,
+      detail: `Checked ${month}`,
     });
   }
   if (state.seenAt) {
@@ -36,90 +42,79 @@ function businessStickerLabels(
       state.seenMethod === "visit"
         ? `Visited${state.seenCity ? ` in ${state.seenCity}` : ""}`
         : "Seen on live video";
-    labels.push({ key: "seen", label: `${where} · ${monthYear(state.seenAt)}` });
+    const line = `${where} · ${monthYear(state.seenAt)}`;
+    labels.push({ key: "seen", label: line, detail: line });
   }
   return labels;
 }
 
 const ICONS = { id: IdCard, cipc: Building2, seen: Eye } as const;
 
-/** One-line meaning of each sticker, for intros that link to the full help page. */
+/** One-line meaning of each patch, for intros that link to the full help page. */
 export const BUSINESS_STICKER_SUMMARIES = [
   {
     key: "id",
     icon: ICONS.id,
-    name: "ID reviewed",
-    summary: "We reviewed the phone, ID and selfie of the person behind the profile.",
+    name: TRUST_PATCH_COPY.id.name,
+    summary: TRUST_PATCH_COPY.id.meaning,
   },
   {
     key: "cipc",
     icon: ICONS.cipc,
-    name: "CIPC registered",
-    summary: "In Business on CIPC's own records, managed by a director or company representative.",
+    name: TRUST_PATCH_COPY.cipc.name,
+    summary: TRUST_PATCH_COPY.cipc.meaning,
   },
   {
     key: "seen",
     icon: ICONS.seen,
-    name: "Seen by VerifyMzansi",
-    summary: "We saw the business operating, in person or on a live video call.",
+    name: TRUST_PATCH_COPY.seen.name,
+    summary: TRUST_PATCH_COPY.seen.meaning,
   },
 ] as const;
 
 /**
- * Up to three verification stickers, icon-first with a tooltip each:
- * ID reviewed, CIPC registered, Seen by VerifyMzansi. Nothing renders for a
- * sticker the business does not hold.
+ * Up to three verification patches: ID reviewed (blue shield), CIPC
+ * registered (copper hexagon), Seen by VerifyMzansi (green rosette). Each is
+ * a button that explains itself on tap or keyboard. Nothing renders for a
+ * patch the business does not hold.
  */
 export function BusinessStickers({
   state,
   size = "sm",
   className,
   idLabel = SHORT.id,
+  interactive = true,
 }: {
   state: BusinessStickerState;
   size?: "sm" | "md";
   className?: string;
-  /** The ID sticker's words; a post's seller block says "Poster ID reviewed". */
+  /** The ID patch's words; a post's seller block says "Poster ID reviewed". */
   idLabel?: string;
+  /** False inside a link (cards): the patches then show without the explanation. */
+  interactive?: boolean;
 }) {
   const labels = businessStickerLabels(state, idLabel);
   if (!labels.length) return null;
-  const box = size === "md" ? "h-8 w-8" : "h-6 w-6";
-  const icon = size === "md" ? "h-4 w-4" : "h-3.5 w-3.5";
 
   return (
     <ul
       aria-label="Verification"
-      className={cn("flex flex-wrap items-center gap-1", size === "md" && "gap-1.5", className)}
+      className={cn("flex flex-wrap items-center gap-1.5", size === "md" && "gap-3", className)}
     >
-      {labels.map(({ key, label }) => {
-        const Icon = ICONS[key];
-        return (
-          <li key={key}>
-            {size === "md" ? (
-              <span
-                title={label}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-green-700 px-3 text-xs font-semibold text-brand-gold-200 ring-1 ring-brand-gold-400/50 dark:bg-brand-green-800"
-              >
-                <Icon aria-hidden="true" className={icon} />
-                <span aria-hidden="true">{key === "id" ? idLabel : SHORT[key]}</span>
-                <span className="sr-only">{label}</span>
-              </span>
-            ) : (
-              <span
-                title={label}
-                className={cn(
-                  "inline-flex items-center justify-center rounded-full bg-brand-green-700 text-brand-gold-300 ring-1 ring-brand-gold-400/50 dark:bg-brand-green-800",
-                  box
-                )}
-              >
-                <Icon aria-hidden="true" className={icon} />
-                <span className="sr-only">{label}</span>
-              </span>
-            )}
-          </li>
-        );
-      })}
+      {labels.map(({ key, label, detail }) => (
+        <li key={key} className="flex">
+          <TrustPatch
+            kind={key}
+            size={size}
+            label={label}
+            name={key === "id" ? idLabel : undefined}
+            shortName={key === "id" ? idLabel : SHORT[key]}
+            detail={detail}
+            showName={size === "md"}
+            interactive={interactive}
+          />
+        </li>
+      ))}
     </ul>
   );
 }
