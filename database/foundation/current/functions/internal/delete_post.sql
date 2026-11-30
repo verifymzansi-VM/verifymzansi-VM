@@ -48,6 +48,10 @@ begin
   -- Files nothing else uses go at the next media clean-up (every 5 minutes),
   -- which deletes them from storage and then purges the edge cache; not a day
   -- after the unlink. A marked file is never reused by an identical repost.
+  -- Lock the files first: a link another post commits while this waits is
+  -- then seen by the separate statement below, as in the clean-up's claim.
+  perform 1 from private.media_objects m where m.id = any(media) and m.state = 'ready'
+    order by m.id for update;
   update private.media_objects m set state = 'cleanup_required', cleanup_lease_until = null
     where m.id = any(media) and m.state = 'ready' and not internal.media_object_in_use(m.id);
   perform internal.price_draft_actor(); -- final live owner/session check after all waits

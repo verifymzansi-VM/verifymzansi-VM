@@ -5501,7 +5501,7 @@ database update (pending, apply first).
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `src/app/video-mode/page.tsx` | wording-behaviour | Group 962: on a fresh visit with an area in the address, the page reads the feed and its first post and starts that post's picture (photo or video cover) loading with the page, at the sizes Video mode shows it. A refresh or Back keeps resuming where the visitor was. | Video mode on phones: the first post and its picture appear sooner; nothing looks different. | keep | awaiting owner | 2026-11-30 | 2f94d47b55ae |
+| `src/app/video-mode/page.tsx` | wording-behaviour | Group 962: on a fresh visit with an area in the address, the page reads the feed and its first post and starts that post's picture (photo or video cover) loading with the page, at the sizes Video mode shows it. If that read is slow (over 1.5 s) or the visitor is over the feed's request limit, the page goes out without it and the viewer loads the feed itself. A refresh or Back keeps resuming where the visitor was. | Video mode on phones: the first post and its picture appear sooner; nothing looks different. | keep | awaiting owner | 2026-11-30 | 571c1075280b |
 | `src/app/video-mode/loader.tsx` | rewiring | Group 962: passes the first post read with the page to the viewer. | Nothing | keep | awaiting owner | 2026-11-30 | 589382661a94 |
 
 <!-- frontend-ledger:end -->
