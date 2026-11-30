@@ -8,11 +8,13 @@ import {
   foundationFeedSlides,
 } from "./feed-read";
 import { restoredPublicRow } from "./marketplace-read";
+import { readPublicBusinessStickers } from "./business-seen";
 import { restoredPublicDetailWithoutTotals } from "./marketplace-server";
 import { searchFoundationPostIds } from "./post-search";
 import type * as MarketplaceRead from "./marketplace-read";
 import type * as PostSearch from "./post-search";
 
+vi.mock("./business-seen", () => ({ readPublicBusinessStickers: vi.fn() }));
 vi.mock("./server-public", () => ({ foundationServerPublicApi: vi.fn(() => publicApi) }));
 vi.mock("./marketplace-server", () => ({
   restoredPublicDetailWithoutTotals: vi.fn(),
@@ -71,6 +73,7 @@ beforeEach(() => {
   vi.mocked(presentListingSlide).mockReturnValue({ slide: "listing" } as never);
   vi.mocked(presentBusinessSlide).mockReturnValue({ slide: "business" } as never);
   vi.mocked(presentEventSlide).mockReturnValue({ slide: "event" } as never);
+  vi.mocked(readPublicBusinessStickers).mockResolvedValue(new Map());
 });
 
 describe("foundationFeedSlides", () => {
@@ -139,6 +142,33 @@ describe("foundationFeedSlides", () => {
     expect(vi.mocked(presentBusinessSlide).mock.calls[0]![1]).toMatchObject({
       account_verification_status: "verified",
     });
+  });
+});
+
+describe("foundationFeedSlides business stickers", () => {
+  it("adds CIPC and Seen stickers to business slides from one batched read", async () => {
+    const business = uuid(10);
+    const listing = uuid(11);
+    vi.mocked(restoredPublicDetailWithoutTotals).mockImplementation(async (id) =>
+      id === business
+        ? (detail({ kind: "business", area: "business" }, { id }) as never)
+        : (detail({ kind: "listing", area: "market" }, { id }) as never)
+    );
+    vi.mocked(readPublicBusinessStickers).mockResolvedValueOnce(
+      new Map([[business, { cipc_verified_at: "2026-11-01T00:00:00Z", seen_method: "visit" }]])
+    );
+    await foundationFeedSlides([
+      { kind: "b", id: business },
+      { kind: "l", id: listing },
+    ]);
+    expect(readPublicBusinessStickers).toHaveBeenCalledTimes(1);
+    expect(readPublicBusinessStickers).toHaveBeenCalledWith(publicApi, [business]);
+    expect(vi.mocked(presentBusinessSlide).mock.calls[0]![0]).toMatchObject({
+      id: business,
+      cipc_verified_at: "2026-11-01T00:00:00Z",
+      seen_method: "visit",
+    });
+    expect(vi.mocked(presentListingSlide).mock.calls[0]![0]).not.toHaveProperty("cipc_verified_at");
   });
 });
 
