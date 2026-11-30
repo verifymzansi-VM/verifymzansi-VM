@@ -461,11 +461,11 @@
     @apply trust-badge bg-meaning-star/10 text-meaning-star ring-meaning-star/40;
   }
   .trust-badge-3 {
-    @apply trust-badge bg-meaning-ok/10 text-meaning-ok ring-meaning-ok/40;
+    @apply trust-badge bg-meaning-id/10 text-meaning-id ring-meaning-id/40;
   }
   .trust-badge-4 {
-    @apply trust-badge text-link ring-meaning-star/50;
-    background: linear-gradient(135deg, rgba(11, 122, 85, 0.12), rgba(249, 168, 38, 0.2));
+    @apply trust-badge text-meaning-id ring-meaning-star/50;
+    background: linear-gradient(135deg, rgba(29, 78, 216, 0.1), rgba(249, 168, 38, 0.2));
   }
 
   /* ── Gradient Backgrounds ────────────────────────────────── */
@@ -1744,12 +1744,12 @@ html[data-playwright="1"] [data-emblem][data-water-ready="late"] > .emblem-shiel
   background: #fff2ca;
 }
 [data-viewer-theme] .trust-badge-3 {
-  color: #086a4c;
-  background: #eaf8ef;
+  color: #1d4ed8;
+  background: #e3ebff;
 }
 [data-viewer-theme] .trust-badge-4 {
-  color: #145c41;
-  background: linear-gradient(135deg, #eaf8ef, #fff2ca);
+  color: #1d4ed8;
+  background: linear-gradient(135deg, #e3ebff, #fff2ca);
 }
 
 /* Icon controls expand over the page without changing the toolbar or media width. */
