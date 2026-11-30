@@ -131,7 +131,7 @@ export function SlotOrderFields({
           name="termDays"
           value={order.term}
           onChange={(event) => order.setTerm(Number(event.target.value) as SlotTerm)}
-          className="mt-1 block w-full rounded-md border bg-background p-2"
+          className="mt-1 block w-full rounded-md border bg-muted p-2"
         >
           {TERMS.map((days) => (
             <option key={days} value={days}>

@@ -601,7 +601,7 @@ export function KycQueueTable({
                       title="Override reason code"
                       value={overrideReasonCode}
                       onChange={(e) => setOverrideReasonCode(e.target.value)}
-                      className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
+                      className="mt-1.5 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
                     >
                       <option value="">Select override reason…</option>
                       {OVERRIDE_REASON_CODES.map((code) => (
@@ -662,7 +662,7 @@ export function KycQueueTable({
                   title="Reason code"
                   value={reasonCode}
                   onChange={(e) => setReasonCode(e.target.value)}
-                  className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="mt-1.5 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   <option value="">Select a reason...</option>
                   {KYC_REVIEW_REASON_CODES.map((rc) => (

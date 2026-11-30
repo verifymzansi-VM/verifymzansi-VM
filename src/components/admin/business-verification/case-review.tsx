@@ -899,7 +899,7 @@ function ReasonPicker({
             const preset = reasons.find((r) => r.code === e.target.value)?.note;
             if (preset && !note.trim()) setNote(preset);
           }}
-          className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
+          className="h-11 w-full rounded-xl border border-input bg-muted px-3 text-sm"
         >
           <option value="">Choose…</option>
           {reasons.map((r) => (

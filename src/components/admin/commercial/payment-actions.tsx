@@ -189,7 +189,7 @@ export function RefundForm({
           required
           value={reasonCode}
           onChange={(event) => setReasonCode(event.target.value)}
-          className="mt-1 block w-full rounded-md border bg-background p-2"
+          className="mt-1 block w-full rounded-md border bg-muted p-2"
         >
           <option value="" disabled>
             Choose a reason

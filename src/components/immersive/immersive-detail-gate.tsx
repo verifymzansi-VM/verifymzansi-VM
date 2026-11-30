@@ -21,7 +21,7 @@ const ImmersiveViewer = dynamic(
   () => import("@/components/immersive/immersive-viewer").then((module) => module.ImmersiveViewer),
   {
     ssr: false,
-    loading: () => <div className="fixed inset-0 z-50 bg-brand-green-950" aria-hidden="true" />,
+    loading: () => <div className="fixed inset-0 z-50 bg-[#111315]" aria-hidden="true" />,
   }
 );
 

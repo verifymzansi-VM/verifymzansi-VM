@@ -21,8 +21,8 @@ import { FacebookIcon, InstagramIcon, TikTokIcon, XIcon } from "@/components/ico
 import { BrandShield } from "@/components/shared/brand-shield";
 import { ContentContactActions } from "@/components/listings/content-contact-actions";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
-import { TrustBadge } from "@/components/trust/trust-badge";
 import { BusinessStickers } from "@/components/trust/business-stickers";
+import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { getOpenStatus, type OpenStatus } from "@/lib/business/open-status";
 import type { FeedLink, FeedSection, FeedSlide } from "@/lib/feed/types";
 import { getEventState, type EventState } from "@/lib/presentation/event-facts";
@@ -282,8 +282,15 @@ function ContactBlock({ slide }: { slide: FeedSlide }) {
               {slide.owner.positionSource === "representative" ? "confirmed by company" : "CIPC"}
             </p>
           ) : null}
-          {slide.owner.trustLevel ? <TrustBadge level={slide.owner.trustLevel} size="sm" /> : null}
-          {slide.owner.stickers ? <BusinessStickers state={slide.owner.stickers} /> : null}
+          {/* Businesses carry their patches; other posts show the poster's ID patch. */}
+          <BusinessStickers
+            size="md"
+            state={
+              slide.owner.stickers ?? {
+                idReviewed: (slide.owner.trustLevel ?? 0) >= ID_REVIEWED_TRUST_LEVEL,
+              }
+            }
+          />
           {slide.table === "businesses" ? (
             <p className="text-xs leading-5 text-[color:var(--viewer-muted)]">
               Identity review applies to the profile manager.

@@ -157,6 +157,13 @@
     @apply border-border;
   }
 
+  /* Native selects default to the Input look (raised fill, field edge,
+     body text) so a select never sits darker than the inputs beside it.
+     Classes on a select still override this. */
+  select {
+    @apply border-input bg-muted text-foreground;
+  }
+
   html {
     font-feature-settings:
       "kern" 1,
@@ -1454,39 +1461,41 @@
   }
 }
 
-/* Viewer appearance stays local, including portalled form surfaces. */
+/* Viewer appearance stays local, including portalled form surfaces.
+   Same values as the site tokens: neutral charcoal in dark (.dark), neutral
+   off-white in light (:root). Brand green stays on fills; gold on accents. */
 [data-viewer-theme] {
   color-scheme: dark;
-  --viewer-background: #032820;
-  --viewer-surface: #06352c;
-  --viewer-foreground: #f5f6f3;
-  --viewer-muted: #b9cbc5;
-  --viewer-border: #36534b;
-  --viewer-hover: #16483d;
-  --viewer-accent: #f5cc70;
-  --viewer-positive: #7ee3b7;
+  --viewer-background: #111315;
+  --viewer-surface: #1a1d20;
+  --viewer-foreground: #eceef0;
+  --viewer-muted: #a9afb6;
+  --viewer-border: #343a40;
+  --viewer-hover: #23272b;
+  --viewer-accent: #e3b341;
+  --viewer-positive: #5fd3a3;
   --viewer-selected: #ffffff;
-  --viewer-selected-text: #032820;
-  --background: 156 20% 5%;
-  --foreground: 60 10% 94%;
-  --card: 156 14% 8%;
-  --card-foreground: 60 10% 94%;
-  --popover: 156 14% 9%;
-  --popover-foreground: 60 10% 94%;
-  --primary: 160 67% 40%;
-  --primary-foreground: 153 18% 8%;
-  --link: 160 67% 40%;
-  --secondary: 156 10% 13%;
-  --secondary-foreground: 60 8% 88%;
-  --muted: 156 9% 12%;
-  --muted-foreground: 150 6% 64%;
-  --accent: 37 95% 55%;
-  --accent-foreground: 153 18% 8%;
-  --destructive: 8 70% 50%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 156 9% 16%;
-  --input: 156 8% 21%;
-  --ring: 160 67% 40%;
+  --viewer-selected-text: #111315;
+  --background: 210 10.5% 7.5%;
+  --foreground: 210 11.8% 93.3%;
+  --card: 210 10.3% 11.4%;
+  --card-foreground: 210 11.8% 93.3%;
+  --popover: 210 10.3% 11.4%;
+  --popover-foreground: 210 11.8% 93.3%;
+  --primary: 160.6 81.4% 23.1%;
+  --primary-foreground: 0 0% 100%;
+  --link: 155.2 56.9% 60%;
+  --secondary: 210 10.3% 15.3%;
+  --secondary-foreground: 210 11.8% 93.3%;
+  --muted: 210 10.3% 15.3%;
+  --muted-foreground: 212.3 8.2% 68.8%;
+  --accent: 42.2 74.3% 57.3%;
+  --accent-foreground: 204 10.2% 9.6%;
+  --destructive: 0 90.6% 70.8%;
+  --destructive-foreground: 204 10.2% 9.6%;
+  --border: 210 10.3% 22.7%;
+  --input: 208.4 8.2% 45.7%;
+  --ring: 155.2 56.9% 60%;
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 2px 6px -1px rgb(0 0 0 / 0.3);
   --shadow-md: 0 2px 4px -1px rgb(0 0 0 / 0.3), 0 8px 20px -4px rgb(0 0 0 / 0.4);
@@ -1496,37 +1505,37 @@
 }
 [data-viewer-theme="light"] {
   color-scheme: light;
-  --viewer-background: #f4f3ed;
-  --viewer-surface: #fffef9;
-  --viewer-foreground: #123b30;
-  --viewer-muted: #536b62;
-  --viewer-border: #ccd6cc;
-  --viewer-hover: #e5eee3;
+  --viewer-background: #f7f7f5;
+  --viewer-surface: #ffffff;
+  --viewer-foreground: #16191b;
+  --viewer-muted: #454c53;
+  --viewer-border: #daddd8;
+  --viewer-hover: #eef0ec;
   --viewer-accent: #855400;
-  --viewer-positive: #07764e;
-  --viewer-selected: #075541;
+  --viewer-positive: #0b6b4c;
+  --viewer-selected: #0b6b4c;
   --viewer-selected-text: #ffffff;
   --desktop-page-scale: 1;
-  --background: 60 14% 96%;
-  --foreground: 153 18% 8%;
+  --background: 60 11.1% 96.5%;
+  --foreground: 204 10.2% 9.6%;
   --card: 0 0% 100%;
-  --card-foreground: 153 18% 8%;
+  --card-foreground: 204 10.2% 9.6%;
   --popover: 0 0% 100%;
-  --popover-foreground: 153 18% 8%;
-  --primary: 160 84% 26%;
+  --popover-foreground: 204 10.2% 9.6%;
+  --primary: 160.6 81.4% 23.1%;
   --primary-foreground: 0 0% 100%;
-  --link: 160 84% 26%;
-  --secondary: 60 10% 92%;
-  --secondary-foreground: 153 14% 14%;
-  --muted: 60 9% 93%;
-  --muted-foreground: 155 6% 38%;
-  --accent: 37 95% 56%;
-  --accent-foreground: 153 18% 8%;
-  --destructive: 8 72% 49%;
+  --link: 160.6 81.4% 23.1%;
+  --secondary: 90 11.8% 93.3%;
+  --secondary-foreground: 204 10.2% 9.6%;
+  --muted: 90 11.8% 93.3%;
+  --muted-foreground: 210 9.2% 29.8%;
+  --accent: 35.5 71% 42%;
+  --accent-foreground: 204 10.2% 9.6%;
+  --destructive: 4.2 76.5% 40%;
   --destructive-foreground: 0 0% 100%;
-  --border: 60 7% 87%;
-  --input: 60 6% 82%;
-  --ring: 160 84% 26%;
+  --border: 96 6.8% 85.7%;
+  --input: 135 3.3% 52.5%;
+  --ring: 160.6 81.4% 23.1%;
   --radius: 14px;
   --duration-fast: 100ms;
   --duration-normal: 200ms;

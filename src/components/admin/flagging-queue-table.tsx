@@ -303,7 +303,7 @@ export function FlaggingQueueTable({
                   aria-label="Suspension duration"
                   value={duration}
                   onChange={(e) => setDuration(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="mt-1.5 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm"
                 >
                   {SUSPEND_DURATIONS.map((days) => (
                     <option key={days} value={days}>

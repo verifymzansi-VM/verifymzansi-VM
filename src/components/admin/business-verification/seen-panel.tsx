@@ -234,7 +234,7 @@ export function SeenPanel({
                     premisesType: e.target.value as (typeof PREMISES_TYPES)[number],
                   })
                 }
-                className="h-11 w-full rounded-xl border border-input bg-card px-3"
+                className="h-11 w-full rounded-xl border border-input bg-muted px-3"
               >
                 {PREMISES_TYPES.map((p) => (
                   <option key={p} value={p}>

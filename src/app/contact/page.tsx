@@ -274,7 +274,7 @@ export default function ContactPage() {
                         setCategory(e.target.value as (typeof contactCategories)[number]["value"])
                       }
                       aria-describedby="category-hint"
-                      className="h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="h-11 w-full rounded-xl border border-input bg-muted px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       {contactCategories.map((item) => (
                         <option key={item.value} value={item.value}>
