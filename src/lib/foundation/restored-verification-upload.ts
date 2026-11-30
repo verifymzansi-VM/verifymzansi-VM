@@ -30,6 +30,12 @@ import { logRequestFailure } from "../utils/request-failure";
 import { foundationNoStore } from "@/lib/foundation/owner-route";
 import { checkCaptureToken, sessionChannel, type CaptureBinding } from "./capture-token";
 import { refuseWhileAutomaticCheckOpen } from "./identity-check";
+import { hasDatabaseReason } from "./error-reasons";
+import {
+  IDENTITY_REVIEW_CONSENT_CODE,
+  IDENTITY_REVIEW_CONSENT_MESSAGE,
+  IDENTITY_REVIEW_CONSENT_VERSION,
+} from "../verification/identity-check-consent";
 const log = createLogger("RestoredIdentityUpload");
 const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const doneSchema = z.object({
@@ -313,6 +319,7 @@ export async function handleRestoredVerificationUpload(request: NextRequest) {
       "captureMethod",
       "livenessPassed",
       "captureToken",
+      "consentVersion",
     ];
     if ([...form.keys()].some((key) => !allowed.includes(key) || form.getAll(key).length !== 1))
       return reply(400, "Choose one document and check your details");
@@ -336,8 +343,16 @@ export async function handleRestoredVerificationUpload(request: NextRequest) {
       if ("error" in details) return reply(400, details.error);
       if (form.get("idDocumentType") !== "sa_id")
         return reply(400, "Use a South African ID document");
+      // Staff compare the selfie with this photo: the member's separate
+      // consent comes first (the database refuses the photo without it too).
+      if (form.get("consentVersion") !== IDENTITY_REVIEW_CONSENT_VERSION)
+        return reply(400, IDENTITY_REVIEW_CONSENT_MESSAGE, undefined, IDENTITY_REVIEW_CONSENT_CODE);
       ({ identity, firstName, lastName } = details);
-    } else if (["idNumber", "firstName", "lastName", "idDocumentType"].some((key) => form.has(key)))
+    } else if (
+      ["idNumber", "firstName", "lastName", "idDocumentType", "consentVersion"].some((key) =>
+        form.has(key)
+      )
+    )
       return reply(400, "Choose a selfie without identity fields");
     // How the browser says the selfie was taken: stored for staff as review
     // context only (never authority), so it is checked against a closed set.
@@ -367,9 +382,19 @@ export async function handleRestoredVerificationUpload(request: NextRequest) {
       p_request: requestId.data,
       p_purpose: purpose,
       p_digest: digest,
-      ...(!selfie ? { p_first_name: firstName!, p_last_name: lastName! } : {}),
+      ...(!selfie
+        ? {
+            p_first_name: firstName!,
+            p_last_name: lastName!,
+            p_consent_version: IDENTITY_REVIEW_CONSENT_VERSION,
+          }
+        : {}),
     });
-    if (reserved.error) rpcFailure(reserved.error);
+    if (reserved.error) {
+      if (hasDatabaseReason(reserved.error, IDENTITY_REVIEW_CONSENT_CODE))
+        return reply(409, IDENTITY_REVIEW_CONSENT_MESSAGE, undefined, IDENTITY_REVIEW_CONSENT_CODE);
+      rpcFailure(reserved.error);
+    }
     const artifact = z
       .object({ artifact_id: z.uuid(), completed: z.boolean() })
       .parse(reserved.data);

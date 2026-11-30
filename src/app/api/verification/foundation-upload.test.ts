@@ -66,6 +66,7 @@ function request(
           firstName: "Fixture",
           lastName: "Owner",
           idDocumentType: "sa_id",
+          consentVersion: "identity-review-consent-v1",
         }
       : {}),
     ...extra,
@@ -130,6 +131,7 @@ it("binds ID receipt to authenticated owner, encrypted number and actual stored 
       p_first_name: "Fixture",
       p_last_name: "Owner",
       p_digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+      p_consent_version: "identity-review-consent-v1",
     })
   );
   const completedArgs = serviceRpc.mock.calls.find(
@@ -289,6 +291,32 @@ it("rejects a capture report outside the closed set before reserving or storing 
     expect(await res.json()).toEqual({ error: "Retake your selfie and try again" });
   }
   expect(rpc).not.toHaveBeenCalled();
+  expect(putImmutableR2Bytes).not.toHaveBeenCalled();
+});
+it("needs the member's consent for staff to compare the photos with the ID photo, before reserving or storing", async () => {
+  for (const consent of [null, "", "identity-review-consent-v0", "identity-check-consent-v1"]) {
+    const res = await POST(request({ consentVersion: consent }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      code: "identity_review_consent_required",
+      error: expect.stringMatching(/^Tick the box to agree that our staff compare/),
+    });
+  }
+  expect(rpc).not.toHaveBeenCalled();
+  expect(putImmutableR2Bytes).not.toHaveBeenCalled();
+  // The selfie carries none: the consent came with the ID photo.
+  selfie = true;
+  expect((await POST(request({ consentVersion: "identity-review-consent-v1" }))).status).toBe(400);
+  expect(rpc).not.toHaveBeenCalled();
+});
+it("answers the database's consent refusal with the consent message", async () => {
+  rpc.mockResolvedValue({
+    data: null,
+    error: { code: "PT409", details: "identity_review_consent_required" },
+  });
+  const res = await POST(request());
+  expect(res.status).toBe(409);
+  expect(await res.json()).toMatchObject({ code: "identity_review_consent_required" });
   expect(putImmutableR2Bytes).not.toHaveBeenCalled();
 });
 it("never records a capture report for the ID document", async () => {

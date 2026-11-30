@@ -35,8 +35,9 @@ begin
   done:=internal.complete_evidence_upload(r.artifact_id,p_stored_sha256,p_content_sha256,p_size);
   if r.purpose='selfie' then
     select * into id from private.frontend_verification_uploads where owner_id=p_owner and request_id=r.id_request;
+    -- The consent given with the ID photo; the registration refuses none.
     submitted:=internal.register_identity_submission(r.case_id,(done->>'case_version')::integer,id.artifact_id,r.artifact_id,
-      id.fingerprint,'identity-match-v1',id.encrypted_number,r.request_id,p_risk_score);
+      id.fingerprint,'identity-match-v1',id.encrypted_number,r.request_id,p_risk_score,id.consent_version,id.consented_at);
     update private.frontend_verification_uploads set fingerprint=null,encrypted_number=null
       where owner_id=p_owner and request_id=r.id_request;
   end if;

@@ -315,6 +315,48 @@ export function IndependentCheckStart({
   );
 }
 
+/* ── 02 (staff route): the consent before the ID photo is sent ────────── */
+
+/**
+ * The staff route's consent (owner decision Q22, 28 Nov 2026): before the ID
+ * photo is sent, the member agrees that VerifyMzansi staff compare their selfie
+ * with it. Separate and recorded, like the automatic check's consent above,
+ * in the same box.
+ */
+export function StaffReviewConsent({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5">
+      <input
+        type="checkbox"
+        id="identity-review-consent"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+        className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-brand-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:accent-brand-green-400"
+      />
+      <Label
+        htmlFor="identity-review-consent"
+        className="cursor-pointer text-sm font-normal leading-6 text-foreground"
+      >
+        I agree that VerifyMzansi staff compare my selfie with the photo on my ID, to check
+        it&apos;s really me, as described in the{" "}
+        <Link href="/privacy" prefetch={false} target="_blank" rel="noopener" className={LINK}>
+          privacy policy
+        </Link>
+        . My ID photo is deleted 30 days after the decision on my check.
+      </Label>
+    </div>
+  );
+}
+
 /* ── 02b: the check in the page ───────────────────────────────────────── */
 
 /** The frame's own messages are hints for the screen only: the server

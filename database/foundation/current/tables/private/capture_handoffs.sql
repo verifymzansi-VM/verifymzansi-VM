@@ -13,6 +13,8 @@ create table private.capture_handoffs (
   fingerprint text,
   encrypted_number jsonb,
   expects_id boolean default false not null,
+  consent_version text,
+  consented_at timestamp with time zone,
   constraint capture_handoffs_case_id_owner_id_fkey FOREIGN KEY (case_id, owner_id) REFERENCES private.evidence_cases(id, subject_id) ON DELETE CASCADE,
   constraint capture_handoffs_encrypted_number_check CHECK (encrypted_number IS NULL OR jsonb_typeof(encrypted_number) = 'object'::text AND (encrypted_number - ARRAY['ciphertext'::text, 'iv'::text, 'tag'::text, 'key_id'::text]) = '{}'::jsonb AND encrypted_number ?& ARRAY['ciphertext'::text, 'iv'::text, 'tag'::text, 'key_id'::text] AND (encrypted_number ->> 'ciphertext'::text) ~ '^[a-f0-9]{26}$'::text AND (encrypted_number ->> 'iv'::text) ~ '^[a-f0-9]{24}$'::text AND (encrypted_number ->> 'tag'::text) ~ '^[a-f0-9]{32}$'::text AND (encrypted_number ->> 'key_id'::text) = 'identity-number-v1'::text),
   constraint capture_handoffs_expects_id_check CHECK (fingerprint IS NULL OR expects_id),
@@ -33,3 +35,5 @@ CREATE INDEX capture_handoffs_expires_idx ON private.capture_handoffs USING btre
 CREATE INDEX capture_handoffs_owner_idx ON private.capture_handoffs USING btree (owner_id, created_at DESC);
 revoke all on private.capture_handoffs from public;
 comment on table private.capture_handoffs is 'Continue on your phone links: SHA-256 of a single-use token, bound to one account, its open identity case and the computer''s live session, valid 15 minutes; the phone''s capture grant is stored as a SHA-256 only. Deleted one day after expiry.';
+comment on column private.capture_handoffs.consent_version is 'Links that take the ID photo only: the version of the consent words the member agreed to on the computer before making the link; the phone''s ID photo receipt takes it.';
+comment on column private.capture_handoffs.consented_at is 'Links that take the ID photo only: when the member agreed to the consent words.';

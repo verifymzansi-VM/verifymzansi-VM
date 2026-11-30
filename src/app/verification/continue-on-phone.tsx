@@ -6,7 +6,13 @@ import { Button } from "@/components/ui/button";
 import { withCsrfHeaders } from "@/lib/utils/csrf";
 import { StatusCallout, StepActions } from "./verification-ui";
 
-export type HandoffDetails = { idNumber: string; firstName: string; lastName: string } | null;
+export type HandoffDetails = {
+  idNumber: string;
+  firstName: string;
+  lastName: string;
+  /** The member's consent for staff to compare the photos (the phone takes the ID photo). */
+  consentVersion: string;
+} | null;
 
 type HandoffCode = { qr: { size: number; path: string }; expiresAt: string };
 

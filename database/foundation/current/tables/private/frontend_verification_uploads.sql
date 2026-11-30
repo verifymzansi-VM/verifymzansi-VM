@@ -19,6 +19,8 @@ create table private.frontend_verification_uploads (
   submission_id uuid,
   capture_method text,
   browser_liveness_passed boolean,
+  consent_version text,
+  consented_at timestamp with time zone,
   constraint frontend_verification_uploads_artifact_id_fkey FOREIGN KEY (artifact_id) REFERENCES private.evidence_artifacts(id) ON DELETE CASCADE,
   constraint frontend_verification_uploads_artifact_id_key UNIQUE (artifact_id),
   constraint frontend_verification_uploads_capture_method_check CHECK (capture_method = ANY (ARRAY['camera'::text, 'file_upload'::text])),
@@ -44,3 +46,5 @@ CREATE INDEX frontend_verification_uploads_submission_id_idx ON private.frontend
 revoke all on private.frontend_verification_uploads from public;
 comment on column private.frontend_verification_uploads.capture_method is 'Selfie only: how the member''s browser says the photo was taken (camera or file_upload). Browser-reported review context, not a proof; null when not recorded.';
 comment on column private.frontend_verification_uploads.browser_liveness_passed is 'Selfie only: whether the member''s browser says its liveness challenge was completed. Browser-reported review context, not a proof; null when not recorded.';
+comment on column private.frontend_verification_uploads.consent_version is 'ID photo receipts only: the version of the consent words (internal.identity_review_consent_version()) the member agreed to before sending the ID photo for staff to compare with the selfie. Empty on receipts made before the consent was recorded.';
+comment on column private.frontend_verification_uploads.consented_at is 'ID photo receipts only: when the member agreed to the consent words.';
