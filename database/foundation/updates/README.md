@@ -82,10 +82,10 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## A deleted post's files go at the next clean-up; the video report, 30 November 2026
 
-`20261130190500_deleted_post_media_and_video_report.sql` is pending (see the
-applied register). Video plan, launch checklist item 86 (findings 241 and 273).
-Two replaced function bodies; no command, argument, result, table, column or
-grant changes.
+`20261130190500_deleted_post_media_and_video_report.sql` was applied on 30
+November 2026 (see the applied register). Video plan, launch checklist item 86
+(findings 241 and 273). Two replaced function bodies; no command, argument,
+result, table, column or grant changes.
 
 - **A deleted post's files go at once.** `internal.delete_post` (full body), the
   owner's Delete, marks the deleted post's photos and videos, and its edit
@@ -9321,6 +9321,10 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   photo; after it: already applied; production fingerprint after it
   (fingerprint.sql, read-only, 21:05 UTC) matched the full replay (except the
   known schema grant difference)
-- `20261130190500_deleted_post_media_and_video_report.sql`: pending; apply-first
+- `20261130190500_deleted_post_media_and_video_report.sql`: applied 2026-11-30
+  22:10 UTC; apply-first (before #433 merged); preflight before it: update not
+  applied, 0 unused files waiting; after it: already applied; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
 
 <!-- applied-register:end -->
