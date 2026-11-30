@@ -33,11 +33,11 @@ export function TrialPolicy({
       <section
         aria-labelledby="start-free-title"
         className={cn(
-          "mx-auto flex w-full max-w-5xl flex-col gap-4 rounded-2xl border border-brand-green/25 bg-brand-green/[0.06] p-4 dark:bg-brand-green/10 sm:flex-row sm:items-center sm:p-5",
+          "mx-auto flex w-full max-w-5xl flex-col gap-4 rounded-2xl border border-brand-green/25 bg-brand-green/[0.06] p-4 dark:bg-muted sm:flex-row sm:items-center sm:p-5",
           className
         )}
       >
-        <span className="icon-tile h-11 w-11 bg-brand-green-600 text-white dark:bg-brand-green-500 dark:text-brand-green-950">
+        <span className="icon-tile h-11 w-11 bg-brand-green-600 text-white">
           <Gift className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
@@ -48,7 +48,7 @@ export function TrialPolicy({
             {shortDays} days from approval.{" "}
             <Link
               href="#billing-faq-trial"
-              className="rounded-sm font-medium text-brand-green-700 underline underline-offset-2 hover:text-brand-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-gold-300"
+              className="rounded-sm font-medium text-link underline underline-offset-2 hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               How it works
             </Link>
@@ -71,7 +71,7 @@ export function TrialPolicy({
         className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-brand-gold/20 blur-3xl"
       />
       <div className="relative">
-        <span className="icon-tile h-12 w-12 rounded-2xl bg-brand-green-600 text-white dark:bg-brand-green-500 dark:text-brand-green-950">
+        <span className="icon-tile h-12 w-12 rounded-2xl bg-brand-green-600 text-white">
           <Gift className="h-6 w-6" aria-hidden="true" />
         </span>
         <h2
@@ -83,8 +83,8 @@ export function TrialPolicy({
         <p className="mt-1 text-sm text-muted-foreground">One per ID-reviewed person.</p>
         <ul className="mt-4 space-y-2.5">
           {points.map((point) => (
-            <li key={point} className="flex items-start gap-2.5 text-sm text-foreground/90">
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-green/15 text-brand-green-700 dark:text-brand-gold-300">
+            <li key={point} className="flex items-start gap-2.5 text-sm text-foreground">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-green/15 text-link">
                 <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
               </span>
               {point}

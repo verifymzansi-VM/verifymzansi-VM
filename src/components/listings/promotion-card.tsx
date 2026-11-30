@@ -157,9 +157,7 @@ export const PromotionCard = memo(function PromotionCard({
       fitStrategy="smart"
       logoUrl={logoUrl}
       eyebrowClassName={
-        price != null && price > 0
-          ? undefined
-          : "text-[11px] font-bold text-brand-green-700 dark:text-brand-gold-300 sm:text-xs"
+        price != null && price > 0 ? undefined : "text-[11px] font-bold text-link sm:text-xs"
       }
       statusLabel={status?.label}
       statusClassName={status?.className}

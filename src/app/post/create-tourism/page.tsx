@@ -130,7 +130,7 @@ import {
 } from "@/app/post/_lib/post-field-steps";
 
 const SELECT_CLASS =
-  "flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm";
+  "flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground";
 
 const STEPS: PostFormStep[] = [
   {
@@ -2466,7 +2466,7 @@ function CreateTourismContent() {
                                             onChange={() =>
                                               toggleArrayItem(setAccommodationTypes, type)
                                             }
-                                            className="rounded border-gray-300"
+                                            className="rounded border-input accent-brand-green-600"
                                           />
                                           {type}
                                         </label>
@@ -2515,7 +2515,7 @@ function CreateTourismContent() {
                                             type="checkbox"
                                             checked={mealOptions.includes(m)}
                                             onChange={() => toggleArrayItem(setMealOptions, m)}
-                                            className="rounded border-gray-300"
+                                            className="rounded border-input accent-brand-green-600"
                                           />
                                           {m}
                                         </label>
@@ -2530,7 +2530,7 @@ function CreateTourismContent() {
                                         type="checkbox"
                                         checked={petsAllowed}
                                         onChange={(e) => setPetsAllowed(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       Pet-friendly
                                     </label>
@@ -2539,7 +2539,7 @@ function CreateTourismContent() {
                                         type="checkbox"
                                         checked={smokingAllowed}
                                         onChange={(e) => setSmokingAllowed(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       Smoking allowed
                                     </label>
@@ -2561,7 +2561,7 @@ function CreateTourismContent() {
                                           type="checkbox"
                                           checked={treatmentTypes.includes(t)}
                                           onChange={() => toggleArrayItem(setTreatmentTypes, t)}
-                                          className="rounded border-gray-300"
+                                          className="rounded border-input accent-brand-green-600"
                                         />
                                         {t}
                                       </label>
@@ -2592,7 +2592,7 @@ function CreateTourismContent() {
                                               type="checkbox"
                                               checked={activityTypes.includes(a)}
                                               onChange={() => toggleArrayItem(setActivityTypes, a)}
-                                              className="rounded border-gray-300"
+                                              className="rounded border-input accent-brand-green-600"
                                             />
                                             {a}
                                           </label>
@@ -2670,7 +2670,7 @@ function CreateTourismContent() {
                                         type="checkbox"
                                         checked={equipmentProvided}
                                         onChange={(e) => setEquipmentProvided(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       Equipment provided
                                     </label>
@@ -2733,7 +2733,7 @@ function CreateTourismContent() {
                                             type="checkbox"
                                             checked={servicesOffered.includes(s)}
                                             onChange={() => toggleArrayItem(setServicesOffered, s)}
-                                            className="rounded border-gray-300"
+                                            className="rounded border-input accent-brand-green-600"
                                           />
                                           {s}
                                         </label>
@@ -2756,7 +2756,7 @@ function CreateTourismContent() {
                                             onChange={() =>
                                               toggleArrayItem(setTourismSpecializations, s)
                                             }
-                                            className="rounded border-gray-300"
+                                            className="rounded border-input accent-brand-green-600"
                                           />
                                           {s}
                                         </label>
@@ -2775,7 +2775,7 @@ function CreateTourismContent() {
                                         type="checkbox"
                                         checked={guidedTours}
                                         onChange={(e) => setGuidedTours(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       Guided tours available
                                     </label>
@@ -2784,7 +2784,7 @@ function CreateTourismContent() {
                                         type="checkbox"
                                         checked={audioGuide}
                                         onChange={(e) => setAudioGuide(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       Audio guide available
                                     </label>
@@ -2854,7 +2854,7 @@ function CreateTourismContent() {
                                             type="checkbox"
                                             checked={vehicleTypes.includes(v)}
                                             onChange={() => toggleArrayItem(setVehicleTypes, v)}
-                                            className="rounded border-gray-300"
+                                            className="rounded border-input accent-brand-green-600"
                                           />
                                           {v}
                                         </label>
@@ -2886,7 +2886,7 @@ function CreateTourismContent() {
                                         type="checkbox"
                                         checked={deliveryCollection}
                                         onChange={(e) => setDeliveryCollection(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       Delivery &amp; Collection
                                     </label>
@@ -2895,7 +2895,7 @@ function CreateTourismContent() {
                                         type="checkbox"
                                         checked={insuranceIncluded}
                                         onChange={(e) => setInsuranceIncluded(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       Insurance included
                                     </label>
@@ -2904,7 +2904,7 @@ function CreateTourismContent() {
                                         type="checkbox"
                                         checked={gpsAvailable}
                                         onChange={(e) => setGpsAvailable(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       GPS Available
                                     </label>
@@ -2932,7 +2932,7 @@ function CreateTourismContent() {
                                               type="checkbox"
                                               checked={amenities.includes(a)}
                                               onChange={() => toggleArrayItem(setAmenities, a)}
-                                              className="rounded border-gray-300"
+                                              className="rounded border-input accent-brand-green-600"
                                             />
                                             {a}
                                           </label>
@@ -3022,7 +3022,7 @@ function CreateTourismContent() {
                                             onChange={() =>
                                               toggleArrayItem(setBackupUtilities, item.value)
                                             }
-                                            className="rounded border-gray-300"
+                                            className="rounded border-input accent-brand-green-600"
                                           />
                                           {item.label}
                                         </label>
@@ -3063,7 +3063,7 @@ function CreateTourismContent() {
                                         <select
                                           id="tgcsaGrading"
                                           aria-label="TGCSA Grading"
-                                          className="w-full rounded-md border px-3 py-2 text-sm"
+                                          className="w-full rounded-md border border-input px-3 py-2 text-sm text-foreground"
                                           value={tgcsaGrading}
                                           onChange={(e) => setTgcsaGrading(e.target.value)}
                                         >
@@ -3098,7 +3098,7 @@ function CreateTourismContent() {
                                       <select
                                         id="childPolicy"
                                         aria-label="Child policy"
-                                        className="w-full rounded-md border px-3 py-2 text-sm"
+                                        className="w-full rounded-md border border-input px-3 py-2 text-sm text-foreground"
                                         value={childPolicy}
                                         onChange={(e) => setChildPolicy(e.target.value)}
                                       >
@@ -3126,7 +3126,7 @@ function CreateTourismContent() {
                                         type="checkbox"
                                         checked={seasonalPricing}
                                         onChange={(e) => setSeasonalPricing(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       Has peak / off-peak seasonal pricing
                                     </label>
@@ -3390,7 +3390,7 @@ function CreateTourismContent() {
                                         onChange={() =>
                                           toggleArrayItem(setGatePayment, option.value)
                                         }
-                                        className="rounded border-gray-300"
+                                        className="rounded border-input accent-brand-green-600"
                                       />
                                       {option.label}
                                     </label>
@@ -3494,7 +3494,7 @@ function CreateTourismContent() {
                               type="checkbox"
                               checked={parkingAvailable}
                               onChange={(e) => setParkingAvailable(e.target.checked)}
-                              className="rounded border-gray-300"
+                              className="rounded border-input accent-brand-green-600"
                             />
                             Parking available
                           </label>
@@ -3503,7 +3503,7 @@ function CreateTourismContent() {
                               type="checkbox"
                               checked={foodDrinksAvailable}
                               onChange={(e) => setFoodDrinksAvailable(e.target.checked)}
-                              className="rounded border-gray-300"
+                              className="rounded border-input accent-brand-green-600"
                             />
                             Food &amp; drinks available
                           </label>
@@ -3536,7 +3536,7 @@ function CreateTourismContent() {
                                   type="checkbox"
                                   checked={eventAccessibility.includes(a)}
                                   onChange={() => toggleArrayItem(setEventAccessibility, a)}
-                                  className="rounded border-gray-300"
+                                  className="rounded border-input accent-brand-green-600"
                                 />
                                 {a}
                               </label>
@@ -3553,7 +3553,7 @@ function CreateTourismContent() {
                               <select
                                 id="rainPolicy"
                                 aria-label="Rain policy"
-                                className="w-full rounded-md border px-3 py-2 text-sm"
+                                className="w-full rounded-md border border-input px-3 py-2 text-sm text-foreground"
                                 value={rainPolicy}
                                 onChange={(e) => setRainPolicy(e.target.value)}
                               >
@@ -3611,7 +3611,7 @@ function CreateTourismContent() {
                             type="checkbox"
                             checked={publishAddress}
                             onChange={(e) => setPublishAddress(e.target.checked)}
-                            className="rounded border-gray-300"
+                            className="rounded border-input accent-brand-green-600"
                           />
                           Show my exact visitor address publicly
                         </label>
@@ -3655,7 +3655,7 @@ function CreateTourismContent() {
                                 toggleArrayItem(setJoinMethods, value);
                                 clearErrors("joinMethods", "meetingPoint", "pickupAreas");
                               }}
-                              className="mt-1 rounded border-gray-300"
+                              className="mt-1 rounded border-input accent-brand-green-600"
                             />
                             <span>
                               <span className="block font-medium">{label}</span>

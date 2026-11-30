@@ -108,7 +108,7 @@ export function BusinessDiscoveryBar() {
           <select
             id="business-category"
             aria-label="Category"
-            className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm"
+            className="flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground"
             value={filters.businessCategory || ""}
             disabled={!isInteractive}
             onChange={(event) =>
@@ -144,7 +144,7 @@ export function BusinessDiscoveryBar() {
               id="business-subcategory"
               value={filters.businessSubcategory || ""}
               disabled={!isInteractive}
-              className="h-11 w-full rounded-md border border-input bg-background px-3"
+              className="h-11 w-full rounded-md border border-input bg-muted px-3 text-foreground"
               onChange={(e) => setFilter("businessSubcategory", e.target.value || undefined)}
             >
               <option value="">All activities</option>
@@ -163,7 +163,7 @@ export function BusinessDiscoveryBar() {
             <Label htmlFor="business-organisation">Business Sponsor</Label>
             <select
               id="business-organisation"
-              className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm"
+              className="flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground"
               value={filters.organisation || ""}
               disabled={!isInteractive}
               onChange={(event) => setFilter("organisation", event.target.value || undefined)}
@@ -183,7 +183,7 @@ export function BusinessDiscoveryBar() {
             {filters.organisation ? (
               <Link
                 href={`/organisation/${filters.organisation}`}
-                className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-green-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-gold-300"
+                className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 View {selectedOrganisation?.name ?? "programme"} page
                 <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
@@ -197,7 +197,7 @@ export function BusinessDiscoveryBar() {
           <select
             id="business-province"
             aria-label="Province"
-            className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm"
+            className="flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground"
             value={filters.province || ""}
             disabled={!isInteractive}
             onChange={(event) => {
@@ -219,7 +219,7 @@ export function BusinessDiscoveryBar() {
           <select
             id="business-city"
             aria-label="City"
-            className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm"
+            className="flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground"
             value={filters.city || ""}
             onChange={(event) => setFilter("city", event.target.value || undefined)}
             disabled={!isInteractive || !filters.province}

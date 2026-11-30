@@ -97,7 +97,7 @@ export function IdentityCheckSettingsCard({
       {paused ? (
         <div
           role="status"
-          className="flex gap-3 rounded-xl border border-brand-gold-300/70 bg-brand-gold-50 p-3.5 text-sm text-brand-gold-900 dark:border-brand-gold-400/30 dark:bg-brand-gold-400/10 dark:text-brand-gold-100"
+          className="flex gap-3 rounded-xl border border-brand-gold-300/70 bg-brand-gold-50 p-3.5 text-sm text-meaning-star dark:border-brand-gold-400/30 dark:bg-brand-gold-400/10"
         >
           <Pause className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="space-y-2">
@@ -122,7 +122,7 @@ export function IdentityCheckSettingsCard({
       ) : (
         settings.mode !== "manual" && (
           <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-green-50 px-3 py-1 font-semibold text-brand-green-800 dark:bg-brand-green-500/10 dark:text-brand-gold-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-green-50 px-3 py-1 font-semibold text-link dark:bg-muted">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               Didit working
             </span>
@@ -143,7 +143,7 @@ export function IdentityCheckSettingsCard({
                 "flex gap-3 rounded-xl border p-4 text-sm",
                 waiting ? "cursor-not-allowed opacity-60" : "cursor-pointer",
                 selected
-                  ? "border-brand-green-600 bg-brand-green-50/60 ring-1 ring-brand-green-600 dark:bg-brand-green-500/10"
+                  ? "border-brand-green-600 bg-brand-green-50/60 ring-1 ring-brand-green-600 dark:bg-muted"
                   : "border-border"
               )}
             >
@@ -195,11 +195,7 @@ export function IdentityCheckSettingsCard({
       {notice && (
         <p
           role={notice.error ? "alert" : "status"}
-          className={
-            notice.error
-              ? "inline-form-error"
-              : "text-sm text-brand-green-700 dark:text-brand-gold-300"
-          }
+          className={notice.error ? "inline-form-error" : "text-sm text-link"}
         >
           {notice.message}
         </p>

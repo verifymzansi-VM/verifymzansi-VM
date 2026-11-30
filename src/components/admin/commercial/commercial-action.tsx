@@ -63,9 +63,7 @@ export function ActionMessage({
   return (
     <p
       role={message.tone === "error" ? "alert" : "status"}
-      className={
-        message.tone === "error" ? "text-sm text-destructive" : "text-sm text-brand-green-700"
-      }
+      className={message.tone === "error" ? "text-sm text-destructive" : "text-sm text-link"}
     >
       {message.text}
     </p>

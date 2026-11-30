@@ -49,7 +49,7 @@ function ReportActionButton({
       >
         Take action
       </Button>
-      {reason && <p className="text-[11px] text-muted-foreground">{reason}</p>}
+      {reason && <p className="text-[13px] text-muted-foreground">{reason}</p>}
     </div>
   );
 }
@@ -341,7 +341,7 @@ export function FlaggingQueueTable({
                       type="checkbox"
                       checked={emergency}
                       onChange={(e) => setEmergency(e.target.checked)}
-                      className="mt-1"
+                      className="mt-1 accent-brand-green-600"
                     />
                     <span>Contain now (emergency, up to 72 hours) — for ongoing fraud or harm</span>
                   </label>

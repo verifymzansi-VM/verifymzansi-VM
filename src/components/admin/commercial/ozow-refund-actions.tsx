@@ -209,7 +209,7 @@ function ReasonCodeField({
       <select
         required
         name="reasonCode"
-        className="mt-1 block w-full rounded-md border bg-background p-2"
+        className="mt-1 block w-full rounded-md border border-input bg-muted p-2 text-foreground"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >

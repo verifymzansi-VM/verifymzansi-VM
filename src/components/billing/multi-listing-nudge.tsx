@@ -34,7 +34,7 @@ export function MultiListingNudge({
       className={cn(
         "mx-auto flex max-w-4xl flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between",
         strong
-          ? "border-brand-green-600/50 bg-brand-green/[0.06] dark:bg-brand-green/10"
+          ? "border-brand-green-600/50 bg-brand-green/[0.06] dark:bg-muted"
           : "border-border/70 bg-muted/40",
         className
       )}

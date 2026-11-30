@@ -12,10 +12,9 @@ import { whatsappLink } from "@/lib/utils/contact-links";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONES: Record<string, string> = {
-  new: "bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200",
+  new: "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/15",
   read: "bg-muted text-muted-foreground",
-  contacted:
-    "bg-brand-green-50 text-brand-green-700 dark:bg-brand-green-500/15 dark:text-brand-gold-300",
+  contacted: "bg-brand-green-50 text-link dark:bg-muted",
   closed: "bg-muted text-muted-foreground",
 };
 
@@ -173,7 +172,7 @@ export function LeadsFeed({ initialLeads, ownerColumn, ownerId }: LeadsFeedProps
                       className={cn(
                         "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold",
                         isNew
-                          ? "bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200"
+                          ? "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/15"
                           : "bg-muted text-muted-foreground"
                       )}
                     >
@@ -205,7 +204,7 @@ export function LeadsFeed({ initialLeads, ownerColumn, ownerId }: LeadsFeedProps
                     </div>
                   </div>
                   {lead.message && (
-                    <p className="whitespace-pre-wrap break-words rounded-xl bg-muted/60 px-3.5 py-3 text-sm text-foreground/90">
+                    <p className="whitespace-pre-wrap break-words rounded-xl bg-muted/60 px-3.5 py-3 text-sm text-foreground">
                       {lead.message}
                     </p>
                   )}

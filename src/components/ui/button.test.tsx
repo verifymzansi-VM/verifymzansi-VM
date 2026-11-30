@@ -24,7 +24,7 @@ describe("Button variants", () => {
   it("has a quieter light-green tinted pill that is not filled green", () => {
     const tinted = classOf({ variant: "tinted" });
     expect(tinted).toMatch(/\bbg-brand-green-100\b/);
-    expect(tinted).toMatch(/\btext-brand-green-800\b/);
+    expect(tinted).toMatch(/\btext-link\b/);
     expect(tinted).not.toMatch(/\bbg-brand-green-600\b/);
     expect(tinted).not.toMatch(/\btext-white\b/);
   });

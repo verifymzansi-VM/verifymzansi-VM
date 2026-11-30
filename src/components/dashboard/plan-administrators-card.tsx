@@ -113,7 +113,7 @@ function PlanAdmins({ plan }: { plan: MultiListingPlanAdmins }) {
       {message ? (
         <p
           role={message.tone === "error" ? "alert" : "status"}
-          className={message.tone === "error" ? "text-destructive" : "text-brand-green-700"}
+          className={message.tone === "error" ? "text-destructive" : "text-link"}
         >
           {message.text}
         </p>

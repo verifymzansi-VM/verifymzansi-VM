@@ -340,7 +340,7 @@ function ContactActionsForTarget({
 
           {reportSent ? (
             <div className="flex flex-col items-center gap-3 py-6">
-              <CheckCircle className="h-10 w-10 text-brand-green" />
+              <CheckCircle className="h-10 w-10 text-meaning-ok" />
               <p className="font-medium">Report submitted</p>
               <p className="text-sm text-muted-foreground">{config.reportSuccessCopy}</p>
               <DialogClose asChild>
@@ -356,7 +356,7 @@ function ContactActionsForTarget({
                 <select
                   id="report-reason"
                   title="Report reason"
-                  className="h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm"
+                  className="h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground"
                   value={reportReason}
                   onChange={(e) => setReportReason(e.target.value)}
                 >

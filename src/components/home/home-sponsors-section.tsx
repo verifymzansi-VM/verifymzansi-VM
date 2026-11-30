@@ -21,9 +21,7 @@ export async function HomeSponsorsSection() {
     <section aria-labelledby="home-sponsors-title" className="border-t border-border/60">
       <div className="container-page py-12 sm:py-14">
         <div className="max-w-2xl">
-          <p className="text-xs font-bold text-brand-green-700 dark:text-brand-gold-300">
-            Business Sponsors
-          </p>
+          <p className="text-xs font-bold text-link">Business Sponsors</p>
           <h2 id="home-sponsors-title" className="section-title mt-2">
             Backed by local organisations
           </h2>

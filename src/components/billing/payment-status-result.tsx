@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 export type PaymentStatusTone = "success" | "pending" | "error" | "neutral";
 
 const TONE_STYLES: Record<PaymentStatusTone, string> = {
-  success: "bg-brand-green/10 text-brand-green-700 dark:bg-brand-green/15 dark:text-brand-gold-300",
-  pending: "bg-brand-gold/15 text-brand-gold-800 dark:bg-brand-gold/15 dark:text-brand-gold-300",
+  success: "bg-brand-green/10 text-link dark:bg-muted",
+  pending: "bg-brand-gold/15 text-meaning-star dark:bg-brand-gold/15",
   error: "bg-destructive/10 text-destructive",
   neutral: "bg-muted text-muted-foreground",
 };
@@ -70,11 +70,11 @@ export function PaymentStatusResult({
               {nextSteps.map((step) => (
                 <li
                   key={step}
-                  className="flex items-start gap-2.5 text-sm leading-6 text-foreground/85"
+                  className="flex items-start gap-2.5 text-sm leading-6 text-foreground"
                 >
                   <Check
                     aria-hidden="true"
-                    className="mt-1 h-4 w-4 shrink-0 text-brand-green-700 dark:text-brand-gold-300"
+                    className="mt-1 h-4 w-4 shrink-0 text-link"
                     strokeWidth={3}
                   />
                   {step}

@@ -53,7 +53,7 @@ export function DashboardMobileNav({ badges = {} }: { badges?: DashboardSidebarB
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
                     ? lightTealSelectedClassName
-                    : "border border-border bg-card text-foreground/80 hover:bg-muted"
+                    : "border border-border bg-card text-foreground hover:bg-muted"
                 )}
               >
                 <Icon aria-hidden="true" className="h-4 w-4" />

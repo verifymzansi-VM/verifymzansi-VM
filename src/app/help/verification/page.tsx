@@ -227,9 +227,7 @@ export default function VerificationHelpPage() {
                     <step.icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-xs font-semibold text-brand-green-700 dark:text-brand-gold-300">
-                      Step {index + 1}
-                    </p>
+                    <p className="text-xs font-semibold text-link">Step {index + 1}</p>
                     <h3 className="font-body text-base font-semibold text-foreground">
                       {step.name}
                     </h3>
@@ -253,7 +251,7 @@ export default function VerificationHelpPage() {
               {CAMERA_HELP.map((group) => (
                 <div key={group.title} className="surface-card p-5">
                   <div className="flex items-center gap-3">
-                    <span className="icon-tile bg-muted text-foreground/80">
+                    <span className="icon-tile bg-muted text-foreground">
                       <group.icon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <div>
@@ -265,7 +263,7 @@ export default function VerificationHelpPage() {
                   </div>
                   <ul className="mt-4 space-y-2">
                     {group.tips.map((tip) => (
-                      <li key={tip} className="flex gap-2.5 text-sm leading-6 text-foreground/85">
+                      <li key={tip} className="flex gap-2.5 text-sm leading-6 text-foreground">
                         <span
                           aria-hidden="true"
                           className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-green-600 dark:bg-brand-green-400"
@@ -304,9 +302,9 @@ export default function VerificationHelpPage() {
                     <p className="text-sm leading-6 text-muted-foreground">{entry.description}</p>
                     <ul className="mt-3 space-y-2">
                       {entry.tips.map((tip) => (
-                        <li key={tip} className="flex gap-2.5 text-sm leading-6 text-foreground/85">
+                        <li key={tip} className="flex gap-2.5 text-sm leading-6 text-foreground">
                           <CheckCircle2
-                            className="mt-1 h-4 w-4 shrink-0 text-brand-green-700 dark:text-brand-gold-300"
+                            className="mt-1 h-4 w-4 shrink-0 text-meaning-ok"
                             aria-hidden="true"
                           />
                           {tip}
@@ -332,7 +330,7 @@ export default function VerificationHelpPage() {
                 Email{" "}
                 <a
                   href={`mailto:${SUPPORT_CONTACT_EMAIL}`}
-                  className="font-semibold text-brand-green-700 underline underline-offset-4 dark:text-brand-gold-300"
+                  className="font-semibold text-link underline underline-offset-4"
                 >
                   {SUPPORT_CONTACT_EMAIL}
                 </a>{" "}

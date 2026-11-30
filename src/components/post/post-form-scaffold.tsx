@@ -37,7 +37,7 @@ const AREA_STYLES: Record<PostFormArea, AreaStyle> = {
   market: {
     icon: ShoppingBag,
     tile: "area-market-tile",
-    pill: "border-brand-green-200 bg-brand-green-50 text-brand-green-800 dark:border-brand-green-800 dark:bg-brand-green-950/60 dark:text-brand-gold-200",
+    pill: "border-brand-green-200 bg-brand-green-50 text-link dark:border-border dark:bg-muted",
     bar: "bg-brand-green-600 dark:bg-brand-green-400",
   },
   business: {
@@ -493,7 +493,7 @@ export function PostDraftStatus({ lastSavedAt, onDiscard }: PostDraftStatusProps
       <button
         type="button"
         onClick={onDiscard}
-        className="inline-flex min-h-11 items-center rounded-lg px-1 font-semibold text-foreground/80 underline-offset-4 transition-colors hover:text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 items-center rounded-lg px-1 font-semibold text-foreground underline-offset-4 transition-colors hover:text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         Discard draft
       </button>

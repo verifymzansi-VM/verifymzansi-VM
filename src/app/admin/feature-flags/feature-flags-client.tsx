@@ -247,7 +247,7 @@ function FlagCard({
               <select
                 id={modeFieldId}
                 title="Flag rollout mode"
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                className="flex h-9 w-full rounded-md border border-input bg-muted px-3 py-1 text-sm text-foreground"
                 value={editMode}
                 onChange={(e) => setEditMode(e.target.value as FlagMode)}
               >

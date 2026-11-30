@@ -6,7 +6,7 @@ function RetryButton({ onRetry }: { onRetry: () => void }) {
     <button
       type="button"
       onClick={onRetry}
-      className="-my-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-green-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-gold-300"
+      className="-my-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
       Retry
@@ -28,11 +28,8 @@ function SecurityCheckMessage({
       role="alert"
       className="flex items-center gap-3 rounded-xl border border-brand-red/25 bg-brand-red-50 px-3.5 py-2.5 dark:border-brand-red/30 dark:bg-brand-red/10"
     >
-      <AlertCircle
-        className="h-4 w-4 shrink-0 text-brand-red-700 dark:text-brand-red-300"
-        aria-hidden="true"
-      />
-      <p className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-brand-red-800 dark:text-brand-red-200">
+      <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+      <p className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-destructive">
         {message}
       </p>
       {canRetry ? <RetryButton onRetry={onRetry} /> : null}

@@ -213,7 +213,7 @@ export function MySlots({
                         </p>
                       ) : null}
                       {slot.renewed_until && slot.renewals.length > 0 ? (
-                        <p className="text-xs font-medium text-brand-green-700 dark:text-brand-gold-300">
+                        <p className="text-xs font-medium text-link">
                           {`Renewed until ${formatSaLongDate(slot.renewed_until)}`}
                         </p>
                       ) : null}
@@ -224,7 +224,7 @@ export function MySlots({
                       "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold",
                       ended || upcoming
                         ? "bg-muted text-muted-foreground"
-                        : "bg-brand-green/10 text-brand-green-700 dark:text-brand-gold-300"
+                        : "bg-brand-green/10 text-link"
                     )}
                   >
                     {ended ? "Ended" : upcoming ? "Not started" : daysLeft(slot.ends_at, now)}
@@ -240,7 +240,7 @@ export function MySlots({
                         {post.title ?? "Untitled post"}
                       </Link>
                       {moving.has(post.id) ? (
-                        <span className="text-xs font-medium text-brand-green-700 dark:text-brand-gold-300">
+                        <span className="text-xs font-medium text-link">
                           Moving into your package
                         </span>
                       ) : ended && post.deletes_at ? (
@@ -265,7 +265,7 @@ export function MySlots({
                       </span>
                       <Link
                         href="/post/create"
-                        className="inline-flex min-h-11 items-center font-medium text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300"
+                        className="inline-flex min-h-11 items-center font-medium text-link underline underline-offset-2"
                       >
                         Create a post
                       </Link>

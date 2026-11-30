@@ -41,12 +41,11 @@ interface ListingManagerMiniProps {
 /*  Status config                                                      */
 /* ------------------------------------------------------------------ */
 
-const LIVE_TONE =
-  "bg-brand-green-50 text-brand-green-700 ring-brand-green/20 dark:bg-brand-green-500/15 dark:text-brand-gold-300";
+const LIVE_TONE = "bg-brand-green-50 text-link ring-brand-green/20 dark:bg-muted";
 const PENDING_TONE =
-  "bg-brand-gold-50 text-brand-gold-900 ring-brand-gold-400/40 dark:bg-brand-gold-400/15 dark:text-brand-gold-200";
+  "bg-brand-gold-50 text-meaning-star ring-brand-gold-400/40 dark:bg-brand-gold-400/15";
 const REJECTED_TONE =
-  "bg-brand-red-50 text-brand-red-700 ring-brand-red-300 dark:bg-brand-red-500/15 dark:text-brand-red-300";
+  "bg-brand-red-50 text-destructive ring-brand-red-300 dark:bg-brand-red-500/15";
 const NEUTRAL_TONE = "bg-muted text-muted-foreground ring-border";
 
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
@@ -253,7 +252,7 @@ export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps
       <div className="border-t border-border/60">
         {visible.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-4 py-8 text-center">
-            <Package aria-hidden="true" className="mb-2 h-6 w-6 text-muted-foreground/60" />
+            <Package aria-hidden="true" className="mb-2 h-6 w-6 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
               No {tabDef.label.toLowerCase()} posts right now.
             </p>
@@ -282,7 +281,7 @@ export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center">
-                        <Package aria-hidden="true" className="h-5 w-5 text-muted-foreground/60" />
+                        <Package aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
                       </div>
                     )}
                   </div>
@@ -314,7 +313,7 @@ export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps
                     {showExpiry ? (
                       <ExpiryCountdownBadge
                         expiresAt={post.expires_at}
-                        className="mt-1 flex text-xs font-medium text-brand-gold-800 dark:text-brand-gold-300"
+                        className="mt-1 flex text-xs font-medium text-meaning-star"
                         iconClassName="h-3.5 w-3.5"
                       />
                     ) : null}

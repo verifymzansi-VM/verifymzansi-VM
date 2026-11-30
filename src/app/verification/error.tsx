@@ -23,7 +23,7 @@ export default function VerificationError({
       <div className="surface-card mx-auto w-full max-w-md p-6 text-center sm:p-8">
         <span
           aria-hidden="true"
-          className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-red-50 text-brand-red-700 dark:bg-brand-red-500/15 dark:text-brand-red-300"
+          className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-red-50 text-destructive dark:bg-brand-red-500/15"
         >
           <ShieldAlert className="h-7 w-7" />
         </span>
@@ -54,7 +54,7 @@ export default function VerificationError({
         <Link
           href="/help/verification"
           prefetch={false}
-          className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand-green-700 underline-offset-4 hover:underline dark:text-brand-gold-300"
+          className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-link underline-offset-4 hover:underline"
         >
           Get verification help
         </Link>

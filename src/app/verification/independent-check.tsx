@@ -41,8 +41,7 @@ import { FieldGroupHeading, StatusCallout, StepActions } from "./verification-ui
  * today.
  */
 
-const LINK =
-  "font-semibold text-brand-green-700 underline underline-offset-2 dark:text-brand-gold-300";
+const LINK = "font-semibold text-link underline underline-offset-2";
 
 /**
  * The member's route and latest check, read when the ID step opens and every
@@ -161,10 +160,10 @@ export function useIdentityCheckPolling(
 
 function InfoRow({ icon: Icon, children }: { icon: typeof IdCard; children: ReactNode }) {
   return (
-    <li className="flex items-start gap-3 text-sm leading-6 text-foreground/85">
+    <li className="flex items-start gap-3 text-sm leading-6 text-foreground">
       <span
         aria-hidden="true"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"
       >
         <Icon className="h-4 w-4" />
       </span>
@@ -252,7 +251,7 @@ export function IndependentCheckStart({
         />
         <Label
           htmlFor="identity-check-consent"
-          className="cursor-pointer text-sm font-normal leading-6 text-foreground/85"
+          className="cursor-pointer text-sm font-normal leading-6 text-foreground"
         >
           I agree that VerifyMzansi asks Didit, our independent verification partner, to check my ID
           and my face, with my data held in Ireland (European Union) and some of Didit&apos;s
@@ -364,7 +363,7 @@ export function IndependentCheckChecking() {
     <div role="status" className="space-y-3 px-2 py-6 text-center">
       <span
         aria-hidden="true"
-        className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-green-600/10 text-brand-green-700 dark:bg-brand-green-400/15 dark:text-brand-gold-300"
+        className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-green-600/10 text-link dark:bg-muted"
       >
         <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
       </span>

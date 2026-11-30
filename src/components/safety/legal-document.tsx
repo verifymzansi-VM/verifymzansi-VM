@@ -32,7 +32,7 @@ function TocLinks({ sections }: { sections: LegalSection[] }) {
             href={`#${section.id}`}
             className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="w-5 shrink-0 text-xs font-semibold tabular-nums text-brand-green-700 dark:text-brand-gold-300">
+            <span className="w-5 shrink-0 text-xs font-semibold tabular-nums text-link">
               {index + 1}.
             </span>
             <span className="leading-5">{section.navLabel ?? section.title}</span>
@@ -92,7 +92,7 @@ export function LegalDocument({
             </details>
 
             {summary && (
-              <div className="mb-10 max-w-prose rounded-2xl border border-brand-green/20 bg-brand-green/5 p-5 text-sm leading-6 text-foreground/85 dark:bg-brand-green/10">
+              <div className="mb-10 max-w-prose rounded-2xl border border-brand-green/20 bg-brand-green/5 p-5 text-sm leading-6 text-foreground dark:bg-muted">
                 {summary}
               </div>
             )}
@@ -111,7 +111,7 @@ export function LegalDocument({
                   >
                     <span
                       aria-hidden="true"
-                      className="text-sm font-semibold tabular-nums text-brand-green-700 dark:text-brand-gold-300"
+                      className="text-sm font-semibold tabular-nums text-link"
                     >
                       {index + 1}.
                     </span>
@@ -146,7 +146,7 @@ export function LegalBlocks({ paragraphs }: { paragraphs: readonly string[] }) {
   }
 
   return (
-    <div className="max-w-prose space-y-4 text-[15px] leading-7 text-foreground/80">
+    <div className="max-w-prose space-y-4 text-[15px] leading-7 text-foreground">
       {blocks.map((block, index) =>
         block.type === "p" ? (
           <p key={index}>{block.text}</p>

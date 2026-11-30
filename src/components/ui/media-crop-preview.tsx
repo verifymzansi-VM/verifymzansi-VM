@@ -161,7 +161,7 @@ export function MediaCropPreview({
               {/* Focal point indicator */}
               <div className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand-green-600 shadow left-[var(--focal-pos-x)] top-[var(--focal-pos-y)]" />
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               {naturalSize.w}×{naturalSize.h}px
             </p>
           </div>

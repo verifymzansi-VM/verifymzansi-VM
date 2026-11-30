@@ -257,7 +257,7 @@ export default function PaymentStatusPanel({
         {paymentId && status !== "missing" ? (
           <>
             {" "}
-            Reference: <span className="font-mono text-foreground/80">{paymentId}</span>
+            Reference: <span className="font-mono text-foreground">{paymentId}</span>
           </>
         ) : null}
       </p>

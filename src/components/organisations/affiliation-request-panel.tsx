@@ -263,7 +263,7 @@ export function AffiliationRequestPanel({
                   type="checkbox"
                   checked={shareName}
                   onChange={(e) => setShareName(e.target.checked)}
-                  className="mt-1 h-4 w-4"
+                  className="mt-1 h-4 w-4 accent-brand-green-600"
                 />
                 Also share my verified legal name as the business representative
               </label>
@@ -273,7 +273,7 @@ export function AffiliationRequestPanel({
                   required
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-1 h-4 w-4"
+                  className="mt-1 h-4 w-4 accent-brand-green-600"
                 />
                 I consent to VerifyMzansi sharing this information with {selected.name} so it can
                 confirm my business&apos;s participation.
@@ -287,9 +287,7 @@ export function AffiliationRequestPanel({
         {message ? (
           <p
             role={message.tone === "error" ? "alert" : "status"}
-            className={
-              message.tone === "error" ? "text-sm text-destructive" : "text-sm text-brand-green-700"
-            }
+            className={message.tone === "error" ? "text-sm text-destructive" : "text-sm text-link"}
           >
             {message.text}
           </p>

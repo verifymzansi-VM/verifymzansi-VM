@@ -7,10 +7,7 @@ export function CopyNotice({ title }: { title: string }) {
       role="note"
       className="flex items-start gap-3 rounded-2xl border border-brand-gold-300/70 bg-brand-gold-50 p-4 text-sm leading-6 text-foreground dark:border-brand-gold-400/30 dark:bg-brand-gold-400/10"
     >
-      <Copy
-        aria-hidden="true"
-        className="mt-1 h-4 w-4 shrink-0 text-brand-gold-800 dark:text-brand-gold-300"
-      />
+      <Copy aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-meaning-star" />
       <p>
         <span className="font-semibold">Copy of &ldquo;{title}&rdquo;.</span> Everything except the
         video is filled in. Change what is different on each step. The copy waits in Drafts until
@@ -35,7 +32,7 @@ export function CopyFinalCheck({ sameTitle }: { sameTitle: boolean }) {
   return (
     <div className="space-y-2 text-sm">
       {sameTitle ? (
-        <p className="text-brand-gold-900 dark:text-brand-gold-200">
+        <p className="text-meaning-star">
           <span className="font-semibold">Same title as the post you copied.</span> Add what is
           different, like the colour or year, so buyers can tell them apart.
         </p>

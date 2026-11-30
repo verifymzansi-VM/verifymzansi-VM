@@ -4,7 +4,7 @@
 const ACCENTS = {
   green: {
     box: "accent-brand-green-600",
-    link: "text-brand-green-700 dark:text-brand-gold-300",
+    link: "text-link",
   },
   blue: {
     box: "accent-brand-blue-600",

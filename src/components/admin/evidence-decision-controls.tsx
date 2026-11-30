@@ -190,7 +190,7 @@ export function EvidenceDecisionControls({
             <select
               title="Reason code"
               aria-label="Reason code"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="w-full rounded-md border border-input bg-muted px-3 py-2 text-sm text-foreground"
               value={reasonCode}
               onChange={(e) => setReasonCode(e.target.value)}
             >
@@ -211,7 +211,7 @@ export function EvidenceDecisionControls({
             <select
               title="Override reason code"
               aria-label="Override reason code"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="w-full rounded-md border border-input bg-muted px-3 py-2 text-sm text-foreground"
               value={overrideReasonCode}
               onChange={(e) => setOverrideReasonCode(e.target.value)}
             >
@@ -239,7 +239,7 @@ export function EvidenceDecisionControls({
                   key={i}
                   type="button"
                   onClick={() => setReasonNote(template)}
-                  className="rounded-full border border-warm-200/70 dark:border-warm-700/70 bg-warm-50 dark:bg-warm-900 px-2 py-0.5 text-[10px] hover:bg-warm-100 dark:hover:bg-warm-800"
+                  className="rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] hover:bg-muted"
                 >
                   {template.slice(0, 45)}…
                 </button>

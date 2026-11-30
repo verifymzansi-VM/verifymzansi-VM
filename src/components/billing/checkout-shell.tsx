@@ -17,10 +17,7 @@ export function CheckoutShell({ children }: { children: React.ReactNode }) {
             <BrandLogo size="sm" />
           </Link>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm">
-            <LockKeyhole
-              aria-hidden="true"
-              className="h-4 w-4 text-brand-green-700 dark:text-brand-gold-300"
-            />
+            <LockKeyhole aria-hidden="true" className="h-4 w-4 text-link" />
             Secure checkout
           </span>
         </div>

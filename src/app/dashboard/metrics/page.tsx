@@ -157,7 +157,7 @@ export default async function MetricsPage() {
       value: leadCount || 0,
       icon: MessageSquare,
       description: "Contact requests",
-      tone: "bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200",
+      tone: "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/15",
     },
     {
       label: "Lead rate",

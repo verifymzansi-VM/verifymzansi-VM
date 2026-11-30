@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * final "yes, delete" in a confirm box.
  */
 const PRIMARY =
-  "btn-shine bg-brand-green-600 text-white shadow-sm shadow-brand-green/25 motion-safe:hover:-translate-y-0.5 hover:bg-brand-green-700 hover:shadow-md hover:shadow-brand-green/30 active:bg-brand-green-800 disabled:bg-brand-green-200 disabled:text-brand-green-900 disabled:opacity-100 dark:bg-brand-green-500 dark:hover:bg-brand-green-400 dark:text-brand-green-950";
+  "btn-shine bg-brand-green-600 text-white shadow-sm shadow-brand-green/25 motion-safe:hover:-translate-y-0.5 hover:bg-brand-green-700 hover:shadow-md hover:shadow-brand-green/30 active:bg-brand-green-800 disabled:bg-brand-green-200 disabled:text-brand-green-900 disabled:opacity-100 dark:disabled:bg-muted dark:disabled:text-muted-foreground";
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold ring-offset-background transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none active:scale-[0.98] [&_svg]:shrink-0",
@@ -24,11 +24,11 @@ const buttonVariants = cva(
         outline:
           "border border-input bg-card text-foreground hover:border-foreground/30 hover:bg-muted/70",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/70",
-        ghost: "text-foreground/80 hover:bg-muted hover:text-foreground",
+        ghost: "text-foreground hover:bg-muted hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         /** A quieter green action (light green pill), e.g. the header's Register and + Post. */
         tinted:
-          "bg-brand-green-100 text-brand-green-800 hover:bg-brand-green-200 active:bg-brand-green-300 dark:bg-brand-green-900/60 dark:text-brand-green-100 dark:hover:bg-brand-green-900",
+          "bg-brand-green-100 text-link hover:bg-brand-green-200 active:bg-brand-green-300 dark:bg-muted dark:hover:bg-muted/70",
         /** Same look as `default`; kept so existing call sites read the same. */
         "trust-verified": PRIMARY,
         /** The one main action on a dark-green brand band. */

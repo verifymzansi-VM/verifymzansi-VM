@@ -122,7 +122,7 @@ export function DashboardNavCount({ badge }: { badge: DashboardNavBadge }) {
         "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums",
         badge.tone === "alert"
           ? "bg-brand-red-600 text-white"
-          : "bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/20 dark:text-brand-gold-200"
+          : "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/20"
       )}
     >
       <span aria-hidden="true">{badge.count > 99 ? "99+" : badge.count}</span>
@@ -161,9 +161,7 @@ export function DashboardSidebar({ badges = {}, onSignOut }: DashboardSidebarPro
             aria-hidden="true"
             className={cn(
               "h-[18px] w-[18px]",
-              isActive
-                ? "text-brand-green-700 dark:text-brand-gold-300"
-                : "text-muted-foreground group-hover:text-foreground"
+              isActive ? "text-link" : "text-muted-foreground group-hover:text-foreground"
             )}
           />
           <span className="flex-1 truncate">{item.label}</span>
@@ -199,10 +197,7 @@ export function DashboardSidebar({ badges = {}, onSignOut }: DashboardSidebarPro
             className="block rounded-2xl border border-brand-green/25 bg-card p-3.5 elev-xs transition-colors hover:border-brand-green/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <BrandShield
-                aria-hidden="true"
-                className="h-4 w-4 text-brand-green-700 dark:text-brand-gold-300"
-              />
+              <BrandShield aria-hidden="true" className="h-4 w-4 text-link" />
               {badges.pendingReview ? "Verification in review" : "Finish verification"}
             </p>
             <div

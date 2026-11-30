@@ -242,7 +242,7 @@ export function ContinueCapture() {
                     : "Matched to your ID photo. Only our review team sees it."
                 }
               >
-                <div className="flex items-start gap-3 rounded-2xl border border-brand-green-600/20 bg-brand-green-50 p-4 text-brand-green-900 dark:border-brand-green-400/20 dark:bg-brand-green-500/10 dark:text-brand-gold-100">
+                <div className="flex items-start gap-3 rounded-2xl border border-brand-green-600/20 bg-brand-green-50 p-4 text-foreground dark:border-border dark:bg-muted">
                   <span
                     aria-hidden="true"
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-green-600/10"

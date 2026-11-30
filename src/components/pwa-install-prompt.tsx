@@ -134,7 +134,7 @@ export function PwaInstallPrompt() {
         <div className="absolute inset-0 bg-gradient-to-r from-brand-green/10 to-transparent pointer-events-none" />
 
         <div className="flex items-center gap-3 relative z-10">
-          <div className="icon-tile h-11 w-11 bg-brand-green/10 text-brand-green dark:bg-brand-green/15 dark:text-brand-gold-300">
+          <div className="icon-tile h-11 w-11 bg-brand-green/10 text-brand-green dark:bg-muted dark:text-link">
             <Download className="w-5 h-5" />
           </div>
           <div>

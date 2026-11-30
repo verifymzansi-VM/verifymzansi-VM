@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 type StatePanelTone = "error" | "neutral";
 
 const TONE_TILE: Record<StatePanelTone, string> = {
-  error: "bg-brand-red/10 text-brand-red-700 dark:bg-brand-red/15 dark:text-brand-red-300",
+  error: "bg-brand-red/10 text-destructive dark:bg-brand-red/15",
   neutral: "area-market-tile",
 };
 
@@ -100,7 +100,7 @@ export function StatePanel({
                 autoComplete="off"
                 enterKeyHint="search"
                 placeholder="Search VerifyMzansi"
-                className="h-11 w-full rounded-full border border-input bg-card pl-10 pr-4 text-[15px] text-foreground placeholder:text-muted-foreground/80 focus:border-brand-green/50 focus:outline-none focus:ring-4 focus:ring-brand-green/15"
+                className="h-11 w-full rounded-full border border-input bg-card pl-10 pr-4 text-[15px] text-foreground placeholder:text-muted-foreground focus:border-brand-green/50 focus:outline-none focus:ring-4 focus:ring-brand-green/15"
               />
             </div>
           </form>
@@ -109,7 +109,7 @@ export function StatePanel({
             <Link
               href="/contact"
               prefetch={false}
-              className="inline-flex min-h-11 items-center font-semibold text-brand-green-700 underline-offset-4 hover:underline dark:text-brand-gold-300"
+              className="inline-flex min-h-11 items-center font-semibold text-link underline-offset-4 hover:underline"
             >
               Contact support
             </Link>

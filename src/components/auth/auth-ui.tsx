@@ -71,8 +71,8 @@ export function AuthFieldHint({ id, children }: { id: string; children: ReactNod
 
 const NOTICE_TONES = {
   success: {
-    box: "border-brand-green/25 bg-brand-green-50 dark:border-brand-green/30 dark:bg-brand-green/10",
-    icon: "bg-brand-green-600 text-white dark:bg-brand-green-500 dark:text-brand-green-950",
+    box: "border-brand-green/25 bg-brand-green-50 dark:border-border dark:bg-muted",
+    icon: "bg-brand-green-600 text-white",
   },
   info: {
     box: "border-brand-blue/20 bg-brand-blue-50 dark:border-brand-blue/30 dark:bg-brand-blue/10",
@@ -120,7 +120,7 @@ export function AuthNotice({
       <div className="min-w-0 flex-1 space-y-1.5">
         <p className="text-[15px] font-semibold text-foreground">{title}</p>
         {children ? (
-          <div className="space-y-3 text-sm leading-6 text-foreground/75">{children}</div>
+          <div className="space-y-3 text-sm leading-6 text-foreground">{children}</div>
         ) : null}
       </div>
     </div>
@@ -128,9 +128,9 @@ export function AuthNotice({
 }
 
 const ICON_TILE_TONES = {
-  green: "bg-brand-green/10 text-brand-green-700 dark:bg-brand-green/15 dark:text-brand-gold-300",
-  gold: "bg-brand-gold/15 text-brand-gold-800 dark:text-brand-gold-300",
-  red: "bg-brand-red/10 text-brand-red-700 dark:bg-brand-red/15 dark:text-brand-red-300",
+  green: "bg-brand-green/10 text-link dark:bg-muted",
+  gold: "bg-brand-gold/15 text-meaning-star",
+  red: "bg-brand-red/10 text-destructive dark:bg-brand-red/15",
 } as const;
 
 /** Large icon tile shown above the heading on single-purpose auth screens. */
@@ -172,10 +172,7 @@ export function AuthReassurance() {
           key={text}
           className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground"
         >
-          <Icon
-            className="h-3.5 w-3.5 text-brand-green-700 dark:text-brand-gold-300"
-            aria-hidden="true"
-          />
+          <Icon className="h-3.5 w-3.5 text-link" aria-hidden="true" />
           {text}
         </li>
       ))}

@@ -173,17 +173,14 @@ function InlinePlanGrid({
                 {features.map((feat) => (
                   <li key={feat.text} className="flex items-center gap-1.5">
                     {feat.enabled ? (
-                      <Check
-                        aria-hidden="true"
-                        className="h-4 w-4 flex-shrink-0 text-brand-green-700 dark:text-brand-gold-300"
-                      />
+                      <Check aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-link" />
                     ) : (
                       <X
                         aria-hidden="true"
-                        className="h-4 w-4 flex-shrink-0 text-muted-foreground/60"
+                        className="h-4 w-4 flex-shrink-0 text-muted-foreground"
                       />
                     )}
-                    <span className={feat.enabled ? "text-foreground/85" : "text-muted-foreground"}>
+                    <span className={feat.enabled ? "text-foreground" : "text-muted-foreground"}>
                       {feat.text}
                     </span>
                   </li>
@@ -330,10 +327,7 @@ export function PlanGate({
     return (
       <div className="flex items-center justify-center py-8">
         <div className="text-center space-y-3">
-          <Loader2
-            aria-hidden="true"
-            className="mx-auto h-8 w-8 animate-spin text-brand-green-600 dark:text-brand-gold-300"
-          />
+          <Loader2 aria-hidden="true" className="mx-auto h-8 w-8 animate-spin text-link" />
           <p role="status" className="text-sm text-muted-foreground">
             Checking your plan…
           </p>
@@ -419,7 +413,7 @@ export function PlanGate({
   if (freePosting) {
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-teal-500/25 bg-teal-500/5 px-4 py-3 text-sm text-foreground/90">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-teal-500/25 bg-teal-500/5 px-4 py-3 text-sm text-foreground">
           <Badge className={AREA_COLORS[area]}>Events</Badge>
           <span>
             Events are <strong>free</strong> and stay visible until the event ends. They do not use
@@ -438,7 +432,7 @@ export function PlanGate({
   if (planInfo.tier === "free" && !planInfo.isTrial) {
     return (
       <div className="space-y-3">
-        <div className="rounded-2xl border border-brand-green/25 bg-brand-green/[0.06] p-4 dark:bg-brand-green/10">
+        <div className="rounded-2xl border border-brand-green/25 bg-brand-green/[0.06] p-4 dark:bg-muted">
           <h2 className="font-display text-lg font-bold text-foreground">
             Choose your plan to start posting
           </h2>
@@ -455,10 +449,7 @@ export function PlanGate({
 
         <p className="text-center text-xs text-muted-foreground">
           One reusable posting slot per plan, with no automatic renewal.{" "}
-          <Link
-            href="/billing"
-            className="rounded-sm font-medium text-brand-green-700 underline dark:text-brand-gold-300"
-          >
+          <Link href="/billing" className="rounded-sm font-medium text-link underline">
             View full plan details
           </Link>
         </p>
@@ -481,7 +472,7 @@ export function PlanGate({
             <div className="flex items-start gap-3">
               <AlertTriangle
                 aria-hidden="true"
-                className="h-7 w-7 flex-shrink-0 text-brand-gold-700 dark:text-brand-gold-300"
+                className="h-7 w-7 flex-shrink-0 text-meaning-star"
               />
               <div>
                 <h2 className="font-display text-lg font-bold">
@@ -582,18 +573,18 @@ function PlanPickerWithTrial({
     <div className="space-y-3">
       {/* Header + Free Post Combined */}
       {planInfo.isTrial ? (
-        <div className="rounded-2xl border border-brand-green/25 bg-brand-green/[0.06] p-4 dark:bg-brand-green/10 sm:p-5">
+        <div className="rounded-2xl border border-brand-green/25 bg-brand-green/[0.06] p-4 dark:bg-muted sm:p-5">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <div className="flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-display text-lg font-bold text-foreground">
                   Choose how you want to post
                 </h2>
-                <Badge className="border-0 bg-brand-gold/20 text-xs font-semibold text-brand-gold-800 hover:bg-brand-gold/20 dark:text-brand-gold-200">
+                <Badge className="border-0 bg-brand-gold/20 text-xs font-semibold text-meaning-star hover:bg-brand-gold/20">
                   {planInfo.postingLimitBypassEnabled ? "Testing mode" : "Free trial"}
                 </Badge>
               </div>
-              <p className="text-sm font-medium text-foreground/85">
+              <p className="text-sm font-medium text-foreground">
                 {planInfo.postingLimitBypassEnabled
                   ? `Posting limits bypassed: ${FREE_POST_CONFIG.maxPhotos} photos and ${FREE_POST_CONFIG.maxVideos} video`
                   : "One introductory post across all three areas"}
@@ -617,7 +608,7 @@ function PlanPickerWithTrial({
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-brand-green/25 bg-brand-green/[0.06] p-4 dark:bg-brand-green/10">
+        <div className="rounded-2xl border border-brand-green/25 bg-brand-green/[0.06] p-4 dark:bg-muted">
           <h2 className="font-display text-lg font-bold text-foreground">
             Choose how you want to post
           </h2>
@@ -645,10 +636,7 @@ function PlanPickerWithTrial({
 
       <p className="text-center text-xs text-muted-foreground">
         Paid once, no automatic renewal.{" "}
-        <Link
-          href="/billing"
-          className="rounded-sm font-medium text-brand-green-700 underline dark:text-brand-gold-300"
-        >
+        <Link href="/billing" className="rounded-sm font-medium text-link underline">
           View full plan details
         </Link>
       </p>

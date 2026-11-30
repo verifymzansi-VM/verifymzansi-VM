@@ -321,14 +321,13 @@ function getStatusTone(status: VerificationStatus): CalloutTone {
 }
 
 const STATUS_CHIP_CLASSES: Record<VerificationStatus, string> = {
-  approved:
-    "bg-brand-green-50 text-brand-green-800 ring-brand-green-600/20 dark:bg-brand-green-500/10 dark:text-brand-gold-200 dark:ring-brand-green-400/25",
+  approved: "bg-meaning-ok/10 text-meaning-ok ring-meaning-ok/30",
   pending:
-    "bg-brand-gold-50 text-brand-gold-900 ring-brand-gold-400/40 dark:bg-brand-gold-400/10 dark:text-brand-gold-100 dark:ring-brand-gold-400/25",
+    "bg-brand-gold-50 text-meaning-star ring-brand-gold-400/40 dark:bg-brand-gold-400/10 dark:ring-brand-gold-400/25",
   rejected:
-    "bg-brand-red-50 text-brand-red-800 ring-brand-red-600/20 dark:bg-brand-red-500/10 dark:text-brand-red-200 dark:ring-brand-red-400/25",
+    "bg-brand-red-50 text-destructive ring-brand-red-600/20 dark:bg-brand-red-500/10 dark:ring-brand-red-400/25",
   needs_resubmission:
-    "bg-brand-red-50 text-brand-red-800 ring-brand-red-600/20 dark:bg-brand-red-500/10 dark:text-brand-red-200 dark:ring-brand-red-400/25",
+    "bg-brand-red-50 text-destructive ring-brand-red-600/20 dark:bg-brand-red-500/10 dark:ring-brand-red-400/25",
 };
 
 function shouldReplaceStepStatus(
@@ -1574,7 +1573,7 @@ export default function VerificationPage() {
                   className="mt-2 flex items-center gap-2 text-sm leading-6 text-muted-foreground sm:text-base"
                 >
                   <Loader2
-                    className="h-4 w-4 shrink-0 animate-spin text-brand-green-700 motion-reduce:animate-none dark:text-brand-gold-300"
+                    className="h-4 w-4 shrink-0 animate-spin text-link motion-reduce:animate-none"
                     aria-hidden="true"
                   />
                   Loading your latest verification status...
@@ -1630,7 +1629,7 @@ export default function VerificationPage() {
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-brand-green-400/15 blur-3xl dark:bg-brand-green-500/15"
+                className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-brand-green-400/15 blur-3xl dark:bg-muted"
               />
               <div className="relative p-5 sm:p-7">
                 <Breadcrumbs items={breadcrumbs} />
@@ -2075,8 +2074,8 @@ export default function VerificationPage() {
                               className={cn(
                                 "rounded-xl border px-3.5 py-3 text-sm",
                                 idChecksumValid && !idAgeError
-                                  ? "border-brand-green-600/20 bg-brand-green-50 text-brand-green-900 dark:border-brand-green-400/20 dark:bg-brand-green-500/10 dark:text-brand-gold-100"
-                                  : "border-brand-red-600/20 bg-brand-red-50 text-brand-red-800 dark:border-brand-red-400/25 dark:bg-brand-red-500/10 dark:text-brand-red-100"
+                                  ? "border-brand-green-600/20 bg-brand-green-50 text-foreground dark:border-border dark:bg-muted"
+                                  : "border-brand-red-600/20 bg-brand-red-50 text-destructive dark:border-brand-red-400/25 dark:bg-brand-red-500/10"
                               )}
                             >
                               {idChecksumValid ? (
@@ -2102,7 +2101,7 @@ export default function VerificationPage() {
                                     </dl>
                                   )}
                                   {idAgeError && (
-                                    <div className="flex items-center gap-1.5 pt-1 font-semibold text-brand-red-700 dark:text-brand-red-300">
+                                    <div className="flex items-center gap-1.5 pt-1 font-semibold text-destructive">
                                       <AlertTriangle className="h-4 w-4" aria-hidden="true" />
                                       {idAgeError}
                                     </div>
@@ -2407,7 +2406,7 @@ export default function VerificationPage() {
                         className={cn(
                           "mx-auto flex h-14 w-14 items-center justify-center rounded-2xl",
                           accountVerified
-                            ? "bg-brand-green-600 text-white dark:bg-brand-green-500 dark:text-brand-green-950"
+                            ? "bg-brand-green-600 text-white"
                             : "bg-brand-gold-400 text-brand-gold-950"
                         )}
                       >
@@ -2588,9 +2587,7 @@ function ReviewRow({
         aria-hidden="true"
         className={cn(
           "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-          done
-            ? "bg-brand-green-600 text-white dark:bg-brand-green-500 dark:text-brand-green-950"
-            : "bg-muted text-muted-foreground"
+          done ? "bg-brand-green-600 text-white" : "bg-muted text-muted-foreground"
         )}
       >
         {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock3 className="h-3.5 w-3.5" />}
@@ -2602,9 +2599,7 @@ function ReviewRow({
           <p
             className={cn(
               "mt-0.5 text-xs leading-5",
-              detailTone === "good"
-                ? "font-medium text-brand-green-700 dark:text-brand-gold-300"
-                : "text-muted-foreground"
+              detailTone === "good" ? "font-medium text-link" : "text-muted-foreground"
             )}
           >
             {detail}

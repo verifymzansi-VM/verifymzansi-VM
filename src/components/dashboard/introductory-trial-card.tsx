@@ -26,7 +26,7 @@ export function IntroductoryTrialCard({ foundationClaim }: { foundationClaim: Cl
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/15"
         >
           <Gift className="h-4 w-4" />
         </span>

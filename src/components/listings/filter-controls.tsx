@@ -10,7 +10,7 @@ import { CATEGORIES } from "@/lib/constants/categories";
  */
 
 export const filterSelectClass =
-  "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground ring-offset-background transition-colors hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-10";
+  "h-11 w-full rounded-xl border border-input bg-muted px-3 text-sm text-foreground ring-offset-background transition-colors hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-10";
 
 export const filterInputClass = "h-11 rounded-xl lg:h-10";
 
@@ -31,7 +31,7 @@ export function FilterChoiceChip({
       ? "border-brand-blue-600 bg-brand-blue-50 text-brand-blue-700 dark:bg-brand-blue-500/15 dark:text-brand-blue-200"
       : tone === "teal"
         ? "border-teal-600 bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-200"
-        : "border-brand-green-600 bg-brand-green-50 text-brand-green-800 dark:bg-brand-green/15 dark:text-brand-gold-200";
+        : "border-brand-green-600 bg-brand-green-50 text-link dark:bg-muted";
   return (
     <button
       type="button"

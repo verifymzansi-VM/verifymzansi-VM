@@ -113,7 +113,7 @@ export default async function MultiListingPage() {
             <ol className="mt-6 grid gap-4 sm:grid-cols-3">
               {STEPS.map((step, index) => (
                 <li key={step.title} className="rounded-2xl border border-border/70 bg-card p-5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-gold/20 font-display text-sm font-bold text-brand-gold-800 dark:text-brand-gold-300">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-gold/20 font-display text-sm font-bold text-meaning-star">
                     {index + 1}
                   </span>
                   <h3 className="mt-3 font-body text-base font-bold text-foreground">
@@ -127,7 +127,7 @@ export default async function MultiListingPage() {
             {PACKAGES_ON_SALE ? (
               <Link
                 href="/advertise#multi-listing"
-                className="mt-6 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-green-700 underline-offset-4 hover:underline dark:text-brand-green-300"
+                className="mt-6 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-link underline-offset-4 hover:underline"
               >
                 Who multi-listing is for, and everything it includes
                 <ArrowRight aria-hidden="true" className="h-4 w-4" />

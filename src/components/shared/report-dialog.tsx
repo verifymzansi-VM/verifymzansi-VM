@@ -181,7 +181,7 @@ export function ReportDialog({
                         onClick={() => setReason(r.value)}
                         className={`min-h-11 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
                           selected
-                            ? "border-brand-red-600 bg-brand-red-50 font-semibold text-brand-red-800 ring-1 ring-brand-red-600 dark:border-brand-red-400 dark:bg-brand-red-950/40 dark:text-brand-red-200 dark:ring-brand-red-400"
+                            ? "border-brand-red-600 bg-brand-red-50 font-semibold text-destructive ring-1 ring-brand-red-600 dark:border-brand-red-400 dark:bg-brand-red-950/40 dark:ring-brand-red-400"
                             : "border-border text-foreground hover:border-foreground/25 hover:bg-muted/50"
                         }`}
                       >

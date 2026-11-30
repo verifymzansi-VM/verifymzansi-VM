@@ -5,7 +5,7 @@ export function NumberedSteps({ steps }: { steps: readonly { title: string; body
         <li key={step.title} className="flex gap-3.5">
           <span
             aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-green/10 text-xs font-bold text-brand-green-700 dark:bg-brand-green/15 dark:text-brand-gold-300"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-green/10 text-xs font-bold text-link dark:bg-muted"
           >
             {index + 1}
           </span>

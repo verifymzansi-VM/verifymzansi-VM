@@ -84,8 +84,9 @@ function NoticeBox({
   let tone: string;
   let icon: ReactNode;
   if (notice.tone === "success") {
-    tone = "border-brand-green-200 bg-brand-green-50 text-brand-green-900";
-    icon = <CheckCircle2 className="h-4 w-4 text-brand-green-700" />;
+    tone =
+      "border-brand-green-200 bg-brand-green-50 text-foreground dark:bg-muted dark:border-border";
+    icon = <CheckCircle2 className="h-4 w-4 text-meaning-ok" />;
     body = (
       <>
         <p>

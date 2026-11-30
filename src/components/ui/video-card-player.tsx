@@ -154,7 +154,7 @@ function SmartFitBackdrop({
       <>
         <div className="absolute inset-0 bg-gradient-to-br from-warm-200 via-warm-100 to-warm-300 dark:from-warm-800 dark:via-warm-900 dark:to-warm-950" />
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="h-12 w-12 rounded-full bg-warm-300/50 dark:bg-warm-700/50 skeleton-shimmer" />
+          <div className="h-12 w-12 rounded-full bg-muted skeleton-shimmer" />
         </div>
       </>
     );

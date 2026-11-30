@@ -34,7 +34,7 @@ export function CustomerAccessFields({
           <input
             aria-label={option.label}
             type="checkbox"
-            className="mt-1"
+            className="mt-1 accent-brand-green-600"
             checked={value.methods.includes(option.value)}
             onChange={(e) =>
               update({
@@ -55,7 +55,7 @@ export function CustomerAccessFields({
           <label className="block text-sm">
             Where do customers visit you? (Required)
             <select
-              className="mt-2 h-11 w-full rounded-md border bg-background px-3"
+              className="mt-2 h-11 w-full rounded-md border border-input bg-muted px-3 text-foreground"
               value={value.premises ?? ""}
               onChange={(e) =>
                 update({

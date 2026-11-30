@@ -91,7 +91,7 @@ function FilterSelect({
           aria-hidden="true"
           className={cn(
             "pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2",
-            value ? "text-brand-green-700 dark:text-brand-green-300" : "text-muted-foreground"
+            value ? "text-link" : "text-muted-foreground"
           )}
         />
       ) : null}
@@ -122,7 +122,7 @@ function FilterSelect({
           "h-11 max-w-[13rem] cursor-pointer appearance-none truncate rounded-full border bg-card pr-9 text-sm font-medium text-foreground shadow-sm transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300 lg:h-12 lg:max-w-[12.5rem] lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none lg:hover:bg-muted/60",
           Icon ? "pl-9" : "pl-4",
           value
-            ? "border-brand-green-600 font-semibold text-brand-green-800 dark:border-brand-green-400 dark:text-brand-green-200"
+            ? "border-brand-green-600 font-semibold text-link dark:border-border"
             : "border-border"
         )}
       >
@@ -227,7 +227,7 @@ export function SearchBar({
                 autoComplete="off"
                 enterKeyHint="search"
                 placeholder="What are you looking for?"
-                className="h-11 w-full rounded-full bg-transparent pl-10 pr-2 text-base text-foreground placeholder:text-muted-foreground/80 focus:outline-none lg:h-12 lg:pl-12 lg:text-[17px] [&::-webkit-search-cancel-button]:hidden"
+                className="h-11 w-full rounded-full bg-transparent pl-10 pr-2 text-base text-foreground placeholder:text-muted-foreground focus:outline-none lg:h-12 lg:pl-12 lg:text-[17px] [&::-webkit-search-cancel-button]:hidden"
               />
             </div>
             <Button

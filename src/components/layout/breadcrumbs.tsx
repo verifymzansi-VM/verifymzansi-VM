@@ -20,7 +20,7 @@ export function Breadcrumbs({ items: rawItems, tone = "default" }: BreadcrumbsPr
   const inverse = tone === "inverse";
   const linkTone = inverse
     ? "hover:text-white focus-visible:ring-white focus-visible:ring-offset-brand-green-950"
-    : "hover:text-brand-green-700 focus-visible:ring-ring dark:hover:text-brand-gold-200";
+    : "hover:text-link focus-visible:ring-ring";
   // The leading home icon already links to "/", so drop an explicit Home crumb.
   const items = rawItems.filter((item, index) => !(index === 0 && item.href === "/"));
 
@@ -47,7 +47,7 @@ export function Breadcrumbs({ items: rawItems, tone = "default" }: BreadcrumbsPr
           <ChevronRight
             className={cn(
               "h-3.5 w-3.5 flex-shrink-0",
-              inverse ? "text-white/35" : "text-muted-foreground/50"
+              inverse ? "text-white/35" : "text-muted-foreground"
             )}
             aria-hidden="true"
           />

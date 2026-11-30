@@ -34,7 +34,7 @@ const ENDPOINT = "/api/admin/free-credits";
 const UNCONFIRMED = "The free credit could not be confirmed. Reload the page before trying again.";
 const send = (body: Record<string, unknown>) => postStaffCommand(ENDPOINT, body, UNCONFIRMED);
 const SELECT =
-  "flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-11 w-full rounded-lg border border-input bg-muted px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground";
 const POST_CHOICES = Array.from(
   { length: FREE_CREDIT_POSTS.max - FREE_CREDIT_POSTS.min + 1 },
   (_, i) => FREE_CREDIT_POSTS.min + i
@@ -59,14 +59,14 @@ function NoticeBox({ notice, id }: { notice: Notice; id: string }) {
         "flex gap-3 rounded-xl border p-3 text-sm",
         error
           ? "border-brand-red-200 bg-brand-red-50 text-brand-red-900"
-          : "border-brand-green-200 bg-brand-green-50 text-brand-green-900"
+          : "border-brand-green-200 bg-brand-green-50 text-foreground dark:bg-muted dark:border-border"
       )}
     >
       <span className="mt-0.5" aria-hidden="true">
         {error ? (
           <AlertCircle className="h-4 w-4 text-destructive" />
         ) : (
-          <CheckCircle2 className="h-4 w-4 text-brand-green-700" />
+          <CheckCircle2 className="h-4 w-4 text-meaning-ok" />
         )}
       </span>
       <p className="min-w-0 flex-1">{notice.message}</p>
