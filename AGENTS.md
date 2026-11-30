@@ -85,20 +85,26 @@ baseline. Read `FRONTEND-RESTORE.md` before continuing integration work.
    owner approved the change.
 2. You may hide a feature until it works, and must record it in a list the owner
    reviews.
-3. You may split very large files only when screenshot checks show no change,
-   and the owner signs off each time.
-4. Anything new or redesigned goes to the owner first.
+3. You may split very large files only when CI's visual regression check shows
+   no change.
+4. Anything new or redesigned is approved by the owner in words at the plan
+   stage. There is no picture sign-off.
 
-Every frontend change is listed in the frontend change ledger for the owner's
-approval.
+Every frontend change is recorded in the frontend change ledger.
 
 ## Checks before a pull request
 
 - `pnpm lint` and `pnpm typecheck`.
-- The tests for what changed: `pnpm test` (blocking unit and database lanes),
-  `pnpm test:tooling` for scripts and workflows, `pnpm test:foundation:native`
-  for foundation SQL, and `node scripts/check-foundation-api-contracts.mjs` for
-  API contracts.
+- The tests for the files that changed only (for example
+  `pnpm exec vitest run <files>`), `pnpm test:tooling` when scripts or workflows
+  change, the native test file(s) for the changed SQL area (plus the
+  access-matrix native test when an API command or its grants change), and
+  `node scripts/check-foundation-api-contracts.mjs` with regenerated contract
+  files committed.
+- CI runs every check in full and is the gate: do not rerun the full suite or a
+  production build locally. CI counts only once the pull request is Ready for
+  review (drafts skip the slowest lanes). If the shared local Docker stack is in
+  use, leave the native suite to CI.
 - Local production builds need `NODE_OPTIONS=--max-old-space-size=6144`.
 
 ## Glossary
