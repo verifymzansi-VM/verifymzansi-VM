@@ -131,9 +131,7 @@ function StorefrontCard({ card }: { card: StorefrontCardData }) {
       </div>
       <div className="space-y-0.5 p-3">
         <h3 className="truncate font-sans text-sm font-medium text-foreground">{card.title}</h3>
-        <p className="text-sm font-semibold text-brand-green-700 dark:text-brand-gold-300">
-          {card.price}
-        </p>
+        <p className="text-sm font-semibold text-link">{card.price}</p>
         {card.facts ? <p className="text-xs text-muted-foreground">{card.facts}</p> : null}
       </div>
     </Link>

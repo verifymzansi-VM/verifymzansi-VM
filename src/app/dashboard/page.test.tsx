@@ -56,6 +56,10 @@ vi.mock("@/components/dashboard/needs-attention", () => ({
   }) => <div>{`needs:${verificationStatus}:${stepsRemaining}`}</div>,
 }));
 
+vi.mock("@/components/dashboard/your-patches", () => ({
+  YourPatches: () => <div>your-patches</div>,
+}));
+
 vi.mock("@/components/dashboard/stat-chips", () => ({
   StatChips: () => <div>stat-chips</div>,
   defaultChips: () => [],

@@ -160,7 +160,7 @@ export function CallbackForm({
         Save call-back
       </Button>
       {error && (
-        <p role="alert" className="text-brand-red-700">
+        <p role="alert" className="text-destructive">
           {error}
         </p>
       )}

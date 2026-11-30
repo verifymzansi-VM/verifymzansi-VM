@@ -25,6 +25,7 @@ import { ContentEnquiryAction } from "@/components/listings/content-enquiry-acti
 import { ContentLikeButton } from "@/components/listings/content-like-button";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
 import { ReportDialog } from "@/components/shared/report-dialog";
+import { BusinessStickers } from "@/components/trust/business-stickers";
 import {
   Sheet,
   SheetContent,
@@ -33,6 +34,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { TourismKind } from "@/lib/feed/browse";
+import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { AREA_ORDER, AREA_SHORT_LABELS } from "@/lib/feed/rollover";
 import type { FeedSlide, FeedVertical } from "@/lib/feed/types";
 import { cn } from "@/lib/utils";
@@ -462,11 +464,19 @@ export function PostSummary({
 }) {
   const Heading = headingLevel;
   const figure = slide.headline.figure;
+  // Businesses carry their patches; other posts show the poster's ID patch.
+  const patches = slide.owner.stickers ?? {
+    idReviewed: (slide.owner.trustLevel ?? 0) >= ID_REVIEWED_TRUST_LEVEL,
+  };
   return (
     <div className="vm-shadow space-y-1 text-white">
       <Heading className="line-clamp-2 font-display text-lg font-bold leading-snug">
         {slide.title}
       </Heading>
+      <div className="flex min-w-0 items-center gap-2">
+        <p className="truncate text-sm font-semibold">{slide.owner.name}</p>
+        <BusinessStickers state={patches} interactive={false} className="shrink-0 flex-nowrap" />
+      </div>
       {figure ? (
         <p className="text-sm font-bold text-brand-gold-300">
           {figure.value}

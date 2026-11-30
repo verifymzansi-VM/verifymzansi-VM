@@ -245,7 +245,7 @@ export function SeenPanel({
             </div>
             {seen.method === "visit" && (
               <div className="space-y-1">
-                <Label htmlFor="seen-city">Town or city visited (shown on the sticker)</Label>
+                <Label htmlFor="seen-city">Town or city visited (shown on the patch)</Label>
                 <Input
                   id="seen-city"
                   value={report.city}
@@ -332,7 +332,7 @@ export function SeenPanel({
       )}
 
       {error && (
-        <p role="alert" className="text-brand-red-700">
+        <p role="alert" className="text-destructive">
           {error}
         </p>
       )}

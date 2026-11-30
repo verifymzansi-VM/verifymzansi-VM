@@ -1,6 +1,7 @@
 import { getVerificationLevel, VERIFICATION_LEVEL_LABELS } from "@/lib/account/verification-level";
 import { IntroductoryTrialCard } from "@/components/dashboard/introductory-trial-card";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ import { QuickLinks } from "@/components/dashboard/quick-links";
 import { DashboardLiveLeadAlerts } from "@/components/dashboard/dashboard-live-lead-alerts";
 import { RecentLeads, type RecentLead } from "@/components/dashboard/recent-leads";
 import { VerificationStatusCard } from "@/components/dashboard/verification-status-card";
+import { YourPatches } from "@/components/dashboard/your-patches";
 import { SuspensionNotice } from "@/components/dashboard/suspension-notice";
 import { readSelfReviewSession } from "@/lib/foundation/self-review-session";
 import { readFoundationServerUser } from "@/lib/foundation/server-session";
@@ -100,7 +102,7 @@ export default async function DashboardPage({
   const expiringListingCount = expiringListingsResult.count || 0;
   const expiringPromoCount = expiringPromosResult.count || 0;
   const businessCount = businessCountResult.count || 0;
-  // Live businesses without a CIPC or Seen sticker (none from the new backend).
+  // Live businesses without a CIPC or Seen patch (none from the new backend).
   const unstickered = (
     (settled(results[15], EMPTY_LIST_OK).data ?? []) as Array<{ id: string }>
   ).map((row) => row.id);
@@ -278,6 +280,12 @@ export default async function DashboardPage({
             : "/dashboard/listings?area=MZANSI_BUSINESS"
         }
       />
+
+      {businessCount > 0 ? (
+        <Suspense fallback={null}>
+          <YourPatches idReviewed={isVerified} />
+        </Suspense>
+      ) : null}
 
       {/* ───── Main content ───── */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">

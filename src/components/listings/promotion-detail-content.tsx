@@ -214,9 +214,7 @@ function EventCountdown({
             <div className="font-display text-lg font-bold tabular-nums sm:text-xl">
               {String(unit.value).padStart(2, "0")}
             </div>
-            <div className="text-[9px] uppercase tracking-wide text-muted-foreground">
-              {unit.label}
-            </div>
+            <div className="text-[13px] text-muted-foreground">{unit.label}</div>
           </div>
         ))}
       </div>
@@ -423,10 +421,11 @@ export function PromotionDetailContent({
       source={linkedBusiness?.owner_verified_role}
     />
   ) : null;
-  // The ID sticker is the advertiser's trust badge; the card adds CIPC and Seen.
+  // The ID patch is the advertiser's trust badge; the card adds CIPC and Seen.
+  // Inside the business link, so the patches show without their explanation.
   const linkedStickers = linkedBusiness ? (
     <BusinessStickers
-      className="my-1"
+      interactive={false}
       state={{
         idReviewed: false,
         cipcCheckedAt: linkedBusiness.cipc_verified_at,
@@ -783,7 +782,7 @@ export function PromotionDetailContent({
               </div>
               {(promotion.location_city || promotion.location_province) && (
                 <div className="flex items-start gap-2 text-sm text-muted-foreground">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-blue" />
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                   <span>
                     {promotion.location_address ? (
                       <span className="block font-medium text-foreground">
@@ -1104,7 +1103,7 @@ export function PromotionDetailContent({
                         target="_blank"
                         rel="noopener noreferrer nofollow ugc"
                       >
-                        <MapPin className="h-4 w-4 text-brand-red-600" aria-hidden="true" />
+                        <MapPin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         Open location pin
                       </a>
                     </Button>
@@ -1138,9 +1137,13 @@ export function PromotionDetailContent({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-medium">{linkedBusiness.business_name}</p>
-                  {linkedStickers}
-                  <p className="text-xs text-brand-blue">View Business</p>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <p className="break-words text-sm font-medium">
+                      {linkedBusiness.business_name}
+                    </p>
+                    {linkedStickers}
+                  </div>
+                  <p className="text-[13px] text-link">View Business</p>
                 </div>
               </Link>
             )}
@@ -1236,9 +1239,13 @@ export function PromotionDetailContent({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-medium">{linkedBusiness.business_name}</p>
-                  {linkedStickers}
-                  <p className="text-xs text-brand-blue">View Business</p>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <p className="break-words text-sm font-medium">
+                      {linkedBusiness.business_name}
+                    </p>
+                    {linkedStickers}
+                  </div>
+                  <p className="text-[13px] text-link">View Business</p>
                 </div>
               </Link>
             </CardContent>

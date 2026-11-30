@@ -23,7 +23,7 @@ const PHASES: ChecklistPhase[] = [
     title: "Before",
     icon: Clock,
     items: [
-      { id: "badge", text: "Check for the ID reviewed sticker" },
+      { id: "badge", text: "Check for the ID reviewed patch" },
       { id: "call", text: "Have a quick phone or video call" },
       { id: "tell", text: "Share your live location with someone" },
       { id: "daylight", text: "Meet in daylight" },
@@ -131,7 +131,7 @@ export function MeetingChecklist() {
             aria-valuenow={doneCount}
           >
             <div
-              className="h-full rounded-full bg-brand-green-600 transition-[width] duration-300 ease-out motion-reduce:transition-none dark:bg-brand-green-400"
+              className="h-full rounded-full bg-meaning-ok transition-[width] duration-300 ease-out motion-reduce:transition-none"
               style={{ width: `${percent}%` }}
             />
           </div>
@@ -186,7 +186,7 @@ export function MeetingChecklist() {
                       <label
                         className={cn(
                           "flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-muted/70",
-                          isChecked && "bg-brand-green/5 dark:bg-brand-green/10"
+                          isChecked && "bg-muted"
                         )}
                       >
                         <input

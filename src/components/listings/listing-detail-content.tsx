@@ -283,18 +283,18 @@ export function ListingDetailContent({
             <div className="space-y-3 text-center lg:text-left">
               <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
                 {categoryLabel ? (
-                  <Badge variant="outline" className="text-[11px]">
+                  <Badge variant="outline" className="text-[13px]">
                     {categoryLabel}
                   </Badge>
                 ) : null}
                 {listing.condition ? (
-                  <Badge variant="secondary" className="text-[11px]">
+                  <Badge variant="secondary" className="text-[13px]">
                     {getListingConditionLabel(listing.condition)}
                   </Badge>
                 ) : null}
                 {/* The contact buttons say this already; only a preview without buttons needs it. */}
                 {(showContactActions ? [] : contactMethodLabels).map((label) => (
-                  <Badge key={label} variant="outline" className="text-[11px]">
+                  <Badge key={label} variant="outline" className="text-[13px]">
                     {label}
                   </Badge>
                 ))}
@@ -369,7 +369,7 @@ export function ListingDetailContent({
             {listing.category === "jobs_services" ? (
               <p
                 role="note"
-                className="rounded-2xl border border-brand-gold-300/70 bg-brand-gold-50 px-4 py-3 text-sm font-semibold text-brand-gold-900 dark:border-brand-gold-700/60 dark:bg-brand-gold-950/40 dark:text-brand-gold-100"
+                className="rounded-2xl border border-meaning-warn/40 bg-meaning-warn/10 px-4 py-3 text-sm font-semibold text-foreground"
               >
                 {JOB_SAFETY_LINE}
               </p>
@@ -384,7 +384,7 @@ export function ListingDetailContent({
               <Card className="surface-card elev-sm">
                 <CardContent className="space-y-3 p-5">
                   <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-brand-green" />
+                    <MapPin className="h-4 w-4 text-muted-foreground" />
                     <div>
                       <p className="font-medium">
                         {placeLine([
@@ -509,10 +509,9 @@ export function ListingDetailContent({
                         {initialsOf(sellerBusiness.name, "B")}
                       </div>
                     )}
-                    <div className="min-w-0 space-y-1.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <p className="break-words font-medium">{sellerBusiness.name}</p>
                       <BusinessStickers
-                        size="md"
                         idLabel="Poster ID reviewed"
                         state={{
                           idReviewed: (trustLevel ?? 0) >= ID_REVIEWED_TRUST_LEVEL,
@@ -602,7 +601,7 @@ export function ListingDetailContent({
           <Card className="surface-card elev-sm">
             <CardContent className="space-y-3 p-5">
               <div className="flex items-center gap-3">
-                <span className="icon-tile bg-brand-green/10 text-brand-green dark:text-brand-gold-300">
+                <span className="icon-tile bg-muted text-link">
                   <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <h3 className="font-display text-base font-semibold">Stay safe when you meet</h3>
@@ -665,7 +664,7 @@ export function ListingDetailContent({
             >
               <a href={sellerWhatsappUrl!} target="_blank" rel="noopener noreferrer nofollow ugc">
                 <MessageCircle
-                  className={cn("h-4 w-4", (revealable || canCall) && "text-green-600")}
+                  className={cn("h-4 w-4", (revealable || canCall) && "text-meaning-ok")}
                 />
                 WhatsApp
               </a>

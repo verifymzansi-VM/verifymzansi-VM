@@ -71,7 +71,7 @@ export default function PrivacyPolicyPage() {
         "CIPC registered and Seen by VerifyMzansi checks: CIPC documents, call notes and visit photos",
       recipients: "Restricted business-verification reviewers; never public",
       retention:
-        "Deleted 30 days after the decision. The sticker, its date and the town visited stay on the profile for 12 months; the check record is deleted 12 months after the sticker ends, or once older checks of the business are gone",
+        "Deleted 30 days after the decision. The patch, its date and the town visited stay on the profile for 12 months; the check record is deleted 12 months after the patch ends, or once older checks of the business are gone",
       deletion: "Request through the data-rights workflow; calls are not recorded",
     },
     {
@@ -128,7 +128,7 @@ export default function PrivacyPolicyPage() {
       content: [
         "ID numbers, ID document images, selfies, phone numbers, and location data are used to run verification checks, reduce fraud, review account safety, and support legal compliance.",
         "We check IDs in one of two ways, which we set: our own staff review them, or Didit, our independent verification partner, checks your ID and face. On the ID step we tell you when Didit is used and ask for your consent first. Didit's result may be applied automatically; if it declines you, you can ask a person to look again within 5 days. We do not check IDs against Home Affairs or run criminal or credit checks.",
-        "Businesses can also ask for two optional stickers. CIPC registered: we check CIPC's records that the company is In Business and that the person running the profile is a director or confirmed representative. Seen by VerifyMzansi: we see the business operating, in person or on a live video call. Without these stickers, business-profile signals refer only to the person running the profile.",
+        "Businesses can also ask for two optional patches. CIPC registered: we check CIPC's records that the company is In Business and that the person running the profile is a director or confirmed representative. Seen by VerifyMzansi: we see the business operating, in person or on a live video call. Without these patches, business-profile signals refer only to the person running the profile.",
         "Verification does not guarantee that a person, business profile, product, rental, event, job, or transaction is safe. It only means specific platform checks were completed or reviewed.",
       ],
     },
@@ -230,14 +230,14 @@ export default function PrivacyPolicyPage() {
                   ].map(([label, value]) => (
                     <div key={label}>
                       <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
-                      <dd className="mt-1 leading-6 text-foreground/85">{value}</dd>
+                      <dd className="mt-1 leading-6 text-foreground">{value}</dd>
                     </div>
                   ))}
                 </dl>
               </li>
             ))}
           </ul>
-          <p className="max-w-prose text-[15px] leading-7 text-foreground/80">
+          <p className="max-w-prose text-[15px] leading-7 text-foreground">
             Comparing your selfie with your ID photo can use biometric information, which POPIA
             treats as special personal information. We use it only to confirm who you are and to
             prevent fraud, and when Didit checks your face we ask for your consent first. It is
@@ -252,14 +252,14 @@ export default function PrivacyPolicyPage() {
       title: "Data subjects & contact",
       content: (
         <div className="max-w-prose space-y-4">
-          <p className="text-[15px] leading-7 text-foreground/80">
+          <p className="text-[15px] leading-7 text-foreground">
             To exercise your rights under POPIA, contact our Information Officer first. If needed,
             you can continue with the signed-in data rights form.
           </p>
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
             <a
               href={`mailto:${trustConfig.informationOfficerEmail}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-brand-green-700 underline underline-offset-4 hover:text-brand-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-brand-gold-300 dark:hover:text-brand-gold-100"
+              className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-link underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-brand-gold-300 dark:hover:text-brand-gold-100"
             >
               <Mail className="h-4 w-4" aria-hidden="true" />
               {trustConfig.informationOfficerEmail}

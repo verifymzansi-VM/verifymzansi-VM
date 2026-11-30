@@ -60,7 +60,7 @@ const MANUAL_TEXT = [
       "• Terms of Service, Privacy Policy and this manual",
       "• Trust & Safety, Safety Centre and help pages, including what our verification checks mean",
       "• Plan prices and billing rules on the pricing page",
-      "• Public posts, business profiles and the stickers they hold",
+      "• Public posts, business profiles and the patches they hold",
       "No notice has been published under section 52 of PAIA.",
     ],
   },
@@ -171,13 +171,13 @@ export default function PaiaManualPage() {
       navLabel: "How to make a request",
       title: "Requests",
       content: (
-        <div className="max-w-prose space-y-5 text-[15px] leading-7 text-foreground/80">
+        <div className="max-w-prose space-y-5 text-[15px] leading-7 text-foreground">
           <p>
             Use Form 2 (Request for Access to Record), which you can download from the Information
             Regulator&apos;s website, and send it to{" "}
             <a
               href={`mailto:${trustConfig.informationOfficerEmail}`}
-              className="font-semibold text-brand-green-700 underline underline-offset-4 hover:text-brand-green-800 dark:text-brand-gold-300 dark:hover:text-brand-gold-100"
+              className="font-semibold text-link underline underline-offset-4"
             >
               {trustConfig.informationOfficerEmail}
             </a>
@@ -202,7 +202,7 @@ export default function PaiaManualPage() {
               <li key={step.title} className="flex gap-3.5">
                 <span
                   aria-hidden="true"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-green/10 text-sm font-bold text-brand-green-700 dark:bg-brand-green/15 dark:text-brand-gold-300"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-link"
                 >
                   {index + 1}
                 </span>
@@ -216,7 +216,7 @@ export default function PaiaManualPage() {
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
             <Link
               href="/dsar"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-green-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:bg-brand-green-500 dark:text-brand-green-950 dark:hover:bg-brand-green-400"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-green-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               Open data-subject request form
             </Link>
@@ -236,7 +236,7 @@ export default function PaiaManualPage() {
       navLabel: "Response & escalation",
       title: "Response and escalation",
       content: (
-        <div className="max-w-prose space-y-4 text-[15px] leading-7 text-foreground/80">
+        <div className="max-w-prose space-y-4 text-[15px] leading-7 text-foreground">
           <p>
             We acknowledge requests within 2 business days where possible, and decide within 30 days
             (section 56 of PAIA). We may extend this once by up to 30 days, and will tell you why in

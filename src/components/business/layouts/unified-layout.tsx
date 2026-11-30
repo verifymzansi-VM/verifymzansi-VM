@@ -553,31 +553,35 @@ export function UnifiedLayout({
       : "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(18rem,20rem)] lg:items-start";
   const viewCountLabel = `${viewCount} ${viewCount === 1 ? "view" : "views"}`;
 
+  // Full-size patches under the business name; each explains itself on tap.
+  const patches = (
+    <BusinessStickers
+      size="md"
+      state={{
+        idReviewed: trustLevel != null && trustLevel >= ID_REVIEWED_TRUST_LEVEL,
+        cipcCheckedAt: business.cipc_verified_at,
+        seenAt: business.seen_verified_at,
+        seenMethod: business.seen_method,
+        seenCity: business.seen_city,
+      }}
+    />
+  );
+
   const introBody = (
     <div className="space-y-4">
-      <BusinessStickers
-        size="md"
-        state={{
-          idReviewed: trustLevel != null && trustLevel >= ID_REVIEWED_TRUST_LEVEL,
-          cipcCheckedAt: business.cipc_verified_at,
-          seenAt: business.seen_verified_at,
-          seenMethod: business.seen_method,
-          seenCity: business.seen_city,
-        }}
-      />
       <div className="flex flex-wrap items-center gap-2">
         {typeLabel && family !== "tourism" ? (
-          <Badge variant="outline" className="text-[11px]">
+          <Badge variant="outline" className="text-[13px]">
             {typeLabel}
           </Badge>
         ) : null}
         {categoryLabel ? (
-          <Badge variant="secondary" className="text-[11px]">
+          <Badge variant="secondary" className="text-[13px]">
             {categoryLabel}
           </Badge>
         ) : null}
         {subcategoryLabel ? (
-          <Badge variant="secondary" className="bg-primary/10 text-[11px] text-primary">
+          <Badge variant="secondary" className="bg-primary/10 text-[13px] text-primary">
             {subcategoryLabel}
           </Badge>
         ) : null}
@@ -585,7 +589,7 @@ export function UnifiedLayout({
 
       {(business.location_city || business.location_province || business.location_town) && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <MapPin className="h-4 w-4 text-brand-blue" />
+          <MapPin className="h-4 w-4 text-muted-foreground" />
           <span>
             {placeLine([
               business.location_town,
@@ -717,20 +721,23 @@ export function UnifiedLayout({
     <div className="space-y-5">
       <SectionCard
         lead={
-          <div className="flex items-center gap-3">
-            {/* Phones: the logo leaves the video, so it sits beside the name here. */}
-            {business.cover_video && business.logo_url ? (
-              <Image
-                src={normalizeMediaUrl(business.logo_url)}
-                alt=""
-                width={48}
-                height={48}
-                className="h-12 w-12 shrink-0 rounded-xl border border-border bg-white object-contain p-1 md:hidden"
-              />
-            ) : null}
-            <TitleTag className="min-w-0 break-words font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
-              {business.business_name}
-            </TitleTag>
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              {/* Phones: the logo leaves the video, so it sits beside the name here. */}
+              {business.cover_video && business.logo_url ? (
+                <Image
+                  src={normalizeMediaUrl(business.logo_url)}
+                  alt=""
+                  width={48}
+                  height={48}
+                  className="h-12 w-12 shrink-0 rounded-xl border border-border bg-white object-contain p-1 md:hidden"
+                />
+              ) : null}
+              <TitleTag className="min-w-0 break-words font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+                {business.business_name}
+              </TitleTag>
+            </div>
+            {patches}
           </div>
         }
         title="About"
@@ -912,7 +919,7 @@ export function UnifiedLayout({
                     rel="noopener noreferrer nofollow ugc"
                     className="flex items-center gap-2 rounded-xl border px-3 py-2"
                   >
-                    <MapPin className="h-4 w-4 text-brand-blue" />
+                    <MapPin className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">Open location</span>
                   </a>
                 ) : null}

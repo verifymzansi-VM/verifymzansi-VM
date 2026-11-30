@@ -122,11 +122,10 @@ const REASONS: Record<string, string> = {
   document_not_cipc: "The file wasn't a CIPC document.",
   document_altered: "The document looked edited. Download a fresh copy from CIPC.",
   details_mismatch: "The details didn't match CIPC's records.",
-  conflict_other_owner: "Another account already holds this company's sticker. Contact support.",
+  conflict_other_owner: "Another account already holds this company's patch. Contact support.",
   unreadable: "We couldn't read the file. Download a fresh copy from CIPC.",
   ownership_changed: "The business changed owner.",
-  source_revoked:
-    "The company's main profile lost its CIPC sticker, so this linked profile did too.",
+  source_revoked: "The company's main profile lost its CIPC patch, so this linked profile did too.",
   no_reply: "We closed the request because we didn't hear back in 30 days.",
 };
 
@@ -182,17 +181,17 @@ function StepShell({
     done: {
       label: "Done",
       icon: Check,
-      cls: "bg-brand-green-100 text-brand-green-800 dark:bg-brand-green-500/15 dark:text-brand-gold-200",
+      cls: "bg-meaning-ok/15 text-foreground",
     },
     review: {
       label: "In review",
       icon: Clock,
-      cls: "bg-brand-gold-100 text-brand-gold-900 dark:bg-brand-gold-400/15 dark:text-brand-gold-200",
+      cls: "bg-meaning-warn/15 text-meaning-warn",
     },
     fix: {
       label: "Needs you",
       icon: AlertCircle,
-      cls: "bg-brand-red-100 text-brand-red-800 dark:bg-brand-red-500/15 dark:text-brand-red-200",
+      cls: "bg-meaning-bad/15 text-meaning-bad",
     },
     todo: { label: "To do", icon: Clock, cls: "bg-muted text-muted-foreground" },
   }[state];
@@ -202,10 +201,7 @@ function StepShell({
       <CardContent className="space-y-4 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-base font-semibold">
-            <Icon
-              aria-hidden="true"
-              className="h-5 w-5 text-brand-green-700 dark:text-brand-gold-300"
-            />
+            <Icon aria-hidden="true" className="h-5 w-5 text-link" />
             {title}
           </h2>
           <span
@@ -323,7 +319,7 @@ function Thread({
             </Button>
           </div>
           {error && (
-            <p role="alert" className="text-sm text-brand-red-700 dark:text-brand-red-300">
+            <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
           )}
@@ -366,7 +362,7 @@ function RepresentativeSteps({
 
   if (rep?.emailVerified) {
     return (
-      <p className="flex items-start gap-2 rounded-lg bg-brand-green-50 p-2 text-sm text-brand-green-900 dark:bg-brand-green-500/10 dark:text-brand-gold-100">
+      <p className="flex items-start gap-2 rounded-lg bg-meaning-ok/10 p-2 text-sm text-foreground">
         <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
         Work email {rep.email} confirmed. Our team will phone your company on a number we find
         ourselves to confirm you can represent it.
@@ -434,7 +430,7 @@ function RepresentativeSteps({
       {message && (
         <p
           role={message.error ? "alert" : "status"}
-          className={cn("text-sm", message.error && "text-brand-red-700 dark:text-brand-red-300")}
+          className={cn("text-sm", message.error && "text-destructive")}
         >
           {message.text}
         </p>
@@ -558,9 +554,7 @@ function CipcUpload({ businessId, onSubmitted }: { businessId: string; onSubmitt
           htmlFor="cipc-file"
           className={cn(
             "flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-4 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-ring",
-            dragging
-              ? "border-brand-green-600 bg-brand-green-50 dark:bg-brand-green-500/10"
-              : "border-border hover:bg-muted/40"
+            dragging ? "border-link bg-muted" : "border-border hover:bg-muted/40"
           )}
         >
           <FileUp aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
@@ -636,8 +630,8 @@ function CipcUpload({ businessId, onSubmitted }: { businessId: string; onSubmitt
                   className={cn(
                     "flex items-start gap-2 rounded-lg p-2",
                     preview.looksOriginal
-                      ? "bg-brand-green-50 text-brand-green-900 dark:bg-brand-green-500/10 dark:text-brand-gold-100"
-                      : "bg-brand-gold-50 text-brand-gold-900 dark:bg-brand-gold-400/10 dark:text-brand-gold-100"
+                      ? "bg-meaning-ok/10 text-foreground"
+                      : "bg-meaning-warn/10 text-foreground"
                   )}
                 >
                   {preview.looksOriginal ? (
@@ -658,8 +652,8 @@ function CipcUpload({ businessId, onSubmitted }: { businessId: string; onSubmitt
                 className={cn(
                   "flex items-start gap-2 rounded-lg p-2",
                   preview.ownerListedAs
-                    ? "bg-brand-green-50 text-brand-green-900 dark:bg-brand-green-500/10 dark:text-brand-gold-100"
-                    : "bg-brand-gold-50 text-brand-gold-900 dark:bg-brand-gold-400/10 dark:text-brand-gold-100"
+                    ? "bg-meaning-ok/10 text-foreground"
+                    : "bg-meaning-warn/10 text-foreground"
                 )}
               >
                 {preview.ownerListedAs ? (
@@ -745,7 +739,7 @@ function CipcUpload({ businessId, onSubmitted }: { businessId: string; onSubmitt
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-brand-red-700 dark:text-brand-red-300">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
@@ -849,7 +843,7 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
 
   if (loadError && !state) {
     return (
-      <p role="alert" className="text-sm text-brand-red-700 dark:text-brand-red-300">
+      <p role="alert" className="text-sm text-destructive">
         {loadError}
       </p>
     );
@@ -913,7 +907,7 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
       {actionError && (
         <p
           role="alert"
-          className="rounded-xl border border-brand-red-200 bg-brand-red-50 p-3 text-sm text-brand-red-800 dark:border-brand-red-500/30 dark:bg-brand-red-500/10 dark:text-brand-red-200"
+          className="rounded-xl border border-meaning-bad/40 bg-meaning-bad/10 p-3 text-sm text-foreground"
         >
           {actionError}
         </p>
@@ -925,7 +919,7 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Verify your ID first. The other stickers build on it.
+              Verify your ID first. The other patches build on it.
             </p>
             <Button asChild className="h-11">
               <Link href="/verification">Verify my ID</Link>
@@ -1024,10 +1018,10 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
                 </Button>
               )}
               {lastClosed && lastClosed.status !== "expired" && (
-                <div className="rounded-xl border border-brand-red-200 bg-brand-red-50 p-3 text-sm dark:border-brand-red-500/30 dark:bg-brand-red-500/10">
+                <div className="rounded-xl border border-meaning-bad/40 bg-meaning-bad/10 p-3 text-sm text-foreground">
                   <p className="font-semibold">
                     {lastClosed.status === "revoked"
-                      ? "Sticker removed"
+                      ? "Patch removed"
                       : "Last request not approved"}
                   </p>
                   <p>

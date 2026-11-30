@@ -116,7 +116,7 @@ function Countdown({
             <span className="block font-display text-lg font-bold leading-none tabular-nums text-[color:var(--viewer-foreground)]">
               {String(unit.value).padStart(2, "0")}
             </span>
-            <span className="text-[10px] text-[color:var(--viewer-muted)]">{unit.label}</span>
+            <span className="text-[13px] text-[color:var(--viewer-muted)]">{unit.label}</span>
           </span>
         ))}
       </div>
