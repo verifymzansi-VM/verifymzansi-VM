@@ -18,7 +18,10 @@ test("the recorded fingerprint keeps the production-matched values", () => {
   // below. Reviewed updates after it are listed as pending until the owner has
   // applied them and production is captured again.
   const check = recorded.productionCheck;
-  assert.equal(check.matchedThroughUpdate, "20261130190500_deleted_post_media_and_video_report.sql");
+  assert.equal(
+    check.matchedThroughUpdate,
+    "20261130190500_deleted_post_media_and_video_report.sql"
+  );
   assert.deepEqual(check.matchedFingerprints, {
     column_grants: "5e5623672e80b927048d8553487d5442",
     columns: "e3927e81399bfc39e5ef43b3e9bc6a0f",
