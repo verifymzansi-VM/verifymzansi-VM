@@ -96,7 +96,11 @@ Every frontend change is recorded in the frontend change ledger.
 
 ## Checks before a pull request
 
-- `pnpm lint` and `pnpm typecheck`.
+- `pnpm check:push` before the first push: format, lint, typecheck, knip,
+  duplication, import rules, tooling tests, the limits register, the update
+  order, the API contracts and the CI-configuration tests
+  (`pnpm test:ci-config`). It runs every check, names each failure, and also
+  runs automatically on `git push` (husky `pre-push`).
 - The tests for the files that changed only (for example
   `pnpm exec vitest run <files>`), `pnpm test:tooling` when scripts or workflows
   change, and `node scripts/check-foundation-api-contracts.mjs` with regenerated
@@ -109,12 +113,13 @@ The aim is one CI run per pull request, and it passes. Tests are handled by
 category: lint and typecheck, unit, contracts, SQL lint, native database,
 browser e2e, visual.
 
-- **Before the first push**, run the checks above, plus the tests that cover the
-  change itself: for a database change, its own native test file (one short
-  local Docker run); for a screen change, its own browser test file. Do not run
-  the full suites or a production build: CI runs those once, and counts only
-  when the pull request is Ready for review (drafts skip the slowest lanes).
-  Push finished work.
+- **Before the first push**, run the checks above (`pnpm check:push` runs the
+  fast ones, and runs again on push), plus the tests that cover the change
+  itself: for a database change, its own native test file (one short local
+  Docker run); for a screen change, its own browser test file. Do not run the
+  full suites or a production build: CI runs those once, and counts only when
+  the pull request is Ready for review (drafts skip the slowest lanes). Push
+  finished work.
 - **When CI fails**, list every failed job and every skipped or cancelled job,
   and read the full log of each failed job: write down every failure, not only
   the first. If the pull request did not cause it (runner trouble, a known flaky
@@ -127,6 +132,11 @@ browser e2e, visual.
 - **Second failed run on the same pull request:** stop pushing and run every
   category locally until it passes. **Third:** stop and tell the owner what
   failed each time and why.
+- **A check that breaks for every pull request:** when a required check turns
+  red on pull requests that did not cause it (for example a newly published
+  dependency advisory), only the coordinator fixes it, in one pull request.
+  Other sessions first look for an open pull request that already fixes it, then
+  report it and wait.
 
 ## Glossary
 
