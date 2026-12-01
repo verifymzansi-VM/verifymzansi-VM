@@ -221,7 +221,7 @@
     "knip": "^6.41.0",
     "lighthouse": "^13.5.0",
     "lint-staged": "^17.5.1",
-    "minimatch": "11.0.1",
+    "minimatch": "11.0.8",
     "only-allow": "^1.2.2",
     "openapi-typescript": "^7.13.0",
     "playwright": "^1.64.0",
@@ -286,12 +286,12 @@
       "sharp@<0.35.5": "0.35.5",
       "qs@<6.16.1": "6.16.1",
       "glob@>=9.0.0 <14.0.6": "14.0.6",
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.8"
     },
     "patchedDependencies": {
       "braces@3.0.3": "patches/braces@3.0.3.patch",
       "@sentry/nextjs@10.75.2": "patches/@sentry__nextjs@10.75.2.patch",
-      "minimatch@11.0.1": "patches/minimatch@11.0.1.patch"
+      "minimatch@11.0.8": "patches/minimatch@11.0.8.patch"
     }
   }
 }

@@ -36,7 +36,7 @@ index f3061da0eacbad8e5035dad55b2644c37ccdfd45..573d30a074323f1e48b673007d04a1b0
 +++ b/package.json
 @@ -7,18 +7,18 @@
      "type": "git",
-     "url": "git@github.com:isaacs/minimatch"
+     "url": "git+ssh://git@github.com/isaacs/minimatch.git"
    },
 -  "main": "./dist/commonjs/index.js",
 -  "types": "./dist/commonjs/index.d.ts",
