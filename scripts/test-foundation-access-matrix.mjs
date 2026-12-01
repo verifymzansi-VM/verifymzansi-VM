@@ -383,6 +383,10 @@ const OWNER_TABLES = [
   ["reports", "reporter_id=$1 or subject_account_id=$1"],
   ["signup_terms_acceptances", "account_id=$1"],
   ["slot_packages", "owner_id=$1"],
+  [
+    "package_team_invites",
+    "member_id=$1 or package_id in (select id from private.slot_packages where owner_id=$1)",
+  ],
   ["staff_roles", "user_id=$1"],
   ["support_tickets", ownEmail],
   [

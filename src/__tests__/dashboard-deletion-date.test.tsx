@@ -24,7 +24,7 @@ vi.mock("@/lib/foundation/server-session", () => ({
 vi.mock("@/lib/foundation/post-manager", () => ({ readRestoredPostManager: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ tryCreateAdminClient: vi.fn(() => null) }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn(), useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("next/link", () => ({
   default: ({ children, href }: { children: ReactNode; href: string }) => (
     <a href={href}>{children}</a>

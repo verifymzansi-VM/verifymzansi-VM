@@ -102,6 +102,12 @@ begin
           -- and staff refund it in full.
           fulfillable := internal.slot_package_add_ok(pay.owner_id, (snap->>'package_id')::uuid,
             (select l.slot_count from private.payment_lines l where l.payment_id = pay.id and l.line_number = 1));
+        elsif snap->>'category' = 'slot_package_renewal' then
+          -- The next term of a package (B4): only while the package it renews
+          -- can still be renewed; otherwise reconciliation, and staff refund
+          -- it in full.
+          fulfillable := internal.slot_package_renewal_ok(pay.owner_id, (snap->>'package_id')::uuid,
+            (select l.slot_count from private.payment_lines l where l.payment_id = pay.id and l.line_number = 1));
         else
           fulfillable := not internal.slot_package_open(pay.owner_id) and internal.slot_packages_on_sale()
             and internal.current_verified_identity(pay.owner_id) is not null;

@@ -774,6 +774,24 @@ export type FoundationRuntimeAuthenticatedDatabase = {
       };
       find_staff_account: { Args: { p_query: string }; Returns: Json };
       get_staff_house_slots: { Args: Record<never, never>; Returns: Json };
+      start_package_renewal_checkout: {
+        Args: {
+          p_package_id: string;
+          p_slots: number;
+          p_keep_post_ids: string[];
+          p_expected_total_cents: number;
+          p_cooling_off_consent: boolean;
+        };
+        Returns: Json;
+      };
+      cancel_my_package_renewal: { Args: { p_package_id: string }; Returns: Json };
+      get_my_package_options: { Args: Record<never, never>; Returns: Json };
+      run_my_post_bulk_action: {
+        Args: { p_request: string; p_action: string; p_posts: Json };
+        Returns: Json;
+      };
+      import_my_listing_drafts: { Args: { p_requests: string[] }; Returns: Json };
+      get_staff_packages: { Args: Record<never, never>; Returns: Json };
     };
   };
 };
