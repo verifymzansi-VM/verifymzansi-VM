@@ -152,20 +152,37 @@ export function DsarActionButtons({
             </Button>
           </>
         ) : (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8 text-brand-green"
-            onClick={() => {
-              setError(null);
-              setShowCompleteDialog(true);
-            }}
-            title="Mark request completed"
-            aria-label="Complete request"
-            disabled={busy || !identityVerified}
-          >
-            <Check className="h-4 w-4" />
-          </Button>
+          <>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 text-brand-green"
+              onClick={() => {
+                setError(null);
+                setShowCompleteDialog(true);
+              }}
+              title="Mark request completed"
+              aria-label="Complete request"
+              disabled={busy || !identityVerified}
+            >
+              <Check className="h-4 w-4" />
+            </Button>
+            {/* A deletion in progress can still be rejected until the account
+                is erased: this stops an erasure ordered by mistake. */}
+            {isDeletion && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 text-destructive"
+                onClick={() => handleDecision("reject")}
+                title="Reject request"
+                aria-label="Reject request"
+                disabled={busy}
+              >
+                <XCircle className="h-4 w-4" />
+              </Button>
+            )}
+          </>
         )}
       </div>
       {!identityVerified && status === "in_progress" && (

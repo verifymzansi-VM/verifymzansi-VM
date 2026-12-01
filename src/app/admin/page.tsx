@@ -19,7 +19,7 @@ import {
   PlatformPanel,
   TeamPanel,
 } from "@/components/admin/home/decision-panels";
-import { TrafficPanel, TrafficPanelSkeleton } from "@/components/admin/home/traffic-panel";
+import { SiteHealth, SiteHealthSkeleton } from "@/components/admin/home/site-health";
 import { attentionItems } from "@/components/admin/home/attention";
 import { HomeBanner } from "@/components/admin/home/home-banner";
 
@@ -173,11 +173,9 @@ export default async function AdminHomePage() {
           )}
 
           {role === "admin" && (
-            <>
-              <Suspense fallback={<TrafficPanelSkeleton />}>
-                <TrafficPanel />
-              </Suspense>
-            </>
+            <Suspense fallback={<SiteHealthSkeleton />}>
+              <SiteHealth />
+            </Suspense>
           )}
         </>
       )}

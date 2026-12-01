@@ -59,9 +59,31 @@ describe("AdminAuditLogPage", () => {
 
     render(await AdminAuditLogPage({ searchParams: Promise.resolve({}) }));
 
-    expect(screen.getByText("dsar_completed")).toBeInTheDocument();
+    expect(screen.getByText("Dsar completed")).toBeInTheDocument();
     expect(screen.getByText(/Admin User/)).toBeInTheDocument();
     expect(screen.getByText(/System/)).toBeInTheDocument();
+  });
+
+  it("names the post or account an entry is about, linked to its other entries", async () => {
+    const target = "22222222-2222-4222-8222-222222222222";
+    readRestoredStaffAudit.mockResolvedValue({
+      total: 1,
+      items: [
+        entry({
+          action: "post_approved",
+          target_type: "post",
+          target_id: target,
+          target_label: "Blue bicycle",
+        }),
+      ],
+    });
+    render(await AdminAuditLogPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText("Post approved")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Blue bicycle" })).toHaveAttribute(
+      "href",
+      `/admin/audit-log?target=${target}`
+    );
+    expect(screen.queryByText(/target_id/)).not.toBeInTheDocument();
   });
 
   it("pages through every entry, keeping the filters", async () => {

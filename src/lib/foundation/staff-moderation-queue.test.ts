@@ -72,6 +72,7 @@ const summary = (n: number, overrides: Record<string, unknown> = {}) => ({
   revision: 3,
   edit_of: null as string | null,
   owner_id: null as string | null,
+  owner_name: null as string | null,
   claim: null as unknown,
   review: null as unknown,
   live: null as unknown,
@@ -96,6 +97,7 @@ const claimed = (n: number, kind: Kind = "listing", area: Area = "market") =>
     kind,
     area,
     owner_id: owner,
+    owner_name: "Thando D.",
     claim: myClaim,
     review: ownerPost(uuid(100 + n), kind, area),
   });
@@ -151,6 +153,7 @@ describe("parseStaffModerationQueue", () => {
       title: "Reviewed title",
       description: "Reviewed description",
       owner_id: owner,
+      owner_name: "Thando D.",
       status: "pending_moderation",
       foundation: { expectedRevision: 3, claimGeneration: "7", claimNonce: uuid(9) },
     });

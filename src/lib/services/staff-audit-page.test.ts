@@ -28,6 +28,7 @@ const entry = {
   target_type: "case",
   action: "governance_approve",
   reason: "Independent evidence reviewed",
+  target_label: null,
 };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,7 +64,9 @@ it("maps protected native audit facts to the selected cards and filters without 
     actor_id: actor,
     created_at: entry.occurred_at,
     reason: entry.reason,
-    metadata: { target_id: target },
+    target_id: target,
+    target_label: null,
+    metadata: {},
   });
   expect(rpc).toHaveBeenCalledExactlyOnceWith(
     "get_frontend_staff_audit_page",

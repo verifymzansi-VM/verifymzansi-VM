@@ -158,7 +158,9 @@ describe("ModerationQueueClient", () => {
     expect(screen.queryByText("Used iPhone 15")).not.toBeInTheDocument();
 
     fireEvent.change(search, { target: { value: "no such post" } });
-    expect(screen.getByText("Nothing in this queue matches that search.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Nothing in this queue matches that search or wait.")
+    ).toBeInTheDocument();
   });
 
   it("hides the area filter when the queue holds one area", () => {

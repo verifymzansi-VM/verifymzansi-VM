@@ -42,6 +42,7 @@ const SUB_PAGES: Record<string, string> = {
   "/admin/authority-requests/[id]/sheet": "/admin/authority-requests",
   "/admin/business-verification/[id]": "/admin/business-verification",
   "/admin/dsar/new": "/admin/dsar",
+  "/admin/moderation/preview/[id]": "/admin/moderation",
   "/admin/governance/appeals/[id]": "/admin/governance/appeals",
   "/admin/governance/escalations/[id]": "/admin/governance/escalations",
   "/admin/organisations/[id]": "/admin/organisations",
@@ -107,6 +108,40 @@ describe("admin navigation registry", () => {
         .map((i) => i.href)
         .sort()
     );
+  });
+
+  it("groups the admin menu into the plan's sections, rare tools under Settings", () => {
+    const sections = navFor("admin", { kyc_evidence_desk: true });
+    expect(sections.map((s) => s.label)).toEqual([
+      "Home",
+      "Queues",
+      "Marketplace areas",
+      "Decisions",
+      "People",
+      "Money",
+      "Compliance",
+      "Oversight",
+      "Settings",
+    ]);
+    const hrefsOf = (label: string) =>
+      sections.find((s) => s.label === label)!.items.map((i) => i.href);
+    expect(hrefsOf("People")).toEqual(["/admin/accounts", "/admin/governance/roles"]);
+    expect(hrefsOf("Money")).toEqual(["/admin/payments", "/admin/house-slots"]);
+    expect(hrefsOf("Settings").sort()).toEqual(
+      [
+        "/admin/feature-flags",
+        "/admin/free-credits",
+        "/admin/member-invitations",
+        "/admin/organisations",
+        "/admin/partners",
+      ].sort()
+    );
+  });
+
+  it("gives governors Accounts but not House slots", () => {
+    const hrefs = navFor("governance_controller").flatMap((s) => s.items.map((i) => i.href));
+    expect(hrefs).toContain("/admin/accounts");
+    expect(hrefs).not.toContain("/admin/house-slots");
   });
 
   it("lists Operations health, which is shown (SHOW_STAFF_OPERATIONS)", () => {

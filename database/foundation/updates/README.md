@@ -80,12 +80,64 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Staff tools and the closure credit, 1 December 2026
+
+`20261130230100_staff_tools_and_closure_credit.sql` was applied on 1 December
+2026 (see the applied register). Plan B3 (launch checklist items 85 and 14) with
+the owner's cuts of 1 December 2026. Ten replaced function bodies, four new API
+commands, one new table, nullable columns; nothing removed or renamed (expand
+only).
+
+- **One person orders an erasure (C1).** `internal.order_account_erasure` no
+  longer refuses `second_person_required`; every other refusal stays and the
+  wrapper `api.fulfil_account_deletion` still needs `dsar:manage` and a fresh
+  authenticator code. It queues one privacy notice of the new kind
+  `erasure_ordered` per request; `internal.claim_frontend_privacy_notice` gives
+  its erasure day as `due`.
+- **Unpaid invoices are cancelled at closure (C4).**
+  `internal.close_account_now` voids the account's `issued` invoices (reason
+  "The account was closed before the invoice was paid", no staff member) and
+  cancels their unsent payment attempts, unless a bank transfer for the invoice
+  is waiting or an Ozow attempt is live. `customer_invoices_void` and
+  `internal.customer_invoice_system_void_guard` accept only that reason for a
+  closed account besides the added-slots one. Accounts closed earlier keep their
+  invoices (owner cut 8).
+- **The credit hold (C3).** New columns on `private.account_erasures`
+  (`credit_decision`, `credit_refund_id`, `credit_reason`, `credit_decided_by`,
+  `credit_decided_at`) and erasure hold `credit_pending` (after `refund_open`):
+  paid time ends after the 20 business days' notice from the closure
+  (`internal.za_notice_end`) and there is no `none_due` decision and no
+  `credited` decision whose section 14 refund was paid.
+  `api.record_account_closure_credit` (`payments:refund`) records the decision;
+  `api.get_account_closure_credit` (`dsar:manage` and `payments:view`) lists the
+  paid lines, the suggested credit and the refunds recorded since the closure.
+  The proof of an erasure with a credit decision is kept 7 years
+  (`internal.run_account_erasures`, D5).
+- **Staff tools.** `api.find_staff_account` (exact email or account number,
+  `account:restore`) records each search in `private.staff_account_lookups`,
+  read by the audit log as `account:looked_up`. `api.get_staff_house_slots`
+  (`free_credit:view`). New result fields: area activity `title` and
+  `actor_name`; audit page `target_label`; staff home `counts.escalations_open`,
+  `counts.decisions_expiring_24h` and `platform.staff_by_role`; moderation queue
+  `owner_name` (claimed rows only).
+
+ORDER: apply only when this pull request is the next merge (it adds API
+commands). Between the apply and the new website, the staff home, area pages,
+audit log and moderation queue may show "Could not load" (owner decision O4). It
+refuses with 55000 unless all ten functions have their reviewed bodies (or this
+update's). Read-only preflight:
+`../preflight/20261130230100_staff_tools_and_closure_credit.check.sql` (expect
+one summary row reading "update not applied"); rollback:
+`../rollback/20261130230100_staff_tools_and_closure_credit.down.sql` (undo the
+website first; refused once the update has been used). Behaviour test:
+`scripts/test-foundation-staff-tools-and-closure-credit.mjs`.
+
 ## A deleted post's files go at the next clean-up; the video report, 30 November 2026
 
-`20261130190500_deleted_post_media_and_video_report.sql` is pending (see the
-applied register). Video plan, launch checklist item 86 (findings 241 and 273).
-Two replaced function bodies; no command, argument, result, table, column or
-grant changes.
+`20261130190500_deleted_post_media_and_video_report.sql` was applied on 30
+November 2026 (see the applied register). Video plan, launch checklist item 86
+(findings 241 and 273). Two replaced function bodies; no command, argument,
+result, table, column or grant changes.
 
 - **A deleted post's files go at once.** `internal.delete_post` (full body), the
   owner's Delete, marks the deleted post's photos and videos, and its edit
@@ -121,11 +173,12 @@ the website first). Behaviour test:
 ## New consent words for the automatic ID check, 30 November 2026
 
 `20261130220032_identity_check_consent_v2.sql` was applied on 30 November 2026
-(see the applied register). On "Didit, staff have the final say", and when Didit is unsure or a
-member asks a person to look again, VerifyMzansi staff also compare the member's
-selfie with the ID photo, so the consent words of the automatic check now name
-staff too ("and that, where needed, VerifyMzansi staff also compare my selfie
-with my ID photo"). The version changes with the words, on both sides together.
+(see the applied register). On "Didit, staff have the final say", and when Didit
+is unsure or a member asks a person to look again, VerifyMzansi staff also
+compare the member's selfie with the ID photo, so the consent words of the
+automatic check now name staff too ("and that, where needed, VerifyMzansi staff
+also compare my selfie with my ID photo"). The version changes with the words,
+on both sides together.
 
 - **The version.** `internal.identity_check_consent_version()` returns
   `identity-check-consent-v2`, the website's `IDENTITY_CHECK_CONSENT_VERSION`.
@@ -9350,7 +9403,11 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   photo; after it: already applied; production fingerprint after it
   (fingerprint.sql, read-only, 21:05 UTC) matched the full replay (except the
   known schema grant difference)
-- `20261130190500_deleted_post_media_and_video_report.sql`: pending; apply-first
+- `20261130190500_deleted_post_media_and_video_report.sql`: applied 2026-11-30
+  22:10 UTC; apply-first (before #433 merged); preflight before it: update not
+  applied, 0 unused files waiting; after it: already applied; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
 - `20261130220032_identity_check_consent_v2.sql`: applied 2026-11-30 23:01 UTC;
   apply-first (#437 merged straight after, 23:02 UTC); preflight before it
   (`../preflight/20261130220032_identity_check_consent_v2.check.sql`): not
@@ -9358,5 +9415,12 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   v1 or v2; after it: already applied, current words identity-check-consent-v2;
   production fingerprint after it (fingerprint.sql, read-only, 23:02 UTC)
   matched the full replay (except the known schema grant difference)
+- `20261130230100_staff_tools_and_closure_credit.sql`: applied 2026-12-01 06:10
+  UTC; apply-first (#440 merged straight after, 06:11 UTC); preflight before it
+  (`../preflight/20261130230100_staff_tools_and_closure_credit.check.sql`):
+  update not applied, 0 closed accounts waiting for erasure, 0 of their unpaid
+  invoices; after it: already applied, same counts; production fingerprint after
+  it (fingerprint.sql, read-only) matched the full replay (except the known
+  schema grant difference)
 
 <!-- applied-register:end -->

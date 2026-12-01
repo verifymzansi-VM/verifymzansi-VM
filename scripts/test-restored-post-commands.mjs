@@ -1360,6 +1360,12 @@ try {
     rollback;
   `);
   assert.ok(outcome.includes("NATIVE_POST_COMMANDS_PASS"));
+  // The overlay replays November functions, which predate the fields that
+  // 20261130230100_staff_tools_and_closure_credit.sql added to these reads.
+  const withLaterFields = (probe, fields) => ({
+    ...probe,
+    items: probe.items.map((item) => ({ ...fields, ...item })),
+  });
   const allowances = outcome
     .split("\n")
     .filter((line) => line.startsWith("ALLOWANCE:"))
@@ -1371,7 +1377,12 @@ try {
   const queues = outcome
     .split("\n")
     .filter((line) => line.startsWith("STAFF_QUEUE:"))
-    .map((line) => parseStaffModerationQueue(JSON.parse(line.slice(12)), reviewer.id));
+    .map((line) =>
+      parseStaffModerationQueue(
+        withLaterFields(JSON.parse(line.slice(12)), { owner_name: null }),
+        reviewer.id
+      )
+    );
   assert.equal(queues.length, 2);
   assert.equal(queues[0].allItems[0].description, undefined);
   assert.equal(queues[0].allItems[0].foundation, undefined);
@@ -1456,11 +1467,14 @@ try {
         return [row.kind, row.value];
       })
   );
-  const activityProbe = JSON.parse(
-    outcome
-      .split("\n")
-      .find((line) => line.startsWith("AREA_ACTIVITY:"))
-      .slice(14)
+  const activityProbe = withLaterFields(
+    JSON.parse(
+      outcome
+        .split("\n")
+        .find((line) => line.startsWith("AREA_ACTIVITY:"))
+        .slice(14)
+    ),
+    { title: null, actor_name: null }
   );
   const activity = await readFrontendAreaActivity(
     { rpc: async () => ({ data: activityProbe, error: null }) },
@@ -1531,7 +1545,7 @@ try {
       .filter((line) => line.startsWith("AUDIT:"))
       .map((line) => {
         const row = JSON.parse(line.slice(6));
-        return [row.kind, row.value];
+        return [row.kind, withLaterFields(row.value, { target_label: null })];
       })
   );
   for (const probe of Object.values(auditProbes))

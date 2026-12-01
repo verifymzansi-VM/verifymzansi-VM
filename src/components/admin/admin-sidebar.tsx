@@ -17,12 +17,14 @@ import {
   Gift,
   Handshake,
   Inbox,
+  KeyRound,
   Landmark,
   LayoutDashboard,
   Menu,
   Receipt,
   Scale,
   ScrollText,
+  Search,
   ShoppingBag,
   ToggleLeft,
   TreePalm,
@@ -59,6 +61,8 @@ const ICONS: Record<NavIcon, React.ElementType> = {
   "user-plus": UserPlus,
   gift: Gift,
   toggle: ToggleLeft,
+  search: Search,
+  key: KeyRound,
 };
 
 interface AdminNavProps {

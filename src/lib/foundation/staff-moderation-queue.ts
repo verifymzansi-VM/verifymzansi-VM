@@ -33,6 +33,9 @@ const queue = z.strictObject({
         revision: z.number().int().positive(),
         edit_of: z.uuid().nullable(),
         owner_id: z.uuid().nullable(),
+        // The poster's short public name, claimed rows only
+        // (20261130230100_staff_tools_and_closure_credit.sql).
+        owner_name: z.string().max(120).nullable(),
         claim: z
           .strictObject({
             mine: z.boolean(),
@@ -88,7 +91,7 @@ export function parseStaffModerationQueue(input: unknown, accountId: string) {
       (!post || live.id !== row.edit_of || live.edit_of !== null || live.kind !== post.kind)
     )
       throw new FoundationStaffReadError(503);
-    if (!post && (row.owner_id || live)) throw new FoundationStaffReadError(503);
+    if (!post && (row.owner_id || row.owner_name || live)) throw new FoundationStaffReadError(503);
     const values = post ? restoredOwnerPostRow(post, row.owner_id!) : {};
     const current = live ? restoredOwnerPostRow(live, row.owner_id!) : null;
     const area = restoredArea(row.area);
@@ -110,6 +113,7 @@ export function parseStaffModerationQueue(input: unknown, accountId: string) {
       category: row.category,
       itemType: `${row.kind === "listing" ? "Listing" : row.kind === "event" ? "Event" : row.area === "tourism_events" ? "Tourism business" : "Business"}${row.edit_of ? " edit" : ""}`,
       isEditRequest: row.edit_of !== null,
+      ...(post ? { owner_name: row.owner_name } : {}),
       ...(row.edit_of ? { targetId: row.edit_of } : {}),
       ...(post && row.claim?.mine
         ? {

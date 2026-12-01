@@ -199,6 +199,18 @@ UNION ALL
     'staff_role:'::text || x.status AS action,
     COALESCE(x.note, x.reason) AS reason
    FROM private.frontend_staff_role_changes x
-  WHERE x.status <> 'proposed'::text;
+  WHERE x.status <> 'proposed'::text
+UNION ALL
+ SELECT 'account_lookup:'::text || l.id::text AS id,
+    l.looked_up_at AS occurred_at,
+    l.staff_id AS actor_id,
+    l.account_id AS target_id,
+    'account'::text AS target_type,
+    'account:looked_up'::text AS action,
+        CASE
+            WHEN l.account_id IS NULL THEN 'No account found'::text
+            ELSE NULL::text
+        END AS reason
+   FROM private.staff_account_lookups l;
 alter view private.frontend_staff_nonpayment_audit_events owner to postgres;
 revoke all on private.frontend_staff_nonpayment_audit_events from public;
