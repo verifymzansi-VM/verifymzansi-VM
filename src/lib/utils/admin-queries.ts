@@ -3,7 +3,6 @@
  * activity and report reads come from the foundation staff commands.
  */
 
-import { createAdminClient } from "@/lib/supabase/admin";
 import type { MarketplaceArea } from "@/types/enums";
 import type { NativeIdentityScope } from "@/lib/admin/native-identity-review";
 import type { ReportItem } from "@/lib/admin/report-item";
@@ -43,9 +42,13 @@ export interface PendingVerificationGroup {
 export interface AuditLogEntry {
   id: string;
   actor_id: string | null;
+  /** The staff member's short public name, when known. */
+  actor_name?: string | null;
   action: string;
   target_type: string | null;
   target_id: string | null;
+  /** The post's title or the account's short name, when known. */
+  target_label?: string | null;
   area: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
@@ -121,71 +124,4 @@ export type DashboardReport = ReportItem;
 export async function getActionsToday(area?: string): Promise<Record<string, number>> {
   const { readNativeAreaActivity } = await import("@/lib/foundation/area-activity-server");
   return (await readNativeAreaActivity(area)).today;
-}
-
-// ── Site visit analytics (admin home) ─────────────────────────
-
-export interface SiteVisitDailyPoint {
-  date: string; // YYYY-MM-DD
-  visits: number;
-  visitors: number;
-  /** Content views (video plays and post page opens) that day. */
-  postViews?: number;
-}
-
-export interface SiteVisitTopPage {
-  path: string;
-  visits: number;
-}
-
-export interface SiteVisitStats {
-  available: boolean;
-  visitsToday: number;
-  visits7d: number;
-  visits30d: number;
-  uniqueVisitorsToday: number;
-  uniqueVisitors7d: number;
-  uniqueVisitors30d: number;
-  daily: SiteVisitDailyPoint[]; // last 14 days, oldest first
-  topPages: SiteVisitTopPage[];
-  byArea: { area: string; visits: number }[];
-  /** Post views (views v2): one per person, per post, per 30 minutes. */
-  postViewsToday: number;
-  postViews7d: number;
-  postViews30d: number;
-  videoViews7d: number;
-  engagedViews7d: number;
-}
-
-export const EMPTY_SITE_VISIT_STATS: SiteVisitStats = {
-  available: false,
-  visitsToday: 0,
-  visits7d: 0,
-  visits30d: 0,
-  uniqueVisitorsToday: 0,
-  uniqueVisitors7d: 0,
-  uniqueVisitors30d: 0,
-  daily: [],
-  topPages: [],
-  byArea: [],
-  postViewsToday: 0,
-  postViews7d: 0,
-  postViews30d: 0,
-  videoViews7d: 0,
-  engagedViews7d: 0,
-};
-
-/** One database snapshot; aggregate results are not subject to REST row limits. */
-export async function getSiteVisitStats(): Promise<SiteVisitStats> {
-  try {
-    const { data, error } = await createAdminClient().rpc("get_site_visit_stats");
-    if (error || !data) return EMPTY_SITE_VISIT_STATS;
-    return {
-      ...EMPTY_SITE_VISIT_STATS,
-      ...(data as Partial<Omit<SiteVisitStats, "available">>),
-      available: true,
-    };
-  } catch {
-    return EMPTY_SITE_VISIT_STATS;
-  }
 }

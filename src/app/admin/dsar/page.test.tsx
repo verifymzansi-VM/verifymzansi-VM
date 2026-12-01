@@ -61,6 +61,12 @@ vi.mock("@/components/layout/page-header", () => ({
   ),
 }));
 
+vi.mock("./deletion-card", () => ({
+  DeletionCard: ({ requestId, canErase }: { requestId: string; canErase: boolean }) => (
+    <div data-testid={`deletion-${requestId}`}>{canErase ? "can erase" : "cannot erase"}</div>
+  ),
+}));
+
 vi.mock("./dsar-action-buttons", () => ({
   DsarActionButtons: ({
     requestId,

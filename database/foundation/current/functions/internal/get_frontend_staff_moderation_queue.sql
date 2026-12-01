@@ -36,7 +36,10 @@ begin
     end if;
     rows:=rows||jsonb_build_array(jsonb_build_object('id',r.id,'kind',r.kind,'area',r.area,'category',r.category_key,
       'title',r.title,'created_at',r.created_at,'updated_at',r.content_updated_at,'revision',r.revision,'edit_of',r.edit_of,
-      'owner_id',case when review is not null then r.owner_id end,'claim',claim,'review',review,'live',live));
+      'owner_id',case when review is not null then r.owner_id end,
+      'owner_name',case when review is not null then (select internal.profile_public_name(s.display_name)
+        from private.profiles s where s.account_id=r.owner_id) end,
+      'claim',claim,'review',review,'live',live));
   end loop;
   perform internal.staff_actor('queue:view');
   return jsonb_build_object('account_id',actor,'total',total,'my_claims',held,'items',rows);

@@ -6,6 +6,7 @@ import {
   sendDsarApprovedEmail,
   sendDsarCompletedEmail,
   sendDsarExportedEmail,
+  sendErasureOrderedEmail,
 } from "../services/email";
 vi.mock("server-only", () => ({}));
 vi.mock("../services/email", () => ({
@@ -15,6 +16,7 @@ vi.mock("../services/email", () => ({
   sendDsarExtensionEmail: vi.fn(),
   sendDsarRejectedEmail: vi.fn(),
   sendDsarSubmissionEmail: vi.fn(),
+  sendErasureOrderedEmail: vi.fn(async () => ({ success: true })),
 }));
 const notice = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -124,4 +126,38 @@ it("sends the approval and export notices", async () => {
     );
   }
   expect(sendDsarCompletedEmail).not.toHaveBeenCalled();
+});
+
+it("sends the erasure notice with the day the account is erased", async () => {
+  const due = "2027-01-05T10:00:00.000Z";
+  rpc.mockImplementation((name: string) => {
+    const result: Promise<Answer> = Promise.resolve({
+      data:
+        name === "claim_frontend_privacy_notice"
+          ? { ...notice, kind: "erasure_ordered", due }
+          : true,
+      error: null,
+    });
+    return Object.assign(result, { abortSignal: () => result });
+  });
+  expect(await runFoundationPrivacyNotice(service)).toBe("succeeded");
+  expect(sendErasureOrderedEmail).toHaveBeenCalledWith(
+    notice.recipient,
+    "DSAR-00000000",
+    due,
+    `foundation-privacy/${notice.id}`
+  );
+});
+
+it("refuses an erasure notice without its day", async () => {
+  rpc.mockImplementation((name: string) => {
+    const result: Promise<Answer> = Promise.resolve({
+      data:
+        name === "claim_frontend_privacy_notice" ? { ...notice, kind: "erasure_ordered" } : true,
+      error: null,
+    });
+    return Object.assign(result, { abortSignal: () => result });
+  });
+  await expect(runFoundationPrivacyNotice(service)).rejects.toThrow();
+  expect(sendErasureOrderedEmail).not.toHaveBeenCalled();
 });

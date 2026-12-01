@@ -1009,11 +1009,12 @@ try {
     assert.equal(json(complete(admin, request)).status, "completed");
   });
 
-  await check("the runbook's interim command orders an erasure only for a second person", () => {
-    const command = /```sql\n *(select internal\.order_account_erasure\([^\n]*\);)\n *```/.exec(
-      readFileSync("docs/RUNBOOK.md", "utf8").replace(/\r\n/g, "\n")
-    )?.[1];
-    assert.ok(command, "the command is in docs/RUNBOOK.md");
+  // The interim command the runbook gave before the Erase account button
+  // (20261130230100_staff_tools_and_closure_credit.sql ends the second-person
+  // rule; scripts/test-foundation-staff-tools-and-closure-credit.mjs checks it).
+  await check("the interim command orders an erasure only for a second person", () => {
+    const command =
+      "select internal.order_account_erasure('<request id>', null, '<Person B staff account id>');";
     const emailed = user("erase-emailed");
     const request = emailedRequest(emailed, "Delete my account please.");
     q(privacy(admin, request, "verify_identity"));

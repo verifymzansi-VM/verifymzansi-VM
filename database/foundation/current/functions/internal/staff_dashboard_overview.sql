@@ -39,12 +39,23 @@ begin
         and exists(select 1 from private.profiles p where p.account_id=e.subject_id)
         and exists(select 1 from private.current_account_access u where u.id=e.subject_id)),
       'business_kyc',(select count(*) from private.evidence_cases e where e.status='open' and e.kind='business'),
-      'decisions',(select count(*) from private.decisions d where d.status='proposed')),
+      'decisions',(select count(*) from private.decisions d where d.status='proposed'),
+      -- The caller's own proposals still waiting for a second staff member.
+      'escalations_open',(select count(*) from private.decisions d where d.status='proposed' and d.proposed_by=actor),
+      -- Report proposals that lapse within 24 hours.
+      'decisions_expiring_24h',(select count(*) from private.decisions d
+        join private.frontend_report_proposals rp on rp.decision_id=d.id
+        where d.status='proposed' and rp.expires_at>statement_timestamp()
+          and rp.expires_at<=statement_timestamp()+interval '24 hours')),
     'claims',claims,
     'platform',case when staff_role='admin' then jsonb_build_object(
       'jobs_waiting',(select count(*) from private.outbox_events o where o.processed_at is null),
       'cost_alarms',(select count(*) from private.cost_alarms a where a.acknowledged_at is null),
-      'active_staff',(select count(*) from private.staff_roles r where r.revoked_at is null)) else null end
+      'active_staff',(select count(*) from private.staff_roles r where r.revoked_at is null),
+      'staff_by_role',jsonb_build_object(
+        'moderator',(select count(*) from private.staff_roles r where r.revoked_at is null and r.role='moderator'),
+        'governor',(select count(*) from private.staff_roles r where r.revoked_at is null and r.role='governor'),
+        'admin',(select count(*) from private.staff_roles r where r.revoked_at is null and r.role='admin'))) else null end
   );
 end;
 $function$;

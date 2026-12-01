@@ -35,8 +35,10 @@ function ReportActionButton({
   onOpen: () => void;
   awaitingDecision?: boolean;
 }) {
-  const { blocked, blockedReason } = useQueueClaim("report", reportId);
+  const { blocked, blockedReason, heldByOther } = useQueueClaim("report", reportId);
   const reason = awaitingDecision ? "Awaiting an independent decision" : blockedReason;
+  // The claim bar above says to claim items, once; a row names only another holder.
+  const shown = awaitingDecision || heldByOther ? reason : null;
   return (
     <div className="flex flex-shrink-0 flex-col items-end gap-1">
       <ClaimBadge type="report" id={reportId} />
@@ -49,7 +51,7 @@ function ReportActionButton({
       >
         Take action
       </Button>
-      {reason && <p className="text-[13px] text-muted-foreground">{reason}</p>}
+      {shown && <p className="text-[13px] text-muted-foreground">{shown}</p>}
     </div>
   );
 }

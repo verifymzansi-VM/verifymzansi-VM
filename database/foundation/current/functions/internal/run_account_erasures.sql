@@ -60,10 +60,12 @@ begin
         where user_id = candidate.user_id;
     end;
   end loop;
-  -- The proof of an erasure: kept 5 years, once the Auth user is gone.
+  -- The proof of an erasure: kept 5 years once the Auth user is gone, and 7
+  -- years when it records a credit decision (payment records, D5).
   begin
     delete from private.account_erasures e where e.user_id in (select x.user_id from private.account_erasures x
       where x.auth_removed_at is not null and x.erased_at < statement_timestamp() - interval '5 years'
+        and (x.credit_decision is null or x.erased_at < statement_timestamp() - interval '7 years')
       order by x.erased_at limit p_limit for update skip locked);
     get diagnostics purged = row_count;
   exception when others then

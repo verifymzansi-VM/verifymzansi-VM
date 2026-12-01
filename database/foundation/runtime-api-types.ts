@@ -767,6 +767,13 @@ export type FoundationRuntimeAuthenticatedDatabase = {
         Returns: Json;
       };
       get_frontend_staff_video_lengths: { Args: { p_posts: string[] }; Returns: Json };
+      get_account_closure_credit: { Args: { p_request: string }; Returns: Json };
+      record_account_closure_credit: {
+        Args: { p_request: string; p_decision: string; p_refund_id?: string; p_reason?: string };
+        Returns: Json;
+      };
+      find_staff_account: { Args: { p_query: string }; Returns: Json };
+      get_staff_house_slots: { Args: Record<never, never>; Returns: Json };
     };
   };
 };

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import type { LucideIcon } from "lucide-react";
 
@@ -18,8 +19,11 @@ export function AreaOverviewStats({ stats }: AreaOverviewStatsProps) {
     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
       {stats.map((stat) => {
         const Icon = stat.icon;
-        return (
-          <Card key={stat.label}>
+        const card = (
+          <Card
+            key={stat.label}
+            className={stat.href ? "h-full hover:border-foreground/20" : undefined}
+          >
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
                 <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-muted text-muted-foreground">
@@ -44,6 +48,13 @@ export function AreaOverviewStats({ stats }: AreaOverviewStatsProps) {
               </div>
             </CardContent>
           </Card>
+        );
+        return stat.href ? (
+          <Link key={stat.label} href={stat.href} className="block">
+            {card}
+          </Link>
+        ) : (
+          card
         );
       })}
     </div>

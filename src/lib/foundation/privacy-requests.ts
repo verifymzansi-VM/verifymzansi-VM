@@ -108,7 +108,7 @@ export async function processFrontendPrivacyRequest(
 export function handlePrivacyStaffRoute<T>(
   request: NextRequest,
   log: Logger,
-  operation: "intake" | "case" | "decide" | "complete",
+  operation: "intake" | "case" | "decide" | "complete" | "deletion",
   command: (api: FoundationAuthenticatedApi, body: unknown) => Promise<T>
 ) {
   return handleFoundationOwnerRoute({

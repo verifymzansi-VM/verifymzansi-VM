@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION internal.close_account_now(p_user uuid, p_by text, p_
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare er private.account_erasures; closed timestamptz;
+declare er private.account_erasures; closed timestamptz; invoice uuid;
 begin
   if p_user is null or p_actor is null or p_by is null or p_by not in ('member', 'staff') then
     raise exception 'account and closing party required' using errcode = '22023';
@@ -39,6 +39,25 @@ begin
   )
   insert into private.partner_events (partner_id, actor_id, action, reason)
     select suspended.id, p_actor, 'suspended_account_closed', 'The partner account was closed.' from suspended;
+  -- Owner decision C4: the account's unpaid invoices are cancelled now, with
+  -- their unsent payment attempts, unless a bank transfer for the invoice is
+  -- waiting or an Ozow attempt is live (the erasure then waits for it, as
+  -- transfer_waiting or payment_pending).
+  for invoice in
+    select i.id from private.customer_invoices i where i.account_id = p_user and i.status = 'issued'
+      and not exists (select 1 from private.customer_invoice_payments l join private.payments p on p.id = l.payment_id
+        where l.invoice_id = i.id and internal.customer_invoice_attempt_live(p))
+      and not exists (select 1 from private.invoice_transfers t where t.customer_invoice_id = i.id
+        and internal.invoice_transfer_waiting(t))
+    order by i.id for update of i
+  loop
+    update private.payments p set status = 'cancelled', status_changed_at = pg_catalog.clock_timestamp()
+      from private.customer_invoice_payments l
+      where l.invoice_id = invoice and l.payment_id = p.id and p.status = 'pending' and p.checkout_url is null;
+    update private.customer_invoices set status = 'void', voided_at = statement_timestamp(),
+        void_reason = 'The account was closed before the invoice was paid'
+      where id = invoice;
+  end loop;
   return er;
 end;
 $function$;

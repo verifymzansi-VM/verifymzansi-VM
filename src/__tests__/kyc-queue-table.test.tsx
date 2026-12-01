@@ -357,7 +357,8 @@ describe("KycQueueTable", () => {
 
   it("blocks every decision while nothing is claimed, even for governors", () => {
     renderQueue({}, {});
-    expect(screen.getAllByText("Claim items from the queue to decide them")).toHaveLength(3);
+    // The claim bar above the queue says to claim items, once; rows do not repeat it.
+    expect(screen.queryByText("Claim items from the queue to decide them")).not.toBeInTheDocument();
     for (const title of ["Review evidence", "Reject", "Resubmit"])
       for (const button of screen.getAllByTitle(title)) expect(button).toBeDisabled();
   });

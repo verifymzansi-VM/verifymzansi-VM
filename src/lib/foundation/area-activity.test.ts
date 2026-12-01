@@ -12,6 +12,8 @@ const event = {
   area: "market",
   action: "content_approve",
   created_at: "2026-11-04T22:00:00Z",
+  title: "Blue bicycle",
+  actor_name: "Thando D.",
 };
 const packet = () => ({ account_id: actor, area: "market", items: [event], today: { approve: 3 } });
 it("maps the actual scoped activity/counts without importing privileged audit payloads", async () => {
@@ -27,6 +29,8 @@ it("maps the actual scoped activity/counts without importing privileged audit pa
     action: "content_approve",
     area: "MZANSI_MARKET",
     metadata: {},
+    target_label: "Blue bicycle",
+    actor_name: "Thando D.",
   });
   expect(rpc).toHaveBeenCalledExactlyOnceWith(
     "get_frontend_area_activity",

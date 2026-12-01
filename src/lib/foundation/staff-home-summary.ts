@@ -15,10 +15,16 @@ import type { StaffDashboard } from "../services/staff-dashboard";
  * The staff home's summary cards, built from the same foundation reads the
  * pages behind them use. Every read is separate and runs in parallel; one that
  * fails leaves only its own figures out (they show as "Unavailable"), never as
- * zero. Only bounded, count-bearing reads are used (at most 50 rows each).
+ * zero. Only bounded, count-bearing reads are used (at most 50 rows each);
+ * the staff per role, escalations and expiring proposals are the staff home
+ * read's own counts (20261130230100_staff_tools_and_closure_credit.sql).
  */
 
-type Staff = { role: "moderator" | "governor" | "admin"; counts: { decisions: number } };
+type Staff = {
+  role: "moderator" | "governor" | "admin";
+  counts: { decisions: number; escalations_open: number; decisions_expiring_24h: number };
+  platform: { staff_by_role: { moderator: number; governor: number; admin: number } } | null;
+};
 type Summary = Pick<
   StaffDashboard,
   "shift" | "decisions" | "restrictions" | "dsar" | "platform" | "retention" | "needs_reverify"
@@ -73,7 +79,7 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
                 queue: c.queue,
                 expires_at: c.expires_at,
               })),
-            escalations_open: 0,
+            escalations_open: current.counts.escalations_open,
             actions_today: Object.values(todayRead.today).reduce((a, b) => a + b, 0),
           }
         : null,
@@ -84,7 +90,7 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
   const rolesRead = value(roles);
   summary.decisions = {
     escalated: current.counts.decisions,
-    expiring_24h: 0,
+    expiring_24h: current.counts.decisions_expiring_24h,
     oldest_at: null,
     ...(appealsRead
       ? {
@@ -117,7 +123,7 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
 
   const healthRead = value(health);
   summary.platform =
-    healthRead && rolesRead && rolesRead.staff_total === rolesRead.staff.length
+    healthRead && current.platform
       ? {
           incidents_open: healthRead.incidents.open,
           incidents_critical: healthRead.incidents.items.filter((i) => i.level === "critical")
@@ -127,9 +133,9 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
           expiry_last_run:
             healthRead.jobs.find((j) => j.job === "post_lifecycle")?.last_run_at ?? null,
           staff: {
-            moderator: rolesRead.staff.filter((s) => s.role === "moderator").length,
-            governance_controller: rolesRead.staff.filter((s) => s.role === "governor").length,
-            admin: rolesRead.staff.filter((s) => s.role === "admin").length,
+            moderator: current.platform.staff_by_role.moderator,
+            governance_controller: current.platform.staff_by_role.governor,
+            admin: current.platform.staff_by_role.admin,
           },
         }
       : null;

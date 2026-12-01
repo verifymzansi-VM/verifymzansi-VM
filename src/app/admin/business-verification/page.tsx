@@ -19,6 +19,7 @@ import { countMyClaims, getClaimsForItems } from "@/lib/services/queue-claims";
 import { cn } from "@/lib/utils";
 import { createLogger } from "@/lib/utils/logger";
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
+import { FilteredQueue } from "@/components/admin/queue-toolbar";
 import { readStaffSeenQueue } from "@/lib/foundation/business-seen";
 
 export const metadata = {
@@ -75,7 +76,7 @@ export default async function AdminBusinessVerificationPage({
     <div className="space-y-6">
       <PageHeader
         title="Verify businesses"
-        description="Claim cases to review them. Cases with the most red findings come first."
+        description="Claim cases to review them. The longest waiting come first."
         breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Business verification" }]}
       />
 
@@ -120,13 +121,17 @@ export default async function AdminBusinessVerificationPage({
             Nothing here right now.
           </p>
         ) : (
-          <ul className="space-y-2">
-            {data.rows.map((r) => {
+          <FilteredQueue
+            placeholder="Search by business or owner name"
+            rows={data.rows.map((r) => {
               const wait = waited(r.createdAt);
               const Icon =
                 r.kind === "seen" ? Eye : r.route === "representative" ? UserCheck : Building2;
-              return (
-                <li key={r.id} className="rounded-2xl border bg-card">
+              return {
+                key: r.id,
+                text: [r.businessName, r.ownerName, r.registrationNumber].filter(Boolean).join(" "),
+                createdAt: r.createdAt,
+                node: (
                   <div className="flex flex-wrap items-center gap-3 p-4">
                     <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-link" />
                     <div className="min-w-0 flex-1">
@@ -177,10 +182,10 @@ export default async function AdminBusinessVerificationPage({
                       <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
                     </div>
                   </div>
-                </li>
-              );
+                ),
+              };
             })}
-          </ul>
+          />
         )}
       </QueueClaimsProvider>
     </div>

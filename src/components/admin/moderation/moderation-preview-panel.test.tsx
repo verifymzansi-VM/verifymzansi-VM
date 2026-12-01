@@ -586,3 +586,55 @@ describe("ModerationPreviewPanel video length", () => {
     expect(screen.queryByText("Price is:")).toBeNull();
   });
 });
+
+describe("ModerationPreviewPanel claim and price (findings 267, 270, 271)", () => {
+  const claimed: ModerationItem = {
+    ...baseItem,
+    contentType: "listing",
+    description: "A well kept bakkie with a full service history and new tyres.",
+    location_city: "Durban",
+    owner_name: "Thando D.",
+    foundation: { expectedRevision: 2, claimGeneration: "1", claimNonce: "x" },
+  };
+
+  it("shows 'Claim to see details' for an unclaimed summary, never a made-up score", () => {
+    render(<ModerationPreviewPanel item={baseItem} />);
+    expect(screen.getByText("Claim to see details.")).toBeInTheDocument();
+    expect(screen.queryByText(/\/100/)).not.toBeInTheDocument();
+    expect(screen.queryByText("View as visitors will see it")).not.toBeInTheDocument();
+  });
+
+  it("shows the poster's short name and the visitor preview link once claimed", () => {
+    render(<ModerationPreviewPanel item={claimed} />);
+    expect(screen.queryByText("Claim to see details.")).not.toBeInTheDocument();
+    expect(screen.getByText("Thando D.")).toBeInTheDocument();
+    expect(screen.queryByText(/user-1/)).not.toBeInTheDocument();
+    expect(screen.getByText("View as visitors will see it").closest("a")).toHaveAttribute(
+      "href",
+      "/admin/moderation/preview/listing-1"
+    );
+  });
+
+  it("shows Free and Price on request without asking for a price", () => {
+    for (const [mode, words] of [
+      ["free", "Free"],
+      ["on_request", "Price on request"],
+    ] as const) {
+      const { unmount } = render(
+        <ModerationPreviewPanel item={{ ...claimed, price_mode: mode, price_cents: null }} />
+      );
+      expect(screen.getByText(words)).toBeInTheDocument();
+      expect(screen.queryByText(/valid price/i)).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("shows the full address the poster entered", () => {
+    render(
+      <ModerationPreviewPanel
+        item={{ ...claimed, location_address: "12 Kloof Road", location_town: "Westville" }}
+      />
+    );
+    expect(screen.getByText(/12 Kloof Road, Westville, Durban/)).toBeInTheDocument();
+  });
+});

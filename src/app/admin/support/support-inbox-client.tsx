@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { withCsrfHeaders } from "@/lib/utils/csrf";
 import type { SupportSubmission } from "./page";
 import { supportReference } from "@/lib/contact-email";
-import { Input } from "@/components/ui/input";
+import { QueueToolbar, useQueueFilter } from "@/components/admin/queue-toolbar";
+import { formatRelativeTime } from "@/lib/utils/format";
 
 type StatusFilter = "all" | "new" | "in_progress" | "resolved";
 
@@ -45,14 +46,11 @@ export function SupportInboxClient({
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
 
-  const filtered = submissions.filter(
-    (s) =>
-      (filter === "all" || s.status === filter) &&
-      `${s.id} ${supportReference(s.id)} ${s.name} ${s.email} ${s.message}`
-        .toLowerCase()
-        .includes(search.trim().toLowerCase())
+  const { visible: filtered, toolbarProps } = useQueueFilter(
+    submissions.filter((s) => filter === "all" || s.status === filter),
+    (s) => `${s.id} ${supportReference(s.id)} ${s.name} ${s.email} ${s.message}`,
+    (s) => s.created_at
   );
 
   async function updateStatus(id: string, status: SupportSubmission["status"]) {
@@ -79,11 +77,9 @@ export function SupportInboxClient({
 
   return (
     <div className="space-y-4">
-      <Input
-        aria-label="Search requests on this page"
+      <QueueToolbar
+        {...toolbarProps}
         placeholder="Search this page by reference, email or message"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
       />
       <StatusFilterButtons
         statuses={STATUS_FILTERS}
@@ -100,7 +96,7 @@ export function SupportInboxClient({
 
       {filtered.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
-          No submissions with this status.
+          No submissions match this status, search or wait.
         </p>
       ) : (
         <ul className="space-y-3">
@@ -122,7 +118,7 @@ export function SupportInboxClient({
                   <div className="flex items-center gap-2">
                     <Badge variant={badge.variant}>{badge.label}</Badge>
                     <span className="text-xs text-muted-foreground">
-                      {formatDate(sub.created_at)}
+                      {formatDate(sub.created_at)} · {formatRelativeTime(sub.created_at)}
                     </span>
                   </div>
                 </div>

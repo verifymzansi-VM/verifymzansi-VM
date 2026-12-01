@@ -2,10 +2,11 @@
 
 import { BrandShield as Shield } from "@/components/shared/brand-shield";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { KycQueueTable } from "./kyc-queue-table";
+import { KycQueueClient } from "@/app/admin/verification/kyc-queue-client";
 import { ModerationQueueClient } from "./moderation/moderation-queue-client";
 import type { ModerationItem } from "./moderation/moderation-preview-panel";
 import { FlaggingQueueTable } from "./flagging-queue-table";
+import { NoQueueMatch, QueueToolbar, useQueueFilter } from "./queue-toolbar";
 import { AreaOverviewStats } from "./area-overview-stats";
 import { ActivityFeed } from "./activity-feed";
 import { VerificationAlertBanner } from "./verification-alert-banner";
@@ -26,6 +27,8 @@ interface AreaAdminTabsProps {
   activityEntries: Array<{
     id: string;
     actor_id: string | null;
+    actor_name?: string | null;
+    title?: string | null;
     action: string;
     target_type: string | null;
     target_id: string | null;
@@ -56,6 +59,11 @@ export function AreaAdminTabs({
     router.refresh();
   }
 
+  const reportFilter = useQueueFilter(
+    reports,
+    (r) => [r.category, r.description, r.target_type].filter(Boolean).join(" "),
+    (r) => r.created_at
+  );
   const totalActionsToday = Object.values(overviewStats.actionsToday).reduce((a, b) => a + b, 0);
 
   return (
@@ -106,8 +114,10 @@ export function AreaAdminTabs({
             },
             {
               icon: AlertCircle,
-              label: "High Severity Overdue",
+              // Finding 274: high-severity reports open past their 4-hour target.
+              label: "Urgent reports over 4 hours",
               value: overviewStats.highSeverityOverdue,
+              href: "/admin/reports",
             },
             {
               icon: Clock,
@@ -159,7 +169,7 @@ export function AreaAdminTabs({
             Account KYC Queue{" "}
             <span className="text-xs text-muted-foreground font-normal">(Global — all areas)</span>
           </h3>
-          <KycQueueTable groups={pendingVerifications} onDecisionComplete={handleRefresh} />
+          <KycQueueClient initialGroups={pendingVerifications} />
         </div>
 
         {/* Content Publish Queue — Area-scoped */}
@@ -173,12 +183,19 @@ export function AreaAdminTabs({
       </TabsContent>
 
       {/* Flagging Tab */}
-      <TabsContent value="flagging">
-        <FlaggingQueueTable
-          reports={reports}
-          onActionComplete={handleRefresh}
-          canEnforceDirectly={canEnforceDirectly}
-        />
+      <TabsContent value="flagging" className="space-y-3">
+        {reports.length > 0 && (
+          <QueueToolbar {...reportFilter.toolbarProps} placeholder="Search by category or text" />
+        )}
+        {reportFilter.filtering && reportFilter.visible.length === 0 ? (
+          <NoQueueMatch />
+        ) : (
+          <FlaggingQueueTable
+            reports={reportFilter.visible}
+            onActionComplete={handleRefresh}
+            canEnforceDirectly={canEnforceDirectly}
+          />
+        )}
       </TabsContent>
     </Tabs>
   );

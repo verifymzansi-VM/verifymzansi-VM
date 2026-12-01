@@ -312,6 +312,9 @@ const OWNER_TABLES = [
     "entitlement_id in (select id from private.entitlements where owner_id=$1) or actor_id=$1",
   ],
   ["listing_price_drafts", "owner_id=$1"],
+  // Account searches (20261130230100_staff_tools_and_closure_credit): a
+  // search that found A, or one A made as staff.
+  ["staff_account_lookups", "account_id=$1 or staff_id=$1"],
   ["moderation_log", ownPosts],
   [
     "notification_dismissals",

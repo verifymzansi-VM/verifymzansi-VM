@@ -40,10 +40,9 @@ begin
     end if;
     return jsonb_build_object('request_id', r.id) || internal.account_erasure_state(linked);
   end if;
-  if r.verified_by is not distinct from p_staff then
-    raise exception 'another staff member checked the identity; a second one orders the erasure'
-      using errcode = '42501', detail = 'second_person_required';
-  end if;
+  -- One staff member is enough (owner decision C1, 1 December 2026): the
+  -- identity check, the typed confirmation, a fresh authenticator code, the
+  -- email to the person and the 30 days before the erasure are the safeguards.
   if exists (select 1 from private.staff_roles s where s.user_id = r.subject_user_id and s.revoked_at is null) then
     raise exception 'end the staff roles of this account first' using errcode = 'PT409', detail = 'staff_account';
   end if;
@@ -58,6 +57,9 @@ begin
       where id = r.id;
     insert into private.privacy_request_events (request_id, actor_id, action, represented_revision)
       values (r.id, p_staff, 'erasure_ordered', r.revision);
+    -- One email to the person: the account is closed and is erased on the day.
+    insert into private.privacy_notice_jobs (request_id, kind) values (r.id, 'erasure_ordered')
+      on conflict (request_id, kind) do nothing;
     -- A new verified request supersedes an earlier rejection (a legal hold
     -- placed then still applies until staff release it).
     update private.account_erasures set rejected_at = null where user_id = r.subject_user_id;

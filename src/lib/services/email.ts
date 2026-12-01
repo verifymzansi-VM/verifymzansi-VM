@@ -929,6 +929,42 @@ export async function sendDsarApprovedEmail(
   return sendEmail({ to: email, subject, html, text, idempotencyKey });
 }
 
+/** Staff closed the account for a deletion request; it is erased on the day
+ * given (owner decision C1: the person's one email, their chance to stop it). */
+export async function sendErasureOrderedEmail(
+  email: string,
+  reference: string,
+  eraseOnIso: string,
+  idempotencyKey?: string
+): Promise<SendEmailResult> {
+  const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
+  const eraseOn = new Date(eraseOnIso).toLocaleDateString("en-ZA", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "Africa/Johannesburg",
+  });
+  const subject = `Your VerifyMzansi account is closed (${reference})`;
+  const html = brandedEmail({
+    tone: "neutral",
+    eyebrow: "Data request",
+    title: "Your account is closed",
+    intro: `Your VerifyMzansi account is closed and will be erased on ${eraseOn}.`,
+    bodyHtml: `
+      ${paragraph("Hi,")}
+      ${paragraph(`As you asked, your VerifyMzansi account is closed and will be erased on ${eraseOn}.`)}
+      ${detailList([["Reference", reference]])}
+      ${paragraph("If this was not you, reply to this email before then.")}
+    `,
+    cta: { label: "Data request information", href: `${appUrl}/dsar`, tone: "neutral" },
+    reason: "A deletion request connected to this email address was processed by VerifyMzansi.",
+  });
+
+  const text = `Hi,\n\nAs you asked, your VerifyMzansi account is closed and will be erased on ${eraseOn}.\n\nReference: ${reference}\n\nIf this was not you, reply to this email before then.\n\nMore information: ${appUrl}/dsar`;
+
+  return sendEmail({ to: email, subject, html, text, idempotencyKey });
+}
+
 /** The reply to the data request (with any data held) was prepared; staff send it separately. */
 export async function sendDsarExportedEmail(
   email: string,
