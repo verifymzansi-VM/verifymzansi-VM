@@ -42,11 +42,11 @@ baseline. Read `FRONTEND-RESTORE.md` before continuing integration work.
    `database/foundation/contract-steps.json` naming the earlier expand update,
    which `main` must already record as applied; CI
    (`scripts/check-foundation-update-order.mjs`) enforces it.
-3. Prove it in CI, not in local Docker: open the pull request as Ready for
-   review (a draft skips the native lane) and let CI's native, replay and
-   contract lanes run once. Locally, run only
+3. Prove it in CI: open the pull request as Ready for review (a draft skips the
+   native lane) and let CI's native, replay and contract lanes run once. Before
+   the first push, run locally only
    `node scripts/check-foundation-api-contracts.mjs` and regenerate the
-   generated contract files. See "No local Docker tests" below.
+   generated contract files. See "Testing and CI" below.
 4. The change travels in the same pull request as the code that needs it. The
    owner approves the update before either step, and its pull request states its
    order: **apply-first** (the default: apply in production, then merge) or
@@ -85,8 +85,8 @@ baseline. Read `FRONTEND-RESTORE.md` before continuing integration work.
 
 1. You may return a screen to the 27 October baseline (`0b562f42`) unless the
    owner approved the change.
-2. You may hide a feature until it works, and must record it in a list the owner
-   reviews.
+2. Do not hide a feature that is on the owner's plan or mark it "coming soon". A
+   feature that is not on the plan is removed only with the owner's agreement.
 3. You may split very large files only when CI's visual regression check shows
    no change.
 4. Anything new or redesigned is approved by the owner in words at the plan
@@ -101,16 +101,28 @@ Every frontend change is recorded in the frontend change ledger.
   `pnpm exec vitest run <files>`), `pnpm test:tooling` when scripts or workflows
   change, and `node scripts/check-foundation-api-contracts.mjs` with regenerated
   contract files committed.
-- CI runs every check in full and is the gate: do not rerun the full suite or a
-  production build locally. CI counts only once the pull request is Ready for
-  review (drafts skip the slowest lanes).
-- **No local Docker tests (owner's rule).** Never run in local Docker a test
-  that CI runs: no `pnpm test:foundation:native`, no replay or contract-step
-  runs on a local stack, no local e2e or visual suites. CI runs them once, on a
-  pull request marked Ready for review. When a CI lane fails, read its log and
-  fix that failure; do not reproduce it in Docker. The only exceptions are a
-  test CI cannot run, or the owner asking for a local run for one named task.
 - Local production builds need `NODE_OPTIONS=--max-old-space-size=6144`.
+
+## Testing and CI (owner's rule)
+
+The aim is one CI run per pull request, and it passes.
+
+- **Before the first push**, run only the checks above. Do not run the full
+  suite, a production build, or local Docker tests
+  (`pnpm test:foundation:native`, replay or contract-step runs on a local stack,
+  e2e, visual). CI runs those once, and counts only when the pull request is
+  Ready for review (drafts skip the slowest lanes). Push finished work.
+- **When CI fails**, read the full log of every failed job and list every
+  failure, not only the first. If the pull request did not cause it (runner
+  trouble, a known flaky test), re-run the failed jobs once without pushing.
+- Otherwise **reproduce each failing test locally before changing code**, in the
+  lightest way that shows it: the test file, the script the job runs, and local
+  Docker when the test needs it (the failing files and the tests that cover the
+  same change). Fix, pass locally, then push once. Never push a fix that has not
+  passed locally. One local Docker run at a time.
+- **Second failed run on the same pull request:** stop pushing, trace every path
+  the change touches and run the whole affected lane locally until it passes.
+  **Third:** stop and tell the owner what failed each time and why.
 
 ## Glossary
 
