@@ -10,6 +10,7 @@ import { createFoundationServiceApi } from "./service-api";
 import { buildRestoredPostInput, RestoredPostInputError } from "./restored-post-input";
 import { LocalityInputError } from "./restored-locality";
 import type { Json } from "../../../database/foundation/api.types";
+import { SHEET_CHECK_PHOTO } from "../posting/spreadsheet-import";
 
 const log = createLogger("PostImports");
 
@@ -77,6 +78,35 @@ export function postImportRefusal(code: string, reason: string | null): string {
   return "Check this row's details and upload it again.";
 }
 
+/** One row as the single-post command it is staged as: the post form's own
+ * checks, a new private draft, no media. The post form needs a photo; drafts
+ * get theirs afterwards, so the check uses a placeholder and the payload
+ * carries none. */
+export function importRowPayload(
+  row: Record<string, unknown>,
+  requestId: string,
+  postingTerms: { version: string; document_hash: string },
+  phone: string | null | undefined
+) {
+  const normalized = buildRestoredPostInput(
+    "listings",
+    {
+      ...row,
+      postRequestId: requestId,
+      postingTerms,
+      termsAccepted: true,
+      images: [SHEET_CHECK_PHOTO],
+      videos: [],
+      logo_url: undefined,
+      videoThumbnail: undefined,
+    },
+    undefined,
+    false,
+    phone
+  );
+  return { ...normalized, media: [], presentation_media: [] };
+}
+
 class ImportRefusal extends Error {
   override name = "ImportRefusal";
   constructor(readonly refusal: FoundationRefusal) {
@@ -121,23 +151,7 @@ export function handlePostImport(request: NextRequest) {
       for (const row of value.rows) {
         const requestId = row.postRequestId.toLowerCase();
         try {
-          const normalized = buildRestoredPostInput(
-            "listings",
-            {
-              ...row,
-              postRequestId: requestId,
-              postingTerms: value.postingTerms,
-              termsAccepted: true,
-              images: [],
-              videos: [],
-              logo_url: undefined,
-              videoThumbnail: undefined,
-            },
-            undefined,
-            false,
-            account.phone
-          );
-          const payload = { ...normalized, media: [], presentation_media: [] };
+          const payload = importRowPayload(row, requestId, value.postingTerms, account.phone);
           const digest = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
           staged.push({ requestId, payload, digest });
         } catch (error) {

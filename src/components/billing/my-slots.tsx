@@ -3,7 +3,11 @@ import { BadgeCheck, Building2, Gift, Layers, Plus, RefreshCw } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { formatSaLongDate, saCalendarDaysBetween } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
-import type { FoundationMySlotPackage, FoundationMySlots } from "@/lib/foundation/billing-runtime";
+import type {
+  FoundationMySlotPackage,
+  FoundationMySlots,
+  FoundationPackageOptions,
+} from "@/lib/foundation/billing-runtime";
 import { MySlotPackage } from "./my-slot-package";
 
 type Slot = FoundationMySlots["slots"][number];
@@ -96,6 +100,7 @@ export function MySlots({
   individual,
   buyHref,
   slotPackage = null,
+  packageOptions = null,
   now = new Date(),
 }: {
   slots: FoundationMySlots["slots"];
@@ -104,6 +109,8 @@ export function MySlots({
   buyHref: string | null;
   /** The member's Multi-listing package (api.get_my_slot_package). */
   slotPackage?: FoundationMySlotPackage | null;
+  /** The package's team and renewal (plan B4); null when unavailable. */
+  packageOptions?: FoundationPackageOptions | null;
   now?: Date;
 }) {
   const room = individual.limit - individual.held - individual.pending;
@@ -122,7 +129,12 @@ export function MySlots({
   return (
     <div className="space-y-5">
       {pkg ? (
-        <MySlotPackage slotPackage={pkg} now={now} onSale={slotPackage?.on_sale === true} />
+        <MySlotPackage
+          slotPackage={pkg}
+          now={now}
+          onSale={slotPackage?.on_sale === true}
+          options={packageOptions?.package ?? null}
+        />
       ) : null}
       {pkg ? (
         <h2 className="font-display text-lg font-bold text-foreground">Individual slots</h2>

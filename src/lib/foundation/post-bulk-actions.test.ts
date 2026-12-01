@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 import { describe, expect, it } from "vitest";
 import { postBulkActionInput, postBulkRefusal } from "./post-bulk-actions";
-import { postImportInput, postImportRefusal } from "./post-imports";
+import { importRowPayload, postImportInput, postImportRefusal } from "./post-imports";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -50,5 +50,32 @@ describe("spreadsheet upload input (plan B4)", () => {
   it("says why a row did not become a draft", () => {
     expect(postImportRefusal("PT429", null)).toMatch(/drafts/);
     expect(postImportRefusal("22023", null)).toMatch(/Check this row/);
+  });
+  it("stages a row without photos as a draft with no media", () => {
+    const payload = importRowPayload(
+      {
+        postRequestId: id(1),
+        category: "other_items",
+        title: "Wooden table",
+        description: "Solid wood table, seats six, small scratch on one leg.",
+        price_zar: 1500,
+        price_mode: "amount",
+        negotiable: false,
+        province: "Gauteng",
+        city: "Pretoria",
+        contactMethods: ["form"],
+        attributes: {},
+      },
+      id(1),
+      terms,
+      null
+    );
+    expect(payload.media).toEqual([]);
+    expect(payload.presentation_media).toEqual([]);
+    expect(payload.context).toMatchObject({
+      kind: "listing",
+      area: "market",
+      category: "other_items",
+    });
   });
 });

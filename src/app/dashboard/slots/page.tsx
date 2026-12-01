@@ -9,7 +9,9 @@ import {
   FoundationBillingError,
   readFoundationMySlotPackage,
   readFoundationMySlots,
+  readFoundationPackageOptions,
   type FoundationMySlotPackage,
+  type FoundationPackageOptions,
 } from "@/lib/foundation/billing-runtime";
 import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import {
@@ -65,11 +67,23 @@ async function mySlotPackage(): Promise<FoundationMySlotPackage | null> {
   }
 }
 
+/** The package's team and renewal (plan B4); null when they cannot be read
+ * (the card then shows without them). */
+async function myPackageOptions(): Promise<FoundationPackageOptions | null> {
+  try {
+    return await readFoundationPackageOptions((await readFoundationServerSession()).api);
+  } catch (error) {
+    logDegradedRead(log, "Package options unavailable", error);
+    return null;
+  }
+}
+
 export default async function MySlotsPage() {
-  const [mine, buyHref, slotPackage] = await Promise.all([
+  const [mine, buyHref, slotPackage, packageOptions] = await Promise.all([
     mySlots(),
     buySlotHref(),
     mySlotPackage(),
+    myPackageOptions(),
   ]);
   return (
     <div className="min-w-0 space-y-6">
@@ -83,6 +97,7 @@ export default async function MySlotsPage() {
           individual={mine.individual}
           buyHref={buyHref}
           slotPackage={slotPackage}
+          packageOptions={packageOptions}
         />
       ) : (
         <p

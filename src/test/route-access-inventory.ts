@@ -320,6 +320,7 @@ export const STAFF_PAGES = [
   "admin/organisations/[id]",
   "admin/organisations",
   "admin",
+  "admin/packages",
   "admin/partners",
   "admin/payments/invoices/[number]",
   "admin/payments",

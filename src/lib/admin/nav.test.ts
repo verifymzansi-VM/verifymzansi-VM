@@ -126,7 +126,7 @@ describe("admin navigation registry", () => {
     const hrefsOf = (label: string) =>
       sections.find((s) => s.label === label)!.items.map((i) => i.href);
     expect(hrefsOf("People")).toEqual(["/admin/accounts", "/admin/governance/roles"]);
-    expect(hrefsOf("Money")).toEqual(["/admin/payments", "/admin/house-slots"]);
+    expect(hrefsOf("Money")).toEqual(["/admin/payments", "/admin/packages", "/admin/house-slots"]);
     expect(hrefsOf("Settings").sort()).toEqual(
       [
         "/admin/feature-flags",
@@ -181,7 +181,7 @@ describe("admin navigation registry", () => {
     const hrefs = navFor("admin", {}, ["payments:view"]).flatMap((section) =>
       section.items.map((item) => item.href)
     );
-    expect(hrefs).toEqual(["/admin", "/admin/payments"]);
+    expect(hrefs).toEqual(["/admin", "/admin/payments", "/admin/packages"]);
   });
 
   it("names each role's home after its job", () => {
