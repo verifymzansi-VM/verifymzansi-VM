@@ -366,16 +366,12 @@ const LINT_GATE_IF =
 
 test("lint-gated jobs run on pull requests when lint fails, never on main", () => {
   const ci = readWorkflow(".github/workflows/ci.yml");
-  const gated = [
-    ...ci.matchAll(/^ {2}([a-z0-9-]+):\n((?: {4}.*\n|\s*\n)*?) {4}needs: lint-type-security\n/gm),
-  ];
-  assert.deepEqual(gated.map((m) => m[1]).sort(), [
-    "build-route-verify",
-    "bundle-analysis",
-    "unit-api-contract",
-    "visual-regression",
-  ]);
-  for (const name of gated.map((m) => m[1])) {
+  const gated = ["build-route-verify", "bundle-analysis", "unit-api-contract", "visual-regression"];
+  // Exactly these four jobs wait for lint, each in the scalar form.
+  assert.equal(ci.split("lint-type-security\n").length - 1, gated.length);
+  assert.doesNotMatch(ci, /needs: \[[^\]\n]*lint-type-security/);
+  assert.equal(ci.split("\n    needs: lint-type-security\n").length - 1, gated.length);
+  for (const name of gated) {
     const start = ci.indexOf(`\n  ${name}:\n`);
     const job = ci.slice(start, ci.indexOf("\n    steps:\n", start) + 1);
     assert.ok(job.includes(`\n    needs: lint-type-security\n    if: ${LINT_GATE_IF}\n`), name);
