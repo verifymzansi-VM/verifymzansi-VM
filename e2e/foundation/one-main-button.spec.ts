@@ -115,6 +115,12 @@ test.describe("One main button per screen (group 66)", () => {
       await page.goto(path, { waitUntil: "domcontentloaded" });
       await expect(page.locator("main").first()).toBeVisible();
       await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
+      // A marketplace grid asks for its posts 300 ms after it mounts, so the
+      // network can fall idle before that request starts: measure only once
+      // every grid has its answer (its empty box carries the main button).
+      await expect(page.locator('[data-testid$="-grid-loading"]')).toHaveCount(0, {
+        timeout: 15_000,
+      });
 
       const filled = await filledButtons(page);
       const viewportHeight = page.viewportSize()?.height ?? 720;
