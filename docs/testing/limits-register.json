@@ -14622,12 +14622,12 @@
       "reason": "Monday to Friday test that counts business days for a staff deadline, not a limit"
     },
     {
-      "file": "database/foundation/current/functions/internal/get_account_closure_credit.sql",
-      "contains": "(t.paid_ends - greatest(notice_from, t.starts_at))) / 86400)::integer)) as unused_days,",
+      "file": "database/foundation/current/functions/internal/account_closure_credit_lines.sql",
+      "contains": "(t.paid_ends - greatest(p_notice_from, t.starts_at))) / 86400)::integer)) as unused_days,",
       "reason": "whole days left after the notice (seconds per day), arithmetic of the suggested credit, not a limit"
     },
     {
-      "file": "database/foundation/current/functions/internal/get_account_closure_credit.sql",
+      "file": "database/foundation/current/functions/internal/account_closure_credit_lines.sql",
       "contains": "coalesce((select sum(greatest(0, g.gross - 5000)) from (select sum(x.gross_cents) as gross from credit x",
       "reason": "the R50 cancellation fee of the section 14 credit (Terms v6, as refund-amount.tsx), a price, not a limit; the credit never goes below R0"
     }

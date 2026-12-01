@@ -63,7 +63,18 @@ begin
     update private.privacy_requests set status=answer,response_summary=note,processed_by=actor,revision=revision+1 where id=r.id;
     -- A rejected deletion request never lets its account be erased later on
     -- its own: the rejection is recorded and a legal hold placed (20261116175757_close_and_erase_account.sql).
-    if answer='rejected' and r.type='deletion' then perform internal.reject_account_erasure(r.id,actor);end if;
+    -- A duplicate never holds an erasure that another live request of the
+    -- account (the member's own closure included) still orders.
+    if answer='rejected' and r.type='deletion' and not exists(select 1 from private.account_erasure_requests l
+        join private.account_erasure_requests o on o.user_id=l.user_id and o.request_id<>l.request_id
+        join private.privacy_requests x on x.id=o.request_id
+        where l.request_id=r.id and x.status<>'rejected') then
+      perform internal.reject_account_erasure(r.id,actor);
+    end if;
+    -- Its unsent "erased on" email goes with it (the erasure is stopped).
+    if answer='rejected' and r.type='deletion' then
+      delete from private.privacy_notice_jobs j where j.request_id=r.id and j.kind='erasure_ordered' and j.delivered_at is null;
+    end if;
   else
     if r.status<>'in_progress' or not r.identity_verified then raise exception 'verified in-progress privacy request required' using errcode='PT409';end if;
     if r.type='deletion' then

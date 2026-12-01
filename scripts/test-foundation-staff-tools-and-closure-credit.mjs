@@ -227,7 +227,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       )
     );
     json(staff(admin2, `select api.confirm_staff_invoice_payment('${transfer.transfer_id}');`));
-    closeByRequest(person);
+    const request = closeByRequest(person);
     const invoice = (id) =>
       json(
         `select jsonb_build_object('status',status,'reason',void_reason,'by',voided_by) from private.customer_invoices where id='${id}';`
@@ -235,7 +235,9 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     assert.deepEqual(invoice(unpaid.invoice_id), { status: "void", reason: CLOSED_VOID, by: null });
     assert.equal(invoice(waiting.invoice_id).status, "issued");
     assert.equal(invoice(paid.invoice_id).status, "paid");
-    // The erasure then waits for the transfer.
+    // The erasure then waits for the transfer (the paid invoice's slot may run
+    // past the notice, so its credit decision is recorded first).
+    json(creditSql(admin, request, "none_due", null, "A company account; no credit is due"));
     due(person);
     sweep();
     assert.equal(erasureOf(person).blocked_reason, "transfer_waiting");
@@ -373,7 +375,9 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     const person = world.verified("b3-credit-below", admin2);
     const pay = buy(person, P180);
     const request = closeByRequest(person);
-    assert.ok(creditRead(request).suggested_cents > 1000);
+    const suggested = creditRead(request).suggested_cents;
+    assert.ok(suggested > 1000);
+    // A section 14 refund by reference applies at once and ends the slot.
     json(
       staff(
         admin,
@@ -381,7 +385,14 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       )
     );
     const low = refundIdOf(pay);
+    assert.equal(
+      q(`select status from private.payment_refund_requests where id='${low}';`),
+      "applied"
+    );
+    // The suggestion stays as it stood at the closure, so R10 is still short.
+    assert.equal(creditRead(request).suggested_cents, suggested);
     fails(creditSql(admin, request, "credited", low), "22023", /credit_reason_required/);
+    assert.equal(hold(person), "credit_pending");
     fails(creditSql(admin, request, "credited", low, "abc"), "22023", /credit_reason_required/);
     const credited = json(
       creditSql(admin, request, "credited", low, "The member agreed to a lower credit by email")
@@ -409,8 +420,32 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     const body = q(
       "select prosrc from pg_proc where oid=to_regprocedure('internal.account_closure_credit_lines(uuid,timestamptz,timestamptz)');"
     );
-    assert.doesNotMatch(body, /\[1:50\]/);
-    assert.match(body, /for i in 1 \.\. cardinality\(ids\) by 50 loop/);
+    // It reads the paid lines straight from the tables, with no cap.
+    assert.doesNotMatch(body, /\[1:50\]|get_staff_refunds_left\(|limit \d/);
+  });
+
+  await check("rejecting a duplicate request never holds an erasure another still orders", () => {
+    const person = world.verified("b3-duplicate", admin2);
+    // The member closes the account themselves (their own request is live).
+    const own = json(
+      kit.as(
+        {
+          ...kit.claims(person),
+          amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1000) - 60 }],
+        },
+        "select api.close_my_account();"
+      )
+    ).request_id;
+    assert.ok(own);
+    // The same person also emails us; staff order it too, then reject it as a duplicate.
+    const duplicate = closeByRequest(person);
+    assert.equal(json(privacy(admin, duplicate, "reject")).status, "rejected");
+    assert.equal(erasureOf(person).rejected_at, null);
+    assert.equal(
+      count(`private.legal_holds where subject_id='${person.id}' and released_at is null`),
+      0
+    );
+    assert.equal(hold(person), "none");
   });
 
   await check("a staff-ordered erasure is stopped by Reject and the account reopened", () => {
@@ -421,9 +456,16 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       "in_progress"
     );
     // Data requests -> Reject (runbook "Reopening an account closed by mistake", step 1).
+    const ordered = () =>
+      count(
+        `private.privacy_notice_jobs where request_id='${request}' and kind='erasure_ordered' and delivered_at is null`
+      );
+    assert.equal(ordered(), 1);
     assert.equal(json(privacy(admin, request, "reject")).status, "rejected");
     assert.ok(erasureOf(person).rejected_at);
     assert.equal(hold(person), "legal_hold");
+    // Its unsent "erased on" email is cancelled with it.
+    assert.equal(ordered(), 0);
     // Step 2: the account check.
     const state =
       json(`select jsonb_build_object('n',count(*),'erased',bool_or(e.erased_at is not null),
@@ -449,6 +491,24 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     assert.equal(
       q(`select coalesce(banned_until::text,'none') from auth.users where id='${person.id}';`),
       "none"
+    );
+    // An "erased on" email of a reopened account is never claimed (it would
+    // have no date): a job left behind stays unsent, and claiming never fails.
+    q(
+      `insert into private.privacy_notice_jobs(request_id,kind) values('${request}','erasure_ordered');`
+    );
+    for (let i = 0; i < 5; i++) {
+      const notice = json(
+        service("select coalesce(api.claim_frontend_privacy_notice(),'null'::jsonb);")
+      );
+      if (!notice) break;
+      assert.notEqual(notice.request_id, request, JSON.stringify(notice));
+    }
+    assert.equal(
+      q(
+        `select attempts from private.privacy_notice_jobs where request_id='${request}' and kind='erasure_ordered';`
+      ),
+      "0"
     );
     // Rejecting an erased account's request is still refused.
     const gone = world.verified("b3-reopen-late", admin2);

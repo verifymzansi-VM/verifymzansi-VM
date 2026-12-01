@@ -14,6 +14,9 @@ begin
     where j.delivered_at is null and j.attempts<8 and j.next_attempt_at<=now_at
       and (j.locked_until is null or j.locked_until<now_at)
       and r.minimised_at is null -- a minimised request has no address left
+      -- An "erased on" email only while its erasure exists (not after a reopen).
+      and (j.kind<>'erasure_ordered' or exists(select 1 from private.account_erasure_requests l
+        join private.account_erasures e on e.user_id=l.user_id where l.request_id=r.id))
       -- An erased account's request goes to the address stored with it.
       and (r.identity_check='manual' or exists(select 1 from private.account_erasure_requests l where l.request_id=r.id)
         or exists(select 1 from auth.users u where u.id=r.subject_user_id and u.email_confirmed_at is not null

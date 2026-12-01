@@ -57,12 +57,12 @@ begin
       ('internal.account_erasure_hold(uuid)', 'd84c73cafadff7e431d14f90a8ee4c1b', '2f68c8282da8d17d0831394cda7226b5'),
       ('internal.run_account_erasures(integer)', 'a0178c6f0cf9ad67d9772cdba19c26ac', '1a8b446f7bfed523d9e2f9586c28a4f7'),
       ('internal.customer_invoice_system_void_guard()', 'a1d39d5a6c7b1d3eb7ca85bdf8b9533b', 'f36269d88c7ff8a9361efa277ebdd8f7'),
-      ('internal.claim_frontend_privacy_notice()', 'ab583eeac94d2d46cee6344b5e0d6ef6', 'ae4931986929d08f9badd524ef624dd8'),
+      ('internal.claim_frontend_privacy_notice()', 'ab583eeac94d2d46cee6344b5e0d6ef6', '9c3c1700aabfa9468620b5ad814a3343'),
       ('internal.get_frontend_area_activity(text,integer)', '9be06bda12fd85ccd23bf0730b8ec66e', '6b99401d5791167f0c1b43fdc5005dad'),
       ('internal.get_frontend_staff_audit_page(jsonb)', '29da98feb492aae96c505dce256d40ab', 'eb8432ce7dcb17510868435a35562c50'),
       ('internal.staff_dashboard_overview()', '575b368298007e14e2935224362ac0b8', 'dc6c8b614ec04dd08a3bfb0006fb4c38'),
       ('internal.get_frontend_staff_moderation_queue(text,integer)', '6a2534b1db198b8296c9cf6c1512cdb1', '282716c413455afded61d3a783bd4807'),
-      ('internal.process_frontend_privacy_request(uuid,integer,text,text,uuid,text)', '5768350a58e5996003bed441166eb0af', '38132e7fdbf8de479ebf462a71b4c40f')
+      ('internal.process_frontend_privacy_request(uuid,integer,text,text,uuid,text)', '5768350a58e5996003bed441166eb0af', '846aa6848c91d273179691bf9cf30dd2')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
       when body.reviewed then reviewed:=reviewed+1;
@@ -452,6 +452,9 @@ begin
     where j.delivered_at is null and j.attempts<8 and j.next_attempt_at<=now_at
       and (j.locked_until is null or j.locked_until<now_at)
       and r.minimised_at is null -- a minimised request has no address left
+      -- An "erased on" email only while its erasure exists (not after a reopen).
+      and (j.kind<>'erasure_ordered' or exists(select 1 from private.account_erasure_requests l
+        join private.account_erasures e on e.user_id=l.user_id where l.request_id=r.id))
       -- An erased account's request goes to the address stored with it.
       and (r.identity_check='manual' or exists(select 1 from private.account_erasure_requests l where l.request_id=r.id)
         or exists(select 1 from auth.users u where u.id=r.subject_user_id and u.email_confirmed_at is not null
@@ -473,38 +476,51 @@ alter function internal.claim_frontend_privacy_notice() owner to postgres;
 revoke all on function internal.claim_frontend_privacy_notice() from public;
 grant execute on function internal.claim_frontend_privacy_notice() to service_role;
 
--- The paid lines of a closed account and the suggested section 14 credit:
--- the unused whole days after the 20 business days' notice from when the
--- request was received, at the line's daily price, less one R50 fee per
--- package (with the slots added to it) and per single slot, never below R0
--- and never more than is left to refund. The day arithmetic is
--- internal.get_staff_refunds_left's; the term and the unused days are rounded
--- alike, so a slot wholly after the notice is credited in full. For the
--- staff commands below only (get_staff_refunds_left needs payments:view).
+-- The paid lines of a closed account and the suggested section 14 credit, as
+-- they stood at the closure: refunds recorded after it never change the
+-- suggestion (a section 14 refund ends its slot at once, so a figure read
+-- afterwards would be R0). The unused whole days after the 20 business days'
+-- notice from when the request was received, at the line's daily price, less
+-- one R50 fee per package (with the slots added to it) and per single slot,
+-- never below R0 and never more than was left to refund at the closure. The
+-- day arithmetic is internal.get_staff_refunds_left's; the term and the
+-- unused days are rounded alike, so a slot wholly after the notice is
+-- credited in full. Every paid line is read (no cap). For the staff commands
+-- below only.
 create or replace function internal.account_closure_credit_lines(p_user uuid, p_closed timestamptz,
   p_notice_from timestamptz)
 returns jsonb language plpgsql set search_path to 'pg_catalog' as $function$
-declare ids uuid[]; room jsonb := '[]'::jsonb; lines jsonb; suggested bigint;
+declare lines jsonb; suggested bigint;
 begin
-  select coalesce(array_agg(distinct l.payment_id), '{}') into ids
-    from private.entitlements e join private.payment_lines l on l.id = e.payment_line_id
-    join private.payments p on p.id = l.payment_id
-    where e.owner_id = p_user and e.source = 'retail_paid' and e.ends_at > p_closed and p.status = 'complete';
-  -- Every payment, 50 at a time (the most get_staff_refunds_left reads).
-  for i in 1 .. cardinality(ids) by 50 loop
-    room := room || internal.get_staff_refunds_left(ids[i:i + 49]);
-  end loop;
   with facts as (
-    select (x->>'payment_id')::uuid as payment_id, (l->>'line_id')::uuid as line_id, pl.amount_cents,
-      (l->>'left_cents')::bigint as left_cents, (l->>'starts_at')::timestamptz as starts_at,
-      (l->>'ends_at')::timestamptz as ends_at, (l->>'paid_days')::integer as paid_days,
-      coalesce((l->>'lost_days')::integer, 0) as lost_days, pay.snapshot->>'label' as plan,
-      (select e.package_id from private.entitlements e where e.payment_line_id = pl.id and e.package_id is not null
-        limit 1) as package_id
-    from jsonb_array_elements(room) x cross join jsonb_array_elements(x->'lines') l
-    join private.payment_lines pl on pl.id = (l->>'line_id')::uuid
-    join private.payments pay on pay.id = pl.payment_id
-    where (l->>'starts_at') is not null and (l->>'ends_at') is not null
+    select l.payment_id, l.id as line_id, l.amount_cents,
+      -- What was left to refund at the closure: refunds recorded before it.
+      greatest(0, least(
+        p.amount_cents - coalesce((select sum(r.amount_cents) from private.payment_refund_requests r
+          where r.payment_id = p.id and r.requested_at < p_closed
+            and r.status in ('awaiting_approval', 'approved', 'sent', 'applied')), 0),
+        l.amount_cents - coalesce((select sum(r.amount_cents) from private.payment_refund_requests r
+          where r.payment_line_id = l.id and r.requested_at < p_closed
+            and r.status in ('awaiting_approval', 'approved', 'sent', 'applied')), 0)))::bigint as left_cents,
+      g.starts_at, g.ends_at,
+      case when p.snapshot->>'category' is distinct from 'slot_package_add'
+        then (select v.duration_days from private.plan_versions v where v.id = l.plan_version_id) end as paid_days,
+      (select coalesce(max(t.days), 0) from (select sum(a.days) as days
+          from private.lost_day_additions a join private.entitlements e on e.id = a.entitlement_id
+          where e.payment_line_id = l.id and a.starts_after = a.starts_before group by a.entitlement_id) t)::integer
+        as lost_days,
+      p.snapshot->>'label' as plan, g.package_id
+    from private.payment_lines l join private.payments p on p.id = l.payment_id
+    cross join lateral (select min(e.starts_at) as starts_at, max(e.ends_at) as ends_at,
+        (array_agg(e.package_id order by e.id) filter (where e.package_id is not null))[1] as package_id
+      from private.entitlements e where e.payment_line_id = l.id) g
+    -- Paid before the closure and still running at it (a refund since may
+    -- have changed the payment's status, never its dates).
+    where p.completed_at is not null and p.completed_at <= p_closed
+      and p.status in ('complete', 'refunded', 'chargeback')
+      and exists (select 1 from private.entitlements e where e.payment_line_id = l.id and e.owner_id = p_user
+        and e.source = 'retail_paid' and e.ends_at > p_closed)
+      and g.starts_at is not null and g.ends_at is not null
   ), terms as (
     -- At most the grant's own paid days (slots added to a package are priced
     -- for the days left); free lost days come off the end first.
@@ -727,7 +743,18 @@ begin
     update private.privacy_requests set status=answer,response_summary=note,processed_by=actor,revision=revision+1 where id=r.id;
     -- A rejected deletion request never lets its account be erased later on
     -- its own: the rejection is recorded and a legal hold placed (20261116175757_close_and_erase_account.sql).
-    if answer='rejected' and r.type='deletion' then perform internal.reject_account_erasure(r.id,actor);end if;
+    -- A duplicate never holds an erasure that another live request of the
+    -- account (the member's own closure included) still orders.
+    if answer='rejected' and r.type='deletion' and not exists(select 1 from private.account_erasure_requests l
+        join private.account_erasure_requests o on o.user_id=l.user_id and o.request_id<>l.request_id
+        join private.privacy_requests x on x.id=o.request_id
+        where l.request_id=r.id and x.status<>'rejected') then
+      perform internal.reject_account_erasure(r.id,actor);
+    end if;
+    -- Its unsent "erased on" email goes with it (the erasure is stopped).
+    if answer='rejected' and r.type='deletion' then
+      delete from private.privacy_notice_jobs j where j.request_id=r.id and j.kind='erasure_ordered' and j.delivered_at is null;
+    end if;
   else
     if r.status<>'in_progress' or not r.identity_verified then raise exception 'verified in-progress privacy request required' using errcode='PT409';end if;
     if r.type='deletion' then

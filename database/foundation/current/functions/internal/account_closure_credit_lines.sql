@@ -6,27 +6,37 @@ CREATE OR REPLACE FUNCTION internal.account_closure_credit_lines(p_user uuid, p_
  LANGUAGE plpgsql
  SET search_path TO 'pg_catalog'
 AS $function$
-declare ids uuid[]; room jsonb := '[]'::jsonb; lines jsonb; suggested bigint;
+declare lines jsonb; suggested bigint;
 begin
-  select coalesce(array_agg(distinct l.payment_id), '{}') into ids
-    from private.entitlements e join private.payment_lines l on l.id = e.payment_line_id
-    join private.payments p on p.id = l.payment_id
-    where e.owner_id = p_user and e.source = 'retail_paid' and e.ends_at > p_closed and p.status = 'complete';
-  -- Every payment, 50 at a time (the most get_staff_refunds_left reads).
-  for i in 1 .. cardinality(ids) by 50 loop
-    room := room || internal.get_staff_refunds_left(ids[i:i + 49]);
-  end loop;
   with facts as (
-    select (x->>'payment_id')::uuid as payment_id, (l->>'line_id')::uuid as line_id, pl.amount_cents,
-      (l->>'left_cents')::bigint as left_cents, (l->>'starts_at')::timestamptz as starts_at,
-      (l->>'ends_at')::timestamptz as ends_at, (l->>'paid_days')::integer as paid_days,
-      coalesce((l->>'lost_days')::integer, 0) as lost_days, pay.snapshot->>'label' as plan,
-      (select e.package_id from private.entitlements e where e.payment_line_id = pl.id and e.package_id is not null
-        limit 1) as package_id
-    from jsonb_array_elements(room) x cross join jsonb_array_elements(x->'lines') l
-    join private.payment_lines pl on pl.id = (l->>'line_id')::uuid
-    join private.payments pay on pay.id = pl.payment_id
-    where (l->>'starts_at') is not null and (l->>'ends_at') is not null
+    select l.payment_id, l.id as line_id, l.amount_cents,
+      -- What was left to refund at the closure: refunds recorded before it.
+      greatest(0, least(
+        p.amount_cents - coalesce((select sum(r.amount_cents) from private.payment_refund_requests r
+          where r.payment_id = p.id and r.requested_at < p_closed
+            and r.status in ('awaiting_approval', 'approved', 'sent', 'applied')), 0),
+        l.amount_cents - coalesce((select sum(r.amount_cents) from private.payment_refund_requests r
+          where r.payment_line_id = l.id and r.requested_at < p_closed
+            and r.status in ('awaiting_approval', 'approved', 'sent', 'applied')), 0)))::bigint as left_cents,
+      g.starts_at, g.ends_at,
+      case when p.snapshot->>'category' is distinct from 'slot_package_add'
+        then (select v.duration_days from private.plan_versions v where v.id = l.plan_version_id) end as paid_days,
+      (select coalesce(max(t.days), 0) from (select sum(a.days) as days
+          from private.lost_day_additions a join private.entitlements e on e.id = a.entitlement_id
+          where e.payment_line_id = l.id and a.starts_after = a.starts_before group by a.entitlement_id) t)::integer
+        as lost_days,
+      p.snapshot->>'label' as plan, g.package_id
+    from private.payment_lines l join private.payments p on p.id = l.payment_id
+    cross join lateral (select min(e.starts_at) as starts_at, max(e.ends_at) as ends_at,
+        (array_agg(e.package_id order by e.id) filter (where e.package_id is not null))[1] as package_id
+      from private.entitlements e where e.payment_line_id = l.id) g
+    -- Paid before the closure and still running at it (a refund since may
+    -- have changed the payment's status, never its dates).
+    where p.completed_at is not null and p.completed_at <= p_closed
+      and p.status in ('complete', 'refunded', 'chargeback')
+      and exists (select 1 from private.entitlements e where e.payment_line_id = l.id and e.owner_id = p_user
+        and e.source = 'retail_paid' and e.ends_at > p_closed)
+      and g.starts_at is not null and g.ends_at is not null
   ), terms as (
     -- At most the grant's own paid days (slots added to a package are priced
     -- for the days left); free lost days come off the end first.

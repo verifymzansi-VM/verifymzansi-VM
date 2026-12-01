@@ -37,12 +37,12 @@ begin
         'internal.account_erasure_hold(uuid) 2f68c8282da8d17d0831394cda7226b5',
         'internal.run_account_erasures(integer) 1a8b446f7bfed523d9e2f9586c28a4f7',
         'internal.customer_invoice_system_void_guard() f36269d88c7ff8a9361efa277ebdd8f7',
-        'internal.claim_frontend_privacy_notice() ae4931986929d08f9badd524ef624dd8',
+        'internal.claim_frontend_privacy_notice() 9c3c1700aabfa9468620b5ad814a3343',
         'internal.get_frontend_area_activity(text,integer) 6b99401d5791167f0c1b43fdc5005dad',
         'internal.get_frontend_staff_audit_page(jsonb) eb8432ce7dcb17510868435a35562c50',
         'internal.staff_dashboard_overview() dc6c8b614ec04dd08a3bfb0006fb4c38',
         'internal.get_frontend_staff_moderation_queue(text,integer) 282716c413455afded61d3a783bd4807',
-        'internal.process_frontend_privacy_request(uuid,integer,text,text,uuid,text) 38132e7fdbf8de479ebf462a71b4c40f') then
+        'internal.process_frontend_privacy_request(uuid,integer,text,text,uuid,text) 846aa6848c91d273179691bf9cf30dd2') then
       raise exception 'rollback precondition: % is not this update''s body', shape using errcode='55000';
     end if;
   end loop;
