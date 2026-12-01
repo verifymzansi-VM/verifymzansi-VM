@@ -60,7 +60,9 @@ type Job = {
 type Outcome = "done" | "busy" | "failed";
 
 /** The container (or its instance) was busy: the claim is given back unspent. */
-class CopierBusy extends Error {}
+class CopierBusy extends Error {
+  override name = "CopierBusy";
+}
 
 /**
  * One container instance. It runs one video at a time: a second request

@@ -94,7 +94,7 @@ async function convert(request, response, url) {
     try {
       await ffmpeg([...COMMON, "-i", input, ...MODES[mode], ...OUTPUT, output]);
     } catch (error) {
-      console.error(`${mode} copy failed`, String(error));
+      console.error("copy failed", { mode, error: String(error) });
       return answer(response, 422, "Conversion failed");
     }
     const size = (await stat(output)).size;

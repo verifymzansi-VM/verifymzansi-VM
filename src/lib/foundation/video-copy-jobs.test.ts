@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundationServiceApi } from "./service-api";
@@ -19,7 +20,8 @@ const { claimVideoCopyJobs, finishVideoCopies, storeVideoCopy, videoCopyProblem 
 
 const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const key = `media/${id}`;
-const token = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+// Made at run time: a claim token is a random uuid, never a fixed value here.
+const token = randomUUID();
 const FIXTURES = "src/lib/media/__fixtures__/video-rule";
 const fixture = (name: string) => new Uint8Array(readFileSync(`${FIXTURES}/${name}`));
 const mp4Head = () => {

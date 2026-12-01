@@ -42,7 +42,9 @@ const KEY_ROUTE_BUDGETS = [
   {
     label: "business page (/mzansi-business/[id])",
     route: "/(marketplace)/mzansi-business/[id]/page",
-    failGzipKb: 432,
+    // 432 -> 434 (video plan phase 3, PR #444): the light copy picker and the
+    // HD button (src/hooks/use-video-source.ts), about 1 KB gzip.
+    failGzipKb: 434,
   },
 ] as const;
 /** All global stylesheets together (gzip); render-blocking on every page. */

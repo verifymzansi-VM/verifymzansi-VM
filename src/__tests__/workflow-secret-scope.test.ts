@@ -198,6 +198,9 @@ const ALLOWED: Record<string, Allow> = {
           "SITE_MONITOR_API_KEY",
         ],
         "security-settings": ["FOUNDATION_SUPABASE_PUBLISHABLE_KEY", "FOUNDATION_SUPABASE_URL"],
+        // After the release checks, never failing them (video plan, phase 3):
+        // the video copies Worker gets only its scoped job credential.
+        "deploy-video-copies": [...CLOUDFLARE, "INTERNAL_JOBS_SECRET"],
       },
     },
   },
@@ -436,7 +439,13 @@ describe("production secrets reach only the steps that use them", () => {
 
   it("deploy.yml removes the secret files right after the last deploy step", () => {
     const steps = load("deploy.yml").jobs.deploy.steps!;
-    const lastWrite = steps.findLastIndex((step) => /--secrets-file/.test(step.run ?? ""));
+    // The video copies Worker deploys after the release checks with its own
+    // one-key file, which its step removes itself (trap) whatever happens.
+    const videoCopies = steps.find((step) => step.id === "deploy-video-copies");
+    expect(videoCopies?.run).toMatch(/trap 'rm -f -- "\$secrets"' EXIT/);
+    const lastWrite = steps.findLastIndex(
+      (step) => step !== videoCopies && /--secrets-file/.test(step.run ?? "")
+    );
     const cleanup = steps.findIndex(
       (step) => step.name === "Remove temporary deployment credentials"
     );
