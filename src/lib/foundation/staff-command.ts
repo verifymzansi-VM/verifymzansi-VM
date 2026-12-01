@@ -11,6 +11,7 @@ export class FoundationStaffCommandError extends Error {
   }
 }
 import { hasDatabaseReason, isStaffSecondFactorRefusal } from "./error-reasons";
+import { HELD_VIDEO_MESSAGES } from "../media/video-copies";
 export async function settleStaffCommand<T>(
   result: PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>,
   schema: z.ZodType<T>
@@ -34,6 +35,10 @@ export async function settleStaffCommand<T>(
         409,
         "End this person's admin role first. Another admin must approve that, then try again."
       );
+    // Approving a post whose video the server still converts
+    // (20261201160000_video_copy_retries.sql): it waits, like YouTube's processing.
+    if (error.code === "PT409" && hasDatabaseReason(error, "video_processing"))
+      throw new FoundationStaffCommandError(409, HELD_VIDEO_MESSAGES.processing);
     // Approving a post that no plan or free week can fund any more.
     if (error.code === "PT402")
       throw new FoundationStaffCommandError(

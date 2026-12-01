@@ -37,6 +37,7 @@ const VALID_PRODUCTION_ENV = {
   FOUNDATION_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture",
   FOUNDATION_SUPABASE_SECRET_KEY: "sb_secret_fixture", // secret-scan: allow deterministic fixture
   FOUNDATION_PHONE_OTP_KEY: "d".repeat(64),
+  VIDEO_COPIES_SECRET: "v".repeat(64),
 };
 
 function stubLaunchEnv(values: Record<string, string>) {
@@ -93,7 +94,19 @@ describe("getLaunchHealthSnapshot", () => {
     expect(snapshot.checks.africasTalking.status).toBe("ok");
     expect(snapshot.checks.turnstile.status).toBe("ok");
     expect(snapshot.checks.rateLimiter.status).toBe("ok");
+    expect(snapshot.checks.videoCopies.status).toBe("ok");
     expect(snapshot.checks.audit).toEqual({ status: "ok", failureCount: 0 });
+    expect(snapshot.status).toBe("ok");
+  });
+
+  it("warns without the video copies key, but stays ok (the release is never stopped by it)", async () => {
+    vi.stubEnv("VIDEO_COPIES_SECRET", "");
+    const snapshot = await getLaunchHealthSnapshot();
+    expect(snapshot.checks.videoCopies).toMatchObject({
+      status: "ok",
+      warningCount: 1,
+      warningChecks: ["VIDEO_COPIES_SECRET"],
+    });
     expect(snapshot.status).toBe("ok");
   });
 

@@ -29,6 +29,7 @@ import { VideoWithPoster } from "@/components/ui/video-with-poster";
 import { formatZAR, formatRelativeTime } from "@/lib/utils/format";
 import { formatVideoLength, formatVideoLimit } from "@/lib/media/video-length";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
+import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
 import { cn } from "@/lib/utils";
 import { getContentEditChanges, type ContentEditChange } from "@/lib/content-edit-diff";
 import { PAYMENT_METHOD_LABELS } from "@/lib/forms/business-form";
@@ -115,6 +116,8 @@ export interface ModerationItem {
   owner_photo_urls?: string[];
   /** Each video's stored length and the post kind's limit (claimed posts only). */
   video_lengths?: { limitSeconds: number; videos: Array<{ seconds: number | null }> };
+  /** A video the server still converts, or could not convert: the post cannot be approved yet. */
+  video_status?: HeldVideoState;
   /** Copy a post: the post this one was copied from (claimed posts only). */
   copy_facts?: {
     copied_from: { id: string; title: string | null; status: string };
@@ -236,6 +239,7 @@ function getChangeSummary(item: ModerationItem) {
     "status",
     "targetId",
     "video_lengths",
+    "video_status",
   ].forEach((field) => {
     delete proposedFields[field];
   });
@@ -737,6 +741,7 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
             </div>
           )}
           <VideoLengthNote lengths={item.video_lengths} />
+          <HeldVideoNote status={item.video_status} />
         </div>
 
         <div className="space-y-3">
@@ -986,6 +991,20 @@ function QualitySummary({ score, issues }: ReturnType<typeof scoreListingQuality
         <p className="text-xs">No issues found.</p>
       )}
     </div>
+  );
+}
+
+/** A video the server still converts (approval waits for it), or could not convert. */
+function HeldVideoNote({ status }: { status: ModerationItem["video_status"] }) {
+  if (!status) return null;
+  return (
+    <p
+      role="status"
+      className="text-xs font-medium text-amber-700 dark:text-amber-300"
+      data-testid="held-video-note"
+    >
+      {HELD_VIDEO_MESSAGES[status]}
+    </p>
   );
 }
 
@@ -1259,6 +1278,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
         )}
 
         <VideoLengthNote lengths={item.video_lengths} />
+        <HeldVideoNote status={item.video_status} />
 
         {/* ── Title & Badges ───────────────────────── */}
         <div className="space-y-2">

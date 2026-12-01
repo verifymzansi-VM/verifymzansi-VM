@@ -80,10 +80,55 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Video copy retries, held videos and the copies health count, 1 December 2026
+
+`20261201160000_video_copy_retries.sql` is pending (see the applied register).
+Review fixes for the video copies job. Four replaced function bodies and three
+new API commands; nothing removed or renamed, no read changes shape (expand
+only).
+
+- **Retries wait.** `api.record_video_copies` no longer frees a failed video at
+  once: the next try waits 30 minutes after the first failure and 2 hours after
+  the second (`copy_lease_until`). A run that died without ending its claim was
+  already counted by the claim and is tried again when its 30-minute claim ends.
+- **Health count.** `api.video_copies_health` (service role) counts posted
+  videos still without copies an hour after upload (`waiting`) and those that
+  gave up after their last try (`gave_up`); the video copies job logs an ALERT
+  line once an hour while either is above zero.
+- **Re-queue.** `api.requeue_video_copies` (service role; the owner runs
+  `select api.requeue_video_copies();` in the SQL editor) gives every ready
+  video that gave up three fresh tries, and sends videos converted to a separate
+  `.hd.mp4` file before this update through the job again (their recorded copies
+  stay until the new run records its own; the converted file then replaces the
+  original at the video's own key). Videos with a live claim are left alone. No
+  post changes: nothing becomes public here.
+- **Held videos.** `internal.finalize_media` also accepts `video/quicktime` for
+  a video. The website keeps such a file (and any video that breaks the keep
+  rule, extra tracks included) in the private bucket until the copies job has
+  converted it, and says so in its upload facts (`held: true`, which
+  `internal.complete_frontend_video_upload` now accepts). A held video is one
+  with that fact and no recorded copies; a rule-breaking video stored publicly
+  before is not held. `internal.moderate_post` refuses to approve a post (or
+  edit) while one of its videos is held (PT409, `video_processing`), so a held
+  video only becomes public through an approved post. `api.held_videos` (signed
+  in) lists such videos ('processing', or 'failed' once the job gave up) for up
+  to 50 posts, on the caller's own posts or for staff holding `post:moderate`;
+  the website plays them to those people through a signed-in, uncached route.
+
+ORDER: apply first, then deploy (the standard order). The live website never
+sends `video/quicktime` and never calls the new commands; `record_video_copies`
+answers exactly as before; it never sends `held`, so its approvals are not
+affected. It refuses with 55000 unless the four replaced functions have their
+reviewed bodies (or this update's). Read-only preflight:
+`../preflight/20261201160000_video_copy_retries.check.sql` (expect one summary
+row reading "update not applied"); rollback:
+`../rollback/20261201160000_video_copy_retries.down.sql` (revert the website
+first). Behaviour test: `scripts/test-foundation-video-copy-retries.mjs`.
+
 ## Package options for an invited account, 1 December 2026
 
-`20261201130509_b4_package_options_alias.sql` is pending (see the applied
-register). A fix to `20261201093857_b4_packages.sql`:
+`20261201130509_b4_package_options_alias.sql` was applied on 1 December 2026 at
+13:20 UTC (see the applied register). A fix to `20261201093857_b4_packages.sql`:
 `api.get_my_package_options` failed with 42703 (record "k" has no field "id")
 for an account invited to a package team, because the 'invites' list in
 `internal.get_my_package_options` used `k` both as the function's record
@@ -9555,6 +9600,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   packages: 0; after it: already applied, same counts; production fingerprint
   after it (fingerprint.sql, read-only) matched the full replay (except the
   known schema grant difference)
-- `20261201130509_b4_package_options_alias.sql`: pending
+- `20261201130509_b4_package_options_alias.sql`: applied 2026-12-01 13:20 UTC;
+  owner-approved, Supabase SQL editor (built-in browser); files from raw GitHub
+  at a81bcbe9 with sha256 checked in the page (update starting 45dde4130cc2385e,
+  preflight 1bd4f7f6e0438a43); preflight before: update not applied, team
+  invitations waiting 0; after: already applied. Production fingerprint after it
+  (fingerprint.sql, read-only) matched the full replay (except the known schema
+  grant difference)
+- `20261201160000_video_copy_retries.sql`: pending; apply-first (before its pull
+  request merges)
 
 <!-- applied-register:end -->

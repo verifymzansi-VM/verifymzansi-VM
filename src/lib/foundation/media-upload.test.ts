@@ -532,6 +532,76 @@ describe("video length and stored size at upload (M4.4)", () => {
     );
   });
 
+  describe("convert mode keeps a video the server converts private", () => {
+    const convert = { VIDEO_UPLOAD_RULE: "convert" } as unknown as NodeJS.ProcessEnv;
+    const upload = (file: File, environment = convert) => {
+      const rpc = videoIntent();
+      const attest = attested();
+      const write = vi.fn(async (input: { bucket: string; key: string }) => ({
+        key: input.key,
+        url:
+          input.bucket === "verifymzansi-private"
+            ? ""
+            : `https://media.verifymzansi.com/${input.key}`,
+      }));
+      const result = uploadFoundationMedia(
+        { rpc } as unknown as FoundationAuthenticatedApi,
+        { rpc: attest } as unknown as FoundationServiceApi,
+        file,
+        write,
+        environment
+      );
+      return { result, write, attest };
+    };
+    const mp4 = (bytes: Uint8Array) =>
+      new File([bytes.slice().buffer], "clip.mp4", { type: "video/mp4" });
+    const mov = () =>
+      new File(
+        [readFileSync("src/lib/media/__fixtures__/video-rule/remux-h264-aac.mov")],
+        "clip.mov",
+        { type: "video/quicktime" }
+      );
+
+    it("stores a video outside the rule (any extra track included) in the private bucket, at its public address", async () => {
+      const { result, write } = upload(mp4(syntheticMp4(30, { audioSeconds: 30 })));
+      await expect(result).resolves.toEqual(
+        expect.objectContaining({ url: `https://media.verifymzansi.com/${key}` })
+      );
+      expect(write).toHaveBeenCalledWith(
+        expect.objectContaining({ bucket: "verifymzansi-private", key })
+      );
+    });
+
+    it("stores a video inside the rule publicly, as before", async () => {
+      const { result, write } = upload(mp4(fixture()));
+      await expect(result).resolves.toMatchObject({ kind: "video" });
+      expect(write).toHaveBeenCalledWith(
+        expect.objectContaining({ bucket: "verifymzansi-public", key })
+      );
+    });
+
+    it("takes a MOV the phone could not convert, privately, marked for conversion", async () => {
+      const { result, write, attest } = upload(mov());
+      await expect(result).resolves.toMatchObject({ kind: "video" });
+      expect(write).toHaveBeenCalledWith(
+        expect.objectContaining({ bucket: "verifymzansi-private", contentType: "video/quicktime" })
+      );
+      expect(attest).toHaveBeenCalledWith(
+        "complete_frontend_video_upload",
+        expect.objectContaining({
+          p_mime: "video/quicktime",
+          p_facts: expect.objectContaining({ problem: expect.any(String), held: true }),
+        })
+      );
+    });
+
+    it("refuses a MOV when the rule is enforced", async () => {
+      const { result, write } = upload(mov(), {} as NodeJS.ProcessEnv);
+      await expect(result).rejects.toMatchObject({ reason: "video_format" });
+      expect(write).not.toHaveBeenCalled();
+    });
+  });
+
   it("stores how the posting form prepared the video with its facts", async () => {
     const attest = attested();
     await expect(

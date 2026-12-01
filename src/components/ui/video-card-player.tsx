@@ -13,7 +13,7 @@ import Image from "next/image";
 import { Play, Pause, AlertTriangle } from "lucide-react";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import { cn } from "@/lib/utils";
-import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { useVideoSource } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
 import {
@@ -377,8 +377,11 @@ export function VideoCardPlayer({
   const isVideoMedia = isVideo ?? isVideoUrl(src);
   // Videos: the light copy on mobile data, HD otherwise (useVideoSource).
   const playback = useVideoSource(isVideoMedia && src ? src : undefined);
+  // A video plays straight from the media host (edge-cached, Range requests),
+  // even when its key has no extension; a picture goes through the media proxy.
+  const normalize = isVideoMedia ? normalizeVideoUrl : normalizeMediaUrl;
   const normalizedSrc =
-    playback.hd || !playback.src ? (src ? normalizeMediaUrl(src) : undefined) : playback.src;
+    playback.hd || !playback.src ? (src ? normalize(src) : undefined) : playback.src;
   const normalizedPoster = posterUrl ? normalizeMediaUrl(posterUrl) : undefined;
   const canHover = useHoverCapability();
   const effectiveMode = mode === "hover" && !canHover ? "ambient" : mode;

@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 import type { FoundationServiceApi } from "./service-api";
 import { cloudflareEdgePurge } from "./retention-jobs";
-import { deleteManyFromR2, putImmutableR2Bytes } from "../services/storage";
+import { deleteFromR2, deleteManyFromR2, getR2ObjectStream, putR2Bytes } from "../services/storage";
 import { MEDIA_CACHE_CONTROL, MAX_VIDEO_UPLOAD_BYTES } from "../media/upload-policy";
 import { videoCopyKey, videoCopyKeys, type VideoCopy } from "../media/video-copies";
 import { readVideoBytesFacts, type VideoFileFacts } from "../media/video-length";
@@ -13,11 +13,18 @@ import { createLogger } from "../utils/logger";
 
 /**
  * The app's side of the video copies job (video plan, phase 3). The video
- * copies Worker (workers/video-copies.ts) asks for a job, has its container
- * make the copies with FFmpeg and sends each one here; the app checks the
- * claim is still live, checks and stores the copy, and ends the claim in the
- * database (update 20261201090000_video_light_copies.sql). The Worker holds
- * no database or storage credentials.
+ * copies Worker (workers/video-copies.ts) asks for a job, reads the video
+ * through this app, has its container make the copies with FFmpeg and sends
+ * each one here; the app checks the claim is still live, checks and stores
+ * the copy, and ends the claim in the database (updates
+ * 20261201090000_video_light_copies.sql and 20261201160000_video_copy_retries.sql).
+ * The Worker holds no database or storage credentials.
+ *
+ * A converted video replaces its original at the video's own key, so every
+ * page (public, the owner's and staff review) plays the converted file and
+ * the original is gone: an upload that broke the keep rule (or a MOV) was
+ * kept in the private bucket (src/lib/foundation/media-upload.ts), and is
+ * deleted from there once the conversion is recorded.
  */
 const log = createLogger("VideoCopyJobs");
 
@@ -28,6 +35,7 @@ const LIGHT_SHORT_SIDE = 540;
 /** A copy must last at least this share of its video (a size cap can cut one short). */
 const MIN_LENGTH_SHARE = 0.95;
 const VIDEO_KEY = /^media\/[0-9a-f-]{36}$/;
+const PURGE_TIMEOUT_MS = 15_000;
 
 const claimedJob = z.strictObject({
   object_id: z.uuid(),
@@ -46,36 +54,53 @@ const finished = z.strictObject({
   status: z.enum(["recorded", "removed", "released", "failed", "gave_up"]),
   object_key: z.string().regex(VIDEO_KEY),
 });
+const health = z.strictObject({
+  waiting: z.number().int().nonnegative(),
+  gave_up: z.number().int().nonnegative(),
+});
 
 export type VideoCopyJob = {
   objectId: string;
   claimToken: string;
   /** The original's size: the light copy must be smaller. */
   sizeBytes: number;
-  /** The upload broke the keep rule: the HD file is converted too. */
+  /** The upload broke the keep rule (or is a MOV): it is converted too. */
   convert: boolean;
-  /** Where the container reads the original from (the public media host). */
-  sourceUrl: string;
 };
 export type VideoCopyOutcome = "done" | "busy" | "failed";
+/** Which file the container reads: the upload as it came, or the file posts play. */
+export type VideoCopySource = "original" | "played";
 
-function mediaBase(environment: NodeJS.ProcessEnv) {
-  return (
-    environment.NEXT_PUBLIC_MEDIA_URL ||
-    environment.R2_PUBLIC_URL ||
-    "https://media.verifymzansi.com"
-  ).replace(/\/+$/, "");
+function publicBucket(environment: NodeJS.ProcessEnv) {
+  return environment.R2_PUBLIC_BUCKET || "verifymzansi-public";
 }
 
-function bucketOf(environment: NodeJS.ProcessEnv) {
-  return environment.R2_PUBLIC_BUCKET || "verifymzansi-public";
+function privateBucket(environment: NodeJS.ProcessEnv) {
+  return environment.R2_PRIVATE_BUCKET || "verifymzansi-private";
+}
+
+/**
+ * Purges these keys from the edge cache (when set up). A failure is only
+ * logged, unless `required`: then it throws, so the attempt fails and a
+ * later one purges again.
+ */
+async function purgeKeys(keys: string[], environment: NodeJS.ProcessEnv, required = false) {
+  const purge = cloudflareEdgePurge(environment);
+  if (!purge) return;
+  try {
+    await purge.purge(keys, AbortSignal.timeout(PURGE_TIMEOUT_MS));
+  } catch (error) {
+    if (required) throw error;
+    log.warn("Video copy edge purge failed; the cached answer expires on its own", {
+      keys: keys.length,
+    });
+  }
 }
 
 /** Claims up to `limit` videos that have no copies yet (newest first). */
 export async function claimVideoCopyJobs(
   service: FoundationServiceApi,
-  limit: number,
-  environment = process.env
+  limit: number
 ): Promise<VideoCopyJob[]> {
   const claimed = await service.rpc("claim_video_copy_jobs", { p_limit: limit });
   if (claimed.error) throw new Error("Video copy jobs could not be claimed");
@@ -85,16 +110,45 @@ export async function claimVideoCopyJobs(
     claimToken: row.claim_token,
     sizeBytes: row.size_bytes,
     convert: row.convert,
-    sourceUrl: `${mediaBase(environment)}/${row.object_key}`,
   }));
+}
+
+/** The video's key and length while the claim is live, else null. */
+async function liveVideo(service: FoundationServiceApi, objectId: string, claimToken: string) {
+  const live = await service.rpc("video_copy_claim", {
+    p_object_id: objectId,
+    p_claim_token: claimToken,
+  });
+  if (live.error) throw new Error("Video copy claim could not be checked");
+  return liveClaim.parse(live.data);
+}
+
+/**
+ * The file the container reads, while the claim is live: 'original' is the
+ * upload as it came (the private bucket for one that was held, else the
+ * public file); 'played' is the file posts play (the converted one once it
+ * replaced the original). Null when the claim is gone or the file is missing.
+ */
+export async function openVideoCopySource(
+  service: FoundationServiceApi,
+  claim: { objectId: string; claimToken: string; source: VideoCopySource },
+  environment = process.env
+) {
+  const video = await liveVideo(service, claim.objectId, claim.claimToken);
+  if (!video) return null;
+  if (claim.source === "original") {
+    const held = await getR2ObjectStream(privateBucket(environment), video.object_key);
+    if (held) return held;
+  }
+  return getR2ObjectStream(publicBucket(environment), video.object_key);
 }
 
 /**
  * Why a copy cannot be stored, or null when it can: it must be an MP4 that
  * meets the keep rule (so every phone plays it) and lasts at least 95% of its
  * video (a conversion cut short by the size cap is never played), and a light
- * copy must have a short side of at most 540 pixels and be smaller than its
- * original.
+ * copy must have a short side of at most 540 pixels and be smaller than the
+ * file it was made from.
  */
 export function videoCopyProblem(
   copy: VideoCopy,
@@ -115,11 +169,20 @@ export function videoCopyProblem(
   return null;
 }
 
+/** Where a copy is stored: the light copy beside the video, a converted file in its place. */
+function storedKey(objectKey: string, copy: VideoCopy) {
+  return copy === "hd" ? objectKey : videoCopyKey(objectKey, "light");
+}
+
 /**
- * Checks and stores one copy beside its video, only while the claim is live
- * (the token is current and the video is still ready). Returns null when
- * stored, "claim_gone" when the claim is not live, else the copy's problem.
- * The key comes from the database, never from the caller.
+ * Checks and stores one copy, only while the claim is live (the token is
+ * current and the video is still ready). A copy from an earlier attempt is
+ * replaced; the converted file replaces the original at the video's own key.
+ * The stored address is then purged from the edge cache, so an answer cached
+ * before it existed goes. Returns null when stored, "claim_gone" when the
+ * claim is not live, else the copy's problem. The key comes from the
+ * database, never from the caller. `originalBytes` is the size of the file
+ * the copy was made from.
  */
 export async function storeVideoCopy(
   service: FoundationServiceApi,
@@ -127,12 +190,7 @@ export async function storeVideoCopy(
   bytes: Uint8Array,
   environment = process.env
 ): Promise<string | null> {
-  const live = await service.rpc("video_copy_claim", {
-    p_object_id: claim.objectId,
-    p_claim_token: claim.claimToken,
-  });
-  if (live.error) throw new Error("Video copy claim could not be checked");
-  const video = liveClaim.parse(live.data);
+  const video = await liveVideo(service, claim.objectId, claim.claimToken);
   if (!video) return "claim_gone";
   const objectKey = video.object_key;
   const problem = videoCopyProblem(claim.copy, bytes, await readVideoBytesFacts(bytes), {
@@ -143,28 +201,43 @@ export async function storeVideoCopy(
     log.warn("Video copy refused", { copy: claim.copy, problem });
     return problem;
   }
-  await putImmutableR2Bytes(
-    bucketOf(environment),
-    videoCopyKey(objectKey, claim.copy),
-    Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
-    { contentType: "video/mp4", cacheControl: MEDIA_CACHE_CONTROL }
-  );
+  const key = storedKey(objectKey, claim.copy);
+  await putR2Bytes(publicBucket(environment), key, bytes, {
+    contentType: "video/mp4",
+    cacheControl: MEDIA_CACHE_CONTROL,
+  });
+  // The converted file replaced the original at the video's own address: an
+  // edge copy of the original must go, so a failed purge fails the attempt.
+  await purgeKeys([key], environment, claim.copy === "hd");
   return null;
 }
 
-/** Deletes a video's copies and purges them from the edge cache (when set up). */
-async function removeCopies(objectKey: string, environment: NodeJS.ProcessEnv) {
-  const keys = videoCopyKeys(objectKey);
-  await deleteManyFromR2(bucketOf(environment), keys);
-  const purge = cloudflareEdgePurge(environment);
-  if (purge) await purge.purge(keys, AbortSignal.timeout(15_000));
+/**
+ * A video removed while it was copied: deletes its copies and, when this job
+ * stored a converted file at its own address, that file too; purges them
+ * (media clean-up deletes the rest with the video).
+ */
+async function removeCopies(
+  objectKey: string,
+  convertedHere: boolean,
+  environment: NodeJS.ProcessEnv
+) {
+  const keys = [...videoCopyKeys(objectKey), ...(convertedHere ? [objectKey] : [])];
+  await deleteManyFromR2(publicBucket(environment), keys);
+  await purgeKeys(keys, environment);
 }
 
 /**
  * Ends a claim: 'done' records the copies stored; 'busy' gives the attempt
- * back; 'failed' frees the video for the next run. When the video was removed
- * meanwhile, or a failed video gets no more tries, its copies are deleted and
- * purged by the key the database answers; giving up raises an alert.
+ * back; 'failed' frees the video for a later run. A converted file replaced
+ * the original at the video's key, so the database records no separate
+ * converted file; once recorded, the held original is deleted from the
+ * private bucket (and a '.hd.mp4' file of an earlier conversion from the
+ * public one). When the video was removed meanwhile, its copies (and a
+ * converted file this job stored) are deleted and purged by the key the
+ * database answers. A failed attempt deletes nothing: a later one replaces
+ * what it stored, and media clean-up deletes it with the video; recorded
+ * copies (of an earlier run) keep playing. Giving up raises an alert.
  */
 export async function finishVideoCopies(
   service: FoundationServiceApi,
@@ -181,17 +254,48 @@ export async function finishVideoCopies(
     p_object_id: job.objectId,
     p_claim_token: job.claimToken,
     p_light: job.outcome === "done" && job.light,
-    p_converted: job.outcome === "done" && job.hd,
+    p_converted: false,
     p_outcome: job.outcome,
   });
   if (recorded.error) throw new Error("Video copies could not be recorded");
   const result = finished.parse(recorded.data);
   if (result.status === "gave_up")
-    log.error("ALERT video copies gave up after 3 attempts; the video plays its original", {
+    log.error("ALERT video copies gave up after 3 attempts", {
       alert: "video_copies_gave_up",
       objectId: job.objectId,
     });
-  if (result.status === "removed" || result.status === "failed" || result.status === "gave_up")
-    await removeCopies(result.object_key, environment);
+  if (result.status === "recorded" && job.outcome === "done" && job.hd) {
+    // Best effort: a held original left behind stays private and goes with
+    // its video at media clean-up (src/lib/foundation/retention-jobs.ts).
+    try {
+      await deleteFromR2(privateBucket(environment), result.object_key);
+      await deleteManyFromR2(publicBucket(environment), [videoCopyKey(result.object_key, "hd")]);
+    } catch {
+      log.warn("Converted video's original not deleted; media clean-up deletes it with the video");
+    }
+  }
+  if (result.status === "removed") await removeCopies(result.object_key, job.hd, environment);
   return result.status;
+}
+
+/**
+ * Logs an alert (picked up by Workers Logs alerts) when posted videos are
+ * still without copies an hour after upload, or gave up after their last
+ * try. Called by the copies job once an hour; never fails the job.
+ */
+export async function checkVideoCopiesHealth(service: FoundationServiceApi) {
+  try {
+    const answered = await service.rpc("video_copies_health", {});
+    if (answered.error) throw new Error("Video copies health could not be read");
+    const counts = health.parse(answered.data);
+    if (counts.waiting > 0 || counts.gave_up > 0)
+      log.error("ALERT posted videos without copies", {
+        alert: "video_copies_behind",
+        ...counts,
+      });
+    return counts;
+  } catch {
+    log.warn("Video copies health not checked");
+    return null;
+  }
 }

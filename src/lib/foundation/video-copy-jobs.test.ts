@@ -6,7 +6,9 @@ import type { VideoFileFacts } from "../media/video-length";
 
 vi.mock("server-only", () => ({}));
 const storage = vi.hoisted(() => ({
-  putImmutableR2Bytes: vi.fn(async (_bucket: string, _key: string, bytes: Buffer) => bytes),
+  putR2Bytes: vi.fn(async () => undefined),
+  getR2ObjectStream: vi.fn(async (_bucket: string, _key: string) => null as unknown),
+  deleteFromR2: vi.fn(async () => undefined),
   deleteManyFromR2: vi.fn(async () => []),
 }));
 vi.mock("../services/storage", () => storage);
@@ -15,8 +17,14 @@ vi.mock("./retention-jobs", () => ({
   cloudflareEdgePurge: () => (edge.on ? { purge: edge.purge } : null),
 }));
 
-const { claimVideoCopyJobs, finishVideoCopies, storeVideoCopy, videoCopyProblem } =
-  await import("./video-copy-jobs");
+const {
+  checkVideoCopiesHealth,
+  claimVideoCopyJobs,
+  finishVideoCopies,
+  openVideoCopySource,
+  storeVideoCopy,
+  videoCopyProblem,
+} = await import("./video-copy-jobs");
 
 const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const key = `media/${id}`;
@@ -46,29 +54,20 @@ function service(replies: Record<string, { data: unknown; error?: unknown }>) {
 }
 
 beforeEach(() => {
-  storage.putImmutableR2Bytes.mockClear();
-  storage.deleteManyFromR2.mockClear();
-  edge.purge.mockClear();
+  vi.clearAllMocks();
+  storage.getR2ObjectStream.mockImplementation(async () => null);
   edge.on = true;
 });
 
 describe("claimVideoCopyJobs", () => {
   const row = { object_id: id, object_key: key, claim_token: token, size_bytes: 4_000_000 };
 
-  it("claims a video and says where the container reads its original", async () => {
+  it("claims a video with its claim token, size and whether it is converted", async () => {
     const { api, rpc } = service({ claim_video_copy_jobs: { data: [{ ...row, convert: true }] } });
-    const jobs = await claimVideoCopyJobs(api, 1, {
-      NEXT_PUBLIC_MEDIA_URL: "https://media.verifymzansi.com/",
-    } as unknown as NodeJS.ProcessEnv);
+    const jobs = await claimVideoCopyJobs(api, 1);
     expect(rpc).toHaveBeenCalledWith("claim_video_copy_jobs", { p_limit: 1 });
     expect(jobs).toEqual([
-      {
-        objectId: id,
-        claimToken: token,
-        sizeBytes: 4_000_000,
-        convert: true,
-        sourceUrl: `https://media.verifymzansi.com/${key}`,
-      },
+      { objectId: id, claimToken: token, sizeBytes: 4_000_000, convert: true },
     ]);
   });
 
@@ -82,10 +81,36 @@ describe("claimVideoCopyJobs", () => {
   });
 });
 
+describe("openVideoCopySource", () => {
+  const live = { video_copy_claim: { data: { object_key: key, duration_ms: null } } };
+  const file = { body: {} as ReadableStream<Uint8Array>, size: 1 };
+
+  it("reads a held original from the private bucket first, the played file from the public one", async () => {
+    storage.getR2ObjectStream.mockImplementation(async (bucket: string) =>
+      bucket === "verifymzansi-private" ? file : null
+    );
+    const { api } = service(live);
+    const claim = { objectId: id, claimToken: token };
+    expect(await openVideoCopySource(api, { ...claim, source: "original" })).toBe(file);
+    expect(storage.getR2ObjectStream).toHaveBeenCalledWith("verifymzansi-private", key);
+    storage.getR2ObjectStream.mockClear();
+    expect(await openVideoCopySource(api, { ...claim, source: "played" })).toBeNull();
+    expect(storage.getR2ObjectStream).toHaveBeenCalledExactlyOnceWith("verifymzansi-public", key);
+  });
+
+  it("reads nothing once the claim is gone", async () => {
+    const { api } = service({ video_copy_claim: { data: null } });
+    expect(
+      await openVideoCopySource(api, { objectId: id, claimToken: token, source: "original" })
+    ).toBeNull();
+    expect(storage.getR2ObjectStream).not.toHaveBeenCalled();
+  });
+});
+
 describe("videoCopyProblem", () => {
   const size = (bytes: number) => ({ bytes, durationMs: null });
 
-  it("accepts a light copy that is small and smaller than its original", () => {
+  it("accepts a light copy that is small and smaller than its source", () => {
     expect(videoCopyProblem("light", mp4Head(), facts(540, 960), size(1_000_000))).toBeNull();
     expect(videoCopyProblem("light", mp4Head(), facts(720, 1280), size(1_000_000))).toBe(
       "light_size"
@@ -113,53 +138,79 @@ describe("videoCopyProblem", () => {
 
 describe("storeVideoCopy", () => {
   const claim = { objectId: id, claimToken: token, copy: "hd" as const, originalBytes: 1 };
+  const live = { video_copy_claim: { data: { object_key: key, duration_ms: null } } };
 
-  it("stores a copy beside the video the live claim names, cached like every file", async () => {
+  it("stores a converted file in place of the original, replacing what is there, then purges it", async () => {
     const bytes = fixture("pass-1280x720-main-60fps-silent.mp4");
-    const { api, rpc } = service({
-      video_copy_claim: { data: { object_key: key, duration_ms: null } },
-    });
+    const { api, rpc } = service(live);
     expect(await storeVideoCopy(api, { ...claim, originalBytes: bytes.length }, bytes)).toBeNull();
     expect(rpc).toHaveBeenCalledWith("video_copy_claim", {
       p_object_id: id,
       p_claim_token: token,
     });
-    expect(storage.putImmutableR2Bytes).toHaveBeenCalledWith(
-      "verifymzansi-public",
-      `${key}.hd.mp4`,
-      expect.any(Buffer),
-      { contentType: "video/mp4", cacheControl: "public, max-age=604800, immutable" }
-    );
+    expect(storage.putR2Bytes).toHaveBeenCalledWith("verifymzansi-public", key, bytes, {
+      contentType: "video/mp4",
+      cacheControl: "public, max-age=604800, immutable",
+    });
+    expect(edge.purge).toHaveBeenCalledWith([key], expect.any(AbortSignal));
+  });
+
+  it("refuses a light copy over 540p before storing anything", async () => {
+    const light = fixture("pass-1280x720-main-60fps-silent.mp4");
+    const { api } = service(live);
+    // A 720p file is too large for a light copy; the rule is checked first.
+    expect(
+      await storeVideoCopy(api, { ...claim, copy: "light", originalBytes: light.length * 2 }, light)
+    ).toBe("light_size");
+    expect(storage.putR2Bytes).not.toHaveBeenCalled();
+  });
+
+  it("fails the attempt when the converted file's edge purge fails (a retry purges again)", async () => {
+    const bytes = fixture("pass-1280x720-main-60fps-silent.mp4");
+    edge.purge.mockRejectedValueOnce(new Error("purge refused"));
+    const { api } = service(live);
+    await expect(
+      storeVideoCopy(api, { ...claim, originalBytes: bytes.length }, bytes)
+    ).rejects.toThrow("purge refused");
+  });
+
+  it("fails when storage does not confirm the write", async () => {
+    const bytes = fixture("pass-1280x720-main-60fps-silent.mp4");
+    storage.putR2Bytes.mockRejectedValueOnce(new Error("R2 write was not confirmed"));
+    const { api } = service(live);
+    await expect(
+      storeVideoCopy(api, { ...claim, originalBytes: bytes.length }, bytes)
+    ).rejects.toThrow();
   });
 
   it("stores nothing once the claim is gone (the post was deleted, or another run took it)", async () => {
     const bytes = fixture("pass-1280x720-main-60fps-silent.mp4");
     const { api } = service({ video_copy_claim: { data: null } });
     expect(await storeVideoCopy(api, claim, bytes)).toBe("claim_gone");
-    expect(storage.putImmutableR2Bytes).not.toHaveBeenCalled();
+    expect(storage.putR2Bytes).not.toHaveBeenCalled();
   });
 
   it("stores nothing that breaks the rule", async () => {
-    const { api } = service({ video_copy_claim: { data: { object_key: key, duration_ms: null } } });
+    const { api } = service(live);
     expect(await storeVideoCopy(api, claim, fixture("fail-moov-at-end.mp4"))).toBe("not_faststart");
-    const light = fixture("pass-1280x720-main-60fps-silent.mp4");
-    expect(
-      await storeVideoCopy(api, { ...claim, copy: "light", originalBytes: light.length * 2 }, light)
-    ).toBe("light_size");
-    expect(storage.putImmutableR2Bytes).not.toHaveBeenCalled();
+    expect(storage.putR2Bytes).not.toHaveBeenCalled();
   });
 });
 
 describe("finishVideoCopies", () => {
   const job = { objectId: id, claimToken: token, light: true, hd: false };
-  const finish = (status: string, outcome: "done" | "busy" | "failed" = "done") => {
+  const finish = (
+    status: string,
+    outcome: "done" | "busy" | "failed" = "done",
+    more: Partial<typeof job> = {}
+  ) => {
     const replies = { record_video_copies: { data: { status, object_key: key } } };
     const { api, rpc } = service(replies);
-    return { result: finishVideoCopies(api, { ...job, outcome }), rpc };
+    return { result: finishVideoCopies(api, { ...job, ...more, outcome }), rpc };
   };
 
-  it("records the copies with the claim's token", async () => {
-    const { result, rpc } = finish("recorded");
+  it("records the copies with the claim's token (a converted file is never a separate copy)", async () => {
+    const { result, rpc } = finish("recorded", "done", { hd: true });
     expect(await result).toBe("recorded");
     expect(rpc).toHaveBeenCalledWith("record_video_copies", {
       p_object_id: id,
@@ -168,6 +219,17 @@ describe("finishVideoCopies", () => {
       p_converted: false,
       p_outcome: "done",
     });
+  });
+
+  it("once a conversion is recorded, deletes the held original and an earlier '.hd.mp4' file", async () => {
+    expect(await finish("recorded", "done", { hd: true }).result).toBe("recorded");
+    expect(storage.deleteFromR2).toHaveBeenCalledWith("verifymzansi-private", key);
+    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", [`${key}.hd.mp4`]);
+  });
+
+  it("deletes nothing when only a light copy was made", async () => {
+    expect(await finish("recorded").result).toBe("recorded");
+    expect(storage.deleteFromR2).not.toHaveBeenCalled();
     expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
   });
 
@@ -181,18 +243,53 @@ describe("finishVideoCopies", () => {
     expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
   });
 
-  it.each(["removed", "failed", "gave_up"])(
-    "%s: deletes and purges the copies under the database's key",
+  it("removed: deletes and purges the copies under the database's key", async () => {
+    expect(await finish("removed", "done").result).toBe("removed");
+    const copies = [`${key}.light.mp4`, `${key}.hd.mp4`];
+    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", copies);
+    expect(edge.purge).toHaveBeenCalledWith(copies, expect.any(AbortSignal));
+  });
+
+  it("removed after this job stored a converted file: deletes that file at the video's address too", async () => {
+    expect(await finish("removed", "done", { hd: true }).result).toBe("removed");
+    const keys = [`${key}.light.mp4`, `${key}.hd.mp4`, key];
+    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", keys);
+    expect(edge.purge).toHaveBeenCalledWith(keys, expect.any(AbortSignal));
+  });
+
+  it.each(["failed", "gave_up"])(
+    "%s: deletes nothing (recorded copies keep playing; a later attempt replaces what this one stored)",
     async (status) => {
-      expect(await finish(status, status === "removed" ? "done" : "failed").result).toBe(status);
-      const copies = [`${key}.light.mp4`, `${key}.hd.mp4`];
-      expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", copies);
-      expect(edge.purge).toHaveBeenCalledWith(copies, expect.any(AbortSignal));
+      expect(await finish(status, "failed").result).toBe(status);
+      expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
+      expect(storage.deleteFromR2).not.toHaveBeenCalled();
     }
   );
 
   it("fails when the claim is gone", async () => {
     const { api } = service({ record_video_copies: { data: null, error: { code: "PT409" } } });
     await expect(finishVideoCopies(api, { ...job, outcome: "done" })).rejects.toThrow();
+  });
+});
+
+describe("checkVideoCopiesHealth", () => {
+  const error = vi.spyOn(console, "error");
+  beforeEach(() => error.mockImplementation(() => {}));
+  const alerts = () =>
+    error.mock.calls.map(([line]) => String(line)).filter((l) => /ALERT/.test(l));
+
+  it("alerts when posted videos wait over an hour or gave up", async () => {
+    const { api, rpc } = service({ video_copies_health: { data: { waiting: 2, gave_up: 1 } } });
+    expect(await checkVideoCopiesHealth(api)).toEqual({ waiting: 2, gave_up: 1 });
+    expect(rpc).toHaveBeenCalledWith("video_copies_health", {});
+    expect(alerts()).toEqual([expect.stringContaining("ALERT posted videos without copies")]);
+  });
+
+  it("stays quiet when nothing waits, and never fails the job", async () => {
+    const quiet = service({ video_copies_health: { data: { waiting: 0, gave_up: 0 } } });
+    expect(await checkVideoCopiesHealth(quiet.api)).toEqual({ waiting: 0, gave_up: 0 });
+    const broken = service({ video_copies_health: { data: null, error: { code: "42883" } } });
+    expect(await checkVideoCopiesHealth(broken.api)).toBeNull();
+    expect(alerts()).toEqual([]);
   });
 });

@@ -244,7 +244,8 @@ Production is the `verifymzansi` Cloudflare Worker on `verifymzansi.com` (see
     `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
   - Workers and release: `INTERNAL_JOBS_SECRET`, `OPS_JOBS_SECRET`,
     `HEALTH_DIAGNOSTIC_TOKEN`, `RATE_LIMITER_API_KEY`, `CLOUDFLARE_API_TOKEN`,
-    `DEPLOY_HEALTHCHECK_URL`
+    `DEPLOY_HEALTHCHECK_URL`, `VIDEO_COPIES_SECRET` (the video copies job's own
+    key; the website accepts it on the video copies routes only)
 
   <!-- /secrets:production -->
 

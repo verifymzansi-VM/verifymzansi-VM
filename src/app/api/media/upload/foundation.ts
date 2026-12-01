@@ -53,11 +53,13 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
     const caller = await context.authenticateCaller();
     let files: UploadFile[];
     let videoReport: VideoReport | undefined;
-    if (request.headers.get("content-type") === "video/mp4") {
-      // A video is sent as the whole body (server-media-upload.ts), so its
-      // bytes are read once into one buffer; with its report in headers.
+    const bodyType = request.headers.get("content-type");
+    if (bodyType === "video/mp4" || bodyType === "video/quicktime") {
+      // A video (an MP4, or a MOV the phone could not convert) is sent as the
+      // whole body (server-media-upload.ts), so its bytes are read once into
+      // one buffer; with its report in headers.
       const bytes = await readBoundedRequestBytes(request, MAX_VIDEO_UPLOAD_BYTES);
-      files = [{ type: "video/mp4", size: bytes.length, bytes }];
+      files = [{ type: bodyType, size: bytes.length, bytes }];
       videoReport = readVideoReport(request.headers);
     } else {
       const form = await readBoundedRequestFormData(request, MAX_VIDEO_UPLOAD_BYTES + 1048576);

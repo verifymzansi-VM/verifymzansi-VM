@@ -129,9 +129,9 @@ function isAllowedComputedHashMatch({ filePath, line, ruleName }: SecretScanMatc
       entry: /^\s*(?:'@sentry\/nextjs@10\.75\.2|version:\s*10\.75\.2)\(patch_hash=([0-9a-f]{64})\)/,
     },
     {
-      hash: "e3c7f6ba399c094c400cce8cadcdab66eabe8dbf1f16ee1d960cef096095c239", // secret-scan: allow public patch integrity
+      hash: "1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22", // secret-scan: allow public patch integrity
       entry:
-        /^\s*(?:minimatch@11\.0\.1|(?:minimatch|version):\s*11\.0\.1)\(patch_hash=([0-9a-f]{64})\)/,
+        /^\s*(?:minimatch@11\.0\.8|(?:minimatch|version):\s*11\.0\.8)\(patch_hash=([0-9a-f]{64})\)/,
     },
   ];
   const reviewedPatchEntry = reviewedPatches.some(

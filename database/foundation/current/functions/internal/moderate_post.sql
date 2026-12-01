@@ -51,6 +51,13 @@ begin
   if p_decision='approve' then
     perform internal.assert_post_contacts_ready(post.id,true);
     perform internal.assert_posting_verification_ready(post.id,true);
+    -- A video kept private until the server converts it (its upload facts
+    -- say held) is never approved before that: the post waits for it.
+    if exists (select 1 from private.post_media pm join private.media_objects m on m.id = pm.object_id
+        where pm.post_id = post.id and m.kind = 'video' and m.copied_at is null
+          and m.video_facts @> '{"held": true}'::jsonb) then
+      raise exception 'a video is still being processed' using errcode = 'PT409', detail = 'video_processing';
+    end if;
   end if;
   if p_decision = 'reject' then
     update private.post_activations set released_at = statement_timestamp(), release_reason = 'moderation'

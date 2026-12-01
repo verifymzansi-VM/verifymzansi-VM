@@ -30,6 +30,19 @@ if (values.SUPABASE_SERVICE_ROLE_KEY !== values.FOUNDATION_SUPABASE_SECRET_KEY)
   throw new Error("Candidate Supabase aliases differ");
 if (values.HEALTH_DIAGNOSTIC_TOKEN.length < 32)
   throw new Error("Candidate diagnostic credential is too short");
+// The video copies job's own key: the app accepts it on the video copies
+// routes only, and refuses those routes while it is not set. Optional until
+// the owner adds the GitHub secret; the video copies deploy step needs it.
+const videoCopiesKey = process.env.VIDEO_COPIES_SECRET;
+if (videoCopiesKey) {
+  if (
+    videoCopiesKey.length < 32 ||
+    videoCopiesKey !== videoCopiesKey.trim() ||
+    Object.values(values).includes(videoCopiesKey)
+  )
+    throw new Error("Video copies credential is malformed or reuses another key");
+  values.VIDEO_COPIES_SECRET = videoCopiesKey;
+} else console.log("VIDEO_COPIES_SECRET is not set: the video copies routes refuse every call.");
 await writeFile(
   path.join(process.env.RUNNER_TEMP, "cloudflare-candidate-secrets.json"),
   JSON.stringify(values),
