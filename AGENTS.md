@@ -105,24 +105,28 @@ Every frontend change is recorded in the frontend change ledger.
 
 ## Testing and CI (owner's rule)
 
-The aim is one CI run per pull request, and it passes.
+The aim is one CI run per pull request, and it passes. Tests are handled by
+category: lint and typecheck, unit, contracts, SQL lint, native database,
+browser e2e, visual.
 
-- **Before the first push**, run only the checks above. Do not run the full
-  suite, a production build, or local Docker tests
-  (`pnpm test:foundation:native`, replay or contract-step runs on a local stack,
-  e2e, visual). CI runs those once, and counts only when the pull request is
-  Ready for review (drafts skip the slowest lanes). Push finished work.
-- **When CI fails**, read the full log of every failed job and list every
-  failure, not only the first. If the pull request did not cause it (runner
-  trouble, a known flaky test), re-run the failed jobs once without pushing.
-- Otherwise **reproduce each failing test locally before changing code**, in the
-  lightest way that shows it: the test file, the script the job runs, and local
-  Docker when the test needs it (the failing files and the tests that cover the
-  same change). Fix, pass locally, then push once. Never push a fix that has not
-  passed locally. One local Docker run at a time.
-- **Second failed run on the same pull request:** stop pushing, trace every path
-  the change touches and run the whole affected lane locally until it passes.
-  **Third:** stop and tell the owner what failed each time and why.
+- **Before the first push**, run the checks above, plus the tests that cover the
+  change itself: for a database change, its own native test file (one short
+  local Docker run); for a screen change, its own browser test file. Do not run
+  the full suites or a production build: CI runs those once, and counts only
+  when the pull request is Ready for review (drafts skip the slowest lanes).
+  Push finished work.
+- **When CI fails**, list every failed job and every skipped or cancelled job,
+  and read the full log of each failed job: write down every failure, not only
+  the first. If the pull request did not cause it (runner trouble, a known flaky
+  test), re-run the failed jobs once without pushing.
+- Otherwise, for each **failed category** run that whole category locally until
+  it passes, not only the one failed test. Also run locally every category that
+  was **skipped or cancelled** because of the failure, since CI never checked
+  it. Do not re-run categories that passed in CI. Push once, only when all of
+  that passes locally. One local Docker run at a time.
+- **Second failed run on the same pull request:** stop pushing and run every
+  category locally until it passes. **Third:** stop and tell the owner what
+  failed each time and why.
 
 ## Glossary
 
