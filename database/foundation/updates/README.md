@@ -134,6 +134,50 @@ summary row reading "update not applied"); rollback:
 refused once the update has been used). Behaviour test:
 `scripts/test-foundation-b4-packages.mjs`.
 
+## Light video copies and converted videos, 1 December 2026
+
+`20261201090000_video_light_copies.sql` is pending (see the applied register).
+Video plan, phase 3. New nullable columns, one constraint, one index, three new
+API commands, three replaced read bodies with two new result fields; nothing
+removed or renamed (expand only).
+
+- **What is recorded.** `private.media_objects` gains `light_key` (the 540p
+  copy, `<object_key>.light.mp4`), `converted_key` (the converted HD file,
+  `<object_key>.hd.mp4`), the copy job's claim (`copy_token`,
+  `copy_lease_until`, `copy_attempt`) and `copied_at`. A constraint keeps both
+  keys beside their video's own key.
+- **The copy job.** `api.claim_video_copy_jobs` (service role) claims up to 4
+  ready videos used by a post that have no copies, newest first (skip locked),
+  for 30 minutes, at most 3 times each; `convert` is true when the upload broke
+  the keep rule (`video_facts.problem`). `api.video_copy_claim` gives the
+  video's key only while the claim is live and the video ready (the upload
+  server stores a copy only then). `api.record_video_copies` (the claim's token)
+  ends the claim: `done` records the copies, `busy` gives the attempt back,
+  `failed` frees the video for the next run (`gave_up` after the third); a video
+  removed meanwhile answers `removed`. Each answer names the video's key, which
+  the website uses to delete and purge copies.
+- **Reads.** `internal.get_public_post`, `internal.showroom_feed` and
+  `internal.search_post_cards` give a video's `converted_key` instead of its
+  `object_key` once it exists, and mark a video whose light copy exists
+  (`has_light: true` on its media row, `video_light: true` in a card preview).
+  Both keys are present only then: a video without copies answers exactly as
+  before this update.
+- **Clean-up.** Both copies sit under the video's key, so the media clean-up
+  deletes them with it and its edge purge by prefix covers them
+  (`src/lib/foundation/retention-jobs.ts`), including after the owner's Delete.
+
+ORDER: apply first, then deploy (the standard order). Until a copy is recorded,
+the replaced reads answer exactly as before (no new key, the original video
+key), and only the new website's video copies job records copies, so the live
+website's strict parsers never meet the new fields. It refuses with 55000 unless
+the three read functions have their reviewed bodies (or this update's).
+Read-only preflight: `../preflight/20261201090000_video_light_copies.check.sql`
+(expect one summary row reading "update not applied"); rollback:
+`../rollback/20261201090000_video_light_copies.down.sql`. Reverting the website
+after the update was applied needs the rollback SQL first only once copies exist
+(the reverted website's strict parsers refuse the marks). Behaviour test:
+`scripts/test-foundation-video-light-copies.mjs`.
+
 ## Staff tools and the closure credit, 1 December 2026
 
 `20261130230100_staff_tools_and_closure_credit.sql` was applied on 1 December
@@ -9476,6 +9520,9 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   invoices; after it: already applied, same counts; production fingerprint after
   it (fingerprint.sql, read-only) matched the full replay (except the known
   schema grant difference)
+- `20261201090000_video_light_copies.sql`: pending; apply-first (after pull
+  request #444's follow-up merges, then re-run the failed deploy; preflight
+  `../preflight/20261201090000_video_light_copies.check.sql`)
 - `20261201093857_b4_packages.sql`: pending
 
 <!-- applied-register:end -->

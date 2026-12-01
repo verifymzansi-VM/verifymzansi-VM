@@ -6767,6 +6767,88 @@
       "authority": "Current free_credit:view capability (admins): each holder of running house slots by short public name, with the number of slots and the last end date. Read only; records nothing."
     },
     {
+      "name": "claim_video_copy_jobs",
+      "updates": ["updates/20261201090000_video_light_copies.sql"],
+      "arguments": [
+        {
+          "name": "p_limit",
+          "sqlType": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job): claims up to 4 (1 to 4) ready videos used by a post that have no copies yet, newest first, each for 30 minutes and at most 3 times. Gives each one's id, key, size, a claim token and whether the upload broke the keep rule (convert). Never owners, names or post details."
+    },
+    {
+      "name": "video_copy_claim",
+      "updates": ["updates/20261201090000_video_light_copies.sql"],
+      "arguments": [
+        {
+          "name": "p_object_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_claim_token",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "s",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the upload server, before it stores a video copy): the video's key and length in milliseconds while this claim's token is current, its lease is running and the video is still ready; else null. Reads only."
+    },
+    {
+      "name": "record_video_copies",
+      "updates": ["updates/20261201090000_video_light_copies.sql"],
+      "arguments": [
+        {
+          "name": "p_object_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_claim_token",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_light",
+          "sqlType": "boolean",
+          "optional": false
+        },
+        {
+          "name": "p_converted",
+          "sqlType": "boolean",
+          "optional": false
+        },
+        {
+          "name": "p_outcome",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job), with the current claim's token: ends the claim. 'done' records which copies were stored (keys made from the video's own key, '.light.mp4' and '.hd.mp4', never taken from the caller); 'busy' frees the video and gives the attempt back; 'failed' frees it for the next run ('gave_up' after the third attempt). A video removed meanwhile answers 'removed'. Each answer gives the status and the video's key."
+    },
+    {
       "name": "start_package_renewal_checkout",
       "updates": ["updates/20261201093857_b4_packages.sql"],
       "arguments": [

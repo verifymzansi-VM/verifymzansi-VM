@@ -4,6 +4,7 @@ import { readPublicBusinessStickers } from "./business-seen";
 import {
   searchFoundationPresentedCards,
   foundationMediaUrl,
+  foundationVideoUrl,
   type FoundationCardPresentation,
 } from "./public-cards";
 import {
@@ -63,7 +64,7 @@ export const PUBLIC_CARD_NOT_AVAILABLE = declareNotAvailable({
 export function restoredPublicRow(
   post: FoundationPublicPostCore & {
     summary?: string;
-    preview?: { image_key: string | null; video_key: string | null };
+    preview?: { image_key: string | null; video_key: string | null; video_light?: boolean };
   },
   detail?: FoundationPublicPostDetail & {
     contact_channels?: string[];
@@ -81,9 +82,9 @@ export function restoredPublicRow(
   const videos = media
     .filter((row) => row.kind === "video")
     .sort((a, b) => a.position - b.position)
-    .map((row) => foundationMediaUrl(row.object_key)!);
+    .map((row) => foundationVideoUrl(row.object_key, row.has_light)!);
   if (!videos.length && post.preview?.video_key)
-    videos.push(foundationMediaUrl(post.preview.video_key)!);
+    videos.push(foundationVideoUrl(post.preview.video_key, post.preview.video_light)!);
   const eventWindow = detail?.event_window ?? presentation?.event_window;
   const frontend = detail?.frontend ?? presentation?.frontend;
   const formFields = presentedFormFields(frontend);

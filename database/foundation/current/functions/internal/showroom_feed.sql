@@ -145,10 +145,17 @@ begin
           join private.media_objects m on m.id = pm.object_id
           where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'image'
           order by (pm.purpose = 'cover') desc, pm.position limit 1),
-        'video_key', (select m.object_key from private.post_media pm
+        'video_key', (select coalesce(m.converted_key, m.object_key) from private.post_media pm
           join private.media_objects m on m.id = pm.object_id
           where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'video'
-          order by pm.position limit 1)))
+          order by pm.position limit 1))
+        -- 'video_light' only when the first video's light copy exists (the
+        -- website before this update parses the preview strictly).
+        || coalesce((select case when m.light_key is not null then jsonb_build_object('video_light', true) end
+          from private.post_media pm
+          join private.media_objects m on m.id = pm.object_id
+          where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'video'
+          order by pm.position limit 1), '{}'::jsonb))
     order by x.place), '[]'::jsonb)
   into result
   from unnest(chosen) with ordinality x(post_id, place)

@@ -21,6 +21,8 @@ vi.mock("@/lib/media/video-compressor", async (original) => ({
 }));
 
 const FIXTURES = "src/lib/media/__fixtures__/video-rule";
+/** The same picture in a QuickTime file: the server never takes it as it is. */
+const MOV = ["video/quicktime", "clip.mov"] as const;
 
 /** A real sample file from the keep-rule fixtures, as the picker hands it over. */
 function sample(name: string, type = "video/mp4", as = name): File {
@@ -124,12 +126,12 @@ describe("prepareVideoUpload (phase 1b: keep, remux or convert)", () => {
 
   it("refuses a conversion whose output breaks the rule, with the 50 MB message when too large", async () => {
     transcodeVideo.mockResolvedValueOnce(sample("fail-1920x1080-60fps.mp4", "video/mp4", "o.mp4"));
-    await expect(prepareVideoUpload(sample("fail-2560x1440.mp4"))).rejects.toThrow(
+    await expect(prepareVideoUpload(sample("fail-2560x1440.mp4", ...MOV))).rejects.toThrow(
       "We couldn't convert this video."
     );
     const big = new File([new Uint8Array(52_428_801)], "big.mp4", { type: "video/mp4" });
     transcodeVideo.mockResolvedValueOnce(big);
-    await expect(prepareVideoUpload(sample("fail-2560x1440.mp4"))).rejects.toThrow(
+    await expect(prepareVideoUpload(sample("fail-2560x1440.mp4", ...MOV))).rejects.toThrow(
       "larger than 50 MB"
     );
   });
@@ -146,24 +148,32 @@ describe("prepareVideoUpload (phase 1b: keep, remux or convert)", () => {
       filler.set([0x66, 0x72, 0x65, 0x65], 4); // a "free" box
       const output = new File([header.slice().buffer, filler], "out.mp4", { type: "video/mp4" });
       transcodeVideo.mockResolvedValueOnce(output);
-      const prepared = prepareVideoUpload(sample("fail-2560x1440.mp4"));
+      const prepared = prepareVideoUpload(sample("fail-2560x1440.mp4", ...MOV));
       if (accepted) await expect(prepared).resolves.toMatchObject({ file: output });
       else await expect(prepared).rejects.toThrow("larger than 50 MB");
     }
   });
 
-  it("blocks the upload when the conversion fails; the original is never used", async () => {
+  it("blocks the upload when the conversion fails, unless the server can convert the original", async () => {
     transcodeVideo.mockRejectedValueOnce(new Error("Encoder failed"));
-    await expect(prepareVideoUpload(sample("fail-mp3-audio.mp4"))).rejects.toBeInstanceOf(
+    await expect(prepareVideoUpload(sample("fail-mp3-audio.mp4", ...MOV))).rejects.toBeInstanceOf(
       VideoTranscodeError
     );
+    // An MP4 within 50 MB goes up as it is; the server converts it (phase 3).
+    transcodeVideo.mockRejectedValueOnce(new Error("Encoder failed"));
+    const file = sample("fail-mp3-audio.mp4");
+    await expect(prepareVideoUpload(file)).resolves.toEqual({
+      file,
+      source: "kept",
+      originalBytes: file.size,
+    });
   });
 
   it("refuses a conversion that runs out of time", async () => {
     vi.useFakeTimers();
     try {
       transcodeVideo.mockImplementationOnce(() => new Promise(() => {}));
-      const result = prepareVideoUpload(sample("fail-mp3-audio.mp4"), { timeoutMs: 100 });
+      const result = prepareVideoUpload(sample("fail-mp3-audio.mp4", ...MOV), { timeoutMs: 100 });
       const expectation = expect(result).rejects.toThrow("took too long to convert");
       await vi.advanceTimersByTimeAsync(150);
       await expectation;
@@ -209,7 +219,7 @@ describe("prepareVideoUpload (phase 1b: keep, remux or convert)", () => {
       return output;
     });
     const onProgress = vi.fn();
-    const failed = prepareVideoUpload(sample("fail-mp3-audio.mp4"));
+    const failed = prepareVideoUpload(sample("fail-mp3-audio.mp4", ...MOV));
     const next = prepareVideoUpload(sample("fail-mp3-audio.mp4"), { onProgress });
     await expect(failed).rejects.toBeInstanceOf(VideoTranscodeError);
     await expect(next).resolves.toMatchObject({ file: output });

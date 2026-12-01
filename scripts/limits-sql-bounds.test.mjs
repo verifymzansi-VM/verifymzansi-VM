@@ -115,6 +115,7 @@ const ROWS = [
     /invalid lost email alert limit/
   ),
   batch("LIM-F-claim_media_cleanup", "claim_media_cleanup", 500, /limit 1 to 500/),
+  batch("LIM-F-claim_video_copy_jobs", "claim_video_copy_jobs", 4, /limit 1 to 4/),
   batch("LIM-F-claim_notification_outbox", "claim_notification_outbox", 50, /invalid limit/),
   batch(
     "LIM-F-claim_ozow_refund_checks",

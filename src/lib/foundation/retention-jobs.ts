@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createFoundationServiceApi, type FoundationServiceApi } from "./service-api";
 import { deleteFromR2, deleteManyFromR2, R2_DELETE_BATCH_LIMIT } from "../services/storage";
 import { VARIANT_WIDTHS, variantKeyFor } from "../media/variant-keys";
+import { videoCopyKeys } from "../media/video-copies";
 import { deleteDiditSession, diditConfig } from "./didit-client";
 import { createLogger } from "../utils/logger";
 
@@ -51,8 +52,10 @@ export const CLEANUP_LIMITS: Readonly<CleanupLimits> = Object.freeze({
   slowClaimMs: 2_000,
 });
 
-/** The original and its display variants: deleted together, acknowledged once. */
-const MEDIA_KEYS_PER_OBJECT = 1 + VARIANT_WIDTHS.length;
+/** The original, its display variants and its two video copies (light and
+ * converted, src/lib/media/video-copies.ts): deleted together, acknowledged
+ * once. The edge purge by prefix covers every one of them. */
+const MEDIA_KEYS_PER_OBJECT = 1 + VARIANT_WIDTHS.length + 2;
 
 function checkedLimits(override: Partial<CleanupLimits>): CleanupLimits {
   const limits = { ...CLEANUP_LIMITS, ...override };
@@ -175,7 +178,7 @@ function pause(ms: number, signal: AbortSignal) {
  * the cleanup deletes and acknowledges as before and its run line says
  * `edgePurge: "off"`.
  */
-function cloudflareEdgePurge(env = process.env): EdgePurge | null {
+export function cloudflareEdgePurge(env = process.env): EdgePurge | null {
   const token = env.MEDIA_CACHE_PURGE_TOKEN;
   const zone = env.MEDIA_CACHE_ZONE_ID;
   let host: string;
@@ -226,8 +229,13 @@ function createBudget(limit: number) {
 }
 type Budget = ReturnType<typeof createBudget>;
 
+/** The original, its photo display copies and its video copies (missing ones are harmless). */
 function mediaKeys(row: MediaRow) {
-  return [row.object_key, ...VARIANT_WIDTHS.map((width) => variantKeyFor(row.object_key, width))];
+  return [
+    row.object_key,
+    ...VARIANT_WIDTHS.map((width) => variantKeyFor(row.object_key, width)),
+    ...videoCopyKeys(row.object_key),
+  ];
 }
 
 type RunContext = {

@@ -14,6 +14,8 @@ import { Play, Pause, AlertTriangle } from "lucide-react";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import { cn } from "@/lib/utils";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { useVideoSource } from "@/hooks/use-video-source";
+import { isLightCopyUrl } from "@/lib/media/video-copies";
 import {
   getFocalPositionClassName,
   getProgressWidthClassName,
@@ -40,9 +42,10 @@ export type MuteControlVisibility = "auto" | "always" | "hidden";
 /** Check if a URL points to a video file by extension. */
 export function isVideoUrl(url: string | null | undefined): boolean {
   if (!url) return false;
+  // The query and fragment (such as the '#light' mark) are not part of the name.
   return (
     url
-      .split("?")[0]
+      .split(/[?#]/)[0]!
       .toLowerCase()
       .match(/\.(mp4|webm|ogg|mov)$/) != null
   );
@@ -372,7 +375,10 @@ export function VideoCardPlayer({
   fallback,
 }: VideoCardPlayerProps) {
   const isVideoMedia = isVideo ?? isVideoUrl(src);
-  const normalizedSrc = src ? normalizeMediaUrl(src) : undefined;
+  // Videos: the light copy on mobile data, HD otherwise (useVideoSource).
+  const playback = useVideoSource(isVideoMedia && src ? src : undefined);
+  const normalizedSrc =
+    playback.hd || !playback.src ? (src ? normalizeMediaUrl(src) : undefined) : playback.src;
   const normalizedPoster = posterUrl ? normalizeMediaUrl(posterUrl) : undefined;
   const canHover = useHoverCapability();
   const effectiveMode = mode === "hover" && !canHover ? "ambient" : mode;
@@ -943,8 +949,9 @@ function VideoCardPlayerInner({
   );
 
   const handleError = useCallback(() => {
-    setHasError(true);
-  }, []);
+    // A light copy that fails switches to HD by itself (useVideoSource).
+    if (!isLightCopyUrl(normalizedSrc)) setHasError(true);
+  }, [normalizedSrc]);
 
   const handleRetry = useCallback(
     (e: React.SyntheticEvent) => {
@@ -1382,8 +1389,9 @@ function HoverVideoPlayer({
   }, [videoRef, isHovering]);
 
   const handleError = useCallback(() => {
-    setHasError(true);
-  }, []);
+    // A light copy that fails switches to HD by itself (useVideoSource).
+    if (!isLightCopyUrl(normalizedSrc)) setHasError(true);
+  }, [normalizedSrc]);
 
   const handlePosterError = useCallback(() => {
     setPosterError(true);
@@ -1715,8 +1723,9 @@ function FeedVideoPlayer({
   }, [aspectRatioKey, videoRef, onEnded]);
 
   const handleError = useCallback(() => {
-    setHasError(true);
-  }, []);
+    // A light copy that fails switches to HD by itself (useVideoSource).
+    if (!isLightCopyUrl(normalizedSrc)) setHasError(true);
+  }, [normalizedSrc]);
 
   const handlePosterError = useCallback(() => {
     setPosterError(true);

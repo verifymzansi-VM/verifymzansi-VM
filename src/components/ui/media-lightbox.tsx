@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
+import { VideoQualityButton } from "@/components/ui/video-quality-button";
+import { useVideoSource } from "@/hooks/use-video-source";
 import { useGlobalMute } from "@/hooks/use-global-mute";
 import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -365,9 +367,13 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
     onClose();
   }, [onClose, resetZoom]);
 
+  // The light copy on mobile data, HD otherwise (or after the HD button).
+  const playback = useVideoSource(item?.kind === "video" ? item.url : undefined);
+
   if (!item) return null;
 
   const normalizedUrl = normalizeMediaUrl(item.url);
+  const videoUrl = playback.hd ? normalizedUrl : (playback.src ?? normalizedUrl);
   const normalizedPoster = item.poster ? normalizeMediaUrl(item.poster) : undefined;
   const videoRatio =
     item.kind === "video" && videoShape?.url === normalizedUrl ? videoShape.ratio : null;
@@ -474,8 +480,8 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
                 <>
                   <video
                     ref={videoRef}
-                    key={normalizedUrl}
-                    src={normalizedUrl}
+                    key={videoUrl}
+                    src={videoUrl}
                     autoPlay
                     muted
                     loop
@@ -509,6 +515,7 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
 
                   {/* The shared sound button, top centre, as on every player. */}
                   <VideoSoundButton muted={isMuted} onToggle={toggleMute} />
+                  {playback.canChoose ? <VideoQualityButton hd={playback.hd} /> : null}
 
                   {/* video controls overlay */}
                   <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2">
