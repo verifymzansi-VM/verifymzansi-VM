@@ -6,9 +6,12 @@ import { ScrollText } from "lucide-react";
 interface AuditEntry {
   id: string;
   actor_id: string | null;
+  actor_name?: string | null;
   action: string;
   target_type: string | null;
   target_id: string | null;
+  /** The post's title, when known. */
+  target_label?: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
 }
@@ -89,8 +92,9 @@ export function ActivityFeed({ entries, emptyMessage }: ActivityFeedProps) {
                 </Badge>
               )}
             </div>
+            {entry.target_label && <p className="truncate text-sm">{entry.target_label}</p>}
             <p className="text-xs text-muted-foreground">
-              {entry.actor_id ? "A staff member" : "System"} &middot;{" "}
+              {entry.actor_name ?? (entry.actor_id ? "A staff member" : "System")} &middot;{" "}
               {formatRelativeTime(entry.created_at)}
             </p>
           </div>

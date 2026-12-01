@@ -3,7 +3,8 @@ import "server-only";
 import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 import type { FoundationRefusal } from "./owner-route";
-import { hasDatabaseReason } from "./error-reasons";
+import { hasDatabaseMessage, hasDatabaseReason } from "./error-reasons";
+import { FoundationStaffCommandError, settleStaffCommand } from "./staff-command";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   ACCOUNT_CLOSURE_SESSION_REFUSED,
@@ -171,3 +172,176 @@ export function accountClosureRefusal(error: unknown): FoundationRefusal | null 
     };
   return null;
 }
+
+// ── Staff deletion tools (20261130230100_staff_tools_and_closure_credit.sql) ──
+
+const instant = z.iso.datetime({ offset: true });
+
+/** Where a deletion request's account stands (api.get_account_erasure). */
+const staffErasure = z.object({
+  request_id: z.uuid(),
+  status: z.enum(["no_account", "not_ordered", "scheduled", "held", "erased", "removed"]),
+  closed_at: instant.optional(),
+  erase_after: instant.optional(),
+  erased_at: instant.nullable().optional(),
+  held_by: z.string().max(40).nullable().optional(),
+});
+export type StaffErasure = z.infer<typeof staffErasure>;
+
+const creditLine = z.strictObject({
+  payment_id: z.uuid(),
+  line_id: z.uuid(),
+  plan: z.string().max(200).nullable(),
+  starts_at: instant,
+  ends_at: instant,
+  unused_days: z.number().int().nonnegative(),
+  daily_cents: z.number().nonnegative(),
+  credit_cents: z.number().int().nonnegative(),
+  fee_cents: z.number().int().nonnegative(),
+  left_cents: z.number().int().nonnegative(),
+});
+const closureCredit = z.union([
+  z.strictObject({ request_id: z.uuid(), closed: z.literal(false) }),
+  z.strictObject({
+    request_id: z.uuid(),
+    closed: z.literal(true),
+    closed_at: instant,
+    erase_after: instant,
+    erased_at: instant.nullable(),
+    notice_ends_on: z.iso.date(),
+    paid_until: instant.nullable(),
+    credit_required: z.boolean(),
+    lines: z.array(creditLine).max(500),
+    suggested_cents: z.number().int().nonnegative(),
+    refunds: z
+      .array(
+        z.strictObject({
+          id: z.uuid(),
+          payment_id: z.uuid(),
+          amount_cents: z.number().int().positive(),
+          status: z.string().max(40),
+          requested_at: instant,
+        })
+      )
+      .max(100),
+    decision: z
+      .strictObject({
+        decision: z.enum(["credited", "none_due"]),
+        refund_id: z.uuid().nullable(),
+        reason: z.string().max(500).nullable(),
+        decided_at: instant,
+      })
+      .nullable(),
+  }),
+]);
+export type ClosureCredit = z.infer<typeof closureCredit>;
+
+/** Staff words for a database refusal of the deletion tools. */
+function deletionRefusal(error: { code?: string; details?: string | null } | null) {
+  if (!error) return;
+  if (hasDatabaseReason(error, "credit_reason_required"))
+    throw new FoundationStaffCommandError(422, "Give a reason of 5 to 500 characters.");
+  if (hasDatabaseReason(error, "credit_refund_invalid"))
+    throw new FoundationStaffCommandError(
+      422,
+      "Choose a section 14 refund of this account recorded after it closed."
+    );
+  if (hasDatabaseReason(error, "account_erased"))
+    throw new FoundationStaffCommandError(409, "The account was already erased.");
+  if (hasDatabaseReason(error, "staff_account"))
+    throw new FoundationStaffCommandError(409, "End the staff roles of this account first.");
+  if (hasDatabaseReason(error, "deletion_request_required"))
+    throw new FoundationStaffCommandError(
+      409,
+      "Verify the identity and approve the request first."
+    );
+  if (hasDatabaseReason(error, "staff_review_required", "staff_same_identity"))
+    throw new FoundationStaffCommandError(
+      403,
+      "A different staff member with an accepted ID review must record this."
+    );
+}
+
+export async function readStaffErasure(api: FoundationAuthenticatedApi, requestId: string) {
+  return settleStaffCommand(
+    api.rpc("get_account_erasure", { p_request: requestId }, { get: false }),
+    staffErasure
+  );
+}
+
+/** The paid lines and suggested credit; null when the caller may not read
+ * payments (governors), so the card says an administrator records it. */
+export async function readClosureCredit(
+  api: FoundationAuthenticatedApi,
+  requestId: string
+): Promise<ClosureCredit | null> {
+  const result = await api.rpc(
+    "get_account_closure_credit",
+    { p_request: requestId },
+    {
+      get: false,
+    }
+  );
+  if (result.error?.code === "42501" && hasDatabaseMessage(result.error, "capabilityNotGranted"))
+    return null;
+  return settleStaffCommand(Promise.resolve(result), closureCredit);
+}
+
+/** Erase account: closes the account now; the erasure runs after 30 days. */
+export async function orderAccountErasure(
+  api: FoundationAuthenticatedApi,
+  input: { requestId: string; revision: number }
+) {
+  const result = await api.rpc(
+    "fulfil_account_deletion",
+    { p_request: input.requestId, p_revision: input.revision },
+    { get: false }
+  );
+  deletionRefusal(result.error);
+  return settleStaffCommand(Promise.resolve(result), staffErasure);
+}
+
+export async function recordClosureCredit(
+  api: FoundationAuthenticatedApi,
+  input: { requestId: string } & (
+    { decision: "credited"; refundId: string } | { decision: "none_due"; reason: string }
+  )
+) {
+  const result = await api.rpc(
+    "record_account_closure_credit",
+    {
+      p_request: input.requestId,
+      p_decision: input.decision,
+      ...(input.decision === "credited"
+        ? { p_refund_id: input.refundId }
+        : { p_reason: input.reason }),
+    },
+    { get: false }
+  );
+  deletionRefusal(result.error);
+  return settleStaffCommand(
+    Promise.resolve(result),
+    z.strictObject({
+      request_id: z.uuid(),
+      decision: z.enum(["credited", "none_due"]),
+      refund_id: z.uuid().nullable(),
+      decided_at: instant,
+    })
+  );
+}
+
+/** The request body of POST /api/admin/dsar/deletion. */
+export const staffDeletionRequest = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("erase"),
+    requestId: z.uuid(),
+    revision: z.number().int().min(1).max(2147483646),
+    confirmation: z.literal("ERASE"),
+  }),
+  z.strictObject({ action: z.literal("credited"), requestId: z.uuid(), refundId: z.uuid() }),
+  z.strictObject({
+    action: z.literal("none_due"),
+    requestId: z.uuid(),
+    reason: z.string().trim().min(5).max(500),
+  }),
+]);

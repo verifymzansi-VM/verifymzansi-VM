@@ -9,6 +9,7 @@ import { maskEmail } from "@/lib/utils/mask";
 import { FileText, Plus } from "lucide-react";
 import { DsarActionButtons } from "./dsar-action-buttons";
 import { DsarCaseControls } from "./dsar-case-controls";
+import { DeletionCard } from "./deletion-card";
 import { createLogger } from "@/lib/utils/logger";
 import type { DsarStatus } from "@/types/enums";
 import { redirect } from "next/navigation";
@@ -227,6 +228,13 @@ export default async function AdminDSARPage({
                           Extension reason: {req.extension_reason}
                           {!req.extension_notified_at && " · requester notice pending"}
                         </p>
+                      )}
+                      {req.type === "deletion" && req.may_process && (
+                        <DeletionCard
+                          requestId={req.id}
+                          revision={req.revision}
+                          canErase={req.status === "in_progress" && req.identity_verified}
+                        />
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-2">

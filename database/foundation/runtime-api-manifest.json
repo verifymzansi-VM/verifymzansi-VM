@@ -6680,6 +6680,91 @@
         "service_role": false
       },
       "authority": "Current account:restore capability (admins and governors) and recent authenticator proof: the release requests that can be decided (one waiting request covering every ban row of the number) and the latest 50 released numbers, each with the full number, the reason, the times and the short public names of the staff who asked and approved, and whether the caller asked or may not decide; only numbers someone asked to release, never the whole blocked list, the banned person or their accounts. Records nothing."
+    },
+    {
+      "name": "get_account_closure_credit",
+      "updates": ["updates/20261130230100_staff_tools_and_closure_credit.sql"],
+      "arguments": [
+        {
+          "name": "p_request",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current dsar:manage and payments:view capabilities: for one deletion request whose account is closed, the closure and erasure dates, the end of the 20 business days' notice, each paid line still running at the closure (payment and line ids, plan label, dates, unused whole days after the notice, daily price, R50 fee once per package or single slot, credit and amount left to refund), the suggested credit (never below R0), the account's section 14 refunds recorded since the closure (ids, amounts, status) and the current credit decision. Ids, dates and amounts only; never contacts. Records nothing."
+    },
+    {
+      "name": "record_account_closure_credit",
+      "updates": ["updates/20261130230100_staff_tools_and_closure_credit.sql"],
+      "arguments": [
+        {
+          "name": "p_request",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_decision",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_refund_id",
+          "sqlType": "uuid",
+          "optional": true
+        },
+        {
+          "name": "p_reason",
+          "sqlType": "text",
+          "optional": true
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current payments:refund capability, recent authenticator proof and the staff payment rules (own accepted ID review, not the same person): records the credit decision of a closed, not yet erased account. 'credited' names a section 14 refund of that account recorded after the closure; 'none_due' needs a reason of 5 to 500 characters. A later decision replaces an earlier one; each change is written to the request's event log. Until a decision (or a paid refund) exists, an account whose paid time runs past the notice end is not erased."
+    },
+    {
+      "name": "find_staff_account",
+      "updates": ["updates/20261130230100_staff_tools_and_closure_credit.sql"],
+      "arguments": [
+        {
+          "name": "p_query",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current account:restore capability (admins and governors): one account by its exact email address or account number, never a partial match: id, short public name, joined, closure and erasure dates, ID check state and active restriction count; never the email. Every search, found or not, is recorded for the audit log (the staff member and the account found; never the typed text)."
+    },
+    {
+      "name": "get_staff_house_slots",
+      "updates": ["updates/20261130230100_staff_tools_and_closure_credit.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current free_credit:view capability (admins): each holder of running house slots by short public name, with the number of slots and the last end date. Read only; records nothing."
     }
   ]
 }

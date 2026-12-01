@@ -24,7 +24,9 @@ begin
     from due where j.id=due.id returning j.*
   )
   select jsonb_build_object('id',j.id,'request_id',r.id,'kind',j.kind,'recipient',r.requester_email,'claim_token',j.claim_token,'locked_until',j.locked_until,
-    'due',case when j.kind='extended' then r.extended_due_at when j.kind='submitted' then r.due_by end,
+    'due',case when j.kind='extended' then r.extended_due_at when j.kind='submitted' then r.due_by
+      when j.kind='erasure_ordered' then (select e.erase_after from private.account_erasure_requests l
+        join private.account_erasures e on e.user_id=l.user_id where l.request_id=r.id) end,
     'reason',case when j.kind='extended' then r.extension_reason end)
     into result from claimed j join private.privacy_requests r on r.id=j.request_id;
   return result;

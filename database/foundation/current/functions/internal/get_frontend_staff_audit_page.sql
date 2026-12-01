@@ -53,7 +53,11 @@ begin
   ), visible as(select * from filtered order by occurred_at desc,id desc limit amount offset (page_number-1)*amount)
   select (select count(*) from filtered),coalesce((select jsonb_agg(jsonb_build_object(
     'id',e.id,'occurred_at',e.occurred_at,'actor_id',e.actor_id,'actor_name',internal.profile_public_name(p.display_name),
-    'target_id',e.target_id,'target_type',e.target_type,'action',replace(e.action,':','_'),'reason',e.reason) order by e.occurred_at desc,e.id desc)
+    'target_id',e.target_id,'target_type',e.target_type,'action',replace(e.action,':','_'),'reason',e.reason,
+    'target_label',case e.target_type
+      when 'post' then (select x.title from private.posts x where x.id=e.target_id)
+      when 'account' then (select internal.profile_public_name(x.display_name) from private.profiles x where x.account_id=e.target_id)
+    end) order by e.occurred_at desc,e.id desc)
     from visible e left join private.profiles p on p.account_id=e.actor_id),'[]'::jsonb) into total,rows;
   perform internal.staff_actor('audit:view');
   return jsonb_build_object('account_id',actor,'page',page_number,'limit',amount,'total',total,'items',rows);

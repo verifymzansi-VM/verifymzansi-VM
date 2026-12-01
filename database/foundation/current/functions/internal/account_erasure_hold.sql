@@ -33,6 +33,15 @@ AS $function$
     when exists (select 1 from private.payment_refund_requests r where r.account_id = p_user
         and r.status in ('awaiting_approval', 'approved', 'sent'))
       then 'refund_open'
+    -- Owner decision C3: paid time ran past the end of the 20 business days'
+    -- notice after the closure, and staff have not recorded the credit (a
+    -- section 14 refund that was paid) or that none is due.
+    when exists (select 1 from private.account_erasures e where e.user_id = p_user
+        and e.paid_until > (internal.za_notice_end(e.closed_at) + 1)::timestamp at time zone 'Africa/Johannesburg'
+        and e.credit_decision is distinct from 'none_due'
+        and not (e.credit_decision = 'credited' and exists (select 1 from private.payment_refund_requests r
+          where r.id = e.credit_refund_id and r.account_id = p_user and r.status = 'applied')))
+      then 'credit_pending'
     -- 20261118044440: also an expired transfer not yet followed up, so the
     -- erasure never leaves an expiry without its follow-up.
     when exists (select 1 from private.invoice_transfers t where t.account_id = p_user

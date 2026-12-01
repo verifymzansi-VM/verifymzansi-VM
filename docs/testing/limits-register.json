@@ -14395,6 +14395,44 @@
           "file": "scripts/limits-sql.test.mjs"
         }
       ]
+    },
+    {
+      "id": "LIM-F-find_staff_account",
+      "title": "internal.find_staff_account: an exact email address or account number of 3 to 254 characters",
+      "value": ">= 3, <= 254",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/find_staff_account.sql",
+          "symbol": "internal.find_staff_account",
+          "contains": "if query is null or length(query) not between 3 and 254 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-staff-tools-and-closure-credit.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-za_notice_end",
+      "title": "internal.za_notice_end: the section 14 notice is 20 South African business days",
+      "value": 20,
+      "category": "expiry",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/za_notice_end.sql",
+          "symbol": "internal.za_notice_end",
+          "contains": "while counted < 20 loop"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-staff-tools-and-closure-credit.mjs"
+        }
+      ]
     }
   ],
   "notLimits": [
@@ -14582,6 +14620,16 @@
       "file": "database/foundation/current/functions/internal/staff_due_after.sql",
       "contains": "if extract(isodow from local_at)<6 then counted := counted+1; end if;",
       "reason": "Monday to Friday test that counts business days for a staff deadline, not a limit"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/get_account_closure_credit.sql",
+      "contains": "(t.paid_ends - greatest(notice_from, t.starts_at))) / 86400)::integer)) as unused_days,",
+      "reason": "whole days left after the notice (seconds per day), arithmetic of the suggested credit, not a limit"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/get_account_closure_credit.sql",
+      "contains": "coalesce((select sum(greatest(0, g.gross - 5000)) from (select sum(x.gross_cents) as gross from credit x",
+      "reason": "the R50 cancellation fee of the section 14 credit (Terms v6, as refund-amount.tsx), a price, not a limit; the credit never goes below R0"
     }
   ]
 }
