@@ -55,6 +55,7 @@ import {
   runTwoAdminUpdateCheck,
 } from "./lib/foundation-staff-payment-world.mjs";
 import { buildRestoredPostInput } from "../src/lib/foundation/restored-post-input.ts";
+import { SHEET_CHECK_PHOTO } from "../src/lib/posting/spreadsheet-import.ts";
 
 const UPDATE = "20261201093857_b4_packages.sql";
 const FIX = "20261201130509_b4_package_options_alias.sql";
@@ -576,7 +577,8 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
         contactMethods: ["form"],
         province: "Gauteng",
         city: "Johannesburg",
-        images: [],
+        // the upload page checks a row with a stand-in photo and sends none
+        images: [SHEET_CHECK_PHOTO],
         termsAccepted: true,
         ...fields,
       }),
