@@ -119,10 +119,11 @@ async function prepareVideoForUpload(file: File): Promise<PreparedVideo> {
   const onProgress = (attempt: number) => {
     // A fallback encoder starts again from 0%: the estimate's pace starts again
     // with it, and the bar fills what is left from where it stood, so both
-    // reach the end together.
+    // reach the end together. The bar keeps at least 10% to fill, so a failed
+    // attempt that reached 100% does not leave it full while time counts down.
     if (attempt < progress.attempt) {
       progress.startedAt = Date.now();
-      progress.base = progress.percent;
+      progress.base = Math.min(progress.percent, 90);
     }
     progress.attempt = attempt;
     progress.percent = Math.round(progress.base + ((100 - progress.base) * attempt) / 100);
