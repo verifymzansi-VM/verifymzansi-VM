@@ -358,6 +358,30 @@ test("the documents-and-ledgers list is the same everywhere and covers only docu
   }
 });
 
+// Jobs gated on lint-type-security still run on pull requests when it fails,
+// so one run shows every failure; pushes and manual runs (the deploy path)
+// still need it to pass.
+const LINT_GATE_IF =
+  "${{ !cancelled() && (github.event_name == 'pull_request' || needs.lint-type-security.result == 'success') }}";
+
+test("lint-gated jobs run on pull requests when lint fails, never on main", () => {
+  const ci = readWorkflow(".github/workflows/ci.yml");
+  const gated = [
+    ...ci.matchAll(/^ {2}([a-z0-9-]+):\n((?: {4}.*\n|\s*\n)*?) {4}needs: lint-type-security\n/gm),
+  ];
+  assert.deepEqual(gated.map((m) => m[1]).sort(), [
+    "build-route-verify",
+    "bundle-analysis",
+    "unit-api-contract",
+    "visual-regression",
+  ]);
+  for (const name of gated.map((m) => m[1])) {
+    const start = ci.indexOf(`\n  ${name}:\n`);
+    const job = ci.slice(start, ci.indexOf("\n    steps:\n", start) + 1);
+    assert.ok(job.includes(`\n    needs: lint-type-security\n    if: ${LINT_GATE_IF}\n`), name);
+  }
+});
+
 test("required checks report on documents-only pull requests; main runs in full", () => {
   // Required jobs decide in a step, never with a job-level skip, so their
   // check always reports under its required name outside drafts.
@@ -366,7 +390,11 @@ test("required checks report on documents-only pull requests; main runs in full"
     ci.indexOf("\n  visual-regression:\n"),
     ci.indexOf("\n  staging-config:\n")
   );
-  assert.doesNotMatch(visual, /^ {4}if:/m);
+  // Its only job-level `if` is the lint gate, which never skips a pull request.
+  assert.deepEqual(
+    [...visual.matchAll(/^ {4}if:.*$/gm)].map(([line]) => line),
+    [`    if: ${LINT_GATE_IF}`]
+  );
   assert.ok(visual.includes('if [ "$EVENT_NAME" != "pull_request" ]; then'));
   const native = readWorkflow(".github/workflows/foundation-native.yml");
   assert.ok(native.indexOf("docs_only=") < native.indexOf("inputs='"));
