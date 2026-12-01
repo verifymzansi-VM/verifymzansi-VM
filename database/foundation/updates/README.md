@@ -136,10 +136,10 @@ refused once the update has been used). Behaviour test:
 
 ## Light video copies and converted videos, 1 December 2026
 
-`20261201090000_video_light_copies.sql` is pending (see the applied register).
-Video plan, phase 3. New nullable columns, one constraint, one index, three new
-API commands, three replaced read bodies with two new result fields; nothing
-removed or renamed (expand only).
+`20261201090000_video_light_copies.sql` was applied on 1 December 2026 (see the
+applied register). Video plan, phase 3. New nullable columns, one constraint,
+one index, three new API commands, three replaced read bodies with two new
+result fields; nothing removed or renamed (expand only).
 
 - **What is recorded.** `private.media_objects` gains `light_key` (the 540p
   copy, `<object_key>.light.mp4`), `converted_key` (the converted HD file,
@@ -9520,9 +9520,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   invoices; after it: already applied, same counts; production fingerprint after
   it (fingerprint.sql, read-only) matched the full replay (except the known
   schema grant difference)
-- `20261201090000_video_light_copies.sql`: pending; apply-first (after pull
-  request #444's follow-up merges, then re-run the failed deploy; preflight
-  `../preflight/20261201090000_video_light_copies.check.sql`)
+- `20261201090000_video_light_copies.sql`: applied 2026-12-01 11:58 UTC;
+  apply-first, owner-approved, Supabase SQL editor (built-in browser); files
+  from raw GitHub at 90ae52a1 with sha256 checked in the page (update starting
+  87516a67ef64d5211d59, preflight acd1ee130e086c78); preflight before
+  (`../preflight/20261201090000_video_light_copies.check.sql`): update not
+  applied, posted videos to copy: 16; after it: already applied, same count;
+  production fingerprint after it (fingerprint.sql, read-only) matched the full
+  replay (except the known schema grant difference)
 - `20261201093857_b4_packages.sql`: pending
 
 <!-- applied-register:end -->
