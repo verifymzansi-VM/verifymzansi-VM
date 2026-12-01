@@ -34,10 +34,10 @@ AS $function$
         and r.status in ('awaiting_approval', 'approved', 'sent'))
       then 'refund_open'
     -- Owner decision C3: paid time ran past the end of the 20 business days'
-    -- notice after the closure, and staff have not recorded the credit (a
-    -- section 14 refund that was paid) or that none is due.
+    -- notice after the request was received, and staff have not recorded the
+    -- credit (a section 14 refund that was paid) or that none is due.
     when exists (select 1 from private.account_erasures e where e.user_id = p_user
-        and e.paid_until > (internal.za_notice_end(e.closed_at) + 1)::timestamp at time zone 'Africa/Johannesburg'
+        and e.paid_until > internal.closure_notice_ends_at(e.user_id, e.closed_at)
         and e.credit_decision is distinct from 'none_due'
         and not (e.credit_decision = 'credited' and exists (select 1 from private.payment_refund_requests r
           where r.id = e.credit_refund_id and r.account_id = p_user and r.status = 'applied')))

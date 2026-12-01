@@ -55,23 +55,23 @@
     },
     "constraints": {
       "items": 1355,
-      "fingerprint": "b88a1cc6a9ae111997ad347865b459b3"
+      "fingerprint": "182a164a4dd797f1375e9350cadfd211"
     },
     "event_triggers": {
       "items": 1,
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1231,
-      "fingerprint": "153c20c8efd0abd71b538a680be54640"
+      "items": 1233,
+      "fingerprint": "439ab05b9ed38ab55c754fb8db4504fa"
     },
     "function_grants": {
       "items": 883,
       "fingerprint": "b50d024b800a003ccf6130a766fe8b19"
     },
     "function_metadata": {
-      "items": 1231,
-      "fingerprint": "e5b5fbdfd8eb88345bcc44c39185633a"
+      "items": 1233,
+      "fingerprint": "f8dc718ec49b31e54efe90d82ed9aa5b"
     },
     "indexes": {
       "items": 623,

@@ -23,8 +23,9 @@ import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 /**
  * The deletion steps on a data request (plan B3, item 14): Erase account
  * (typed ERASE; one staff member, owner decision C1), and the closure credit
- * (C3): use a section 14 refund recorded in Payments & refunds, or record
- * that no credit is due with the reason.
+ * (C3): use a section 14 refund recorded in Payments & refunds (with a reason
+ * when it is less than the suggested credit), or record that no credit is due
+ * with the reason.
  */
 export function DeletionActions({
   requestId,
@@ -33,6 +34,7 @@ export function DeletionActions({
   canDecide,
   refunds,
   decidedRefundId,
+  suggestedCents,
 }: {
   requestId: string;
   revision: number;
@@ -40,9 +42,12 @@ export function DeletionActions({
   canDecide: boolean;
   refunds: Array<{ id: string; amountCents: number; status: string }>;
   decidedRefundId: string | null;
+  /** The suggested credit; a smaller refund needs a reason. */
+  suggestedCents: number;
 }) {
   const router = useRouter();
-  const [dialog, setDialog] = useState<"erase" | "none_due" | null>(null);
+  const [dialog, setDialog] = useState<"erase" | "none_due" | "short_credit" | null>(null);
+  const [shortRefundId, setShortRefundId] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -107,7 +112,14 @@ export function DeletionActions({
                   variant="ghost"
                   className="h-7"
                   disabled={busy}
-                  onClick={() => send({ action: "credited", refundId: refund.id })}
+                  onClick={() => {
+                    if (refund.amountCents >= suggestedCents) {
+                      void send({ action: "credited", refundId: refund.id });
+                      return;
+                    }
+                    setShortRefundId(refund.id);
+                    setDialog("short_credit");
+                  }}
                 >
                   Use this refund
                 </Button>
@@ -165,15 +177,18 @@ export function DeletionActions({
       </Dialog>
 
       <Dialog
-        open={dialog === "none_due"}
-        onOpenChange={(open) => !busy && setDialog(open ? "none_due" : null)}
+        open={dialog === "none_due" || dialog === "short_credit"}
+        onOpenChange={(open) => !busy && !open && setDialog(null)}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>No credit due</DialogTitle>
+            <DialogTitle>
+              {dialog === "short_credit" ? "Credit below the suggested one" : "No credit due"}
+            </DialogTitle>
             <DialogDescription>
-              For a company, close corporation, trust, partnership or association, or when the
-              credit is R0.
+              {dialog === "short_credit"
+                ? `This refund is less than the suggested credit of ${formatZAR(suggestedCents)}. Say why.`
+                : "For a company, close corporation, trust, partnership or association, or when the credit is R0."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
@@ -197,7 +212,13 @@ export function DeletionActions({
             </Button>
             <Button
               disabled={busy || reason.trim().length < 5}
-              onClick={() => send({ action: "none_due", reason: reason.trim() })}
+              onClick={() =>
+                send(
+                  dialog === "short_credit"
+                    ? { action: "credited", refundId: shortRefundId, reason: reason.trim() }
+                    : { action: "none_due", reason: reason.trim() }
+                )
+              }
             >
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Record

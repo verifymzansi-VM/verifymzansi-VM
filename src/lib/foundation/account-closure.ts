@@ -304,7 +304,8 @@ export async function orderAccountErasure(
 export async function recordClosureCredit(
   api: FoundationAuthenticatedApi,
   input: { requestId: string } & (
-    { decision: "credited"; refundId: string } | { decision: "none_due"; reason: string }
+    | { decision: "credited"; refundId: string; reason?: string }
+    | { decision: "none_due"; reason: string }
   )
 ) {
   const result = await api.rpc(
@@ -312,9 +313,9 @@ export async function recordClosureCredit(
     {
       p_request: input.requestId,
       p_decision: input.decision,
-      ...(input.decision === "credited"
-        ? { p_refund_id: input.refundId }
-        : { p_reason: input.reason }),
+      ...(input.decision === "credited" ? { p_refund_id: input.refundId } : {}),
+      // A credit below the suggested one needs a reason too.
+      ...(input.reason ? { p_reason: input.reason } : {}),
     },
     { get: false }
   );
@@ -338,7 +339,12 @@ export const staffDeletionRequest = z.discriminatedUnion("action", [
     revision: z.number().int().min(1).max(2147483646),
     confirmation: z.literal("ERASE"),
   }),
-  z.strictObject({ action: z.literal("credited"), requestId: z.uuid(), refundId: z.uuid() }),
+  z.strictObject({
+    action: z.literal("credited"),
+    requestId: z.uuid(),
+    refundId: z.uuid(),
+    reason: z.string().trim().min(5).max(500).optional(),
+  }),
   z.strictObject({
     action: z.literal("none_due"),
     requestId: z.uuid(),

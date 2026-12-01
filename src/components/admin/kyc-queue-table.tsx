@@ -488,7 +488,7 @@ export function KycQueueTable({
                                       <span className="hidden sm:inline text-xs">Resubmit</span>
                                     </Button>
                                   </div>
-                                  {claim.blockedReason && (
+                                  {claim.heldByOther && (
                                     <p className="text-[13px] text-muted-foreground">
                                       {claim.blockedReason}
                                     </p>

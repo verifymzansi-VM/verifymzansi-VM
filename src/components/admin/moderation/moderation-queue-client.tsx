@@ -266,7 +266,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                       </div>
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         <ClaimBadge type={claimTypeOf(item)} id={item.id} />
-                        {claim.blockedReason && (
+                        {claim.heldByOther && (
                           <p className="text-[13px] text-muted-foreground">{claim.blockedReason}</p>
                         )}
                       </div>

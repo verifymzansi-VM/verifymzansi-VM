@@ -12,10 +12,15 @@
 --   staff member. Invoices of accounts closed before this update stay as they
 --   are (owner cut 8).
 -- - An account whose paid time runs past the end of the 20 business days'
---   notice after closure is not erased until staff record the credit: a
---   section 14 refund of that account recorded after the closure (credited),
---   or no credit due with a reason (C3). New erasure hold credit_pending. The
---   proof of an erasure with a credit decision is kept 7 years, not 5 (D5).
+--   notice after we received the request (or after closure, when no request
+--   came before it) is not erased until staff record the credit: a section 14
+--   refund of that account recorded after the closure (credited; with a reason
+--   when it is less than the suggested credit), or no credit due with a reason
+--   (C3). New erasure hold credit_pending. The proof of an erasure with a
+--   credit decision is kept 7 years, not 5 (D5).
+-- - Staff can still reject a deletion request in progress until its account is
+--   erased, which stops an erasure ordered by mistake (owner decision Q9: the
+--   account is then reopened by hand).
 -- - New staff commands: api.get_account_closure_credit (the paid lines and
 --   the suggested credit; dsar:manage and payments:view),
 --   api.record_account_closure_credit (payments:refund),
@@ -49,14 +54,15 @@ begin
   for body in select * from (values
       ('internal.order_account_erasure(uuid,integer,uuid)', '7737a3b08c8be2a3115385db2dfe416b', 'b7bf8c96b8fac154f12adc3d2ec5dd5b'),
       ('internal.close_account_now(uuid,text,uuid)', '5d508e7a4d22edd7c09e8698c42a42be', '4890b77bc4f2fbbc1c30783907277514'),
-      ('internal.account_erasure_hold(uuid)', 'd84c73cafadff7e431d14f90a8ee4c1b', 'f3854058915123b76f6ee84939bc1ebd'),
+      ('internal.account_erasure_hold(uuid)', 'd84c73cafadff7e431d14f90a8ee4c1b', '2f68c8282da8d17d0831394cda7226b5'),
       ('internal.run_account_erasures(integer)', 'a0178c6f0cf9ad67d9772cdba19c26ac', '1a8b446f7bfed523d9e2f9586c28a4f7'),
       ('internal.customer_invoice_system_void_guard()', 'a1d39d5a6c7b1d3eb7ca85bdf8b9533b', 'f36269d88c7ff8a9361efa277ebdd8f7'),
       ('internal.claim_frontend_privacy_notice()', 'ab583eeac94d2d46cee6344b5e0d6ef6', 'ae4931986929d08f9badd524ef624dd8'),
       ('internal.get_frontend_area_activity(text,integer)', '9be06bda12fd85ccd23bf0730b8ec66e', '6b99401d5791167f0c1b43fdc5005dad'),
       ('internal.get_frontend_staff_audit_page(jsonb)', '29da98feb492aae96c505dce256d40ab', 'eb8432ce7dcb17510868435a35562c50'),
       ('internal.staff_dashboard_overview()', '575b368298007e14e2935224362ac0b8', 'dc6c8b614ec04dd08a3bfb0006fb4c38'),
-      ('internal.get_frontend_staff_moderation_queue(text,integer)', '6a2534b1db198b8296c9cf6c1512cdb1', '282716c413455afded61d3a783bd4807')
+      ('internal.get_frontend_staff_moderation_queue(text,integer)', '6a2534b1db198b8296c9cf6c1512cdb1', '282716c413455afded61d3a783bd4807'),
+      ('internal.process_frontend_privacy_request(uuid,integer,text,text,uuid,text)', '5768350a58e5996003bed441166eb0af', '38132e7fdbf8de479ebf462a71b4c40f')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
       when body.reviewed then reviewed:=reviewed+1;
@@ -64,8 +70,8 @@ begin
       else raise exception 'staff tools precondition: % is not the reviewed body', body.sig using errcode='55000';
     end case;
   end loop;
-  if reviewed not in (0, 10) then
-    raise exception 'staff tools precondition: % of 10 functions are in place', applied using errcode='55000';
+  if reviewed not in (0, 11) then
+    raise exception 'staff tools precondition: % of 11 functions are in place', applied using errcode='55000';
   end if;
 end$$;
 
@@ -84,7 +90,9 @@ alter table private.account_erasures add constraint account_erasures_credit chec
   (credit_decision is null) = (credit_decided_at is null) and (credit_decision is null) = (credit_decided_by is null)
   and (credit_decision is null or credit_decision in ('credited', 'none_due'))
   and (credit_decision = 'credited') = (credit_refund_id is not null)
-  and (credit_decision = 'none_due') = (credit_reason is not null)
+  -- No credit due always has a reason; a credit below the suggested one too.
+  and (credit_decision is distinct from 'none_due' or credit_reason is not null)
+  and (credit_decision is not null or credit_reason is null)
   and (credit_reason is null or internal.plain_text_valid(credit_reason, 5, 500, true)));
 alter table private.account_erasures drop constraint account_erasures_blocked_reason_check;
 alter table private.account_erasures add constraint account_erasures_blocked_reason_check check (blocked_reason = any (array[
@@ -146,6 +154,20 @@ end;
 $function$;
 alter function internal.za_notice_end(timestamptz) owner to postgres;
 revoke all on function internal.za_notice_end(timestamptz) from public, anon, authenticated, service_role;
+
+-- When the notice of a closed account ends: the instant after the last of the
+-- 20 business days counted from when we received the request (Terms: "after
+-- we receive your request"), that is the latest request linked to the account
+-- received by its closure, or from the closure when none was.
+create or replace function internal.closure_notice_ends_at(p_user uuid, p_closed timestamptz)
+returns timestamptz language sql stable set search_path to 'pg_catalog' as $function$
+  select (internal.za_notice_end(coalesce((select max(r.received_at) from private.account_erasure_requests l
+      join private.privacy_requests r on r.id = l.request_id
+      where l.user_id = p_user and r.received_at <= p_closed), p_closed)) + 1)::timestamp
+    at time zone 'Africa/Johannesburg';
+$function$;
+alter function internal.closure_notice_ends_at(uuid,timestamptz) owner to postgres;
+revoke all on function internal.closure_notice_ends_at(uuid,timestamptz) from public, anon, authenticated, service_role;
 
 -- --------------------------------------------------------- deletion (item 14)
 
@@ -322,10 +344,10 @@ returns text language sql stable security definer set search_path to 'pg_catalog
         and r.status in ('awaiting_approval', 'approved', 'sent'))
       then 'refund_open'
     -- Owner decision C3: paid time ran past the end of the 20 business days'
-    -- notice after the closure, and staff have not recorded the credit (a
-    -- section 14 refund that was paid) or that none is due.
+    -- notice after the request was received, and staff have not recorded the
+    -- credit (a section 14 refund that was paid) or that none is due.
     when exists (select 1 from private.account_erasures e where e.user_id = p_user
-        and e.paid_until > (internal.za_notice_end(e.closed_at) + 1)::timestamp at time zone 'Africa/Johannesburg'
+        and e.paid_until > internal.closure_notice_ends_at(e.user_id, e.closed_at)
         and e.credit_decision is distinct from 'none_due'
         and not (e.credit_decision = 'credited' and exists (select 1 from private.payment_refund_requests r
           where r.id = e.credit_refund_id and r.account_id = p_user and r.status = 'applied')))
@@ -452,33 +474,26 @@ revoke all on function internal.claim_frontend_privacy_notice() from public;
 grant execute on function internal.claim_frontend_privacy_notice() to service_role;
 
 -- The paid lines of a closed account and the suggested section 14 credit:
--- the unused whole days after the 20 business days' notice from the closure,
--- at the line's daily price, less one R50 fee per package (with the slots
--- added to it) and per single slot, never below R0 and never more than is
--- left to refund. The day arithmetic is internal.get_staff_refunds_left's.
-create or replace function internal.get_account_closure_credit(p_request uuid)
-returns jsonb language plpgsql security definer set search_path to 'pg_catalog' as $function$
-declare actor uuid := internal.staff_actor('dsar:manage'); subject uuid; er private.account_erasures;
-  notice_end date; notice_from timestamptz; ids uuid[]; room jsonb; lines jsonb; suggested bigint; refunds jsonb;
+-- the unused whole days after the 20 business days' notice from when the
+-- request was received, at the line's daily price, less one R50 fee per
+-- package (with the slots added to it) and per single slot, never below R0
+-- and never more than is left to refund. The day arithmetic is
+-- internal.get_staff_refunds_left's; the term and the unused days are rounded
+-- alike, so a slot wholly after the notice is credited in full. For the
+-- staff commands below only (get_staff_refunds_left needs payments:view).
+create or replace function internal.account_closure_credit_lines(p_user uuid, p_closed timestamptz,
+  p_notice_from timestamptz)
+returns jsonb language plpgsql set search_path to 'pg_catalog' as $function$
+declare ids uuid[]; room jsonb := '[]'::jsonb; lines jsonb; suggested bigint;
 begin
-  perform internal.staff_actor('payments:view');
-  if p_request is null then raise exception 'privacy request required' using errcode = '22023'; end if;
-  select l.user_id into subject from private.account_erasure_requests l where l.request_id = p_request;
-  if subject is null then
-    if not exists (select 1 from private.privacy_requests x where x.id = p_request and x.type = 'deletion') then
-      raise exception 'deletion request not found' using errcode = 'PT404', detail = 'request_unavailable';
-    end if;
-    return jsonb_build_object('request_id', p_request, 'closed', false);
-  end if;
-  select * into strict er from private.account_erasures e where e.user_id = subject;
-  notice_end := internal.za_notice_end(er.closed_at);
-  -- The notice ends at the end of its last day in South Africa.
-  notice_from := (notice_end + 1)::timestamp at time zone 'Africa/Johannesburg';
   select coalesce(array_agg(distinct l.payment_id), '{}') into ids
     from private.entitlements e join private.payment_lines l on l.id = e.payment_line_id
     join private.payments p on p.id = l.payment_id
-    where e.owner_id = subject and e.source = 'retail_paid' and e.ends_at > er.closed_at and p.status = 'complete';
-  room := internal.get_staff_refunds_left(ids[1:50]);
+    where e.owner_id = p_user and e.source = 'retail_paid' and e.ends_at > p_closed and p.status = 'complete';
+  -- Every payment, 50 at a time (the most get_staff_refunds_left reads).
+  for i in 1 .. cardinality(ids) by 50 loop
+    room := room || internal.get_staff_refunds_left(ids[i:i + 49]);
+  end loop;
   with facts as (
     select (x->>'payment_id')::uuid as payment_id, (l->>'line_id')::uuid as line_id, pl.amount_cents,
       (l->>'left_cents')::bigint as left_cents, (l->>'starts_at')::timestamptz as starts_at,
@@ -498,8 +513,8 @@ begin
         (f.ends_at - make_interval(days => f.lost_days) - f.starts_at)) / 86400)::integer) as term_days
     from facts f
   ), days as (
-    select t.*, greatest(0, least(t.term_days, floor(extract(epoch from
-        (t.paid_ends - greatest(notice_from, t.starts_at))) / 86400)::integer)) as unused_days,
+    select t.*, greatest(0, least(t.term_days, round(extract(epoch from
+        (t.paid_ends - greatest(p_notice_from, t.starts_at))) / 86400)::integer)) as unused_days,
       coalesce(t.package_id::text, t.line_id::text) as fee_group
     from terms t where t.term_days > 0
   ), credit as (
@@ -515,6 +530,30 @@ begin
     coalesce((select sum(greatest(0, g.gross - 5000)) from (select sum(x.gross_cents) as gross from credit x
       group by x.fee_group) g), 0)
     into lines, suggested from credit c;
+  return jsonb_build_object('lines', lines, 'suggested_cents', suggested);
+end;
+$function$;
+alter function internal.account_closure_credit_lines(uuid,timestamptz,timestamptz) owner to postgres;
+revoke all on function internal.account_closure_credit_lines(uuid,timestamptz,timestamptz) from public, anon, authenticated, service_role;
+
+create or replace function internal.get_account_closure_credit(p_request uuid)
+returns jsonb language plpgsql security definer set search_path to 'pg_catalog' as $function$
+declare actor uuid := internal.staff_actor('dsar:manage'); subject uuid; er private.account_erasures;
+  notice_from timestamptz; credit jsonb; refunds jsonb;
+begin
+  perform internal.staff_actor('payments:view');
+  if p_request is null then raise exception 'privacy request required' using errcode = '22023'; end if;
+  select l.user_id into subject from private.account_erasure_requests l where l.request_id = p_request;
+  if subject is null then
+    if not exists (select 1 from private.privacy_requests x where x.id = p_request and x.type = 'deletion') then
+      raise exception 'deletion request not found' using errcode = 'PT404', detail = 'request_unavailable';
+    end if;
+    return jsonb_build_object('request_id', p_request, 'closed', false);
+  end if;
+  select * into strict er from private.account_erasures e where e.user_id = subject;
+  -- The notice ends at the end of its last day in South Africa.
+  notice_from := internal.closure_notice_ends_at(subject, er.closed_at);
+  credit := internal.account_closure_credit_lines(subject, er.closed_at, notice_from);
   select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'payment_id', r.payment_id, 'amount_cents', r.amount_cents,
       'status', r.status, 'requested_at', r.requested_at) order by r.requested_at, r.id), '[]'::jsonb)
     into refunds from private.payment_refund_requests r
@@ -524,10 +563,11 @@ begin
     raise exception 'staff actor changed' using errcode = '42501';
   end if;
   return jsonb_build_object('request_id', p_request, 'closed', true, 'closed_at', er.closed_at,
-    'erase_after', er.erase_after, 'erased_at', er.erased_at, 'notice_ends_on', notice_end,
+    'erase_after', er.erase_after, 'erased_at', er.erased_at,
+    'notice_ends_on', (notice_from at time zone 'Africa/Johannesburg')::date - 1,
     'paid_until', er.paid_until,
     'credit_required', er.paid_until is not null and er.paid_until > notice_from,
-    'lines', lines, 'suggested_cents', suggested, 'refunds', refunds,
+    'lines', credit->'lines', 'suggested_cents', (credit->>'suggested_cents')::bigint, 'refunds', refunds,
     'decision', case when er.credit_decision is not null then jsonb_build_object('decision', er.credit_decision,
       'refund_id', er.credit_refund_id, 'reason', er.credit_reason, 'decided_at', er.credit_decided_at) end);
 end;
@@ -546,13 +586,14 @@ grant execute on function api.get_account_closure_credit(uuid) to authenticated;
 
 -- Records the credit decision on a closed account (C3): 'credited' names a
 -- section 14 refund of that account recorded after the closure (the money
--- goes through api.record_staff_refund); 'none_due' needs a reason. A later
--- decision replaces an earlier one until the account is erased.
+-- goes through api.record_staff_refund) and needs a reason when it is less
+-- than the suggested credit; 'none_due' needs a reason. A later decision
+-- replaces an earlier one until the account is erased.
 create or replace function internal.record_account_closure_credit(p_request uuid, p_decision text,
   p_refund_id uuid default null, p_reason text default null)
 returns jsonb language plpgsql security definer set search_path to 'pg_catalog' as $function$
 declare actor uuid := internal.staff_actor('payments:refund'); subject uuid; er private.account_erasures;
-  r private.privacy_requests; reason text := nullif(btrim(p_reason), '');
+  r private.privacy_requests; reason text := nullif(btrim(p_reason), ''); paid bigint;
 begin
   if p_request is null or p_decision is null or p_decision not in ('credited', 'none_due') then
     raise exception 'credit decision required' using errcode = '22023', detail = 'credit_decision_required';
@@ -562,7 +603,7 @@ begin
     raise exception 'a reason of 5 to 500 characters is required' using errcode = '22023',
       detail = 'credit_reason_required';
   end if;
-  if p_decision = 'credited' and (p_refund_id is null or reason is not null) then
+  if p_decision = 'credited' and p_refund_id is null then
     raise exception 'the refund that pays the credit is required' using errcode = '22023',
       detail = 'credit_refund_invalid';
   end if;
@@ -577,11 +618,21 @@ begin
     raise exception 'the account was already erased' using errcode = 'PT409', detail = 'account_erased';
   end if;
   perform internal.assert_staff_payment_actor(actor, subject);
-  if p_decision = 'credited' and not exists (select 1 from private.payment_refund_requests q
+  if p_decision = 'credited' then
+    select q.amount_cents into paid from private.payment_refund_requests q
       where q.id = p_refund_id and q.account_id = subject and q.reason_code = 's14_cancellation'
-        and q.requested_at >= er.closed_at and q.status in ('awaiting_approval', 'approved', 'sent', 'applied')) then
-    raise exception 'the refund must be a section 14 refund of this account recorded after the closure'
-      using errcode = '22023', detail = 'credit_refund_invalid';
+        and q.requested_at >= er.closed_at and q.status in ('awaiting_approval', 'approved', 'sent', 'applied');
+    if not found then
+      raise exception 'the refund must be a section 14 refund of this account recorded after the closure'
+        using errcode = '22023', detail = 'credit_refund_invalid';
+    end if;
+    -- A credit below the suggested one says why (5 to 500 characters).
+    if (reason is not null and not internal.plain_text_valid(reason, 5, 500, true))
+        or (reason is null and paid < (internal.account_closure_credit_lines(subject, er.closed_at,
+          internal.closure_notice_ends_at(subject, er.closed_at))->>'suggested_cents')::bigint) then
+      raise exception 'a reason of 5 to 500 characters is required for a credit below the suggested one'
+        using errcode = '22023', detail = 'credit_reason_required';
+    end if;
   end if;
   if er.credit_decision is distinct from p_decision or er.credit_refund_id is distinct from p_refund_id
       or er.credit_reason is distinct from reason then
@@ -610,6 +661,100 @@ $function$;
 alter function api.record_account_closure_credit(uuid,text,uuid,text) owner to postgres;
 revoke all on function api.record_account_closure_credit(uuid,text,uuid,text) from public, anon, authenticated, service_role;
 grant execute on function api.record_account_closure_credit(uuid,text,uuid,text) to authenticated;
+
+-- Reject still works on a deletion request in progress whose account is closed
+-- but not erased (internal.reject_account_erasure refuses an erased one): the
+-- way to stop an erasure ordered by mistake before the account is reopened.
+CREATE OR REPLACE FUNCTION internal.process_frontend_privacy_request(p_case uuid, p_revision integer, p_action text, p_note text DEFAULT NULL::text, p_assignee uuid DEFAULT NULL::uuid, p_attestation text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare actor uuid:=internal.staff_actor('dsar:manage');r private.privacy_requests;rule private.privacy_request_rules;now_at timestamptz;
+  answer text;delivery text;note text;verified_subject uuid;matches integer;
+begin
+  if p_action is null or p_action not in('assign','extend','verify_identity','approve','reject','complete')
+    or p_revision is null or p_revision not between 1 and 2147483646 then raise exception 'represented privacy request required' using errcode='22023';end if;
+  if p_note is not null then note:=internal.privacy_text(p_note,1,2000);end if;
+  select * into r from private.privacy_requests where id=p_case for update;
+  if not found or r.revision<>p_revision or r.status not in('submitted','identity_pending','in_progress') then raise exception 'privacy request changed' using errcode='PT409';end if;
+  actor:=internal.staff_actor('dsar:manage');now_at:=clock_timestamp();
+  if actor=r.subject_user_id or exists(select 1 from auth.users u where u.id=actor and lower(u.email)=lower(r.requester_email))
+    then raise exception 'another staff member must process your request' using errcode='42501';end if;
+  if p_action='assign' then
+    if p_assignee is not null and (p_assignee=r.subject_user_id or not exists(
+      select 1 from private.staff_roles s join private.staff_capabilities c on c.role=s.role and c.capability='dsar:manage'
+      join private.current_account_access a on a.id=s.user_id join auth.users u on u.id=s.user_id
+      where s.user_id=p_assignee and s.revoked_at is null and lower(u.email)<>lower(r.requester_email)))
+      then raise exception 'eligible staff assignee required' using errcode='22023';end if;
+    update private.privacy_requests set assigned_to=p_assignee,revision=revision+1 where id=r.id;
+    answer:=case when p_assignee is null then 'unassigned' else 'assigned' end;
+  elsif p_action='extend' then
+    select * into rule from private.privacy_request_rules where request_type=r.type;
+    if rule.extension_days=0 or r.extended_due_at is not null or r.due_by<=now_at then raise exception 'deadline cannot be extended' using errcode='PT409';end if;
+    note:=internal.privacy_text(p_note,10,1000);
+    r.extended_due_at:=r.due_by+make_interval(days=>rule.extension_days);
+    update private.privacy_requests set extended_due_at=r.extended_due_at,extension_reason=note,processed_by=actor,revision=revision+1 where id=r.id;
+    answer:='extended';delivery:=answer;
+  elsif p_action='verify_identity' then
+    if r.identity_verified then raise exception 'identity was already reviewed' using errcode='PT409';end if;
+    if r.identity_check='manual' then
+      select count(*),(array_agg(u.id order by u.id))[1] into matches,verified_subject from auth.users u
+        where lower(u.email)=lower(r.requester_email) and u.email_confirmed_at is not null and u.deleted_at is null and not u.is_anonymous;
+      if matches<>1 then verified_subject:=null;end if;
+    else verified_subject:=r.subject_user_id;end if;
+    update private.privacy_requests set identity_verified=true,verified_at=now_at,verified_by=actor,
+      subject_user_id=verified_subject,processed_by=actor,revision=revision+1 where id=r.id;
+    answer:='identity_verified';
+    -- A request recorded by staff is linked to its account only here. If it
+    -- was approved already, that account now gets the approval bell notice,
+    -- once.
+    if r.status='in_progress' and r.subject_user_id is null and verified_subject is not null
+      and not exists(select 1 from private.notifications n where n.subject_id=r.id and n.kind='privacy_request_approved') then
+      perform internal.notify_account(verified_subject,'privacy_request_approved',r.id,null,null);
+    end if;
+  elsif p_action in('approve','reject') then
+    -- A deletion request in progress can still be rejected until the account
+    -- is erased: this stops an erasure ordered by mistake (the account is then
+    -- reopened by hand, docs/RUNBOOK.md; 20261130230100_staff_tools_and_closure_credit.sql).
+    if r.status not in('submitted','identity_pending')
+      and not(p_action='reject' and r.type='deletion' and r.status='in_progress')
+      then raise exception 'privacy request already decided' using errcode='PT409';end if;
+    answer:=case p_action when 'approve' then 'in_progress' else 'rejected' end;
+    -- The requester is emailed on approval too (privacy notice kind 'approved').
+    delivery:=case answer when 'rejected' then 'rejected' else 'approved' end;
+    update private.privacy_requests set status=answer,response_summary=note,processed_by=actor,revision=revision+1 where id=r.id;
+    -- A rejected deletion request never lets its account be erased later on
+    -- its own: the rejection is recorded and a legal hold placed (20261116175757_close_and_erase_account.sql).
+    if answer='rejected' and r.type='deletion' then perform internal.reject_account_erasure(r.id,actor);end if;
+  else
+    if r.status<>'in_progress' or not r.identity_verified then raise exception 'verified in-progress privacy request required' using errcode='PT409';end if;
+    if r.type='deletion' then
+      -- An account named by the request is erased first (20261116175757_close_and_erase_account.sql).
+      if exists(select 1 from private.account_erasure_requests l join private.account_erasures e on e.user_id=l.user_id
+          where l.request_id=r.id and e.erased_at is null) then
+        raise exception 'the account is not erased yet' using errcode='PT409',detail='erasure_pending';end if;
+      if r.subject_user_id is not null and not exists(select 1 from private.account_erasure_requests l where l.request_id=r.id) then
+        raise exception 'order the account erasure first' using errcode='PT409',detail='erasure_required';end if;
+      note:=concat_ws(E'\n\n',note,'Deletion attestation: '||internal.privacy_text(p_attestation,10,2000));
+    elsif p_attestation is not null then raise exception 'attestation applies only to deletion' using errcode='22023';end if;
+    update private.privacy_requests set status='completed',response_summary=note,processed_by=actor,completed_at=now_at,revision=revision+1 where id=r.id;
+    answer:='completed';delivery:=answer;
+  end if;
+  insert into private.privacy_request_events(request_id,actor_id,action,represented_revision)
+    values(r.id,actor,case answer when 'in_progress' then 'started' else answer end,p_revision);
+  if delivery is not null then insert into private.privacy_notice_jobs(request_id,kind) values(r.id,delivery);end if;
+  -- The account named by the request also sees the approval in its bell.
+  if delivery='approved' and r.subject_user_id is not null then
+    perform internal.notify_account(r.subject_user_id,'privacy_request_approved',r.id,null,null);
+  end if;
+  perform internal.staff_actor('dsar:manage');
+  return jsonb_build_object('id',r.id,'status',answer,'due',case when answer='extended' then r.extended_due_at end);
+end$function$;
+alter function internal.process_frontend_privacy_request(uuid,integer,text,text,uuid,text) owner to postgres;
+revoke all on function internal.process_frontend_privacy_request(uuid,integer,text,text,uuid,text) from public;
+grant execute on function internal.process_frontend_privacy_request(uuid,integer,text,text,uuid,text) to authenticated;
 
 -- ------------------------------------------------------ staff tools (item 85)
 

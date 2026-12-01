@@ -14,7 +14,8 @@ const log = createLogger("DSARDeletion");
  *
  * The staff half of a deletion request (owner decisions C1 and C3):
  *   erase     → closes the account now (typed ERASE); erased after 30 days
- *   credited  → the closure credit is paid by this section 14 refund
+ *   credited  → the closure credit is paid by this section 14 refund (with
+ *               a reason when it is less than the suggested credit)
  *   none_due  → no credit is due, with the reason
  * The database checks the capabilities (dsar:manage, or payments:refund for
  * the credit) and a fresh authenticator code.
@@ -27,7 +28,12 @@ export async function POST(req: NextRequest) {
       credit: await recordClosureCredit(
         api,
         input.action === "credited"
-          ? { requestId: input.requestId, decision: "credited", refundId: input.refundId }
+          ? {
+              requestId: input.requestId,
+              decision: "credited",
+              refundId: input.refundId,
+              reason: input.reason,
+            }
           : { requestId: input.requestId, decision: "none_due", reason: input.reason }
       ),
     };

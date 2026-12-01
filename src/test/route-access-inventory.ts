@@ -41,6 +41,7 @@ export const ROUTE_ACCESS: Record<string, Partial<Record<RouteMethod, RouteAcces
   "(auth)/auth/callback": { GET: "public" },
   "api/account/delete": { POST: "signed-in" },
   "api/account/email/change": { POST: "signed-in" },
+  "api/admin/accounts": { POST: "staff" },
   "api/admin/business-verification/[id]/admin-copy": { POST: "staff" },
   "api/admin/business-verification/[id]/decide": { POST: "staff" },
   "api/admin/business-verification/[id]/message": { POST: "staff" },
@@ -55,6 +56,7 @@ export const ROUTE_ACCESS: Record<string, Partial<Record<RouteMethod, RouteAcces
   "api/admin/dsar/case": { POST: "staff" },
   "api/admin/dsar/complete": { POST: "staff" },
   "api/admin/dsar/decide": { POST: "staff" },
+  "api/admin/dsar/deletion": { POST: "staff" },
   "api/admin/dsar/export": { POST: "staff" },
   "api/admin/dsar/intake": { POST: "staff" },
   "api/admin/feature-flags/toggle": { POST: "staff" },
@@ -290,6 +292,7 @@ export const PUBLIC_ROUTE_REASONS: Record<string, string> = {
 
 /** Every back-office page (each page.tsx under src/app/admin): all are staff pages. */
 export const STAFF_PAGES = [
+  "admin/accounts",
   "admin/audit-log",
   "admin/authority-requests/[id]/sheet",
   "admin/authority-requests/[id]",
@@ -308,8 +311,10 @@ export const STAFF_PAGES = [
   "admin/governance/escalations",
   "admin/governance/oversight",
   "admin/governance/roles",
+  "admin/house-slots",
   "admin/member-invitations",
   "admin/moderation",
+  "admin/moderation/preview/[id]",
   "admin/mzansi-market",
   "admin/operations",
   "admin/organisations/[id]",

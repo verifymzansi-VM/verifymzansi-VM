@@ -22,7 +22,7 @@ type Emails = Awaited<ReturnType<typeof readStaffOperationsHealth>>["emails"];
 const NOT_CONNECTED = "Not connected";
 const COULD_NOT_LOAD = "Could not load";
 
-export function formatBytes(value: number): string {
+function formatBytes(value: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let size = value;
   let unit = 0;

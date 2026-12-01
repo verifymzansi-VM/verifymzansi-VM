@@ -20,7 +20,7 @@ const ID_CHECK: Record<StaffAccount["idCheck"], string> = {
 };
 
 /** The account's state in a few words. */
-export function accountState(account: StaffAccount): string {
+function accountState(account: StaffAccount): string {
   if (account.erasedAt) return `Erased ${formatSaShortDate(account.erasedAt)}`;
   if (account.closedAt)
     return `Closed ${formatSaShortDate(account.closedAt)}${account.eraseAfter ? `; erased from ${formatSaShortDate(account.eraseAfter)}` : ""}`;
@@ -114,7 +114,7 @@ export function AccountSearch() {
             </dl>
             <div className="flex flex-wrap gap-4 pt-2">
               <Link href="/admin/payments" className="underline">
-                Payments & refunds
+                Payments &amp; refunds
               </Link>
               <Link href="/admin/dsar" className="underline">
                 Data requests

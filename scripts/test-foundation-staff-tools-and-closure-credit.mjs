@@ -19,7 +19,11 @@
 // it; record_account_closure_credit refuses another account's refund, a refund
 // from before the closure, a short reason, a governor and an erased account,
 // and a credited decision with a paid section 14 refund releases the hold; the
-// credit read gives the unused days, the R50 fee and the suggested credit; a
+// credit read gives the unused days, the R50 fee and the suggested credit; the
+// notice counts from when the request was received; a credit below the
+// suggested one needs a reason; a slot wholly after the notice is credited in
+// full; Reject stops a staff-ordered erasure and the runbook reopens the
+// account (an erased account's request is still refused); a
 // proof row with a credit decision outlives the 5-year purge and goes at 7;
 // find_staff_account (LIM-F-find_staff_account: 3 to 254 characters) finds by
 // exact email or account number only, refuses a moderator and records every
@@ -55,6 +59,8 @@ const REVIEWED = {
   "internal.get_frontend_staff_audit_page(jsonb)": "29da98feb492aae96c505dce256d40ab",
   "internal.staff_dashboard_overview()": "575b368298007e14e2935224362ac0b8",
   "internal.get_frontend_staff_moderation_queue(text,integer)": "6a2534b1db198b8296c9cf6c1512cdb1",
+  "internal.process_frontend_privacy_request(uuid,integer,text,text,uuid,text)":
+    "5768350a58e5996003bed441166eb0af",
 };
 const COMMANDS = [
   "api.get_account_closure_credit(uuid)",
@@ -108,12 +114,15 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     json(
       `select coalesce((select to_jsonb(e) from private.account_erasures e where e.user_id='${person.id}'),'null');`
     );
-  /** Thirty-one days pass for one closed account. */
+  /** Thirty-one days pass for one closed account: its closure, its request
+   * and its paid time all move back together. */
   const due = (person) =>
-    q(`update private.account_erasures set closed_at=closed_at-interval '31 days',erase_after=erase_after-interval '31 days'
-         where user_id='${person.id}';
+    q(`update private.account_erasures set closed_at=closed_at-interval '31 days',erase_after=erase_after-interval '31 days',
+         paid_until=paid_until-interval '31 days' where user_id='${person.id}';
        update private.account_closures set closed_at=closed_at-interval '31 days',
-         evidence_delete_after=evidence_delete_after-interval '31 days' where user_id='${person.id}';`);
+         evidence_delete_after=evidence_delete_after-interval '31 days' where user_id='${person.id}';
+       update private.privacy_requests r set received_at=r.received_at-interval '31 days',due_by=r.due_by-interval '31 days'
+         from private.account_erasure_requests l where l.request_id=r.id and l.user_id='${person.id}';`);
   const sweep = () => json("select internal.run_account_erasures(50);");
   const buy = (owner, plan = P180) =>
     completeSlotOrder({ q, json, member, service }, owner, plan, 1).id;
@@ -330,6 +339,124 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       1
     );
     assert.equal(creditRead(longRequest).decision.decision, "credited");
+  });
+
+  await check("the notice counts from when the request was received", () => {
+    const person = world.verified("b3-notice-received", admin2);
+    buy(person, P180);
+    const request = emailedRequest(person);
+    // Received 20 days before staff order the erasure.
+    q(
+      `update private.privacy_requests set received_at=received_at-interval '20 days' where id='${request}';`
+    );
+    q(privacy(admin, request, "verify_identity"));
+    q(privacy(admin, request, "approve"));
+    json(fulfilSql(admin, request));
+    const fromReceipt = q(
+      `select internal.za_notice_end(received_at) from private.privacy_requests where id='${request}';`
+    );
+    const fromClosure = q(
+      `select internal.za_notice_end(closed_at) from private.account_erasures where user_id='${person.id}';`
+    );
+    assert.notEqual(fromReceipt, fromClosure);
+    assert.equal(creditRead(request).notice_ends_on, fromReceipt);
+    // A closure with no request before it counts from the closure.
+    assert.equal(
+      q(
+        `select (internal.closure_notice_ends_at('${randomUUID()}','2026-12-01 10:00+02') at time zone 'Africa/Johannesburg')::date - 1;`
+      ),
+      "2026-12-31"
+    );
+  });
+
+  await check("a credit below the suggested one needs a reason", () => {
+    const person = world.verified("b3-credit-below", admin2);
+    const pay = buy(person, P180);
+    const request = closeByRequest(person);
+    assert.ok(creditRead(request).suggested_cents > 1000);
+    json(
+      staff(
+        admin,
+        `select api.record_staff_refund(${sqlValue(pay)}::uuid,null::uuid,'reference',1000::bigint,'s14_cancellation','Cancelled under the policy','B3-REF-LOW',null::jsonb,null,${sqlValue(randomUUID())}::uuid);`
+      )
+    );
+    const low = refundIdOf(pay);
+    fails(creditSql(admin, request, "credited", low), "22023", /credit_reason_required/);
+    fails(creditSql(admin, request, "credited", low, "abc"), "22023", /credit_reason_required/);
+    const credited = json(
+      creditSql(admin, request, "credited", low, "The member agreed to a lower credit by email")
+    );
+    assert.equal(credited.decision, "credited");
+    assert.equal(
+      creditRead(request).decision.reason,
+      "The member agreed to a lower credit by email"
+    );
+  });
+
+  await check("a slot wholly after the notice is credited in full", () => {
+    const person = world.verified("b3-credit-later", admin2);
+    const pay = buy(person, P30);
+    // It starts 60 days on and runs a minute short of its 30 days.
+    q(`update private.entitlements set starts_at=starts_at+interval '60 days',
+         ends_at=ends_at+interval '60 days'-interval '1 minute' where payment_id='${pay}';`);
+    const request = closeByRequest(person);
+    const [line] = creditRead(request).lines;
+    assert.equal(line.unused_days, 30, JSON.stringify(line));
+    assert.equal(line.credit_cents, Math.min(line.left_cents, P30.cents));
+  });
+
+  await check("the credit read takes every payment, not the first 50", () => {
+    const body = q(
+      "select prosrc from pg_proc where oid=to_regprocedure('internal.account_closure_credit_lines(uuid,timestamptz,timestamptz)');"
+    );
+    assert.doesNotMatch(body, /\[1:50\]/);
+    assert.match(body, /for i in 1 \.\. cardinality\(ids\) by 50 loop/);
+  });
+
+  await check("a staff-ordered erasure is stopped by Reject and the account reopened", () => {
+    const person = world.verified("b3-reopen", admin2);
+    const request = closeByRequest(person);
+    assert.equal(
+      q(`select status from private.privacy_requests where id='${request}';`),
+      "in_progress"
+    );
+    // Data requests -> Reject (runbook "Reopening an account closed by mistake", step 1).
+    assert.equal(json(privacy(admin, request, "reject")).status, "rejected");
+    assert.ok(erasureOf(person).rejected_at);
+    assert.equal(hold(person), "legal_hold");
+    // Step 2: the account check.
+    const state =
+      json(`select jsonb_build_object('n',count(*),'erased',bool_or(e.erased_at is not null),
+        'rejected',bool_and(e.rejected_at is not null)) from auth.users u
+        join private.account_erasures e on e.user_id=u.id where lower(u.email)=lower('${emailOf(person)}');`);
+    assert.deepEqual(state, { n: 1, erased: false, rejected: true });
+    // Step 3: reopen in one transaction, as the runbook gives it.
+    q(`begin;
+       update private.evidence_artifacts a set retain_until = null
+       from private.account_closures c
+       where c.user_id = '${person.id}' and a.owner_id = c.user_id
+         and a.retain_until = c.evidence_delete_after;
+       delete from private.account_closures where user_id = '${person.id}';
+       delete from private.account_erasures where user_id = '${person.id}';
+       update auth.users set banned_until = null where id = '${person.id}';
+       commit;`);
+    // Step 4: release the hold.
+    q(
+      `update private.legal_holds set released_at=now(),released_by='${admin.id}' where subject_id='${person.id}' and released_at is null;`
+    );
+    assert.equal(count(`private.account_closures where user_id='${person.id}'`), 0);
+    assert.equal(count(`private.account_erasures where user_id='${person.id}'`), 0);
+    assert.equal(
+      q(`select coalesce(banned_until::text,'none') from auth.users where id='${person.id}';`),
+      "none"
+    );
+    // Rejecting an erased account's request is still refused.
+    const gone = world.verified("b3-reopen-late", admin2);
+    const goneRequest = closeByRequest(gone);
+    due(gone);
+    sweep();
+    assert.ok(erasureOf(gone).erased_at, "erased");
+    assert.match(fails(privacy(admin, goneRequest, "reject"), "PT409"), /account_erased/);
   });
 
   await check("no credit due releases the hold; nothing is recorded after the erasure", () => {

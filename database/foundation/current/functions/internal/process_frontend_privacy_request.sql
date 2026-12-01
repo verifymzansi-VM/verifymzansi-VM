@@ -51,7 +51,12 @@ begin
       perform internal.notify_account(verified_subject,'privacy_request_approved',r.id,null,null);
     end if;
   elsif p_action in('approve','reject') then
-    if r.status not in('submitted','identity_pending') then raise exception 'privacy request already decided' using errcode='PT409';end if;
+    -- A deletion request in progress can still be rejected until the account
+    -- is erased: this stops an erasure ordered by mistake (the account is then
+    -- reopened by hand, docs/RUNBOOK.md; 20261130230100_staff_tools_and_closure_credit.sql).
+    if r.status not in('submitted','identity_pending')
+      and not(p_action='reject' and r.type='deletion' and r.status='in_progress')
+      then raise exception 'privacy request already decided' using errcode='PT409';end if;
     answer:=case p_action when 'approve' then 'in_progress' else 'rejected' end;
     -- The requester is emailed on approval too (privacy notice kind 'approved').
     delivery:=case answer when 'rejected' then 'rejected' else 'approved' end;

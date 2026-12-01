@@ -116,7 +116,7 @@ export async function DeletionCard({
       )}
       {paid === null && (
         <p className="text-xs text-muted-foreground">
-          An administrator records the closure credit (Payments & refunds).
+          An administrator records the closure credit (Payments &amp; refunds).
         </p>
       )}
       {paid === undefined && (
@@ -135,6 +135,7 @@ export async function DeletionCard({
             : []
         }
         decidedRefundId={closed?.decision?.refund_id ?? null}
+        suggestedCents={closed?.suggested_cents ?? 0}
       />
     </div>
   );

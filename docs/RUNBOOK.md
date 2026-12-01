@@ -537,13 +537,13 @@ updates `20261116175757_close_and_erase_account.sql` and
   posts, enquiries it received and sent, photos and videos (queued for deletion
   from storage), profile, drafts, notifications, consent records, organisation
   roles and the sign-in itself. Paid time ends.
-- **Kept:** payment records, invoices, Multi-listing packages and partner
-  commissions for 7 years (settled answer D5), with no link to the person; the
-  proof of an erasure that records a credit decision for 7 years (5 years
-  otherwise); the identity-ban fingerprint and the trial fingerprint for their
-  own periods; the verification history for 5 years after closure; reports and
-  released legal holds for their own periods. The empty Auth row is deleted
-  automatically once nothing kept names it.
+- **Kept:** invoices and payment records are tax records, kept 7 years (settled
+  answer D5) with the buyer details on them; Multi-listing packages and partner
+  commissions are kept 7 years too; the proof of an erasure that records a
+  credit decision for 7 years (5 years otherwise); the identity-ban fingerprint
+  and the trial fingerprint for their own periods; the verification history for
+  5 years after closure; reports and released legal holds for their own periods.
+  The empty Auth row is deleted automatically once nothing kept names it.
 - **Waits:** the erasure does not run while any of these applies: a legal hold,
   an open fraud hold, a staff content hold, an open report about the person or
   their posts, a staff role, a rejected deletion request, a pending payment, a
@@ -588,15 +588,17 @@ us and staff record the request in **Admin → Data requests**.
 3. **Paid time and credit** (refund policy, rule 8; owner decision C3). Closing
    counts as a cancellation. The **Paid time** box lists each paid slot and
    package still running at the closure: its end date, the unused whole days
-   counted from the end of the 20 business days' notice, the daily price, one
-   R50 fee per package (with the slots added to it) and per single slot, and the
-   suggested credit (never below R0). Then either:
+   counted from the end of the 20 business days' notice (counted from when we
+   received the request; from the closure when the member closed the account
+   with no request before it), the daily price, one R50 fee per package (with
+   the slots added to it) and per single slot, and the suggested credit (never
+   below R0). Then either:
    - **Record credit:** record the refund in **Admin → Payments & refunds** on
      that payment (reason "Section 14 cancellation", the amount, paid back
      through Ozow, or by EFT to an account in the member's own name with the
      bank reference), then press **Use this refund** next to it in the **Paid
-     time** box. A credit above R1,000 needs a second staff member, as every
-     refund does.
+     time** box. A refund below the suggested credit asks for the reason. A
+     credit above R1,000 needs a second staff member, as every refund does.
    - **No credit due:** give the reason (a company, close corporation, trust,
      partnership or association; or the credit is R0). The erasure waits until
      one of these is done, so nobody is erased while we owe them money.
@@ -634,10 +636,10 @@ us and staff record the request in **Admin → Data requests**.
    normal Auth log retention.
 
 6. **Complete the request** with the attestation ("Erased under the deletion
-   rules on <date>; payment records kept 7 years without the person"). The
-   database refuses to complete a deletion request before the account is erased,
-   or one naming an account before the erasure was ordered. A request that names
-   no account (no match) is completed with the attestation only.
+   rules on <date>; invoices and payment records kept 7 years as tax records").
+   The database refuses to complete a deletion request before the account is
+   erased, or one naming an account before the erasure was ordered. A request
+   that names no account (no match) is completed with the attestation only.
 
 A staff member's own account is never erased this way: end their roles first
 (staff governance), then process the request.
@@ -649,11 +651,15 @@ command for it. Possible only while the account is closed and not yet erased.
 Not restored: invoices cancelled at the closure (issue a new one if needed),
 package invoice requests withdrawn at the closure, the member's saved form
 drafts and post templates, a running ID check (they start a new one), and any
-credit already paid out (those paid days ended with it).
+credit already paid out (those paid days ended with it). Reopening also leaves
+the accepted ID check and the verified phone numbers revoked (the member
+verifies again), and it never clears a fraud ban.
 
-1. In **Admin → Data requests**, **Reject** the deletion request with the reason
-   "Closed by mistake". This stops the erasure at once (it places the "Deletion
-   request rejected" legal hold).
+1. In **Admin → Data requests**, **Reject** the deletion request. Reject stays
+   available on a deletion request in progress until its account is erased, also
+   after **Erase account** was pressed. This stops the erasure at once (it
+   places the "Deletion request rejected" legal hold); the person is emailed
+   that the request was rejected.
 2. In the Supabase SQL editor (London project), check the account. Replace
    `<email>` and go on only if exactly one row comes back, `erased_at` is empty
    and `rejected_at` is set:
@@ -1474,6 +1480,13 @@ update `20261112080000_payment_problem_alerts.sql`; see
    update `20261112080000_payment_problem_alerts.sql` and set this secret before
    the release that uses them is deployed. To check the address works, look for
    the next morning's daily summary.
+6. **Site health traffic.** Create a Cloudflare custom API token with only
+   Account Analytics Read and Zone Analytics Read, and set it as the app Worker
+   secret `CF_ANALYTICS_API_TOKEN`:
+   `pnpm exec wrangler secret put CF_ANALYTICS_API_TOKEN --env production`. The
+   staff home's site health panel also needs the plain variable `CF_ACCOUNT_ID`
+   in `wrangler.toml` (`[env.production.vars]`); without both it says traffic is
+   not connected.
 
 ### When an alert arrives
 

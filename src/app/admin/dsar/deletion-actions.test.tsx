@@ -28,6 +28,7 @@ describe("DeletionActions", () => {
         canDecide={false}
         refunds={[]}
         decidedRefundId={null}
+        suggestedCents={26970}
       />
     );
     fireEvent.click(screen.getByRole("button", { name: "Erase account" }));
@@ -50,6 +51,7 @@ describe("DeletionActions", () => {
         canDecide
         refunds={[{ id: refundId, amountCents: 26970, status: "applied" }]}
         decidedRefundId={null}
+        suggestedCents={26970}
       />
     );
     expect(screen.getByRole("link", { name: "Record credit" })).toHaveAttribute(
@@ -72,6 +74,36 @@ describe("DeletionActions", () => {
     expect(sent()).toEqual({ requestId, action: "none_due", reason: "A company account" });
   });
 
+  it("asks why when the refund is less than the suggested credit", async () => {
+    render(
+      <DeletionActions
+        requestId={requestId}
+        revision={4}
+        canErase={false}
+        canDecide
+        refunds={[{ id: refundId, amountCents: 1000, status: "applied" }]}
+        decidedRefundId={null}
+        suggestedCents={26970}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Use this refund" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("Credit below the suggested one")).toBeInTheDocument();
+    const record = screen.getByRole("button", { name: "Record" });
+    expect(record).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Reason"), {
+      target: { value: "The member agreed to a lower credit" },
+    });
+    fireEvent.click(record);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sent()).toEqual({
+      requestId,
+      action: "credited",
+      refundId,
+      reason: "The member agreed to a lower credit",
+    });
+  });
+
   it("shows nothing when there is no step to take", () => {
     const { container } = render(
       <DeletionActions
@@ -81,6 +113,7 @@ describe("DeletionActions", () => {
         canDecide={false}
         refunds={[]}
         decidedRefundId={null}
+        suggestedCents={26970}
       />
     );
     expect(container).toBeEmptyDOMElement();
