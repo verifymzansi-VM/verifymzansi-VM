@@ -812,6 +812,54 @@ test("runner persists warning, exception, fail-fast, partial and dry-run evidenc
     await rm(dir, { recursive: true, force: true });
   }
 });
+test("runner prints the last 80 lines of a failed check to the job log", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "vm-audit-report-"));
+  const previous = process.env.SAFETY_GATE_REPORT_DIR;
+  const previousExit = process.exitCode;
+  const write = process.stdout.write;
+  let printed = "";
+  process.env.SAFETY_GATE_REPORT_DIR = dir;
+  const output = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`).join("\n");
+  try {
+    process.stdout.write = ((chunk: string) => {
+      printed += chunk;
+      return true;
+    }) as typeof process.stdout.write;
+    await runAudit("review", ["--checks=lint"], async () => ({
+      status: "PASS",
+      output: "passing output stays in the file",
+      exitCode: 0,
+      durationMs: 1,
+    }));
+    await runAudit("review", ["--checks=types"], async () => ({
+      status: "FAIL",
+      output,
+      exitCode: 1,
+      durationMs: 1,
+    }));
+  } finally {
+    process.stdout.write = write;
+    if (previous === undefined) delete process.env.SAFETY_GATE_REPORT_DIR;
+    else process.env.SAFETY_GATE_REPORT_DIR = previous;
+    process.exitCode = previousExit;
+  }
+  try {
+    assert.doesNotMatch(printed, /passing output stays in the file/);
+    assert.match(
+      printed,
+      /----- types: last 80 lines of output \(full output: .*types\.log\) -----/
+    );
+    assert.match(printed, /\nline 21\n/);
+    assert.match(printed, /\nline 100\n----- end of types output -----\ntypes: FAIL\n/);
+    assert.doesNotMatch(printed, /\nline 20\n/);
+    const report = JSON.parse(await readFile(path.join(dir, "latest.json"), "utf8"));
+    assert.equal(await readFile(report.results[0].evidence[0], "utf8"), output);
+  } finally {
+    if (!path.resolve(dir).startsWith(path.resolve(tmpdir()) + path.sep + "vm-audit-report-"))
+      throw new Error("Unsafe fixture cleanup");
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 test("network/malformed dependency reports never pass", () => {
   for (const value of [{ error: { code: "ENOTFOUND" } }, {}, null])
     assert.equal(dependencyAuditVerdict(0, value), "INVALID");
