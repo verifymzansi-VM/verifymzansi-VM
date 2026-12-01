@@ -30,7 +30,7 @@ begin
     join private.media_objects m on m.id = pm.object_id
     where pm.post_id = any (p_posts) and (staff or p.owner_id = actor)
       and m.kind = 'video' and m.state = 'ready' and m.copied_at is null
-      and jsonb_typeof(m.video_facts->'problem') = 'string'), '[]'::jsonb);
+      and m.video_facts @> '{"held": true}'::jsonb), '[]'::jsonb);
 end;
 $function$;
 alter function internal.held_videos(uuid[]) owner to postgres;

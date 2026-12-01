@@ -19,7 +19,8 @@ end$$;
 with expected(sig, reviewed, updated) as (values
   ('internal.record_video_copies(uuid,uuid,boolean,boolean,text)', 'c5fd63cc84ece2387f825562b0c870a0', 'fa2c436b4a1d5dcc10da8d9e1901fa56'),
   ('internal.finalize_media(uuid,integer,text,text,integer,integer)', '533419a72ea0057c668ac6aff819f2cd', '437986d8daff609f68bb2cfcadd76789'),
-  ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '10379c34d9570cdd28e07eed9d099ff9', '773d7c587a49b73447a1120b6dd8868c')
+  ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '10379c34d9570cdd28e07eed9d099ff9', '2a3cee5f6c04d1e6f4e27bfdb0274d74'),
+  ('internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb)', 'd8c83c6aeda8ea7a27d1efba2ddb6d81', '65ecf56e24623d3fe118ce3468101d75')
 ),
 bodies as (
   select e.*, (select md5(replace(p.prosrc, E'\r\n', E'\n')) from pg_proc p

@@ -590,7 +590,7 @@ describe("video length and stored size at upload (M4.4)", () => {
         "complete_frontend_video_upload",
         expect.objectContaining({
           p_mime: "video/quicktime",
-          p_facts: expect.objectContaining({ problem: expect.any(String) }),
+          p_facts: expect.objectContaining({ problem: expect.any(String), held: true }),
         })
       );
     });

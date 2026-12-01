@@ -71,8 +71,8 @@ const canToneMap = (() => {
   return / zscale /.test(filters) && / tonemap /.test(filters);
 })();
 
-/** Whether the first video stream is HDR (PQ or HLG transfer). */
-function isHdr(input) {
+/** The first video stream's transfer (HDR: PQ or HLG) and frame rate. */
+function probeVideo(input) {
   const probe = spawnSync(
     "ffprobe",
     [
@@ -81,22 +81,30 @@ function isHdr(input) {
       "-select_streams",
       "v:0",
       "-show_entries",
-      "stream=color_transfer",
+      "stream=color_transfer,avg_frame_rate",
       "-of",
-      "default=noprint_wrappers=1:nokey=1",
+      "default=noprint_wrappers=1",
       input,
     ],
     { encoding: "utf8", timeout: 30_000 }
   );
-  return /smpte2084|arib-std-b67/.test(probe.stdout ?? "");
+  const out = probe.stdout ?? "";
+  const [num, den] = (/avg_frame_rate=(\d+)\/(\d+)/.exec(out) ?? []).slice(1).map(Number);
+  return {
+    hdr: /color_transfer=(smpte2084|arib-std-b67)/.test(out),
+    fps: num > 0 && den > 0 ? num / den : 0,
+  };
 }
 
 /** The filters and colour tags for a mode: tone-mapped last when the source is HDR. */
 function videoFilters(mode, input) {
-  // Smaller and at most 30 fps first: tone mapping works on every pixel, so a
-  // 4K 60 fps source would cost several times more.
-  if (canToneMap && isHdr(input)) return ["-vf", `${SCALE[mode]},fps=30,${TONE_MAP}`, ...BT709];
-  return ["-vf", SCALE[mode]];
+  if (!canToneMap) return ["-vf", SCALE[mode]];
+  const source = probeVideo(input);
+  if (!source.hdr) return ["-vf", SCALE[mode]];
+  // Smaller (and at most 30 fps, for a faster source) first: tone mapping
+  // works on every pixel, so a 4K 60 fps source would cost several times more.
+  const fps = source.fps > 30.5 ? "fps=30," : "";
+  return ["-vf", `${SCALE[mode]},${fps}${TONE_MAP}`, ...BT709];
 }
 
 let busy = false;

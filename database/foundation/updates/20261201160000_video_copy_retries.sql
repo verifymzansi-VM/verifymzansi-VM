@@ -19,8 +19,12 @@
 --   separate '.hd.mp4' file). Their recorded copies stay until the new run
 --   records its own, so they play as before meanwhile. It changes no post:
 --   a video only becomes public through an approved post.
+-- - internal.complete_frontend_video_upload: the upload facts may say
+--   'held': true (the website kept the file in the private bucket until the
+--   server converts it). A held video is one with that fact and no recorded
+--   copies yet; every other video is public as before.
 -- - internal.moderate_post: a post (or edit) is not approved while one of its
---   videos waits for the server's conversion (PT409, video_processing).
+--   videos is held (PT409, video_processing).
 -- - api.held_videos (signed in): for up to 50 posts, the videos still waiting
 --   for the server's conversion ('processing') or that gave up ('failed'),
 --   only on the caller's own posts or for staff who can moderate posts. The
@@ -31,13 +35,13 @@
 --   private and the video copies job converts it to MP4 at the video's
 --   address.
 --
--- Three replaced bodies and three new commands; no removed command, argument
+-- Four replaced bodies and three new commands; no removed command, argument
 -- or result field, and no read changes shape.
 -- ORDER: apply first, then deploy. The live website never sends
 -- video/quicktime, never calls the new commands, and reads the same answers
--- from record_video_copies; its approvals of a post whose video waits for a
--- conversion are refused (PT409) until the conversion is done, a few minutes.
--- It refuses with 55000 unless the three replaced functions have their
+-- from record_video_copies; it never sends the held fact, so its approvals are
+-- not affected.
+-- It refuses with 55000 unless the four replaced functions have their
 -- reviewed bodies, or the update is already fully in place.
 -- Read-only preflight: ../preflight/20261201160000_video_copy_retries.check.sql.
 -- Rollback: ../rollback/20261201160000_video_copy_retries.down.sql.
@@ -51,7 +55,8 @@ begin
   for body in select * from (values
       ('internal.record_video_copies(uuid,uuid,boolean,boolean,text)', 'c5fd63cc84ece2387f825562b0c870a0', 'fa2c436b4a1d5dcc10da8d9e1901fa56'),
       ('internal.finalize_media(uuid,integer,text,text,integer,integer)', '533419a72ea0057c668ac6aff819f2cd', '437986d8daff609f68bb2cfcadd76789'),
-      ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '10379c34d9570cdd28e07eed9d099ff9', '773d7c587a49b73447a1120b6dd8868c')
+      ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '10379c34d9570cdd28e07eed9d099ff9', '2a3cee5f6c04d1e6f4e27bfdb0274d74'),
+      ('internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb)', 'd8c83c6aeda8ea7a27d1efba2ddb6d81', '65ecf56e24623d3fe118ce3468101d75')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
       when body.reviewed then reviewed:=reviewed+1;
@@ -59,8 +64,8 @@ begin
       else raise exception 'video copy retries precondition: % is not the reviewed body', body.sig using errcode='55000';
     end case;
   end loop;
-  if reviewed not in (0, 3) then
-    raise exception 'video copy retries precondition: % of 3 functions are in place', applied using errcode='55000';
+  if reviewed not in (0, 4) then
+    raise exception 'video copy retries precondition: % of 4 functions are in place', applied using errcode='55000';
   end if;
 end$$;
 
@@ -224,7 +229,7 @@ begin
     join private.media_objects m on m.id = pm.object_id
     where pm.post_id = any (p_posts) and (staff or p.owner_id = actor)
       and m.kind = 'video' and m.state = 'ready' and m.copied_at is null
-      and jsonb_typeof(m.video_facts->'problem') = 'string'), '[]'::jsonb);
+      and m.video_facts @> '{"held": true}'::jsonb), '[]'::jsonb);
 end;
 $$;
 revoke all on function internal.held_videos(uuid[]) from public,anon,authenticated,service_role;
@@ -288,11 +293,11 @@ begin
   if p_decision='approve' then
     perform internal.assert_post_contacts_ready(post.id,true);
     perform internal.assert_posting_verification_ready(post.id,true);
-    -- A video still waiting for the server's conversion (kept private until
-    -- then) is never approved: the post waits for it.
+    -- A video kept private until the server converts it (its upload facts
+    -- say held) is never approved before that: the post waits for it.
     if exists (select 1 from private.post_media pm join private.media_objects m on m.id = pm.object_id
         where pm.post_id = post.id and m.kind = 'video' and m.copied_at is null
-          and jsonb_typeof(m.video_facts->'problem') = 'string') then
+          and m.video_facts @> '{"held": true}'::jsonb) then
       raise exception 'a video is still being processed' using errcode = 'PT409', detail = 'video_processing';
     end if;
   end if;
@@ -357,5 +362,50 @@ $function$;
 alter function internal.moderate_post(uuid,integer,text,text,text,uuid) owner to postgres;
 revoke all on function internal.moderate_post(uuid,integer,text,text,text,uuid) from public;
 grant execute on function internal.moderate_post(uuid,integer,text,text,text,uuid) to authenticated;
+
+-- Upload facts may also say 'held' (kept private until the server converts it).
+CREATE OR REPLACE FUNCTION internal.complete_frontend_video_upload(p_object_id uuid, p_size integer, p_sha256 text, p_mime text, p_duration_ms integer, p_facts jsonb DEFAULT NULL::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare object private.media_objects;result jsonb;
+begin
+  if p_duration_ms is null or p_duration_ms not between 1 and 120999 then
+    raise exception 'video length outside the limit' using errcode='22023',detail='video_length_invalid';end if;
+  if p_facts is not null and (jsonb_typeof(p_facts)<>'object' or pg_column_size(p_facts)>512
+      or exists(select 1 from jsonb_each(p_facts) f where not (
+        (f.key in ('codec','audio') and jsonb_typeof(f.value)='string' and length(f.value#>>'{}') between 1 and 8)
+        or (f.key in ('profile','level','width','height') and case when jsonb_typeof(f.value)='number'
+          then f.value::numeric between 0 and 20000 and f.value::numeric%1=0 else false end)
+        or (f.key='fps' and case when jsonb_typeof(f.value)='number'
+          then f.value::numeric between 0 and 1000 else false end)
+        or (f.key in ('faststart','held') and jsonb_typeof(f.value)='boolean')
+        or (f.key='problem' and (jsonb_typeof(f.value)='null'
+          or (jsonb_typeof(f.value)='string' and length(f.value#>>'{}') between 1 and 20)))
+        or (f.key='source' and jsonb_typeof(f.value)='string' and f.value#>>'{}' in ('kept','remuxed','converted'))
+        or (f.key='encoder' and jsonb_typeof(f.value)='string' and f.value#>>'{}' in ('webcodecs','ffmpeg'))
+        or (f.key='original_bytes' and case when jsonb_typeof(f.value)='number'
+          then f.value::numeric between 1 and 314572800 and f.value::numeric%1=0 else false end)))) then
+    raise exception 'video facts invalid' using errcode='22023',detail='video_facts_invalid';end if;
+  select m.* into object from private.media_objects m where m.id=p_object_id for update;
+  if not found or object.kind<>'video' then
+    raise exception 'video upload required' using errcode='22023';end if;
+  if object.duration_ms is not null and object.duration_ms<>p_duration_ms then
+    raise exception 'upload completion changed' using errcode='PT409';end if;
+  -- Owner, receipt, digest and replay checks are the media completion's own.
+  result:=internal.complete_frontend_media_upload(p_object_id,p_size,p_sha256,p_mime,null,null);
+  if result->>'state'='ready' then
+    -- The first facts stay: a replay may add them, never change them.
+    update private.media_objects set duration_ms=coalesce(duration_ms,p_duration_ms),
+        video_facts=coalesce(video_facts,p_facts)
+      where id=object.id and (duration_ms is null or (video_facts is null and p_facts is not null));
+  end if;
+  return result;
+end$function$;
+alter function internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb) owner to postgres;
+revoke all on function internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb) from public;
+grant execute on function internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb) to service_role;
 
 commit;

@@ -256,7 +256,7 @@ async function uploadCheckedMedia(
     throw new FoundationMediaError(400);
   // A video's length in whole milliseconds and its facts; its upload completes with both.
   let videoMs = 0;
-  let videoFacts: ReturnType<typeof videoUploadFacts> | null = null;
+  let videoFacts: (ReturnType<typeof videoUploadFacts> & { held?: true }) | null = null;
   // A video the copies job must convert is stored in the private bucket until
   // it has: its tracks may hold what the location scrub cannot clean (an
   // action camera's GPS track, timed metadata, extra audio or subtitles), and
@@ -283,8 +283,13 @@ async function uploadCheckedMedia(
     // whose facts name a problem (a MOV always has one).
     const broken = videoRuleProblem(facts!, bytes.length);
     const ruleProblem = mov ? (broken ?? "container") : broken;
-    videoFacts = videoUploadFacts(facts!, ruleProblem, videoReport);
     held = ruleProblem !== null;
+    // 'held' tells the database the file is in the private bucket: its post
+    // is not approved before the conversion (update 20261201160000).
+    videoFacts = {
+      ...videoUploadFacts(facts!, ruleProblem, videoReport),
+      ...(held ? { held: true as const } : {}),
+    };
     log.info("Video upload rule", {
       result: broken ?? "pass",
       mode: enforce ? "enforce" : rule,

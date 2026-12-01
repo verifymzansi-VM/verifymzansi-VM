@@ -4925,6 +4925,25 @@
       ]
     },
     {
+      "id": "LIM-SQL-held-videos-posts",
+      "title": "Held videos: at most 50 posts per read",
+      "value": "50",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/held_videos.sql",
+          "symbol": "internal.held_videos",
+          "contains": "if p_posts is null or cardinality(p_posts) > 50 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-video-copy-retries.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-SQL-copy-draft-age",
       "title": "Copy a post: an unfinished copy is deleted 14 days after its last change",
       "value": "14 days",
@@ -14464,6 +14483,36 @@
       "file": "database/foundation/current/functions/internal/record_video_copies.sql",
       "contains": "when obj.copy_attempt >= 3 then 'gave_up'",
       "reason": "the same retry cap of the video copies job, reported when a failed third attempt ends it (gave_up); a cost guard on a service job, not a limit on members"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/record_video_copies.sql",
+      "contains": "copy_lease_until = case when p_outcome = 'busy' or copy_attempt >= 3 then null",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: no wait is set after the last try"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/record_video_copies.sql",
+      "contains": "else statement_timestamp() + case when copy_attempt >= 2 then interval '2 hours'",
+      "reason": "retry backoff of the video copies job (30 minutes after the first failure, 2 hours after the second); spacing for a service job, not a limit on members"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/held_videos.sql",
+      "contains": "'state', case when m.copy_attempt >= 3",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: a held video with no tries left reads 'failed'"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/requeue_video_copies.sql",
+      "contains": "m.copy_attempt >= 3",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: the owner's re-queue gives videos with no tries left three fresh ones"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/video_copies_health.sql",
+      "contains": "'waiting', count(*) filter (where m.copy_attempt < 3",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: the health count of videos that still have tries"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/video_copies_health.sql",
+      "contains": "'gave_up', count(*) filter (where m.copy_attempt >= 3",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: the health count of videos with no tries left"
     },
     {
       "file": "database/foundation/current/functions/internal/complete_frontend_video_upload.sql",

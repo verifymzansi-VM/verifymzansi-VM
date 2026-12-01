@@ -10,10 +10,13 @@ import { getR2ObjectSize, getR2ObjectStream } from "@/lib/services/storage";
 /**
  * GET /api/media/held/<post id>/<video key uuid>
  *
- * A video the server still converts (src/lib/foundation/held-videos.ts),
- * played from the private bucket to the post's owner or to staff who
- * moderate posts, and to nobody else (api.held_videos decides). Never cached
- * (private, no-store); Range requests are answered so phones can seek.
+ * A video kept private until the server converts it
+ * (src/lib/foundation/held-videos.ts), played from the private bucket to the
+ * post's owner or to staff who moderate posts, and to nobody else
+ * (api.held_videos decides). Never cached (private, no-store); Range requests
+ * are answered so phones can seek. A video that is no longer held (converted
+ * meanwhile), or whose private file is gone, is sent to its public address,
+ * which serves only public files.
  */
 const NO_STORE = { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store" };
 const params = z.strictObject({ post: z.uuid(), key: z.uuid() });
@@ -23,6 +26,15 @@ function refuse(status: number) {
     { error: status === 404 ? "Not found" : "Video unavailable" },
     { status, headers: NO_STORE }
   );
+}
+
+/** The video's public address (the media host serves only public files). */
+function publicAddress(objectKey: string) {
+  const base = (process.env.NEXT_PUBLIC_MEDIA_URL || "https://media.verifymzansi.com").replace(
+    /\/+$/,
+    ""
+  );
+  return NextResponse.redirect(`${base}/${objectKey}`, { status: 302, headers: NO_STORE });
 }
 
 export async function GET(
@@ -39,13 +51,14 @@ export async function GET(
   }
   try {
     const api = await context.authenticate();
+    const post = parsed.data.post.toLowerCase();
     const objectKey = `media/${parsed.data.key.toLowerCase()}`;
-    const held = await readHeldVideos(api, [parsed.data.post.toLowerCase()]);
-    if (!held.get(parsed.data.post.toLowerCase())?.some((video) => video.objectKey === objectKey))
-      return context.respond(refuse(404));
+    const held = await readHeldVideos(api, [post]);
+    if (!held.get(post)?.some((video) => video.objectKey === objectKey))
+      return context.respond(publicAddress(objectKey));
     const bucket = process.env.R2_PRIVATE_BUCKET || "verifymzansi-private";
     const size = await getR2ObjectSize(bucket, objectKey);
-    if (size === null) return context.respond(refuse(404));
+    if (size === null) return context.respond(publicAddress(objectKey));
     const range = resolveByteRange(request.headers.get("range"), size);
     if (range.type === "unsatisfiable")
       return context.respond(
@@ -60,14 +73,14 @@ export async function GET(
       objectKey,
       partial ? { offset: partial.start, length: partial.length } : undefined
     );
-    if (!file) return context.respond(refuse(404));
+    if (!file) return context.respond(publicAddress(objectKey));
     return context.respond(
       new NextResponse(file.body, {
         status: partial ? 206 : 200,
         headers: {
           ...NO_STORE,
-          // The held file is the upload as it came: an MP4 or a MOV.
-          "Content-Type": "video/mp4",
+          // As stored: video/mp4, or video/quicktime for a MOV.
+          "Content-Type": file.contentType === "video/quicktime" ? "video/quicktime" : "video/mp4",
           "Accept-Ranges": "bytes",
           "Content-Length": String(partial ? partial.length : size),
           ...(partial ? { "Content-Range": `bytes ${partial.start}-${partial.end}/${size}` } : {}),

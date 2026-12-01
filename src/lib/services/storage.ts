@@ -735,7 +735,7 @@ export async function getR2ObjectStream(
   bucket: string,
   key: string,
   range?: { offset: number; length: number }
-): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null> {
+): Promise<{ body: ReadableStream<Uint8Array>; size: number; contentType?: string } | null> {
   assertSafeStorageKey(key);
   const fixture = await playwrightStoragePath(bucket, key);
   if (fixture) {
@@ -753,7 +753,11 @@ export async function getR2ObjectStream(
   if (binding) {
     const object = await binding.get(key, range ? { range } : undefined);
     return object && "body" in object
-      ? { body: object.body as unknown as ReadableStream<Uint8Array>, size: object.size }
+      ? {
+          body: object.body as unknown as ReadableStream<Uint8Array>,
+          size: object.size,
+          contentType: object.httpMetadata?.contentType,
+        }
       : null;
   }
   try {
@@ -770,6 +774,7 @@ export async function getR2ObjectStream(
     return {
       body: response.Body.transformToWebStream() as ReadableStream<Uint8Array>,
       size: total,
+      contentType: response.ContentType,
     };
   } catch (error) {
     const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;

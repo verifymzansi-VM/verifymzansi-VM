@@ -1,15 +1,15 @@
 -- Reviewed rollback for updates/20261201160000_video_copy_retries.sql.
 -- Not part of the replay. Run it only if that update must be undone, after the
 -- owner has decided so; prefer a forward fix. It puts back the bodies of
--- internal.record_video_copies, internal.finalize_media and
--- internal.moderate_post byte for byte (same signatures, grants and owners)
+-- internal.record_video_copies, internal.finalize_media, internal.moderate_post
+-- and internal.complete_frontend_video_upload byte for byte (same signatures, grants and owners)
 -- and drops api/internal.video_copies_health, api/internal.requeue_video_copies
 -- and api/internal.held_videos. Failed copies are then tried again at once, no
 -- new video can be stored as video/quicktime, and a post may be approved while
 -- its video waits for the conversion.
 -- Revert the website (its pull request) first: it calls the two dropped
 -- commands and stores MOV files, so it must be gone before they are.
--- It refuses (55000) unless the three functions have this update's bodies (a
+-- It refuses (55000) unless the four functions have this update's bodies (a
 -- later update changed one: undo that update first).
 begin;
 set local lock_timeout='5s';
@@ -21,12 +21,14 @@ begin
     select v.sig||' '||coalesce((select md5(replace(p.prosrc,E'\r\n',E'\n')) from pg_proc p where p.oid=to_regprocedure(v.sig)),'absent')
     from (values ('internal.record_video_copies(uuid,uuid,boolean,boolean,text)'),
       ('internal.finalize_media(uuid,integer,text,text,integer,integer)'),
-      ('internal.moderate_post(uuid,integer,text,text,text,uuid)')) v(sig)
+      ('internal.moderate_post(uuid,integer,text,text,text,uuid)'),
+      ('internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb)')) v(sig)
   loop
     if shape not in (
         'internal.record_video_copies(uuid,uuid,boolean,boolean,text) fa2c436b4a1d5dcc10da8d9e1901fa56',
         'internal.finalize_media(uuid,integer,text,text,integer,integer) 437986d8daff609f68bb2cfcadd76789',
-        'internal.moderate_post(uuid,integer,text,text,text,uuid) 773d7c587a49b73447a1120b6dd8868c') then
+        'internal.moderate_post(uuid,integer,text,text,text,uuid) 2a3cee5f6c04d1e6f4e27bfdb0274d74',
+        'internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb) 65ecf56e24623d3fe118ce3468101d75') then
       raise exception 'rollback precondition: % is not this update''s body', shape using errcode='55000';
     end if;
   end loop;
@@ -208,6 +210,50 @@ $function$;
 alter function internal.moderate_post(uuid,integer,text,text,text,uuid) owner to postgres;
 revoke all on function internal.moderate_post(uuid,integer,text,text,text,uuid) from public;
 grant execute on function internal.moderate_post(uuid,integer,text,text,text,uuid) to authenticated;
+
+CREATE OR REPLACE FUNCTION internal.complete_frontend_video_upload(p_object_id uuid, p_size integer, p_sha256 text, p_mime text, p_duration_ms integer, p_facts jsonb DEFAULT NULL::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare object private.media_objects;result jsonb;
+begin
+  if p_duration_ms is null or p_duration_ms not between 1 and 120999 then
+    raise exception 'video length outside the limit' using errcode='22023',detail='video_length_invalid';end if;
+  if p_facts is not null and (jsonb_typeof(p_facts)<>'object' or pg_column_size(p_facts)>512
+      or exists(select 1 from jsonb_each(p_facts) f where not (
+        (f.key in ('codec','audio') and jsonb_typeof(f.value)='string' and length(f.value#>>'{}') between 1 and 8)
+        or (f.key in ('profile','level','width','height') and case when jsonb_typeof(f.value)='number'
+          then f.value::numeric between 0 and 20000 and f.value::numeric%1=0 else false end)
+        or (f.key='fps' and case when jsonb_typeof(f.value)='number'
+          then f.value::numeric between 0 and 1000 else false end)
+        or (f.key='faststart' and jsonb_typeof(f.value)='boolean')
+        or (f.key='problem' and (jsonb_typeof(f.value)='null'
+          or (jsonb_typeof(f.value)='string' and length(f.value#>>'{}') between 1 and 20)))
+        or (f.key='source' and jsonb_typeof(f.value)='string' and f.value#>>'{}' in ('kept','remuxed','converted'))
+        or (f.key='encoder' and jsonb_typeof(f.value)='string' and f.value#>>'{}' in ('webcodecs','ffmpeg'))
+        or (f.key='original_bytes' and case when jsonb_typeof(f.value)='number'
+          then f.value::numeric between 1 and 314572800 and f.value::numeric%1=0 else false end)))) then
+    raise exception 'video facts invalid' using errcode='22023',detail='video_facts_invalid';end if;
+  select m.* into object from private.media_objects m where m.id=p_object_id for update;
+  if not found or object.kind<>'video' then
+    raise exception 'video upload required' using errcode='22023';end if;
+  if object.duration_ms is not null and object.duration_ms<>p_duration_ms then
+    raise exception 'upload completion changed' using errcode='PT409';end if;
+  -- Owner, receipt, digest and replay checks are the media completion's own.
+  result:=internal.complete_frontend_media_upload(p_object_id,p_size,p_sha256,p_mime,null,null);
+  if result->>'state'='ready' then
+    -- The first facts stay: a replay may add them, never change them.
+    update private.media_objects set duration_ms=coalesce(duration_ms,p_duration_ms),
+        video_facts=coalesce(video_facts,p_facts)
+      where id=object.id and (duration_ms is null or (video_facts is null and p_facts is not null));
+  end if;
+  return result;
+end$function$;
+alter function internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb) owner to postgres;
+revoke all on function internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb) from public;
+grant execute on function internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb) to service_role;
 
 drop function api.held_videos(uuid[]);
 drop function internal.held_videos(uuid[]);

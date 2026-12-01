@@ -99,11 +99,15 @@ describe("getLaunchHealthSnapshot", () => {
     expect(snapshot.status).toBe("ok");
   });
 
-  it("is degraded without the video copies key (no video would be converted)", async () => {
+  it("warns without the video copies key, but stays ok (the release is never stopped by it)", async () => {
     vi.stubEnv("VIDEO_COPIES_SECRET", "");
     const snapshot = await getLaunchHealthSnapshot();
-    expect(snapshot.checks.videoCopies.status).toBe("degraded");
-    expect(snapshot.status).toBe("degraded");
+    expect(snapshot.checks.videoCopies).toMatchObject({
+      status: "ok",
+      warningCount: 1,
+      warningChecks: ["VIDEO_COPIES_SECRET"],
+    });
+    expect(snapshot.status).toBe("ok");
   });
 
   it("returns degraded when external readiness env is missing in production", async () => {

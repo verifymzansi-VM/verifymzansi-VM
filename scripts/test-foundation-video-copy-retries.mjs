@@ -39,7 +39,11 @@ const BODIES = {
   ],
   "internal.moderate_post(uuid,integer,text,text,text,uuid)": [
     "10379c34d9570cdd28e07eed9d099ff9",
-    "773d7c587a49b73447a1120b6dd8868c",
+    "2a3cee5f6c04d1e6f4e27bfdb0274d74",
+  ],
+  "internal.complete_frontend_video_upload(uuid,integer,text,text,integer,jsonb)": [
+    "d8c83c6aeda8ea7a27d1efba2ddb6d81",
+    "65ecf56e24623d3fe118ce3468101d75",
   ],
 };
 const COMMANDS = ["api.video_copies_health()", "api.requeue_video_copies()"];
@@ -51,7 +55,7 @@ const APPLIED = new RegExp(`^video copy retries: already applied; ${COUNTS}`);
 const SETUP = { update: UPDATE, label: "vcr", title: "Video copy retries" };
 await runTwoAdminUpdateCheck(SETUP, async (run) => {
   const { database, check, kit, world, admin } = run;
-  const { q, json, service } = kit;
+  const { q, json, fails, service } = kit;
   const bodyMd5 = (signature) => functionBodyMd5(kit, signature);
 
   await check("before the update: the reviewed bodies", () => {
@@ -221,16 +225,27 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
 
   await check("held videos: the post's owner sees them, another member does not", () => {
     const id = q(`select vmtest.video('${seller.id}');`);
-    q(`update private.media_objects set video_facts='{"problem":"bitrate"}' where id='${id}';`);
+    q(
+      `update private.media_objects set video_facts='{"problem":"bitrate","held":true}' where id='${id}';`
+    );
+    // A rule-breaking video stored publicly (no 'held' fact) is not held.
+    const open = q(`select vmtest.video('${seller.id}');`);
+    q(`update private.media_objects set video_facts='{"problem":"bitrate"}' where id='${open}';`);
+    const openPost = q(`select vmtest.posted('${seller.id}','${open}');`);
     const post = q(`select vmtest.posted('${seller.id}','${id}');`);
     const held = (who) =>
-      json(kit.member(who, `select api.held_videos(array['${post}']::uuid[]);`));
+      json(kit.member(who, `select api.held_videos(array['${post}','${openPost}']::uuid[]);`));
     assert.deepEqual(held(seller), [
       { post_id: post, object_key: `media/${id}`, state: "processing" },
     ]);
     assert.deepEqual(held(world.user("vcr-other")), []);
     q(`update private.media_objects set copy_attempt=3 where id='${id}';`);
     assert.equal(held(seller)[0].state, "failed");
+    // LIM-SQL-held-videos-posts: at most 50 posts per read.
+    fails(
+      kit.member(seller, "select api.held_videos(array_fill(gen_random_uuid(), array[51]));"),
+      "22023"
+    );
     for (const role of ["anon", "service_role"])
       assert.equal(
         q(`select has_function_privilege('${role}','api.held_videos(uuid[])','execute');`),

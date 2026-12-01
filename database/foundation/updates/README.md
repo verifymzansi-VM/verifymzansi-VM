@@ -83,7 +83,7 @@ preflight then reports the database ahead, and a forward fix is preferred.
 ## Video copy retries, held videos and the copies health count, 1 December 2026
 
 `20261201160000_video_copy_retries.sql` is pending (see the applied register).
-Review fixes for the video copies job. Three replaced function bodies and three
+Review fixes for the video copies job. Four replaced function bodies and three
 new API commands; nothing removed or renamed, no read changes shape (expand
 only).
 
@@ -105,19 +105,21 @@ only).
 - **Held videos.** `internal.finalize_media` also accepts `video/quicktime` for
   a video. The website keeps such a file (and any video that breaks the keep
   rule, extra tracks included) in the private bucket until the copies job has
-  converted it. `internal.moderate_post` refuses to approve a post (or edit)
-  while one of its videos waits (PT409, `video_processing`), so a held video
-  only becomes public through an approved post. `api.held_videos` (signed in)
-  lists such videos ('processing', or 'failed' once the job gave up) for up to
-  50 posts, on the caller's own posts or for staff holding `post:moderate`; the
-  website plays them to those people through a signed-in, uncached route.
+  converted it, and says so in its upload facts (`held: true`, which
+  `internal.complete_frontend_video_upload` now accepts). A held video is one
+  with that fact and no recorded copies; a rule-breaking video stored publicly
+  before is not held. `internal.moderate_post` refuses to approve a post (or
+  edit) while one of its videos is held (PT409, `video_processing`), so a held
+  video only becomes public through an approved post. `api.held_videos` (signed
+  in) lists such videos ('processing', or 'failed' once the job gave up) for up
+  to 50 posts, on the caller's own posts or for staff holding `post:moderate`;
+  the website plays them to those people through a signed-in, uncached route.
 
 ORDER: apply first, then deploy (the standard order). The live website never
 sends `video/quicktime` and never calls the new commands; `record_video_copies`
-answers exactly as before; its approvals of a post whose rule-breaking video is
-not yet converted are refused for those few minutes. It refuses with 55000
-unless the three replaced functions have their reviewed bodies (or this
-update's). Read-only preflight:
+answers exactly as before; it never sends `held`, so its approvals are not
+affected. It refuses with 55000 unless the four replaced functions have their
+reviewed bodies (or this update's). Read-only preflight:
 `../preflight/20261201160000_video_copy_retries.check.sql` (expect one summary
 row reading "update not applied"); rollback:
 `../rollback/20261201160000_video_copy_retries.down.sql` (revert the website
