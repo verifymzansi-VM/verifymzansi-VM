@@ -31,7 +31,7 @@ test("the frozen lockfile records the exact reviewed compatibility patch", () =>
 });
 
 test("fixed glob preserves the synchronous and asynchronous build-tool APIs", async () => {
-  assert.equal(require("glob/package.json").version, "14.0.2");
+  assert.equal(require("glob/package.json").version, "14.0.6");
   const pattern = "src/lib/foundation/*-route.ts";
   const sync = globSync(pattern).sort();
   assert.ok(
