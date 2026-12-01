@@ -21,6 +21,7 @@
 import assert from "node:assert/strict";
 import {
   applyAndProveRollback,
+  assertAppliedServiceCommands,
   checkPreflightBeforeApply,
   functionBodyMd5,
   psqlSessions,
@@ -117,20 +118,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   await check(
     "only the service role runs the copy commands; the reads have their new bodies",
     () => {
-      for (const [signature, [, applied]] of Object.entries(READS))
-        assert.equal(bodyMd5(signature), applied);
-      for (const command of COMMANDS) {
-        for (const role of ["anon", "authenticated"])
-          assert.equal(
-            q(`select has_function_privilege('${role}','${command}','execute');`),
-            "f",
-            `${role} ${command}`
-          );
-        assert.equal(
-          q(`select has_function_privilege('service_role','${command}','execute');`),
-          "t"
-        );
-      }
+      assertAppliedServiceCommands(kit, READS, COMMANDS);
       fails(service("select api.claim_video_copy_jobs(0);"), "22023");
       fails(service("select api.claim_video_copy_jobs(5);"), "22023");
     }

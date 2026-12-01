@@ -410,6 +410,26 @@ export function buyPackage(kit, owner, slots) {
   assert.equal(ozowSettle(kit, owner, quoted.payment_id).fulfillment_status, "fulfilled");
 }
 
+/**
+ * Checks that the update's replaced functions have their new bodies (`bodies`
+ * maps a signature to [reviewed md5, applied md5]) and that only the service
+ * role may run each of `commands`.
+ */
+export function assertAppliedServiceCommands(kit, bodies, commands) {
+  const { q } = kit;
+  for (const [signature, [, applied]] of Object.entries(bodies))
+    assert.equal(functionBodyMd5(kit, signature), applied, signature);
+  for (const command of commands) {
+    for (const role of ["anon", "authenticated"])
+      assert.equal(
+        q(`select has_function_privilege('${role}','${command}','execute');`),
+        "f",
+        `${role} ${command}`
+      );
+    assert.equal(q(`select has_function_privilege('service_role','${command}','execute');`), "t");
+  }
+}
+
 /** The md5 of a function's body as the update preconditions compute it, or 'missing'. */
 export const functionBodyMd5 = ({ q }, signature) =>
   q(

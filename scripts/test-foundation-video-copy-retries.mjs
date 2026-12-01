@@ -22,6 +22,7 @@
 import assert from "node:assert/strict";
 import {
   applyAndProveRollback,
+  assertAppliedServiceCommands,
   checkPreflightBeforeApply,
   functionBodyMd5,
   runTwoAdminUpdateCheck,
@@ -120,19 +121,9 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     for (let n = 0; n < 50 && claim().length; n++);
   };
 
-  await check("only the service role runs the new commands; the new bodies are in place", () => {
-    for (const [signature, [, applied]] of Object.entries(BODIES))
-      assert.equal(bodyMd5(signature), applied);
-    for (const command of COMMANDS) {
-      for (const role of ["anon", "authenticated"])
-        assert.equal(
-          q(`select has_function_privilege('${role}','${command}','execute');`),
-          "f",
-          `${role} ${command}`
-        );
-      assert.equal(q(`select has_function_privilege('service_role','${command}','execute');`), "t");
-    }
-  });
+  await check("only the service role runs the new commands; the new bodies are in place", () =>
+    assertAppliedServiceCommands(kit, BODIES, COMMANDS)
+  );
 
   await check("a failed video waits 30 minutes, then 2 hours, then gives up", () => {
     drain();
