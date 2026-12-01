@@ -332,7 +332,10 @@ target commit, including tag and manual deploys.
 `scripts/check-deployment-ci.ts` reads GitHub's workflow API with
 `actions: read`; missing, failed, cancelled, unrelated or unfinished CI fails
 closed. A newer failed attempt is not hidden by an older successful run. Rerun
-CI successfully before retrying deployment.
+CI successfully before retrying deployment. A manual run (Actions → Deploy → Run
+workflow) gets the same check, before any credential is read or anything is
+built, for the one commit it checks out and deploys
+(`src/__tests__/deployment-workflow.test.ts`).
 
 The automatic `workflow_run` path additionally checks source repository, branch,
 event and conclusion. A release tag must target a commit already checked by main
