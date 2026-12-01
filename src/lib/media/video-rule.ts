@@ -35,7 +35,9 @@ export type VideoRuleProblem =
   | "audio_codec"
   | "extra_tracks"
   | "file_size"
-  | "bitrate";
+  | "bitrate"
+  /** Not an MP4 (a MOV the phone could not convert): never the rule's own answer. */
+  | "container";
 
 /** What a member is told when the server refuses a video under the rule. */
 export const VIDEO_RULE_MESSAGE =

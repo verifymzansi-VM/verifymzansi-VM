@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
+import { readHeldVideos, withHeldVideos } from "./held-videos";
 import { parseRestoredOwnerPost, restoredOwnerPostRow } from "./restored-owner-posts";
 import type { ModerationItem } from "@/components/admin/moderation/moderation-preview-panel";
 import type { ClaimView } from "../services/queue-claims";
@@ -208,18 +209,22 @@ export async function readStaffModerationQueue(
     const found = facts.get(item.id);
     if (found) item.copy_facts = found;
   }
-  // Each video's stored length, for the posts the reviewer holds that have a
-  // video (the queue shows review data only for those).
-  const lengths = await readStaffVideoLengths(
-    api,
-    queue.allItems
-      .filter(
-        (i) =>
-          queue.claims[`${claimTypeOf(i)}:${i.id}`]?.mine &&
-          ((i.videos?.length ?? 0) > 0 || Boolean(i.cover_video))
-      )
-      .map((i) => i.id)
-  );
+  // The posts the reviewer holds that have a video (the queue shows review
+  // data only for those).
+  const withVideo = queue.allItems
+    .filter(
+      (i) =>
+        queue.claims[`${claimTypeOf(i)}:${i.id}`]?.mine &&
+        ((i.videos?.length ?? 0) > 0 || Boolean(i.cover_video))
+    )
+    .map((i) => i.id);
+  // Videos the server still converts: the reviewer plays them through the
+  // signed-in route and sees that the post waits for them (approval is
+  // refused until they are converted, internal.moderate_post).
+  const held = await readHeldVideos(api, withVideo);
+  queue.allItems = queue.allItems.map((item) => withHeldVideos(item, item.id, held.get(item.id)));
+  // Each video's stored length.
+  const lengths = await readStaffVideoLengths(api, withVideo);
   for (const item of queue.allItems) {
     const found = lengths.get(item.id);
     if (found)

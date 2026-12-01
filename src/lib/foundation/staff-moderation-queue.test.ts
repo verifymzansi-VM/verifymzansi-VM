@@ -345,7 +345,7 @@ describe("readStaffModerationQueue", () => {
         claim: myClaim,
         review: ownerPost(uuid(100 + n), kind, area, { media: [video(n)] }),
       });
-    const lengthsCall = (answer: unknown) => {
+    const lengthsCall = (answer: unknown, held: unknown = { data: [], error: null }) => {
       rpc.mockResolvedValueOnce({
         data: queue(
           [
@@ -358,6 +358,7 @@ describe("readStaffModerationQueue", () => {
         ),
         error: null,
       });
+      rpc.mockResolvedValueOnce(held);
       rpc.mockResolvedValueOnce(answer);
       return readStaffModerationQueue(api, staff);
     };
@@ -387,6 +388,29 @@ describe("readStaffModerationQueue", () => {
         videos: [{ seconds: null }, { seconds: 0 }],
       });
       expect(item(read, 2)?.video_lengths).toBeUndefined();
+    });
+
+    it("marks a post whose video the server still converts, and plays it through the signed-in route", async () => {
+      const read = await lengthsCall(
+        { data: [], error: null },
+        {
+          data: [
+            {
+              post_id: uuid(101),
+              object_key: `media/${uuid(901)}`,
+              state: "processing",
+            },
+          ],
+          error: null,
+        }
+      );
+      expect(rpc).toHaveBeenCalledWith(
+        "held_videos",
+        { p_posts: [uuid(101), uuid(103)] },
+        { get: false }
+      );
+      expect(item(read, 1)?.video_status).toBe("processing");
+      expect(item(read, 3)?.video_status).toBeUndefined();
     });
 
     it("asks nothing when the reviewer holds no post with a video", async () => {

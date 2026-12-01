@@ -53,6 +53,7 @@ import { readFoundationMySlotPackage } from "@/lib/foundation/billing-runtime";
 import { readMyCopyDrafts } from "@/lib/foundation/post-copy";
 import { PostMoreMenu } from "@/components/listings/post-more-menu";
 import { PostBulkProvider, PostSelectBox } from "@/components/listings/post-bulk-actions";
+import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
 
 export const metadata = {
   title: "My posts",
@@ -83,6 +84,8 @@ type DashboardItem = {
   end_date?: string | null;
   /** Visibility funded by an organisation (derived from the slot). */
   sponsored?: boolean;
+  /** A video the server still converts, or could not convert. */
+  video_status?: HeldVideoState;
 };
 
 type BusinessDashboardRow = {
@@ -100,6 +103,7 @@ type BusinessDashboardRow = {
   deletes_at?: string | null;
   status_reason?: string | null;
   view_count?: number | null;
+  video_status?: HeldVideoState;
 };
 
 function sortByNewest(items: DashboardItem[]) {
@@ -279,6 +283,7 @@ export default async function ListingsPage({
         ...(Array.isArray(business.gallery_photos) ? business.gallery_photos : []),
       ].filter(Boolean) as string[],
       status_reason: business.status_reason,
+      video_status: business.video_status,
       expires_at: business.expires_at ?? null,
       deletes_at: business.deletes_at ?? null,
       price_cents: null,
@@ -525,6 +530,11 @@ function ItemMeta({ item }: { item: DashboardItem }) {
       ) : null}
       <span>Posted {formatRelativeTime(item.created_at || new Date().toISOString())}</span>
       {item.deletes_at ? <span>Will be deleted on {formatSaLongDate(item.deletes_at)}</span> : null}
+      {item.video_status ? (
+        <span role="status" className="basis-full font-medium text-amber-700 dark:text-amber-300">
+          {HELD_VIDEO_MESSAGES[item.video_status]}
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -309,6 +309,7 @@ export const FOUNDATION_ERROR_REASONS = {
   verified_phone_required: ["PT409"],
   video_facts_invalid: ["22023"],
   video_length_invalid: ["22023"],
+  video_processing: ["PT409"],
   video_too_long: ["22023"],
   views_invalid: ["22023"],
 } as const satisfies Record<string, readonly string[]>;

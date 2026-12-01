@@ -13,6 +13,7 @@ import { createFoundationServiceApi } from "./service-api";
 import { buildRestoredPostInput, RestoredPostInputError } from "./restored-post-input";
 import { LocalityInputError } from "./restored-locality";
 import { resolveOwnedMedia, OwnedMediaError } from "./owned-media";
+import { readHeldVideos, withHeldVideos } from "./held-videos";
 import { readRestoredOwnerPost, restoredOwnerPostRow } from "./restored-owner-posts";
 import { restoredPublicDetail } from "./marketplace-server";
 import { restoredPublicRow, type PublicCollection } from "./marketplace-read";
@@ -257,7 +258,14 @@ export async function handleRestoredPostRead(
         post = await readRestoredOwnerPost(api, id);
       if (!post || post.kind !== kind)
         throw new PostRefusal({ status: 404, error: "Post not found", reason: "post_not_found" });
-      return { [key]: restoredOwnerPostRow(post, account.account_id) };
+      const held = await readHeldVideos(api, [post.id]);
+      return {
+        [key]: withHeldVideos(
+          restoredOwnerPostRow(post, account.account_id),
+          post.id,
+          held.get(post.id)
+        ),
+      };
     },
   });
 }

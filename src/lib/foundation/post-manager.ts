@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
+import { readHeldVideos, withHeldVideos } from "./held-videos";
 import { listRestoredOwnerPosts, restoredOwnerPostRow } from "./restored-owner-posts";
 import { restoredAreaSchema } from "./areas";
 const count = z.number().int().nonnegative(),
@@ -64,8 +65,18 @@ export async function readRestoredPostManager(api: FoundationAuthenticatedApi, a
   if (result.error) throw new Error("Post management is temporarily unavailable");
   const facts = manager.parse(result.data);
   if (facts.account_id !== accountId) throw new Error("Account changed");
+  // Videos the server still converts play through the signed-in route and
+  // say so (src/lib/foundation/held-videos.ts).
+  const held = await readHeldVideos(
+    api,
+    [...listings, ...businesses, ...events]
+      .filter((post) => post.media.some((m) => m.kind === "video" && m.state === "ready"))
+      .map((post) => post.id)
+  );
   const rows = (posts: typeof listings) =>
-    posts.map((post) => restoredOwnerPostRow(post, accountId));
+    posts.map((post) =>
+      withHeldVideos(restoredOwnerPostRow(post, accountId), post.id, held.get(post.id))
+    );
   return {
     responses: [
       { data: rows(listings), error: null },

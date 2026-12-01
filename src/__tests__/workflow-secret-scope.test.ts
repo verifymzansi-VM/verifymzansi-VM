@@ -182,7 +182,12 @@ const ALLOWED: Record<string, Allow> = {
         "validate-launch-env": LAUNCH_CHECK,
         "ozow-mode": ["OZOW_ENV"],
         "cloudflare-credentials": CLOUDFLARE,
-        "worker-secrets": [...CLOUDFLARE, ...WORKER_BINDINGS, "SITE_MONITOR_API_KEY"],
+        "worker-secrets": [
+          ...CLOUDFLARE,
+          ...WORKER_BINDINGS,
+          "SITE_MONITOR_API_KEY",
+          "VIDEO_COPIES_SECRET",
+        ],
         "deploy-monitor": CLOUDFLARE,
         "deploy-offload": CLOUDFLARE,
         "deploy-website": CLOUDFLARE,
@@ -199,8 +204,8 @@ const ALLOWED: Record<string, Allow> = {
         ],
         "security-settings": ["FOUNDATION_SUPABASE_PUBLISHABLE_KEY", "FOUNDATION_SUPABASE_URL"],
         // After the release checks, never failing them (video plan, phase 3):
-        // the video copies Worker gets only its scoped job credential.
-        "deploy-video-copies": [...CLOUDFLARE, "INTERNAL_JOBS_SECRET"],
+        // the video copies Worker gets only its own job credential.
+        "deploy-video-copies": [...CLOUDFLARE, "VIDEO_COPIES_SECRET"],
       },
     },
   },

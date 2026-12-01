@@ -5,7 +5,10 @@ import { extractMediaStorageKey } from "../utils/media-url";
  * clean-up deletes them with it and its edge purge by prefix covers them:
  * - the light copy: 540p H.264/AAC, for phones on mobile data;
  * - the converted file: an upload that broke the keep rule, converted to
- *   H.264/AAC. Posts play it instead of the original once it exists.
+ *   H.264/AAC. Since update 20261201160000_video_copy_retries.sql it replaces
+ *   the original at the video's own key (the original was kept private until
+ *   then); '.hd.mp4' is only the separate file of an earlier conversion,
+ *   which posts play instead of the original while it is recorded.
  * The video copies Worker (workers/video-copies.ts) makes both after upload;
  * the database records them (update 20261201090000_video_light_copies.sql).
  */
@@ -85,3 +88,12 @@ export function prefersLightCopy(
     return true;
   return phoneSizedScreen;
 }
+
+/** A video the server still converts, or could not convert (src/lib/foundation/held-videos.ts). */
+export type HeldVideoState = "processing" | "failed";
+
+/** What a post's owner and reviewing staff see for such a video. */
+export const HELD_VIDEO_MESSAGES: Record<HeldVideoState, string> = {
+  processing: "Video processing — check back in a few minutes.",
+  failed: "We couldn't process this video. Please upload a different one.",
+};

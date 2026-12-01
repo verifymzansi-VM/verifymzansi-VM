@@ -15,7 +15,7 @@ function setPhone(phone: boolean) {
     value: vi.fn().mockImplementation((query: string) => ({ matches: phone, media: query })),
   });
 }
-function setConnection(connection: { type?: string; saveData?: boolean } | undefined) {
+function setConnection(connection: object | undefined) {
   Object.defineProperty(navigator, "connection", { configurable: true, value: connection });
 }
 /** A fresh copy of the hook's page-wide choice for each test. */
@@ -24,7 +24,7 @@ async function load() {
   return import("./use-video-source");
 }
 
-beforeEach(() => window.sessionStorage.clear());
+beforeEach(() => window.localStorage.clear());
 afterEach(() => {
   setConnection(undefined);
   setPhone(false);
@@ -54,15 +54,62 @@ describe("useVideoSource", () => {
     expect(renderHook(() => useVideoSource(video)).result.current.src).toBe(light);
   });
 
-  it("switches every video with the HD choice and keeps it for the visit", async () => {
+  it("switches every video with the HD choice and remembers it on this device", async () => {
     setConnection({ type: "cellular" });
     const { chooseVideoQuality, useVideoSource } = await load();
     const first = renderHook(() => useVideoSource(video));
     act(() => chooseVideoQuality("hd"));
     expect(first.result.current).toMatchObject({ src: video, hd: true });
-    expect(window.sessionStorage.getItem("vm-video-quality")).toBe("hd");
+    expect(window.localStorage.getItem("vm-video-quality")).toBe("hd");
     const again = await load();
     expect(renderHook(() => again.useVideoSource(video)).result.current.hd).toBe(true);
+  });
+
+  it("follows a change of connection until the visitor chooses", async () => {
+    let onChange = () => {};
+    const connection = {
+      type: "cellular",
+      addEventListener: (_type: string, listener: () => void) => (onChange = listener),
+      removeEventListener: () => {},
+    };
+    setConnection(connection);
+    const { chooseVideoQuality, useVideoSource } = await load();
+    const hook = renderHook(() => useVideoSource(video));
+    expect(hook.result.current.src).toBe(light);
+    connection.type = "wifi";
+    act(() => onChange());
+    expect(hook.result.current.src).toBe(video);
+    act(() => chooseVideoQuality("light"));
+    connection.type = "ethernet";
+    act(() => onChange());
+    expect(hook.result.current.src).toBe(light);
+  });
+
+  it("keeps a playing video's place when its file switches", async () => {
+    setConnection({ type: "cellular" });
+    const { chooseVideoQuality, useVideoSource } = await load();
+    renderHook(() => useVideoSource(video));
+    const element = document.createElement("video");
+    element.src = light;
+    Object.defineProperty(element, "currentTime", {
+      configurable: true,
+      writable: true,
+      value: 42,
+    });
+    Object.defineProperty(element, "paused", { configurable: true, value: false });
+    const play = vi.fn(async () => {});
+    element.play = play;
+    document.body.append(element);
+    act(() => chooseVideoQuality("hd"));
+    // The player now loads the HD file from the start.
+    element.src = video;
+    element.currentTime = 0;
+    act(() => {
+      element.dispatchEvent(new Event("loadedmetadata"));
+    });
+    expect(element.currentTime).toBe(42);
+    expect(play).toHaveBeenCalledOnce();
+    element.remove();
   });
 
   it("plays HD when the light copy does not exist yet", async () => {
