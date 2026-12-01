@@ -129,7 +129,7 @@
     "check:legacy-surface": "node scripts/check-legacy-surface.mjs",
     "check:frontend-freeze": "node scripts/check-frontend-freeze.mjs",
     "check:limits-register": "node scripts/check-limits-register.mjs",
-    "check:push": "node scripts/check-push.mjs",
+    "check:push": "tsx scripts/check-push.ts",
     "test:ci-config": "pnpm exec vitest run src/__tests__/ci-honest-reporting.test.ts src/__tests__/deployment-workflow.test.ts src/__tests__/staging-isolation.test.ts src/__tests__/workflow-secret-scope.test.ts src/__tests__/scheduled-jobs-on-foundation.test.ts src/__tests__/cloudflare-preflight.test.ts src/__tests__/foundation-companion-workers.test.ts src/lib/payments/checkout-origins.test.ts src/lib/foundation/billing-checkout-origin.test.ts src/lib/foundation/billing-runtime.test.ts",
     "foundation:baseline:replay": "node scripts/replay-foundation-baseline.mjs",
     "cloudflare:types:companions": "node scripts/generate-companion-types.mjs",
