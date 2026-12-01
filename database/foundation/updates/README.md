@@ -80,13 +80,32 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Package options for an invited account, 1 December 2026
+
+`20261201130509_b4_package_options_alias.sql` is pending (see the applied
+register). A fix to `20261201093857_b4_packages.sql`:
+`api.get_my_package_options` failed with 42703 (record "k" has no field "id")
+for an account invited to a package team, because the 'invites' list in
+`internal.get_my_package_options` used `k` both as the function's record
+variable and as the alias of `private.slot_packages`. The alias is now `sp`;
+nothing else changes.
+
+One replaced body (`internal.get_my_package_options()`); no command, argument or
+grant changes. ORDER: apply-first (any order works). It refuses with 55000
+unless the function has the B4 body (or this update's). Read-only preflight:
+`../preflight/20261201130509_b4_package_options_alias.check.sql` (expect one
+summary row reading "update not applied"); rollback:
+`../rollback/20261201130509_b4_package_options_alias.down.sql` (puts the B4 body
+back).
+
 ## Package teams, renewal, bulk actions, spreadsheet upload, staff packages, 1 December 2026
 
-`20261201093857_b4_packages.sql` is pending (see the applied register). Plan B4
-(`docs/plans/b4/PLAN.md`; launch checklist items 15, 19, 17, 18, 26 and the last
-part of item 1). Twelve replaced function bodies, six new API commands, one
-table (`private.package_team_invites`), one outbox kind (`package_team_invite`),
-one nullable column; nothing removed or renamed (expand only).
+`20261201093857_b4_packages.sql` was applied on 1 December 2026 at 13:10 UTC
+(see the applied register). Plan B4 (`docs/plans/b4/PLAN.md`; launch checklist
+items 15, 19, 17, 18, 26 and the last part of item 1). Twelve replaced function
+bodies, six new API commands, one table (`private.package_team_invites`), one
+outbox kind (`package_team_invite`), one nullable column; nothing removed or
+renamed (expand only).
 
 - **Package teams.** `internal.manage_plan_member` takes a grant of the caller's
   running package: 'add' invites an account by email (a row of
@@ -9528,6 +9547,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   applied, posted videos to copy: 16; after it: already applied, same count;
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
-- `20261201093857_b4_packages.sql`: pending
+- `20261201093857_b4_packages.sql`: applied 2026-12-01 13:10 UTC; apply-first,
+  owner-approved, Supabase SQL editor (built-in browser); files from raw GitHub
+  at a87e3d1a with sha256 checked in the page (update starting bf4ad855b38925b9,
+  preflight df3df603dfa88ac7); preflight before
+  (`../preflight/20261201093857_b4_packages.check.sql`): update not applied,
+  packages: 0; after it: already applied, same counts; production fingerprint
+  after it (fingerprint.sql, read-only) matched the full replay (except the
+  known schema grant difference)
+- `20261201130509_b4_package_options_alias.sql`: pending
 
 <!-- applied-register:end -->

@@ -55,10 +55,10 @@ begin
     'invites', coalesce((select jsonb_agg(jsonb_build_object('package_id', i.package_id,
         'owner_name', coalesce(internal.profile_public_name(pr.display_name), 'Member'), 'ends_at', n.ends_at)
         order by i.created_at, i.package_id)
-      from private.package_team_invites i join private.slot_packages k on k.id = i.package_id
-        cross join lateral internal.slot_package_now(k.owner_id) n
-        left join private.profiles pr on pr.account_id = k.owner_id
-      where i.member_id = actor and n.package_id = k.id), '[]'::jsonb));
+      from private.package_team_invites i join private.slot_packages sp on sp.id = i.package_id
+        cross join lateral internal.slot_package_now(sp.owner_id) n
+        left join private.profiles pr on pr.account_id = sp.owner_id
+      where i.member_id = actor and n.package_id = sp.id), '[]'::jsonb));
   perform internal.price_draft_actor();
   return result;
 end;
