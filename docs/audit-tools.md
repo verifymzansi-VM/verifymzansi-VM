@@ -102,14 +102,17 @@ The November public-page repair pins `glob` 14.0.2 and `minimatch` 11.0.1 for
 [GHSA-3g3m-2fjr-6pw4](https://github.com/isaacs/node-glob/security/advisories/GHSA-3g3m-2fjr-6pw4)
 and
 [GHSA-g3hv-75wg-m249](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249).
-The minimatch patch adds legacy callable CommonJS and default ESM exports for
-the existing lint/OpenAPI consumers; it does not replace or modify the fixed
-upstream matching algorithm. Named exports remain available. Tooling tests check
-both interfaces, glob's synchronous/asynchronous APIs, and the lockfile's patch
-fingerprint. The existing linter, generated API declarations and security rules
-remain in place. The seven-day release-age guard remains enabled, with exact
-security-release exceptions documented in `.npmrc`. No advisory is suppressed by
-this compatibility patch.
+On 1 December 2026 `minimatch` moved to 11.0.8 (GHSA-c859-jr93-m5j4,
+GHSA-cf2h-pxjq-68xw); the patch was regenerated against 11.0.8 with the same
+compatibility exports (11.0.8 also has a `module` field, which now points at the
+same ESM compatibility entry). The minimatch patch adds legacy callable CommonJS
+and default ESM exports for the existing lint/OpenAPI consumers; it does not
+replace or modify the fixed upstream matching algorithm. Named exports remain
+available. Tooling tests check both interfaces, glob's synchronous/asynchronous
+APIs, and the lockfile's patch fingerprint. The existing linter, generated API
+declarations and security rules remain in place. The seven-day release-age guard
+remains enabled, with exact security-release exceptions documented in `.npmrc`.
+No advisory is suppressed by this compatibility patch.
 
 Upgrading wrangler: `pnpm cloudflare:staging:isolation` resolves the staging
 Worker settings with wrangler's own reader and fails on any wrangler warning

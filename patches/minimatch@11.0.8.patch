@@ -31,12 +31,12 @@ index 0000000000000000000000000000000000000000..86d967e5ff25be2d8b40b08624786d47
 +export * from "./index.js";
 +export { minimatch as default } from "./index.js";
 diff --git a/package.json b/package.json
-index f3061da0eacbad8e5035dad55b2644c37ccdfd45..573d30a074323f1e48b673007d04a1b0dbeb37fc 100644
+index 1aea5fcb1440c217aa5c2cac6bcc9848d5a82705..2088daeac871804525b2f229ae839fe55eb26859 100644
 --- a/package.json
 +++ b/package.json
 @@ -7,18 +7,18 @@
      "type": "git",
-     "url": "git@github.com:isaacs/minimatch"
+     "url": "git+ssh://git@github.com/isaacs/minimatch.git"
    },
 -  "main": "./dist/commonjs/index.js",
 -  "types": "./dist/commonjs/index.d.ts",
@@ -59,3 +59,12 @@ index f3061da0eacbad8e5035dad55b2644c37ccdfd45..573d30a074323f1e48b673007d04a1b0
        }
      }
    },
+@@ -65,7 +65,7 @@
+     "selfLink": false
+   },
+   "type": "module",
+-  "module": "./dist/esm/index.js",
++  "module": "./dist/esm/compat.js",
+   "dependencies": {
+     "@isaacs/nonrecursive-glob-match": "^1.1.0",
+     "brace-expansion": "^5.0.12"
