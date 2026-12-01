@@ -205,6 +205,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 962. Consent tick on the staff ID check (item 92) (and the group 962 part of 6 rows elsewhere) | approved by owner 2026-11-30 (answer: 'It is okay. I approve it.') | Get verified, ID step on the staff route: a consent box (same box as the automatic check's) before the ID photo is sent: 'I agree that VerifyMzansi staff compare my selfie with the photo on my ID, to check it's really me, as described in the privacy policy. My ID photo is deleted 30 days after the decision on my check.' Continue and 'Continue on your phone' wait for the tick; once the ID photo is sent it is not asked again. The Privacy page says consent is asked whether Didit or staff compare the photos. |
 | 963. Video plan phase 2: the phone's own encoder, time left, deleted files cleared; Video mode's first post | awaiting owner | Converting videos uses the phone's own encoder with a smaller size cap; a "time left" line under the converting bar; deleted posts' files are cleared within minutes and cached copies expire within 7 days; Video mode's first post and its picture load with the page. |
 | 964. Didit ID settings unlocked; the automatic check's consent names staff too (and the group 964 part of 4 rows elsewhere) | approved by the plan 2026-11-30 (owner's lean workflow, 30 Nov 2026: no picture sign-off) | Staff only: admins can switch ID checks to 'Didit, staff have the final say' or 'Didit fully automatic' on Verify accounts. Get verified, ID step, on a Didit setting: the consent tick also says that, where needed, VerifyMzansi staff compare the selfie with the ID photo. |
+| 965. Converting bar keeps moving when a fallback encoder takes over | approved by owner 2026-12-01 (no file rows: text outside the checked scope) | Posting and edit forms, while a video converts: when the phone's encoder finishes and the page's own encoder has to start again, the bar steps back to at most 90% and fills to 100% with the time-left line, instead of sitting full while the time counts down. |
 
 Questions for the owner:
 
@@ -5555,6 +5556,21 @@ workflow).
 
 Decision: approved by the plan 2026-11-30 (owner's lean workflow, 30 Nov 2026:
 no picture sign-off).
+
+### 965. Converting bar keeps moving when a fallback encoder takes over
+
+Owner request 2026-12-01. No new screen. Text outside the checked scope:
+`src/app/post/_lib/video-fast-upload.ts` (with its test).
+
+- Posting and edit forms, while a video converts: when one encoder reaches
+  100% and the fallback encoder starts again from 0%, the bar restarts from at
+  most 90% and fills the rest as the fallback runs, so the bar and the "time
+  left" line finish together. Before, the bar sat at 100% while the time left
+  counted down.
+
+File rows: none (the file is outside the checked scope).
+
+Decision: approved by owner 2026-12-01.
 
 <!-- frontend-ledger:end -->
 

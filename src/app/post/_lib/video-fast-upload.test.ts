@@ -439,6 +439,29 @@ describe("video upload progress", () => {
     expect(seen).toEqual([0, 60, 60, 80, 100]);
   });
 
+  it("leaves the bar room to move when an attempt reached 100% before the fallback", async () => {
+    let report: ((percent: number) => void) | undefined;
+    let finish: (() => void) | undefined;
+    mockPrepare.mockImplementationOnce(
+      (file: File, options: { onProgress?: (percent: number) => void }) =>
+        new Promise((resolve) => {
+          report = options.onProgress;
+          finish = () => resolve({ file, source: "kept" });
+        })
+    );
+    const file = new File(["video"], "full-then-fallback.mp4", { type: "video/mp4" });
+    const seen: number[] = [];
+    const forCover = prepareVideoForCover(file, (percent) => seen.push(percent));
+    await vi.waitFor(() => expect(report).toBeDefined());
+    report?.(100); // the first encoder finishes, then fails
+    report?.(0); // FFmpeg takes over
+    report?.(50);
+    report?.(100);
+    finish?.();
+    await forCover;
+    expect(seen).toEqual([0, 100, 90, 95, 100]);
+  });
+
   it("clears the progress state once a preparation finishes or fails", async () => {
     mockPrepare.mockImplementationOnce(async (file: File) => ({ file, source: "kept" }));
     mockPrepare.mockRejectedValueOnce(new MockVideoTranscodeError("bad video"));
