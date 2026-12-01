@@ -82,10 +82,10 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Video copy retries, held videos and the copies health count, 1 December 2026
 
-`20261201160000_video_copy_retries.sql` is pending (see the applied register).
-Review fixes for the video copies job. Four replaced function bodies and three
-new API commands; nothing removed or renamed, no read changes shape (expand
-only).
+`20261201160000_video_copy_retries.sql` was applied on 1 December 2026 (see the
+applied register). Review fixes for the video copies job. Four replaced function
+bodies and three new API commands; nothing removed or renamed, no read changes
+shape (expand only).
 
 - **Retries wait.** `api.record_video_copies` no longer frees a failed video at
   once: the next try waits 30 minutes after the first failure and 2 hours after
@@ -9607,7 +9607,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   invitations waiting 0; after: already applied. Production fingerprint after it
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
-- `20261201160000_video_copy_retries.sql`: pending; apply-first (before its pull
-  request merges)
+- `20261201160000_video_copy_retries.sql`: applied 2026-12-01 18:38 UTC;
+  apply-first, owner-approved, Supabase SQL editor (built-in browser); files
+  from raw GitHub at d7bcb04a with sha256 checked in the page (update starting
+  37773544636a1471830545b3, preflight 637eb8135640277028d9); preflight before
+  (`../preflight/20261201160000_video_copy_retries.check.sql`): update not
+  applied, videos waiting for copies 0, gave up 0, converted 0; after it:
+  already applied, same counts; production fingerprint after it
+  (fingerprint.sql, read-only) matched the full replay (except the known schema
+  grant difference)
 
 <!-- applied-register:end -->
