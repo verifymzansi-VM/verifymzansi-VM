@@ -19,21 +19,22 @@
     ],
     "notYetCompared": [],
     "howToCompare": "In the Supabase SQL editor (read-only), run `set search_path to \"$user\", public;` first, so pg_get_indexdef prints `extensions.gin_trgm_ops` as the replay does, then run database/foundation/fingerprint.sql unchanged and compare each row with categories below.",
-    "matchedThroughUpdate": "20261201090000_video_light_copies.sql",
+    "matchedThroughUpdate": "20261201093857_b4_packages.sql",
     "matchedFingerprints": {
       "column_grants": "5e5623672e80b927048d8553487d5442",
-      "columns": "6a4ec3effad1aea0affdae5d051de321",
-      "constraints": "cc7a441e35b918a389842dcdea4a970c",
+      "columns": "24d7b87586d735869e40b32d5be0337d",
+      "constraints": "6776d1e49339d6bede4228fbd0195ed4",
       "event_triggers": "821f7d069c595c075754fad9309136ac",
-      "function_bodies": "e6923912d0c5ff4e009a99ab07615f0c",
-      "function_grants": "7974e7f566ee20085694618637bd4309",
-      "function_metadata": "b66cfb348f7582fe67b2a81e3ca06ad8",
-      "indexes": "83a07b2a339a55a290cddcc097c488e6",
+      "function_bodies": "3f9ea7ce3b3ba09cc55935a0bb59214c",
+      "function_grants": "f5e5d32e3063d3d95251ce664dd31543",
+      "function_metadata": "e28d0c746d94533a9cd810e4a43ed0c9",
+      "indexes": "c0d40458ea0f6914bfb326f58bb35b03",
       "policies": "085a305fbc41d38d34eb40c3748c0793",
-      "row_level_security": "f8371b7041d315a3b6b9d764da0bac72",
+      "row_level_security": "4b4c857ff5e479ddd6feb1d9a26152af",
       "triggers": "1f3db9884edd4e1edec7543d5f6f97ea"
     },
     "pendingApplication": [
+      "20261201130509_b4_package_options_alias.sql",
       "20261201160000_video_copy_retries.sql"
     ]
   },
@@ -41,7 +42,7 @@
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 143,
+  "updateCount": 145,
   "lastUpdate": "20261201160000_video_copy_retries.sql",
   "categories": {
     "column_grants": {
@@ -49,40 +50,40 @@
       "fingerprint": "5e5623672e80b927048d8553487d5442"
     },
     "columns": {
-      "items": 1570,
-      "fingerprint": "6a4ec3effad1aea0affdae5d051de321"
+      "items": 1574,
+      "fingerprint": "24d7b87586d735869e40b32d5be0337d"
     },
     "constraints": {
-      "items": 1356,
-      "fingerprint": "cc7a441e35b918a389842dcdea4a970c"
+      "items": 1360,
+      "fingerprint": "6776d1e49339d6bede4228fbd0195ed4"
     },
     "event_triggers": {
       "items": 1,
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1245,
-      "fingerprint": "d0efd4643a59f478dd8c507d9f81eedc"
+      "items": 1260,
+      "fingerprint": "83917c7ec4feea81ad5df4b51a06b26e"
     },
     "function_grants": {
-      "items": 895,
-      "fingerprint": "4ddb4a23f063283e02040c860e4e2805"
+      "items": 907,
+      "fingerprint": "ee6205653518198e3fb589a7368c2af7"
     },
     "function_metadata": {
-      "items": 1245,
-      "fingerprint": "00f4a1bb7ff3bb7db92d9669f11841ff"
+      "items": 1260,
+      "fingerprint": "5800d1f08a4f2dbdfde483209f01f2a9"
     },
     "indexes": {
-      "items": 624,
-      "fingerprint": "83a07b2a339a55a290cddcc097c488e6"
+      "items": 626,
+      "fingerprint": "c0d40458ea0f6914bfb326f58bb35b03"
     },
     "policies": {
       "items": 4,
       "fingerprint": "085a305fbc41d38d34eb40c3748c0793"
     },
     "row_level_security": {
-      "items": 172,
-      "fingerprint": "f8371b7041d315a3b6b9d764da0bac72"
+      "items": 173,
+      "fingerprint": "4b4c857ff5e479ddd6feb1d9a26152af"
     },
     "schema_grants": {
       "items": 7,

@@ -235,6 +235,14 @@ export const ADMIN_NAV: readonly NavItem[] = [
     section: "money",
     capability: "payments:view",
   },
+  // Multi-listing packages: owner, slots, team, purchases and problems (plan B4).
+  {
+    href: "/admin/packages",
+    label: "Packages",
+    icon: "shopping",
+    section: "money",
+    capability: "payments:view",
+  },
   // House slots: who holds them, how many and until when (read only).
   {
     href: "/admin/house-slots",

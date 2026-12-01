@@ -18,18 +18,18 @@ test("the recorded fingerprint keeps the production-matched values", () => {
   // below. Reviewed updates after it are listed as pending until the owner has
   // applied them and production is captured again.
   const check = recorded.productionCheck;
-  assert.equal(check.matchedThroughUpdate, "20261201090000_video_light_copies.sql");
+  assert.equal(check.matchedThroughUpdate, "20261201093857_b4_packages.sql");
   assert.deepEqual(check.matchedFingerprints, {
     column_grants: "5e5623672e80b927048d8553487d5442",
-    columns: "6a4ec3effad1aea0affdae5d051de321",
-    constraints: "cc7a441e35b918a389842dcdea4a970c",
+    columns: "24d7b87586d735869e40b32d5be0337d",
+    constraints: "6776d1e49339d6bede4228fbd0195ed4",
     event_triggers: "821f7d069c595c075754fad9309136ac",
-    function_bodies: "e6923912d0c5ff4e009a99ab07615f0c",
-    function_grants: "7974e7f566ee20085694618637bd4309",
-    function_metadata: "b66cfb348f7582fe67b2a81e3ca06ad8",
-    indexes: "83a07b2a339a55a290cddcc097c488e6",
+    function_bodies: "3f9ea7ce3b3ba09cc55935a0bb59214c",
+    function_grants: "f5e5d32e3063d3d95251ce664dd31543",
+    function_metadata: "e28d0c746d94533a9cd810e4a43ed0c9",
+    indexes: "c0d40458ea0f6914bfb326f58bb35b03",
     policies: "085a305fbc41d38d34eb40c3748c0793",
-    row_level_security: "f8371b7041d315a3b6b9d764da0bac72",
+    row_level_security: "4b4c857ff5e479ddd6feb1d9a26152af",
     triggers: "1f3db9884edd4e1edec7543d5f6f97ea",
   });
   const pending = listUpdates().filter((update) => update > check.matchedThroughUpdate);

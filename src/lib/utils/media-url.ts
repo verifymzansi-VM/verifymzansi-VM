@@ -24,6 +24,19 @@ const KNOWN_MEDIA_HOSTS = new Set(["media.verifymzansi.com", "media-staging.veri
 const VIDEO_EXTENSIONS = new Set(["mp4", "webm", "ogg", "mov"]);
 
 /**
+ * Videos play straight from the media host only when it is the real one; the
+ * local test copy (media under the app's own /e2e-media, which serves no
+ * files uploaded after its build) plays them through the media route.
+ */
+const DIRECT_VIDEO = (() => {
+  try {
+    return KNOWN_MEDIA_HOSTS.has(new URL(MEDIA_BASE).hostname);
+  } catch {
+    return false;
+  }
+})();
+
+/**
  * Returns true when a URL points to a platform-controlled media host.
  * Used by create/update validators before persisting media references.
  */
@@ -137,7 +150,7 @@ export function normalizeVideoUrl(url: string | null | undefined): string {
   const key = extractMediaStorageKey(url);
   if (key === null) return url;
 
-  return `${MEDIA_BASE}/${key}`;
+  return DIRECT_VIDEO ? `${MEDIA_BASE}/${key}` : `${PROXY_PREFIX}${key}`;
 }
 
 /**

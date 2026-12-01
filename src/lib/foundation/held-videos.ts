@@ -1,5 +1,3 @@
-import "server-only";
-
 import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 import type { HeldVideoState } from "../media/video-copies";

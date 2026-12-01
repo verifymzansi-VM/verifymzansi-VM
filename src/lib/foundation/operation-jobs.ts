@@ -54,6 +54,7 @@ const kind = z.enum([
   "staff_report",
   "sticker_renewal_reminder",
   "invoice_issued",
+  "package_team_invite",
 ]);
 type Kind = z.infer<typeof kind>;
 // Emails to staff about a new privacy request, appeal or report, with its
@@ -75,6 +76,8 @@ const otherKinds = kind.options.filter((k) => !paymentKinds.includes(k));
 // such a database the job drops them one update at a time until the claim is
 // accepted, and keeps that list.
 const laterKinds: ReadonlyArray<ReadonlySet<Kind>> = [
+  // 20261201093857_b4_packages.sql
+  new Set<Kind>(["package_team_invite"]),
   // 20261126053701_invoice_pay_link.sql
   new Set<Kind>(["invoice_issued"]),
   // 20261125150215_small_lifecycle_rules.sql
@@ -208,6 +211,8 @@ const jobSchema = z
     // than one slot ends within 7 days (the email links to "Renew all").
     slot_ends_at: z.iso.datetime({ offset: true }).nullable().optional(),
     slot_renew_all: z.boolean().nullable().optional(),
+    // Plan B4: a Multi-listing package's renewal reminder says "package".
+    renewal_kind: z.enum(["individual", "package"]).nullable().optional(),
     // Only for term_ending_notice (20261122111209): when the paid term ends,
     // whether it is an Individual slot, a Multi-listing package or other,
     // whether the member can sign in now (false while banned or suspended)
@@ -235,6 +240,8 @@ const jobSchema = z
     sticker_kind: z.enum(["cipc", "seen"]).nullable().optional(),
     sticker_expires_at: z.iso.datetime({ offset: true }).nullable().optional(),
     sticker_business_id: z.uuid().nullable().optional(),
+    // Only for package_team_invite (plan B4): who invited the member.
+    team_owner_name: z.string().max(120).nullable().optional(),
   })
   .refine(
     (job) =>
@@ -588,6 +595,7 @@ export async function runFoundationOperationJobs(
                       slotEndsAt: job.slot_ends_at ?? null,
                       slotRenewAll: job.slot_renew_all ?? null,
                       renewSlotId: job.subject_id,
+                      renewalKind: job.renewal_kind ?? null,
                     })
                   : job.kind === "term_ending_notice"
                     ? deliver(recipient, job.kind, key, undefined, {
@@ -606,20 +614,24 @@ export async function runFoundationOperationJobs(
                             stickerEndsAt: job.sticker_expires_at ?? null,
                             stickerBusinessId: job.sticker_business_id ?? null,
                           })
-                        : job.kind === "trial_started"
+                        : job.kind === "package_team_invite"
                           ? deliver(recipient, job.kind, key, undefined, {
-                              trialEndsAt: job.trial_ends_at ?? null,
-                              trialFundsPost: job.trial_funds_post ?? null,
+                              teamOwnerName: job.team_owner_name ?? null,
                             })
-                          : (receiptDetails ?? invoiceDetails)
-                            ? deliver(
-                                recipient,
-                                job.kind,
-                                key,
-                                undefined,
-                                receiptDetails ?? invoiceDetails
-                              )
-                            : deliver(recipient, job.kind, key)
+                          : job.kind === "trial_started"
+                            ? deliver(recipient, job.kind, key, undefined, {
+                                trialEndsAt: job.trial_ends_at ?? null,
+                                trialFundsPost: job.trial_funds_post ?? null,
+                              })
+                            : (receiptDetails ?? invoiceDetails)
+                              ? deliver(
+                                  recipient,
+                                  job.kind,
+                                  key,
+                                  undefined,
+                                  receiptDetails ?? invoiceDetails
+                                )
+                              : deliver(recipient, job.kind, key)
         );
         success = result.success;
         unknown = !success && result.outcomeUnknown === true;
