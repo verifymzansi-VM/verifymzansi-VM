@@ -14,6 +14,7 @@ import { Play, Pause, AlertTriangle } from "lucide-react";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import { cn } from "@/lib/utils";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { useVideoSource } from "@/hooks/use-video-source";
 import {
   getFocalPositionClassName,
   getProgressWidthClassName,
@@ -372,7 +373,10 @@ export function VideoCardPlayer({
   fallback,
 }: VideoCardPlayerProps) {
   const isVideoMedia = isVideo ?? isVideoUrl(src);
-  const normalizedSrc = src ? normalizeMediaUrl(src) : undefined;
+  // Videos: the light copy on mobile data, HD otherwise (useVideoSource).
+  const playback = useVideoSource(isVideoMedia && src ? src : undefined);
+  const normalizedSrc =
+    playback.hd || !playback.src ? (src ? normalizeMediaUrl(src) : undefined) : playback.src;
   const normalizedPoster = posterUrl ? normalizeMediaUrl(posterUrl) : undefined;
   const canHover = useHoverCapability();
   const effectiveMode = mode === "hover" && !canHover ? "ambient" : mode;

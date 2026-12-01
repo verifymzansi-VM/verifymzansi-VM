@@ -612,6 +612,17 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler deploy --config wrangler.ops-jobs.toml --tag "$DEPLOY_TARGET_SHA" --secrets-file "$RUNNER_TEMP/cloudflare-ops-secrets.json"
 
+      # Light copies and converted videos (video plan, phase 3): a scheduled
+      # Worker with a Cloudflare Container running FFmpeg. Wrangler builds the
+      # container image with the runner's Docker and pushes it to Cloudflare's
+      # registry. It holds only the scoped job credential (WORKER_API_KEY).
+      - name: Deploy Video Copies Worker
+        id: deploy-video-copies
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy --config wrangler.video-copies.toml --tag "$DEPLOY_TARGET_SHA" --secrets-file "$RUNNER_TEMP/cloudflare-cleanup-secrets.json"
+
       # The secret files are needed only by the deploy steps above. Remove them
       # before the health check, browser installation and every later step.
       - name: Remove temporary deployment credentials

@@ -266,14 +266,17 @@ async function uploadCheckedMedia(
     }
     // videoLengthProblem refuses an unreadable length, so the facts exist.
     videoMs = videoDurationMs(facts!.seconds);
-    // The keep rule (src/lib/media/video-rule.ts). VIDEO_UPLOAD_RULE=log
-    // stores a video that breaks it and records which rule it broke.
+    // The keep rule (src/lib/media/video-rule.ts). VIDEO_UPLOAD_RULE=convert
+    // stores a video that breaks it, records which rule it broke, and the
+    // video copies job converts it after upload (src/lib/media/video-copies.ts);
+    // "log" stores it the same way; "enforce" (or unset) refuses it.
     const broken = videoRuleProblem(facts!, bytes.length);
     videoFacts = videoUploadFacts(facts!, broken, videoReport);
-    const enforce = environment.VIDEO_UPLOAD_RULE !== "log";
+    const rule = environment.VIDEO_UPLOAD_RULE;
+    const enforce = rule !== "log" && rule !== "convert";
     log.info("Video upload rule", {
       result: broken ?? "pass",
-      mode: enforce ? "enforce" : "log",
+      mode: enforce ? "enforce" : rule,
       ...videoFacts,
       bitrate: Math.round((bytes.length * 8) / facts!.seconds),
     });

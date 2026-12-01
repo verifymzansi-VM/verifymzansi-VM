@@ -110,6 +110,7 @@ const OUTSIDE = new Set([
   "internal/payments/reconcile",
   "internal/payments/refunds/reconcile",
   "internal/retention/run",
+  "internal/video-copies",
   "csp-report",
   // Closed: answer 204 without reading the request.
   "analytics/visit",

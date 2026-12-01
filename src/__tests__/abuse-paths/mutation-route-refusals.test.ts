@@ -106,6 +106,7 @@ const SERVER_TO_SERVER: Record<string, string> = {
   "internal/payments/reconcile": "shared job secret",
   "internal/payments/refunds/reconcile": "shared job secret",
   "internal/retention/run": "shared job secret",
+  "internal/video-copies": "shared job secret",
   "csp-report": "browser report, stored only in logs",
 };
 /** Closed routes: pages still call them, and they answer 204 without reading

@@ -14,12 +14,14 @@ import { AlertTriangle, Maximize2, Play, RotateCcw } from "lucide-react";
 import Image from "next/image";
 import { VideoProgressLine } from "@/components/ui/video-seek-bar";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
+import { VideoQualityButton } from "@/components/ui/video-quality-button";
 import { cn } from "@/lib/utils";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import { useGlobalMute } from "@/hooks/use-global-mute";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
+import { useVideoSource } from "@/hooks/use-video-source";
 
 interface ProfileVideoPlayerProps {
   src: string;
@@ -52,7 +54,7 @@ function getMediaFitClassName(mediaFit: "contain" | "cover") {
 export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlayerProps>(
   function ProfileVideoPlayer(
     {
-      src,
+      src: postedSrc,
       title,
       poster,
       prioritizePoster = false,
@@ -75,6 +77,9 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     useImperativeHandle(forwardedRef, () => localVideoRef.current as HTMLVideoElement, []);
 
     const manager = useVideoPlaybackManager();
+    // The light copy on mobile data, HD otherwise (or after the HD button).
+    const playback = useVideoSource(postedSrc);
+    const src = playback.src ?? postedSrc;
     const containerRef = useRef<HTMLDivElement>(null);
     const isPausedByUserRef = useRef(
       !autoPlay ||
@@ -371,6 +376,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
         {!videoError && (
           <>
             <VideoSoundButton muted={isMuted} onToggle={toggleMute} />
+            {playback.canChoose ? <VideoQualityButton hd={playback.hd} /> : null}
             <button
               type="button"
               onClick={enterFullscreen}

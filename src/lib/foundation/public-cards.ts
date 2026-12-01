@@ -10,10 +10,18 @@ const key = z
   .string()
   .regex(/^media\/[a-f0-9-]{36}$/)
   .nullable();
+/** A video's own key, or its converted file once it exists (src/lib/media/video-copies.ts). */
+const videoKey = z
+  .string()
+  .regex(/^media\/[a-f0-9-]{36}(?:\.hd\.mp4)?$/)
+  .nullable();
 const extra = z.object({
   items: z
     .array(
-      z.looseObject({ id: z.uuid(), preview: z.strictObject({ image_key: key, video_key: key }) })
+      z.looseObject({
+        id: z.uuid(),
+        preview: z.strictObject({ image_key: key, video_key: videoKey }),
+      })
     )
     .max(48),
 });
@@ -94,7 +102,7 @@ const showroomCard = z
     ...publicPostCoreSchema.shape,
     summary: z.string().max(300),
     is_new: z.boolean(),
-    preview: z.strictObject({ image_key: key, video_key: key }),
+    preview: z.strictObject({ image_key: key, video_key: videoKey }),
   })
   .refine(validPublicPostCore);
 const showroomPage = z

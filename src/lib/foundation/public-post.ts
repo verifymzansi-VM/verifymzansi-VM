@@ -14,7 +14,10 @@ const media = z
   .strictObject({
     purpose: z.enum(["cover", "gallery", "logo", "video"]),
     position: z.number().int().min(0).max(49),
-    object_key: z.string().regex(/^media\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/),
+    // A video's converted file once it exists (src/lib/media/video-copies.ts).
+    object_key: z
+      .string()
+      .regex(/^media\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?:\.hd\.mp4)?$/),
     kind: z.enum(["image", "video"]),
     width: dimension,
     height: dimension,
@@ -22,6 +25,7 @@ const media = z
     focal_y: focal,
   })
   .refine((value) => (value.purpose === "video") === (value.kind === "video"))
+  .refine((value) => value.kind === "video" || !value.object_key.endsWith(".hd.mp4"))
   .refine((value) => value.kind !== "image" || (value.width !== null && value.height !== null));
 // Public seller card only: "Thando D.", avatar and identity badge. No ids,
 // legal names, contact details or verification evidence.

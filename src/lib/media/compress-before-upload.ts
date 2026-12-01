@@ -6,7 +6,8 @@
  *   the end, extra tracks) is remuxed: streams copied, nothing re-encoded;
  * - anything else is converted.
  * A remux or conversion whose output still breaks the rule (or that fails or
- * times out) blocks the upload: the original is never published.
+ * times out) blocks the upload, except for an MP4 within the stored size: it
+ * goes up as it is and the server converts it (serverConverts below).
  *
  * The phone's own encoder (WebCodecs, video-webcodecs.ts) is tried first and
  * FFmpeg WASM (video-compressor.ts) is the fallback, each with its own time
@@ -104,7 +105,9 @@ export function prepareVideoUpload(
 ): Promise<PreparedVideo> {
   // A WASM instance holds both the input and output in memory. Multiple phone
   // videos must not compete for CPU/memory, or consume their timeout in a queue.
-  const prepared = preparationQueue.then(() => prepareVideo(file, options));
+  const prepared = preparationQueue.then(() =>
+    prepareVideo(file, options).catch((error: unknown) => serverConverts(file, error))
+  );
   preparationQueue = prepared.then(
     () => undefined,
     () => {
@@ -112,6 +115,23 @@ export function prepareVideoUpload(
     }
   );
   return prepared;
+}
+
+/**
+ * When the phone cannot prepare a video (video plan, phase 3): an MP4 whose
+ * headers can be read and that fits the stored size goes up as it is, and the
+ * server converts it after upload (src/lib/media/video-copies.ts). Anything
+ * else keeps the preparation's error.
+ */
+async function serverConverts(file: File, error: unknown): Promise<PreparedVideo> {
+  if (
+    !(error instanceof VideoTranscodeError) ||
+    file.size > MAX_VIDEO_UPLOAD_BYTES ||
+    !(await isMp4(file)) ||
+    !(await readVideoBlobFacts(file))
+  )
+    throw error;
+  return { file, source: "kept", originalBytes: file.size };
 }
 
 /** Whether the file is an MP4 by its type and by its first bytes, as the server checks. */

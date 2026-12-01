@@ -28,7 +28,7 @@ begin
     'image_key',(select m.object_key from private.post_media pm join private.media_objects m on m.id=pm.object_id
       where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='image'
       order by (pm.purpose='cover') desc,pm.position limit 1),
-    'video_key',(select m.object_key from private.post_media pm join private.media_objects m on m.id=pm.object_id
+    'video_key',(select coalesce(m.converted_key,m.object_key) from private.post_media pm join private.media_objects m on m.id=pm.object_id
       where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='video' order by pm.position limit 1)
   )) || case when presentation then jsonb_build_object('presentation',jsonb_build_object(
     'business_type',(select b.business_type from private.business_details b where b.post_id=(item.value->>'id')::uuid),

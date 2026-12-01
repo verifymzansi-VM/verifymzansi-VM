@@ -186,6 +186,7 @@ export const ROUTE_ACCESS: Record<string, Partial<Record<RouteMethod, RouteAcces
   "api/internal/payments/reconcile": { POST: "service" },
   "api/internal/payments/refunds/reconcile": { POST: "service" },
   "api/internal/retention/run": { POST: "service" },
+  "api/internal/video-copies": { POST: "service", PUT: "service" },
   "api/leads": { GET: "signed-in", PATCH: "signed-in" },
   "api/listings": { GET: "public", POST: "signed-in" },
   "api/listings/[id]": { GET: "signed-in", PUT: "signed-in" },
