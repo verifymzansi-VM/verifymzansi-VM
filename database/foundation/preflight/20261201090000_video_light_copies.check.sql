@@ -14,9 +14,9 @@ do $$begin
   set transaction read only;
 end$$;
 with expected(sig, reviewed, updated) as (values
-  ('internal.get_public_post(uuid)', '474d4b8c99272d9ef97d883fb6623e32', 'f033b07fb831a9cc402eae739122cc21'),
-  ('internal.showroom_feed(jsonb)', '405f59b149292741ecd6f5d4138ea489', '9b136b6ca303e3f42a910c61991c4b76'),
-  ('internal.search_post_cards(jsonb)', '4d8eb454d3e5650e8bf9f553ae0c0b50', '1a372d14c4d5d9a68afe4a9100abc525')
+  ('internal.get_public_post(uuid)', '474d4b8c99272d9ef97d883fb6623e32', 'e487895fc28a71c4cf2beff6c5923420'),
+  ('internal.showroom_feed(jsonb)', '405f59b149292741ecd6f5d4138ea489', 'ff23c44c009d6bd8bc4c1907ea3f180a'),
+  ('internal.search_post_cards(jsonb)', '4d8eb454d3e5650e8bf9f553ae0c0b50', '59eb0d977dcc5eae5e4adaf20f5f420a')
 ),
 bodies as (
   select e.*, (select md5(replace(p.prosrc, E'\r\n', E'\n')) from pg_proc p

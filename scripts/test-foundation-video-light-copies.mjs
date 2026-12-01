@@ -31,15 +31,15 @@ const UPDATE = "20261201090000_video_light_copies.sql";
 const READS = {
   "internal.get_public_post(uuid)": [
     "474d4b8c99272d9ef97d883fb6623e32",
-    "f033b07fb831a9cc402eae739122cc21",
+    "e487895fc28a71c4cf2beff6c5923420",
   ],
   "internal.showroom_feed(jsonb)": [
     "405f59b149292741ecd6f5d4138ea489",
-    "9b136b6ca303e3f42a910c61991c4b76",
+    "ff23c44c009d6bd8bc4c1907ea3f180a",
   ],
   "internal.search_post_cards(jsonb)": [
     "4d8eb454d3e5650e8bf9f553ae0c0b50",
-    "1a372d14c4d5d9a68afe4a9100abc525",
+    "59eb0d977dcc5eae5e4adaf20f5f420a",
   ],
 };
 const COMMANDS = [
