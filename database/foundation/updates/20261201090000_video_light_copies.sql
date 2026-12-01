@@ -23,15 +23,17 @@
 --   the video's key, so the caller deletes and purges copies by the
 --   database's key, never its own.
 -- - The public post, the showroom feed and post cards give a video's
---   converted file instead of its original once it exists, and say whether
---   a light copy exists (has_light, video_light), so players ask only for
---   copies that exist. Until then they give the original as before.
+--   converted file instead of its original once it exists, and mark a video
+--   whose light copy exists (has_light, video_light: true, present only
+--   then), so players ask only for copies that exist. Until a copy is
+--   recorded they answer exactly as before.
 --
 -- New columns, a constraint, an index, three commands and three replaced read
 -- bodies; no removed command, argument or result field.
--- ORDER: website first, then apply. The replaced reads add result fields the
--- live website's strict parsers refuse; the new website accepts both shapes,
--- and its video copies job waits (and retries) until the commands exist.
+-- ORDER: apply first, then deploy. The replaced reads answer exactly as before
+-- until a copy is recorded (has_light, video_light and a '.hd.mp4' key appear
+-- only for a video with copies), and only the new website's video copies job
+-- records copies, so the live website's strict parsers never meet them.
 -- It refuses with 55000 unless the three read functions have their reviewed
 -- bodies, or the update is already fully in place.
 -- Read-only preflight: ../preflight/20261201090000_video_light_copies.check.sql.
@@ -44,9 +46,9 @@ do $$
 declare body record; reviewed integer:=0; applied integer:=0;
 begin
   for body in select * from (values
-      ('internal.get_public_post(uuid)', '474d4b8c99272d9ef97d883fb6623e32', 'f033b07fb831a9cc402eae739122cc21'),
-      ('internal.showroom_feed(jsonb)', '405f59b149292741ecd6f5d4138ea489', '9b136b6ca303e3f42a910c61991c4b76'),
-      ('internal.search_post_cards(jsonb)', '4d8eb454d3e5650e8bf9f553ae0c0b50', '1a372d14c4d5d9a68afe4a9100abc525')
+      ('internal.get_public_post(uuid)', '474d4b8c99272d9ef97d883fb6623e32', 'e487895fc28a71c4cf2beff6c5923420'),
+      ('internal.showroom_feed(jsonb)', '405f59b149292741ecd6f5d4138ea489', 'ff23c44c009d6bd8bc4c1907ea3f180a'),
+      ('internal.search_post_cards(jsonb)', '4d8eb454d3e5650e8bf9f553ae0c0b50', '59eb0d977dcc5eae5e4adaf20f5f420a')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
       when body.reviewed then reviewed:=reviewed+1;
@@ -201,8 +203,12 @@ AS $function$
     'condition', case when p.kind='listing' then d.facets->>'condition' end,
     'media', coalesce((select jsonb_agg(jsonb_build_object('purpose', pm.purpose, 'position', pm.position,
         'object_key', case when m.kind = 'video' then coalesce(m.converted_key, m.object_key) else m.object_key end,
-        'kind', m.kind, 'has_light', m.light_key is not null, 'width', m.width, 'height', m.height,
-        'focal_x', pm.focal_x, 'focal_y', pm.focal_y) order by pm.purpose, pm.position)
+        'kind', m.kind, 'width', m.width, 'height', m.height,
+        'focal_x', pm.focal_x, 'focal_y', pm.focal_y)
+        -- Only a video whose light copy exists gets 'has_light' (the website
+        -- before this update parses these rows strictly).
+        || case when m.light_key is not null then jsonb_build_object('has_light', true) else '{}'::jsonb end
+        order by pm.purpose, pm.position)
       from private.post_media pm join private.media_objects m on m.id = pm.object_id
       where pm.post_id = p.id and m.state = 'ready'), '[]'),
     'seller', jsonb_build_object(
@@ -369,11 +375,14 @@ begin
         'video_key', (select coalesce(m.converted_key, m.object_key) from private.post_media pm
           join private.media_objects m on m.id = pm.object_id
           where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'video'
-          order by pm.position limit 1),
-        'video_light', coalesce((select m.light_key is not null from private.post_media pm
+          order by pm.position limit 1))
+        -- 'video_light' only when the first video's light copy exists (the
+        -- website before this update parses the preview strictly).
+        || coalesce((select case when m.light_key is not null then jsonb_build_object('video_light', true) end
+          from private.post_media pm
           join private.media_objects m on m.id = pm.object_id
           where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'video'
-          order by pm.position limit 1), false)))
+          order by pm.position limit 1), '{}'::jsonb))
     order by x.place), '[]'::jsonb)
   into result
   from unnest(chosen) with ordinality x(post_id, place)
@@ -415,10 +424,13 @@ begin
       where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='image'
       order by (pm.purpose='cover') desc,pm.position limit 1),
     'video_key',(select coalesce(m.converted_key,m.object_key) from private.post_media pm join private.media_objects m on m.id=pm.object_id
-      where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='video' order by pm.position limit 1),
-    'video_light',coalesce((select m.light_key is not null from private.post_media pm join private.media_objects m on m.id=pm.object_id
-      where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='video' order by pm.position limit 1),false)
-  )) || case when presentation then jsonb_build_object('presentation',jsonb_build_object(
+      where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='video' order by pm.position limit 1)
+  -- 'video_light' only when the first video's light copy exists (the website
+  -- before this update parses the preview strictly).
+  ) || coalesce((select case when m.light_key is not null then jsonb_build_object('video_light',true) end
+      from private.post_media pm join private.media_objects m on m.id=pm.object_id
+      where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='video' order by pm.position limit 1),'{}'::jsonb)
+  ) || case when presentation then jsonb_build_object('presentation',jsonb_build_object(
     'business_type',(select b.business_type from private.business_details b where b.post_id=(item.value->>'id')::uuid),
     'event_window',(select jsonb_build_object(
       'starts_at',to_char(e.starts_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),

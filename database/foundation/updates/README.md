@@ -104,22 +104,24 @@ removed or renamed (expand only).
   the website uses to delete and purge copies.
 - **Reads.** `internal.get_public_post`, `internal.showroom_feed` and
   `internal.search_post_cards` give a video's `converted_key` instead of its
-  `object_key` once it exists, and say whether its light copy exists
-  (`has_light` on media rows, `video_light` in card previews).
+  `object_key` once it exists, and mark a video whose light copy exists
+  (`has_light: true` on its media row, `video_light: true` in a card preview).
+  Both keys are present only then: a video without copies answers exactly as
+  before this update.
 - **Clean-up.** Both copies sit under the video's key, so the media clean-up
   deletes them with it and its edge purge by prefix covers them
   (`src/lib/foundation/retention-jobs.ts`), including after the owner's Delete.
 
-ORDER: website first, then apply. The new result fields would be refused by the
-live website's strict parsers; the new website accepts both shapes, and its
-video copies job waits (and retries) until the commands exist. Videos play their
-originals until then. It refuses with 55000 unless the three read functions have
-their reviewed bodies (or this update's). Read-only preflight:
-`../preflight/20261201090000_video_light_copies.check.sql` (expect one summary
-row reading "update not applied"); rollback:
-`../rollback/20261201090000_video_light_copies.down.sql`. Reverting this pull
-request after the update was applied needs the rollback SQL first, or the
-reverted website refuses the new read fields. Behaviour test:
+ORDER: apply first, then deploy (the standard order). Until a copy is recorded,
+the replaced reads answer exactly as before (no new key, the original video
+key), and only the new website's video copies job records copies, so the live
+website's strict parsers never meet the new fields. It refuses with 55000 unless
+the three read functions have their reviewed bodies (or this update's).
+Read-only preflight: `../preflight/20261201090000_video_light_copies.check.sql`
+(expect one summary row reading "update not applied"); rollback:
+`../rollback/20261201090000_video_light_copies.down.sql`. Reverting the website
+after the update was applied needs the rollback SQL first only once copies exist
+(the reverted website's strict parsers refuse the marks). Behaviour test:
 `scripts/test-foundation-video-light-copies.mjs`.
 
 ## Staff tools and the closure credit, 1 December 2026
@@ -9464,8 +9466,8 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   invoices; after it: already applied, same counts; production fingerprint after
   it (fingerprint.sql, read-only) matched the full replay (except the known
   schema grant difference)
-- `20261201090000_video_light_copies.sql`: pending; website-first (apply after
-  its pull request is deployed; preflight
+- `20261201090000_video_light_copies.sql`: pending; apply-first (after pull
+  request #444's follow-up merges, then re-run the failed deploy; preflight
   `../preflight/20261201090000_video_light_copies.check.sql`)
 
 <!-- applied-register:end -->

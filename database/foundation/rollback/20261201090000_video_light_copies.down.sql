@@ -27,9 +27,9 @@ begin
       ('internal.search_post_cards(jsonb)')) v(sig)
   loop
     if shape not in (
-        'internal.get_public_post(uuid) f033b07fb831a9cc402eae739122cc21',
-        'internal.showroom_feed(jsonb) 9b136b6ca303e3f42a910c61991c4b76',
-        'internal.search_post_cards(jsonb) 1a372d14c4d5d9a68afe4a9100abc525') then
+        'internal.get_public_post(uuid) e487895fc28a71c4cf2beff6c5923420',
+        'internal.showroom_feed(jsonb) ff23c44c009d6bd8bc4c1907ea3f180a',
+        'internal.search_post_cards(jsonb) 59eb0d977dcc5eae5e4adaf20f5f420a') then
       raise exception 'rollback precondition: % is not this update''s body', shape using errcode='55000';
     end if;
   end loop;
