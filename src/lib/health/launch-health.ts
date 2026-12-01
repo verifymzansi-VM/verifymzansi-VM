@@ -34,6 +34,7 @@ export interface LaunchHealthSnapshot {
     africasTalking: HealthCheckStatus;
     turnstile: HealthCheckStatus;
     rateLimiter: HealthCheckStatus;
+    videoCopies: HealthCheckStatus;
     audit: HealthCheckStatus;
   };
 }
@@ -333,6 +334,19 @@ async function probeRateLimiter(
   }
 }
 
+/**
+ * The video copies job's own key (VIDEO_COPIES_SECRET): without it the
+ * website refuses every call of the video copies Worker, so no video is
+ * converted and posts with a held video cannot be approved.
+ */
+function probeVideoCopies(mode: ReturnType<typeof resolveLaunchValidationMode>): HealthCheckStatus {
+  if (mode !== "production")
+    return { status: "skipped", detail: "Video copies key is only enforced in production mode" };
+  return envPresent("VIDEO_COPIES_SECRET")
+    ? { status: "ok", detail: "Video copies key configured" }
+    : { status: "degraded", detail: "VIDEO_COPIES_SECRET is not set: videos are not converted" };
+}
+
 export async function getLaunchHealthSnapshot(): Promise<LaunchHealthSnapshot> {
   const mode = resolveLaunchValidationMode(process.env);
   const configSummary = validateLaunchConfiguration(process.env, { mode });
@@ -366,6 +380,7 @@ export async function getLaunchHealthSnapshot(): Promise<LaunchHealthSnapshot> {
   const africasTalking = probeAfricasTalking(mode);
   const turnstile = probeTurnstile(mode);
   const criticalEnv = probeCriticalEnvVars();
+  const videoCopies = probeVideoCopies(mode);
 
   const config: HealthCheckStatus = {
     status: configSummary.isValid ? "ok" : "degraded",
@@ -387,6 +402,7 @@ export async function getLaunchHealthSnapshot(): Promise<LaunchHealthSnapshot> {
     africasTalking.status === "degraded" ||
     turnstile.status === "degraded" ||
     rateLimiter.status === "degraded" ||
+    videoCopies.status === "degraded" ||
     (mode === "production" && supabase.status === "degraded");
 
   return {
@@ -404,6 +420,7 @@ export async function getLaunchHealthSnapshot(): Promise<LaunchHealthSnapshot> {
       africasTalking,
       turnstile,
       rateLimiter,
+      videoCopies,
       audit,
     },
   };

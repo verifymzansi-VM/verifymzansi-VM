@@ -16,19 +16,29 @@
 --   posted video that gave up three fresh tries, and sends the videos
 --   converted before this update through the job again, so their original
 --   upload is replaced by the converted file (the website no longer keeps a
---   separate '.hd.mp4' file). Until then they play as before.
+--   separate '.hd.mp4' file). Their recorded copies stay until the new run
+--   records its own, so they play as before meanwhile. It changes no post:
+--   a video only becomes public through an approved post.
+-- - internal.moderate_post: a post (or edit) is not approved while one of its
+--   videos waits for the server's conversion (PT409, video_processing).
+-- - api.held_videos (signed in): for up to 50 posts, the videos still waiting
+--   for the server's conversion ('processing') or that gave up ('failed'),
+--   only on the caller's own posts or for staff who can moderate posts. The
+--   website shows those states and plays such a video through a signed-in,
+--   uncached route from the private bucket.
 -- - internal.finalize_media: a video may also be stored as video/quicktime
 --   (a MOV the phone could not convert). The website keeps such a file
 --   private and the video copies job converts it to MP4 at the video's
 --   address.
 --
--- Two replaced bodies and two new commands; no removed command, argument or
--- result field, and no read changes shape.
+-- Three replaced bodies and three new commands; no removed command, argument
+-- or result field, and no read changes shape.
 -- ORDER: apply first, then deploy. The live website never sends
 -- video/quicktime, never calls the new commands, and reads the same answers
--- from record_video_copies.
--- It refuses with 55000 unless the two replaced functions have their reviewed
--- bodies, or the update is already fully in place.
+-- from record_video_copies; its approvals of a post whose video waits for a
+-- conversion are refused (PT409) until the conversion is done, a few minutes.
+-- It refuses with 55000 unless the three replaced functions have their
+-- reviewed bodies, or the update is already fully in place.
 -- Read-only preflight: ../preflight/20261201160000_video_copy_retries.check.sql.
 -- Rollback: ../rollback/20261201160000_video_copy_retries.down.sql.
 begin;
@@ -40,7 +50,8 @@ declare body record; reviewed integer:=0; applied integer:=0;
 begin
   for body in select * from (values
       ('internal.record_video_copies(uuid,uuid,boolean,boolean,text)', 'c5fd63cc84ece2387f825562b0c870a0', 'fa2c436b4a1d5dcc10da8d9e1901fa56'),
-      ('internal.finalize_media(uuid,integer,text,text,integer,integer)', '533419a72ea0057c668ac6aff819f2cd', '437986d8daff609f68bb2cfcadd76789')
+      ('internal.finalize_media(uuid,integer,text,text,integer,integer)', '533419a72ea0057c668ac6aff819f2cd', '437986d8daff609f68bb2cfcadd76789'),
+      ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '10379c34d9570cdd28e07eed9d099ff9', '773d7c587a49b73447a1120b6dd8868c')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
       when body.reviewed then reviewed:=reviewed+1;
@@ -48,8 +59,8 @@ begin
       else raise exception 'video copy retries precondition: % is not the reviewed body', body.sig using errcode='55000';
     end case;
   end loop;
-  if reviewed not in (0, 2) then
-    raise exception 'video copy retries precondition: % of 2 functions are in place', applied using errcode='55000';
+  if reviewed not in (0, 3) then
+    raise exception 'video copy retries precondition: % of 3 functions are in place', applied using errcode='55000';
   end if;
 end$$;
 
@@ -117,8 +128,9 @@ grant execute on function internal.video_copies_health() to service_role;
 -- Service role (the owner, in the SQL editor): three fresh tries for every
 -- ready video that gave up, and a new run for every video converted to a
 -- separate '.hd.mp4' file before this update (its copies are made again and
--- the converted file replaces the original at the video's own address).
--- Videos with a live claim are left alone.
+-- the converted file replaces the original at the video's own address; its
+-- recorded copies stay until the new run records its own). Videos with a
+-- live claim are left alone. No post changes: nothing becomes public here.
 create or replace function internal.requeue_video_copies()
 returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
 declare gave_up integer; converted integer;
@@ -127,9 +139,10 @@ begin
     where m.kind = 'video' and m.state = 'ready' and m.copied_at is null and m.copy_attempt >= 3
       and coalesce(m.copy_lease_until, '-infinity'::timestamptz) <= statement_timestamp();
   get diagnostics gave_up = row_count;
-  update private.media_objects m set copied_at = null, light_key = null, converted_key = null,
+  update private.media_objects m set copied_at = null,
       copy_attempt = 0, copy_token = null, copy_lease_until = null
     where m.kind = 'video' and m.state = 'ready' and m.converted_key is not null
+      and m.copied_at is not null
       and coalesce(m.copy_lease_until, '-infinity'::timestamptz) <= statement_timestamp();
   get diagnostics converted = row_count;
   return jsonb_build_object('gave_up', gave_up, 'converted_before', converted);
@@ -181,5 +194,168 @@ $function$;
 alter function internal.finalize_media(uuid,integer,text,text,integer,integer) owner to postgres;
 revoke all on function internal.finalize_media(uuid,integer,text,text,integer,integer) from public;
 grant execute on function internal.finalize_media(uuid,integer,text,text,integer,integer) to service_role;
+
+-- Signed in: the videos of up to 50 posts that still wait for the server's
+-- conversion ('processing') or gave up ('failed'), on the caller's own posts,
+-- or on any post for staff who can moderate posts. Each with its key, so the
+-- website can play it from the private bucket to those people only.
+create or replace function internal.held_videos(p_posts uuid[])
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
+declare actor uuid := auth.uid(); staff boolean := false;
+begin
+  if actor is null then
+    raise exception 'sign-in required' using errcode = '42501';
+  end if;
+  if p_posts is null or cardinality(p_posts) > 50 then
+    raise exception 'up to 50 posts' using errcode = '22023';
+  end if;
+  begin
+    perform internal.staff_actor('post:moderate');
+    staff := true;
+  exception when insufficient_privilege then
+    staff := false;
+  end;
+  return coalesce((select jsonb_agg(jsonb_build_object('post_id', pm.post_id, 'object_key', m.object_key,
+      'state', case when m.copy_attempt >= 3
+        and coalesce(m.copy_lease_until, '-infinity'::timestamptz) <= statement_timestamp()
+        then 'failed' else 'processing' end) order by pm.post_id, pm.position)
+    from private.post_media pm
+    join private.posts p on p.id = pm.post_id
+    join private.media_objects m on m.id = pm.object_id
+    where pm.post_id = any (p_posts) and (staff or p.owner_id = actor)
+      and m.kind = 'video' and m.state = 'ready' and m.copied_at is null
+      and jsonb_typeof(m.video_facts->'problem') = 'string'), '[]'::jsonb);
+end;
+$$;
+revoke all on function internal.held_videos(uuid[]) from public,anon,authenticated,service_role;
+grant execute on function internal.held_videos(uuid[]) to authenticated;
+
+create or replace function api.held_videos(p_posts uuid[])
+returns jsonb language sql set search_path = pg_catalog as $$
+  select internal.held_videos(p_posts)
+$$;
+revoke all on function api.held_videos(uuid[]) from public,anon,authenticated,service_role;
+grant execute on function api.held_videos(uuid[]) to authenticated;
+
+-- No approval while a video waits for the server's conversion.
+CREATE OR REPLACE FUNCTION internal.moderate_post(p_post_id uuid, p_expected_revision integer, p_decision text, p_reason text, p_claim_generation text, p_claim_nonce uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+  actor uuid := internal.staff_actor('post:moderate');
+  post private.posts;
+  original_id uuid;
+  funded_until timestamptz;
+  photo_limit integer;
+  video_limit integer;
+  rev integer;
+  merged jsonb;
+  v_self boolean;
+begin
+  perform internal.assert_post_revision(p_expected_revision);
+  if p_decision is null or p_decision not in ('approve', 'reject')
+    or (p_decision = 'reject' and length(btrim(coalesce(p_reason, ''))) not between 5 and 500) then
+    raise exception 'decision and, for rejections, a reason are required' using errcode = '22023';
+  end if;
+  -- The owner's subject lock first, as every owner command takes it, so that
+  -- starting the free week below never waits for it beneath the post rows.
+  perform internal.lock_evidence_subject(p.owner_id) from private.posts p where p.id = p_post_id;
+  -- An edit locks its live post before the copy, like every owner command.
+  select p.edit_of into original_id from private.posts p where p.id = p_post_id;
+  if original_id is not null then
+    perform 1 from private.posts p where p.id = original_id for update;
+  end if;
+  select * into post from private.posts p where p.id = p_post_id for update;
+  if not found or post.status <> 'pending_moderation' or post.edit_of is distinct from original_id then
+    raise exception 'post is not awaiting moderation' using errcode = '22023';
+  end if;
+  actor := internal.staff_actor('post:moderate'); -- authority after any lock wait
+  -- Single-administrator mode (internal.queue_conflict): the only ID-verified
+  -- staff member may approve, never reject, their own post. post:moderate
+  -- already needs an authenticator code from the last 15 minutes
+  -- (internal.staff_actor, requires_recent_mfa).
+  v_self := post.owner_id = actor;
+  -- Every decision needs the reviewer's own ID review and no conflict.
+  perform internal.assert_post_reviewer(actor, post.id);
+  if v_self and p_decision <> 'approve' then
+    raise exception 'self-review is not allowed' using errcode = '42501';
+  end if;
+  perform internal.consume_queue_claim('post', post.id, actor, p_claim_generation, p_claim_nonce);
+  if post.revision <> p_expected_revision then raise exception 'post changed since review' using errcode = 'PT409'; end if;
+  if p_decision='approve' then
+    perform internal.assert_post_contacts_ready(post.id,true);
+    perform internal.assert_posting_verification_ready(post.id,true);
+    -- A video still waiting for the server's conversion (kept private until
+    -- then) is never approved: the post waits for it.
+    if exists (select 1 from private.post_media pm join private.media_objects m on m.id = pm.object_id
+        where pm.post_id = post.id and m.kind = 'video' and m.copied_at is null
+          and jsonb_typeof(m.video_facts->'problem') = 'string') then
+      raise exception 'a video is still being processed' using errcode = 'PT409', detail = 'video_processing';
+    end if;
+  end if;
+  if p_decision = 'reject' then
+    update private.post_activations set released_at = statement_timestamp(), release_reason = 'moderation'
+      where post_id = post.id and released_at is null;
+    update private.posts set status = 'rejected', status_reason = btrim(p_reason), revision = revision + 1
+      where id = post.id;
+    -- A rejected post does not use the free week.
+    delete from private.intro_trial_requests r where r.post_id = post.id;
+  elsif original_id is not null then
+    merged := internal.apply_post_edit(original_id, post.id);
+    rev := (merged->>'revision')::integer;
+  else
+    if post.kind='event' then perform internal.assert_event_duplicate_absent(post.id,true); end if;
+    if not exists(select 1 from private.current_account_access u where u.id=post.owner_id) then
+      raise exception 'post owner is no longer eligible' using errcode='PT409';
+    end if;
+    -- A post submitted without a plan waits for the free week: its 7 days
+    -- start now, at approval.
+    if post.kind <> 'event' and exists(select 1 from private.intro_trial_requests r where r.post_id = post.id)
+      and not exists(select 1 from internal.post_funding(post.id)) then
+      perform internal.start_intro_trial(post.id);
+    end if;
+    delete from private.intro_trial_requests r where r.post_id = post.id;
+    select f.funded_until, f.max_photos, f.max_videos into funded_until, photo_limit, video_limit
+      from internal.post_funding(post.id) f;
+    if funded_until is null or funded_until <= (case when post.kind='event' then clock_timestamp() else statement_timestamp() end) then
+      raise exception 'funding or event window has ended' using errcode = 'PT409';
+    end if;
+    if (select count(distinct pm.object_id) from private.post_media pm where pm.post_id=post.id and pm.purpose<>'video')>photo_limit
+      or (select count(distinct pm.object_id) from private.post_media pm where pm.post_id=post.id and pm.purpose='video')>video_limit then
+      raise exception 'funded media allowance changed since submission' using errcode='PT409';
+    end if;
+    update private.posts set status = 'live', published_at = statement_timestamp(), visible_until = funded_until,
+      revision = revision + 1 where id = post.id;
+    perform internal.write_post_projection(post.id);
+    if post.kind='event' and (funded_until<=clock_timestamp() or not exists(
+      select 1 from private.current_account_access u where u.id=post.owner_id)) then
+      raise exception 'event window or owner is no longer eligible' using errcode='PT409';
+    end if;
+
+  end if;
+  if p_decision='approve' then
+    perform internal.assert_post_contacts_ready(coalesce(original_id,post.id),true);
+    perform internal.assert_posting_verification_ready(coalesce(original_id,post.id),true);
+  end if;
+  perform internal.staff_actor('post:moderate'); -- authority after claim-row and media waits
+  insert into private.moderation_log (post_id, edit_id, staff_id, decision, post_revision, reason, price_only, self_approved)
+  values (coalesce(original_id, post.id), case when original_id is not null then post.id end, actor, p_decision,
+    p_expected_revision, nullif(btrim(coalesce(p_reason, '')), ''), coalesce((merged->>'price_only')::boolean, false),
+    v_self);
+  if original_id is not null then
+    return jsonb_build_object('id', post.id, 'edit_of', original_id,
+      'status', case when p_decision = 'approve' then 'merged' else 'rejected' end, 'post_revision', rev,
+      'price_only', coalesce((merged->>'price_only')::boolean, false));
+  end if;
+  return jsonb_build_object('id', post.id, 'status', case when p_decision = 'approve' then 'live' else 'rejected' end,
+    'visible_until', funded_until);
+end;
+$function$;
+alter function internal.moderate_post(uuid,integer,text,text,text,uuid) owner to postgres;
+revoke all on function internal.moderate_post(uuid,integer,text,text,text,uuid) from public;
+grant execute on function internal.moderate_post(uuid,integer,text,text,text,uuid) to authenticated;
 
 commit;

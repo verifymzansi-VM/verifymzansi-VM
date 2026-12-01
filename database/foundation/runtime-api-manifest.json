@@ -6875,7 +6875,26 @@
         "authenticated": false,
         "service_role": true
       },
-      "authority": "Service role only (the owner, in the SQL editor): gives every ready video that gave up three fresh tries, and clears the copies record of every ready video converted to a separate '.hd.mp4' file so the job makes its copies again; videos with a live claim are left alone. Answers the two counts only."
+      "authority": "Service role only (the owner, in the SQL editor): gives every ready video that gave up three fresh tries, and sends every ready video converted to a separate '.hd.mp4' file through the job again (its recorded copies stay until the new run records its own); videos with a live claim are left alone; no post changes. Answers the two counts only."
+    },
+    {
+      "name": "held_videos",
+      "updates": ["updates/20261201160000_video_copy_retries.sql"],
+      "arguments": [
+        {
+          "name": "p_posts",
+          "sqlType": "uuid[]",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Signed in: for up to 50 posts, the videos still waiting for the server's conversion ('processing') or that gave up ('failed'), with each one's post and key; only on the caller's own posts, or on any post for staff holding post:moderate. Read only."
     }
   ]
 }

@@ -79,13 +79,18 @@ function privateBucket(environment: NodeJS.ProcessEnv) {
   return environment.R2_PRIVATE_BUCKET || "verifymzansi-private";
 }
 
-/** Purges these keys from the edge cache (when set up); a failure is only logged. */
-async function purgeKeys(keys: string[], environment: NodeJS.ProcessEnv) {
+/**
+ * Purges these keys from the edge cache (when set up). A failure is only
+ * logged, unless `required`: then it throws, so the attempt fails and a
+ * later one purges again.
+ */
+async function purgeKeys(keys: string[], environment: NodeJS.ProcessEnv, required = false) {
   const purge = cloudflareEdgePurge(environment);
   if (!purge) return;
   try {
     await purge.purge(keys, AbortSignal.timeout(PURGE_TIMEOUT_MS));
-  } catch {
+  } catch (error) {
+    if (required) throw error;
     log.warn("Video copy edge purge failed; the cached answer expires on its own", {
       keys: keys.length,
     });
@@ -201,13 +206,23 @@ export async function storeVideoCopy(
     contentType: "video/mp4",
     cacheControl: MEDIA_CACHE_CONTROL,
   });
-  await purgeKeys([key], environment);
+  // The converted file replaced the original at the video's own address: an
+  // edge copy of the original must go, so a failed purge fails the attempt.
+  await purgeKeys([key], environment, claim.copy === "hd");
   return null;
 }
 
-/** Deletes a video's copies and purges them from the edge cache (when set up). */
-async function removeCopies(objectKey: string, environment: NodeJS.ProcessEnv) {
-  const keys = videoCopyKeys(objectKey);
+/**
+ * A video removed while it was copied: deletes its copies and, when this job
+ * stored a converted file at its own address, that file too; purges them
+ * (media clean-up deletes the rest with the video).
+ */
+async function removeCopies(
+  objectKey: string,
+  convertedHere: boolean,
+  environment: NodeJS.ProcessEnv
+) {
+  const keys = [...videoCopyKeys(objectKey), ...(convertedHere ? [objectKey] : [])];
   await deleteManyFromR2(publicBucket(environment), keys);
   await purgeKeys(keys, environment);
 }
@@ -218,9 +233,11 @@ async function removeCopies(objectKey: string, environment: NodeJS.ProcessEnv) {
  * the original at the video's key, so the database records no separate
  * converted file; once recorded, the held original is deleted from the
  * private bucket (and a '.hd.mp4' file of an earlier conversion from the
- * public one). When the video was removed meanwhile, or a failed video gets
- * no more tries, its copies are deleted and purged by the key the database
- * answers; giving up raises an alert.
+ * public one). When the video was removed meanwhile, its copies (and a
+ * converted file this job stored) are deleted and purged by the key the
+ * database answers. A failed attempt deletes nothing: a later one replaces
+ * what it stored, and media clean-up deletes it with the video; recorded
+ * copies (of an earlier run) keep playing. Giving up raises an alert.
  */
 export async function finishVideoCopies(
   service: FoundationServiceApi,
@@ -257,8 +274,7 @@ export async function finishVideoCopies(
       log.warn("Converted video's original not deleted; media clean-up deletes it with the video");
     }
   }
-  if (result.status === "removed" || result.status === "failed" || result.status === "gave_up")
-    await removeCopies(result.object_key, environment);
+  if (result.status === "removed") await removeCopies(result.object_key, job.hd, environment);
   return result.status;
 }
 

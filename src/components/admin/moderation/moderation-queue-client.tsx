@@ -22,6 +22,7 @@ import { ContentDecisionDialog } from "@/components/admin/content-decision-dialo
 import { useContentDecision } from "@/components/admin/use-content-decision";
 import { ClaimBadge, ClaimGate } from "@/components/admin/queue-claims";
 import { claimTypeOf } from "@/lib/admin/moderation-items";
+import { HELD_VIDEO_MESSAGES } from "@/lib/media/video-copies";
 
 interface ModerationQueueClientProps {
   items: ModerationItem[];
@@ -228,7 +229,10 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                           size="sm"
                           variant="ghost"
                           className="h-8 min-w-0 text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-950"
-                          disabled={claim.blocked}
+                          disabled={claim.blocked || Boolean(item.video_status)}
+                          title={
+                            item.video_status ? HELD_VIDEO_MESSAGES[item.video_status] : undefined
+                          }
                           onClick={(e) => {
                             e.stopPropagation();
                             openReview(item, "approve");
@@ -322,6 +326,12 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
               <Button
                 size="sm"
                 className="gap-1.5 bg-brand-green text-white hover:bg-brand-green/90 dark:bg-brand-green dark:text-white dark:hover:bg-brand-green/90"
+                disabled={Boolean(previewItem?.video_status)}
+                title={
+                  previewItem?.video_status
+                    ? HELD_VIDEO_MESSAGES[previewItem.video_status]
+                    : undefined
+                }
                 onClick={() => {
                   if (previewItem) openReview(previewItem, "approve");
                 }}

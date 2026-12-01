@@ -61,16 +61,16 @@
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1243,
-      "fingerprint": "5284253934224737a7a04f6bc12acd88"
+      "items": 1245,
+      "fingerprint": "61a6ceb00fceb760d3e0e8130535761a"
     },
     "function_grants": {
-      "items": 893,
-      "fingerprint": "578badbbd88ac5f6ca05db46c095898d"
+      "items": 895,
+      "fingerprint": "4ddb4a23f063283e02040c860e4e2805"
     },
     "function_metadata": {
-      "items": 1243,
-      "fingerprint": "7a5752522a9201bd5bebae3c1b0b70a1"
+      "items": 1245,
+      "fingerprint": "00f4a1bb7ff3bb7db92d9669f11841ff"
     },
     "indexes": {
       "items": 624,

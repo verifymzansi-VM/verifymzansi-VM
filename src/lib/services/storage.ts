@@ -727,10 +727,14 @@ export async function putR2Bytes(
   );
 }
 
-/** A stored object as a stream with its size, or null when it is missing. */
+/**
+ * A stored object (or the byte range asked for) as a stream, with the whole
+ * object's size, or null when it is missing.
+ */
 export async function getR2ObjectStream(
   bucket: string,
-  key: string
+  key: string,
+  range?: { offset: number; length: number }
 ): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null> {
   assertSafeStorageKey(key);
   const fixture = await playwrightStoragePath(bucket, key);
@@ -738,7 +742,8 @@ export async function getR2ObjectStream(
     const fs = await import("node:fs/promises");
     try {
       const bytes = new Uint8Array(await fs.readFile(fixture));
-      return { body: new Blob([bytes]).stream(), size: bytes.byteLength };
+      const part = range ? bytes.slice(range.offset, range.offset + range.length) : bytes;
+      return { body: new Blob([part]).stream(), size: bytes.byteLength };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;
@@ -746,20 +751,25 @@ export async function getR2ObjectStream(
   }
   const binding = await getR2BucketBinding(bucket);
   if (binding) {
-    const object = await binding.get(key);
-    return object
+    const object = await binding.get(key, range ? { range } : undefined);
+    return object && "body" in object
       ? { body: object.body as unknown as ReadableStream<Uint8Array>, size: object.size }
       : null;
   }
   try {
     const response = await getR2Client().send(
-      new GetObjectCommand({ Bucket: bucket, Key: key }),
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        ...(range ? { Range: `bytes=${range.offset}-${range.offset + range.length - 1}` } : {}),
+      }),
       r2SendOptions(r2TransferTimeoutMs())
     );
-    if (!response.Body || response.ContentLength === undefined) return null;
+    const total = Number(response.ContentRange?.split("/")[1] ?? response.ContentLength);
+    if (!response.Body || !Number.isFinite(total)) return null;
     return {
       body: response.Body.transformToWebStream() as ReadableStream<Uint8Array>,
-      size: response.ContentLength,
+      size: total,
     };
   } catch (error) {
     const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;

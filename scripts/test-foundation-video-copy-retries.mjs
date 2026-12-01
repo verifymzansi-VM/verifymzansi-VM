@@ -11,9 +11,10 @@
 // role runs the two new commands; a failed video waits 30 minutes, then 2
 // hours, then gives up; a run that died is tried again once its claim ends;
 // the health count sees a video waiting over an hour and one that gave up; the
-// re-queue command gives gave-up videos fresh tries and clears videos
-// converted to a separate file; a video can be finalized as video/quicktime,
-// a photo cannot.
+// re-queue command gives gave-up videos fresh tries and sends videos
+// converted to a separate file through the job again (keeping their copies);
+// held videos are listed to the post's owner only; a video can be finalized
+// as video/quicktime, a photo cannot.
 //
 //   node --import tsx scripts/test-foundation-video-copy-retries.mjs
 //
@@ -35,6 +36,10 @@ const BODIES = {
   "internal.finalize_media(uuid,integer,text,text,integer,integer)": [
     "533419a72ea0057c668ac6aff819f2cd",
     "437986d8daff609f68bb2cfcadd76789",
+  ],
+  "internal.moderate_post(uuid,integer,text,text,text,uuid)": [
+    "10379c34d9570cdd28e07eed9d099ff9",
+    "773d7c587a49b73447a1120b6dd8868c",
   ],
 };
 const COMMANDS = ["api.video_copies_health()", "api.requeue_video_copies()"];
@@ -201,8 +206,9 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     assert.deepEqual(
       { ...row(converted), wait_minutes: undefined },
       {
-        converted_key: null,
-        light_key: null,
+        // Its recorded copies stay until the new run records its own.
+        converted_key: `media/${converted}.hd.mp4`,
+        light_key: `media/${converted}.light.mp4`,
         copy_attempt: 0,
         copied: false,
         wait_minutes: undefined,
@@ -211,6 +217,25 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     assert.equal(row(live).converted_key, `media/${live}.hd.mp4`, "a live claim is left alone");
     const ids = claim().map((item) => item.object_id);
     assert.ok(ids.includes(gaveUp) && ids.includes(converted), JSON.stringify(ids));
+  });
+
+  await check("held videos: the post's owner sees them, another member does not", () => {
+    const id = q(`select vmtest.video('${seller.id}');`);
+    q(`update private.media_objects set video_facts='{"problem":"bitrate"}' where id='${id}';`);
+    const post = q(`select vmtest.posted('${seller.id}','${id}');`);
+    const held = (who) =>
+      json(kit.member(who, `select api.held_videos(array['${post}']::uuid[]);`));
+    assert.deepEqual(held(seller), [
+      { post_id: post, object_key: `media/${id}`, state: "processing" },
+    ]);
+    assert.deepEqual(held(world.user("vcr-other")), []);
+    q(`update private.media_objects set copy_attempt=3 where id='${id}';`);
+    assert.equal(held(seller)[0].state, "failed");
+    for (const role of ["anon", "service_role"])
+      assert.equal(
+        q(`select has_function_privilege('${role}','api.held_videos(uuid[])','execute');`),
+        "f"
+      );
   });
 
   await check("a video can be finalized as video/quicktime; a photo cannot", () => {

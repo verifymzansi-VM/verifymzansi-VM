@@ -225,8 +225,30 @@ async function copyVideo(env: Env, copier: CopierStub, job: Job) {
     console.error("ALERT video copies gave up after 3 attempts", { objectId: job.objectId });
 }
 
+/**
+ * Once an hour (the first run of each hour), before anything else so a busy
+ * instance never skips it: the app checks how many posted videos wait for
+ * copies and logs an ALERT when any do.
+ */
+async function checkHealth(env: Env, scheduledTime: number) {
+  if (new Date(scheduledTime).getUTCMinutes() >= 5) return;
+  try {
+    const answered = await appRequest(env, APP_PATH, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "health" }),
+    });
+    await answered.body?.cancel();
+    if (!answered.ok)
+      console.error("ALERT video copies health check refused", { status: answered.status });
+  } catch (error) {
+    console.error("ALERT video copies health check failed", { error: String(error) });
+  }
+}
+
 /** One video per run, on a reserved instance, so a run stays inside its time limit. */
-async function run(env: Env) {
+async function run(env: Env, scheduledTime: number) {
+  await checkHealth(env, scheduledTime);
   let copier: CopierStub | undefined;
   for (let index = 0; index < INSTANCES && !copier; index++) {
     const candidate = env.VIDEO_COPIER.getByName(`copier-${index}`);
@@ -254,8 +276,8 @@ async function run(env: Env) {
 }
 
 const worker: ScheduledWorker<Env> = {
-  async scheduled(_event, env) {
-    await run(env);
+  async scheduled(event, env) {
+    await run(env, event.scheduledTime);
   },
   async fetch(request, env, ctx) {
     if (request.method === "POST")

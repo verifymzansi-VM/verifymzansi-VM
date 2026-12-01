@@ -165,12 +165,13 @@ describe("storeVideoCopy", () => {
     expect(storage.putR2Bytes).not.toHaveBeenCalled();
   });
 
-  it("still stores when the edge purge fails (the cached answer expires on its own)", async () => {
+  it("fails the attempt when the converted file's edge purge fails (a retry purges again)", async () => {
     const bytes = fixture("pass-1280x720-main-60fps-silent.mp4");
     edge.purge.mockRejectedValueOnce(new Error("purge refused"));
     const { api } = service(live);
-    expect(await storeVideoCopy(api, { ...claim, originalBytes: bytes.length }, bytes)).toBeNull();
-    expect(storage.putR2Bytes).toHaveBeenCalledOnce();
+    await expect(
+      storeVideoCopy(api, { ...claim, originalBytes: bytes.length }, bytes)
+    ).rejects.toThrow("purge refused");
   });
 
   it("fails when storage does not confirm the write", async () => {
@@ -242,13 +243,26 @@ describe("finishVideoCopies", () => {
     expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
   });
 
-  it.each(["removed", "failed", "gave_up"])(
-    "%s: deletes and purges the copies under the database's key",
+  it("removed: deletes and purges the copies under the database's key", async () => {
+    expect(await finish("removed", "done").result).toBe("removed");
+    const copies = [`${key}.light.mp4`, `${key}.hd.mp4`];
+    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", copies);
+    expect(edge.purge).toHaveBeenCalledWith(copies, expect.any(AbortSignal));
+  });
+
+  it("removed after this job stored a converted file: deletes that file at the video's address too", async () => {
+    expect(await finish("removed", "done", { hd: true }).result).toBe("removed");
+    const keys = [`${key}.light.mp4`, `${key}.hd.mp4`, key];
+    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", keys);
+    expect(edge.purge).toHaveBeenCalledWith(keys, expect.any(AbortSignal));
+  });
+
+  it.each(["failed", "gave_up"])(
+    "%s: deletes nothing (recorded copies keep playing; a later attempt replaces what this one stored)",
     async (status) => {
-      expect(await finish(status, status === "removed" ? "done" : "failed").result).toBe(status);
-      const copies = [`${key}.light.mp4`, `${key}.hd.mp4`];
-      expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", copies);
-      expect(edge.purge).toHaveBeenCalledWith(copies, expect.any(AbortSignal));
+      expect(await finish(status, "failed").result).toBe(status);
+      expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
+      expect(storage.deleteFromR2).not.toHaveBeenCalled();
     }
   );
 

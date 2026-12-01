@@ -80,11 +80,12 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
-## Video copy retries, MOV uploads and the copies health count, 1 December 2026
+## Video copy retries, held videos and the copies health count, 1 December 2026
 
 `20261201160000_video_copy_retries.sql` is pending (see the applied register).
-Review fixes for the video copies job. Two replaced function bodies and two new
-API commands; nothing removed or renamed, no read changes shape (expand only).
+Review fixes for the video copies job. Three replaced function bodies and three
+new API commands; nothing removed or renamed, no read changes shape (expand
+only).
 
 - **Retries wait.** `api.record_video_copies` no longer frees a failed video at
   once: the next try waits 30 minutes after the first failure and 2 hours after
@@ -97,18 +98,26 @@ API commands; nothing removed or renamed, no read changes shape (expand only).
 - **Re-queue.** `api.requeue_video_copies` (service role; the owner runs
   `select api.requeue_video_copies();` in the SQL editor) gives every ready
   video that gave up three fresh tries, and sends videos converted to a separate
-  `.hd.mp4` file before this update through the job again (their copies are
-  cleared and made again; the converted file then replaces the original at the
-  video's own key). Videos with a live claim are left alone.
-- **MOV uploads.** `internal.finalize_media` also accepts `video/quicktime` for
-  a video. The website stores such a file (and any video that breaks the keep
-  rule or carries extra tracks) in the private bucket; the copies job converts
-  it and stores the MP4 at the video's public key.
+  `.hd.mp4` file before this update through the job again (their recorded copies
+  stay until the new run records its own; the converted file then replaces the
+  original at the video's own key). Videos with a live claim are left alone. No
+  post changes: nothing becomes public here.
+- **Held videos.** `internal.finalize_media` also accepts `video/quicktime` for
+  a video. The website keeps such a file (and any video that breaks the keep
+  rule, extra tracks included) in the private bucket until the copies job has
+  converted it. `internal.moderate_post` refuses to approve a post (or edit)
+  while one of its videos waits (PT409, `video_processing`), so a held video
+  only becomes public through an approved post. `api.held_videos` (signed in)
+  lists such videos ('processing', or 'failed' once the job gave up) for up to
+  50 posts, on the caller's own posts or for staff holding `post:moderate`; the
+  website plays them to those people through a signed-in, uncached route.
 
 ORDER: apply first, then deploy (the standard order). The live website never
 sends `video/quicktime` and never calls the new commands; `record_video_copies`
-answers exactly as before. It refuses with 55000 unless the two replaced
-functions have their reviewed bodies (or this update's). Read-only preflight:
+answers exactly as before; its approvals of a post whose rule-breaking video is
+not yet converted are refused for those few minutes. It refuses with 55000
+unless the three replaced functions have their reviewed bodies (or this
+update's). Read-only preflight:
 `../preflight/20261201160000_video_copy_retries.check.sql` (expect one summary
 row reading "update not applied"); rollback:
 `../rollback/20261201160000_video_copy_retries.down.sql` (revert the website

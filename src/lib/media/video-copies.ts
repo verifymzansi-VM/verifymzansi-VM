@@ -88,3 +88,12 @@ export function prefersLightCopy(
     return true;
   return phoneSizedScreen;
 }
+
+/** A video the server still converts, or could not convert (src/lib/foundation/held-videos.ts). */
+export type HeldVideoState = "processing" | "failed";
+
+/** What a post's owner and reviewing staff see for such a video. */
+export const HELD_VIDEO_MESSAGES: Record<HeldVideoState, string> = {
+  processing: "Video processing — check back in a few minutes.",
+  failed: "We couldn't process this video. Please upload a different one.",
+};

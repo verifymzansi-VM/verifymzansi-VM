@@ -91,9 +91,11 @@ function isHdr(input) {
   return /smpte2084|arib-std-b67/.test(probe.stdout ?? "");
 }
 
-/** The filters and colour tags for a mode: tone-mapped first when the source is HDR. */
+/** The filters and colour tags for a mode: tone-mapped last when the source is HDR. */
 function videoFilters(mode, input) {
-  if (canToneMap && isHdr(input)) return ["-vf", `${TONE_MAP},${SCALE[mode]}`, ...BT709];
+  // Smaller and at most 30 fps first: tone mapping works on every pixel, so a
+  // 4K 60 fps source would cost several times more.
+  if (canToneMap && isHdr(input)) return ["-vf", `${SCALE[mode]},fps=30,${TONE_MAP}`, ...BT709];
   return ["-vf", SCALE[mode]];
 }
 

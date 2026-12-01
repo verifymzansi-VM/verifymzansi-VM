@@ -6,8 +6,9 @@
 -- "summary" row, then one row per problem. Apply the update only when the
 -- summary is the only row and reads "update not applied".
 --
--- The summary says whether internal.record_video_copies and
--- internal.finalize_media have the reviewed bodies (update not applied) or the
+-- The summary says whether internal.record_video_copies,
+-- internal.finalize_media and internal.moderate_post have the reviewed bodies
+-- (update not applied) or the
 -- update's (already applied), and counts the posted videos waiting for copies,
 -- those that gave up after three tries, and those converted to a separate
 -- '.hd.mp4' file (api.requeue_video_copies sends both of the last two through
@@ -17,7 +18,8 @@ do $$begin
 end$$;
 with expected(sig, reviewed, updated) as (values
   ('internal.record_video_copies(uuid,uuid,boolean,boolean,text)', 'c5fd63cc84ece2387f825562b0c870a0', 'fa2c436b4a1d5dcc10da8d9e1901fa56'),
-  ('internal.finalize_media(uuid,integer,text,text,integer,integer)', '533419a72ea0057c668ac6aff819f2cd', '437986d8daff609f68bb2cfcadd76789')
+  ('internal.finalize_media(uuid,integer,text,text,integer,integer)', '533419a72ea0057c668ac6aff819f2cd', '437986d8daff609f68bb2cfcadd76789'),
+  ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '10379c34d9570cdd28e07eed9d099ff9', '773d7c587a49b73447a1120b6dd8868c')
 ),
 bodies as (
   select e.*, (select md5(replace(p.prosrc, E'\r\n', E'\n')) from pg_proc p

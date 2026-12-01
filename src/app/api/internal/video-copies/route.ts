@@ -11,13 +11,17 @@ import {
   VIDEO_COPY_JOBS_PER_RUN,
 } from "@/lib/foundation/video-copy-jobs";
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
+import { createLogger } from "@/lib/utils/logger";
+
+const log = createLogger("VideoCopiesRoute");
 
 /**
  * The video copies job (video plan, phase 3), called only by the video copies
  * Worker (workers/video-copies.ts) with its own secret, VIDEO_COPIES_SECRET
  * (no other job's secret is accepted here; without it every call is refused):
- * - POST {"action":"claim","limit":1}: a video to copy (once an hour the
- *   claim also checks the copies health count and logs an alert);
+ * - POST {"action":"claim","limit":1}: a video to copy;
+ * - POST {"action":"health"}: the copies health count, with an ALERT log line
+ *   when videos wait (the Worker asks once an hour, even while it is busy);
  * - GET ?object=<id>&token=<claim token>&source=original|played: the file the
  *   container reads, while that claim is live;
  * - PUT ?object=<id>&token=<claim token>&copy=light|hd&original=<bytes>: one
@@ -30,6 +34,7 @@ const command = z.discriminatedUnion("action", [
     action: z.literal("claim"),
     limit: z.number().int().min(1).max(VIDEO_COPY_JOBS_PER_RUN),
   }),
+  z.strictObject({ action: z.literal("health") }),
   z.strictObject({
     action: z.literal("finish"),
     objectId: z.uuid(),
@@ -53,6 +58,11 @@ const upload = z.strictObject({
 
 function authorized(request: Request) {
   const key = process.env.VIDEO_COPIES_SECRET;
+  // Never another job's key instead: the job stops, and says so loudly.
+  if (!key || key.length < 32)
+    log.error("ALERT VIDEO_COPIES_SECRET is not set: video copies refused, no video is converted", {
+      alert: "video_copies_secret_missing",
+    });
   const supplied = Buffer.from(request.headers.get("authorization") ?? ""),
     expected = Buffer.from(key ? `Bearer ${key}` : "");
   return (
@@ -67,11 +77,6 @@ function reply(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: NO_STORE });
 }
 
-/** The job runs every 5 minutes: the first run of each hour checks the health count. */
-function firstRunOfTheHour(now = new Date()) {
-  return now.getUTCMinutes() < 5;
-}
-
 export async function POST(request: Request) {
   if (!authorized(request)) return reply({ error: "Unauthorized" }, 401);
   let input;
@@ -82,10 +87,9 @@ export async function POST(request: Request) {
   }
   try {
     const service = createFoundationServiceApi();
-    if (input.action === "claim") {
-      if (firstRunOfTheHour()) await checkVideoCopiesHealth(service);
+    if (input.action === "claim")
       return reply({ jobs: await claimVideoCopyJobs(service, input.limit) });
-    }
+    if (input.action === "health") return reply({ health: await checkVideoCopiesHealth(service) });
     return reply({ result: await finishVideoCopies(service, input) });
   } catch {
     return reply({ error: "Video copies job could not be completed" }, 503);
