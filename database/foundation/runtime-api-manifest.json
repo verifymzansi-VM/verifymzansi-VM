@@ -6800,14 +6800,14 @@
           "optional": false
         }
       ],
-      "returns": "text",
+      "returns": "jsonb",
       "volatility": "s",
       "execute": {
         "anon": false,
         "authenticated": false,
         "service_role": true
       },
-      "authority": "Service role only (the upload server, before it stores a video copy): the video's key while this claim's token is current, its lease is running and the video is still ready; else null. Reads only."
+      "authority": "Service role only (the upload server, before it stores a video copy): the video's key and length in milliseconds while this claim's token is current, its lease is running and the video is still ready; else null. Reads only."
     },
     {
       "name": "record_video_copies",

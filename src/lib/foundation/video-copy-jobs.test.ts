@@ -81,19 +81,31 @@ describe("claimVideoCopyJobs", () => {
 });
 
 describe("videoCopyProblem", () => {
+  const size = (bytes: number) => ({ bytes, durationMs: null });
+
   it("accepts a light copy that is small and smaller than its original", () => {
-    expect(videoCopyProblem("light", mp4Head(), facts(540, 960), 1_000_000)).toBeNull();
-    expect(videoCopyProblem("light", mp4Head(), facts(720, 1280), 1_000_000)).toBe("light_size");
-    expect(videoCopyProblem("light", mp4Head(), facts(540, 960), 64)).toBe("not_smaller");
+    expect(videoCopyProblem("light", mp4Head(), facts(540, 960), size(1_000_000))).toBeNull();
+    expect(videoCopyProblem("light", mp4Head(), facts(720, 1280), size(1_000_000))).toBe(
+      "light_size"
+    );
+    expect(videoCopyProblem("light", mp4Head(), facts(540, 960), size(64))).toBe("not_smaller");
+  });
+
+  it("refuses a copy much shorter than its video (cut short by the size cap)", () => {
+    const original = { bytes: 1_000_000, durationMs: 10_600 };
+    expect(videoCopyProblem("hd", mp4Head(), facts(1080, 1920), original)).toBe("too_short");
+    expect(
+      videoCopyProblem("hd", mp4Head(), facts(1080, 1920), { ...original, durationMs: 10_500 })
+    ).toBeNull();
   });
 
   it("needs every copy to meet the keep rule", () => {
-    expect(videoCopyProblem("hd", new Uint8Array(64), facts(1080, 1920), 1)).toBe("not_mp4");
-    expect(videoCopyProblem("hd", mp4Head(), null, 1)).toBe("not_mp4");
-    expect(videoCopyProblem("hd", mp4Head(), { ...facts(1080, 1920), faststart: false }, 1)).toBe(
-      "not_faststart"
-    );
-    expect(videoCopyProblem("hd", mp4Head(), facts(1080, 1920), 1)).toBeNull();
+    expect(videoCopyProblem("hd", new Uint8Array(64), facts(1080, 1920), size(1))).toBe("not_mp4");
+    expect(videoCopyProblem("hd", mp4Head(), null, size(1))).toBe("not_mp4");
+    expect(
+      videoCopyProblem("hd", mp4Head(), { ...facts(1080, 1920), faststart: false }, size(1))
+    ).toBe("not_faststart");
+    expect(videoCopyProblem("hd", mp4Head(), facts(1080, 1920), size(1))).toBeNull();
   });
 });
 
@@ -102,7 +114,9 @@ describe("storeVideoCopy", () => {
 
   it("stores a copy beside the video the live claim names, cached like every file", async () => {
     const bytes = fixture("pass-1280x720-main-60fps-silent.mp4");
-    const { api, rpc } = service({ video_copy_claim: { data: key } });
+    const { api, rpc } = service({
+      video_copy_claim: { data: { object_key: key, duration_ms: null } },
+    });
     expect(await storeVideoCopy(api, { ...claim, originalBytes: bytes.length }, bytes)).toBeNull();
     expect(rpc).toHaveBeenCalledWith("video_copy_claim", {
       p_object_id: id,
@@ -124,7 +138,7 @@ describe("storeVideoCopy", () => {
   });
 
   it("stores nothing that breaks the rule", async () => {
-    const { api } = service({ video_copy_claim: { data: key } });
+    const { api } = service({ video_copy_claim: { data: { object_key: key, duration_ms: null } } });
     expect(await storeVideoCopy(api, claim, fixture("fail-moov-at-end.mp4"))).toBe("not_faststart");
     const light = fixture("pass-1280x720-main-60fps-silent.mp4");
     expect(

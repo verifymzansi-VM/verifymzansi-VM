@@ -2,7 +2,7 @@
 -- Do not edit; change the schema with a reviewed file in database/foundation/updates/.
 
 CREATE OR REPLACE FUNCTION api.video_copy_claim(p_object_id uuid, p_claim_token uuid)
- RETURNS text
+ RETURNS jsonb
  LANGUAGE sql
  STABLE
  SET search_path TO 'pg_catalog'

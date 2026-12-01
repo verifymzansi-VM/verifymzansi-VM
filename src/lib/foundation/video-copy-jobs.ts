@@ -25,6 +25,8 @@ const log = createLogger("VideoCopyJobs");
 export const VIDEO_COPY_JOBS_PER_RUN = 1;
 /** The light copy's short side (it is never larger than its original's). */
 const LIGHT_SHORT_SIDE = 540;
+/** A copy must last at least this share of its video (a size cap can cut one short). */
+const MIN_LENGTH_SHARE = 0.95;
 const VIDEO_KEY = /^media\/[0-9a-f-]{36}$/;
 
 const claimedJob = z.strictObject({
@@ -34,6 +36,12 @@ const claimedJob = z.strictObject({
   size_bytes: z.number().int().positive().max(MAX_VIDEO_UPLOAD_BYTES),
   convert: z.boolean(),
 });
+const liveClaim = z
+  .strictObject({
+    object_key: z.string().regex(VIDEO_KEY),
+    duration_ms: z.number().int().positive().nullable(),
+  })
+  .nullable();
 const finished = z.strictObject({
   status: z.enum(["recorded", "removed", "released", "failed", "gave_up"]),
   object_key: z.string().regex(VIDEO_KEY),
@@ -83,18 +91,23 @@ export async function claimVideoCopyJobs(
 
 /**
  * Why a copy cannot be stored, or null when it can: it must be an MP4 that
- * meets the keep rule (so every phone plays it), and a light copy must have a
- * short side of at most 540 pixels and be smaller than its original.
+ * meets the keep rule (so every phone plays it) and lasts at least 95% of its
+ * video (a conversion cut short by the size cap is never played), and a light
+ * copy must have a short side of at most 540 pixels and be smaller than its
+ * original.
  */
 export function videoCopyProblem(
   copy: VideoCopy,
   bytes: Uint8Array,
   facts: VideoFileFacts | null,
-  originalBytes: number
+  original: { bytes: number; durationMs: number | null }
 ): string | null {
   if (detectMimeFromMagicBytes(bytes) !== "video/mp4" || !facts) return "not_mp4";
   const rule = videoRuleProblem(facts, bytes.length);
   if (rule) return rule;
+  if (original.durationMs && facts.seconds * 1000 < original.durationMs * MIN_LENGTH_SHARE)
+    return "too_short";
+  const originalBytes = original.bytes;
   if (copy === "light") {
     if (Math.min(facts.video.width, facts.video.height) > LIGHT_SHORT_SIDE) return "light_size";
     if (bytes.length >= originalBytes) return "not_smaller";
@@ -119,14 +132,13 @@ export async function storeVideoCopy(
     p_claim_token: claim.claimToken,
   });
   if (live.error) throw new Error("Video copy claim could not be checked");
-  const objectKey = z.string().regex(VIDEO_KEY).nullable().parse(live.data);
-  if (!objectKey) return "claim_gone";
-  const problem = videoCopyProblem(
-    claim.copy,
-    bytes,
-    await readVideoBytesFacts(bytes),
-    claim.originalBytes
-  );
+  const video = liveClaim.parse(live.data);
+  if (!video) return "claim_gone";
+  const objectKey = video.object_key;
+  const problem = videoCopyProblem(claim.copy, bytes, await readVideoBytesFacts(bytes), {
+    bytes: claim.originalBytes,
+    durationMs: video.duration_ms,
+  });
   if (problem) {
     log.warn("Video copy refused", { copy: claim.copy, problem });
     return problem;

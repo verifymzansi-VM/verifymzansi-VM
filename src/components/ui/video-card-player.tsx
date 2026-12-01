@@ -42,9 +42,10 @@ export type MuteControlVisibility = "auto" | "always" | "hidden";
 /** Check if a URL points to a video file by extension. */
 export function isVideoUrl(url: string | null | undefined): boolean {
   if (!url) return false;
+  // The query and fragment (such as the '#light' mark) are not part of the name.
   return (
     url
-      .split("?")[0]
+      .split(/[?#]/)[0]!
       .toLowerCase()
       .match(/\.(mp4|webm|ogg|mov)$/) != null
   );

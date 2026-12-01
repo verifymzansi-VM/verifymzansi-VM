@@ -13,9 +13,9 @@
 --   post that have no copies yet, newest first, each claimed for 30 minutes
 --   and at most 3 times; 'convert' says the upload broke the keep rule
 --   (video_facts.problem), so the HD file is converted too.
--- - api.video_copy_claim (service role): the video's key while a claim is
---   live (its token, the video still ready), else null; the upload server
---   stores a copy only then.
+-- - api.video_copy_claim (service role): the video's key and length while a
+--   claim is live (its token, the video still ready), else null; the upload
+--   server stores a copy only then, and only one as long as the video.
 -- - api.record_video_copies (service role, the claim's token) ends a claim:
 --   'done' records which copies were stored; 'busy' gives the attempt back;
 --   'failed' frees the video for the next run ('gave_up' after the third
@@ -106,11 +106,12 @@ $$;
 revoke all on function internal.claim_video_copy_jobs(integer) from public,anon,authenticated,service_role;
 grant execute on function internal.claim_video_copy_jobs(integer) to service_role;
 
--- Service role: the video's key while this claim is live and the video is
--- still ready, else null (a copy is stored only then).
+-- Service role: the video's key and length while this claim is live and the
+-- video is still ready, else null (a copy is stored only then).
 create or replace function internal.video_copy_claim(p_object_id uuid, p_claim_token uuid)
-returns text language sql stable security definer set search_path = pg_catalog as $$
-  select m.object_key from private.media_objects m
+returns jsonb language sql stable security definer set search_path = pg_catalog as $$
+  select jsonb_build_object('object_key', m.object_key, 'duration_ms', m.duration_ms)
+  from private.media_objects m
   where m.id = p_object_id and m.kind = 'video' and m.state = 'ready'
     and m.copy_token = p_claim_token and m.copy_lease_until > statement_timestamp()
 $$;
@@ -166,7 +167,7 @@ revoke all on function api.claim_video_copy_jobs(integer) from public,anon,authe
 grant execute on function api.claim_video_copy_jobs(integer) to service_role;
 
 create or replace function api.video_copy_claim(p_object_id uuid, p_claim_token uuid)
-returns text language sql stable set search_path = pg_catalog as $$
+returns jsonb language sql stable set search_path = pg_catalog as $$
   select internal.video_copy_claim(p_object_id, p_claim_token)
 $$;
 revoke all on function api.video_copy_claim(uuid,uuid) from public,anon,authenticated,service_role;

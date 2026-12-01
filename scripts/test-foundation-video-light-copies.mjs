@@ -102,7 +102,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   const claim = (limit = 4) => json(service(`select api.claim_video_copy_jobs(${limit});`));
   const claimOf = (id) => claim().find((job) => job.object_id === id);
   const live = (id, token) =>
-    q(`select coalesce(api.video_copy_claim('${id}','${token}'),'none');`);
+    q(`select coalesce(api.video_copy_claim('${id}','${token}')->>'object_key','none');`);
   const recordSql = (id, token, light, hd, outcome) =>
     service(`select api.record_video_copies('${id}','${token}',${light},${hd},'${outcome}');`);
   const record = (...args) => json(recordSql(...args));

@@ -7,9 +7,11 @@
 -- copy columns. Videos then play their originals again. Copies already stored
 -- stay in storage until their video is deleted (media clean-up deletes the
 -- '.light.mp4' and '.hd.mp4' keys of every object it removes).
--- Undo the website first (revert its pull request): the reverted website no
--- longer reads the new fields, and its video copies Worker no longer calls the
--- dropped commands.
+-- Run this rollback SQL first, then revert the website (its pull request): the
+-- reverted website's strict parsers refuse the new read fields, so they must
+-- be gone before it deploys. Between the two, the current website reads the
+-- old shape (the fields are optional) and its video copies job fails and
+-- retries until the website is reverted.
 -- It refuses (55000) unless the three read functions have this update's
 -- bodies (a later update changed one: undo that update first).
 begin;
