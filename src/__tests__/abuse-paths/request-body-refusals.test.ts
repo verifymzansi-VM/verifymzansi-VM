@@ -184,11 +184,11 @@ function streamed(bytes: number) {
 }
 
 const PIECE = 16 * 1024;
-/** Four times the largest route limit (256 KiB). */
-const HUGE = 1024 * 1024;
+/** Four times the largest route limit (512 KiB, the spreadsheet upload). */
+const HUGE = 2 * 1024 * 1024;
 /** The largest route limit, the piece that crosses it and the one the stream
  * queues ahead. */
-const READ_LIMIT = 256 * 1024 + 2 * PIECE;
+const READ_LIMIT = 512 * 1024 + 2 * PIECE;
 /** Valid JSON ("{}" and then spaces) in 16 KiB pieces, counting what is read. */
 function counted(bytes: number) {
   const encoder = new TextEncoder();

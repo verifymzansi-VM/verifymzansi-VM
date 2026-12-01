@@ -45,6 +45,7 @@
 // contacts Ozow, a bank or an email provider.
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { executeGrants } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
 import {
@@ -56,6 +57,7 @@ import {
 import { buildRestoredPostInput } from "../src/lib/foundation/restored-post-input.ts";
 
 const UPDATE = "20261201093857_b4_packages.sql";
+const FIX = "20261201130509_b4_package_options_alias.sql";
 /** The 30-day Multi-listing package term (20261114154823_slot_packages.sql). */
 const K30 = { id: "5b0f4c1e-2a7d-4c43-9b51-7e0d3f6a9c11", cents: 10000 };
 const COMMANDS = [
@@ -184,6 +186,15 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
       /^B4 packages: already applied; packages: \d+; running: \d+; team members on package grants: 0; renewals bought: 0$/,
     notApplied: /^B4 packages: update not applied/,
   });
+
+  // The follow-up fix 20261201130509_b4_package_options_alias.sql (production
+  // has both): the rest of these checks read api.get_my_package_options.
+  applySteps(database, [
+    {
+      label: FIX,
+      sql: readFileSync(new URL(`../database/foundation/updates/${FIX}`, import.meta.url), "utf8"),
+    },
+  ]);
 
   await check("grants: members and staff call the commands; nobody calls the helpers", () => {
     const grants = executeGrants(json, [...COMMANDS, ...MEMBER_INTERNALS, ...HELPERS]);
