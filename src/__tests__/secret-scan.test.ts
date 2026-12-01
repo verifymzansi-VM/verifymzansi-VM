@@ -14,19 +14,19 @@ function getRule(name: string) {
 describe("secret scan allowlisting", () => {
   const fakeHash = "f".repeat(64);
   it("recognizes the exact public minimatch compatibility-patch fingerprint only", () => {
-    const hash = "e3c7f6ba399c094c400cce8cadcdab66eabe8dbf1f16ee1d960cef096095c239"; // secret-scan: allow public patch integrity
+    const hash = "1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22"; // secret-scan: allow public patch integrity
     const ruleName = "64-char hex string (potential encryption key)";
     for (const prefix of [
-      "  minimatch@11.0.1",
-      "      minimatch: 11.0.1",
-      "        version: 11.0.1",
+      "  minimatch@11.0.8",
+      "      minimatch: 11.0.8",
+      "        version: 11.0.8",
     ]) {
       const line = `${prefix}(patch_hash=${hash}):`;
       expect(shouldIgnoreSecretFinding({ filePath: "pnpm-lock.yaml", line, ruleName })).toBe(true);
       for (const unsafe of [
         line.replace(hash, fakeHash),
         `${line} ${fakeHash}`,
-        line.replace("11.0.1", "11.0.2"),
+        line.replace("11.0.8", "11.0.9"),
       ])
         expect(
           shouldIgnoreSecretFinding({ filePath: "pnpm-lock.yaml", line: unsafe, ruleName })
