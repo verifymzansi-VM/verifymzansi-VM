@@ -54,8 +54,12 @@ export const CLEANUP_LIMITS: Readonly<CleanupLimits> = Object.freeze({
 
 /** The original, its display variants and its two video copies (light and
  * converted, src/lib/media/video-copies.ts): deleted together, acknowledged
- * once. The edge purge by prefix covers every one of them. */
+ * once. The edge purge covers them by prefix (the video copies also by name). */
 const MEDIA_KEYS_PER_OBJECT = 1 + VARIANT_WIDTHS.length + 2;
+/** Plus the private bucket's copy of a held video (an upload kept private
+ * until the video copies job converted it, src/lib/foundation/media-upload.ts;
+ * a missing one is harmless). */
+const MEDIA_DELETES_PER_OBJECT = MEDIA_KEYS_PER_OBJECT + 1;
 
 function checkedLimits(override: Partial<CleanupLimits>): CleanupLimits {
   const limits = { ...CLEANUP_LIMITS, ...override };
@@ -127,6 +131,13 @@ export type EdgePurge = {
 const MEDIA_HOSTS = new Set(["media.verifymzansi.com", "media-staging.verifymzansi.com"]);
 /** Cloudflare accepts at most 100 prefixes in one purge request. */
 const PURGE_PREFIX_LIMIT = 100;
+/** Prefixes purged per object: its key, and its video copies by name. */
+const purgedKeys = (row: { object_key: string }) => [
+  row.object_key,
+  ...videoCopyKeys(row.object_key),
+];
+/** Objects one purge request covers. */
+const PURGE_OBJECT_LIMIT = Math.floor(PURGE_PREFIX_LIMIT / 3);
 /**
  * Purge requests one round may send (each is one subrequest, reserved before
  * the claim). After that many failures, or one setup error, the round's
@@ -519,6 +530,7 @@ async function cleanMedia({
   pause,
 }: RunContext) {
   const bucket = process.env.R2_PUBLIC_BUCKET || "verifymzansi-public";
+  const heldBucket = process.env.R2_PRIVATE_BUCKET || "verifymzansi-private";
   const result = {
     claimed: 0,
     deleted: 0,
@@ -542,14 +554,15 @@ async function cleanMedia({
   };
   const purgeCost = edgePurge ? PURGE_ATTEMPTS : 0;
   while (result.rounds < limits.rounds && elapsed() < limits.runMs && !signal.aborted) {
-    // Fixed cost: the claim (+ one batch delete) (+ up to three edge purge
-    // requests). Per row: the acknowledgement (+ one delete per key once
-    // storage has refused the batch request).
-    const fixed = (result.batchFallback ? 1 : 2) + purgeCost;
-    const perRow = result.batchFallback ? MEDIA_KEYS_PER_OBJECT + 1 : 1;
+    // Fixed cost: the claim (+ one batch delete in each bucket) (+ up to three
+    // edge purge requests). Per row: the acknowledgement (+ one delete per key
+    // once storage has refused the batch request).
+    const fixed = (result.batchFallback ? 1 : 3) + purgeCost;
+    const perRow = result.batchFallback ? MEDIA_DELETES_PER_OBJECT + 1 : 1;
     const limit = Math.min(
       limits.mediaClaimPerRound,
-      edgePurge ? PURGE_PREFIX_LIMIT : limits.mediaClaimPerRound,
+      // Each object takes three prefixes of the one purge request.
+      edgePurge ? PURGE_OBJECT_LIMIT : limits.mediaClaimPerRound,
       Math.floor((budget.remaining - fixed) / perRow)
     );
     if (limit < 1) break;
@@ -588,13 +601,21 @@ async function cleanMedia({
     result.failed += rows.length - pending.length;
     const deleted: MediaRow[] = [];
     if (!result.batchFallback && pending.length > 0) {
-      budget.take(1);
+      budget.take(2);
       try {
         const unconfirmed = new Set(
           await storage.deleteMany(bucket, pending.flatMap(mediaKeys), signal)
         );
+        const heldLeft = new Set(
+          await storage.deleteMany(
+            heldBucket,
+            pending.map((row) => row.object_key),
+            signal
+          )
+        );
         for (const row of pending) {
-          if (mediaKeys(row).some((key) => unconfirmed.has(key))) result.failed++;
+          if (mediaKeys(row).some((key) => unconfirmed.has(key)) || heldLeft.has(row.object_key))
+            result.failed++;
           else deleted.push(row);
         }
         pending = [];
@@ -613,16 +634,17 @@ async function cleanMedia({
       // and for the round's purge requests.
       const affordable: MediaRow[] = [];
       for (const row of pending) {
-        if (budget.remaining - affordable.length - purgeCost < MEDIA_KEYS_PER_OBJECT + 1) break;
-        budget.take(MEDIA_KEYS_PER_OBJECT);
+        if (budget.remaining - affordable.length - purgeCost < MEDIA_DELETES_PER_OBJECT + 1) break;
+        budget.take(MEDIA_DELETES_PER_OBJECT);
         affordable.push(row);
       }
       result.deferred += pending.length - affordable.length;
       await Promise.all(
         affordable.map(async (row) => {
-          const outcomes = await Promise.allSettled(
-            mediaKeys(row).map((key) => storage.deleteOne(bucket, key, signal))
-          );
+          const outcomes = await Promise.allSettled([
+            ...mediaKeys(row).map((key) => storage.deleteOne(bucket, key, signal)),
+            storage.deleteOne(heldBucket, row.object_key, signal),
+          ]);
           if (outcomes.every((outcome) => outcome.status === "fulfilled")) deleted.push(row);
           else {
             result.failed++;
@@ -638,7 +660,9 @@ async function cleanMedia({
     }
 
     if (edgePurge && deleted.length > 0) {
-      const keys = deleted.map((row) => row.object_key);
+      // Defensive: the video copies by name too, so a copy beside the video
+      // ('<key>.light.mp4') is purged however the edge matches a prefix.
+      const keys = deleted.flatMap(purgedKeys);
       let attempts = 0;
       let purged = false;
       let setupError = false;

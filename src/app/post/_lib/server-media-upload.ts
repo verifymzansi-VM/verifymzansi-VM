@@ -34,14 +34,18 @@ export async function uploadMediaViaServer({
   /** How a single prepared video was made, stored with its facts. */
   videoReport?: VideoReport;
 }): Promise<string[]> {
-  const video = files.length === 1 && files[0].type === "video/mp4" ? files[0] : null;
+  // An MP4, or a MOV the phone could not convert (the server converts it).
+  const video =
+    files.length === 1 && (files[0].type === "video/mp4" || files[0].type === "video/quicktime")
+      ? files[0]
+      : null;
   let body: BodyInit;
   let headers: Headers;
   if (video) {
     // A video goes as the whole body: the server reads it once into one
     // buffer (no multipart copy), with its report in headers.
     body = video;
-    headers = withCsrfHeaders({ "Content-Type": "video/mp4", ...videoReportHeaders(videoReport) });
+    headers = withCsrfHeaders({ "Content-Type": video.type, ...videoReportHeaders(videoReport) });
   } else {
     const uploadData = new FormData();
     uploadData.append("area", area);

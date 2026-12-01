@@ -10,7 +10,7 @@ import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, X } from "lucide-rea
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
 import { triggerHaptic } from "@/lib/utils/haptics";
-import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 
@@ -372,7 +372,9 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
 
   if (!item) return null;
 
-  const normalizedUrl = normalizeMediaUrl(item.url);
+  // A video plays straight from the media host, even when its key has no extension.
+  const normalizedUrl =
+    item.kind === "video" ? normalizeVideoUrl(item.url) : normalizeMediaUrl(item.url);
   const videoUrl = playback.hd ? normalizedUrl : (playback.src ?? normalizedUrl);
   const normalizedPoster = item.poster ? normalizeMediaUrl(item.poster) : undefined;
   const videoRatio =

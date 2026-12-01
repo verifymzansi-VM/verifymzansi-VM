@@ -1075,6 +1075,8 @@ export type FoundationRuntimeServiceDatabase = {
         };
         Returns: Json;
       };
+      video_copies_health: { Args: Record<PropertyKey, never>; Returns: Json };
+      requeue_video_copies: { Args: Record<PropertyKey, never>; Returns: Json };
     };
   };
 };

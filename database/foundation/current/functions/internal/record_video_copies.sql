@@ -30,7 +30,10 @@ begin
       where id = obj.id;
     return jsonb_build_object('status', 'recorded', 'object_key', obj.object_key);
   end if;
-  update private.media_objects set copy_token = null, copy_lease_until = null,
+  update private.media_objects set copy_token = null,
+      copy_lease_until = case when p_outcome = 'busy' or copy_attempt >= 3 then null
+        else statement_timestamp() + case when copy_attempt >= 2 then interval '2 hours'
+          else interval '30 minutes' end end,
       copy_attempt = case when p_outcome = 'busy' then greatest(copy_attempt - 1, 0) else copy_attempt end
     where id = obj.id;
   return jsonb_build_object('object_key', obj.object_key, 'status',

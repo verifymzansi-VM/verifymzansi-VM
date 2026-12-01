@@ -118,27 +118,27 @@ export function prepareVideoUpload(
 }
 
 /**
- * When the phone cannot prepare a video (video plan, phase 3): an MP4 whose
- * headers can be read and that fits the stored size goes up as it is, and the
- * server converts it after upload (src/lib/media/video-copies.ts). Anything
- * else keeps the preparation's error.
+ * When the phone cannot prepare a video (video plan, phase 3): an MP4 or MOV
+ * whose headers can be read and that fits the stored size goes up as it is;
+ * the server keeps it private and converts it after upload
+ * (src/lib/media/video-copies.ts). Anything else keeps the preparation's error.
  */
 async function serverConverts(file: File, error: unknown): Promise<PreparedVideo> {
   if (
     !(error instanceof VideoTranscodeError) ||
     file.size > MAX_VIDEO_UPLOAD_BYTES ||
-    !(await isMp4(file)) ||
+    !((await isMp4(file)) || (await isMp4(file, "video/quicktime"))) ||
     !(await readVideoBlobFacts(file))
   )
     throw error;
   return { file, source: "kept", originalBytes: file.size };
 }
 
-/** Whether the file is an MP4 by its type and by its first bytes, as the server checks. */
-async function isMp4(file: Blob): Promise<boolean> {
-  if (file.type !== "video/mp4") return false;
+/** Whether the file is an MP4 (or `type`) by its type and by its first bytes, as the server checks. */
+async function isMp4(file: Blob, type = "video/mp4"): Promise<boolean> {
+  if (file.type !== type) return false;
   const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  return detectMimeFromMagicBytes(head) === "video/mp4";
+  return detectMimeFromMagicBytes(head) === type;
 }
 
 /** How a picked video will be prepared, from its headers only. */

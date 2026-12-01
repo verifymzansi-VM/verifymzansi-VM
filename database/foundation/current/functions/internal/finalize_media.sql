@@ -14,7 +14,7 @@ begin
   ok := p_size between 1 and obj.declared_bytes and p_sha256 ~ '^[a-f0-9]{64}$'
     and ((obj.kind = 'image' and p_mime in ('image/jpeg', 'image/png', 'image/webp', 'image/avif')
           and p_width between 1 and 20000 and p_height between 1 and 20000)
-      or (obj.kind = 'video' and p_mime in ('video/mp4', 'video/webm')));
+      or (obj.kind = 'video' and p_mime in ('video/mp4', 'video/webm', 'video/quicktime')));
   if ok then
     update private.media_objects set state = 'ready', size_bytes = p_size, sha256 = p_sha256, mime = p_mime,
       width = p_width, height = p_height where id = obj.id;

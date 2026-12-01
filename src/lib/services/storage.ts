@@ -688,3 +688,82 @@ export async function getR2ObjectBytes(
     contentLength: response.ContentLength,
   };
 }
+
+/**
+ * Writes bytes at a key, replacing what is there (the video copies job: a
+ * copy made on a fresh claim replaces one left by an earlier attempt). Throws
+ * when storage does not confirm the write.
+ */
+export async function putR2Bytes(
+  bucket: string,
+  key: string,
+  bytes: Uint8Array,
+  metadata: { contentType: string; cacheControl: string }
+): Promise<void> {
+  assertSafeStorageKey(key);
+  const fixture = await playwrightStoragePath(bucket, key);
+  if (fixture) {
+    const fs = await import("node:fs/promises");
+    const path = await import("node:path");
+    await fs.mkdir(path.dirname(fixture), { recursive: true });
+    await fs.writeFile(fixture, bytes);
+    return;
+  }
+  const binding = await getR2BucketBinding(bucket);
+  if (binding) {
+    const written = await binding.put(key, bytes, { httpMetadata: metadata });
+    if (!written) throw new Error("R2 write was not confirmed");
+    return;
+  }
+  await getR2Client().send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: bytes,
+      ContentType: metadata.contentType,
+      CacheControl: metadata.cacheControl,
+    }),
+    r2SendOptions(r2TransferTimeoutMs(bytes.byteLength))
+  );
+}
+
+/** A stored object as a stream with its size, or null when it is missing. */
+export async function getR2ObjectStream(
+  bucket: string,
+  key: string
+): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null> {
+  assertSafeStorageKey(key);
+  const fixture = await playwrightStoragePath(bucket, key);
+  if (fixture) {
+    const fs = await import("node:fs/promises");
+    try {
+      const bytes = new Uint8Array(await fs.readFile(fixture));
+      return { body: new Blob([bytes]).stream(), size: bytes.byteLength };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+  const binding = await getR2BucketBinding(bucket);
+  if (binding) {
+    const object = await binding.get(key);
+    return object
+      ? { body: object.body as unknown as ReadableStream<Uint8Array>, size: object.size }
+      : null;
+  }
+  try {
+    const response = await getR2Client().send(
+      new GetObjectCommand({ Bucket: bucket, Key: key }),
+      r2SendOptions(r2TransferTimeoutMs())
+    );
+    if (!response.Body || response.ContentLength === undefined) return null;
+    return {
+      body: response.Body.transformToWebStream() as ReadableStream<Uint8Array>,
+      size: response.ContentLength,
+    };
+  } catch (error) {
+    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 404) return null;
+    throw error;
+  }
+}

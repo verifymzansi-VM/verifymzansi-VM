@@ -80,6 +80,40 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Video copy retries, MOV uploads and the copies health count, 1 December 2026
+
+`20261201160000_video_copy_retries.sql` is pending (see the applied register).
+Review fixes for the video copies job. Two replaced function bodies and two new
+API commands; nothing removed or renamed, no read changes shape (expand only).
+
+- **Retries wait.** `api.record_video_copies` no longer frees a failed video at
+  once: the next try waits 30 minutes after the first failure and 2 hours after
+  the second (`copy_lease_until`). A run that died without ending its claim was
+  already counted by the claim and is tried again when its 30-minute claim ends.
+- **Health count.** `api.video_copies_health` (service role) counts posted
+  videos still without copies an hour after upload (`waiting`) and those that
+  gave up after their last try (`gave_up`); the video copies job logs an ALERT
+  line once an hour while either is above zero.
+- **Re-queue.** `api.requeue_video_copies` (service role; the owner runs
+  `select api.requeue_video_copies();` in the SQL editor) gives every ready
+  video that gave up three fresh tries, and sends videos converted to a separate
+  `.hd.mp4` file before this update through the job again (their copies are
+  cleared and made again; the converted file then replaces the original at the
+  video's own key). Videos with a live claim are left alone.
+- **MOV uploads.** `internal.finalize_media` also accepts `video/quicktime` for
+  a video. The website stores such a file (and any video that breaks the keep
+  rule or carries extra tracks) in the private bucket; the copies job converts
+  it and stores the MP4 at the video's public key.
+
+ORDER: apply first, then deploy (the standard order). The live website never
+sends `video/quicktime` and never calls the new commands; `record_video_copies`
+answers exactly as before. It refuses with 55000 unless the two replaced
+functions have their reviewed bodies (or this update's). Read-only preflight:
+`../preflight/20261201160000_video_copy_retries.check.sql` (expect one summary
+row reading "update not applied"); rollback:
+`../rollback/20261201160000_video_copy_retries.down.sql` (revert the website
+first). Behaviour test: `scripts/test-foundation-video-copy-retries.mjs`.
+
 ## Light video copies and converted videos, 1 December 2026
 
 `20261201090000_video_light_copies.sql` was applied on 1 December 2026 (see the
@@ -9474,5 +9508,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   applied, posted videos to copy: 16; after it: already applied, same count;
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
+- `20261201160000_video_copy_retries.sql`: pending; apply-first (before its pull
+  request merges)
 
 <!-- applied-register:end -->
