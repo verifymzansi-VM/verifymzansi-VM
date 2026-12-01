@@ -82,8 +82,8 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Package options for an invited account, 1 December 2026
 
-`20261201130509_b4_package_options_alias.sql` is pending (see the applied
-register). A fix to `20261201093857_b4_packages.sql`:
+`20261201130509_b4_package_options_alias.sql` was applied on 1 December 2026 at
+13:20 UTC (see the applied register). A fix to `20261201093857_b4_packages.sql`:
 `api.get_my_package_options` failed with 42703 (record "k" has no field "id")
 for an account invited to a package team, because the 'invites' list in
 `internal.get_my_package_options` used `k` both as the function's record
@@ -9555,6 +9555,12 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   packages: 0; after it: already applied, same counts; production fingerprint
   after it (fingerprint.sql, read-only) matched the full replay (except the
   known schema grant difference)
-- `20261201130509_b4_package_options_alias.sql`: pending
+- `20261201130509_b4_package_options_alias.sql`: applied 2026-12-01 13:20 UTC;
+  owner-approved, Supabase SQL editor (built-in browser); files from raw GitHub
+  at a81bcbe9 with sha256 checked in the page (update starting 45dde4130cc2385e,
+  preflight 1bd4f7f6e0438a43); preflight before: update not applied, team
+  invitations waiting 0; after: already applied. Production fingerprint after it
+  (fingerprint.sql, read-only) matched the full replay (except the known schema
+  grant difference)
 
 <!-- applied-register:end -->
