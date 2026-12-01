@@ -8,6 +8,7 @@ CREATE OR REPLACE FUNCTION internal.issue_slot_line_entitlements(p_payment_id uu
 AS $function$
 declare pay private.payments; snap jsonb; line private.payment_lines; target private.entitlements;
   tail private.entitlements; chain uuid; starts timestamptz; made integer := 0; pkg uuid; add_end timestamptz;
+  issued uuid;
 begin
   select * into pay from private.payments p where p.id=p_payment_id;
   snap := pay.snapshot;
@@ -80,7 +81,15 @@ begin
       (snap->>'max_photos')::integer, (snap->>'max_videos')::integer, starts,
       coalesce(add_end, starts + make_interval(days => (snap->>'duration_days')::integer)),
       array(select jsonb_array_elements_text(coalesce(snap->'addon_capabilities','[]'::jsonb))),
-      case when chain is not null then coalesce(tail.id, target.id) end, chain, pkg);
+      case when chain is not null then coalesce(tail.id, target.id) end, chain, pkg)
+    returning id into issued;
+    -- B4: a further grant of a package (added slots, a renewal) carries the
+    -- package's team, so every check that reads private.entitlement_members
+    -- by grant sees the team on every grant of the package.
+    insert into private.entitlement_members (entitlement_id, member_id, added_by)
+      select distinct issued, m.member_id, pay.owner_id from private.entitlement_members m
+        join private.entitlements e on e.id = m.entitlement_id
+      where e.package_id = pkg and e.id <> issued;
     made := made + 1;
     if chain is not null then
       perform internal.refresh_slot_chain_documents(chain);

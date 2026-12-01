@@ -21,10 +21,10 @@ type PackageOptions = NonNullable<FoundationPackageOptions["package"]>;
 type PackagePost = { id: string; title: string | null };
 
 /** Online package renewals: 5 to 100 slots (the database checks again). */
-export const RENEW_MIN_SLOTS = 5;
-export const RENEW_MAX_SLOTS = 100;
+const RENEW_MIN_SLOTS = 5;
+const RENEW_MAX_SLOTS = 100;
 /** The renewal consent the database records (package-renewal-v1). */
-export const RENEWAL_CONSENT =
+const RENEWAL_CONSENT =
   "My renewed term starts when my current term ends. Nothing renews automatically. If I cancel before it starts, I get a full refund.";
 
 /** The posts kept by default when renewing with fewer slots: the newest. */
@@ -90,21 +90,21 @@ function PackageTeam({ options }: { options: PackageOptions }) {
       tone: "success",
       text:
         action === "add"
-          ? "Added to your team."
+          ? "Invitation sent. They join when they accept it on My slots."
           : "Removed. Their posts in this package are now yours.",
     });
     router.refresh();
     return true;
   }
 
-  const full = options.team.length >= options.team_max;
+  const full = options.team.length + options.invited.length >= options.team_max;
   return (
     <Card>
       <CardContent className="space-y-3 py-5">
         <div className="flex items-center gap-2">
           <Users aria-hidden="true" className="h-5 w-5 text-brand-green" />
           <h2 className="font-display text-base font-semibold">Team</h2>
-          <span className="text-sm text-muted-foreground">{`${options.team.length} of up to ${options.team_max}`}</span>
+          <span className="text-sm text-muted-foreground">{`${options.team.length + options.invited.length} of up to ${options.team_max}`}</span>
         </div>
         <ul className="space-y-1 text-sm" aria-label="Team members">
           <li>You (owner)</li>
@@ -122,6 +122,23 @@ function PackageTeam({ options }: { options: PackageOptions }) {
                 onClick={() => void change("remove", member.email)}
               >
                 Remove
+              </Button>
+            </li>
+          ))}
+          {options.invited.map((invite) => (
+            <li key={invite.member_id} className="flex flex-wrap items-center gap-2">
+              <span>
+                {invite.email}
+                <span className="text-muted-foreground"> · invited, not answered yet</span>
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-11"
+                disabled={busy}
+                onClick={() => void change("remove", invite.email)}
+              >
+                Withdraw
               </Button>
             </li>
           ))}
@@ -149,14 +166,15 @@ function PackageTeam({ options }: { options: PackageOptions }) {
               />
             </label>
             <Button type="submit" className="h-11" disabled={busy}>
-              Add to team
+              Invite to team
             </Button>
           </form>
         )}
         <p className="text-xs text-muted-foreground">
-          They need a VerifyMzansi account, and an accepted ID review before they post. They post
-          into this package and edit only their own posts. When you remove someone, their posts in
-          this package move to you and stay live.
+          They need a VerifyMzansi account, and an accepted ID review before they post. They join
+          when they accept your invitation, then post into this package and edit only their own
+          posts. When someone leaves or you remove them, their posts in this package move to you and
+          stay live.
         </p>
         <Message message={message} />
       </CardContent>
@@ -428,6 +446,77 @@ function PackageRenewal({
                 : "Redirecting to Ozow…"}
           </Button>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+const TEAM_TERMS =
+  "Posts you make while in this team go into their package and become theirs if you leave or are removed.";
+
+/** Package teams that invited the member (Accept / Decline) and the ones they
+ * post in (Leave), on My slots (plan B4). */
+export function PackageTeamMemberships({ options }: { options: FoundationPackageOptions }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  if (options.invites.length === 0 && options.member_of.length === 0 && !message) return null;
+
+  async function answer(packageId: string, action: "accept" | "decline" | "leave") {
+    setBusy(true);
+    setMessage(null);
+    const result = await post("/api/billing/plan-admins", { packageId, action });
+    setBusy(false);
+    setMessage(
+      result.ok
+        ? { tone: "success", text: action === "accept" ? "You joined the team." : "Done." }
+        : { tone: "error", text: result.error }
+    );
+    if (result.ok) router.refresh();
+  }
+
+  const row = (packageId: string, text: string, actions: ["accept", "decline"] | ["leave"]) => (
+    <li key={packageId} className="space-y-2">
+      <p>{text}</p>
+      <p className="text-muted-foreground">{TEAM_TERMS}</p>
+      <div className="flex gap-2">
+        {actions.map((action) => (
+          <Button
+            key={action}
+            variant={action === "accept" ? "default" : "outline"}
+            className="h-11"
+            disabled={busy}
+            onClick={() => void answer(packageId, action)}
+          >
+            {action === "accept" ? "Accept" : action === "decline" ? "Decline" : "Leave team"}
+          </Button>
+        ))}
+      </div>
+    </li>
+  );
+  return (
+    <Card>
+      <CardContent className="space-y-3 py-5 text-sm">
+        <div className="flex items-center gap-2">
+          <Users aria-hidden="true" className="h-5 w-5 text-brand-green" />
+          <h2 className="font-display text-base font-semibold">Package teams</h2>
+        </div>
+        <ul className="space-y-4">
+          {options.invites.map((invite) =>
+            row(invite.package_id, `${invite.owner_name} added you to their package team.`, [
+              "accept",
+              "decline",
+            ])
+          )}
+          {options.member_of.map((team) =>
+            row(
+              team.package_id,
+              `You post in ${team.owner_name}'s package until ${formatSaLongDate(team.ends_at)}.`,
+              ["leave"]
+            )
+          )}
+        </ul>
+        <Message message={message} />
       </CardContent>
     </Card>
   );

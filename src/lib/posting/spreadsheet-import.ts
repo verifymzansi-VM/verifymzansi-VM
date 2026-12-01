@@ -13,7 +13,7 @@ import { resolveRestoredLocality } from "../foundation/restored-locality";
 /** Rows in one file (D7) and the photo names one row may list. */
 export const SHEET_MAX_ROWS = 100;
 export const SHEET_MAX_BYTES = 2 * 1024 * 1024;
-export const SHEET_MAX_PHOTOS = 10;
+const SHEET_MAX_PHOTOS = 10;
 
 type Field = (typeof reference.listingFields)[number];
 type Category = (typeof reference.categories)[number];
@@ -24,10 +24,6 @@ export const SHEET_CATEGORIES = reference.categories
   .map((c: Category) => ({ key: c.key, label: c.label }));
 
 export type SheetCategory = (typeof SHEET_CATEGORIES)[number]["key"];
-
-export function isSheetCategory(value: string): value is SheetCategory {
-  return SHEET_CATEGORIES.some((c) => c.key === value);
-}
 
 /** As the post forms: no condition for jobs, vehicle parts or property. */
 const NO_CONDITION = new Set(["jobs_services", "auto_parts", "property"]);
@@ -284,7 +280,7 @@ export type SheetCheck =
   { ok: false; error: string } | { ok: true; rows: SheetRow[]; ignoredColumns: string[] };
 
 /** A cell as text: numbers as typed, dates as YYYY-MM-DD. */
-export function cellText(value: unknown): string {
+function cellText(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (value instanceof Date)
     return Number.isNaN(value.getTime()) ? "" : value.toISOString().slice(0, 10);

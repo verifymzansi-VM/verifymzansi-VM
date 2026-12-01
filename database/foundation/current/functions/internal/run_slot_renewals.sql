@@ -276,8 +276,11 @@ begin
       where f.package_id = r.package_id and f.direction = 'out_of_package' and f.post_id is not null
         and not (f.post_id = any(failed)) and (n_package_moved < p_limit or f.post_id = any(seen));
   end loop;
-  -- 1d. A renewed package (B4). When its next term starts, the posts still in
-  -- the grants of the term that ended move into it, up to its places: first
+  -- 1d. A renewed package (B4). Housekeeping when the new term has a place
+  -- for every post (they are funded into it at read time,
+  -- internal.slot_chain_end); with fewer places it chooses the posts that
+  -- stay. When its next term starts, the posts still in the grants of the
+  -- term that ended move into it, up to its places: first
   -- the posts the owner chose when renewing (in their order), then the most
   -- recently approved. The old activation is released as entitlement_ended,
   -- the new one is continued (not a post going live) and the search document

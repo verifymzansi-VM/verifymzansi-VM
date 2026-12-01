@@ -6835,7 +6835,7 @@
         "authenticated": true,
         "service_role": false
       },
-      "authority": "Caller-bound read: the account's own running Multi-listing package (id, term, places, end, the grant naming its team, the team's names, emails and dates added, at most 10, whether and from when it can be renewed, the price per slot, the online payment limit and the renewal bought with its cancellation request), and the packages the account posts in as a team member (package id, owner's short public name, end). No other account's data beyond the caller's own team."
+      "authority": "Caller-bound read: the account's own running Multi-listing package (id, term, places, end, the grant naming its team, the team's names, emails and dates added and the emails it invited that have not answered, at most 10 together, whether and from when it can be renewed, the price per slot, the online payment limit and the renewal bought with its cancellation request), the packages the account posts in as a team member and the package teams that invited it (package id, owner's short public name, end). No other account's data beyond the caller's own team."
     },
     {
       "name": "run_my_post_bulk_action",

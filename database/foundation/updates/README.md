@@ -84,33 +84,41 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 `20261201093857_b4_packages.sql` is pending (see the applied register). Plan B4
 (`docs/plans/b4/PLAN.md`; launch checklist items 15, 19, 17, 18, 26 and the last
-part of item 1). Eleven replaced function bodies, six new API commands, one
-trigger, one nullable column; nothing removed or renamed (expand only).
+part of item 1). Twelve replaced function bodies, six new API commands, one
+table (`private.package_team_invites`), one outbox kind (`package_team_invite`),
+one nullable column; nothing removed or renamed (expand only).
 
 - **Package teams.** `internal.manage_plan_member` takes a grant of the caller's
-  running package: add an account by email (at most 10, PT409
-  `package_team_full`; 22023 `package_member_unavailable`), or remove one, which
-  moves the member's posts in the package (with waiting edits and files) to the
-  owner in the same place. Members sit on every package grant that has not
-  ended; the new trigger `entitlements_package_team`
-  (`internal.slot_package_team_copy`) copies the team to grants added later.
-  `internal.core_identity_guard` and `internal.media_object_transition_guard`
-  allow that one owner move (`vm.post_owner_move`).
+  running package: 'add' invites an account by email (a row of
+  `private.package_team_invites` and an email; at most 10 members and
+  invitations, PT409 `package_team_full`; 22023 `package_member_unavailable`);
+  the invited account answers 'accept' or 'decline' naming the package (PT409
+  `package_invite_unavailable`) and joins only on accept. 'remove' (the owner;
+  withdraws an unanswered invitation) or 'leave' (the member) moves the member's
+  posts in the package (with waiting edits and files, without their upload
+  fingerprint) to the owner in the same place. Members sit on every package
+  grant that has not ended; `internal.issue_slot_line_entitlements` copies the
+  team to a grant added later. `internal.core_identity_guard` and
+  `internal.media_object_transition_guard` allow that one owner move
+  (`vm.post_owner_move`).
 - **Renewal.** `api.start_package_renewal_checkout` (14 days before the end,
   once; 5 to 100 slots online; posts to keep), delivered by
   `internal.apply_provider_event`, `internal.activate_staff_paid_payment` and
   `internal.issue_slot_line_entitlements` as a grant from the current end;
   `internal.claim_checkout_request` holds the price 30 minutes. Helpers
   `internal.slot_package_renewal_end` and `internal.slot_package_renewal_ok`.
-  `internal.run_slot_renewals` moves the posts in when the term starts (1d),
+  `internal.slot_chain_end` funds the posts into the next term at read time
+  while it has a place for every post; `internal.run_slot_renewals` moves the
+  posts in when the term starts (1d, choosing the kept posts when fewer places),
   skips "going below 5" for a renewed package (1c) and queues reminders 14 and 3
   days before the end (2b, kind `slot_renewal_reminder`, which
   `internal.claim_supported_notification_outbox` marks `renewal_kind`
   `package`). `api.cancel_my_package_renewal` records the cancellation request
   (`private.entitlements.renewal_cancel_requested_at`);
   `internal.refund_renewal_not_started` lets staff refund a package's next term
-  with reason `renewal_cancelled_before_start`. `api.get_my_package_options`
-  reads the team and the renewal.
+  with reason `renewal_cancelled_before_start` (also after it started when the
+  owner asked before). `api.get_my_package_options` reads the team, the
+  invitations and the renewal.
 - **Bulk actions.** `api.run_my_post_bulk_action` (up to 50 posts through
   `api.execute_my_frontend_post_action`).
 - **Spreadsheet upload.** `api.import_my_listing_drafts` (up to 100 staged rows
@@ -119,7 +127,7 @@ trigger, one nullable column; nothing removed or renamed (expand only).
 - **Staff.** `api.get_staff_packages` (`payments:view`).
 
 ORDER: apply-first (it adds API commands). It refuses with 55000 unless all
-eleven functions have their reviewed bodies (or this update's). Read-only
+twelve functions have their reviewed bodies (or this update's). Read-only
 preflight: `../preflight/20261201093857_b4_packages.check.sql` (expect one
 summary row reading "update not applied"); rollback:
 `../rollback/20261201093857_b4_packages.down.sql` (undo the website first;

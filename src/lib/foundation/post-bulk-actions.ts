@@ -7,8 +7,8 @@ import { createLogger } from "../utils/logger";
 const log = createLogger("OwnerPostBulkActions");
 
 /** Bulk actions on the member's own posts (plan B4, part 3). */
-export const POST_BULK_ACTIONS = ["pause", "reactivate", "mark_sold", "send_for_review"] as const;
-export const POST_BULK_MAX = 50;
+const POST_BULK_ACTIONS = ["pause", "reactivate", "mark_sold", "send_for_review"] as const;
+const POST_BULK_MAX = 50;
 
 export const postBulkActionInput = z.strictObject({
   operationId: z.uuid(),

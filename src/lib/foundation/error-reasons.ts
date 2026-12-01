@@ -191,6 +191,7 @@ export const FOUNDATION_ERROR_REASONS = {
   package_add_too_late: ["PT409"],
   package_busy: ["PT409"],
   package_ended: ["PT409"],
+  package_invite_unavailable: ["PT409"],
   package_invoice_request_closed: ["PT409"],
   package_invoice_request_open: ["PT409"],
   package_invoice_request_unavailable: ["PT404"],

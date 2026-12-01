@@ -4,18 +4,23 @@
 -- renamed, and no answer the live website reads strictly gains a field.
 --
 -- 1. Package teams. api.manage_plan_member now takes a grant of the caller's
---    running Multi-listing package: 'add' an account by its email (confirmed,
---    able to sign in; the member's own ID review is checked when they post),
---    at most 10 members (PT409 package_team_full); 'remove' moves the posts
---    the member holds in the package to the owner, in the same place, with
---    their waiting edits and files (decision 2). A member sits on every grant
---    of the package that has not ended; grants added later (added slots, a
---    renewal) copy the team (new trigger entitlements_package_team), so every
---    existing check that reads private.entitlement_members by grant lets a
---    member post into the package's places. Members edit only their own
---    posts (posts stay theirs). The post and media identity guards allow that
---    one owner move (vm.post_owner_move). An administrator of an older shared
---    plan is removed by the email on the plan, whatever their ID review says.
+--    running Multi-listing package: 'add' invites an account by its email
+--    (confirmed, able to sign in; the member's own ID review is checked when
+--    they post) and emails it (outbox kind package_team_invite); at most 10
+--    members and invitations (PT409 package_team_full). The invited account
+--    joins only when it answers 'accept' (or refuses with 'decline'), naming
+--    the package; until then it is a row of private.package_team_invites and
+--    posts nothing into the package. 'remove' (the owner, by email; an
+--    unanswered invitation is withdrawn) or 'leave' (the member) moves the
+--    posts the member holds in the package to the owner, in the same place,
+--    with their waiting edits and files (decision 2). A member sits on every
+--    grant of the package that has not ended; a grant added later (added
+--    slots, a renewal) copies the team when it is issued, so every existing
+--    check that reads private.entitlement_members by grant lets a member post
+--    into the package's places. Members edit only their own posts (posts stay
+--    theirs). The post and media identity guards allow that one owner move
+--    (vm.post_owner_move). An administrator of an older shared plan is
+--    removed by the email on the plan, whatever their ID review says.
 -- 2. Renewing a package. api.start_package_renewal_checkout: from 14 days
 --    before the running term ends, once, the next full term at the term's
 --    price per slot, 5 to 100 slots online (above: PT413
@@ -23,16 +28,21 @@
 --    the posts to keep first (the newest fill the rest). Delivered by the
 --    existing Ozow notice and staff activation as a further grant of the
 --    package (internal.issue_slot_line_entitlements); money that arrives
---    when the package can no longer be renewed goes to reconciliation. The
---    minute sweep (internal.run_slot_renewals) moves the posts into the new
---    term when it starts, up to its places (step 1d); the rest end normally.
+--    when the package can no longer be renewed goes to reconciliation. While
+--    the new term has a place for every post the package holds, those posts
+--    are funded into it at read time (internal.slot_chain_end, as an
+--    Individual renewal); the minute sweep (internal.run_slot_renewals) moves
+--    the posts into the new term when it starts, up to its places (step 1d),
+--    and with fewer places the rest end normally.
 --    It also queues reminder emails 14 and 3 days before a package ends
 --    while it can be renewed (kind slot_renewal_reminder, renewal_kind
 --    package). Never automatic. api.cancel_my_package_renewal records the
 --    owner's request to cancel before the term starts; staff refund it in
 --    full with api.record_staff_refund (reason renewal_cancelled_before_start
---    now covers a package's next term). api.get_my_package_options reads the
---    team, the renewal and the packages the caller posts in as a member.
+--    now covers a package's next term, refunded in full when the owner asked
+--    to cancel before it started). api.get_my_package_options reads the
+--    team, the renewal, the invitations waiting for the caller and the
+--    packages the caller posts in as a member.
 -- 3. Bulk actions. api.run_my_post_bulk_action: pause, reactivate, mark sold
 --    or send for review up to 50 of the caller's own posts, each through
 --    api.execute_my_frontend_post_action (its rules and receipts); per-post
@@ -48,7 +58,8 @@
 --
 -- ORDER: apply-first (it adds API commands). Earlier releases keep working
 -- with it applied. Package renewal reminders reach the live website's email
--- job only for packages ending within 14 days.
+-- job only for packages ending within 14 days; team invitation emails wait
+-- for the website that sends them.
 -- It refuses with 55000 unless every replaced function has its reviewed body,
 -- or the update is already fully in place.
 -- Read-only preflight: ../preflight/20261201093857_b4_packages.check.sql.
@@ -61,17 +72,18 @@ do $$
 declare body record; reviewed integer:=0; applied integer:=0;
 begin
   for body in select * from (values
-      ('internal.manage_plan_member(uuid,text,text)', '285ce1cc4dc56a1e262811362a345da8', 'dd10682dd266b00e01b24c7a249ba3fa'),
+      ('internal.manage_plan_member(uuid,text,text)', '285ce1cc4dc56a1e262811362a345da8', '002d7515706dfbbf6580db4a99491cd6'),
       ('internal.core_identity_guard()', '8d8ff75d485997d1dbcafe0bccc47d61', 'a6e27d2ebb37e49f179b2b7679339022'),
       ('internal.media_object_transition_guard()', 'e3add64969ae482cc7a65f147ecbcf42', 'b8d3afafd620d3f303ef7054bf70176b'),
-      ('internal.refund_renewal_not_started(uuid,uuid)', '4d5c9cc568bfb4edd04da482d1a465dc', 'fd7787350952cb6acef4cfebd879aff0'),
-      ('internal.issue_slot_line_entitlements(uuid)', 'b81aadc5fd06b47c33fc96b81d49b586', '32869cb3a07c01f3294043731f0e9b28'),
+      ('internal.refund_renewal_not_started(uuid,uuid)', '4d5c9cc568bfb4edd04da482d1a465dc', '86ac22dd99715fc44ad2f070aab04768'),
+      ('internal.issue_slot_line_entitlements(uuid)', 'b81aadc5fd06b47c33fc96b81d49b586', 'f6c6b7c78fb0085a96476de6ab395395'),
       ('internal.claim_checkout_request(uuid,uuid)', '9d136593beb5f0e4aef35cb1f5fd5c75', 'd4888cb474ab79f2743c63d5adb52912'),
       ('internal.apply_provider_event(jsonb)', '3a7487b374df1d1334d007111fd1d97f', 'db7c1a08b3373651082bbad3162787e2'),
       ('internal.activate_staff_paid_payment(uuid,text)', '369ef2cc3b3a3139cfe83a3e7edb74eb', 'd72247d95bd24c8bb67c0f6758378e0e'),
-      ('internal.run_slot_renewals(integer)', '287781841f49b3a0e2aa3a6d10280a5f', 'bc60bd5817dda25f7f9b9505aeb8492b'),
-      ('internal.claim_supported_notification_outbox(text[],integer)', '5956225673e82e882b257114e2b7d13a', '13c6975b49019c5ea0dc52396961f68c'),
-      ('internal.consume_frontend_post_command(uuid)', 'd765f1d3ae821aadea6f73e5f524b784', 'ac18d7da42fe46c377abfbca8c2936c5')
+      ('internal.run_slot_renewals(integer)', '287781841f49b3a0e2aa3a6d10280a5f', '743a4aed375e1f401142000ebe09fd22'),
+      ('internal.claim_supported_notification_outbox(text[],integer)', '5956225673e82e882b257114e2b7d13a', '9db1592d57267bb54e9b34004c8cad6f'),
+      ('internal.consume_frontend_post_command(uuid)', 'd765f1d3ae821aadea6f73e5f524b784', 'ac18d7da42fe46c377abfbca8c2936c5'),
+      ('internal.slot_chain_end(uuid)', 'fe36eb29f4128a1eef3c967c9c501c76', 'cd8a7723258881556c6fd2dbc5f09093')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
       when body.reviewed then reviewed:=reviewed+1;
@@ -79,8 +91,8 @@ begin
       else raise exception 'B4 packages precondition: % is not the reviewed body', body.sig using errcode='55000';
     end case;
   end loop;
-  if reviewed not in (0, 11) then
-    raise exception 'B4 packages precondition: % of 11 functions are in place', applied using errcode='55000';
+  if reviewed not in (0, 12) then
+    raise exception 'B4 packages precondition: % of 12 functions are in place', applied using errcode='55000';
   end if;
 end$$;
 
@@ -94,33 +106,35 @@ alter table private.entitlements drop constraint if exists entitlements_renewal_
 alter table private.entitlements add constraint entitlements_renewal_cancel
   check (renewal_cancel_requested_at is null or package_id is not null);
 
--- ----------------------------------------------------------- 1. package teams
+-- An invitation to a package team waiting for the invited account's answer
+-- (part 1). New table: private.entitlement_members holds only members who
+-- agreed, so the 13 functions that read it to let a member post need no
+-- change; an "accepted" column there would need every one of them to skip
+-- unanswered rows.
+create table if not exists private.package_team_invites (
+  package_id uuid not null,
+  member_id uuid not null,
+  created_at timestamptz not null default statement_timestamp(),
+  constraint package_team_invites_pkey primary key (package_id, member_id),
+  constraint package_team_invites_package_id_fkey foreign key (package_id)
+    references private.slot_packages(id) on delete cascade,
+  constraint package_team_invites_member_id_fkey foreign key (member_id)
+    references auth.users(id) on delete cascade
+);
+alter table private.package_team_invites owner to postgres;
+alter table private.package_team_invites enable row level security;
+revoke all on private.package_team_invites from public, anon, authenticated, service_role;
+create index if not exists package_team_invites_member_idx on private.package_team_invites (member_id);
 
--- A grant added to a package later (added slots, a renewal) carries the
--- package's team, so every check that reads private.entitlement_members by
--- grant (activation, funding, capacity, media limits) sees the team on every
--- grant of the package.
-CREATE OR REPLACE FUNCTION internal.slot_package_team_copy()
- RETURNS trigger
- LANGUAGE plpgsql
- SET search_path TO 'pg_catalog'
-AS $function$
-begin
-  insert into private.entitlement_members (entitlement_id, member_id, added_by)
-    select distinct on (m.member_id) new.id, m.member_id, m.added_by
-    from private.entitlement_members m join private.entitlements e on e.id = m.entitlement_id
-    where e.package_id = new.package_id and e.id <> new.id
-    order by m.member_id, m.created_at
-  on conflict do nothing;
-  return null;
-end;
-$function$;
-alter function internal.slot_package_team_copy() owner to postgres;
-revoke all on function internal.slot_package_team_copy() from public;
-
-drop trigger if exists entitlements_package_team on private.entitlements;
-create trigger entitlements_package_team after insert on private.entitlements
-  for each row when (new.package_id is not null) execute function internal.slot_package_team_copy();
+-- The invitation email's outbox kind.
+alter table private.outbox_events drop constraint if exists outbox_events_kind_check;
+alter table private.outbox_events add constraint outbox_events_kind_check check (kind = any (array['payment_completed',
+  'payment_reversed','payment_reconciliation_required','trial_started','post_expired','post_expiry_reminder',
+  'draft_deletion_warning','post_deleted','verification_phone_confirmed','identity_accepted','enquiry_received',
+  'account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update',
+  'post_sold','post_kept','verification_returned','slot_renewal_reminder','term_ending_notice',
+  'free_credit_reminder','staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder',
+  'invoice_issued','package_team_invite']));
 
 -- ------------------------------------------------------- 2. package renewal
 
@@ -365,6 +379,11 @@ begin
           where e.package_id = pkg.id group by m.member_id) t
           join auth.users u on u.id = t.member_id
           left join private.profiles pr on pr.account_id = t.member_id), '[]'::jsonb),
+      -- invitations not answered yet (they count toward team_max)
+      'invited', coalesce((select jsonb_agg(jsonb_build_object('member_id', i.member_id, 'email', u.email,
+          'invited_at', i.created_at) order by i.created_at, i.member_id)
+        from private.package_team_invites i join auth.users u on u.id = i.member_id
+        where i.package_id = pkg.id), '[]'::jsonb),
       'renew_from', k.ends_at - interval '14 days',
       'renew_open', internal.slot_package_renewal_end(actor, pkg.id) is not null
         and internal.slot_packages_on_sale(),
@@ -383,7 +402,15 @@ begin
         where m.member_id = actor and e.package_id is not null and e.status = 'active'
           and e.starts_at <= statement_timestamp() and e.ends_at > statement_timestamp()
         group by e.package_id, e.owner_id) x
-        left join private.profiles pr on pr.account_id = x.owner_id), '[]'::jsonb));
+        left join private.profiles pr on pr.account_id = x.owner_id), '[]'::jsonb),
+    -- the package teams that invited the caller, while the package runs
+    'invites', coalesce((select jsonb_agg(jsonb_build_object('package_id', i.package_id,
+        'owner_name', coalesce(internal.profile_public_name(pr.display_name), 'Member'), 'ends_at', n.ends_at)
+        order by i.created_at, i.package_id)
+      from private.package_team_invites i join private.slot_packages k on k.id = i.package_id
+        cross join lateral internal.slot_package_now(k.owner_id) n
+        left join private.profiles pr on pr.account_id = k.owner_id
+      where i.member_id = actor and n.package_id = k.id), '[]'::jsonb));
   perform internal.price_draft_actor();
   return result;
 end;
@@ -414,9 +441,11 @@ AS $function$
   -- Every slot this refund covers is a renewal whose days have not started
   -- (the reason 'renewal_cancelled_before_start'): an Individual slot's
   -- renewal, or a package's next term (B4: a package grant starting later,
-  -- which only a renewal is). p_line_id null: the whole payment.
+  -- which only a renewal is; it counts from when the owner asked to cancel
+  -- it, so staff acting later still refund it in full). p_line_id null: the
+  -- whole payment.
   select coalesce((select bool_and((e.renews_entitlement_id is not null or e.package_id is not null)
-      and e.starts_at > statement_timestamp())
+      and e.starts_at > coalesce(e.renewal_cancel_requested_at, statement_timestamp()))
     from private.entitlements e
     where e.payment_id = p_payment_id and (p_line_id is null or e.payment_line_id = p_line_id)), false);
 $function$;
@@ -632,27 +661,60 @@ grant execute on function api.get_staff_packages() to authenticated;
 -- ------------------------------------------------- replaced functions
 -- (full bodies; each change is marked B4)
 
+CREATE OR REPLACE FUNCTION internal.slot_chain_end(p_entitlement uuid)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+  select case when r.paid_end > statement_timestamp() then r.paid_end
+    else coalesce(internal.slot_package_takeover_end(p_entitlement), r.paid_end) end
+  from (select greatest(internal.slot_chain_paid_end(p_entitlement), (
+    -- B4: a package's term runs on into its renewal (the package's grants
+    -- that start by its end), as an Individual renewal does, while the
+    -- renewal has a place for every post the package holds; with fewer places
+    -- the sweep moves the posts the owner keeps (step 1d).
+    select max(n.ends_at) from private.entitlements e
+      join private.entitlements n on n.package_id = e.package_id and n.status = 'active'
+        and n.starts_at <= e.ends_at and n.ends_at > e.ends_at
+    where e.id = p_entitlement
+    group by e.package_id
+    having sum(n.slot_capacity) >= internal.slot_package_posts(e.package_id))) as paid_end) r;
+$function$;
+alter function internal.slot_chain_end(uuid) owner to postgres;
+revoke all on function internal.slot_chain_end(uuid) from public;
+
 CREATE OR REPLACE FUNCTION internal.manage_plan_member(p_entitlement_id uuid, p_action text, p_email text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare actor uuid:=internal.price_draft_actor(); ent private.entitlements; target uuid; r record; moved integer:=0;
+declare actor uuid:=internal.price_draft_actor(); ent private.entitlements; pkg private.slot_packages; target uuid;
+  r record; moved integer:=0;
 begin
-  if p_action not in ('add','remove') or length(btrim(coalesce(p_email,''))) not between 3 and 254 then
+  if p_action not in ('add','remove','accept','decline','leave')
+      or (p_action in ('add','remove') and length(btrim(coalesce(p_email,''))) not between 3 and 254) then
     raise exception 'invalid member command' using errcode='22023'; end if;
-  select * into ent from private.entitlements e where e.id=p_entitlement_id and e.owner_id=actor for update;
-  if found and ent.package_id is not null then
-    -- B4: a Multi-listing package's team. The owner of the running package
-    -- adds an account by its email (the member's own ID review is checked
-    -- when they post) or removes one; at most 10 members, one kind. A member
-    -- sits on every grant of the package that has not ended (later grants
-    -- copy the team, trigger entitlements_package_team), so every check that
-    -- reads the team by grant sees it.
-    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('slot-package:'||actor::text, 707));
-    if not exists(select 1 from internal.slot_package_now(actor) n where n.package_id=ent.package_id)
-      or internal.current_verified_identity(actor) is null then
+  if p_action in ('accept','decline','leave') then
+    -- B4: the invited account answers, or a member leaves; p_entitlement_id
+    -- names the package (api.get_my_package_options).
+    select k.* into pkg from private.slot_packages k where k.id=p_entitlement_id;
+    target:=actor;
+  else
+    select * into ent from private.entitlements e where e.id=p_entitlement_id and e.owner_id=actor for update;
+    select k.* into pkg from private.slot_packages k where k.id=ent.package_id;
+  end if;
+  if pkg.id is not null then
+    -- B4: a Multi-listing package's team, one kind of member. The owner of the
+    -- running package invites an account by its email (the member's own ID
+    -- review is checked when they post); it joins only when it accepts. At
+    -- most 10 members and invitations. A member sits on every grant of the
+    -- package that has not ended (a later grant copies the team when it is
+    -- issued), so every check that reads the team by grant sees it.
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('slot-package:'||pkg.owner_id::text, 707));
+    if not exists(select 1 from internal.slot_package_now(pkg.owner_id) n where n.package_id=pkg.id)
+      or (p_action in ('add','remove') and internal.current_verified_identity(actor) is null) then
       raise exception 'package team unavailable' using errcode='42501'; end if;
     if p_action='add' then
       select u.id into target from auth.users u where lower(u.email)=lower(btrim(p_email))
@@ -661,37 +723,65 @@ begin
       if target is null then
         raise exception 'no account can join with this email' using errcode='22023', detail='package_member_unavailable'; end if;
       if not exists(select 1 from private.entitlement_members m join private.entitlements e on e.id=m.entitlement_id
-          where e.package_id=ent.package_id and m.member_id=target)
-        and (select count(distinct m.member_id) from private.entitlement_members m
-          join private.entitlements e on e.id=m.entitlement_id where e.package_id=ent.package_id)>=10 then
-        raise exception 'a package team has at most 10 members' using errcode='PT409', detail='package_team_full'; end if;
-      insert into private.entitlement_members(entitlement_id,member_id,added_by)
-        select e.id,target,actor from private.entitlements e
-        where e.package_id=ent.package_id and e.owner_id=actor and e.status='active' and e.ends_at>statement_timestamp()
-        on conflict do nothing;
+          where e.package_id=pkg.id and m.member_id=target) then
+        if not exists(select 1 from private.package_team_invites i where i.package_id=pkg.id and i.member_id=target)
+          and (select count(distinct m.member_id) from private.entitlement_members m
+            join private.entitlements e on e.id=m.entitlement_id where e.package_id=pkg.id)
+          + (select count(*) from private.package_team_invites i where i.package_id=pkg.id)>=10 then
+          raise exception 'a package team has at most 10 members' using errcode='PT409', detail='package_team_full'; end if;
+        insert into private.package_team_invites(package_id,member_id) values(pkg.id,target) on conflict do nothing;
+        if found then
+          insert into private.outbox_events(kind,subject_id,owner_id,dedupe_key)
+            values('package_team_invite',pkg.id,target,'package_team_invite:'||pkg.id||':'||target||':'
+              ||floor(extract(epoch from statement_timestamp()))::bigint)
+            on conflict (dedupe_key) do nothing;
+        end if;
+      end if;
+    elsif p_action in ('accept','decline') then
+      delete from private.package_team_invites i where i.package_id=pkg.id and i.member_id=actor;
+      if not found then
+        raise exception 'no invitation to this package team is waiting' using errcode='PT409',
+          detail='package_invite_unavailable'; end if;
+      if p_action='accept' then
+        insert into private.entitlement_members(entitlement_id,member_id,added_by)
+          select e.id,actor,pkg.owner_id from private.entitlements e
+          where e.package_id=pkg.id and e.status='active' and e.ends_at>statement_timestamp()
+          on conflict do nothing;
+      end if;
     else
-      select m.member_id into target from private.entitlement_members m
-        join private.entitlements e on e.id=m.entitlement_id join auth.users u on u.id=m.member_id
-        where e.package_id=ent.package_id and lower(u.email)=lower(btrim(p_email)) limit 1;
-      if target is null then
+      if p_action='remove' then
+        -- An invitation not answered yet is withdrawn.
+        delete from private.package_team_invites i using auth.users u
+          where i.package_id=pkg.id and u.id=i.member_id and lower(u.email)=lower(btrim(p_email));
+        if found then
+          perform internal.price_draft_actor();
+          return jsonb_build_object('success',true,'posts_moved',0);
+        end if;
+        select m.member_id into target from private.entitlement_members m
+          join private.entitlements e on e.id=m.entitlement_id join auth.users u on u.id=m.member_id
+          where e.package_id=pkg.id and lower(u.email)=lower(btrim(p_email)) limit 1;
+      end if;
+      if target is null or not exists(select 1 from private.entitlement_members m
+          join private.entitlements e on e.id=m.entitlement_id where e.package_id=pkg.id and m.member_id=target) then
         raise exception 'not a member of this package' using errcode='22023', detail='package_member_unavailable'; end if;
       -- The posts the member holds in the package move to the owner and stay
-      -- in the same place (decision 2), with their waiting edits and files;
+      -- in the same place (decision 2), with their waiting edits and files
+      -- (without their upload fingerprint: the owner may hold the same file);
       -- a post under a staff hold stays with the member and ends with its
       -- funding.
-      perform pg_catalog.set_config('vm.post_owner_move', target::text||':'||actor::text, true);
+      perform pg_catalog.set_config('vm.post_owner_move', target::text||':'||pkg.owner_id::text, true);
       for r in
         select p.id from private.posts p
         where p.owner_id=target and p.edit_of is null
           and exists(select 1 from private.post_activations a join private.entitlements e on e.id=a.entitlement_id
-            where a.post_id=p.id and a.released_at is null and e.package_id=ent.package_id)
+            where a.post_id=p.id and a.released_at is null and e.package_id=pkg.id)
           and not exists(select 1 from private.frontend_content_holds h where h.post_id=p.id and h.released_at is null)
         order by p.id for update of p
       loop
-        update private.posts set owner_id=actor where edit_of=r.id and owner_id=target;
-        update private.posts set owner_id=actor where id=r.id;
-        update private.post_activations set owner_id=actor where post_id=r.id and released_at is null;
-        update private.media_objects m set owner_id=actor
+        update private.posts set owner_id=pkg.owner_id where edit_of=r.id and owner_id=target;
+        update private.posts set owner_id=pkg.owner_id where id=r.id;
+        update private.post_activations set owner_id=pkg.owner_id where post_id=r.id and released_at is null;
+        update private.media_objects m set owner_id=pkg.owner_id, upload_digest=null
           where m.owner_id=target and m.id in (select x.object_id from private.post_media x join private.posts q on q.id=x.post_id
               where q.id=r.id or q.edit_of=r.id
             union select x.object_id from private.post_presentation_media x join private.posts q on q.id=x.post_id
@@ -704,12 +794,12 @@ begin
       end loop;
       perform pg_catalog.set_config('vm.post_owner_move', '', true);
       delete from private.entitlement_members m using private.entitlements e
-        where e.id=m.entitlement_id and e.package_id=ent.package_id and m.member_id=target;
+        where e.id=m.entitlement_id and e.package_id=pkg.id and m.member_id=target;
     end if;
     perform internal.price_draft_actor();
     return jsonb_build_object('success',true,'posts_moved',moved);
   end if;
-  if not found or ent.slot_capacity<2 or ent.source<>'retail_paid' or ent.status<>'active' or ent.ends_at<=clock_timestamp()
+  if ent.id is null or ent.slot_capacity<2 or ent.source<>'retail_paid' or ent.status<>'active' or ent.ends_at<=clock_timestamp()
     or internal.current_verified_identity(actor) is null then raise exception 'shared plan unavailable' using errcode='42501'; end if;
   if p_action='remove' then
     -- B4: an administrator is removed by the email on the plan, whatever their
@@ -807,6 +897,7 @@ CREATE OR REPLACE FUNCTION internal.issue_slot_line_entitlements(p_payment_id uu
 AS $function$
 declare pay private.payments; snap jsonb; line private.payment_lines; target private.entitlements;
   tail private.entitlements; chain uuid; starts timestamptz; made integer := 0; pkg uuid; add_end timestamptz;
+  issued uuid;
 begin
   select * into pay from private.payments p where p.id=p_payment_id;
   snap := pay.snapshot;
@@ -879,7 +970,15 @@ begin
       (snap->>'max_photos')::integer, (snap->>'max_videos')::integer, starts,
       coalesce(add_end, starts + make_interval(days => (snap->>'duration_days')::integer)),
       array(select jsonb_array_elements_text(coalesce(snap->'addon_capabilities','[]'::jsonb))),
-      case when chain is not null then coalesce(tail.id, target.id) end, chain, pkg);
+      case when chain is not null then coalesce(tail.id, target.id) end, chain, pkg)
+    returning id into issued;
+    -- B4: a further grant of a package (added slots, a renewal) carries the
+    -- package's team, so every check that reads private.entitlement_members
+    -- by grant sees the team on every grant of the package.
+    insert into private.entitlement_members (entitlement_id, member_id, added_by)
+      select distinct issued, m.member_id, pay.owner_id from private.entitlement_members m
+        join private.entitlements e on e.id = m.entitlement_id
+      where e.package_id = pkg and e.id <> issued;
     made := made + 1;
     if chain is not null then
       perform internal.refresh_slot_chain_documents(chain);
@@ -1620,8 +1719,11 @@ begin
       where f.package_id = r.package_id and f.direction = 'out_of_package' and f.post_id is not null
         and not (f.post_id = any(failed)) and (n_package_moved < p_limit or f.post_id = any(seen));
   end loop;
-  -- 1d. A renewed package (B4). When its next term starts, the posts still in
-  -- the grants of the term that ended move into it, up to its places: first
+  -- 1d. A renewed package (B4). Housekeeping when the new term has a place
+  -- for every post (they are funded into it at read time,
+  -- internal.slot_chain_end); with fewer places it chooses the posts that
+  -- stay. When its next term starts, the posts still in the grants of the
+  -- term that ended move into it, up to its places: first
   -- the posts the owner chose when renewing (in their order), then the most
   -- recently approved. The old activation is released as entitlement_ended,
   -- the new one is continued (not a post going live) and the search document
@@ -1794,10 +1896,10 @@ CREATE OR REPLACE FUNCTION internal.claim_supported_notification_outbox(p_suppor
 AS $function$
 declare result jsonb;
 begin
-  -- Each kind once; 28 kinds since the invoice email.
-  if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 28 or coalesce(array_ndims(p_supported_kinds),0)<>1
+  -- Each kind once; 29 kinds since the package team invitation (B4).
+  if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 29 or coalesce(array_ndims(p_supported_kinds),0)<>1
     or (select count(distinct coalesce(k,'')) from unnest(p_supported_kinds) k)<>cardinality(p_supported_kinds) then raise exception 'supported mail kinds required' using errcode='22023';end if;
-  if exists(select 1 from unnest(p_supported_kinds) k where k is null or k not in('payment_completed','payment_reversed','payment_reconciliation_required','trial_started','post_expired','post_expiry_reminder','draft_deletion_warning','post_deleted','verification_phone_confirmed','identity_accepted','enquiry_received','account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update','post_sold','post_kept','verification_returned','slot_renewal_reminder','term_ending_notice','free_credit_reminder','staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued')) then raise exception 'unsupported mail kind' using errcode='22023';end if;
+  if exists(select 1 from unnest(p_supported_kinds) k where k is null or k not in('payment_completed','payment_reversed','payment_reconciliation_required','trial_started','post_expired','post_expiry_reminder','draft_deletion_warning','post_deleted','verification_phone_confirmed','identity_accepted','enquiry_received','account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update','post_sold','post_kept','verification_returned','slot_renewal_reminder','term_ending_notice','free_credit_reminder','staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite')) then raise exception 'unsupported mail kind' using errcode='22023';end if;
   if p_limit is null or p_limit not between 1 and 50 then raise exception 'invalid limit' using errcode='22023'; end if;
   with due as (select id from private.outbox_events where kind=any(p_supported_kinds) and processed_at is null
     and delivery_attempts<8 and delivery_after<=statement_timestamp()
@@ -1813,6 +1915,9 @@ begin
         -- B4: a package's renewal reminder, while the package can still be renewed.
         or (sg.package_id is not null and internal.slot_package_renewal_end(o.owner_id,sg.package_id) is not null))
       and (o.kind<>'term_ending_notice' or internal.term_ending_notice_due(o.subject_id,o.owner_id))
+      -- B4: a package team invitation, while it waits for an answer.
+      and (o.kind<>'package_team_invite' or exists(select 1 from private.package_team_invites i
+        where i.package_id=o.subject_id and i.member_id=o.owner_id))
       and (o.kind<>'free_credit_reminder' or o.dedupe_key=internal.free_credit_reminder_key(o.subject_id,o.owner_id))
       and (o.kind not in('staff_privacy_request','staff_appeal','staff_report') or internal.staff_email_due(o.kind,o.subject_id,o.owner_id))
       and (o.kind<>'sticker_renewal_reminder' or o.dedupe_key=internal.sticker_renewal_reminder_key(o.subject_id,o.owner_id)) then u.email end,
@@ -1859,10 +1964,14 @@ begin
     -- business (the email links to that business's verification page).
     'sticker_kind',sc.kind,
     'sticker_expires_at',sc.expires_at,
-    'sticker_business_id',sc.business_id) order by o.created_at,o.id),'[]'::jsonb)
+    'sticker_business_id',sc.business_id,
+    -- The package team invitation (B4): who invited the member.
+    'team_owner_name',case when o.kind='package_team_invite' then coalesce((select internal.profile_public_name(pr.display_name)
+      from private.slot_packages k join private.profiles pr on pr.account_id=k.owner_id where k.id=o.subject_id),'A member') end)
+    order by o.created_at,o.id),'[]'::jsonb)
     into result from claimed o left join auth.users u on u.id=o.owner_id
     left join private.enquiries e on o.kind='enquiry_received' and e.id=o.subject_id
-    left join private.posts p on o.kind not in('staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued')
+    left join private.posts p on o.kind not in('staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite')
       and p.id=case when o.kind='enquiry_received' then e.post_id else o.subject_id end
     left join private.entitlements tr on o.kind='trial_started' and tr.id=o.subject_id and tr.source='intro_trial'
       and tr.owner_id=o.owner_id and tr.status='active'

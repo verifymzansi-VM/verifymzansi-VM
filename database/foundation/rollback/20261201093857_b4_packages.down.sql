@@ -1,15 +1,15 @@
 -- Reviewed rollback for updates/20261201093857_b4_packages.sql.
 -- Not part of the replay. Run it only if that update must be undone, after the
--- owner has decided so; prefer a forward fix. It puts back the 11 replaced
+-- owner has decided so; prefer a forward fix. It puts back the 12 replaced
 -- function bodies byte for byte (same signatures, grants and owners), drops
 -- the six new API commands, their internal functions, the renewal helpers,
--- internal.apply_frontend_post_command, the team trigger and its function,
--- and the renewal cancellation column. Undo the website first: it calls the
--- new commands.
+-- internal.apply_frontend_post_command, the team invitations table, the
+-- invitation email's outbox kind and the renewal cancellation column. Undo
+-- the website first: it calls the new commands.
 -- It refuses (55000) unless every replaced function has this update's body
 -- (a later update changed one: undo that update first), and once the update
--- has been used: a team member on a package grant, a package renewal bought
--- or a renewal cancellation requested.
+-- has been used: a team member or invitation on a package, a package renewal
+-- bought or a renewal cancellation requested.
 begin;
 set local lock_timeout='5s';
 
@@ -28,24 +28,28 @@ begin
       ('internal.activate_staff_paid_payment(uuid,text)'),
       ('internal.run_slot_renewals(integer)'),
       ('internal.claim_supported_notification_outbox(text[],integer)'),
-      ('internal.consume_frontend_post_command(uuid)')) v(sig)
+      ('internal.consume_frontend_post_command(uuid)'),
+      ('internal.slot_chain_end(uuid)')) v(sig)
   loop
-    if shape not in ('internal.manage_plan_member(uuid,text,text) dd10682dd266b00e01b24c7a249ba3fa',
+    if shape not in ('internal.manage_plan_member(uuid,text,text) 002d7515706dfbbf6580db4a99491cd6',
       'internal.core_identity_guard() a6e27d2ebb37e49f179b2b7679339022',
       'internal.media_object_transition_guard() b8d3afafd620d3f303ef7054bf70176b',
-      'internal.refund_renewal_not_started(uuid,uuid) fd7787350952cb6acef4cfebd879aff0',
-      'internal.issue_slot_line_entitlements(uuid) 32869cb3a07c01f3294043731f0e9b28',
+      'internal.refund_renewal_not_started(uuid,uuid) 86ac22dd99715fc44ad2f070aab04768',
+      'internal.issue_slot_line_entitlements(uuid) f6c6b7c78fb0085a96476de6ab395395',
       'internal.claim_checkout_request(uuid,uuid) d4888cb474ab79f2743c63d5adb52912',
       'internal.apply_provider_event(jsonb) db7c1a08b3373651082bbad3162787e2',
       'internal.activate_staff_paid_payment(uuid,text) d72247d95bd24c8bb67c0f6758378e0e',
-      'internal.run_slot_renewals(integer) bc60bd5817dda25f7f9b9505aeb8492b',
-      'internal.claim_supported_notification_outbox(text[],integer) 13c6975b49019c5ea0dc52396961f68c',
-      'internal.consume_frontend_post_command(uuid) ac18d7da42fe46c377abfbca8c2936c5') then
+      'internal.run_slot_renewals(integer) 743a4aed375e1f401142000ebe09fd22',
+      'internal.claim_supported_notification_outbox(text[],integer) 9db1592d57267bb54e9b34004c8cad6f',
+      'internal.consume_frontend_post_command(uuid) ac18d7da42fe46c377abfbca8c2936c5',
+      'internal.slot_chain_end(uuid) cd8a7723258881556c6fd2dbc5f09093') then
       raise exception 'B4 packages rollback precondition: % is not this update''s body', shape using errcode='55000';
     end if;
   end loop;
   if exists(select 1 from private.entitlement_members m join private.entitlements e on e.id = m.entitlement_id
       where e.package_id is not null)
+    or exists(select 1 from private.package_team_invites)
+    or exists(select 1 from private.outbox_events o where o.kind = 'package_team_invite')
     or exists(select 1 from private.payments p where p.snapshot->>'category' = 'slot_package_renewal')
     or exists(select 1 from private.entitlements e where e.renewal_cancel_requested_at is not null) then
     raise exception 'B4 packages rollback precondition: the update has been used; write a forward fix instead' using errcode='55000';
@@ -1171,6 +1175,19 @@ alter function internal.claim_supported_notification_outbox(text[],integer) owne
 revoke all on function internal.claim_supported_notification_outbox(text[],integer) from public;
 grant execute on function internal.claim_supported_notification_outbox(text[],integer) to service_role;
 
+CREATE OR REPLACE FUNCTION internal.slot_chain_end(p_entitlement uuid)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+  select case when r.paid_end > statement_timestamp() then r.paid_end
+    else coalesce(internal.slot_package_takeover_end(p_entitlement), r.paid_end) end
+  from (select internal.slot_chain_paid_end(p_entitlement) as paid_end) r;
+$function$;
+alter function internal.slot_chain_end(uuid) owner to postgres;
+revoke all on function internal.slot_chain_end(uuid) from public;
+
 drop function if exists api.start_package_renewal_checkout(uuid,integer,uuid[],bigint,boolean);
 drop function if exists api.cancel_my_package_renewal(uuid);
 drop function if exists api.get_my_package_options();
@@ -1186,8 +1203,15 @@ drop function if exists internal.get_staff_packages();
 drop function if exists internal.apply_frontend_post_command(uuid,boolean);
 drop function if exists internal.slot_package_renewal_ok(uuid,uuid,integer);
 drop function if exists internal.slot_package_renewal_end(uuid,uuid);
-drop trigger if exists entitlements_package_team on private.entitlements;
-drop function if exists internal.slot_package_team_copy();
+drop table if exists private.package_team_invites;
+alter table private.outbox_events drop constraint if exists outbox_events_kind_check;
+alter table private.outbox_events add constraint outbox_events_kind_check check (kind = any (array['payment_completed',
+  'payment_reversed','payment_reconciliation_required','trial_started','post_expired','post_expiry_reminder',
+  'draft_deletion_warning','post_deleted','verification_phone_confirmed','identity_accepted','enquiry_received',
+  'account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update',
+  'post_sold','post_kept','verification_returned','slot_renewal_reminder','term_ending_notice',
+  'free_credit_reminder','staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder',
+  'invoice_issued']));
 alter table private.entitlements drop constraint if exists entitlements_renewal_cancel;
 alter table private.entitlements drop column if exists renewal_cancel_requested_at;
 

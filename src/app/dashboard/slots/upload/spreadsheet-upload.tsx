@@ -37,7 +37,7 @@ type Made = {
 
 /** The file as rows of cells: Excel's first sheet, or a CSV file. The
  * readers are loaded only here, when a file is chosen. */
-export async function readSpreadsheet(file: File): Promise<unknown[][]> {
+async function readSpreadsheet(file: File): Promise<unknown[][]> {
   if (/\.csv$/i.test(file.name)) {
     const { default: Papa } = await import("papaparse");
     const parsed = Papa.parse<string[]>(await file.text(), { skipEmptyLines: "greedy" });
@@ -262,7 +262,9 @@ export function SpreadsheetUpload() {
           id={`${ids}-category`}
           value={category}
           onChange={(event) => {
-            setCategory(event.target.value as SheetCategory);
+            // The category from the fixed list, never the page's own text.
+            const picked = SHEET_CATEGORIES.find((c) => c.key === event.target.value);
+            if (picked) setCategory(picked.key);
             setChecked(null);
             setFileError(null);
           }}

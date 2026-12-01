@@ -12,7 +12,7 @@ import { settleStaffCommand } from "./staff-command";
  */
 const instant = z.iso.datetime({ offset: true });
 const cents = z.string().regex(/^[0-9]{1,12}$/);
-export const STAFF_PACKAGE_PROBLEMS = [
+const STAFF_PACKAGE_PROBLEMS = [
   "invoice_unpaid",
   "post_move_failing",
   "renewal_refund_waiting",

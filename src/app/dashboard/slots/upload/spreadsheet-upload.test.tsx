@@ -113,4 +113,12 @@ describe("SpreadsheetUpload", () => {
       })
     );
   });
+
+  it("refuses a file over 2 MB before reading it (LIM-APP-spreadsheet-upload-size)", async () => {
+    const file = new File(["x"], "stock.csv", { type: "text/csv" });
+    Object.defineProperty(file, "size", { value: 2 * 1024 * 1024 + 1 });
+    render(<SpreadsheetUpload />);
+    fireEvent.change(screen.getByLabelText(/Spreadsheet/), { target: { files: [file] } });
+    expect(await screen.findByText("The file is larger than 2 MB.")).toBeInTheDocument();
+  });
 });

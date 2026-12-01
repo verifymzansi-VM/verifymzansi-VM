@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PackageTeamRenewal, defaultKeep } from "./package-team-renewal";
+import { PackageTeamMemberships, PackageTeamRenewal, defaultKeep } from "./package-team-renewal";
 import type { FoundationPackageOptions } from "@/lib/foundation/billing-runtime";
 
 const refresh = vi.fn();
@@ -28,6 +28,7 @@ const options = (overrides: Partial<Options> = {}): Options => ({
       added_at: "2026-11-20T10:00:00Z",
     },
   ],
+  invited: [{ member_id: uuid(4), email: "sipho@example.com", invited_at: "2026-11-21T10:00:00Z" }],
   renew_from: "2026-11-26T10:00:00Z",
   renew_open: true,
   renewal_unit_price_cents: "6900",
@@ -106,17 +107,51 @@ describe("PackageTeamRenewal", () => {
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/billing/package-renewal-cancel");
   });
 
-  it("adds and removes team members; removing says their posts move to you", async () => {
+  it("invites and removes team members; removing says their posts move to you", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
     vi.stubGlobal("fetch", fetchMock);
     render(<PackageTeamRenewal options={options({ renew_open: false })} posts={posts} now={now} />);
-    expect(screen.getByText("1 of up to 10")).toBeInTheDocument();
+    // An unanswered invitation counts toward the 10.
+    expect(screen.getByText("2 of up to 10")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Withdraw" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await screen.findByText("Removed. Their posts in this package are now yours.");
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
       entitlementId: uuid(2),
       action: "remove",
       email: "thando@example.com",
+    });
+  });
+
+  it("asks an invited member to accept or decline, and lets a member leave", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <PackageTeamMemberships
+        options={{
+          package: null,
+          invites: [
+            { package_id: uuid(5), owner_name: "Lerato M.", ends_at: "2026-12-20T10:00:00Z" },
+          ],
+          member_of: [
+            { package_id: uuid(6), owner_name: "Sam K.", ends_at: "2026-12-20T10:00:00Z" },
+          ],
+        }}
+      />
+    );
+    expect(screen.getByText("Lerato M. added you to their package team.")).toBeInTheDocument();
+    expect(screen.getAllByText(/become theirs if you leave or are removed/)).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    await screen.findByText("You joined the team.");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+      packageId: uuid(5),
+      action: "accept",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Leave team" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toEqual({
+      packageId: uuid(6),
+      action: "leave",
     });
   });
 });

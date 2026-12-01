@@ -366,6 +366,8 @@ function packageTeamRefusal(error: { code?: string; details?: string | null }) {
       "No VerifyMzansi account can join with this email. Ask the person to sign up first.",
       "MEMBER_UNAVAILABLE",
     ] as const;
+  if (error.code === "PT409" && hasDatabaseReason(error, "package_invite_unavailable"))
+    return [409, "This invitation is no longer waiting.", "INVITE_UNAVAILABLE"] as const;
   return null;
 }
 /** An add's refusal in the member's words (P4b); null when it is not one. */
@@ -863,6 +865,12 @@ const packageOptionsSchema = z.strictObject({
           })
         )
         .max(10),
+      // Invitations not answered yet; they count toward team_max.
+      invited: z
+        .array(
+          z.strictObject({ member_id: z.uuid(), email: z.string().max(254), invited_at: instant })
+        )
+        .max(10),
       renew_from: instant,
       renew_open: z.boolean(),
       // Null while the package's term is not sold.
@@ -885,6 +893,12 @@ const packageOptionsSchema = z.strictObject({
         owner_name: z.string().max(120),
         ends_at: instant,
       })
+    )
+    .max(50),
+  // Package teams that invited the member and wait for an answer.
+  invites: z
+    .array(
+      z.strictObject({ package_id: z.uuid(), owner_name: z.string().max(120), ends_at: instant })
     )
     .max(50),
 });
@@ -1460,16 +1474,21 @@ export async function runFoundationPaymentReconciliation(service = createFoundat
 }
 
 export async function manageFoundationPlanMember(api: FoundationAuthenticatedApi, input: unknown) {
+  // The owner adds or removes by email; an invited member answers, or a
+  // member leaves, naming the package (B4).
   const value = z
-    .strictObject({
-      entitlementId: z.uuid(),
-      action: z.enum(["add", "remove"]),
-      email: z.email().max(254),
-    })
+    .union([
+      z.strictObject({
+        entitlementId: z.uuid(),
+        action: z.enum(["add", "remove"]),
+        email: z.email().max(254),
+      }),
+      z.strictObject({ packageId: z.uuid(), action: z.enum(["accept", "decline", "leave"]) }),
+    ])
     .parse(input);
   return command(api, "manage_plan_member", {
-    p_entitlement_id: value.entitlementId,
+    p_entitlement_id: "packageId" in value ? value.packageId : value.entitlementId,
     p_action: value.action,
-    p_email: value.email,
+    p_email: "email" in value ? value.email : "",
   });
 }

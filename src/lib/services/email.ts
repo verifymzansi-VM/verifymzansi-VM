@@ -157,6 +157,12 @@ const platformNotices = {
   // without the invoice and its link nothing is sent. Wording awaiting the
   // owner's approval.
   invoice_issued: ["Your invoice from VerifyMzansi", null],
+  // A package team invitation (plan B4); named after the inviting owner when
+  // the claim knows them.
+  package_team_invite: [
+    "You were added to a package team",
+    "A member added you to their package team. Accept or decline it on My slots.",
+  ],
 } as const;
 export type PlatformNoticeKind = keyof typeof platformNotices;
 /** The renewal reminder's second paragraph (awaiting the owner's approval). */
@@ -226,6 +232,8 @@ export type PostLifecycleDetails = {
   stickerKind?: "cipc" | "seen" | null;
   stickerEndsAt?: string | null;
   stickerBusinessId?: string | null;
+  /** package_team_invite: the name of the owner who invited the member. */
+  teamOwnerName?: string | null;
   /** invoice_issued: the invoice and its payment link. */
   invoice?: InvoiceEmail;
 };
@@ -309,10 +317,13 @@ export async function sendPlatformNotice(
   if (kind === "invoice_issued" && details?.invoice)
     return sendEmail({ to, idempotencyKey, ...buildInvoiceEmail(details.invoice) });
   const [noticeSubject, fallbackIntro] = platformNotices[kind];
+  const teamInvite = kind === "package_team_invite";
   const subject =
     kind === "slot_renewal_reminder" && details?.renewalKind === "package"
       ? "Your Multi-listing package ends soon"
-      : noticeSubject;
+      : teamInvite && details?.teamOwnerName
+        ? `${details.teamOwnerName} added you to their package team`
+        : noticeSubject;
   const intro = postLifecycleIntro(kind, details) ?? fallbackIntro;
   if (intro === null) throw new Error("Notice details unavailable");
   const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
@@ -336,8 +347,9 @@ export async function sendPlatformNotice(
   // package when it ends: no renew or buy wording (both are closed while the
   // package runs).
   const termIntoPackage = termSlot && details?.termPackageContinues === true;
-  // The free credit reminder links to My slots, where the gift is listed.
-  const creditEnding = kind === "free_credit_reminder";
+  // The free credit reminder links to My slots, where the gift is listed; so
+  // does a package team invitation, answered there.
+  const creditEnding = kind === "free_credit_reminder" || teamInvite;
   // The sticker renewal reminder links to that business's verification page.
   const stickerRenewal = kind === "sticker_renewal_reminder";
   const stickerKind = details?.stickerKind === "seen" ? "seen" : "cipc";
@@ -397,11 +409,13 @@ export async function sendPlatformNotice(
                     ? "individual"
                     : "other"
             ]
-          : creditEnding
-            ? FREE_CREDIT_REMINDER_BODY
-            : stickerRenewal
-              ? STICKER_RENEWAL_BODY[stickerKind]
-              : "Sign in to your account to view the details.";
+          : teamInvite
+            ? "Posts you make while in this team go into their package and become theirs if you leave or are removed."
+            : creditEnding
+              ? FREE_CREDIT_REMINDER_BODY
+              : stickerRenewal
+                ? STICKER_RENEWAL_BODY[stickerKind]
+                : "Sign in to your account to view the details.";
   const cta = renewal
     ? details?.slotRenewAll
       ? "Renew all"

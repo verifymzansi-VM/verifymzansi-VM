@@ -14,10 +14,12 @@
 // applies the update and proves apply -> rollback -> apply, then:
 // - grants: members call the five member commands, staff the staff read;
 //   nobody calls the helpers;
-// - teams: the owner adds a member by email; the member's post takes a place
-//   of the package; a grant added later carries the team; at most 10 members
-//   (LIM-F-package_team_size); removing a member moves their post to the
-//   owner in the same place, with its files;
+// - teams: the owner invites an account by email (queued email); it posts
+//   nothing into the package until it accepts; then its post takes a place of
+//   the package; a grant added later carries the team; at most 10 members
+//   and invitations (LIM-F-package_team_size); decline and withdraw; removing
+//   a member moves their post to the owner in the same place, with its files,
+//   even when the owner holds the same file; a member can leave;
 // - renewal: closed until 14 days before the end; 5 to 250 slots
 //   (LIM-F-package_renewal_slots), 100 online (LIM-F-package_renewal_online),
 //   at most 250 posts to keep (LIM-F-package_renewal_keep) and only posts in
@@ -25,7 +27,9 @@
 //   as a grant from the current end; a second one is refused; when the new
 //   term starts the kept post and the newest fill its places and the others
 //   end; a renewal waiting to start can be cancelled and is a refund of a
-//   renewal not started;
+//   renewal not started, also after it started when the owner asked before;
+//   a renewal with a place for every post keeps them funded without the
+//   sweep;
 // - bulk actions: up to 50 posts (LIM-F-run_my_post_bulk_action), per-post
 //   results, another member's post refused alone, a repeat returns the same;
 // - spreadsheet upload: rows staged by the website become drafts (1 to 100,
@@ -73,7 +77,6 @@ const MEMBER_INTERNALS = [
 const HELPERS = [
   "internal.slot_package_renewal_end(uuid,uuid)",
   "internal.slot_package_renewal_ok(uuid,uuid,integer)",
-  "internal.slot_package_team_copy()",
   "internal.apply_frontend_post_command(uuid,boolean)",
 ];
 const REPLACED = [
@@ -88,6 +91,7 @@ const REPLACED = [
   "internal.run_slot_renewals(integer)",
   "internal.claim_supported_notification_outbox(text[],integer)",
   "internal.consume_frontend_post_command(uuid)",
+  "internal.slot_chain_end(uuid)",
 ];
 
 const SETUP = { update: UPDATE, label: "b4", title: "B4 packages" };
@@ -116,14 +120,11 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
   const travel = (owner, by) => q(`select vmtest.travel('${owner.id}','${by}'::interval);`);
   const settle = (owner, paymentId) => ozowSettle(kit, owner, paymentId);
   const buyPackage = (owner, slots) => {
-    const quoted = json(
-      member(
-        owner,
-        `select api.start_package_checkout('${K30.id}',${slots},${K30.cents * slots},true);`
-      )
+    const sql = `select api.start_package_checkout('${K30.id}',${slots},${K30.cents * slots},true);`;
+    assert.equal(
+      settle(owner, json(member(owner, sql)).payment_id).fulfillment_status,
+      "fulfilled"
     );
-    assert.equal(settle(owner, quoted.payment_id).fulfillment_status, "fulfilled");
-    return quoted.payment_id;
   };
   const options = (owner) => json(member(owner, "select api.get_my_package_options();"));
   const live = (owner, id) => {
@@ -137,7 +138,7 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
       where a.post_id='${id}' and a.released_at is null),'none');`);
   const packageOf = (grant) =>
     scalar(`select package_id from private.entitlements where id='${grant}';`);
-  const team = (owner, entitlement, action, email) =>
+  const team = (owner, entitlement, action, email = "") =>
     member(owner, `select api.manage_plan_member('${entitlement}','${action}','${email}');`);
   const renewSql = (owner, pkg, slots, keep = [], total = K30.cents * slots) =>
     member(
@@ -186,16 +187,10 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
 
   await check("grants: members and staff call the commands; nobody calls the helpers", () => {
     const grants = executeGrants(json, [...COMMANDS, ...MEMBER_INTERNALS, ...HELPERS]);
-    for (const name of [...COMMANDS, ...MEMBER_INTERNALS])
+    for (const [name, g] of Object.entries(grants))
       assert.deepEqual(
-        grants[name],
-        { anon: false, authenticated: true, service_role: false },
-        name
-      );
-    for (const name of HELPERS)
-      assert.deepEqual(
-        grants[name],
-        { anon: false, authenticated: false, service_role: false },
+        [g.anon, g.authenticated, g.service_role],
+        [false, !HELPERS.includes(name), false],
         name
       );
   });
@@ -211,7 +206,7 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
   const helper = verified("b4-helper");
 
   await check(
-    "teams: the owner adds a member by email; the member's post takes a package place",
+    "teams: an invited account joins only when it accepts; then its post takes a package place",
     () => {
       assert.equal(mine.team_max, 10);
       assert.deepEqual(mine.team, []);
@@ -220,9 +215,38 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
         posts_moved: 0,
       });
       assert.deepEqual(
+        options(owner).package.invited.map((m) => m.member_id),
+        [helper.id]
+      );
+      assert.deepEqual(options(owner).package.team, []);
+      assert.deepEqual(
+        options(helper).invites.map((m) => m.package_id),
+        [mine.id]
+      );
+      assert.deepEqual(options(helper).member_of, []);
+      // The invitation email is queued once.
+      assert.equal(
+        scalar(`select count(*) from private.outbox_events where kind='package_team_invite'
+          and subject_id='${mine.id}' and owner_id='${helper.id}';`),
+        "1"
+      );
+      // Until it accepts, nothing it posts can go into the package.
+      const early = world.post(helper, "listing", "market");
+      const eligible = () =>
+        scalar(
+          `select internal.entitlement_for_post_eligible('${mine.team_entitlement_id}','${early}','${helper.id}');`
+        );
+      assert.equal(eligible(), "f");
+      // Only the invited account answers; it answers once.
+      fails(team(owner, mine.id, "accept"), "PT409");
+      assert.deepEqual(json(team(helper, mine.id, "accept")), { success: true, posts_moved: 0 });
+      fails(team(helper, mine.id, "accept"), "PT409");
+      assert.equal(eligible(), "t");
+      assert.deepEqual(
         options(owner).package.team.map((m) => m.member_id),
         [helper.id]
       );
+      assert.deepEqual(options(owner).package.invited, []);
       assert.deepEqual(
         options(helper).member_of.map((m) => m.package_id),
         [mine.id]
@@ -254,16 +278,25 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
     );
   });
 
-  await check("teams: at most 10 members (LIM-F-package_team_size)", () => {
-    for (let i = 2; i <= 10; i++)
-      json(team(owner, mine.team_entitlement_id, "add", world.user(`b4-team-${i}`).email));
-    assert.equal(options(owner).package.team.length, 10);
+  const joiner = verified("b4-team-2");
+  const invitees = Array.from({ length: 8 }, (_, i) => world.user(`b4-team-${i + 3}`));
+  await check("teams: at most 10 members and invitations (LIM-F-package_team_size)", () => {
+    for (const person of [joiner, ...invitees])
+      json(team(owner, mine.team_entitlement_id, "add", person.email));
+    json(team(joiner, mine.id, "accept"));
+    const now = options(owner).package;
+    assert.deepEqual([now.team.length, now.invited.length], [2, 8]);
     assert.match(
       fails(team(owner, mine.team_entitlement_id, "add", world.user("b4-team-11").email), "PT409"),
       /package_team_full/
     );
-    // Adding someone already in the team again changes nothing.
+    // Adding someone already in the team or invited again changes nothing.
     json(team(owner, mine.team_entitlement_id, "add", helper.email));
+    json(team(owner, mine.team_entitlement_id, "add", invitees[0].email));
+    // A declined or withdrawn invitation frees its place.
+    json(team(invitees[0], mine.id, "decline"));
+    json(team(owner, mine.team_entitlement_id, "remove", invitees[1].email));
+    assert.equal(options(owner).package.invited.length, 6);
   });
 
   await check("teams: removing a member moves their post to the owner, in the same place", () => {
@@ -271,6 +304,17 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
       `select id from private.posts where owner_id='${helper.id}' and status='live' limit 1;`
     );
     const grant = grantHolding(post);
+    // The owner already holds the same file as the member's photo.
+    const digest = "d".repeat(64);
+    const photo = (who, sha) =>
+      `insert into private.media_objects(owner_id,kind,object_key,declared_bytes,size_bytes,sha256,mime,
+         width,height,state,upload_digest) values('${who.id}','image','media/'||gen_random_uuid(),1000,1000,
+         '${sha.repeat(64)}','image/jpeg',1080,1920,'ready','${digest}') returning id`;
+    q(`set session_replication_role=replica;
+       ${photo(owner, "a")};
+       with m as (${photo(helper, "b")}) insert into private.post_media(post_id,object_id,purpose,position)
+         select '${post}',m.id,'gallery',5 from m;
+       set session_replication_role=origin;`);
     assert.deepEqual(json(team(owner, mine.team_entitlement_id, "remove", helper.email)), {
       success: true,
       posts_moved: 1,
@@ -279,6 +323,11 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
     assert.equal(scalar(`select status from private.posts where id='${post}';`), "live");
     assert.equal(grantHolding(post), grant);
     assert.equal(
+      scalar(`select m.owner_id||' '||coalesce(m.upload_digest,'none') from private.media_objects m
+        join private.post_media x on x.object_id=m.id where x.post_id='${post}';`),
+      `${owner.id} none`
+    );
+    assert.equal(
       scalar(`select count(*) from private.entitlement_members m join private.entitlements e on e.id=m.entitlement_id
         where e.package_id='${mine.id}' and m.member_id='${helper.id}';`),
       "0"
@@ -286,6 +335,19 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
     // Only that move may change a post's owner.
     fails(`update private.posts set owner_id='${helper.id}' where id='${post}';`, "23514");
     fails(team(owner, mine.team_entitlement_id, "remove", helper.email), "22023");
+  });
+
+  await check("teams: a member can leave; their posts in the package move to the owner", () => {
+    const post = world.post(joiner, "listing", "market");
+    live(joiner, post);
+    assert.equal(packageOf(grantHolding(post)), mine.id);
+    assert.deepEqual(json(team(joiner, mine.id, "leave")), { success: true, posts_moved: 1 });
+    assert.equal(scalar(`select owner_id from private.posts where id='${post}';`), owner.id);
+    assert.deepEqual(options(joiner).member_of, []);
+    fails(team(joiner, mine.id, "leave"), "22023");
+    // Back in the team for the checks below.
+    json(team(owner, mine.team_entitlement_id, "add", joiner.email));
+    json(team(joiner, mine.id, "accept"));
   });
 
   // ----------------------------------------------------------- renewal
@@ -392,6 +454,51 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
       lifecycle();
       assert.equal(scalar(`select status from private.posts where id='${left[0]}';`), "expired");
       assert.equal(scalar(`select status from private.posts where id='${oldest}';`), "live");
+      // Started now, so no refund of a renewal not started; unless the owner
+      // asked to cancel it before it started.
+      const refundable = () =>
+        scalar(`select internal.refund_renewal_not_started('${renewalPayment}',null);`);
+      assert.equal(refundable(), "f");
+      q(`update private.entitlements set renewal_cancel_requested_at=starts_at-interval '1 day'
+        where payment_id='${renewalPayment}';`);
+      assert.equal(refundable(), "t");
+      q(
+        `update private.entitlements set renewal_cancel_requested_at=null where payment_id='${renewalPayment}';`
+      );
+    }
+  );
+
+  await check(
+    "renewal: with a place for every post, the posts stay funded without the sweep",
+    () => {
+      const keeper = verified("b4-keeper");
+      buyPackage(keeper, 5);
+      const kept = options(keeper).package;
+      const own = [
+        world.post(keeper, "listing", "market"),
+        world.post(keeper, "listing", "market"),
+      ];
+      for (const id of own) live(keeper, id);
+      travel(keeper, "17 days");
+      assert.equal(
+        settle(keeper, json(renewSql(keeper, kept.id, 5)).payment_id).fulfillment_status,
+        "fulfilled"
+      );
+      travel(keeper, "14 days");
+      // The first term ended and the sweep has not moved the posts yet.
+      lifecycle();
+      for (const id of own) {
+        assert.equal(scalar(`select status from private.posts where id='${id}';`), "live");
+        assert.ok(
+          Number(
+            scalar(
+              `select extract(epoch from f.funded_until - now()) from internal.post_funding('${id}') f;`
+            )
+          ) >
+            15 * 86_400
+        );
+      }
+      assert.ok(sweep().package_renewed >= 2);
     }
   );
 
@@ -526,7 +633,7 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
       assert.ok(items.length >= 2 && items.length <= 200);
       const row = items.find((p) => p.id === mine.id);
       assert.equal(row.owner_id, owner.id);
-      assert.equal(row.team.length, 9);
+      assert.equal(row.team.length, 1);
       assert.ok(row.lines.length >= 2);
       fails(member(owner, "select api.get_staff_packages();"), "42501");
     }
@@ -544,7 +651,8 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin 
   if (later.length) {
     applySteps(database, later);
     await check("later updates keep the package team", () => {
-      assert.equal(options(owner).package.team.length, 9);
+      const now = options(owner).package;
+      assert.deepEqual([now.team.length, now.invited.length], [1, 6]);
     });
   }
 });

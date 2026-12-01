@@ -9,6 +9,7 @@ import type {
   FoundationPackageOptions,
 } from "@/lib/foundation/billing-runtime";
 import { MySlotPackage } from "./my-slot-package";
+import { PackageTeamMemberships } from "./package-team-renewal";
 
 type Slot = FoundationMySlots["slots"][number];
 type SlotPost = Slot["posts"][number];
@@ -128,6 +129,7 @@ export function MySlots({
       : [];
   return (
     <div className="space-y-5">
+      {packageOptions ? <PackageTeamMemberships options={packageOptions} /> : null}
       {pkg ? (
         <MySlotPackage
           slotPackage={pkg}

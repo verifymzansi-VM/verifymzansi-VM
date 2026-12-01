@@ -242,6 +242,21 @@ describe("email service", () => {
     expect(message.text).not.toContain("billing/checkout");
     vi.unstubAllEnvs();
   });
+  it("invites a member to a package team, with what joining means (plan B4)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
+    await sendPlatformNotice(
+      "member@example.invalid",
+      "package_team_invite",
+      "foundation-outbox/invite",
+      undefined,
+      { teamOwnerName: "Lerato M." }
+    );
+    const [message] = mockSend.mock.calls.at(-1)!;
+    expect(message.subject).toBe("Lerato M. added you to their package team");
+    expect(message.text).toContain("become theirs if you leave or are removed");
+    expect(message.text).toContain("See my slots: https://verifymzansi.com/dashboard/slots");
+    vi.unstubAllEnvs();
+  });
   it("tells a member a long paid term ends, that nothing renews, and how to buy again (item 68b)", async () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
     await sendPlatformNotice(

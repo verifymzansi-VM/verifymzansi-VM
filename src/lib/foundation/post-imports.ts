@@ -15,9 +15,9 @@ import { SHEET_CHECK_PHOTO } from "../posting/spreadsheet-import";
 const log = createLogger("PostImports");
 
 /** Rows in one spreadsheet upload (plan B4, part 4; D7). */
-export const POST_IMPORT_MAX_ROWS = 100;
+const POST_IMPORT_MAX_ROWS = 100;
 /** The rows as text, never the file (D7: 512 KB per request). */
-export const POST_IMPORT_MAX_BYTES = 524_288;
+const POST_IMPORT_MAX_BYTES = 524_288;
 
 /**
  * One upload: the posting terms accepted once on the confirm step (D13) and

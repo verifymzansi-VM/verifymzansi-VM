@@ -27,6 +27,11 @@ begin
           where e.package_id = pkg.id group by m.member_id) t
           join auth.users u on u.id = t.member_id
           left join private.profiles pr on pr.account_id = t.member_id), '[]'::jsonb),
+      -- invitations not answered yet (they count toward team_max)
+      'invited', coalesce((select jsonb_agg(jsonb_build_object('member_id', i.member_id, 'email', u.email,
+          'invited_at', i.created_at) order by i.created_at, i.member_id)
+        from private.package_team_invites i join auth.users u on u.id = i.member_id
+        where i.package_id = pkg.id), '[]'::jsonb),
       'renew_from', k.ends_at - interval '14 days',
       'renew_open', internal.slot_package_renewal_end(actor, pkg.id) is not null
         and internal.slot_packages_on_sale(),
@@ -45,7 +50,15 @@ begin
         where m.member_id = actor and e.package_id is not null and e.status = 'active'
           and e.starts_at <= statement_timestamp() and e.ends_at > statement_timestamp()
         group by e.package_id, e.owner_id) x
-        left join private.profiles pr on pr.account_id = x.owner_id), '[]'::jsonb));
+        left join private.profiles pr on pr.account_id = x.owner_id), '[]'::jsonb),
+    -- the package teams that invited the caller, while the package runs
+    'invites', coalesce((select jsonb_agg(jsonb_build_object('package_id', i.package_id,
+        'owner_name', coalesce(internal.profile_public_name(pr.display_name), 'Member'), 'ends_at', n.ends_at)
+        order by i.created_at, i.package_id)
+      from private.package_team_invites i join private.slot_packages k on k.id = i.package_id
+        cross join lateral internal.slot_package_now(k.owner_id) n
+        left join private.profiles pr on pr.account_id = k.owner_id
+      where i.member_id = actor and n.package_id = k.id), '[]'::jsonb));
   perform internal.price_draft_actor();
   return result;
 end;
