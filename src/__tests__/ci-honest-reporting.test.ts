@@ -241,7 +241,10 @@ describe("CI job graph", () => {
     const routes = build.findIndex((step) => step.run === "node scripts/check-built-routes.mjs");
     expect(built).toBeGreaterThan(-1);
     expect(routes).toBeGreaterThan(built);
-    expect(build[routes].if).toBeUndefined();
+    // It may only widen when it runs (after another check failed), never skip.
+    expect([undefined, "${{ !cancelled() && steps.build.outcome == 'success' }}"]).toContain(
+      build[routes].if
+    );
     expect(Object.keys(workflow.jobs)).not.toEqual(
       expect.arrayContaining(["e2e-smoke", "launch-flows-bundle"])
     );
