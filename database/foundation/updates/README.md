@@ -82,10 +82,11 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Staff tools and the closure credit, 1 December 2026
 
-`20261130230100_staff_tools_and_closure_credit.sql` is pending (see the applied
-register). Plan B3 (launch checklist items 85 and 14) with the owner's cuts of 1
-December 2026. Ten replaced function bodies, four new API commands, one new
-table, nullable columns; nothing removed or renamed (expand only).
+`20261130230100_staff_tools_and_closure_credit.sql` was applied on 1 December
+2026 (see the applied register). Plan B3 (launch checklist items 85 and 14) with
+the owner's cuts of 1 December 2026. Ten replaced function bodies, four new API
+commands, one new table, nullable columns; nothing removed or renamed (expand
+only).
 
 - **One person orders an erasure (C1).** `internal.order_account_erasure` no
   longer refuses `second_person_required`; every other refusal stays and the
@@ -171,12 +172,13 @@ the website first). Behaviour test:
 
 ## New consent words for the automatic ID check, 30 November 2026
 
-`20261130220032_identity_check_consent_v2.sql` is pending (see the applied
-register). On "Didit, staff have the final say", and when Didit is unsure or a
-member asks a person to look again, VerifyMzansi staff also compare the member's
-selfie with the ID photo, so the consent words of the automatic check now name
-staff too ("and that, where needed, VerifyMzansi staff also compare my selfie
-with my ID photo"). The version changes with the words, on both sides together.
+`20261130220032_identity_check_consent_v2.sql` was applied on 30 November 2026
+(see the applied register). On "Didit, staff have the final say", and when Didit
+is unsure or a member asks a person to look again, VerifyMzansi staff also
+compare the member's selfie with the ID photo, so the consent words of the
+automatic check now name staff too ("and that, where needed, VerifyMzansi staff
+also compare my selfie with my ID photo"). The version changes with the words,
+on both sides together.
 
 - **The version.** `internal.identity_check_consent_version()` returns
   `identity-check-consent-v2`, the website's `IDENTITY_CHECK_CONSENT_VERSION`.
@@ -9406,9 +9408,19 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   applied, 0 unused files waiting; after it: already applied; production
   fingerprint after it (fingerprint.sql, read-only) matched the full replay
   (except the known schema grant difference)
-- `20261130220032_identity_check_consent_v2.sql`: pending; apply-first
-  (preflight `../preflight/20261130220032_identity_check_consent_v2.check.sql`)
-- `20261130230100_staff_tools_and_closure_credit.sql`: pending; apply only when
-  its pull request is the next merge
+- `20261130220032_identity_check_consent_v2.sql`: applied 2026-11-30 23:01 UTC;
+  apply-first (#437 merged straight after, 23:02 UTC); preflight before it
+  (`../preflight/20261130220032_identity_check_consent_v2.check.sql`): not
+  applied, mode manual, current words identity-check-consent-v1, 0 checks with
+  v1 or v2; after it: already applied, current words identity-check-consent-v2;
+  production fingerprint after it (fingerprint.sql, read-only, 23:02 UTC)
+  matched the full replay (except the known schema grant difference)
+- `20261130230100_staff_tools_and_closure_credit.sql`: applied 2026-12-01 06:10
+  UTC; apply-first (#440 merged straight after, 06:11 UTC); preflight before it
+  (`../preflight/20261130230100_staff_tools_and_closure_credit.check.sql`):
+  update not applied, 0 closed accounts waiting for erasure, 0 of their unpaid
+  invoices; after it: already applied, same counts; production fingerprint after
+  it (fingerprint.sql, read-only) matched the full replay (except the known
+  schema grant difference)
 
 <!-- applied-register:end -->
