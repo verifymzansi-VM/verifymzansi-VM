@@ -502,6 +502,10 @@ begin
         l.amount_cents - coalesce((select sum(r.amount_cents) from private.payment_refund_requests r
           where r.payment_line_id = l.id and r.requested_at < p_closed
             and r.status in ('awaiting_approval', 'approved', 'sent', 'applied')), 0)))::bigint as left_cents,
+      -- What was left on the whole payment, shared across its lines below.
+      greatest(0, p.amount_cents - coalesce((select sum(r.amount_cents) from private.payment_refund_requests r
+          where r.payment_id = p.id and r.requested_at < p_closed
+            and r.status in ('awaiting_approval', 'approved', 'sent', 'applied')), 0))::bigint as payment_left_cents,
       g.starts_at, g.ends_at,
       case when p.snapshot->>'category' is distinct from 'slot_package_add'
         then (select v.duration_days from private.plan_versions v where v.id = l.plan_version_id) end as paid_days,
@@ -533,10 +537,16 @@ begin
         (t.paid_ends - greatest(p_notice_from, t.starts_at))) / 86400)::integer)) as unused_days,
       coalesce(t.package_id::text, t.line_id::text) as fee_group
     from terms t where t.term_days > 0
-  ), credit as (
-    select d.*, least(d.left_cents, (d.amount_cents * d.unused_days) / d.term_days) as gross_cents,
-      row_number() over (partition by d.fee_group order by d.starts_at, d.line_id) as in_group
+  ), line_credit as (
+    select d.*, least(d.left_cents, (d.amount_cents * d.unused_days) / d.term_days) as line_cents
     from days d
+  ), credit as (
+    -- The lines of one payment share what was left on it: never more in all.
+    select x.*, greatest(0, least(x.line_cents, x.payment_left_cents - coalesce(sum(x.line_cents) over (
+        partition by x.payment_id order by x.starts_at, x.line_id
+        rows between unbounded preceding and 1 preceding), 0)))::bigint as gross_cents,
+      row_number() over (partition by x.fee_group order by x.starts_at, x.line_id) as in_group
+    from line_credit x
   )
   select coalesce(jsonb_agg(jsonb_build_object('payment_id', c.payment_id, 'line_id', c.line_id, 'plan', c.plan,
         'starts_at', c.starts_at, 'ends_at', c.ends_at, 'unused_days', c.unused_days,

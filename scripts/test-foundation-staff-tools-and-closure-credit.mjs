@@ -404,6 +404,26 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     );
   });
 
+  await check("the lines of one payment never suggest more than was left on it", () => {
+    const person = world.verified("b3-credit-shared", admin2);
+    const pay = completeSlotOrder({ q, json, member, service }, person, P180, 3);
+    // A part refund of the whole payment before the closure (the slots run on).
+    const left = Math.floor(pay.cents / 5);
+    json(
+      staff(
+        admin,
+        `select api.record_staff_refund(${sqlValue(pay.id)}::uuid,null::uuid,'reference',${pay.cents - left}::bigint,'billing_error','Charged too much',${sqlValue("B3-REF-SHARE")},null::jsonb,null,${sqlValue(randomUUID())}::uuid);`
+      )
+    );
+    const request = closeByRequest(person);
+    const read = creditRead(request);
+    const lines = read.lines.filter((line) => line.payment_id === pay.id);
+    assert.ok(lines.length >= 1, JSON.stringify(read));
+    const total = lines.reduce((sum, line) => sum + line.credit_cents, 0);
+    assert.ok(total <= left, `${total} > ${left}: ${JSON.stringify(lines)}`);
+    assert.ok(read.suggested_cents <= left);
+  });
+
   await check("a slot wholly after the notice is credited in full", () => {
     const person = world.verified("b3-credit-later", admin2);
     const pay = buy(person, P30);
