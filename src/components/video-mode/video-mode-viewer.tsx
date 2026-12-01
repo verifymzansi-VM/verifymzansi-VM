@@ -56,6 +56,8 @@ import { VIDEO_MODE_FROM_KEY } from "@/lib/feed/video-mode-keys";
 import { AREA_ORDER, nextArea, rolloverBrowse, rolloverCue } from "@/lib/feed/rollover";
 import { useVideoMuteStore } from "@/stores/video-mute-store";
 import { cn } from "@/lib/utils";
+import { VideoQualityButton } from "@/components/ui/video-quality-button";
+import { useVideoSource } from "@/hooks/use-video-source";
 
 /** Movement before a gesture picks an axis, and the edge strip left to the system's back gesture. */
 const AXIS_LOCK_PX = 10;
@@ -793,6 +795,7 @@ export function VideoModeViewer({
   const browseValue = feed.browse;
   const filterCount = activeFilterCount(browseValue);
   const activeMedia = activeSlide?.media[Math.min(mediaIndex, activeSlide.media.length - 1)];
+  const playback = useVideoSource(activeMedia?.kind === "video" ? activeMedia.url : undefined);
   const views = activeSlide ? activeSlide.engagement.views + (viewCounts[activeSlide.key] ?? 0) : 0;
   const announcement = ended
     ? posts.length === 0
@@ -1002,6 +1005,14 @@ export function VideoModeViewer({
           onToggle={toggleSound}
           inert={cleanView && !muted}
           className={cn("top-[calc(env(safe-area-inset-top)+12px)] z-30", !muted && "vm-chrome")}
+        />
+      ) : null}
+      {/* ── HD, beside the sound button: the light copy or HD for every video ── */}
+      {activeMedia?.kind === "video" && !ended && playback.canChoose ? (
+        <VideoQualityButton
+          hd={playback.hd}
+          inert={cleanView}
+          className="vm-chrome left-[calc(50%+1.5rem)] top-[calc(env(safe-area-inset-top)+12px)] z-30"
         />
       ) : null}
 

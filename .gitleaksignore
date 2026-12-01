@@ -21,3 +21,12 @@
 # key in the authority request adapter test. Replaced in a later commit by a
 # key made at run time. Exact fingerprint only.
 f1283a25285af694451b3fb5b17ada8a7a1836f1:src/lib/foundation/identity-disclosures.test.ts:generic-api-key:34
+
+# Test input, not a credential: the RFC 4122 example uuid used as a claim token
+# in the video copies job test (pull request #444). Replaced in a later commit
+# by a uuid made at run time. Exact fingerprints only.
+0058a5230df9cc4bfb528557a2d3b9844337fc6e:src/lib/foundation/video-copy-jobs.test.ts:generic-api-key:50
+0058a5230df9cc4bfb528557a2d3b9844337fc6e:src/lib/foundation/video-copy-jobs.test.ts:generic-api-key:63
+0058a5230df9cc4bfb528557a2d3b9844337fc6e:src/lib/foundation/video-copy-jobs.test.ts:generic-api-key:75
+0058a5230df9cc4bfb528557a2d3b9844337fc6e:src/lib/foundation/video-copy-jobs.test.ts:generic-api-key:129
+a315bdc9a9fd6966b7f3277dfa7718a3da2de73f:src/lib/foundation/video-copy-jobs.test.ts:generic-api-key:22

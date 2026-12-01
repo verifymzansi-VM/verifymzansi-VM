@@ -102,7 +102,13 @@ describe("production deployment wiring", () => {
       /wrangler\s+(deploy|secret|versions|rollback)|opennextjs-cloudflare\s+(deploy|upload)/.test(
         step.run ?? ""
       ) || /wrangler-action/.test(step.uses ?? "");
+    // The video copies Worker deploys after the release is healthy and never
+    // fails it (continue-on-error, with a warning).
+    const videoCopies = steps.findIndex((step) => step.id === "deploy-video-copies");
+    expect(videoCopies).toBeGreaterThan(stop);
+    expect(steps[videoCopies]["continue-on-error"]).toBe(true);
     steps.forEach((step, index) => {
+      if (index === videoCopies) return;
       if (changesProduction(step)) {
         expect(index, step.name).toBeGreaterThanOrEqual(firstChange);
         expect(index, step.name).toBeLessThan(stop);

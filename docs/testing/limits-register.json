@@ -1604,6 +1604,25 @@
       ]
     },
     {
+      "id": "LIM-F-claim_video_copy_jobs",
+      "title": "internal.claim_video_copy_jobs: limit 1 to 4",
+      "value": "1 to 4",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/claim_video_copy_jobs.sql",
+          "symbol": "internal.claim_video_copy_jobs",
+          "contains": "if p_limit is null or p_limit not between 1 and 4 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-bounds.test.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-F-claim_notification_outbox",
       "title": "internal.claim_notification_outbox: invalid limit",
       "value": "1 to 50",
@@ -14436,6 +14455,16 @@
     }
   ],
   "notLimits": [
+    {
+      "file": "database/foundation/current/functions/internal/claim_video_copy_jobs.sql",
+      "contains": "m.copy_attempt < 3",
+      "reason": "retry cap of the video copies job (a video is claimed at most 3 times, then keeps only its original); a cost guard on a service job, not a limit on members"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/record_video_copies.sql",
+      "contains": "when obj.copy_attempt >= 3 then 'gave_up'",
+      "reason": "the same retry cap of the video copies job, reported when a failed third attempt ends it (gave_up); a cost guard on a service job, not a limit on members"
+    },
     {
       "file": "database/foundation/current/functions/internal/complete_frontend_video_upload.sql",
       "contains": "if p_facts is not null and (jsonb_typeof(p_facts)<>'object' or pg_column_size(p_facts)>512",

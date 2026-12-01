@@ -1,0 +1,46 @@
+# Video copies (video plan, phase 3): a scheduled Worker and a Cloudflare
+# Container running FFmpeg (containers/video-copies/). It makes a light copy
+# of every posted video and converts a video that broke the keep rule; the app
+# checks, stores and records each copy (src/app/api/internal/video-copies).
+# WORKER_API_KEY matches the app's scoped INTERNAL_JOBS_SECRET (deployed with
+# the cleanup secrets file). Database credentials and R2 bindings are
+# intentionally absent here.
+name = "verifymzansi-video-copies"
+main = "workers/video-copies.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[observability]
+enabled = true
+
+[vars]
+ENVIRONMENT = "production"
+APP_URL = "https://verifymzansi.com"
+
+[[services]]
+binding = "APP"
+service = "verifymzansi"
+
+# Cost guard (owner budget about $20 a month): at most 2 instances, each
+# standard-1 (1/2 vCPU, 4 GiB memory, 8 GB disk), one video at a time; an
+# instance stops 2 minutes after its last job (workers/video-copies.ts).
+[[containers]]
+class_name = "VideoCopier"
+image = "./containers/video-copies/Dockerfile"
+instance_type = "standard-1"
+max_instances = 2
+
+[[durable_objects.bindings]]
+name = "VIDEO_COPIER"
+class_name = "VideoCopier"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VideoCopier"]
+
+[triggers]
+# Every 5 minutes: idle instances take the newest posted videos without
+# copies. A run claims at most one video per idle instance.
+crons = ["*/5 * * * *"]

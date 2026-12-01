@@ -1063,6 +1063,18 @@ export type FoundationRuntimeServiceDatabase = {
         };
         Returns: Json;
       };
+      claim_video_copy_jobs: { Args: { p_limit: number }; Returns: Json };
+      video_copy_claim: { Args: { p_object_id: string; p_claim_token: string }; Returns: Json };
+      record_video_copies: {
+        Args: {
+          p_object_id: string;
+          p_claim_token: string;
+          p_light: boolean;
+          p_converted: boolean;
+          p_outcome: string;
+        };
+        Returns: Json;
+      };
     };
   };
 };

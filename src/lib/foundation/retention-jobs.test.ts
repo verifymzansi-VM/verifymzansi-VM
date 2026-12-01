@@ -21,6 +21,8 @@ const variants = (key: string) => [
   `${key}.w400.webp`,
   `${key}.w800.webp`,
   `${key}.w1600.webp`,
+  `${key}.light.mp4`,
+  `${key}.hd.mp4`,
 ];
 const busy = () => Object.assign(new Error("SlowDown"), { retryLater: true });
 
@@ -459,7 +461,7 @@ it("does not touch rows whose lease is too close to its end", async () => {
   });
   expect(world.storage.deleteMany).not.toHaveBeenCalled();
   expect(world.rpc.mock.calls.some(([name]) => name === "mark_media_deleted")).toBe(false);
-  expect(world.stored.size).toBe(8);
+  expect(world.stored.size).toBe(12);
 });
 
 it("falls back to one request per key when storage refuses the batch request, inside the same budget", async () => {
@@ -468,31 +470,31 @@ it("falls back to one request per key when storage refuses the batch request, in
   const result = await world.run();
   expect(world.subrequests()).toBeLessThanOrEqual(CLEANUP_LIMITS.subrequests);
   // 40 - 2 sweeps - evidence claim - media claim - refused batch = 35:
-  // seven objects at four deletes plus an acknowledgement each.
-  expect(world.storage.deleteOne).toHaveBeenCalledTimes(28);
-  expect(result).toEqual({ claimed: 35, deleted: 7, retrying: 28, backlog: "remaining" });
+  // five objects at six deletes plus an acknowledgement each.
+  expect(world.storage.deleteOne).toHaveBeenCalledTimes(30);
+  expect(result).toEqual({ claimed: 35, deleted: 5, retrying: 30, backlog: "remaining" });
   expect(logLine()).toMatchObject({ level: "warn" });
-  expect(logLine().line).toMatch(/"batch_fallback".*"deferred":28.*"batchFallback":true/);
+  expect(logLine().line).toMatch(/"batch_fallback".*"deferred":30.*"batchFallback":true/);
 
   // Later runs try the batch again first and keep making progress either way.
   world.clock.at += LEASE_MS;
   await world.run();
   expect(world.storage.deleteMany).toHaveBeenCalledTimes(2);
-  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(14);
+  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(10);
 });
 
 it("sizes later claims for the per-key cost once storage has refused the batch request", async () => {
   const world = createWorld({ media: 100 });
   world.storage.deleteMany.mockRejectedValue(new Error("batch reply names no requested key"));
   await world.run({ subrequests: 100, mediaClaimPerRound: 10 });
-  // Round 1: 100 - 2 sweeps - evidence claim - claim - batch - 10 x (4 + 1) = 45 left.
-  // Round 2 claims floor((45 - 1) / 5) = 8 and never tries the batch again.
+  // Round 1: 100 - 2 sweeps - evidence claim - claim - batch - 10 x (6 + 1) = 25 left.
+  // Round 2 claims floor((25 - 1) / 7) = 3 and never tries the batch again.
   expect(world.claims()).toEqual([
     ["claim_media_cleanup", { p_limit: 10 }],
-    ["claim_media_cleanup", { p_limit: 8 }],
+    ["claim_media_cleanup", { p_limit: 3 }],
   ]);
   expect(world.storage.deleteMany).toHaveBeenCalledOnce();
-  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(18);
+  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(13);
   expect(world.subrequests()).toBeLessThanOrEqual(100);
 });
 
@@ -981,7 +983,7 @@ describe("edge cache purge of removed media", () => {
   it("claims at most 100 objects a round (Cloudflare's prefix limit) and counts the purge in the budget", async () => {
     const world = createWorld({ media: 300 });
     const edge = recordingPurge(world);
-    await runWith(world, edge, { subrequests: 400, mediaClaimPerRound: 200 });
+    await runWith(world, edge, { subrequests: 400, mediaClaimPerRound: 150 });
     for (const [, args] of world.claims()) expect(args.p_limit).toBeLessThanOrEqual(100);
     expect(world.subrequests() + edge.purge.mock.calls.length).toBeLessThanOrEqual(400);
 
