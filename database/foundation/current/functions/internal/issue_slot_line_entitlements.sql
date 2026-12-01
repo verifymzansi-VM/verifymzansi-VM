@@ -33,6 +33,21 @@ begin
       if add_end is null then
         raise exception 'the package these slots were added to has ended' using errcode='PT409', detail='package_ended';
       end if;
+    elsif snap->>'category' = 'slot_package_renewal' then
+      -- The next term of a package (B4): a further grant of the package
+      -- holding every slot of the renewal, from the end of its running term
+      -- for one full term.
+      pkg := (snap->>'package_id')::uuid;
+      if line.slot_count is distinct from (snap->>'slot_capacity')::integer
+          or not exists(select 1 from private.plan_versions v where v.id=line.plan_version_id
+            and internal.slot_package_plan(v.plan_code))
+          or not exists(select 1 from private.slot_packages k where k.id=pkg and k.owner_id=pay.owner_id) then
+        raise exception 'a renewal line holds the slots it was sold with, for the buyer''s package' using errcode='23514';
+      end if;
+      starts := internal.slot_package_renewal_end(pay.owner_id, pkg);
+      if starts is null then
+        raise exception 'this package can no longer be renewed' using errcode='PT409', detail='package_renewal_closed';
+      end if;
     elsif exists(select 1 from private.plan_versions v where v.id=line.plan_version_id
         and internal.slot_package_plan(v.plan_code)) then
       -- A Multi-listing package (20261114154823): its one line holds every

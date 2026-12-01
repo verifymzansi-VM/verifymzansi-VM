@@ -25,6 +25,7 @@ create table private.entitlements (
   renews_entitlement_id uuid,
   slot_id uuid,
   package_id uuid,
+  renewal_cancel_requested_at timestamp with time zone,
   constraint entitlements_activation_period_days_check CHECK (activation_period_days >= 1 AND activation_period_days <= 366),
   constraint entitlements_activations_per_period_check CHECK (activations_per_period >= 1 AND activations_per_period <= 10000),
   constraint entitlements_addon_capabilities_check CHECK (
@@ -51,6 +52,7 @@ END),
   constraint entitlements_payment_line_id_fkey FOREIGN KEY (payment_line_id, payment_id) REFERENCES private.payment_lines(id, payment_id) ON DELETE RESTRICT,
   constraint entitlements_payment_line_source CHECK (payment_line_id IS NULL OR source = 'retail_paid'::text AND payment_id IS NOT NULL),
   constraint entitlements_pkey PRIMARY KEY (id),
+  constraint entitlements_renewal_cancel CHECK (renewal_cancel_requested_at IS NULL OR package_id IS NOT NULL),
   constraint entitlements_renewal_link CHECK ((renews_entitlement_id IS NULL) = (slot_id IS NULL) AND (renews_entitlement_id IS NULL OR payment_line_id IS NOT NULL)),
   constraint entitlements_renews_entitlement_id_fkey FOREIGN KEY (renews_entitlement_id) REFERENCES private.entitlements(id) ON DELETE RESTRICT,
   constraint entitlements_slot_capacity_check CHECK (slot_capacity >= 1 AND slot_capacity <= 1000),
@@ -78,5 +80,6 @@ CREATE INDEX entitlements_renews_entitlement_idx ON private.entitlements USING b
 CREATE INDEX entitlements_slot_idx ON private.entitlements USING btree (slot_id) WHERE (slot_id IS NOT NULL);
 CREATE TRIGGER entitlement_capabilities_immutable BEFORE UPDATE OF addon_capabilities ON private.entitlements FOR EACH ROW EXECUTE FUNCTION internal.entitlement_capability_guard();
 CREATE TRIGGER entitlements_package_revoked AFTER UPDATE OF status ON private.entitlements FOR EACH ROW WHEN (new.package_id IS NOT NULL AND new.status = 'revoked'::text AND old.status IS DISTINCT FROM 'revoked'::text) EXECUTE FUNCTION internal.slot_package_grant_revoked();
+CREATE TRIGGER entitlements_package_team AFTER INSERT ON private.entitlements FOR EACH ROW WHEN (new.package_id IS NOT NULL) EXECUTE FUNCTION internal.slot_package_team_copy();
 CREATE TRIGGER entitlements_slot_chain_revoked AFTER UPDATE OF status ON private.entitlements FOR EACH ROW EXECUTE FUNCTION internal.slot_grant_revoked();
 revoke all on private.entitlements from public;

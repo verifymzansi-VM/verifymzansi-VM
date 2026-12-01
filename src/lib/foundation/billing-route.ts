@@ -20,16 +20,19 @@ import { readFoundationSlotPackageOffer } from "./slot-package-offer";
 import { createFoundationServiceApi } from "./service-api";
 import { isPackageTerm, packageTotalCents } from "../billing/slot-packages";
 import {
+  cancelFoundationPackageRenewal,
   cancelFoundationPendingPayment,
   FoundationBillingError,
   FoundationPendingPaymentError,
   manageFoundationPlanMember,
   readFoundationBilling,
+  readFoundationPackageOptions,
   paymentCheckFailureReason,
   readFoundationPayment,
   reconcileFoundationPayment,
   startFoundationPackageAddCheckout,
   startFoundationPackageCheckout,
+  startFoundationPackageRenewalCheckout,
   startFoundationSlotCheckout,
   startFoundationSlotRenewalCheckout,
 } from "./billing-runtime";
@@ -38,6 +41,9 @@ type Operation =
   | "checkout"
   | "package-checkout"
   | "package-add-checkout"
+  | "package-options"
+  | "package-renewal-checkout"
+  | "package-renewal-cancel"
   | "payment-status"
   | "cancel-pending"
   | "overview"
@@ -45,12 +51,16 @@ type Operation =
   | "retired"
   | "allowance";
 const noStore = { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store" };
+/** A package renewal's body names up to 250 posts to keep (plan B4). */
+const RENEWAL_BODY = { maxBytes: 16384 };
 const log = createLogger("FoundationBilling");
 
 /** This bridge preserves the current website URLs while selecting the new
  * session and SQL command model before any legacy table factory is created. */
 export async function handleFoundationBillingRoute(request: NextRequest, operation: Operation) {
-  const mutate = !["payment-status", "overview", "allowance"].includes(operation);
+  const mutate = !["payment-status", "overview", "allowance", "package-options"].includes(
+    operation
+  );
   if (mutate) {
     const blocked = enforceMutationRequest(request, log);
     if (blocked) return blocked;
@@ -92,6 +102,10 @@ export async function handleFoundationBillingRoute(request: NextRequest, operati
           account_id: caller.accountId,
           data: await readFoundationBilling(caller.api),
         })
+      );
+    if (operation === "package-options")
+      return context.respond(
+        NextResponse.json(await readFoundationPackageOptions(caller.api), { headers: noStore })
       );
     if (operation === "allowance") {
       const area = restoredAreaSchema.parse(request.nextUrl.searchParams.get("area"));
@@ -154,7 +168,11 @@ export async function handleFoundationBillingRoute(request: NextRequest, operati
         NextResponse.json({ status, terminal: status !== "pending", expired: status === "expired" })
       );
     }
-    const input = await parseJsonRequest(request, { maxBytes: 4096 });
+    // A renewal names up to 250 posts to keep.
+    const input = await parseJsonRequest(
+      request,
+      operation === "package-renewal-checkout" ? RENEWAL_BODY : { maxBytes: 4096 }
+    );
     if (operation === "cancel-pending") {
       const value = z.strictObject({ paymentId: z.uuid() }).parse(input);
       return context.respond(
@@ -243,6 +261,44 @@ export async function handleFoundationBillingRoute(request: NextRequest, operati
           slots: value.slots,
           expectedTotalCents: value.expectedTotalCents,
           coolingOffConsent: true,
+        },
+        process.env.NEXT_PUBLIC_APP_URL ?? "https://verifymzansi.com"
+      );
+      return context.respond(NextResponse.json({ ...result, account_id: caller.accountId }));
+    }
+    if (operation === "package-renewal-cancel") {
+      const value = z.strictObject({ packageId: z.uuid() }).parse(input);
+      return context.respond(
+        NextResponse.json(await cancelFoundationPackageRenewal(caller.api, value.packageId))
+      );
+    }
+    if (operation === "package-renewal-checkout") {
+      // Renewing a package (B4): the database checks the sales switch, the
+      // 14-day window, the price and the posts to keep again.
+      const value = z
+        .strictObject({
+          packageId: z.uuid(),
+          slots: z.number().int().min(5).max(100),
+          keepPostIds: z.array(z.uuid()).max(250).optional(),
+          expectedTotalCents: z.number().int().positive().max(1_000_000),
+          consent: z.boolean().optional(),
+        })
+        .parse(input);
+      if (value.consent !== true)
+        throw new FoundationBillingError(
+          400,
+          "Tick the box to confirm when your renewed term starts.",
+          "CONSENT_REQUIRED"
+        );
+      const result = await startFoundationPackageRenewalCheckout(
+        caller.api,
+        caller.accountId,
+        {
+          packageId: value.packageId,
+          slots: value.slots,
+          keepPostIds: value.keepPostIds ?? [],
+          expectedTotalCents: value.expectedTotalCents,
+          consent: true,
         },
         process.env.NEXT_PUBLIC_APP_URL ?? "https://verifymzansi.com"
       );

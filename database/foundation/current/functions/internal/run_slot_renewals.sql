@@ -11,7 +11,7 @@ declare n_moved integer := 0; n_reminders integer := 0; r record; post private.p
   activation private.post_activations; used integer; n_package_moved integer := 0; n_documents integer := 0;
   waiting record; held_back integer; places integer; n_downsized integer := 0; n_skipped integer := 0;
   package_ends timestamptz; target record; moved boolean; n_paused integer := 0; seen uuid[]; failed uuid[];
-  stuck jsonb; stuck_count integer;
+  stuck jsonb; stuck_count integer; keep uuid[]; n_renewed integer := 0; n_package_reminders integer := 0;
 begin
   if p_limit is null or p_limit not between 1 and 5000 then
     raise exception 'limit 1 to 5000' using errcode='22023';
@@ -206,6 +206,9 @@ begin
     select distinct e.package_id, e.owner_id from private.entitlements e
     where e.package_id is not null and e.status = 'active' and e.ends_at > statement_timestamp()
       and e.ends_at <= statement_timestamp() + interval '7 days' and e.starts_at <= statement_timestamp()
+      -- B4: a renewed package keeps its posts (step 1d moves them into its next term).
+      and not exists(select 1 from private.entitlements x where x.package_id = e.package_id
+        and x.status = 'active' and x.starts_at > statement_timestamp())
     limit p_limit
   loop
     exit when n_package_moved >= p_limit;
@@ -273,6 +276,88 @@ begin
       where f.package_id = r.package_id and f.direction = 'out_of_package' and f.post_id is not null
         and not (f.post_id = any(failed)) and (n_package_moved < p_limit or f.post_id = any(seen));
   end loop;
+  -- 1d. A renewed package (B4). When its next term starts, the posts still in
+  -- the grants of the term that ended move into it, up to its places: first
+  -- the posts the owner chose when renewing (in their order), then the most
+  -- recently approved. The old activation is released as entitlement_ended,
+  -- the new one is continued (not a post going live) and the search document
+  -- moves to the new end. A post that does not fit is left in the ended grant
+  -- and ends normally (the lifecycle job, which runs after this sweep, hides
+  -- it with the 3-day grace). Read from the package grants that have not
+  -- ended (entitlements_package_ends_idx), at most p_limit packages a run;
+  -- locks are tried without waiting, as in 1b, and a busy post keeps its
+  -- place for the next run.
+  for r in
+    select distinct x.package_id, x.owner_id from private.entitlements x
+    where x.package_id is not null and x.status = 'active' and x.ends_at > statement_timestamp()
+      and x.starts_at <= statement_timestamp()
+      and exists(select 1 from private.entitlements g join private.post_activations a on a.entitlement_id = g.id
+        where g.package_id = x.package_id and g.ends_at <= statement_timestamp() and g.ends_at >= x.starts_at
+          and a.released_at is null and a.post_id is not null)
+    limit p_limit
+  loop
+    exit when n_package_moved >= p_limit;
+    if not pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(r.owner_id::text,2408)) then continue; end if;
+    begin
+      perform 1 from private.entitlements e where e.package_id = r.package_id and e.status = 'active'
+        order by e.ends_at, e.id for update nowait;
+      perform 1 from private.slot_packages k where k.id = r.package_id for update nowait;
+    exception when lock_not_available then
+      n_skipped := n_skipped + 1;
+      continue;
+    end;
+    select n.places into places from internal.slot_package_now(r.owner_id) n where n.package_id = r.package_id;
+    continue when places is null;
+    select * into next_grant from private.entitlements e where e.package_id = r.package_id and e.status = 'active'
+      and e.starts_at <= clock_timestamp() and e.ends_at > clock_timestamp()
+      order by e.ends_at desc, e.slot_capacity desc, e.id limit 1;
+    continue when not found;
+    -- The posts the owner chose to keep, from the renewal's order.
+    keep := coalesce((select array(select jsonb_array_elements_text(pay.snapshot->'keep_post_ids')::uuid)
+      from private.entitlements e join private.payments pay on pay.id = e.payment_id
+      where e.package_id = r.package_id and e.status = 'active' and e.starts_at <= clock_timestamp()
+        and e.ends_at > clock_timestamp() and pay.snapshot->>'category' = 'slot_package_renewal'
+        and jsonb_typeof(pay.snapshot->'keep_post_ids') = 'array'
+      order by e.starts_at desc, e.id limit 1), '{}');
+    select count(*)::integer into held_back from private.post_activations a
+      join private.entitlements c on c.id = a.entitlement_id
+      where a.released_at is null and c.package_id = r.package_id and c.ends_at > clock_timestamp();
+    for waiting in
+      select a.id as activation_id, a.post_id from private.post_activations a
+        join private.entitlements g on g.id = a.entitlement_id
+        join private.posts p on p.id = a.post_id
+      where g.package_id = r.package_id and g.ends_at <= clock_timestamp() and a.released_at is null
+      order by coalesce(array_position(keep, a.post_id), 2147483647), p.published_at desc nulls last, a.id
+    loop
+      exit when n_package_moved >= p_limit or held_back >= places;
+      begin
+        select * into post from private.posts p where p.id = waiting.post_id for update skip locked;
+        if not found then
+          -- Another transaction holds the post: it keeps its place, tried again next run.
+          held_back := held_back + 1;
+          n_skipped := n_skipped + 1;
+          continue;
+        end if;
+        select * into activation from private.post_activations a where a.id = waiting.activation_id
+          and a.released_at is null and a.post_id = post.id;
+        continue when not found
+          or not internal.entitlement_for_post_eligible(next_grant.id, post.id, post.owner_id);
+        perform 1 from private.post_search_documents s where s.post_id = post.id for update nowait;
+        update private.post_activations set released_at=clock_timestamp(), release_reason='entitlement_ended'
+          where id=activation.id;
+        insert into private.post_activations (post_id, entitlement_id, owner_id, activated_at, continued)
+          values (post.id, next_grant.id, post.owner_id, clock_timestamp(), true);
+        update private.post_search_documents set visible_until = next_grant.ends_at
+          where post_id = post.id and kind <> 'event' and visible_until < next_grant.ends_at;
+        held_back := held_back + 1;
+        n_package_moved := n_package_moved + 1;
+        n_renewed := n_renewed + 1;
+      exception when others then
+        held_back := held_back + 1;
+        n_skipped := n_skipped + 1;
+      end;
+    end loop;
+  end loop;
   -- 2. Reminders: one per grant (so one per slot end, whatever the retries),
   -- for an Individual slot ending within 3 days with no renewal following it.
   with due as (
@@ -289,6 +374,30 @@ begin
     select 'slot_renewal_reminder', d.id, d.owner_id, 'slot_renewal_reminder:'||d.id from due d
     on conflict (dedupe_key) do nothing;
   get diagnostics n_reminders = row_count;
+  -- 2b. Package renewal reminders (B4): 14 days and 3 days before a running
+  -- package ends while it can still be renewed (nothing renews
+  -- automatically), one per package, end and mark. Same kind as the
+  -- Individual slot reminder; its subject is the package's grant that ends
+  -- last, which the claim reads as a package reminder.
+  with due as (
+    select g.id, g.owner_id, 'package_renewal_reminder:'||g.package_id||':'
+        ||floor(extract(epoch from g.ends_at))::bigint||':'
+        ||case when g.ends_at <= statement_timestamp() + interval '3 days' then '3d' else '14d' end as dedupe_key
+    from (select distinct on (e.package_id) e.id, e.owner_id, e.package_id, e.ends_at from private.entitlements e
+        where e.package_id is not null and e.status = 'active' and e.starts_at <= statement_timestamp()
+          and e.ends_at > statement_timestamp() and e.ends_at <= statement_timestamp() + interval '14 days'
+        order by e.package_id, e.ends_at desc, e.id) g
+    where internal.slot_packages_on_sale()
+      and internal.slot_package_renewal_end(g.owner_id, g.package_id) = g.ends_at
+      and exists(select 1 from private.current_account_access a where a.id = g.owner_id)
+  )
+  insert into private.outbox_events (kind, subject_id, owner_id, dedupe_key)
+    select 'slot_renewal_reminder', d.id, d.owner_id, d.dedupe_key from due d
+    where not exists(select 1 from private.outbox_events o where o.dedupe_key = d.dedupe_key)
+    order by d.dedupe_key limit p_limit
+    on conflict (dedupe_key) do nothing;
+  get diagnostics n_package_reminders = row_count;
+  n_reminders := n_reminders + n_package_reminders;
   -- 3. Recorded failures (20261119151152): those last seen 7 days ago of a
   -- package that ended over a day ago go (slot_package_move_failures_last_idx,
   -- at most p_limit a run); no step above can still write them, and rows
@@ -325,7 +434,8 @@ begin
   end loop;
   return jsonb_build_object('moved', n_moved, 'reminders', n_reminders, 'package_moved', n_package_moved,
     'package_documents', n_documents, 'package_downsized', n_downsized, 'package_skipped', n_skipped,
-    'package_paused_released', n_paused, 'package_stuck', stuck_count, 'package_stuck_moves', stuck);
+    'package_paused_released', n_paused, 'package_stuck', stuck_count, 'package_stuck_moves', stuck,
+    'package_renewed', n_renewed);
 end;
 $function$;
 alter function internal.run_slot_renewals(integer) owner to postgres;

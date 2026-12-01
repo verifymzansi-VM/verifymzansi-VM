@@ -80,6 +80,52 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Package teams, renewal, bulk actions, spreadsheet upload, staff packages, 1 December 2026
+
+`20261201093857_b4_packages.sql` is pending (see the applied register). Plan B4
+(`docs/plans/b4/PLAN.md`; launch checklist items 15, 19, 17, 18, 26 and the last
+part of item 1). Eleven replaced function bodies, six new API commands, one
+trigger, one nullable column; nothing removed or renamed (expand only).
+
+- **Package teams.** `internal.manage_plan_member` takes a grant of the caller's
+  running package: add an account by email (at most 10, PT409
+  `package_team_full`; 22023 `package_member_unavailable`), or remove one, which
+  moves the member's posts in the package (with waiting edits and files) to the
+  owner in the same place. Members sit on every package grant that has not
+  ended; the new trigger `entitlements_package_team`
+  (`internal.slot_package_team_copy`) copies the team to grants added later.
+  `internal.core_identity_guard` and `internal.media_object_transition_guard`
+  allow that one owner move (`vm.post_owner_move`).
+- **Renewal.** `api.start_package_renewal_checkout` (14 days before the end,
+  once; 5 to 100 slots online; posts to keep), delivered by
+  `internal.apply_provider_event`, `internal.activate_staff_paid_payment` and
+  `internal.issue_slot_line_entitlements` as a grant from the current end;
+  `internal.claim_checkout_request` holds the price 30 minutes. Helpers
+  `internal.slot_package_renewal_end` and `internal.slot_package_renewal_ok`.
+  `internal.run_slot_renewals` moves the posts in when the term starts (1d),
+  skips "going below 5" for a renewed package (1c) and queues reminders 14 and 3
+  days before the end (2b, kind `slot_renewal_reminder`, which
+  `internal.claim_supported_notification_outbox` marks `renewal_kind`
+  `package`). `api.cancel_my_package_renewal` records the cancellation request
+  (`private.entitlements.renewal_cancel_requested_at`);
+  `internal.refund_renewal_not_started` lets staff refund a package's next term
+  with reason `renewal_cancelled_before_start`. `api.get_my_package_options`
+  reads the team and the renewal.
+- **Bulk actions.** `api.run_my_post_bulk_action` (up to 50 posts through
+  `api.execute_my_frontend_post_action`).
+- **Spreadsheet upload.** `api.import_my_listing_drafts` (up to 100 staged rows
+  as drafts); `internal.consume_frontend_post_command`'s body moved to
+  `internal.apply_frontend_post_command(p_request, p_submit)`.
+- **Staff.** `api.get_staff_packages` (`payments:view`).
+
+ORDER: apply-first (it adds API commands). It refuses with 55000 unless all
+eleven functions have their reviewed bodies (or this update's). Read-only
+preflight: `../preflight/20261201093857_b4_packages.check.sql` (expect one
+summary row reading "update not applied"); rollback:
+`../rollback/20261201093857_b4_packages.down.sql` (undo the website first;
+refused once the update has been used). Behaviour test:
+`scripts/test-foundation-b4-packages.mjs`.
+
 ## Staff tools and the closure credit, 1 December 2026
 
 `20261130230100_staff_tools_and_closure_credit.sql` was applied on 1 December
@@ -9422,5 +9468,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   invoices; after it: already applied, same counts; production fingerprint after
   it (fingerprint.sql, read-only) matched the full replay (except the known
   schema grant difference)
+- `20261201093857_b4_packages.sql`: pending
 
 <!-- applied-register:end -->

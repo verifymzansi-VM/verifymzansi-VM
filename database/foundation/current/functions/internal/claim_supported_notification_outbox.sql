@@ -24,7 +24,9 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('id',o.id,'kind',o.kind,'subject_id',o.subject_id,
     'owner_id',o.owner_id,'claim_token',o.delivery_claim,'locked_until',o.delivery_until,
     'attempts',o.delivery_attempts,'recipient',case when u.email_confirmed_at is not null and not u.is_anonymous and (o.kind not in('account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update','verification_returned','invoice_issued') or not exists(select 1 from private.account_closures c where c.user_id=u.id))
-      and (o.kind<>'slot_renewal_reminder' or internal.slot_renewal_due(o.subject_id,o.owner_id))
+      and (o.kind<>'slot_renewal_reminder' or internal.slot_renewal_due(o.subject_id,o.owner_id)
+        -- B4: a package's renewal reminder, while the package can still be renewed.
+        or (sg.package_id is not null and internal.slot_package_renewal_end(o.owner_id,sg.package_id) is not null))
       and (o.kind<>'term_ending_notice' or internal.term_ending_notice_due(o.subject_id,o.owner_id))
       and (o.kind<>'free_credit_reminder' or o.dedupe_key=internal.free_credit_reminder_key(o.subject_id,o.owner_id))
       and (o.kind not in('staff_privacy_request','staff_appeal','staff_report') or internal.staff_email_due(o.kind,o.subject_id,o.owner_id))
@@ -38,8 +40,8 @@ begin
     -- The renewal reminder: when the slot ends, and whether more than one of
     -- the member's slots ends unrenewed within 7 days ("Renew all").
     'slot_ends_at',sg.ends_at,
-    'renewal_kind',case when sg.id is not null then 'individual' end,
-    'slot_renew_all',case when sg.id is not null then (select count(*)>1 from private.entitlements x
+    'renewal_kind',case when sg.package_id is not null then 'package' when sg.id is not null then 'individual' end,
+    'slot_renew_all',case when sg.id is not null and sg.package_id is null then (select count(*)>1 from private.entitlements x
       where x.owner_id=o.owner_id and x.status='active' and x.ends_at<=statement_timestamp()+interval '7 days'
         and internal.slot_renewal_due(x.id,o.owner_id)) end,
     -- The term-ending notice: when the term ends, what it is, whether the

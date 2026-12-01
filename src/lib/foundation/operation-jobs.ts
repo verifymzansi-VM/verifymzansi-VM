@@ -208,6 +208,8 @@ const jobSchema = z
     // than one slot ends within 7 days (the email links to "Renew all").
     slot_ends_at: z.iso.datetime({ offset: true }).nullable().optional(),
     slot_renew_all: z.boolean().nullable().optional(),
+    // Plan B4: a Multi-listing package's renewal reminder says "package".
+    renewal_kind: z.enum(["individual", "package"]).nullable().optional(),
     // Only for term_ending_notice (20261122111209): when the paid term ends,
     // whether it is an Individual slot, a Multi-listing package or other,
     // whether the member can sign in now (false while banned or suspended)
@@ -588,6 +590,7 @@ export async function runFoundationOperationJobs(
                       slotEndsAt: job.slot_ends_at ?? null,
                       slotRenewAll: job.slot_renew_all ?? null,
                       renewSlotId: job.subject_id,
+                      renewalKind: job.renewal_kind ?? null,
                     })
                   : job.kind === "term_ending_notice"
                     ? deliver(recipient, job.kind, key, undefined, {

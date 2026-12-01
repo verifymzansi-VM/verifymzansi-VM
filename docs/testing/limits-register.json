@@ -14433,6 +14433,206 @@
           "file": "scripts/test-foundation-staff-tools-and-closure-credit.mjs"
         }
       ]
+    },
+    {
+      "id": "LIM-F-package_team_size",
+      "title": "internal.manage_plan_member: a package team has at most 10 members",
+      "value": 10,
+      "category": "cap",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/manage_plan_member.sql",
+          "symbol": "internal.manage_plan_member",
+          "contains": "join private.entitlements e on e.id=m.entitlement_id where e.package_id=ent.package_id)>=10 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-run_my_post_bulk_action",
+      "title": "internal.run_my_post_bulk_action: 1 to 50 posts per bulk action",
+      "value": "1 to 50",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/run_my_post_bulk_action.sql",
+          "symbol": "internal.run_my_post_bulk_action",
+          "contains": "jsonb_array_length(p_posts) not between 1 and 50"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-import_my_listing_drafts",
+      "title": "internal.import_my_listing_drafts: 1 to 100 spreadsheet rows per upload",
+      "value": "1 to 100",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/import_my_listing_drafts.sql",
+          "symbol": "internal.import_my_listing_drafts",
+          "contains": "cardinality(p_requests) not between 1 and 100"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/import_my_listing_drafts.sql",
+          "symbol": "internal.import_my_listing_drafts",
+          "contains": "raise exception 'between 1 and 100 rows required' using errcode='22023';"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-package_renewal_slots",
+      "title": "Package renewal: 5 to 250 slots",
+      "value": "5 to 250",
+      "category": "range",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/start_package_renewal_checkout.sql",
+          "symbol": "internal.start_package_renewal_checkout",
+          "contains": "if p_slots < 5 or p_slots > 250 then"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/slot_package_renewal_ok.sql",
+          "symbol": "internal.slot_package_renewal_ok",
+          "contains": "and coalesce(p_slots between 5 and 250, false)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-package_renewal_online",
+      "title": "internal.start_package_renewal_checkout: at most 100 slots online",
+      "value": 100,
+      "category": "cap",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/start_package_renewal_checkout.sql",
+          "symbol": "internal.start_package_renewal_checkout",
+          "contains": "if p_slots > 100 or total > internal.online_payment_max_cents() then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-package_renewal_keep",
+      "title": "internal.start_package_renewal_checkout: at most 250 posts to keep",
+      "value": 250,
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/start_package_renewal_checkout.sql",
+          "symbol": "internal.start_package_renewal_checkout",
+          "contains": "cardinality(keep) > 250"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-get_staff_packages",
+      "title": "internal.get_staff_packages: the latest 200 packages",
+      "value": 200,
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_staff_packages.sql",
+          "symbol": "internal.get_staff_packages",
+          "contains": "from (select p.* from private.slot_packages p order by p.created_at desc, p.id limit 200) k"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-APP-foundation-billing-renewal",
+      "title": "Request body cap for /api/billing/package-renewal-checkout",
+      "value": 16384,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/foundation/billing-route.ts",
+          "contains": "{ maxBytes: 16384 }"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "declaration",
+          "mechanism": "LIM-MECH-BODY-READER"
+        }
+      ]
+    },
+    {
+      "id": "LIM-APP-content-bulk",
+      "title": "Request body cap for /api/content/bulk",
+      "value": 8192,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/foundation/post-bulk-actions.ts",
+          "contains": "maxBytes: 8192"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "declaration",
+          "mechanism": "LIM-MECH-BODY-READER"
+        }
+      ]
+    },
+    {
+      "id": "LIM-APP-foundation-post-imports",
+      "title": "Request body cap for /api/foundation/post-imports",
+      "value": 524288,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/foundation/post-imports.ts",
+          "contains": "export const POST_IMPORT_MAX_BYTES = 524_288;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "declaration",
+          "mechanism": "LIM-MECH-BODY-READER"
+        }
+      ]
     }
   ],
   "notLimits": [

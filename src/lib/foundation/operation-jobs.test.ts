@@ -954,7 +954,37 @@ it("passes the renewal reminder's slot, end date and Renew all to the email", as
     "slot_renewal_reminder",
     `foundation-outbox/${id}`,
     undefined,
-    { slotEndsAt: "2026-11-17T12:00:00+00:00", slotRenewAll: true, renewSlotId: slot }
+    {
+      slotEndsAt: "2026-11-17T12:00:00+00:00",
+      slotRenewAll: true,
+      renewSlotId: slot,
+      renewalKind: "individual",
+    }
+  );
+});
+it("passes a package renewal reminder's kind to the email (plan B4)", async () => {
+  const grant = "00000000-0000-4000-8000-0000000000a3";
+  queue(
+    job({
+      kind: "slot_renewal_reminder",
+      subject_id: grant,
+      slot_ends_at: "2026-12-30T12:00:00+00:00",
+      slot_renew_all: null,
+      renewal_kind: "package",
+    })
+  );
+  expect(await run()).toMatchObject({ succeeded: 1 });
+  expect(deliver).toHaveBeenCalledExactlyOnceWith(
+    "synthetic@example.invalid",
+    "slot_renewal_reminder",
+    `foundation-outbox/${id}`,
+    undefined,
+    {
+      slotEndsAt: "2026-12-30T12:00:00+00:00",
+      slotRenewAll: null,
+      renewSlotId: grant,
+      renewalKind: "package",
+    }
   );
 });
 it("passes the term-ending notice's end date, kind of term and access to the email", async () => {

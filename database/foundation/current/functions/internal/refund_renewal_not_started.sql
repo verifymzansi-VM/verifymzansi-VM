@@ -8,9 +8,11 @@ CREATE OR REPLACE FUNCTION internal.refund_renewal_not_started(p_payment_id uuid
  SET search_path TO 'pg_catalog'
 AS $function$
   -- Every slot this refund covers is a renewal whose days have not started
-  -- (the reason 'renewal_cancelled_before_start'). p_line_id null: the whole
-  -- payment, as for a payment of one renewed slot.
-  select coalesce((select bool_and(e.renews_entitlement_id is not null and e.starts_at > statement_timestamp())
+  -- (the reason 'renewal_cancelled_before_start'): an Individual slot's
+  -- renewal, or a package's next term (B4: a package grant starting later,
+  -- which only a renewal is). p_line_id null: the whole payment.
+  select coalesce((select bool_and((e.renews_entitlement_id is not null or e.package_id is not null)
+      and e.starts_at > statement_timestamp())
     from private.entitlements e
     where e.payment_id = p_payment_id and (p_line_id is null or e.payment_line_id = p_line_id)), false);
 $function$;

@@ -7,8 +7,14 @@ CREATE OR REPLACE FUNCTION internal.media_object_transition_guard()
  SET search_path TO 'pg_catalog'
 AS $function$
 begin
+  -- B4: the files of posts a removed package member hands to the package's
+  -- owner move with them (vm.post_owner_move, see internal.core_identity_guard).
   if (new.id, new.owner_id, new.kind, new.object_key, new.declared_bytes) is distinct from
-     (old.id, old.owner_id, old.kind, old.object_key, old.declared_bytes) then
+     (old.id, old.owner_id, old.kind, old.object_key, old.declared_bytes)
+     and not ((new.id, new.kind, new.object_key, new.declared_bytes)
+         is not distinct from (old.id, old.kind, old.object_key, old.declared_bytes)
+       and coalesce(pg_catalog.current_setting('vm.post_owner_move', true), '')
+         = old.owner_id::text||':'||new.owner_id::text) then
     raise exception 'media identity is immutable' using errcode = '23514';
   end if;
   if new.state <> old.state and not (
