@@ -178,7 +178,7 @@ function pause(ms: number, signal: AbortSignal) {
  * the cleanup deletes and acknowledges as before and its run line says
  * `edgePurge: "off"`.
  */
-function cloudflareEdgePurge(env = process.env): EdgePurge | null {
+export function cloudflareEdgePurge(env = process.env): EdgePurge | null {
   const token = env.MEDIA_CACHE_PURGE_TOKEN;
   const zone = env.MEDIA_CACHE_ZONE_ID;
   let host: string;

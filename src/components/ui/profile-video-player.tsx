@@ -22,6 +22,7 @@ import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
 import { useVideoSource } from "@/hooks/use-video-source";
+import { isLightCopyUrl } from "@/lib/media/video-copies";
 
 interface ProfileVideoPlayerProps {
   src: string;
@@ -211,6 +212,9 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     }, [fullscreenTargetRef]);
 
     const handleVideoError = useCallback(() => {
+      // A light copy that fails switches to HD by itself (useVideoSource):
+      // no error state, no retry count.
+      if (isLightCopyUrl(src)) return;
       onError?.();
       if (showErrorState) {
         setErrorSource(src);

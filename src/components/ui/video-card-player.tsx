@@ -15,6 +15,7 @@ import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import { cn } from "@/lib/utils";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import { useVideoSource } from "@/hooks/use-video-source";
+import { isLightCopyUrl } from "@/lib/media/video-copies";
 import {
   getFocalPositionClassName,
   getProgressWidthClassName,
@@ -947,8 +948,9 @@ function VideoCardPlayerInner({
   );
 
   const handleError = useCallback(() => {
-    setHasError(true);
-  }, []);
+    // A light copy that fails switches to HD by itself (useVideoSource).
+    if (!isLightCopyUrl(normalizedSrc)) setHasError(true);
+  }, [normalizedSrc]);
 
   const handleRetry = useCallback(
     (e: React.SyntheticEvent) => {
@@ -1386,8 +1388,9 @@ function HoverVideoPlayer({
   }, [videoRef, isHovering]);
 
   const handleError = useCallback(() => {
-    setHasError(true);
-  }, []);
+    // A light copy that fails switches to HD by itself (useVideoSource).
+    if (!isLightCopyUrl(normalizedSrc)) setHasError(true);
+  }, [normalizedSrc]);
 
   const handlePosterError = useCallback(() => {
     setPosterError(true);
@@ -1719,8 +1722,9 @@ function FeedVideoPlayer({
   }, [aspectRatioKey, videoRef, onEnded]);
 
   const handleError = useCallback(() => {
-    setHasError(true);
-  }, []);
+    // A light copy that fails switches to HD by itself (useVideoSource).
+    if (!isLightCopyUrl(normalizedSrc)) setHasError(true);
+  }, [normalizedSrc]);
 
   const handlePosterError = useCallback(() => {
     setPosterError(true);

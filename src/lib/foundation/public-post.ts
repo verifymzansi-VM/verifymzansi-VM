@@ -19,6 +19,8 @@ const media = z
       .string()
       .regex(/^media\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?:\.hd\.mp4)?$/),
     kind: z.enum(["image", "video"]),
+    // Whether a video's light copy exists (update 20261201090000; absent before it).
+    has_light: z.boolean().optional(),
     width: dimension,
     height: dimension,
     focal_x: focal,

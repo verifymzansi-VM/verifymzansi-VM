@@ -5,7 +5,7 @@ import { foundationBusinessTypeSchema } from "./business-type";
 import { foundationEventWindowSchema } from "./event-window-dto";
 import { frontendPostPresentationSchema } from "./post-presentation";
 import { publicPostCoreSchema, validPublicPostCore } from "./public-post-contract";
-export { foundationMediaUrl } from "./public-media-url";
+export { foundationMediaUrl, foundationVideoUrl } from "./public-media-url";
 const key = z
   .string()
   .regex(/^media\/[a-f0-9-]{36}$/)
@@ -15,12 +15,14 @@ const videoKey = z
   .string()
   .regex(/^media\/[a-f0-9-]{36}(?:\.hd\.mp4)?$/)
   .nullable();
+/** Whether the video's light copy exists (update 20261201090000; absent before it). */
+const video_light = z.boolean().optional();
 const extra = z.object({
   items: z
     .array(
       z.looseObject({
         id: z.uuid(),
-        preview: z.strictObject({ image_key: key, video_key: videoKey }),
+        preview: z.strictObject({ image_key: key, video_key: videoKey, video_light }),
       })
     )
     .max(48),
@@ -102,7 +104,7 @@ const showroomCard = z
     ...publicPostCoreSchema.shape,
     summary: z.string().max(300),
     is_new: z.boolean(),
-    preview: z.strictObject({ image_key: key, video_key: videoKey }),
+    preview: z.strictObject({ image_key: key, video_key: videoKey, video_light }),
   })
   .refine(validPublicPostCore);
 const showroomPage = z

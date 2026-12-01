@@ -6,9 +6,10 @@
 // Each copy goes back to the app, which checks, stores and records it
 // (src/app/api/internal/video-copies/route.ts). Uploads never wait for this.
 //
-// Cost guard: at most 2 container instances (wrangler.video-copies.toml), one
-// video each at a time; an instance stops 2 minutes after its last job; a
-// video is tried at most 3 times (the database's claim).
+// Cost guard: one video per run (every 5 minutes) on one of at most 2
+// container instances (wrangler.video-copies.toml), one video each at a time;
+// an instance stops 2 minutes after its last job; a video is tried at most 3
+// times (the database's claim; a busy container does not use a try).
 //
 // This Worker holds only the scoped job credential (WORKER_API_KEY): no
 // database or storage credentials. The container has no internet access; the
@@ -51,12 +52,15 @@ const APP_PATH = "/api/internal/video-copies";
 
 type Job = {
   objectId: string;
-  objectKey: string;
   claimToken: string;
   sizeBytes: number;
   convert: boolean;
   sourceUrl: string;
 };
+type Outcome = "done" | "busy" | "failed";
+
+/** The container (or its instance) was busy: the claim is given back unspent. */
+class CopierBusy extends Error {}
 
 /**
  * One container instance. It runs one video at a time: a second request
@@ -109,20 +113,35 @@ function appRequest(env: Env, path: string, init: RequestInit) {
   return env.APP.fetch(new URL(path, env.APP_URL).href, { ...init, headers, redirect: "manual" });
 }
 
-/** Has the container make one copy and sends it to the app; true when stored. */
-async function makeCopy(env: Env, copier: CopierStub, job: Job, copy: "light" | "hd") {
-  const source = await fetch(job.sourceUrl);
-  if (!source.ok || !source.body) throw new Error(`Original unavailable (HTTP ${source.status})`);
+/**
+ * Has the container make one copy from `sourceUrl` and sends it to the app.
+ * True when stored; false when there is nothing worth storing (a light copy
+ * no smaller than the original, or one the app's checks refuse).
+ */
+async function makeCopy(
+  env: Env,
+  copier: CopierStub,
+  job: Job,
+  copy: "light" | "hd",
+  sourceUrl: string
+) {
+  const source = await fetch(sourceUrl);
+  if (!source.ok || !source.body) throw new Error(`Source unavailable (HTTP ${source.status})`);
   const made = await copier.fetch(`http://copier/convert?mode=${copy}&original=${job.sizeBytes}`, {
     method: "POST",
     headers: { "Content-Length": source.headers.get("Content-Length") ?? "" },
     body: source.body,
   });
+  if (made.status === 503) {
+    await made.body?.cancel();
+    throw new CopierBusy("Copier busy");
+  }
   // 204: the light copy would not be smaller than the original.
   if (made.status === 204) return false;
   if (!made.ok || !made.body) throw new Error(`Container answered HTTP ${made.status}`);
   const query = new URLSearchParams({
-    key: job.objectKey,
+    object: job.objectId,
+    token: job.claimToken,
     copy,
     original: String(job.sizeBytes),
   });
@@ -135,56 +154,82 @@ async function makeCopy(env: Env, copier: CopierStub, job: Job, copy: "light" | 
     body: made.body,
   });
   await stored.body?.cancel();
-  if (stored.status === 422) return false; // refused by the app's checks; never stored
+  // Refused by the app's checks: never stored. A light copy is then left out;
+  // a converted file is required, so the attempt fails.
+  if (stored.status === 422 && copy === "light") return false;
   if (!stored.ok) throw new Error(`App store answered HTTP ${stored.status}`);
   return true;
 }
 
+/**
+ * The HD conversion first (when the upload broke the keep rule), then the
+ * light copy, made from the converted file when there is one. The claim is
+ * always ended, whatever happened: done, busy (the attempt is given back) or
+ * failed (copies already stored are deleted and the video is tried again on
+ * a later run, at most 3 times).
+ */
 async function copyVideo(env: Env, copier: CopierStub, job: Job) {
-  const light = await makeCopy(env, copier, job, "light");
-  const hd = job.convert ? await makeCopy(env, copier, job, "hd") : false;
+  let outcome: Outcome = "failed";
+  let hd = false;
+  let light = false;
+  try {
+    if (job.convert) hd = await makeCopy(env, copier, job, "hd", job.sourceUrl);
+    light = await makeCopy(
+      env,
+      copier,
+      job,
+      "light",
+      hd ? `${job.sourceUrl}.hd.mp4` : job.sourceUrl
+    );
+    outcome = "done";
+  } catch (error) {
+    if (error instanceof CopierBusy) outcome = "busy";
+    else console.error("Video copy failed", { error: String(error) });
+  }
+  // Always reached: the catch above takes every error of the copies.
   const finished = await appRequest(env, APP_PATH, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       action: "finish",
       objectId: job.objectId,
-      objectKey: job.objectKey,
       claimToken: job.claimToken,
       light,
       hd,
+      outcome,
     }),
   });
-  await finished.body?.cancel();
-  if (!finished.ok) throw new Error(`App finish answered HTTP ${finished.status}`);
+  if (!finished.ok) {
+    await finished.body?.cancel();
+    throw new Error(`App finish answered HTTP ${finished.status}`);
+  }
+  const { result } = (await finished.json()) as { result?: string };
+  // Picked up by Workers Logs alerts; the app raises the same alert.
+  if (result === "gave_up")
+    console.error("ALERT video copies gave up after 3 attempts; the video plays its original", {
+      objectId: job.objectId,
+    });
 }
 
+/** One video per run, on an idle instance, so a run stays inside its time limit. */
 async function run(env: Env) {
-  // Only idle instances take a video, so no run waits on another's work.
-  const copiers = Array.from({ length: INSTANCES }, (_, index) =>
-    env.VIDEO_COPIER.getByName(`copier-${index}`)
-  );
-  const idle: CopierStub[] = [];
-  for (const copier of copiers)
-    if ((await (await copier.fetch("http://copier/idle")).text()) === "idle") idle.push(copier);
-  if (idle.length === 0) return;
+  let copier: CopierStub | undefined;
+  for (let index = 0; index < INSTANCES && !copier; index++) {
+    const candidate = env.VIDEO_COPIER.getByName(`copier-${index}`);
+    if ((await (await candidate.fetch("http://copier/idle")).text()) === "idle") copier = candidate;
+  }
+  if (!copier) return;
   const claimed = await appRequest(env, APP_PATH, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "claim", limit: idle.length }),
+    body: JSON.stringify({ action: "claim", limit: 1 }),
   });
   if (!claimed.ok) {
     await claimed.body?.cancel();
     throw new Error(`App claim answered HTTP ${claimed.status}`);
   }
   const { jobs } = (await claimed.json()) as { jobs: Job[] };
-  // A failed video is claimed again after its 30-minute claim, at most 3 times.
-  const results = await Promise.allSettled(
-    jobs.slice(0, idle.length).map((job, index) => copyVideo(env, idle[index]!, job))
-  );
-  for (const result of results)
-    if (result.status === "rejected")
-      console.error("Video copy failed", { error: String(result.reason) });
+  if (jobs[0]) await copyVideo(env, copier, jobs[0]);
 }
 
 const worker: ScheduledWorker<Env> = {

@@ -37,19 +37,28 @@ function mediaBase(): string {
 }
 
 /**
+ * The mark a posted video's address carries when the database says its light
+ * copy exists (src/lib/foundation/public-media-url.ts foundationVideoUrl). It
+ * is a fragment, so the browser never sends it and the edge caches the video
+ * under its plain address.
+ */
+export const LIGHT_COPY_MARK = "#light";
+
+/**
  * The light copy's address for a posted video's address (its own or its
- * converted file's), or null when the address is not a posted video.
+ * converted file's) that carries the light copy mark, or null when the video
+ * has no light copy or the address is not a posted video.
  */
 export function lightCopyUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const key = extractMediaStorageKey(url);
+  if (!url?.endsWith(LIGHT_COPY_MARK)) return null;
+  const key = extractMediaStorageKey(url.slice(0, -LIGHT_COPY_MARK.length));
   const match = key ? PLAYED_KEY.exec(key) : null;
   return match ? `${mediaBase()}/${match[1]}${LIGHT_SUFFIX}` : null;
 }
 
 export function isLightCopyUrl(url: string | null | undefined): boolean {
   if (!url) return false;
-  const key = extractMediaStorageKey(url);
+  const key = extractMediaStorageKey(url.split("#")[0]!);
   return !!key && key.endsWith(LIGHT_SUFFIX) && VIDEO_KEY.test(key.slice(0, -LIGHT_SUFFIX.length));
 }
 

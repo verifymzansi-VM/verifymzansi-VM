@@ -23,14 +23,17 @@ import { pipeline } from "node:stream/promises";
 const PORT = 8080;
 const MAX_INPUT_BYTES = 52_428_800;
 const MAX_OUTPUT_BYTES = 52_428_800;
-/** A 2-minute video takes a few minutes; anything longer is stuck. */
-const FFMPEG_TIMEOUT_MS = 12 * 60_000;
+/** A 2-minute video takes a few minutes; anything longer is stuck. Two modes
+ * (HD, then light) stay inside the Worker run's 15 minutes. */
+const FFMPEG_TIMEOUT_MS = 6 * 60_000;
 
 const COMMON = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"];
 // prettier-ignore
 const OUTPUT = [
   "-map", "0:v:0", "-map", "0:a:0?",
-  "-map_metadata", "-1", "-sn", "-dn",
+  "-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn",
+  // At most the platform's 2 minutes (120 999 ms) and the stored-file cap.
+  "-t", "121", "-fs", "52428800",
   "-pix_fmt", "yuv420p", "-fpsmax", "30",
   "-movflags", "+faststart",
 ];

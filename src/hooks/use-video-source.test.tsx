@@ -3,8 +3,10 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const host = "https://media.verifymzansi.com";
-const video = `${host}/media/0f8fad5b-d9cb-469f-a165-70867728950e`;
-const light = `${video}.light.mp4`;
+const plain = `${host}/media/0f8fad5b-d9cb-469f-a165-70867728950e`;
+/** A video whose light copy the database recorded. */
+const video = `${plain}#light`;
+const light = `${plain}.light.mp4`;
 
 function setPhone(phone: boolean) {
   Object.defineProperty(window, "matchMedia", {
@@ -75,6 +77,16 @@ describe("useVideoSource", () => {
     });
     expect(hook.result.current).toEqual({ src: video, canChoose: false, hd: true });
     element.remove();
+  });
+
+  it("never asks for a light copy the database did not record", async () => {
+    setConnection({ type: "cellular" });
+    const { useVideoSource } = await load();
+    expect(renderHook(() => useVideoSource(plain)).result.current).toEqual({
+      src: plain,
+      canChoose: false,
+      hd: true,
+    });
   });
 
   it("leaves anything that is not a posted video alone", async () => {

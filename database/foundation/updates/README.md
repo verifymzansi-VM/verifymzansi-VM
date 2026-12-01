@@ -83,9 +83,9 @@ preflight then reports the database ahead, and a forward fix is preferred.
 ## Light video copies and converted videos, 1 December 2026
 
 `20261201090000_video_light_copies.sql` is pending (see the applied register).
-Video plan, phase 3. New nullable columns, one constraint, one index, two new
-API commands and three replaced read bodies; nothing removed or renamed (expand
-only).
+Video plan, phase 3. New nullable columns, one constraint, one index, three new
+API commands, three replaced read bodies with two new result fields; nothing
+removed or renamed (expand only).
 
 - **What is recorded.** `private.media_objects` gains `light_key` (the 540p
   copy, `<object_key>.light.mp4`), `converted_key` (the converted HD file,
@@ -93,21 +93,34 @@ only).
   `copy_lease_until`, `copy_attempt`) and `copied_at`. A constraint keeps both
   keys beside their video's own key.
 - **The copy job.** `api.claim_video_copy_jobs` (service role) claims up to 4
-  ready videos used by a post that have no copies, newest first, for 30 minutes,
-  at most 3 times each; `convert` is true when the upload broke the keep rule
-  (`video_facts.problem`). `api.record_video_copies` (service role, the claim's
-  token) records which copies were stored, or answers false when the video was
-  removed meanwhile.
+  ready videos used by a post that have no copies, newest first (skip locked),
+  for 30 minutes, at most 3 times each; `convert` is true when the upload broke
+  the keep rule (`video_facts.problem`). `api.video_copy_claim` gives the
+  video's key only while the claim is live and the video ready (the upload
+  server stores a copy only then). `api.record_video_copies` (the claim's token)
+  ends the claim: `done` records the copies, `busy` gives the attempt back,
+  `failed` frees the video for the next run (`gave_up` after the third); a video
+  removed meanwhile answers `removed`. Each answer names the video's key, which
+  the website uses to delete and purge copies.
 - **Reads.** `internal.get_public_post`, `internal.showroom_feed` and
   `internal.search_post_cards` give a video's `converted_key` instead of its
-  `object_key` once it exists.
-- **Clean-up.** No change here: both copies sit under the video's key, so the
-  media clean-up deletes them with it and its edge purge by prefix covers them
+  `object_key` once it exists, and say whether its light copy exists
+  (`has_light` on media rows, `video_light` in card previews).
+- **Clean-up.** Both copies sit under the video's key, so the media clean-up
+  deletes them with it and its edge purge by prefix covers them
   (`src/lib/foundation/retention-jobs.ts`), including after the owner's Delete.
 
-ORDER: apply first, then merge. Nothing records a copy until the new website and
-the `verifymzansi-video-copies` Worker run, so until then the replaced reads
-answer exactly as before.
+ORDER: website first, then apply. The new result fields would be refused by the
+live website's strict parsers; the new website accepts both shapes, and its
+video copies job waits (and retries) until the commands exist. Videos play their
+originals until then. It refuses with 55000 unless the three read functions have
+their reviewed bodies (or this update's). Read-only preflight:
+`../preflight/20261201090000_video_light_copies.check.sql` (expect one summary
+row reading "update not applied"); rollback:
+`../rollback/20261201090000_video_light_copies.down.sql`. Reverting this pull
+request after the update was applied needs the rollback SQL first, or the
+reverted website refuses the new read fields. Behaviour test:
+`scripts/test-foundation-video-light-copies.mjs`.
 
 ## Staff tools and the closure credit, 1 December 2026
 
@@ -9439,7 +9452,8 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (preflight `../preflight/20261130220032_identity_check_consent_v2.check.sql`)
 - `20261130230100_staff_tools_and_closure_credit.sql`: pending; apply only when
   its pull request is the next merge
-- `20261201090000_video_light_copies.sql`: pending; apply-first (before its pull
-  request merges)
+- `20261201090000_video_light_copies.sql`: pending; website-first (apply after
+  its pull request is deployed; preflight
+  `../preflight/20261201090000_video_light_copies.check.sql`)
 
 <!-- applied-register:end -->

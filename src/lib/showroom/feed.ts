@@ -10,6 +10,7 @@ import {
   type FoundationShowroomCard,
   type FoundationShowroomRequest,
 } from "@/lib/foundation/public-cards";
+import { foundationVideoUrl } from "@/lib/foundation/public-media-url";
 import {
   resolveRestoredLocality,
   resolveRestoredProvince,
@@ -106,7 +107,7 @@ function carouselItem(
     summary: string;
     locality: string;
     price_cents: string | null;
-    preview: { image_key: string | null; video_key: string | null };
+    preview: { image_key: string | null; video_key: string | null; video_light?: boolean };
     is_new?: boolean;
   },
   presentation?: FoundationCardPresentation
@@ -120,7 +121,7 @@ function carouselItem(
     description: post.summary,
     location: post.locality,
     mediaUrl:
-      foundationMediaUrl(post.preview.video_key) ??
+      foundationVideoUrl(post.preview.video_key, post.preview.video_light) ??
       foundationMediaUrl(post.preview.image_key) ??
       undefined,
     mediaKind: post.preview.video_key ? "video" : "image",

@@ -14461,6 +14461,11 @@
       "reason": "retry cap of the video copies job (a video is claimed at most 3 times, then keeps only its original); a cost guard on a service job, not a limit on members"
     },
     {
+      "file": "database/foundation/current/functions/internal/record_video_copies.sql",
+      "contains": "when obj.copy_attempt >= 3 then 'gave_up'",
+      "reason": "the same retry cap of the video copies job, reported when a failed third attempt ends it (gave_up); a cost guard on a service job, not a limit on members"
+    },
+    {
       "file": "database/foundation/current/functions/internal/complete_frontend_video_upload.sql",
       "contains": "if p_facts is not null and (jsonb_typeof(p_facts)<>'object' or pg_column_size(p_facts)>512",
       "reason": "size bound of the facts the upload server reads from a stored video's headers (video-rule.ts videoUploadFacts, which keeps them in these ranges); a shape check on server-written data, not a limit on members"

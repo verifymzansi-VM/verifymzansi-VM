@@ -13,21 +13,51 @@
 --   post that have no copies yet, newest first, each claimed for 30 minutes
 --   and at most 3 times; 'convert' says the upload broke the keep rule
 --   (video_facts.problem), so the HD file is converted too.
--- - api.record_video_copies (service role): records which copies were
---   stored, with the claim's token. False when the video was removed
---   meanwhile (the caller then deletes the copies it stored).
+-- - api.video_copy_claim (service role): the video's key while a claim is
+--   live (its token, the video still ready), else null; the upload server
+--   stores a copy only then.
+-- - api.record_video_copies (service role, the claim's token) ends a claim:
+--   'done' records which copies were stored; 'busy' gives the attempt back;
+--   'failed' frees the video for the next run ('gave_up' after the third
+--   attempt). A video removed meanwhile answers 'removed'. Each answer names
+--   the video's key, so the caller deletes and purges copies by the
+--   database's key, never its own.
 -- - The public post, the showroom feed and post cards give a video's
---   converted file instead of its original once it exists. Until then, and
---   for every video without one, they give the original as before.
+--   converted file instead of its original once it exists, and say whether
+--   a light copy exists (has_light, video_light), so players ask only for
+--   copies that exist. Until then they give the original as before.
 --
--- New columns, a constraint, an index, two commands and three replaced read
+-- New columns, a constraint, an index, three commands and three replaced read
 -- bodies; no removed command, argument or result field.
--- ORDER: apply first, then merge. Nothing records a copy until the new
--- website and its video copies Worker are deployed, so the replaced reads give
--- the live website exactly what they give it now.
+-- ORDER: website first, then apply. The replaced reads add result fields the
+-- live website's strict parsers refuse; the new website accepts both shapes,
+-- and its video copies job waits (and retries) until the commands exist.
+-- It refuses with 55000 unless the three read functions have their reviewed
+-- bodies, or the update is already fully in place.
+-- Read-only preflight: ../preflight/20261201090000_video_light_copies.check.sql.
+-- Rollback: ../rollback/20261201090000_video_light_copies.down.sql.
 begin;
 -- Never wait more than 5 seconds for anything this update needs.
 set local lock_timeout='5s';
+
+do $$
+declare body record; reviewed integer:=0; applied integer:=0;
+begin
+  for body in select * from (values
+      ('internal.get_public_post(uuid)', '474d4b8c99272d9ef97d883fb6623e32', 'f033b07fb831a9cc402eae739122cc21'),
+      ('internal.showroom_feed(jsonb)', '405f59b149292741ecd6f5d4138ea489', '9b136b6ca303e3f42a910c61991c4b76'),
+      ('internal.search_post_cards(jsonb)', '4d8eb454d3e5650e8bf9f553ae0c0b50', '1a372d14c4d5d9a68afe4a9100abc525')
+    ) v(sig, reviewed, applied) loop
+    case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
+      when body.reviewed then reviewed:=reviewed+1;
+      when body.applied then applied:=applied+1;
+      else raise exception 'video light copies precondition: % is not the reviewed body', body.sig using errcode='55000';
+    end case;
+  end loop;
+  if reviewed not in (0, 3) then
+    raise exception 'video light copies precondition: % of 3 functions are in place', applied using errcode='55000';
+  end if;
+end$$;
 
 alter table private.media_objects
   add column if not exists light_key text,
@@ -46,6 +76,7 @@ create index if not exists media_objects_copy_due_idx on private.media_objects (
 
 -- Service role: claim up to p_limit videos for the copy job. A claim lasts 30
 -- minutes; a video is claimed at most 3 times, then keeps only its original.
+-- Claimed rows are skipped by a concurrent claim (skip locked).
 create or replace function internal.claim_video_copy_jobs(p_limit integer)
 returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
 declare rows jsonb := '[]'::jsonb; obj private.media_objects; token uuid;
@@ -75,33 +106,57 @@ $$;
 revoke all on function internal.claim_video_copy_jobs(integer) from public,anon,authenticated,service_role;
 grant execute on function internal.claim_video_copy_jobs(integer) to service_role;
 
--- Service role: record the copies stored for a claimed video. Keys are made
--- here from the video's own key, never taken from the caller.
+-- Service role: the video's key while this claim is live and the video is
+-- still ready, else null (a copy is stored only then).
+create or replace function internal.video_copy_claim(p_object_id uuid, p_claim_token uuid)
+returns text language sql stable security definer set search_path = pg_catalog as $$
+  select m.object_key from private.media_objects m
+  where m.id = p_object_id and m.kind = 'video' and m.state = 'ready'
+    and m.copy_token = p_claim_token and m.copy_lease_until > statement_timestamp()
+$$;
+revoke all on function internal.video_copy_claim(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function internal.video_copy_claim(uuid,uuid) to service_role;
+
+-- Service role: end a claim. 'done' records the copies stored (keys made here
+-- from the video's own key); 'busy' frees the video and gives the attempt
+-- back; 'failed' frees it for the next run, or answers 'gave_up' after the
+-- third attempt. A video removed meanwhile answers 'removed': the caller
+-- deletes the copies under the key answered here.
 create or replace function internal.record_video_copies(p_object_id uuid, p_claim_token uuid,
-  p_light boolean, p_converted boolean)
-returns boolean language plpgsql security definer set search_path = pg_catalog as $$
+  p_light boolean, p_converted boolean, p_outcome text)
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
 declare obj private.media_objects;
 begin
-  if p_object_id is null or p_claim_token is null or p_light is null or p_converted is null then
+  if p_object_id is null or p_claim_token is null or p_light is null or p_converted is null
+      or p_outcome is null or p_outcome not in ('done', 'busy', 'failed')
+      or (p_outcome <> 'done' and (p_light or p_converted)) then
     raise exception 'copy result required' using errcode = '22023';
   end if;
   select m.* into obj from private.media_objects m where m.id = p_object_id for update;
   if not found or obj.kind <> 'video' or obj.copy_token is distinct from p_claim_token then
     raise exception 'copy claim not found' using errcode = 'PT409';
   end if;
-  -- Removed while it was copied: nothing is recorded and the caller deletes
-  -- what it stored (the clean-up may already have run).
-  if obj.state <> 'ready' then return false; end if;
-  update private.media_objects set
-      light_key = case when p_light then obj.object_key || '.light.mp4' end,
-      converted_key = case when p_converted then obj.object_key || '.hd.mp4' end,
-      copied_at = statement_timestamp(), copy_token = null, copy_lease_until = null
+  if obj.state <> 'ready' then
+    update private.media_objects set copy_token = null, copy_lease_until = null where id = obj.id;
+    return jsonb_build_object('status', 'removed', 'object_key', obj.object_key);
+  end if;
+  if p_outcome = 'done' then
+    update private.media_objects set
+        light_key = case when p_light then obj.object_key || '.light.mp4' end,
+        converted_key = case when p_converted then obj.object_key || '.hd.mp4' end,
+        copied_at = statement_timestamp(), copy_token = null, copy_lease_until = null
+      where id = obj.id;
+    return jsonb_build_object('status', 'recorded', 'object_key', obj.object_key);
+  end if;
+  update private.media_objects set copy_token = null, copy_lease_until = null,
+      copy_attempt = case when p_outcome = 'busy' then greatest(copy_attempt - 1, 0) else copy_attempt end
     where id = obj.id;
-  return true;
+  return jsonb_build_object('object_key', obj.object_key, 'status',
+    case when p_outcome = 'busy' then 'released' when obj.copy_attempt >= 3 then 'gave_up' else 'failed' end);
 end;
 $$;
-revoke all on function internal.record_video_copies(uuid,uuid,boolean,boolean) from public,anon,authenticated,service_role;
-grant execute on function internal.record_video_copies(uuid,uuid,boolean,boolean) to service_role;
+revoke all on function internal.record_video_copies(uuid,uuid,boolean,boolean,text) from public,anon,authenticated,service_role;
+grant execute on function internal.record_video_copies(uuid,uuid,boolean,boolean,text) to service_role;
 
 create or replace function api.claim_video_copy_jobs(p_limit integer)
 returns jsonb language sql set search_path = pg_catalog as $$
@@ -110,15 +165,23 @@ $$;
 revoke all on function api.claim_video_copy_jobs(integer) from public,anon,authenticated,service_role;
 grant execute on function api.claim_video_copy_jobs(integer) to service_role;
 
-create or replace function api.record_video_copies(p_object_id uuid, p_claim_token uuid,
-  p_light boolean, p_converted boolean)
-returns boolean language sql set search_path = pg_catalog as $$
-  select internal.record_video_copies(p_object_id, p_claim_token, p_light, p_converted)
+create or replace function api.video_copy_claim(p_object_id uuid, p_claim_token uuid)
+returns text language sql stable set search_path = pg_catalog as $$
+  select internal.video_copy_claim(p_object_id, p_claim_token)
 $$;
-revoke all on function api.record_video_copies(uuid,uuid,boolean,boolean) from public,anon,authenticated,service_role;
-grant execute on function api.record_video_copies(uuid,uuid,boolean,boolean) to service_role;
+revoke all on function api.video_copy_claim(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function api.video_copy_claim(uuid,uuid) to service_role;
 
--- Public reads: a video's converted file once it exists, else its original.
+create or replace function api.record_video_copies(p_object_id uuid, p_claim_token uuid,
+  p_light boolean, p_converted boolean, p_outcome text)
+returns jsonb language sql set search_path = pg_catalog as $$
+  select internal.record_video_copies(p_object_id, p_claim_token, p_light, p_converted, p_outcome)
+$$;
+revoke all on function api.record_video_copies(uuid,uuid,boolean,boolean,text) from public,anon,authenticated,service_role;
+grant execute on function api.record_video_copies(uuid,uuid,boolean,boolean,text) to service_role;
+
+-- Public reads: a video's converted file once it exists, else its original,
+-- and whether its light copy exists.
 CREATE OR REPLACE FUNCTION internal.get_public_post(p_id uuid)
  RETURNS jsonb
  LANGUAGE sql
@@ -136,7 +199,8 @@ AS $function$
       'timezone',e.timezone) else null end,
     'condition', case when p.kind='listing' then d.facets->>'condition' end,
     'media', coalesce((select jsonb_agg(jsonb_build_object('purpose', pm.purpose, 'position', pm.position,
-        'object_key', case when m.kind = 'video' then coalesce(m.converted_key, m.object_key) else m.object_key end, 'kind', m.kind, 'width', m.width, 'height', m.height,
+        'object_key', case when m.kind = 'video' then coalesce(m.converted_key, m.object_key) else m.object_key end,
+        'kind', m.kind, 'has_light', m.light_key is not null, 'width', m.width, 'height', m.height,
         'focal_x', pm.focal_x, 'focal_y', pm.focal_y) order by pm.purpose, pm.position)
       from private.post_media pm join private.media_objects m on m.id = pm.object_id
       where pm.post_id = p.id and m.state = 'ready'), '[]'),
@@ -304,7 +368,11 @@ begin
         'video_key', (select coalesce(m.converted_key, m.object_key) from private.post_media pm
           join private.media_objects m on m.id = pm.object_id
           where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'video'
-          order by pm.position limit 1)))
+          order by pm.position limit 1),
+        'video_light', coalesce((select m.light_key is not null from private.post_media pm
+          join private.media_objects m on m.id = pm.object_id
+          where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'video'
+          order by pm.position limit 1), false)))
     order by x.place), '[]'::jsonb)
   into result
   from unnest(chosen) with ordinality x(post_id, place)
@@ -346,7 +414,9 @@ begin
       where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='image'
       order by (pm.purpose='cover') desc,pm.position limit 1),
     'video_key',(select coalesce(m.converted_key,m.object_key) from private.post_media pm join private.media_objects m on m.id=pm.object_id
-      where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='video' order by pm.position limit 1)
+      where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='video' order by pm.position limit 1),
+    'video_light',coalesce((select m.light_key is not null from private.post_media pm join private.media_objects m on m.id=pm.object_id
+      where pm.post_id=(item.value->>'id')::uuid and m.state='ready' and m.kind='video' order by pm.position limit 1),false)
   )) || case when presentation then jsonb_build_object('presentation',jsonb_build_object(
     'business_type',(select b.business_type from private.business_details b where b.post_id=(item.value->>'id')::uuid),
     'event_window',(select jsonb_build_object(

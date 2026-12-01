@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import type { FoundationServiceApi } from "./service-api";
+import { cloudflareEdgePurge } from "./retention-jobs";
 import { deleteManyFromR2, putImmutableR2Bytes } from "../services/storage";
 import { MEDIA_CACHE_CONTROL, MAX_VIDEO_UPLOAD_BYTES } from "../media/upload-policy";
 import { videoCopyKey, videoCopyKeys, type VideoCopy } from "../media/video-copies";
@@ -12,30 +13,34 @@ import { createLogger } from "../utils/logger";
 
 /**
  * The app's side of the video copies job (video plan, phase 3). The video
- * copies Worker (workers/video-copies.ts) asks for jobs, has its container
- * make the copies with FFmpeg and sends each one here; the app checks and
- * stores it, then records it in the database
- * (update 20261201090000_video_light_copies.sql). The Worker holds no
- * database or storage credentials.
+ * copies Worker (workers/video-copies.ts) asks for a job, has its container
+ * make the copies with FFmpeg and sends each one here; the app checks the
+ * claim is still live, checks and stores the copy, and ends the claim in the
+ * database (update 20261201090000_video_light_copies.sql). The Worker holds
+ * no database or storage credentials.
  */
 const log = createLogger("VideoCopyJobs");
 
-/** Videos a run claims: one per container instance (at most 2 run at once). */
-export const VIDEO_COPY_JOBS_PER_RUN = 2;
+/** Videos a run claims: one, so a run stays well inside its time limit. */
+export const VIDEO_COPY_JOBS_PER_RUN = 1;
 /** The light copy's short side (it is never larger than its original's). */
 const LIGHT_SHORT_SIDE = 540;
+const VIDEO_KEY = /^media\/[0-9a-f-]{36}$/;
 
 const claimedJob = z.strictObject({
   object_id: z.uuid(),
-  object_key: z.string().regex(/^media\/[0-9a-f-]{36}$/),
+  object_key: z.string().regex(VIDEO_KEY),
   claim_token: z.uuid(),
   size_bytes: z.number().int().positive().max(MAX_VIDEO_UPLOAD_BYTES),
   convert: z.boolean(),
 });
+const finished = z.strictObject({
+  status: z.enum(["recorded", "removed", "released", "failed", "gave_up"]),
+  object_key: z.string().regex(VIDEO_KEY),
+});
 
 export type VideoCopyJob = {
   objectId: string;
-  objectKey: string;
   claimToken: string;
   /** The original's size: the light copy must be smaller. */
   sizeBytes: number;
@@ -44,6 +49,7 @@ export type VideoCopyJob = {
   /** Where the container reads the original from (the public media host). */
   sourceUrl: string;
 };
+export type VideoCopyOutcome = "done" | "busy" | "failed";
 
 function mediaBase(environment: NodeJS.ProcessEnv) {
   return (
@@ -68,7 +74,6 @@ export async function claimVideoCopyJobs(
   const rows = z.array(claimedJob).max(limit).parse(claimed.data);
   return rows.map((row) => ({
     objectId: row.object_id,
-    objectKey: row.object_key,
     claimToken: row.claim_token,
     sizeBytes: row.size_bytes,
     convert: row.convert,
@@ -98,47 +103,83 @@ export function videoCopyProblem(
 }
 
 /**
- * Checks and stores one copy beside its video. Returns the problem when the
- * copy is refused (nothing is stored), else null.
+ * Checks and stores one copy beside its video, only while the claim is live
+ * (the token is current and the video is still ready). Returns null when
+ * stored, "claim_gone" when the claim is not live, else the copy's problem.
+ * The key comes from the database, never from the caller.
  */
 export async function storeVideoCopy(
-  objectKey: string,
-  copy: VideoCopy,
+  service: FoundationServiceApi,
+  claim: { objectId: string; claimToken: string; copy: VideoCopy; originalBytes: number },
   bytes: Uint8Array,
-  originalBytes: number,
   environment = process.env
 ): Promise<string | null> {
-  const problem = videoCopyProblem(copy, bytes, await readVideoBytesFacts(bytes), originalBytes);
+  const live = await service.rpc("video_copy_claim", {
+    p_object_id: claim.objectId,
+    p_claim_token: claim.claimToken,
+  });
+  if (live.error) throw new Error("Video copy claim could not be checked");
+  const objectKey = z.string().regex(VIDEO_KEY).nullable().parse(live.data);
+  if (!objectKey) return "claim_gone";
+  const problem = videoCopyProblem(
+    claim.copy,
+    bytes,
+    await readVideoBytesFacts(bytes),
+    claim.originalBytes
+  );
   if (problem) {
-    log.warn("Video copy refused", { copy, problem });
+    log.warn("Video copy refused", { copy: claim.copy, problem });
     return problem;
   }
   await putImmutableR2Bytes(
     bucketOf(environment),
-    videoCopyKey(objectKey, copy),
+    videoCopyKey(objectKey, claim.copy),
     Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
     { contentType: "video/mp4", cacheControl: MEDIA_CACHE_CONTROL }
   );
   return null;
 }
 
+/** Deletes a video's copies and purges them from the edge cache (when set up). */
+async function removeCopies(objectKey: string, environment: NodeJS.ProcessEnv) {
+  const keys = videoCopyKeys(objectKey);
+  await deleteManyFromR2(bucketOf(environment), keys);
+  const purge = cloudflareEdgePurge(environment);
+  if (purge) await purge.purge(keys, AbortSignal.timeout(15_000));
+}
+
 /**
- * Records the copies stored for a claimed video. When the video was removed
- * while it was copied, the copies just stored are deleted again.
+ * Ends a claim: 'done' records the copies stored; 'busy' gives the attempt
+ * back; 'failed' frees the video for the next run. When the video was removed
+ * meanwhile, or a failed video gets no more tries, its copies are deleted and
+ * purged by the key the database answers; giving up raises an alert.
  */
 export async function finishVideoCopies(
   service: FoundationServiceApi,
-  job: { objectId: string; objectKey: string; claimToken: string; light: boolean; hd: boolean },
+  job: {
+    objectId: string;
+    claimToken: string;
+    light: boolean;
+    hd: boolean;
+    outcome: VideoCopyOutcome;
+  },
   environment = process.env
-): Promise<"recorded" | "removed"> {
+) {
   const recorded = await service.rpc("record_video_copies", {
     p_object_id: job.objectId,
     p_claim_token: job.claimToken,
-    p_light: job.light,
-    p_converted: job.hd,
+    p_light: job.outcome === "done" && job.light,
+    p_converted: job.outcome === "done" && job.hd,
+    p_outcome: job.outcome,
   });
   if (recorded.error) throw new Error("Video copies could not be recorded");
-  if (recorded.data === true) return "recorded";
-  await deleteManyFromR2(bucketOf(environment), videoCopyKeys(job.objectKey));
-  return "removed";
+  const result = finished.parse(recorded.data);
+  if (result.status === "gave_up")
+    log.error("ALERT video copies gave up after 3 attempts; the video plays its original", {
+      alert: "video_copies_gave_up",
+      objectId: job.objectId,
+    });
+  if (result.status === "removed" || result.status === "failed" || result.status === "gave_up")
+    await removeCopies(result.object_key, environment);
+  return result.status;
 }

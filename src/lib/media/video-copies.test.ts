@@ -25,20 +25,25 @@ describe("video copy keys", () => {
 });
 
 describe("lightCopyUrl", () => {
-  it("finds the light copy of a video, its converted file or its proxied address", () => {
-    expect(lightCopyUrl(`${host}/${key}`)).toBe(`${host}/${key}.light.mp4`);
-    expect(lightCopyUrl(`${host}/${key}.hd.mp4`)).toBe(`${host}/${key}.light.mp4`);
-    expect(lightCopyUrl(`/api/media/serve/${key}`)).toBe(`${host}/${key}.light.mp4`);
-    expect(lightCopyUrl(key)).toBe(`${host}/${key}.light.mp4`);
+  it("finds the light copy of a marked video, its converted file or its proxied address", () => {
+    expect(lightCopyUrl(`${host}/${key}#light`)).toBe(`${host}/${key}.light.mp4`);
+    expect(lightCopyUrl(`${host}/${key}.hd.mp4#light`)).toBe(`${host}/${key}.light.mp4`);
+    expect(lightCopyUrl(`/api/media/serve/${key}#light`)).toBe(`${host}/${key}.light.mp4`);
+    expect(lightCopyUrl(`${key}#light`)).toBe(`${host}/${key}.light.mp4`);
+  });
+
+  it("is null for a video the database says has no light copy", () => {
+    expect(lightCopyUrl(`${host}/${key}`)).toBeNull();
+    expect(lightCopyUrl(`${host}/${key}.hd.mp4`)).toBeNull();
   });
 
   it("is null for anything that is not a posted video", () => {
     expect(lightCopyUrl(undefined)).toBeNull();
     expect(lightCopyUrl("blob:https://verifymzansi.com/123")).toBeNull();
-    expect(lightCopyUrl(`${host}/listings/clip.mp4`)).toBeNull();
-    expect(lightCopyUrl(`${host}/${key}.light.mp4`)).toBeNull();
+    expect(lightCopyUrl(`${host}/listings/clip.mp4#light`)).toBeNull();
+    expect(lightCopyUrl(`${host}/${key}.light.mp4#light`)).toBeNull();
     expect(
-      lightCopyUrl("https://example.com/media/0f8fad5b-d9cb-469f-a165-70867728950e")
+      lightCopyUrl("https://example.com/media/0f8fad5b-d9cb-469f-a165-70867728950e#light")
     ).toBeNull();
   });
 

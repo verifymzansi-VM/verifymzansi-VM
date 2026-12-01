@@ -13,12 +13,12 @@ import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
 /**
  * The video copies job (video plan, phase 3), called only by the video copies
  * Worker (workers/video-copies.ts) with the scoped job secret:
- * - POST {"action":"claim","limit":n}: videos to copy (at most 2);
- * - PUT ?key=<video key>&copy=light|hd&original=<bytes>: one copy's MP4 bytes;
- * - POST {"action":"finish",...}: records which copies were stored.
+ * - POST {"action":"claim","limit":1}: a video to copy;
+ * - PUT ?object=<id>&token=<claim token>&copy=light|hd&original=<bytes>: one
+ *   copy's MP4 bytes, stored only while that claim is live;
+ * - POST {"action":"finish",...,"outcome":"done"|"busy"|"failed"}: ends the claim.
  */
 const NO_STORE = { "Cache-Control": "private, no-store" };
-const videoKey = z.string().regex(/^media\/[0-9a-f-]{36}$/);
 const command = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("claim"),
@@ -27,14 +27,15 @@ const command = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("finish"),
     objectId: z.uuid(),
-    objectKey: videoKey,
     claimToken: z.uuid(),
     light: z.boolean(),
     hd: z.boolean(),
+    outcome: z.enum(["done", "busy", "failed"]),
   }),
 ]);
 const upload = z.strictObject({
-  key: videoKey,
+  object: z.uuid(),
+  token: z.uuid(),
   copy: z.enum(["light", "hd"]),
   original: z.coerce.number().int().positive().max(MAX_VIDEO_UPLOAD_BYTES),
 });
@@ -83,11 +84,16 @@ export async function PUT(request: Request) {
   if (bytes.length !== declared) return reply({ error: "Invalid request" }, 400);
   try {
     const problem = await storeVideoCopy(
-      query.data.key,
-      query.data.copy,
-      bytes,
-      query.data.original
+      createFoundationServiceApi(),
+      {
+        objectId: query.data.object,
+        claimToken: query.data.token,
+        copy: query.data.copy,
+        originalBytes: query.data.original,
+      },
+      bytes
     );
+    if (problem === "claim_gone") return reply({ stored: false, problem }, 409);
     return problem ? reply({ stored: false, problem }, 422) : reply({ stored: true });
   } catch {
     return reply({ error: "Video copy could not be stored" }, 503);
