@@ -37,6 +37,14 @@ if (failures.length) {
   console.error(`Update ${REGISTER_FILE} (and the limit's test) in the same pull request.`);
   process.exit(1);
 }
+// A scanner or register that suddenly finds far fewer limits is broken, not
+// clean: the register held over 500 when this floor was set.
+if (stats.limits <= 500) {
+  console.error(
+    `Limits register check failed: only ${stats.limits} limits found (expected over 500).`
+  );
+  process.exit(1);
+}
 console.log(
   `Limits register matches the code: ${stats.limits} limits, ${stats.notLimits} reviewed non-limits, ${stats.findings} scanned lines.`
 );

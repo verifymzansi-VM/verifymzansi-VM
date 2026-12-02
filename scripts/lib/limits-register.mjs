@@ -191,7 +191,7 @@ function scanAppCaps(root) {
   );
 }
 
-export function scanLimitFindings(root = process.cwd()) {
+function scanLimitFindings(root = process.cwd()) {
   return [
     ...scanSqlFunctions(root),
     ...scanSqlTables(root),

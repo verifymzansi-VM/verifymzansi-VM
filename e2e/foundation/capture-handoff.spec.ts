@@ -90,11 +90,9 @@ function knownToken(member: VerifiedMember) {
 }
 
 test.describe("continue on your phone", () => {
-  // The computer side needs a desktop browser (phones are not offered the link).
-  test.skip(
-    ({ browserName, isMobile }) => browserName !== "chromium" || Boolean(isMobile),
-    "Continue on your phone starts on a desktop computer, checked once in chromium."
-  );
+  // The computer side needs a desktop browser (phones are not offered the link):
+  // it runs only in desktop chromium (DESKTOP_ONLY_SPECS in
+  // playwright.foundation.config.ts).
 
   test("a signed-out phone signs in as the same member, comes back and sends both photos", async ({
     browser,

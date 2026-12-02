@@ -242,8 +242,8 @@ test("marking a draft ready for review starts the full slow lanes", () => {
 // change pass the pull request (main still lints in full before deploying).
 test("the SQL lint's inputs cover every file its scripts import or read", () => {
   const ci = readWorkflow(".github/workflows/ci.yml");
-  const job = ci.slice(ci.indexOf("\n  foundation-sql-lint:\n"));
-  const pattern = /inputs='([^']+)'/.exec(job.slice(0, job.indexOf("\n  lint-type-security:")));
+  const job = ci.slice(ci.indexOf("\n  foundation-sql-scope:\n"));
+  const pattern = /inputs='([^']+)'/.exec(job.slice(0, job.indexOf("\n  foundation-sql-plpgsql:")));
   assert.ok(pattern, "the lint job lists its inputs");
   const inputs = new RegExp(pattern[1]);
 
@@ -414,6 +414,56 @@ test("required checks report on documents-only pull requests; main runs in full"
   assert.match(aggregate, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
   assert.ok(aggregate.includes('if [ "$DOCS_ONLY" = "true" ] && [ "$RESULT" = "skipped" ]; then'));
   assert.ok(aggregate.includes('if [ "$RESULT" != "success" ]; then'));
+});
+
+test("the database behaviour runs as two halves and foundation-sql-lint needs every part", () => {
+  const ci = readWorkflow(".github/workflows/ci.yml");
+  const names = pullRequestCheckNames(ci);
+  for (const name of [
+    "Database checks: changed files",
+    "Database lint (plpgsql_check)",
+    "Database behaviour (1/2)",
+    "Database behaviour (2/2)",
+    "foundation-sql-lint (draft, not run)",
+    "foundation-sql-lint",
+  ])
+    assert.ok(names.includes(name), name);
+  const job = (id) => {
+    const start = ci.indexOf(`\n  ${id}:\n`);
+    assert.ok(start > 0, id);
+    const end = ci.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
+    return ci.slice(start, end < 0 ? undefined : start + 1 + end);
+  };
+  // The lint and both halves run only when the scope job says the inputs changed.
+  for (const id of ["foundation-sql-plpgsql", "foundation-sql-behaviour"]) {
+    assert.match(job(id), /^ {4}needs: foundation-sql-scope$/m, id);
+    assert.match(job(id), /^ {4}if: needs\.foundation-sql-scope\.outputs\.run == 'true'$/m, id);
+  }
+  assert.match(job("foundation-sql-plpgsql"), /run: pnpm db:foundation:lint$/m);
+  assert.match(job("foundation-sql-behaviour"), /^ {8}shard: \[1, 2\]$/m);
+  assert.ok(
+    job("foundation-sql-behaviour").includes(
+      'run: pnpm db:foundation:lifecycle-test --jobs=3 --shard="$SHARD/2"'
+    )
+  );
+  // The required aggregate passes a no-inputs skip, and otherwise only when every part passed.
+  const aggregate = job("foundation-sql-lint");
+  assert.match(
+    aggregate,
+    /^ {4}needs: \[foundation-sql-scope, foundation-sql-plpgsql, foundation-sql-behaviour\]$/m
+  );
+  assert.match(aggregate, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
+  assert.ok(aggregate.includes('if [ "$SCOPE" != "success" ]; then'));
+  assert.ok(
+    aggregate.includes(
+      'if [ "$RUN" = "false" ] && [ "$LINT" = "skipped" ] && [ "$BEHAVIOUR" = "skipped" ]; then'
+    )
+  );
+  assert.ok(
+    aggregate.includes(
+      'if [ "$RUN" != "true" ] || [ "$LINT" != "success" ] || [ "$BEHAVIOUR" != "success" ]; then'
+    )
+  );
 });
 
 test("chromium runs as two shards and the required check needs every lane", () => {

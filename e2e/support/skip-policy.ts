@@ -12,10 +12,6 @@ export const DOCUMENTED_SKIPS: readonly { reason: string; why: string }[] = [
     why: "Video mode is a touch layout; desktop projects have no such page.",
   },
   {
-    reason: "The viewer is desktop-only",
-    why: "The immersive viewer exists only on desktop widths.",
-  },
-  {
     reason: "Runs only on mobile projects.",
     why: "Touch-target and bottom-tab-bar checks have no meaning on desktop.",
   },
@@ -57,15 +53,7 @@ export const DOCUMENTED_SKIPS: readonly { reason: string; why: string }[] = [
     why: "In mobile-safari, Playwright resizes the emulated iPhone to a desktop width and the page measures it, but WebKit does not always fire the media query's change event; skipped only on the runs where an independent listener saw no event.",
   },
   {
-    reason: "Desktop posting flows run once, in the chromium project.",
-    why: "The posting forms are exercised once on desktop; each run creates posts in the shared stand-in.",
-  },
-  {
     reason: "API-level account checks run once per run, in the chromium project",
     why: "Foundation test copy: database-level checks that do not depend on the browser.",
-  },
-  {
-    reason: "Continue on your phone starts on a desktop computer, checked once in chromium.",
-    why: "Phones are not offered a phone link; the hand-off drives its own phone context, so it runs once, in the desktop chromium project.",
   },
 ];
