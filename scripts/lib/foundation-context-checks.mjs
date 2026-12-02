@@ -1,40 +1,38 @@
 import assert from "node:assert/strict";
 import { captureOwnerRestrictions } from "./foundation-native-owner-restrictions.mjs";
 import { randomUUID } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
-import { createTimeoutFetch } from "../../src/lib/supabase/fetch-with-timeout.ts";
 import { createFoundationPostDraft } from "../../src/lib/foundation/post-draft.ts";
 import { readFoundationBusinessEventEditor } from "../../src/lib/foundation/owner-business-event-editor.ts";
 import {
   buildFoundationBusinessEventContext,
   saveFoundationBusinessEventContext,
 } from "../../src/lib/foundation/business-event-context.ts";
-import { testEventContextApprovals } from "./foundation-event-edit-native.mjs";
+import { testEventContextApprovals } from "./foundation-event-edit-checks.mjs";
 import reference from "../../src/lib/domains/taxonomy/reference.json" with { type: "json" };
 
-export async function testBusinessEventContext({
-  createUser,
-  verificationFixture,
-  reviewer,
-  connection,
-  rpc,
-  sql,
-  record,
-  stage,
-  controlledSql,
-  awaitQueuedRpc,
-}) {
+// Event drafts must end in the future and start within 12 months: a fixed
+// day about 60 days ahead (and one about four months later), in UTC.
+const EVENT_DAY = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+const EVENT_LATER = new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10);
+
+export async function testBusinessEventContext(world) {
+  const {
+    createUser,
+    verificationFixture,
+    reviewer,
+    rpc,
+    sql,
+    record,
+    stage,
+    controlledSql,
+    awaitQueuedRpc,
+  } = world;
   stage("context fresh actual owner");
   const owner = await createUser("context-owner"),
-    http = [],
-    timed = createTimeoutFetch();
-  const api = createFoundationAuthenticatedApi(connection, owner.token, async (request, init) => {
-    const response = await timed(request, init);
-    if (new URL(String(request)).pathname === "/rest/v1/rpc/save_business_event_context") {
-      const body = response.ok ? null : await response.clone().json();
-      http.push({ status: response.status, code: body?.code ?? null });
-    }
-    return response;
+    http = [];
+  const api = world.api(owner, (seen) => {
+    if (seen.name === "save_business_event_context")
+      http.push({ status: seen.status, code: seen.code });
   });
   const call = async (name, args, token = owner.token, service = false) => {
     const result = await rpc(name, args, token, service);
@@ -70,8 +68,8 @@ export async function testBusinessEventContext({
   });
   const listing = await create({ kind: "listing", area: "market", category_key: "electronics" });
   const initial = {
-    starts_at: "2020-01-01T00:00:00.000Z",
-    ends_at: "2020-01-01T01:00:00.000Z",
+    starts_at: `${EVENT_DAY}T00:00:00.000Z`,
+    ends_at: `${EVENT_DAY}T01:00:00.000Z`,
     timezone: "US/Eastern",
   };
   const event = await call("create_core_draft", {
@@ -94,8 +92,8 @@ export async function testBusinessEventContext({
   const both = {
     activity_key: eventKeys[1],
     event_window: {
-      starts_at: "2020-01-01T02:00:00+02:00",
-      ends_at: "2020-01-01T04:00:00.1+02:00",
+      starts_at: `${EVENT_DAY}T02:00:00+02:00`,
+      ends_at: `${EVENT_DAY}T04:00:00.1+02:00`,
       timezone: "US/Eastern",
     },
   };
@@ -125,7 +123,7 @@ export async function testBusinessEventContext({
   }
   sql(`update private.posts set status='draft' where id='${b.id}' and owner_id='${owner.id}';`);
   b = await read(b.id);
-  record("native-context-sparse-activity-clear-window-alias-and-stored-editable-states");
+  record("context-sparse-activity-clear-window-alias-and-stored-editable-states");
 
   stage("context malformed foreign kind and stale no partial mutation");
   const invalid = [
@@ -142,14 +140,18 @@ export async function testBusinessEventContext({
     [
       e.id,
       e.revision,
-      { activity_key: null, event_window: { ...initial, ends_at: "2020-01-01T02:00:00.000Z" } },
+      { activity_key: null, event_window: { ...initial, ends_at: `${EVENT_DAY}T02:00:00.000Z` } },
     ],
     [e.id, e.revision, { event_window: null }],
     [e.id, e.revision, { event_window: { starts_at: initial.starts_at } }],
     [e.id, e.revision, { event_window: { ...initial, role: "service_role" } }],
     [e.id, e.revision, { event_window: { ...initial, timezone: "Invalid/Zone" } }],
-    [e.id, e.revision, { event_window: { ...initial, starts_at: "2020-01-01T00:00:00.000001Z" } }],
-    [e.id, e.revision, { event_window: { ...initial, ends_at: "2020-05-01T00:00:00.000Z" } }],
+    [
+      e.id,
+      e.revision,
+      { event_window: { ...initial, starts_at: `${EVENT_DAY}T00:00:00.000001Z` } },
+    ],
+    [e.id, e.revision, { event_window: { ...initial, ends_at: `${EVENT_LATER}T00:00:00.000Z` } }],
     [
       e.id,
       e.revision,
@@ -209,7 +211,7 @@ export async function testBusinessEventContext({
     assert.equal(denied.data.code, "22023");
     assert.equal(snapshot(b.id), staleBefore);
   }
-  record("native-context-invalid-fields-kind-category-utc-and-revision-atomicity");
+  record("context-invalid-fields-kind-category-utc-and-revision-atomicity");
 
   stage("context current caller restrictions");
   const command = () => ({
@@ -248,7 +250,7 @@ export async function testBusinessEventContext({
   }
   assert.equal(snapshot(b.id), staleBefore);
   assert.equal((await read(b.id)).revision, b.revision);
-  record("native-context-real-session-account-and-role-denials");
+  record("context-real-session-account-and-role-denials");
 
   if (controlledSql && awaitQueuedRpc) {
     stage("context owner expiry while post row locked");
@@ -278,13 +280,13 @@ export async function testBusinessEventContext({
       if (saving) await saving;
       restrictions.restoreSession();
     }
-    record("native-context-expired-owner-during-post-wait-rolls-back");
+    record("context-expired-owner-during-post-wait-rolls-back");
   }
   await verificationFixture.ready(owner);
   await testEventContextApprovals({
+    ...world,
     owner,
     reviewer,
-    connection,
     rpc,
     sql,
     record,

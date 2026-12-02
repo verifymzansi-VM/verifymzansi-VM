@@ -33,8 +33,11 @@ import {
   executeGrants,
   openUpdateCheck,
   sqlJsonb,
+  openAreaWorld,
 } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
+import { testPostContactPreferences } from "./lib/foundation-post-contacts-checks.mjs";
+import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
 
 const UPDATE = "20261127055550_reveal_business_contacts.sql";
 const [PREFLIGHT, ROLLBACK] = [
@@ -409,6 +412,18 @@ try {
 
   // ---------------------------------------------------------- later steps
   applySteps(database, steps.slice(index + 1));
+  // Area checks on the fully replayed schema, through the production API as
+  // PostgREST calls it (scripts/lib/foundation-sql-checks.mjs openAreaWorld).
+  const area = await openAreaWorld(
+    database,
+    { passed: [], current },
+    { createTrustedPostingFixture }
+  );
+  try {
+    await check("moved: post contact preferences", () => testPostContactPreferences(area));
+  } finally {
+    area.close();
+  }
   console.log(
     `PASS business contacts reveal: ${checks.length} checks in ${Math.round((Date.now() - started) / 1000)} s`
   );

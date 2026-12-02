@@ -28,7 +28,6 @@
     // Manual steps documented in database/foundation/README.md.
     "scripts/build-foundation-baseline.mjs",
     "scripts/generate-person-name-rule.mjs",
-    "scripts/probe-foundation-staff-adapter.mjs",
     // Run by hand on a pull request branch to merge main and regenerate the
     // replay outputs (header of the script).
     "scripts/resync-branch.mjs",

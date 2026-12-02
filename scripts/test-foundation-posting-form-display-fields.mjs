@@ -26,8 +26,16 @@ import {
   executeGrants,
   openUpdateCheck,
   sqlJsonb,
+  openAreaWorld,
 } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
+import { testPublicNegotiable } from "./lib/foundation-negotiable-checks.mjs";
+import { testPublicationVerificationReadiness } from "./lib/foundation-publication-readiness-checks.mjs";
+import {
+  testListingDraftCommands,
+  testEventFairUse,
+} from "./lib/foundation-restored-command-checks.mjs";
+import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
 
 const UPDATE = "20261128012529_posting_form_display_fields.sql";
 const [PREFLIGHT, ROLLBACK] = [
@@ -288,6 +296,23 @@ try {
   });
 
   applySteps(database, steps.slice(index + 1));
+  // Area checks on the fully replayed schema, through the production API as
+  // PostgREST calls it (scripts/lib/foundation-sql-checks.mjs openAreaWorld).
+  const area = await openAreaWorld(
+    database,
+    { passed: [], current },
+    { createTrustedPostingFixture }
+  );
+  try {
+    await check("moved: listing editing, events, duplicates and negotiable prices", () =>
+      testPublicNegotiable(area)
+    );
+    await check("moved: publication readiness", () => testPublicationVerificationReadiness(area));
+    await check("moved: listing and price drafts", () => testListingDraftCommands(area));
+    await check("moved: free event fair use", () => testEventFairUse(area));
+  } finally {
+    area.close();
+  }
   console.log(
     `PASS posting form display fields: ${checks.length} checks in ${Math.round((Date.now() - started) / 1000)} s`
   );

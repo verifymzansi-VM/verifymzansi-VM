@@ -1,36 +1,32 @@
-import { testPostContactPreferences } from "./foundation-post-contacts-native.mjs";
-import { testStaffEventDuplicateFlags } from "./foundation-staff-event-flags-native.mjs";
-import { testEventDuplicateAdmission } from "./foundation-event-duplicates-native.mjs";
-import { testBusinessEventContext } from "./foundation-context-native.mjs";
-import { testOwnerBusinessEventEditor } from "./foundation-business-event-editor-native.mjs";
+import { testEventDuplicateAdmission } from "./foundation-event-duplicates-checks.mjs";
+import { testBusinessEventContext } from "./foundation-context-checks.mjs";
+import { testOwnerBusinessEventEditor } from "./foundation-business-event-editor-checks.mjs";
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
-import { createFoundationPublicApi } from "../../src/lib/foundation/public-api.ts";
 import { searchFoundationPosts } from "../../src/lib/foundation/post-search.ts";
 
 import { readFoundationPublicPost } from "../../src/lib/foundation/public-post.ts";
 import { readFoundationReferenceCatalogue } from "../../src/lib/foundation/reference-catalogue.ts";
 
-import { testCoreActivityCreation } from "./foundation-activity-native.mjs";
-import { testOwnerListingEditor } from "./foundation-owner-editor-native.mjs";
+import { testCoreActivityCreation } from "./foundation-activity-checks.mjs";
+import { testOwnerListingEditor } from "./foundation-owner-editor-checks.mjs";
 
 // Synthetic metadata only. Real public HTTP, owner commands and independent
 // moderation are exercised; this is not physical image/provider assurance.
-export async function testPublicNegotiable({
-  rpc,
-  sql,
-  sqlFails,
-  createUser,
-  deleteTrackedUser,
-  createReviewer,
-  verificationFixture,
-  staff,
-  connection,
-  stage,
-  record,
-  controlledSql,
-  awaitQueuedRpc,
-}) {
+export async function testPublicNegotiable(world) {
+  const {
+    rpc,
+    sql,
+    sqlFails,
+    createUser,
+    createReviewer,
+    verificationFixture,
+    staff,
+    stage,
+    record,
+    controlledSql,
+    awaitQueuedRpc,
+  } = world;
   stage("negotiable independent owner/reviewer");
   const owner = await createUser("negotiable-owner"),
     reviewer = await createReviewer();
@@ -133,7 +129,7 @@ export async function testPublicNegotiable({
     });
     await moderate(post.id, submitted.revision, "approve");
   }
-  const api = createFoundationPublicApi(connection);
+  const api = world.api(null);
   const search = (filters) => searchFoundationPosts(api, { q: prefix, limit: 48, ...filters });
   const detail = (id) => readFoundationPublicPost(api, { id });
   stage("public reference actual SDK seeded contract");
@@ -148,7 +144,7 @@ export async function testPublicNegotiable({
     ],
     [31, 136, 9, 90, 113]
   );
-  record("native-public-reference-strict-sdk-seeded-contract");
+  record("public-reference-strict-sdk-seeded-contract");
   stage("negotiable public SDK modes and filter counts");
   const all = await search({});
   assert.equal(all.total, 4);
@@ -179,7 +175,7 @@ export async function testPublicNegotiable({
     `update private.post_search_documents set price_negotiable=true where post_id='${cases[3].id}';`,
     "23514"
   );
-  record("native-public-negotiable-mode-roundtrip-price-filters-and-private-exclusion");
+  record("public-negotiable-mode-roundtrip-price-filters-and-private-exclusion");
 
   stage("negotiable pending/rejected/approved edit isolation");
   const original = cases[1];
@@ -229,12 +225,12 @@ export async function testPublicNegotiable({
     ),
     "0"
   );
-  record("native-public-negotiable-approved-edit-refresh-and-pending-rejected-isolation");
+  record("public-negotiable-approved-edit-refresh-and-pending-rejected-isolation");
   await testOwnerListingEditor({
+    ...world,
     owner,
     reviewer,
     cases,
-    connection,
     rpc,
     sql,
     record,
@@ -242,11 +238,11 @@ export async function testPublicNegotiable({
     controlledSql,
     awaitQueuedRpc,
   });
-  await testCoreActivityCreation({ createUser, reviewer, connection, rpc, sql, record, stage });
+  await testCoreActivityCreation({ ...world, createUser, reviewer, rpc, sql, record, stage });
   await testOwnerBusinessEventEditor({
+    ...world,
     createUser,
     reviewer,
-    connection,
     rpc,
     sql,
     record,
@@ -255,10 +251,10 @@ export async function testPublicNegotiable({
     awaitQueuedRpc,
   });
   await testBusinessEventContext({
+    ...world,
     verificationFixture,
     createUser,
     reviewer,
-    connection,
     rpc,
     sql,
     record,
@@ -267,39 +263,12 @@ export async function testPublicNegotiable({
     awaitQueuedRpc,
   });
   await testEventDuplicateAdmission({
+    ...world,
     verificationFixture,
     createUser,
     reviewer,
-    connection,
     rpc,
     sql,
-    record,
-    stage,
-    controlledSql,
-    awaitQueuedRpc,
-  });
-  await testPostContactPreferences({
-    verificationFixture,
-    createUser,
-    createReviewer: async () => reviewer,
-    fixtureAdminId: staff.admin.id,
-    connection,
-    rpc,
-    sql,
-    record,
-    stage,
-    controlledSql,
-    awaitQueuedRpc,
-  });
-  await testStaffEventDuplicateFlags({
-    verificationFixture,
-    createUser,
-    deleteTrackedUser,
-    fixtureAdminId: staff.admin.id,
-    connection,
-    rpc,
-    sql,
-    sqlFails,
     record,
     stage,
     controlledSql,

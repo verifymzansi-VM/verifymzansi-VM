@@ -175,7 +175,7 @@ jobs:
   #     halves passed, or when no input changed and they were skipped for that
   #     reason (like the aggregate `e2e-foundation` job).
   #
-  # Like foundation-native: when a pull request touches none of the inputs the
+  # Like e2e-foundation: when a pull request touches none of the inputs the
   # lint and behaviour jobs are skipped without pulling the image, and the
   # required check still reports green. Runs on main and manual runs always
   # check in full. On a draft pull request (without the run-full-ci label)
@@ -933,26 +933,16 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm safety:ci-review -- --dry-run --skip-optional
 
-  # Release gate (test plan step 10). On main, the two suites that run the
-  # production (foundation) schema are part of this CI run, so the deploy,
-  # which needs the whole main CI run to succeed, waits for them. On pull
-  # requests they run as their own workflows and report their own checks
-  # (`foundation-native`, `e2e-foundation`), so they are not called here. A
-  # manual CI run calls them too, which lets a branch prove the gate before it
-  # merges; it cannot deploy (deploy accepts only main push runs).
-  # Each caller has a concurrency group per commit and never cancels: a later
-  # merge cannot cancel an earlier commit's gate (a cancelled call would fail
-  # this run).
-  foundation-native-gate:
-    name: Release gate (foundation native)
-    if: github.event_name != 'pull_request'
-    concurrency:
-      group: release-gate-foundation-native-${{ github.sha }}
-      cancel-in-progress: false
-    permissions:
-      contents: read
-    uses: ./.github/workflows/foundation-native.yml
-
+  # Release gate (test plan step 10). On main, the browser suite that runs the
+  # production (foundation) schema is part of this CI run, so the deploy, which
+  # needs the whole main CI run to succeed, waits for it. (The database
+  # behaviour suites run above, in foundation-sql-behaviour.) On pull requests
+  # it runs as its own workflow and reports its own check (`e2e-foundation`),
+  # so it is not called here. A manual CI run calls it too, which lets a branch
+  # prove the gate before it merges; it cannot deploy (deploy accepts only main
+  # push runs). The caller has a concurrency group per commit and never
+  # cancels: a later merge cannot cancel an earlier commit's gate (a cancelled
+  # call would fail this run).
   e2e-foundation-gate:
     name: Release gate (e2e foundation)
     if: github.event_name != 'pull_request'

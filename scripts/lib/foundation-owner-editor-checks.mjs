@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { captureOwnerRestrictions } from "./foundation-native-owner-restrictions.mjs";
 import { randomUUID } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
-import { createTimeoutFetch } from "../../src/lib/supabase/fetch-with-timeout.ts";
-import { createFoundationPublicApi } from "../../src/lib/foundation/public-api.ts";
 import {
   createFoundationListingDraft,
   readFoundationListingEditor,
@@ -12,30 +9,15 @@ import { saveFoundationPostContent } from "../../src/lib/foundation/post-content
 import { readFoundationPublicPost } from "../../src/lib/foundation/public-post.ts";
 
 // Synthetic owner metadata only; byte delivery and complete form UI remain separate.
-export async function testOwnerListingEditor({
-  owner,
-  reviewer,
-  cases,
-  connection,
-  rpc,
-  sql,
-  record,
-  stage,
-  controlledSql,
-  awaitQueuedRpc,
-}) {
+export async function testOwnerListingEditor(world) {
+  const { owner, reviewer, cases, rpc, sql, record, stage, controlledSql, awaitQueuedRpc } = world;
   const editorHttp = [];
-  const timedFetch = createTimeoutFetch();
-  const api = createFoundationAuthenticatedApi(connection, owner.token, async (request, init) => {
-    const response = await timedFetch(request, init);
-    if (new URL(String(request)).pathname === "/rest/v1/rpc/get_owner_listing_editor") {
-      const body = response.status === 403 ? await response.clone().json() : null;
-      editorHttp.push({ status: response.status, code: body?.code ?? null });
-    }
-    return response;
+  const api = world.api(owner, (seen) => {
+    if (seen.name === "get_owner_listing_editor")
+      editorHttp.push({ status: seen.status, code: seen.status === 403 ? seen.code : null });
   });
-  const foreign = createFoundationAuthenticatedApi(connection, reviewer.token);
-  const publicApi = createFoundationPublicApi(connection);
+  const foreign = world.api(reviewer);
+  const publicApi = world.api(null);
   const read = (id) => readFoundationListingEditor(api, { id });
   const call = async (name, args) => {
     const result = await rpc(name, args, owner.token);
@@ -85,7 +67,7 @@ export async function testOwnerListingEditor({
     /^Error: Foundation post changed; reload before saving$/
   );
   assert.equal((await read(created.id)).revision, editor.revision);
-  record("native-owner-editor-single-create-content-sparse-null-and-revision-restore");
+  record("owner-editor-single-create-content-sparse-null-and-revision-restore");
 
   stage("owner editor live and pending edit isolation");
   const original = await read(cases[0].id);
@@ -131,7 +113,7 @@ export async function testOwnerListingEditor({
   );
   await call("discard_post_edit", { p_edit_id: copy.id, p_expected_revision: submitted.revision });
   assert.equal(await read(copy.id), null);
-  record("native-owner-editor-live-pending-copy-inspection-no-public-overwrite");
+  record("owner-editor-live-pending-copy-inspection-no-public-overwrite");
 
   stage("owner editor foreign kind role and current account denials");
   assert.equal(await readFoundationListingEditor(foreign, { id: created.id }), null);
@@ -161,7 +143,7 @@ export async function testOwnerListingEditor({
     restrictions.restoreAccount();
   }
   assert.equal((await read(created.id)).revision, editor.revision);
-  record("native-owner-editor-foreign-kind-role-expired-session-restricted-account-denials");
+  record("owner-editor-foreign-kind-role-expired-session-restricted-account-denials");
 
   if (controlledSql && awaitQueuedRpc) {
     stage("owner editor session expiry during blocked snapshot read");
@@ -187,6 +169,6 @@ export async function testOwnerListingEditor({
       restrictions.restoreSession();
     }
     assert.equal((await read(created.id)).revision, editor.revision);
-    record("native-owner-editor-session-expiry-during-read-wait-denies-dto");
+    record("owner-editor-session-expiry-during-read-wait-denies-dto");
   }
 }

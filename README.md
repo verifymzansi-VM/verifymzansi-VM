@@ -201,8 +201,8 @@ source schema and were removed.
 The former `supabase:advisor:security` command checked the retired source schema
 and was removed. The live schema's structure, grants and row level security are
 checked in CI against a recorded fingerprint and access-policy invariants
-(`foundation-replay`), and its access rules by the native suite
-(`foundation-native`).
+(`foundation-replay`), and its access rules and behaviour by the database
+behaviour suite (`foundation-sql-lint`).
 
 To check live Supabase Performance Advisor findings from workspace env:
 

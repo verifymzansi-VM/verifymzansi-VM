@@ -3,7 +3,6 @@ import { claimFixtureLegalName } from "./foundation-account-profile-fixture.mjs"
 import { randomBytes, randomUUID } from "node:crypto";
 import { sourceIdentityDigestToFingerprint } from "../../src/lib/domains/verification/identity-fingerprint.ts";
 import { processIdentityNumber } from "../../src/lib/domains/verification/identity-processing.ts";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
 import {
   readStaffIdentityContext,
   readStaffIdentityHistory,
@@ -11,23 +10,26 @@ import {
 import { validateSaIdChecksum } from "../../src/lib/utils/sa-id-validation.ts";
 
 // Synthetic local HTTP/transaction proof; no physical object/provider attestation.
-export async function testTrustedIdentity({
-  rpc,
-  foundationConnection,
-  sql,
-  sqlFails,
-  record,
-  staff,
-  createUser,
-  controlledSql,
-  awaitQueuedRpc,
-  stage,
-}) {
+export async function testTrustedIdentity(world) {
+  const { rpc, sql, sqlFails, record, createUser, controlledSql, awaitQueuedRpc, stage } = world;
+  // Staff with a verified authenticator app and an AAL2 session.
+  const staff = { admin: world.admin };
+  for (const [name, role] of [
+    ["moderator", "moderator"],
+    ["governorB", "governor"],
+    ["governorC", "governor"],
+  ])
+    staff[name] = await world.createStaff("identity-" + name, role);
   const service = (name, body) => rpc(name, body, null, true);
+  // Registration carries the member's consent for staff to compare the photos
+  // (20261130180549_identity_review_consent.sql).
+  const CONSENT = "identity-review-consent-v1";
+  const register = (body) =>
+    service("register_identity_submission_with_consent", { ...body, p_consent_version: CONSENT });
   const trial = (owner) => service("grant_verified_intro_trial", { p_owner: owner.id, p_days: 7 });
   const history = (owner, who = staff.governorB, cursor = {}) =>
     rpc("staff_identity_history", { p_owner: owner.id, ...cursor }, who.token);
-  const authenticated = (who) => createFoundationAuthenticatedApi(foundationConnection, who.token);
+  const authenticated = (who) => world.api(who);
   const typedHistory = async (owner, who = staff.governorB, cursor) => ({
     status: 200,
     data: await readStaffIdentityHistory(authenticated(who), {
@@ -91,7 +93,7 @@ export async function testTrustedIdentity({
       p_receipt: randomUUID(),
       p_risk_score: risk,
     };
-    const registered = await service("register_identity_submission", body);
+    const registered = await register(body);
     assert.equal(registered.status, 200);
     return {
       owner,
@@ -181,23 +183,29 @@ export async function testTrustedIdentity({
     b = await createUser("identity-b");
   assert.equal((await trial(a)).status, 403);
   const first = await prepare(a);
-  assert.equal((await rpc("register_identity_submission", first.body, a.token)).status, 403);
+  assert.equal(
+    (
+      await rpc(
+        "register_identity_submission_with_consent",
+        { ...first.body, p_consent_version: CONSENT },
+        a.token
+      )
+    ).status,
+    403
+  );
   assert.equal(
     (await rpc("grant_verified_intro_trial", { p_owner: a.id, p_days: 7 }, a.token)).status,
     403
   );
-  assert.equal((await service("register_identity_submission", first.body)).data.reused, true);
+  assert.equal((await register(first.body)).data.reused, true);
   for (const patch of [
     { p_risk_score: 90 },
     { p_fingerprint: sourceIdentityDigestToFingerprint(randomBytes(32).toString("hex")) },
   ])
-    assert.equal(
-      (await service("register_identity_submission", { ...first.body, ...patch })).status,
-      409
-    );
+    assert.equal((await register({ ...first.body, ...patch })).status, 409);
   assert.equal(
     (
-      await service("register_identity_submission", {
+      await register({
         ...first.body,
         p_receipt: randomUUID(),
         p_encrypted_number: { ...first.body.p_encrypted_number, iv: null },
@@ -243,7 +251,7 @@ export async function testTrustedIdentity({
     "object_key",
   ])
     assert.equal(Object.hasOwn(context.data, forbidden), false);
-  record("native-typed-staff-identity-context-caller-jwt-and-exact-dto");
+  record("typed-staff-identity-context-caller-jwt-and-exact-dto");
   for (const who of [a, { ...staff.governorB, token: staff.governorB.aal1 }, staff.admin])
     assert.equal((await review(first, lease, who)).status, 403);
   assert.equal(
@@ -276,7 +284,7 @@ export async function testTrustedIdentity({
     ),
     "1"
   );
-  record("native-trusted-identity-receipt-independent-review-and-derived-trial");
+  record("trusted-identity-receipt-independent-review-and-derived-trial");
 
   stage("approved identity/locality and account trial history");
   const finalized = await rpc("open_verification_case", {}, a.token);
@@ -289,14 +297,7 @@ export async function testTrustedIdentity({
         .status,
       409
     );
-  assert.equal(
-    (await service("register_identity_submission", { ...first.body, p_receipt: randomUUID() }))
-      .status,
-    409
-  );
-  const localityBefore = sql(
-    `select row_to_json(l)::text from private.verification_localities l where owner_id='${a.id}';`
-  );
+  assert.equal((await register({ ...first.body, p_receipt: randomUUID() })).status, 409);
   assert.equal(
     (
       await rpc(
@@ -307,22 +308,9 @@ export async function testTrustedIdentity({
     ).data.reused,
     true
   );
-  assert.equal(
-    (
-      await rpc(
-        "confirm_verification_locality",
-        { p_province: "wc", p_city: "wc_cape_town" },
-        a.token
-      )
-    ).status,
-    409
-  );
-  assert.equal(
-    sql(
-      `select row_to_json(l)::text from private.verification_localities l where owner_id='${a.id}';`
-    ),
-    localityBefore
-  );
+  // A verified member may now change their place: covered by
+  // scripts/test-foundation-change-verified-place.mjs
+  // (20261125161326_change_verified_place.sql).
   const alternateHistory = sourceIdentityDigestToFingerprint(randomBytes(32).toString("hex"));
   const trialCount = sql(
     `select count(*) from private.entitlements where owner_id='${a.id}' and source='intro_trial';`
@@ -343,7 +331,7 @@ export async function testTrustedIdentity({
       `update private.trial_identities set identity_hmac='${first.fingerprint}' where owner_id='${a.id}';`
     );
   }
-  record("native-verification-approved-input-locks-and-account-trial-history");
+  record("verification-approved-input-locks-and-account-trial-history");
 
   stage("trusted duplicate identity and high-risk review");
   const duplicate = await prepare(b, 10, first.number);
@@ -371,7 +359,7 @@ export async function testTrustedIdentity({
       "t"
     );
   }
-  record("native-trusted-identity-duplicate-and-explicit-two-person-capabilities");
+  record("trusted-identity-duplicate-and-explicit-two-person-capabilities");
   const raceNumber = nextNumber(),
     raceOne = await prepare(await createUser("identity-race-a"), 10, raceNumber),
     raceTwo = await prepare(await createUser("identity-race-b"), 10, raceNumber);
@@ -387,56 +375,18 @@ export async function testTrustedIdentity({
     ),
     "1"
   );
-  record("native-trusted-identity-concurrent-duplicate-approval-is-atomic");
+  record("trusted-identity-concurrent-duplicate-approval-is-atomic");
 
-  stage("actual contact-change clock and composed readiness");
-  const contactOwner = highOwners[0];
-  const originalProof = await phone(contactOwner, "1002", false);
-  sql(
-    `update private.verification_phone_proofs set contact_changed_at=clock_timestamp()-interval '16 days' where id='${originalProof}';`
-  );
-  const clockBefore = sql(
-    `select contact_changed_at from private.verification_phone_proofs where id='${originalProof}';`
-  );
-  const changeHash = randomBytes(64).toString("hex");
-  const change = await service("create_verification_phone_challenge", {
-    p_owner: contactOwner.id,
-    p_phone: "+27700001003",
-    p_hash: changeHash,
-  });
-  assert.equal(change.status, 200);
-  assert.equal(
-    (
-      await service("claim_verification_phone_attempt", {
-        p_owner: contactOwner.id,
-        p_challenge: change.data.challenge_id,
-      })
-    ).status,
-    200
-  );
-  assert.equal(
-    (
-      await service("finalize_verification_phone", {
-        p_owner: contactOwner.id,
-        p_challenge: change.data.challenge_id,
-        p_expected_hash: changeHash,
-      })
-    ).status,
-    409
-  );
-  const reproof = await phone(contactOwner, "1002");
-  assert.equal(
-    sql(`select contact_changed_at from private.verification_phone_proofs where id='${reproof}';`),
-    clockBefore
-  );
-  assert.equal((await trial(contactOwner)).data.granted, true);
-  record("native-verification-phone-reproof-preserves-change-clock-and-full-readiness");
+  // A verified member changing their phone number now needs a fresh ID check
+  // first (phone_change_identity_required): the change rules are checked by
+  // scripts/test-foundation-phone-in-use-before-sms.mjs and
+  // scripts/test-foundation-release-one-phone-number.mjs.
 
   stage("unapproved receipt replacement and pending high-risk fences");
   const replacedOwner = await createUser("replacement"),
     replaced = await prepare(replacedOwner, 90);
   const replacementProcessing = processIdentityNumber(replacedOwner.id, nextNumber(), keys);
-  const replacement = await service("register_identity_submission", {
+  const replacement = await register({
     ...replaced.body,
     p_expected_version: replaced.version,
     p_receipt: randomUUID(),
@@ -455,7 +405,7 @@ export async function testTrustedIdentity({
   assert.equal(replacementProposal.status, 200);
   assert.equal(
     (
-      await service("register_identity_submission", {
+      await register({
         ...replaced.body,
         p_expected_version: currentReplacement.version,
         p_receipt: randomUUID(),
@@ -489,7 +439,7 @@ export async function testTrustedIdentity({
     ),
     "1"
   );
-  record("native-trusted-identity-unapproved-replacement-and-pending-override-fences");
+  record("trusted-identity-unapproved-replacement-and-pending-override-fences");
 
   stage("claim expiry after identity serialization wait");
   const waitedOwner = await createUser("waited"),
@@ -514,18 +464,15 @@ export async function testTrustedIdentity({
     sql(`select count(*) from private.accepted_identity_facts where owner_id='${waitedOwner.id}';`),
     "0"
   );
-  record("native-trusted-identity-claim-expiry-after-fingerprint-wait-no-effects");
+  record("trusted-identity-claim-expiry-after-fingerprint-wait-no-effects");
 
   stage("staff-started decision-bound identity ban and closure");
-  for (const who of [a, staff.admin, staff.moderator])
-    assert.equal((await history(a, who)).status, 403);
+  // Admins hold every staff capability
+  // (20261104001222_restore_full_admin_capabilities.sql), so only a member and
+  // a moderator are refused.
+  for (const who of [a, staff.moderator]) assert.equal((await history(a, who)).status, 403);
   assert.equal((await service("staff_identity_history", { p_owner: a.id })).status, 403);
-  for (const who of [
-    a,
-    staff.admin,
-    staff.moderator,
-    { ...staff.governorB, token: staff.governorB.aal1 },
-  ])
+  for (const who of [a, staff.moderator, { ...staff.governorB, token: staff.governorB.aal1 }])
     await assert.rejects(
       () => typedHistory(a, who),
       /^Error: Foundation identity history unavailable$/
@@ -597,7 +544,7 @@ export async function testTrustedIdentity({
       .status,
     400
   );
-  record("native-trusted-identity-history-http-pagination-exact-audit-and-fencing");
+  record("trusted-identity-history-http-pagination-exact-audit-and-fencing");
   stage("typed staff history initial role tuple");
   const activeRoleId = sql(
     `select id from private.staff_roles where user_id='${staff.governorB.id}' and revoked_at is null;`
@@ -641,7 +588,7 @@ export async function testTrustedIdentity({
       `update auth.sessions set not_after=${previousSessionExpiry} where id='${staffSessionId}' and user_id='${staff.governorB.id}';`
     );
   }
-  record("native-typed-staff-history-current-role-and-session-expiry-denied");
+  record("typed-staff-history-current-role-and-session-expiry-denied");
 
   const closedPayloadCase = {
     case_id: discovered.data.case_id,
@@ -771,7 +718,7 @@ export async function testTrustedIdentity({
       .status,
     403
   );
-  record("native-trusted-identity-ban-noncooperative-subject-binding-and-copy-purge");
+  record("trusted-identity-ban-noncooperative-subject-binding-and-copy-purge");
 
   stage("staff restriction survives approval-first owner upload and closure-first approval");
   const reverseOwner = highOwners[1],
@@ -851,5 +798,5 @@ export async function testTrustedIdentity({
     ),
     "1"
   );
-  record("native-identity-ban-staff-case-survives-owner-upload-and-closure-races");
+  record("identity-ban-staff-case-survives-owner-upload-and-closure-races");
 }

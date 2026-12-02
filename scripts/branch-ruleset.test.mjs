@@ -83,7 +83,6 @@ test("the committed ruleset only requires checks that run on pull requests to ma
     "build-route-verify",
     "Visual regression (chosen frontend)",
     "Workflow lint (actionlint)",
-    "foundation-native",
     // The browser tests on the foundation test copy (owner decision 2026-11-11).
     "e2e-foundation",
   ]) {
@@ -154,7 +153,6 @@ const DRAFT_SKIPPING_LANES = [
   { file: ".github/workflows/ci.yml", check: "foundation-sql-lint" },
   { file: ".github/workflows/ci.yml", check: "Visual regression (chosen frontend)" },
   { file: ".github/workflows/ci.yml", check: "bundle-analysis" },
-  { file: ".github/workflows/foundation-native.yml", check: "foundation-native" },
   { file: ".github/workflows/e2e-foundation.yml", check: "e2e-foundation" },
 ];
 const readWorkflow = (file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
@@ -208,7 +206,7 @@ test("draft pull requests never report a required check of the slow lanes", () =
 });
 
 test("the path-filter steps compare the merge commit with its base, renames split", () => {
-  for (const file of [".github/workflows/ci.yml", ".github/workflows/foundation-native.yml"]) {
+  for (const file of [".github/workflows/ci.yml"]) {
     const text = readWorkflow(file);
     const merge = text.indexOf('if [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -ne 3 ]; then');
     const diff = text.indexOf(
@@ -305,13 +303,12 @@ test("the SQL lint's inputs cover every file its scripts import or read", () => 
 });
 
 // A pull request that changes only documents and ledgers skips the browser
-// lanes, the pictures and the native suite. The required checks still report:
+// lanes and the pictures. The required checks still report:
 // the decision is a job-level `if:` on jobs that are never required, or a step
 // inside a required job that then ends green under its required name. A
 // workflow-level `paths:` filter would leave a required check waiting forever.
 const DOCS_ONLY_WORKFLOWS = [
   ".github/workflows/ci.yml",
-  ".github/workflows/foundation-native.yml",
   ".github/workflows/e2e-foundation.yml",
   ".github/workflows/e2e-webkit.yml",
 ];
@@ -392,9 +389,6 @@ test("required checks report on documents-only pull requests; main runs in full"
     [`    if: ${LINT_GATE_IF}`]
   );
   assert.ok(visual.includes('if [ "$EVENT_NAME" != "pull_request" ]; then'));
-  const native = readWorkflow(".github/workflows/foundation-native.yml");
-  assert.ok(native.indexOf("docs_only=") < native.indexOf("inputs='"));
-
   const e2e = readWorkflow(".github/workflows/e2e-foundation.yml");
   for (const file of [".github/workflows/e2e-foundation.yml", ".github/workflows/e2e-webkit.yml"]) {
     const text = readWorkflow(file);

@@ -34,12 +34,13 @@ requires the reviewer assignment and discards its private viewer when that
 assignment changes. Evidence object URLs are revoked on completion, closure and
 late responses; a claim remains releasable if context loading fails.
 
-`test:foundation:native` includes the staff-read probe. It uses disposable local
-GoTrue accounts and genuine TOTP sessions to verify role boundaries, pagination,
-stale verification, role revocation, logout and private-table isolation. These
-are local protocol checks, not proof of hosted provider delivery or full release
-acceptance. Hosted SQL must be applied and verified before the corresponding UI
-is activated. The unreleased clean baseline remains guarded.
+The staff-read probe ran in the retired native suite. The staff read commands'
+role boundaries, pagination, stale verification, role revocation and
+private-table isolation are checked on the replayed schema by the database
+behaviour suite (`pnpm db:foundation:lifecycle-test`) and the access matrix.
+These are local protocol checks, not proof of hosted provider delivery or full
+release acceptance. Hosted SQL must be applied and verified before the
+corresponding UI is activated. The unreleased clean baseline remains guarded.
 
 ## Preserved ID and selfie review
 

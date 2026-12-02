@@ -19,7 +19,7 @@ export async function testSponsorshipBusy({
       `update private.organisation_sponsorships set ${field}=null where id='${sponsorshipId}';`,
       "23514"
     );
-  record("native-sponsorship-active-period-rejects-either-null-boundary");
+  record("sponsorship-active-period-rejects-either-null-boundary");
 
   assert.equal(typeof controlledSql, "function");
   const state = () =>
@@ -43,7 +43,7 @@ export async function testSponsorshipBusy({
     assert.equal(response.status, 409);
     assert.equal(response.data.details, "sponsorship_busy");
     assert.equal(state(), before);
-    record("native-sponsorship-busy-funded-post-refuses-without-partial-retirement");
+    record("sponsorship-busy-funded-post-refuses-without-partial-retirement");
   } finally {
     holder.close();
     assert.equal(await holder.done, 0);

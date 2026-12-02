@@ -28,7 +28,7 @@
 // Needs a local Docker daemon; it takes no connection settings at all.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { assertReadOnlyPreflight } from "./lib/foundation-sql-checks.mjs";
+import { assertReadOnlyPreflight, openAreaWorld } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
 import {
   applyAndProveRollback,
@@ -37,6 +37,8 @@ import {
   runTwoAdminUpdateCheck,
   sha,
 } from "./lib/foundation-staff-payment-world.mjs";
+import { testBusinessReviewCommands } from "./lib/foundation-restored-command-checks.mjs";
+import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
 
 const UPDATE = "20261126210022_business_check_retention.sql";
 const SIGNATURE = "internal.retention_verification(integer)";
@@ -591,5 +593,17 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       assert.equal(sweep().business_check_details, 1);
       assert.deepEqual(details(id), cleared);
     });
+  }
+  // Area checks on the fully replayed schema, through the production API as
+  // PostgREST calls it (scripts/lib/foundation-sql-checks.mjs openAreaWorld).
+  const area = await openAreaWorld(
+    database,
+    { passed: [], current: run.current },
+    { createTrustedPostingFixture }
+  );
+  try {
+    await check("moved: Seen and CIPC business checks", () => testBusinessReviewCommands(area));
+  } finally {
+    area.close();
   }
 });

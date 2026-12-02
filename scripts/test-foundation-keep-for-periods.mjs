@@ -25,7 +25,7 @@
 // Needs a local Docker daemon; it takes no connection settings at all.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { assertReadOnlyPreflight } from "./lib/foundation-sql-checks.mjs";
+import { assertReadOnlyPreflight, openAreaWorld } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
 import {
   applyAndProveRollback,
@@ -34,6 +34,8 @@ import {
   functionBodyMd5,
   runTwoAdminUpdateCheck,
 } from "./lib/foundation-staff-payment-world.mjs";
+import { testRetention } from "./lib/foundation-retention-checks.mjs";
+import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
 
 const UPDATE = "20261126053631_keep_for_periods.sql";
 const BODIES = {
@@ -530,5 +532,17 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
         "false"
       );
     });
+  }
+  // Area checks on the fully replayed schema, through the production API as
+  // PostgREST calls it (scripts/lib/foundation-sql-checks.mjs openAreaWorld).
+  const area = await openAreaWorld(
+    database,
+    { passed: [], current: run.current },
+    { createTrustedPostingFixture }
+  );
+  try {
+    await check("moved: data retention", () => testRetention(area));
+  } finally {
+    area.close();
   }
 });

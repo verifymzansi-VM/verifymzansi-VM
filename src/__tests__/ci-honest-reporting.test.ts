@@ -217,7 +217,7 @@ describe("CI job graph", () => {
   it("gives every job a time limit instead of the six-hour default", () => {
     for (const [id, job] of Object.entries(workflow.jobs)) {
       // A job calling another workflow cannot set its own limit; every job of
-      // the called workflow must (the native suite may take up to an hour).
+      // the called workflow must.
       if (job.uses) {
         const called = parse(readFileSync(job.uses.replace(/^\.\//, ""), "utf8")) as {
           jobs: Record<string, { "timeout-minutes"?: number }>;
@@ -1299,12 +1299,9 @@ describe("production-matching suites on main and the failure alert", () => {
     );
   };
 
-  it("makes foundation-native and e2e-foundation part of the main release gate, never cancelling a main run", () => {
+  it("makes e2e-foundation part of the main release gate, never cancelling a main run", () => {
     const ci = load("ci.yml");
-    for (const [file, caller] of [
-      ["foundation-native.yml", "foundation-native-gate"],
-      ["e2e-foundation.yml", "e2e-foundation-gate"],
-    ] as const) {
+    for (const [file, caller] of [["e2e-foundation.yml", "e2e-foundation-gate"]] as const) {
       const workflow = load(file);
       // On main they run only inside CI (no separate push run to double up).
       expect(workflow.on.push, file).toBeUndefined();
@@ -1359,19 +1356,6 @@ describe("production-matching suites on main and the failure alert", () => {
         else expect(called.if, `${file} ${id}`).toBeUndefined();
       }
     }
-    // The native suite runs in full for every event except a pull request. A
-    // draft skips it only in a run that reports under the draft name.
-    const nativeJob = load("foundation-native.yml").jobs["foundation-native"];
-    expect(nativeJob.name).toBe(draftRenamed("foundation-native"));
-    const native = nativeJob.steps;
-    const scope = native.find(
-      (step) => step.name === "Decide whether the native suite inputs changed"
-    );
-    expect(scope?.env?.EVENT_NAME).toBe("${{ github.event_name }}");
-    expect(scope?.env?.DRAFT_NOT_RUN).toBe(`\${{ ${DRAFT_CONDITION} }}`);
-    expect(scope?.run?.trimStart()).toMatch(
-      /^if \[ "\$DRAFT_NOT_RUN" = "true" \]; then\n\s+echo "run=false" >> "\$GITHUB_OUTPUT"\n[^\n]*\n\s+exit 0\n\s*fi\n\s*if \[ "\$EVENT_NAME" != "pull_request" \]; then\n\s+echo "run=true" >> "\$GITHUB_OUTPUT"\n[^\n]*\n\s+exit 0\n\s*fi/
-    );
     // The aggregate check fails unless every browser project passed; it ends
     // green without them only in a draft run, which reports another name.
     const aggregate = load("e2e-foundation.yml").jobs["e2e-foundation"];
@@ -1382,21 +1366,9 @@ describe("production-matching suites on main and the failure alert", () => {
     expect(aggregate.steps[0].run).toContain('if [ "$RESULT" != "success" ]; then');
     expect(aggregate.steps[0].run).toMatch(/exit 1\n\s*fi/);
     expect(ci.on.push).toEqual({ branches: ["main"] });
-    // Deploy still waits for the whole main CI run, which now holds both suites.
+    // Deploy still waits for the whole main CI run, which holds the suite.
     const deploy = load("deploy.yml").on.workflow_run as { workflows: string[] };
     expect(deploy.workflows).toEqual(["CI"]);
-  });
-
-  it("names the failed native checks from the redacted results when the suite fails", () => {
-    const steps = load("foundation-native.yml").jobs["foundation-native"].steps;
-    const tests = steps.findIndex((step) => step.run === "pnpm test:foundation:native");
-    const summary = steps.findIndex((step) =>
-      (step.run ?? "").includes("scripts/foundation-native-failure-summary.mjs")
-    );
-    expect(summary).toBeGreaterThan(tests);
-    expect(steps[summary].if).toBe("failure() && steps.scope.outputs.run == 'true'");
-    const upload = steps.find((step) => step.name === "Preserve the redacted native results");
-    expect(upload?.if).toBe("always() && steps.scope.outputs.run == 'true'");
   });
 
   it("alerts on a failed main or scheduled run of every workflow that has one", () => {

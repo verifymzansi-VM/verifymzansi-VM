@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { testSponsorshipBusy } from "./foundation-sponsorship-races-native.mjs";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
-import { createFoundationPublicApi } from "../../src/lib/foundation/public-api.ts";
+import { testSponsorshipBusy } from "./foundation-sponsorship-races-checks.mjs";
 import {
   acceptFoundationOrganisationInvite,
   applyToFoundationOrganisation,
@@ -16,44 +14,24 @@ import {
   readMyFoundationSponsorships,
   saveFoundationProgrammeShowcase,
 } from "../../src/lib/foundation/organisation-sponsorships.ts";
-import {
-  attachFixtureCover,
-  createPostingVerifier,
-  createTrustedPostingFixture,
-  publishFixturePost,
-} from "./foundation-trusted-posting-fixture.mjs";
+import { attachFixtureCover, publishFixturePost } from "./foundation-trusted-posting-fixture.mjs";
 
 // Synthetic local proof of sponsored places, the waiting list, the
 // entitlement each place owns, and programme showcases.
-export async function testSponsorships({
-  createUser,
-  rpc,
-  sql,
-  sqlFails,
-  record,
-  connection,
-  fixtureAdminId,
-  stage,
-  controlledSql,
-}) {
+export async function testSponsorships(world) {
+  const { createUser, rpc, sql, sqlFails, record, stage, controlledSql } = world;
   stage("sponsorships staff, reviewer and verified people");
-  const reviewer = await createPostingVerifier({ createUser, sql, fixtureAdminId });
-  const fixture = createTrustedPostingFixture({ rpc, sql, reviewer });
-  const commercial = await createPostingVerifier({
-    createUser,
-    sql,
-    fixtureAdminId,
-    role: "admin",
-    label: "spon-commercial",
-  });
+  const reviewer = world.reviewer;
+  const fixture = world.fixture;
+  const commercial = world.admin;
   const orgAdmin = await createUser("spon-admin");
   const ownerA = await createUser("spon-owner-a");
   const ownerB = await createUser("spon-owner-b");
   const ownerC = await createUser("spon-owner-c");
   const other = await createUser("spon-other");
   for (const user of [orgAdmin, ownerA, ownerB, ownerC]) await fixture.ready(user);
-  const typed = (user) => createFoundationAuthenticatedApi(connection, user.token);
-  const publicApi = createFoundationPublicApi(connection);
+  const typed = (user) => world.api(user);
+  const publicApi = world.api(null);
   const call = async (name, body, user, service = false) => {
     const response = await rpc(name, body, user?.token ?? null, service);
     assert.equal(response.status, 200, "sponsorship fixture " + name);
@@ -217,7 +195,7 @@ export async function testSponsorships({
   assert.equal(placeB.ends_at, null);
   assert.equal(entitlementOf(placeB.id), "");
   assert.equal(notifications(ownerA, "organisation_sponsorship_activated"), "1");
-  record("native-sponsorship-admin-only-capacity-under-lock-waitlist-and-one-entitlement");
+  record("sponsorship-admin-only-capacity-under-lock-waitlist-and-one-entitlement");
 
   stage("sponsorships trial register and funding");
   // A sponsored member is bound to the trial register and gets no later trial.
@@ -256,9 +234,10 @@ export async function testSponsorships({
       label: "Supported by",
     },
   ]);
-  record("native-sponsorship-funds-a-live-post-badge-and-blocks-a-later-intro-trial");
+  record("sponsorship-funds-a-live-post-badge-and-blocks-a-later-intro-trial");
   stage("sponsorship busy retirement and active period invariants");
   await testSponsorshipBusy({
+    ...world,
     sql,
     sqlFails,
     controlledSql,
@@ -289,7 +268,7 @@ export async function testSponsorships({
     ["waitlisted"]
   );
   assert.deepEqual(await readMyFoundationSponsorships(typed(other)), []);
-  record("native-sponsorship-minimal-admin-list-and-owner-only-own-places");
+  record("sponsorship-minimal-admin-list-and-owner-only-own-places");
 
   stage("sponsorships capacity change, end and affiliation revoke");
   await patchOrg({ sponsored_capacity: 2 });
@@ -335,7 +314,7 @@ export async function testSponsorships({
     "revoked:Affiliation ended"
   );
   assert.equal(entitlementOf(placeB.id), "sponsorship:business:1:revoked");
-  record("native-sponsorship-end-and-affiliation-revoke-revoke-entitlement-and-unpublish");
+  record("sponsorship-end-and-affiliation-revoke-revoke-entitlement-and-unpublish");
 
   stage("sponsorships programme status, sweep and deletion");
   const founding = await sponsor(affiliationA);
@@ -395,7 +374,7 @@ export async function testSponsorships({
   assert.equal(inactive.status, 409);
   assert.equal(inactive.data.details, "programme_inactive");
   await patchOrg({ programme_status: "founding_trial" });
-  record("native-sponsorship-type-follows-programme-sweep-ends-due-places-and-history-immutable");
+  record("sponsorship-type-follows-programme-sweep-ends-due-places-and-history-immutable");
 
   stage("showcases staff configuration");
   // Synthetic capability setup so one owner can publish three businesses.
@@ -458,7 +437,7 @@ export async function testSponsorships({
     showcaseInput
   );
   assert.equal(saved.revision, 1);
-  record("native-showcase-staff-only-validated-configuration");
+  record("showcase-staff-only-validated-configuration");
 
   stage("showcases public read");
   let shown = (await readFoundationProgrammeShowcases(publicApi, { placement: "business" })).find(
@@ -488,5 +467,5 @@ export async function testSponsorships({
     (x) => x.id === saved.id
   );
   assert.equal(shown, undefined);
-  record("native-showcase-public-only-live-covered-programme-cards-and-minimum-three");
+  record("showcase-public-only-live-covered-programme-cards-and-minimum-three");
 }

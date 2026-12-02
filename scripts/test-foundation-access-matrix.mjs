@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Access matrix of the production (foundation) schema: candidate.sql plus every
 // update in database/foundation/updates/, replayed exactly as production runs
-// it. scripts/lib/foundation-access-matrix-native.mjs makes the same sweep on
-// the older prototype fixture, which carries none of the updates; this one
-// covers every API command the updates added (staff payments, invoices and
+// it (the retired native suite made an older copy of this sweep on the
+// October prototype fixture). It covers every API command the updates added (staff payments, invoices and
 // refunds, account closure and erasure, phone bans, payment limits, ...).
 //
 // It replays database/foundation (prelude, candidate.sql, every update) into

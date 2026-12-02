@@ -8,11 +8,11 @@
 //     and test cases removed from test files (removed and added test cases are
 //     counted separately, so swapping real tests for empty ones is reported);
 //   - new skip, only, todo, fails, fixme or expected-failure marks;
-//   - removed native database checks (record(...) calls);
+//   - removed database behaviour checks (record(...) calls);
 //   - changes to the files that configure the checks (coverage thresholds,
 //     audit baselines, rulesets, workflows, check scripts and the libraries
 //     they import, lint, type and scanner configuration, browser test
-//     configuration, visual baselines, the database contract steps, the native
+//     configuration, visual baselines, the database contract steps, the database
 //     database checks, dependency settings, the Next.js build configuration),
 //     to the package.json scripts main's workflows run (and the scripts those
 //     call) and to the script files those commands execute;
@@ -53,7 +53,7 @@ const MAX_COMMENT_LENGTH = 60000;
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 
 // Files that look like tests by name: unit and component tests, node:test
-// tooling tests, browser specs and the native database test scripts.
+// tooling tests, browser specs and the database behaviour test scripts.
 const TEST_FILE_PATTERNS = [
   /(?:^|\/)__tests__\//,
   /\.(?:test|spec)\.[cm]?[jt]sx?$/,
@@ -231,7 +231,7 @@ function playwrightProject(name, configs, seen = new Set()) {
 }
 
 // Code files named in package.json scripts that are tests (node:test files and
-// the native database test scripts).
+// the database behaviour test scripts).
 const SCRIPT_TEST_FILE =
   /(?:^|[\s"'=])(?:\.\/)?((?:[\w@.-]+\/)*(?:[\w@.-]+\.(?:test|spec)|test-[\w@.-]+)\.[cm]?[jt]sx?)(?=$|[\s"';&|)])/g;
 
@@ -409,14 +409,12 @@ const CHECK_CONFIG_GROUPS = [
   {
     id: "access-matrix",
     words: "the reviewed database access list",
-    match: (file) =>
-      file === "scripts/lib/foundation-access-matrix-native.mjs" ||
-      file === "scripts/lib/foundation-access-matrix-exercised.json",
+    match: (file) => file === "scripts/lib/foundation-access-matrix-exercised.json",
   },
   {
-    id: "native-checks",
-    words: "the native database checks",
-    match: (file) => /^scripts\/lib\/[^/]+-native\.mjs$/.test(file),
+    id: "behaviour-checks",
+    words: "the database behaviour checks",
+    match: (file) => /^scripts\/lib\/foundation-[^/]+-checks\.mjs$/.test(file),
   },
   {
     id: "knip",
@@ -628,7 +626,7 @@ export function buildCheckCommands({
       if (found) reach(found);
     }
   }
-  // Runners such as scripts/test-foundation-native.mjs stay in: dropping a
+  // Runners such as scripts/test-foundation-suites.mjs stay in: dropping a
   // suite from a runner turns that suite off.
   const files = new Set([...reached].filter((file) => !TEST_ARGUMENT.test(file)));
   return { commands, files };
@@ -1121,7 +1119,7 @@ function testCaseChanges(lines) {
 }
 
 // ---------------------------------------------------------------------------
-// Native database checks: record("...") calls in the native test scripts.
+// Database behaviour checks: record("...") calls in the behaviour test scripts.
 
 const RECORD_CALL = /(?:^|[^\w.$])record\s*\(/;
 
@@ -1530,7 +1528,7 @@ export function summarySentence(result) {
     parts.push(`adds ${plural(result.skipMarks, "test skip or focus mark")}`);
   }
   if (result.removedChecks > 0) {
-    parts.push(`removes ${plural(result.removedChecks, "native database check")}`);
+    parts.push(`removes ${plural(result.removedChecks, "database behaviour check")}`);
   }
   if (result.thresholdsChanged) parts.push("changes the coverage thresholds");
   const otherGroups = result.configGroups.filter(
@@ -1618,7 +1616,7 @@ export function renderComment(result, { headSha } = {}) {
     ...capped(
       result.removedChecksByFile.map(
         ({ file, count }) =>
-          `- ${plural(count, "native database check")} (\`record(...)\`) removed from ${codeName(file)}`
+          `- ${plural(count, "database behaviour check")} (\`record(...)\`) removed from ${codeName(file)}`
       ),
       "files with removed database checks"
     ),

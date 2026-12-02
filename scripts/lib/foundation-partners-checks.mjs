@@ -1,45 +1,26 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
 import {
   decideFoundationCommission,
   readFoundationPartnerDashboard,
   recordFoundationAcquisition,
   saveFoundationPartner,
 } from "../../src/lib/foundation/partners.ts";
-import {
-  createPostingVerifier,
-  createTrustedPostingFixture,
-} from "./foundation-trusted-posting-fixture.mjs";
 
 // Synthetic local proof of partner attribution and commissions following
 // real local checkout, settlement and refund commands.
-export async function testPartners({
-  createUser,
-  rpc,
-  sql,
-  sqlFails,
-  record,
-  connection,
-  fixtureAdminId,
-  stage,
-}) {
+export async function testPartners(world) {
+  const { createUser, rpc, sql, sqlFails, record, stage } = world;
   stage("partners staff and people");
-  const reviewer = await createPostingVerifier({ createUser, sql, fixtureAdminId });
-  const fixture = createTrustedPostingFixture({ rpc, sql, reviewer });
-  const commercial = await createPostingVerifier({
-    createUser,
-    sql,
-    fixtureAdminId,
-    role: "admin",
-    label: "partner-staff",
-  });
+  const reviewer = world.reviewer;
+  const fixture = world.fixture;
+  const commercial = world.admin;
   const partnerUser = await createUser("partner-main");
   const unverified = await createUser("partner-unver");
   const buyer = await createUser("partner-buyer");
   const late = await createUser("partner-late");
   await fixture.ready(partnerUser);
-  const typed = (user) => createFoundationAuthenticatedApi(connection, user.token);
+  const typed = (user) => world.api(user);
   const call = async (name, body, user, service = false) => {
     const response = await rpc(name, body, user?.token ?? null, service);
     assert.equal(response.status, 200, "partner fixture " + name);
@@ -124,7 +105,7 @@ export async function testPartners({
     ).status,
     "active"
   );
-  record("native-partner-staff-only-no-self-unique-code-and-verified-activation");
+  record("partner-staff-only-no-self-unique-code-and-verified-activation");
 
   stage("partners first-touch attribution");
   const attribute = (user, extra = {}) =>
@@ -155,15 +136,25 @@ export async function testPartners({
     sql("select count(*) from private.account_acquisitions where account_id='" + late.id + "';"),
     "0"
   );
-  record("native-partner-attribution-first-touch-no-self-referral-seven-day-window");
+  record("partner-attribution-first-touch-no-self-referral-seven-day-window");
 
   stage("partners commission follows settlement");
-  const plan = JSON.parse(
-    sql(
-      "select jsonb_build_object('id',id,'amount',price_cents) from private.plan_versions where retired_at is null and is_public order by price_cents,id limit 1;"
-    )
+  // Pricing v2 (slots): the buyer pays for one 30-day slot.
+  await world.fixture.ready(buyer);
+  const slotPlan = (await call("billing_catalogue", {}, null)).plans.find(
+    (p) => p.code === "individual_30d"
   );
-  const payment = await call("start_checkout", { p_product_id: plan.id }, buyer);
+  const plan = { id: slotPlan.id, amount: Number(slotPlan.price_cents) };
+  const payment = await call(
+    "start_slot_checkout",
+    {
+      p_plan_id: plan.id,
+      p_slots: 1,
+      p_expected_total_cents: plan.amount,
+      p_cooling_off_consent: true,
+    },
+    buyer
+  );
   const prefix = "partner-" + randomBytes(4).toString("hex");
   await call(
     "attach_provider_request",
@@ -204,7 +195,7 @@ export async function testPartners({
   for (const hidden of [buyer.id, payment.payment_id, payment.merchant_reference])
     assert.equal(JSON.stringify(dashboard).includes(hidden), false);
   assert.equal(await readFoundationPartnerDashboard(typed(buyer)), null);
-  record("native-partner-commission-on-settlement-and-referral-blind-dashboard");
+  record("partner-commission-on-settlement-and-referral-blind-dashboard");
 
   stage("partners approval, payout and reversal");
   const decide = async (body) => decideFoundationCommission(await asStaff(), body);
@@ -297,5 +288,5 @@ export async function testPartners({
   assert.ok(listed.data.some((x) => x.id === commission.id));
   for (const role of [reviewer])
     assert.equal((await rpc("staff_list_partners", {}, (await role.refresh()).token)).status, 403);
-  record("native-partner-due-approval-recorded-payout-refund-reversal-and-append-only-audit");
+  record("partner-due-approval-recorded-payout-refund-reversal-and-append-only-audit");
 }

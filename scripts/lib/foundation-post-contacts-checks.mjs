@@ -1,39 +1,37 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
 import { createFoundationPostDraft } from "../../src/lib/foundation/post-draft.ts";
 import {
   readFoundationPostContacts,
   saveFoundationPostContacts,
 } from "../../src/lib/foundation/post-contacts.ts";
 import { readFoundationPublicPost } from "../../src/lib/foundation/public-post.ts";
-import { createFoundationPublicApi } from "../../src/lib/foundation/public-api.ts";
 import { submitFoundationPost } from "../../src/lib/foundation/post-submission.ts";
 import { captureFoundationFinancialState } from "./foundation-financial-snapshot.mjs";
 import reference from "../../src/lib/domains/taxonomy/reference.json" with { type: "json" };
 
 // Real Auth, owner/staff commands and caller-bound SDKs. Scanner/SMS delivery
 // are synthetic metadata/provider assertions; privileged revocation is labelled.
-export async function testPostContactPreferences({
-  createUser,
-  verificationFixture,
-  createReviewer,
-  fixtureAdminId,
-  connection,
-  rpc,
-  sql,
-  record,
-  stage,
-  controlledSql,
-  awaitQueuedRpc,
-}) {
+export async function testPostContactPreferences(world) {
+  const {
+    createUser,
+    verificationFixture,
+    createReviewer,
+    fixtureAdminId,
+    rpc,
+    sql,
+    record,
+    stage,
+    controlledSql,
+    awaitQueuedRpc,
+  } = world;
   const owner = await createUser("contact-owner"),
     other = await createUser("contact-other"),
     reviewer = await createReviewer(),
     prefix = "contacts" + randomBytes(4).toString("hex"),
-    api = createFoundationAuthenticatedApi(connection, owner.token),
-    foreign = createFoundationAuthenticatedApi(connection, other.token),
-    publicApi = createFoundationPublicApi(connection),
+    api = world.api(owner),
+    foreign = world.api(other),
+    publicApi = world.api(null),
     activity = reference.activities.find((row) => row.category === "events").key;
   await verificationFixture.identity(owner);
   await verificationFixture.locality(owner);
@@ -195,7 +193,7 @@ export async function testPostContactPreferences({
     Object.hasOwn(await readFoundationPublicPost(publicApi, { id: missing.id }), "channels"),
     false
   );
-  record("native-contacts-unset-cleared-and-explicit-form-publication-private-dto");
+  record("contacts-unset-cleared-and-explicit-form-publication-private-dto");
 
   stage("contacts exact owner and revision boundaries");
   assert.equal(await readFoundationPostContacts(foreign, { id: missing.id }), null);
@@ -229,7 +227,7 @@ export async function testPostContactPreferences({
     assert.equal(r.status, service ? 403 : 401);
     assert.equal(r.data.code, "42501");
   }
-  record("native-contacts-owner-kind-revision-and-role-boundaries-no-state-change");
+  record("contacts-owner-kind-revision-and-role-boundaries-no-state-change");
 
   if (controlledSql) {
     stage("contacts concurrent same-revision selection fence");
@@ -279,7 +277,7 @@ export async function testPostContactPreferences({
       await barrier.done;
       await Promise.all(pending);
     }
-    record("native-contacts-concurrent-selection-one-commit-one-stale-revision-no-financial-write");
+    record("contacts-concurrent-selection-one-commit-one-stale-revision-no-financial-write");
   }
 
   stage("contacts canonical phone assurance distinct from preference");
@@ -337,7 +335,7 @@ export async function testPostContactPreferences({
     ),
     false
   );
-  record("native-contacts-real-phone-proof-selected-call-whatsapp-no-number-copy-or-public-leak");
+  record("contacts-real-phone-proof-selected-call-whatsapp-no-number-copy-or-public-leak");
 
   stage("contacts pending rejected approved edit isolation");
   let original = await current(phoneDraft.id),
@@ -366,7 +364,7 @@ export async function testPostContactPreferences({
   assert.equal(await read(copy.id), null);
   assert.deepEqual((await read(original.id)).channels, ["form"]);
   assert.equal(financial(), money);
-  record("native-contacts-copy-freeze-pending-rejection-and-atomic-merge-financial-stability");
+  record("contacts-copy-freeze-pending-rejection-and-atomic-merge-financial-stability");
 
   stage("contacts selected channels participate in price-only classification");
   original = await publish(draft);
@@ -394,7 +392,7 @@ export async function testPostContactPreferences({
   const approved = await decide(submitted);
   assert.equal(approved.price_only, false);
   assert.deepEqual((await read(original.id)).channels, ["call"]);
-  record("native-contacts-price-only-equality-canonical-alias-and-real-contact-change");
+  record("contacts-price-only-equality-canonical-alias-and-real-contact-change");
 
   if (controlledSql) {
     assert.equal(typeof awaitQueuedRpc, "function");
@@ -451,7 +449,7 @@ export async function testPostContactPreferences({
       await pending;
       restoreSession();
     }
-    record("native-contacts-owner-session-expiry-after-post-wait-exact-rollback");
+    record("contacts-owner-session-expiry-after-post-wait-exact-rollback");
 
     stage("contacts owner phone loss after event quota fence");
     const waitPost = await make("event", ["call"]),
@@ -488,7 +486,7 @@ export async function testPostContactPreferences({
       await submission;
       restore();
     }
-    record("native-contacts-phone-proof-revocation-after-submission-wait-no-effects");
+    record("contacts-phone-proof-revocation-after-submission-wait-no-effects");
 
     const reviewSession = JSON.parse(
         Buffer.from(reviewer.token.split(".")[1], "base64url")
@@ -572,7 +570,7 @@ export async function testPostContactPreferences({
         p_edit_id: copy.id,
         p_expected_revision: submitted.revision,
       });
-      record("native-contacts-" + mode + "-wait-fresh-phone-and-caller-authority-exact-rollback");
+      record("contacts-" + mode + "-wait-fresh-phone-and-caller-authority-exact-rollback");
     }
   }
   stage("contacts cascade deletion and public eligibility cleanup");
@@ -591,5 +589,5 @@ export async function testPostContactPreferences({
     ),
     "0"
   );
-  record("native-contacts-delete-cascades-preferences-without-retained-phone-copy");
+  record("contacts-delete-cascades-preferences-without-retained-phone-copy");
 }

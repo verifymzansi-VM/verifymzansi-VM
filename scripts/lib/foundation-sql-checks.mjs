@@ -3,9 +3,11 @@
 // fail with the current check's name, synthetic API-role sessions, replaying
 // the updates before the one under test and the read-only preflight check.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { replaySteps } from "./foundation-replay.mjs";
+import { controlNativeSqlChild } from "./foundation-native-sql-barrier.mjs";
 import { applySteps, startLintDatabase } from "./foundation-sql-lint.mjs";
 
 /** Named checks; `current()` is the check that is running (for messages). */
@@ -414,4 +416,424 @@ export function assertDriftRefused(
     q(`${live};`);
   }
   assert.equal(fingerprint(), before);
+}
+
+/** A long-lived psql session in the lint container `name`; exec(sql) resolves
+ * with the statement's output. One statement at a time per session. */
+export function openPsqlSession(name) {
+  const child = spawn(
+    "docker",
+    ["exec", "-i", name, "psql", "-X", "-q", "-A", "-t", "-U", "postgres", "-d", "postgres"],
+    { windowsHide: true }
+  );
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  let out = "";
+  let err = "";
+  let waiting = null;
+  let sequence = 0;
+  const settle = () => {
+    if (!waiting) return;
+    const at = out.indexOf(waiting.marker + "\n");
+    if (at < 0) return;
+    const body = out.slice(0, at).replace(/\r/g, "").trim();
+    out = out.slice(at + waiting.marker.length + 1);
+    const { resolve, reject } = waiting;
+    waiting = null;
+    if (!body) reject(new Error(`psql returned nothing: ${err.trim()}`));
+    else resolve(body);
+    err = "";
+  };
+  child.stdout.on("data", (chunk) => {
+    out += chunk;
+    settle();
+  });
+  child.stderr.on("data", (chunk) => {
+    err += chunk;
+  });
+  return {
+    exec: (statement) =>
+      new Promise((resolve, reject) => {
+        const marker = `@@vm-session-${++sequence}`;
+        waiting = { marker, resolve, reject };
+        child.stdin.write(`${statement}\n\\echo ${marker}\n`);
+      }),
+    close: () => {
+      child.stdin.end();
+      child.kill();
+    },
+  };
+}
+
+/**
+ * Calls the production API commands on the replayed schema the way PostgREST
+ * does, with synthetic Auth users and sessions written as the database owner.
+ * `rpc(name, body, principal, service)` returns `{status, data}`: a refusal's
+ * data is `{code, message, details, hint}` and its status is mapped from the
+ * SQL state as PostgREST maps it; `call` requires 200 and returns the data. A
+ * principal is null (anon), a `person`, or a `staffPerson` (AAL2 session,
+ * verified authenticator app, an authenticator code from now). `api(principal)`
+ * is the `{rpc}` client the src/lib/foundation adapters take. Calls made at
+ * the same time run on separate sessions, as through PostgREST's pool, so
+ * they can wait on each other. Each call runs in a subtransaction (schema vmrpc); with an
+ * owner id, `invoke` fingerprints that owner's rows with vmrpc.digest (the
+ * caller defines it) before and after the call and rolls the call back.
+ */
+export function openRpcHarness(database, { q, json }) {
+  q(`create schema vmrpc;
+    create function vmrpc.member(p_label text) returns jsonb language plpgsql as $$
+    declare uid uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); mail text:=p_label||'-'||uid||'@example.invalid'; begin
+      insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
+        values(uid,mail,now(),jsonb_build_object('display_name','Fixture '||initcap(p_label)));
+      insert into auth.sessions(id,user_id,aal) values(sid,uid,'aal1');
+      return jsonb_build_object('id',uid,'session',sid,'email',mail);
+    end$$;
+    create function vmrpc.staff(p_label text,p_role text) returns jsonb language plpgsql as $$
+    declare m jsonb:=vmrpc.member(p_label); begin
+      update auth.sessions set aal='aal2' where id=(m->>'session')::uuid;
+      insert into auth.mfa_factors(user_id,factor_type,status) values((m->>'id')::uuid,'totp','verified');
+      if p_role is not null then
+        insert into private.staff_roles(user_id,role) values((m->>'id')::uuid,p_role);
+      end if;
+      return m;
+    end$$;
+    create function vmrpc.try(p_role text,p_claims jsonb,p_call text,p_owner uuid) returns jsonb
+    language plpgsql as $$
+    declare v_data jsonb; v_ok boolean:=false; v_state text; v_message text; v_detail text; v_hint text;
+      v_before jsonb; v_after jsonb; v_changed text[]:='{}';
+    begin
+      if p_owner is not null then execute 'select vmrpc.digest($1)' into v_before using p_owner; end if;
+      begin
+        perform set_config('request.jwt.claims',coalesce(p_claims::text,''),true);
+        perform set_config('request.jwt.claim.sub',coalesce(p_claims->>'sub',''),true);
+        perform set_config('role',p_role,true);
+        execute p_call into v_data;
+        perform set_config('role','none',true);
+        v_ok:=true;
+        if p_owner is not null then
+          execute 'select vmrpc.digest($1)' into v_after using p_owner;
+          select coalesce(array_agg(k order by k),'{}') into v_changed from jsonb_object_keys(v_before) k
+            where v_before->k is distinct from v_after->k;
+          raise exception using errcode='VMRB0';
+        end if;
+      exception
+        when sqlstate 'VMRB0' then null;
+        when others then
+          get stacked diagnostics v_state=returned_sqlstate,v_message=message_text,
+            v_detail=pg_exception_detail,v_hint=pg_exception_hint;
+      end;
+      return jsonb_build_object('ok',v_ok,'data',v_data,'code',v_state,'message',v_message,
+        'details',v_detail,'hint',v_hint,'changed',to_jsonb(v_changed));
+    end$$;`);
+  const catalogue = json(
+    "select json_agg(json_build_object('name',p.proname,'definer',p.prosecdef," +
+      "'anon',has_function_privilege('anon',p.oid,'execute')," +
+      "'authenticated',has_function_privilege('authenticated',p.oid,'execute')," +
+      "'service',has_function_privilege('service_role',p.oid,'execute')," +
+      "'args',coalesce((select json_agg(json_build_object('name',p.proargnames[i+1],'type',format_type(p.proargtypes[i],null)) order by i) from generate_series(0,p.pronargs-1) i),'[]'::json)) order by p.proname) " +
+      "from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='api';"
+  );
+  const types = new Map(
+    catalogue.map((fn) => [fn.name, new Map(fn.args.map((a) => [a.name, a.type]))])
+  );
+  const literal = (value, type) => {
+    if (value === null || value === undefined) return `null::${type}`;
+    if (type.endsWith("[]"))
+      return `array[${value.map((v) => literal(v, type.slice(0, -2))).join(",")}]::${type}`;
+    const text = typeof value === "object" ? JSON.stringify(value) : String(value);
+    return `'${text.replaceAll("'", "''")}'::${type}`;
+  };
+  const callSql = (name, body) => {
+    const argTypes = types.get(name);
+    assert.ok(argTypes, `unknown command ${name}`);
+    const args = Object.entries(body ?? {})
+      .filter(([, value]) => value !== undefined)
+      .map(([arg, value]) => {
+        assert.ok(argTypes.has(arg), `${name} has no argument ${arg}`);
+        return `${arg}=>${literal(value, argTypes.get(arg))}`;
+      });
+    return `select to_jsonb(api.${name}(${args.join(",")}))`;
+  };
+  const nowSeconds = () => Math.floor(Date.now() / 1000);
+  // A principal's role and JWT claims, as PostgREST would set them.
+  const claimsOf = (principal) => {
+    // A principal is found by its token (a copy may carry another token, such
+    // as the AAL1 token of the same session).
+    if (typeof principal === "string" && principal !== "service")
+      principal = byToken.get(principal);
+    else if (principal?.token && byToken.has(principal.token))
+      principal = byToken.get(principal.token);
+    if (principal === "service") return ["service_role", { role: "service_role" }];
+    if (!principal) return ["anon", { role: "anon" }];
+    const base = {
+      sub: principal.id,
+      role: "authenticated",
+      email: principal.email,
+      session_id: principal.session,
+      aal: "aal1",
+      is_anonymous: false,
+      // Details the member can edit themselves (GoTrue user_metadata).
+      ...(principal.userMetadata ? { user_metadata: principal.userMetadata } : {}),
+    };
+    if (!principal.staff)
+      return ["authenticated", { ...base, amr: [{ method: "password", timestamp: nowSeconds() }] }];
+    return [
+      "authenticated",
+      {
+        ...base,
+        aal: "aal2",
+        amr: [
+          { method: "totp", timestamp: principal.totpAt ?? nowSeconds() },
+          { method: "password", timestamp: nowSeconds() },
+        ],
+      },
+    ];
+  };
+  // The HTTP status PostgREST gives a result.
+  const statusOf = (result, role) => {
+    if (result.ok) return 200;
+    if (result.code === "42501") return role === "anon" ? 401 : 403;
+    if (/^PT\d{3}$/.test(result.code)) return Number(result.code.slice(2));
+    if (["23505", "23503", "40001"].includes(result.code)) return 409;
+    if (result.code === "P0002" || result.code === "PGRST202") return 404;
+    return 400;
+  };
+  // Like PostgREST's connection pool: a call takes an idle session, or opens
+  // one, so calls made at the same time run at the same time.
+  const sessions = [];
+  const idle = [];
+  const tag = `$vmcall${createHash("sha256").update(String(Date.now())).digest("hex").slice(0, 8)}$`;
+  const invoke = async (name, body, principal, ownerId = null) => {
+    const [role, claims] = claimsOf(principal);
+    // PostgREST finds no function for an unknown command or argument (404).
+    const argTypes = types.get(name);
+    if (!argTypes || Object.keys(body ?? {}).some((arg) => !argTypes.has(arg)))
+      return { ok: false, code: "PGRST202", message: "Could not find the function", details: null };
+    const statement = callSql(name, body);
+    assert.ok(!statement.includes(tag));
+    let session = idle.pop();
+    if (!session) {
+      session = openPsqlSession(database.name);
+      sessions.push(session);
+    }
+    try {
+      const out = await session.exec(
+        `select vmrpc.try('${role}',${literal(claims, "jsonb")},${tag}${statement}${tag},${ownerId ? `'${ownerId}'` : "null"});`
+      );
+      return JSON.parse(out);
+    } finally {
+      idle.push(session);
+    }
+  };
+  const rpc = async (name, body, principal, service = false) => {
+    const who = service ? "service" : (principal ?? null);
+    const result = await invoke(name, body, who);
+    if (!result.ok && process.env.VM_RPC_DEBUG)
+      console.error(
+        `rpc ${name} refused: ${result.code} ${result.message} ${result.details ?? ""}`
+      );
+    return {
+      status: statusOf(result, claimsOf(who)[0]),
+      data: result.ok
+        ? result.data
+        : {
+            code: result.code,
+            message: result.message,
+            details: result.details || null,
+            hint: result.hint || null,
+          },
+    };
+  };
+  const call = async (name, body, principal, service = false) => {
+    const response = await rpc(name, body, principal, service);
+    assert.equal(response.status, 200, `${name}: ${JSON.stringify(response.data)}`);
+    return response.data;
+  };
+  // The {rpc} client the adapters take (supabase-js: a thenable with
+  // abortSignal), answering {data, error} as PostgREST would.
+  // `observe({name, status, code, details})` sees each call's outcome.
+  const api = (principal, observe = () => {}) => ({
+    rpc: (name, body) => {
+      const promise = rpc(name, body ?? {}, principal).then((response) => {
+        const failed = response.status !== 200;
+        observe({
+          name,
+          status: response.status,
+          code: failed ? response.data.code : null,
+          details: failed ? response.data.details : null,
+        });
+        return failed
+          ? { data: null, error: response.data, status: response.status }
+          : { data: response.data, error: null, status: 200 };
+      });
+      const builder = {
+        abortSignal: () => builder,
+        then: (resolve, reject) => promise.then(resolve, reject),
+      };
+      return builder;
+    },
+  });
+  // A token is a JWT-shaped string whose payload carries the claims (no
+  // signature: the caller is set from the claims, as PostgREST does once it
+  // has verified a token); rpc looks the principal up by it.
+  const byToken = new Map();
+  const tokenOf = (user) => {
+    const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const claims = { ...claimsOf({ ...user, token: undefined })[1], jti: randomUUID() };
+    const token = [part({ alg: "none" }), part(claims), "unsigned"].join(".");
+    byToken.set(token, user);
+    return token;
+  };
+  const person = (label) => {
+    const user = json(`select vmrpc.member('${label}');`);
+    user.token = tokenOf(user);
+    return user;
+  };
+  const staffPerson = (label, role) => {
+    const user = json(`select vmrpc.staff('${label}',${role ? `'${role}'` : "null"});`);
+    user.staff = true;
+    user.token = tokenOf(user);
+    user.refresh = async () => user;
+    return user;
+  };
+  return {
+    invoke,
+    rpc,
+    call,
+    api,
+    catalogue,
+    literal,
+    callSql,
+    claimsOf,
+    tokenFor: (principal) => tokenOf({ ...principal, token: undefined }),
+    person,
+    staffPerson,
+    close: () => sessions.forEach((session) => session.close()),
+  };
+}
+
+/**
+ * The world the area checks in scripts/lib/foundation-*-checks.mjs run in, on
+ * the replayed schema: the RPC harness (openRpcHarness), `sql`/`sqlFails` as
+ * the database owner, `record(id)` (a passed check of `checks`), members who
+ * accepted the current posting terms (`createUser`), staff (`createStaff`),
+ * an identity reviewer, and an admin and a governor who hold an accepted ID
+ * review of their own (staff review posts and payments only then). `fixture`
+ * verifies members (createTrustedPostingFixture).
+ */
+export async function openAreaWorld(database, checks, { createTrustedPostingFixture }) {
+  const helpers = sqlHelpers(database, checks.current);
+  const harness = openRpcHarness(database, helpers);
+  // A failed statement throws with the server's message in stderr too.
+  const sql = (statement) => {
+    try {
+      return helpers.q(statement);
+    } catch (error) {
+      error.stderr = error.message;
+      throw error;
+    }
+  };
+  const sqlFails = (statement, state) => helpers.fails(statement, state);
+  const record = (id) => {
+    checks.passed.push(id);
+    console.log(`PASS ${id}`);
+  };
+  let sequence = 0;
+  const acceptPostingTerms = async (member) => {
+    const terms = await harness.call("get_current_posting_terms", {}, member);
+    await harness.call(
+      "accept_posting_terms",
+      { p_version: terms.version, p_document_hash: terms.document_hash },
+      member
+    );
+  };
+  const createUser = async (label, { postingTerms = true } = {}) => {
+    const user = harness.person(`${label}-${++sequence}`);
+    if (postingTerms) await acceptPostingTerms(user);
+    return user;
+  };
+  const createStaff = async (label, role) => {
+    const user = harness.staffPerson(`${label}-${++sequence}`, role);
+    // The same session before its authenticator code: an AAL1 token.
+    user.aal1 = harness.tokenFor({ ...user, staff: false });
+    await acceptPostingTerms(user);
+    return user;
+  };
+  const identityReviewer = await createStaff("identity-reviewer", "governor");
+  const fixture = createTrustedPostingFixture({
+    rpc: harness.rpc,
+    sql,
+    reviewer: identityReviewer,
+  });
+  const admin = await createStaff("area-admin", "admin");
+  const reviewer = await createStaff("area-reviewer", "governor");
+  await fixture.ready(admin);
+  await fixture.ready(reviewer);
+  // A second connection (controlNativeSqlChild): its barrier resolves when
+  // the statement prints EVIDENCE_LOCK_HELD; with { hold: true } the
+  // transaction stays open until release() (commit) or close() (rollback).
+  const controlledSql = (statement, options) =>
+    controlNativeSqlChild(
+      spawn(
+        "docker",
+        [
+          "exec",
+          "-i",
+          database.name,
+          "psql",
+          "-U",
+          "postgres",
+          "-d",
+          "postgres",
+          "-v",
+          "ON_ERROR_STOP=1",
+          "-At",
+        ],
+        { stdio: ["pipe", "pipe", "pipe"], windowsHide: true }
+      ),
+      statement,
+      options
+    );
+  // Waits until at least `minimumWaiters` calls of command `name` wait on a
+  // lock.
+  const awaitQueuedRpc = async (name, minimumWaiters = 1) => {
+    assert.match(name, /^[a-z_0-9]+$/);
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      if (
+        Number(
+          sql(
+            `select count(*) from pg_stat_activity where wait_event_type='Lock' and query like '%api.${name}(%' and pid<>pg_backend_pid();`
+          )
+        ) >= minimumWaiters
+      )
+        return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error(`${name} did not queue on its lock`);
+  };
+  return {
+    controlledSql,
+    awaitQueuedRpc,
+    publicApi: harness.api(null),
+    // The platform schemas (such as realtime) belong to the database owner here.
+    componentSql: sql,
+    verificationFixture: fixture,
+    createReviewer: async () => reviewer,
+    staff: { admin },
+    deleteTrackedUser: async (id) => sql(`delete from auth.users where id='${id}';`),
+    ...harness,
+    sql,
+    sqlFails,
+    record,
+    stage: () => {},
+    createUser,
+    createStaff,
+    acceptPostingTerms,
+    identityReviewer,
+    fixture,
+    admin,
+    reviewer,
+    fixtureAdminId: admin.id,
+  };
 }

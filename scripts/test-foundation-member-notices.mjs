@@ -26,8 +26,13 @@ import {
   applyWithRollbackCheck,
   assertReadOnlyPreflight,
   openUpdateCheck,
+  openAreaWorld,
 } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
+import { testOwnerInbox } from "./lib/foundation-owner-inbox-checks.mjs";
+import { testAccountContext } from "./lib/foundation-account-context-checks.mjs";
+import { testAccountProfiles } from "./lib/foundation-account-profile-checks.mjs";
+import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
 
 const UPDATE = "20261117140533_member_notices_in_app.sql";
 const [PREFLIGHT, ROLLBACK] = [
@@ -328,6 +333,20 @@ try {
       queue("identity_accepted", keeper.id, crypto.randomUUID());
       assert.equal(notices(keeper, "identity_accepted").length, 1);
     });
+  }
+  // Area checks on the fully replayed schema, through the production API as
+  // PostgREST calls it (scripts/lib/foundation-sql-checks.mjs openAreaWorld).
+  const area = await openAreaWorld(
+    database,
+    { passed: [], current },
+    { createTrustedPostingFixture }
+  );
+  try {
+    await check("moved: owner inbox", () => testOwnerInbox(area));
+    await check("moved: account context", () => testAccountContext(area));
+    await check("moved: account profiles", () => testAccountProfiles(area));
+  } finally {
+    area.close();
   }
 } catch (error) {
   console.error(`FAIL ${current()}`);

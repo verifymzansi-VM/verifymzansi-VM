@@ -1,5 +1,5 @@
 begin;
--- Fixed, isolated synthetic identities sort before the random native fixtures.
+-- Fixed, isolated synthetic identities sort before the random fixtures.
 insert into auth.users(id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,is_anonymous,created_at,updated_at)
 values
  ('00000000-0000-4000-8000-000000000101','authenticated','authenticated','runtime-held@example.invalid',clock_timestamp(),'{}','{"display_name":"Synthetic Member"}',false,clock_timestamp(),clock_timestamp()),
