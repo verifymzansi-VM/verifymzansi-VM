@@ -1,7 +1,7 @@
 name: E2E WebKit (advisory)
 
-# The phone browser tests of e2e-foundation.yml (the specs that can depend on
-# the device, PHONE_SPECS in playwright.foundation.config.ts) in iPhone Safari
+# The phone browser tests of e2e-foundation.yml (every spec except
+# DESKTOP_ONLY_SPECS in playwright.foundation.config.ts) in iPhone Safari
 # (WebKit, the Playwright project mobile-safari), against their own throwaway
 # test copy.
 #

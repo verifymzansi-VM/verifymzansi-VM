@@ -100,10 +100,10 @@ such a check would block every pull request.
     restored website against the private local foundation test copy
     (`e2e/foundation/`, `playwright.foundation.config.ts`), in chromium and
     mobile-chrome. Desktop chromium runs every spec, as two shards; the phone
-    projects run only the specs that can depend on the device (layout, viewport,
-    touch, the mobile menu, media and video, the camera: `PHONE_SPECS` in the
-    config). Flow specs and the specs that open no browser run once, in
-    chromium; a tooling test (`scripts/e2e-project-specs.test.mjs`) fails when a
+    projects run every spec except `DESKTOP_ONLY_SPECS` in the config: flows
+    with no phone-only step, the specs that open no browser and desktop-only
+    specs, which run once, in chromium. A new spec runs on every project by
+    default. A tooling test (`scripts/e2e-project-specs.test.mjs`) fails when a
     spec runs on no project, or a browser-free spec on more than one. Only the
     aggregate job is required: it passes only when every per-project job,
     `e2e-foundation (chromium-1-of-2)`, `e2e-foundation (chromium-2-of-2)` and

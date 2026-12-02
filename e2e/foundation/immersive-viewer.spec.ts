@@ -29,8 +29,9 @@ const active = (page: Page) =>
 // as Playwright recommends for request interception.
 test.use({ serviceWorkers: "block" });
 
-test.beforeEach(async ({ page, isMobile }) => {
-  test.skip(isMobile, "The viewer is desktop-only");
+// Desktop-only: the phone projects never run this spec (DESKTOP_ONLY_SPECS in
+// playwright.foundation.config.ts).
+test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Deterministic local imagery keeps this suite independent of an image provider.
   await page.route("https://images.unsplash.com/**", (route) =>

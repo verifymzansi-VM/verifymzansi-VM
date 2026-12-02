@@ -20,37 +20,68 @@ const recorded = JSON.parse(readFileSync(FINGERPRINT_FILE, "utf8"));
 // the rules on made-up records.
 test("the production record check finds every way the record can be wrong", async () => {
   const updates = ["20260101000000_a.sql", "20260102000000_b.sql", "20260103000000_c.sql"];
+  // Every category production's capture is compared in (schema_grants is not).
+  const categories = [
+    "column_grants",
+    "columns",
+    "constraints",
+    "event_triggers",
+    "function_bodies",
+    "function_grants",
+    "function_metadata",
+    "indexes",
+    "policies",
+    "row_level_security",
+    "triggers",
+  ];
+  const atB = Object.fromEntries(categories.map((category) => [category, `${category}-at-b`]));
   const replays = [];
   const replay = async (through) => {
     replays.push(through);
     return {
       db: {
         query: async () => ({
-          rows: [
-            { category: "columns", items: 1, fingerprint: "col-at-b" },
-            { category: "indexes", items: 1, fingerprint: "idx-at-b" },
-          ],
+          rows: categories.map((category) => ({ category, items: 1, fingerprint: atB[category] })),
         }),
         close: async () => {},
       },
     };
   };
-  const record = (productionCheck, categories = {}) => ({ productionCheck, categories });
+  const record = (productionCheck, recordedCategories = {}) => ({
+    productionCheck,
+    categories: recordedCategories,
+  });
   const good = {
     matchedThroughUpdate: updates[1],
     pendingApplication: [updates[2]],
-    matchedFingerprints: { columns: "col-at-b", indexes: "idx-at-b" },
+    matchedFingerprints: atB,
   };
   assert.deepEqual(await productionRecordProblems(record(good), updates, { replay }), []);
   assert.deepEqual(replays, [updates[1]]);
 
+  // A record missing a category (or naming an unknown one) fails.
+  const { triggers: _dropped, ...missingOne } = atB;
+  const missing = await productionRecordProblems(
+    record({ ...good, matchedFingerprints: missingOne }),
+    updates,
+    { replay }
+  );
+  assert.match(missing.join("\n"), /matchedFingerprints must hold exactly .*triggers/);
+  const extra = await productionRecordProblems(
+    record({ ...good, matchedFingerprints: { ...atB, schema_grants: "x" } }),
+    updates,
+    { replay }
+  );
+  assert.match(extra.join("\n"), /matchedFingerprints must hold exactly/);
+
+  const replaysBefore = replays.length;
   const unknown = await productionRecordProblems(
     record({ ...good, matchedThroughUpdate: "20291231000000_missing.sql" }),
     updates,
     { replay }
   );
   assert.match(unknown.join("\n"), /not an update in the repository/);
-  assert.equal(replays.length, 1, "no replay for an unknown update");
+  assert.equal(replays.length, replaysBefore, "no replay for an unknown update");
 
   const wrongPending = await productionRecordProblems(
     record({ ...good, pendingApplication: [] }),
@@ -60,7 +91,7 @@ test("the production record check finds every way the record can be wrong", asyn
   assert.match(wrongPending.join("\n"), /exactly the updates after/);
 
   const wrongCapture = await productionRecordProblems(
-    record({ ...good, matchedFingerprints: { columns: "col-at-b", indexes: "edited" } }),
+    record({ ...good, matchedFingerprints: { ...atB, indexes: "edited" } }),
     updates,
     { replay }
   );
@@ -73,7 +104,12 @@ test("the production record check finds every way the record can be wrong", asyn
   // Nothing pending: the recorded fingerprint must be the production capture.
   const allApplied = { ...good, matchedThroughUpdate: updates[1], pendingApplication: [] };
   const recordedElsewhere = await productionRecordProblems(
-    record(allApplied, { columns: { fingerprint: "col-at-b" }, indexes: { fingerprint: "x" } }),
+    record(allApplied, {
+      ...Object.fromEntries(
+        categories.map((category) => [category, { fingerprint: atB[category] }])
+      ),
+      indexes: { fingerprint: "x" },
+    }),
     updates.slice(0, 2),
     { replay }
   );

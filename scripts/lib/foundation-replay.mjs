@@ -112,6 +112,22 @@ export function compareFingerprints(recorded, replay) {
   return differences;
 }
 
+/** The categories production's capture must match, every one of them
+ * (schema_grants is left out: the Auth hook's known grant differs there). */
+const PRODUCTION_MATCHED_CATEGORIES = [
+  "column_grants",
+  "columns",
+  "constraints",
+  "event_triggers",
+  "function_bodies",
+  "function_grants",
+  "function_metadata",
+  "indexes",
+  "policies",
+  "row_level_security",
+  "triggers",
+];
+
 /**
  * Checks fingerprint.json's production record against the repository:
  * pendingApplication is exactly the updates after matchedThroughUpdate; with
@@ -131,7 +147,11 @@ export async function productionRecordProblems(
   if (!through || !updates.includes(through))
     return [`matchedThroughUpdate ${through} is not an update in the repository`];
   const problems = [];
-  if (matched.length === 0) problems.push("matchedFingerprints is empty");
+  const keys = matched.map(([category]) => category).sort();
+  if (JSON.stringify(keys) !== JSON.stringify(PRODUCTION_MATCHED_CATEGORIES))
+    problems.push(
+      `matchedFingerprints must hold exactly ${PRODUCTION_MATCHED_CATEGORIES.join(", ")}; it holds ${keys.join(", ") || "nothing"}`
+    );
   const pending = updates.filter((update) => update > through);
   if (JSON.stringify(check.pendingApplication ?? []) !== JSON.stringify(pending))
     problems.push(
