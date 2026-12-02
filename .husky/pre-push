@@ -7,4 +7,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   case "$local_sha" in *[!0]*) run=1 ;; esac
 done
 [ "$run" = 0 ] && exit 0
+# Git exports GIT_DIR to hooks run from a worktree. A test that runs
+# `git init` in a temporary folder would then re-initialise this repository
+# and mark it bare, breaking git in every checkout. Run the checks as from a
+# plain shell.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 pnpm check:push
