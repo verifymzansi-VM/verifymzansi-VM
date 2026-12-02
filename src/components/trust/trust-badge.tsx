@@ -1,8 +1,8 @@
 "use client";
 
-import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
-import { Circle, CircleDashed, Clock, Crown } from "lucide-react";
+import { Circle, CircleDashed, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { TrustPatchArt } from "@/components/trust/trust-patch";
 import { getTrustTier } from "@/lib/constants/trust-scale";
 import type { TrustLevel } from "@/types/enums";
 
@@ -10,8 +10,6 @@ const ICONS = {
   Circle,
   CircleDashed,
   Clock,
-  ShieldCheck,
-  Crown,
 } as const;
 
 interface TrustBadgeProps {
@@ -23,7 +21,8 @@ interface TrustBadgeProps {
 
 export function TrustBadge({ level, showLabel = true, size = "md", className }: TrustBadgeProps) {
   const tier = getTrustTier(level);
-  const IconComponent = ICONS[tier.iconName as keyof typeof ICONS];
+  const IconComponent =
+    tier.iconName === "IdPatch" ? null : ICONS[tier.iconName as keyof typeof ICONS];
 
   const sizeClasses = {
     sm: "text-xs px-1.5 py-0.5 gap-1",
@@ -46,7 +45,12 @@ export function TrustBadge({ level, showLabel = true, size = "md", className }: 
       role={showLabel ? undefined : "img"}
       aria-label={showLabel ? undefined : tier.label}
     >
-      <IconComponent className={cn("shrink-0", iconSizes[size])} aria-hidden="true" />
+      {/* ID reviewed (and Pro) show the same blue shield as the ID patch. */}
+      {IconComponent ? (
+        <IconComponent className={cn("shrink-0", iconSizes[size])} aria-hidden="true" />
+      ) : (
+        <TrustPatchArt kind="id" className={iconSizes[size]} />
+      )}
       {showLabel && <span>{tier.label}</span>}
     </span>
   );

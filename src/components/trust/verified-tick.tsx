@@ -8,6 +8,8 @@ interface VerifiedTickProps {
   pro?: boolean;
   /** Hide from assistive tech when adjacent text already states the status. */
   decorative?: boolean;
+  /** White rim so the shield stands out on the deep green brand bands. */
+  onBrand?: boolean;
 }
 
 /**
@@ -19,6 +21,7 @@ export function VerifiedTick({
   label = "ID reviewed",
   pro = false,
   decorative = false,
+  onBrand = false,
 }: VerifiedTickProps) {
   return (
     <svg
@@ -31,7 +34,11 @@ export function VerifiedTick({
       {decorative ? null : <title>{label}</title>}
       <path
         d="M12 1.6 20.3 4.5a1.3 1.3 0 0 1 .87 1.23v5.8c0 5.4-3.7 9.8-8.7 11.3a1.6 1.6 0 0 1-.94 0C6.53 21.33 2.83 16.93 2.83 11.53v-5.8A1.3 1.3 0 0 1 3.7 4.5Z"
-        fill={pro ? "#f9a826" : "#0b7a55"}
+        className={pro ? undefined : "fill-meaning-id-fill"}
+        fill={pro ? "#f9a826" : undefined}
+        stroke={onBrand ? "#fff" : undefined}
+        strokeWidth={onBrand ? 1.4 : undefined}
+        strokeLinejoin="round"
       />
       <path
         d="m7.9 12 2.9 2.9 5.4-5.8"
