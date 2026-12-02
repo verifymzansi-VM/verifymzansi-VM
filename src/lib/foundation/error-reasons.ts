@@ -230,6 +230,7 @@ export const FOUNDATION_ERROR_REASONS = {
   phone_release_not_pending: ["PT409"],
   phone_release_pending: ["PT409"],
   phone_release_same_staff: ["42501"],
+  photo_required: ["PT409"],
   post_report_open: ["PT409"],
   post_request_changed: ["PT409"],
   post_unavailable: ["PT404"],
