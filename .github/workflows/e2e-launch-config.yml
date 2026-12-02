@@ -19,10 +19,10 @@ name: E2E launch config
 # (scripts/lib/launch-config-build.cjs, next.config.js and the Cloudflare
 # preflight), so production keeps today's values.
 #
-# It runs about as long as one e2e-foundation project and stays red until the
-# known launch failures are fixed, so it does not run on every push to a pull
-# request: only when a pull request is marked ready for review, when the
-# run-full-ci label is added, on main and by hand.
+# Its tests take up to 40 minutes (every spec in one project) and it stays red
+# until the known launch failures are fixed, so it does not run on every push
+# to a pull request: only when a pull request is marked ready for review, when
+# the run-full-ci label is added, on main and by hand.
 on:
   pull_request:
     branches: [main]
@@ -50,7 +50,7 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     continue-on-error: true
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,10 +77,10 @@ jobs:
       - name: Note when the browser tests start
         run: echo "E2E_TESTS_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - name: Browser tests (launch configuration)
-        timeout-minutes: 22
+        timeout-minutes: 42
         env:
           PLAYWRIGHT_SKIP_BUILD: "1"
-          PLAYWRIGHT_GLOBAL_TIMEOUT_MS: "1200000"
+          PLAYWRIGHT_GLOBAL_TIMEOUT_MS: "2400000"
           PLAYWRIGHT_JSON_REPORT: test-results/launch-config.json
         run: pnpm exec playwright test --config=playwright.launch-config.config.ts
       - name: Summarise the browser tests
