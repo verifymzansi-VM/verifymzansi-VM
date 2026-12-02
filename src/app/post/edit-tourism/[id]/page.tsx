@@ -66,6 +66,8 @@ import {
 import { PromotionDetailContent } from "@/components/listings/promotion-detail-content";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import { MAX_EVENT_VIDEO_SECONDS, VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
+import { heldVideoStatus, isHeldVideoUrl, savedVideoUrl } from "../../_lib/held-video";
+import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
 import { isValidUserEnteredUrl, normalizeUserEnteredUrl } from "@/lib/utils/external-url";
 /** Call and WhatsApp use the account's verified number: nothing to type. */
 const CONTACT_OPTIONS: ContactSwitchOption[] = [
@@ -124,6 +126,7 @@ export default function EditPromotionPage() {
   // Existing URLs loaded from API
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [existingVideos, setExistingVideos] = useState<string[]>([]);
+  const [videoStatus, setVideoStatus] = useState<HeldVideoState | null>(null);
   const [videoThumbnail, setVideoThumbnail] = useState("");
   // New files to upload
   const [newPhotoFiles, setNewPhotoFiles] = useState<File[]>([]);
@@ -224,6 +227,7 @@ export default function EditPromotionPage() {
         setEndDate(p.end_date ? eventTimeForInput(p.end_date) : "");
         setExistingImages(p.photos || []);
         setExistingVideos(p.videos || []);
+        setVideoStatus(heldVideoStatus(p.video_status));
         setVideoThumbnail(p.video_thumbnail || "");
         setFocalPoint({
           x: typeof p.focal_x === "number" ? p.focal_x : 0.5,
@@ -570,7 +574,7 @@ export default function EditPromotionPage() {
           allVideos.length > 0,
           uploadedVideoThumbnailUrl || videoThumbnail
         ),
-        videos: allVideos,
+        videos: allVideos.map(savedVideoUrl),
         // No video left means no poster; a new pick replaces the saved one.
         video_thumbnail:
           allVideos.length === 0
@@ -1347,6 +1351,11 @@ export default function EditPromotionPage() {
                 disabled={!videoAllowed}
                 previewShape="wide"
               />
+              {videoStatus && existingVideos.some(isHeldVideoUrl) ? (
+                <p role="status" className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                  {HELD_VIDEO_MESSAGES[videoStatus]}
+                </p>
+              ) : null}
 
               {(existingVideos.length > 0 || newVideoFiles.length > 0) && (
                 <MediaUpload

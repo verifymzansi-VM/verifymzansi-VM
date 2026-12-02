@@ -9,6 +9,8 @@ import {
 import EditPromotionPage from "./page";
 import { useParams, useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
+import { HELD_VIDEO_MESSAGES } from "@/lib/media/video-copies";
+import { foundationMediaUrl } from "@/lib/foundation/public-media-url";
 
 // The member accepted the current posting terms before (the edit form shows
 // no tick), unless a test serves them as not accepted yet.
@@ -106,6 +108,7 @@ describe("EditPromotionPage", () => {
       photos: string[];
       videos: string[];
       video_thumbnail: string;
+      video_status: string;
       business_id: string | null;
       event_details: Record<string, unknown>;
       price_cents: number | null;
@@ -139,6 +142,7 @@ describe("EditPromotionPage", () => {
       photos: string[];
       videos: string[];
       video_thumbnail: string;
+      video_status: string;
       business_id: string | null;
       price_cents: number | null;
       event_details: Record<string, unknown>;
@@ -341,6 +345,22 @@ describe("EditPromotionPage", () => {
     });
 
     expect(screen.queryByLabelText("Promotion Type")).not.toBeInTheDocument();
+  });
+
+  it("says a held video could not be processed and saves its stored address", async () => {
+    const key = "0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b";
+    mockEditPromotionFetch({
+      videos: [`/api/media/held/11111111-2222-4333-8444-555555555555/${key}`],
+      video_status: "failed",
+    });
+    render(<EditPromotionPage />);
+    await termsLoaded();
+    expect(await screen.findByText(HELD_VIDEO_MESSAGES.failed)).toHaveAttribute("role", "status");
+
+    fireEvent.click(await screen.findByRole("button", { name: /Save Changes/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const payload = JSON.parse(fetchMock.mock.calls[2][1].body as string);
+    expect(payload.videos).toEqual([foundationMediaUrl(`media/${key}`)]);
   });
 
   it("allows saving a live promotion that only has video media", async () => {

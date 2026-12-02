@@ -107,6 +107,8 @@ import {
 } from "@/types/enums";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import { VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
+import { heldVideoStatus, isHeldVideoUrl, savedVideoUrl } from "../../_lib/held-video";
+import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
 
 /** Fields only older posts hold: no longer asked on create (TGCSA replaces the
  * star rating, the "From" price replaces the price band). */
@@ -230,6 +232,7 @@ export default function EditBusinessPage() {
   const [existingCoverPhoto, setExistingCoverPhoto] = useState("");
   const [existingCoverVideo, setExistingCoverVideo] = useState("");
   const [existingVideoThumbnail, setExistingVideoThumbnail] = useState("");
+  const [videoStatus, setVideoStatus] = useState<HeldVideoState | null>(null);
   const [existingGalleryPhotos, setExistingGalleryPhotos] = useState<string[]>([]);
   const [existingMallPhotos, setExistingMallPhotos] = useState<string[]>([]);
 
@@ -333,6 +336,7 @@ export default function EditBusinessPage() {
         setExistingCoverPhoto(b.cover_photo || "");
         setExistingCoverVideo(b.cover_video || "");
         setExistingVideoThumbnail(b.video_thumbnail || "");
+        setVideoStatus(heldVideoStatus(b.video_status));
         setExistingGalleryPhotos(b.gallery_photos || []);
         setExistingMallPhotos(
           b.category_details?.venue_photos ??
@@ -600,7 +604,7 @@ export default function EditBusinessPage() {
       let finalCoverPhoto = existingCoverPhoto;
       if (coverUrls[0]) finalCoverPhoto = coverUrls[0];
 
-      let finalCoverVideo = existingCoverVideo;
+      let finalCoverVideo = savedVideoUrl(existingCoverVideo);
       let finalVideoThumbnail = existingVideoThumbnail;
       if (videoUrl) {
         finalCoverVideo = videoUrl;
@@ -1508,6 +1512,14 @@ export default function EditBusinessPage() {
                   disabled={!videoAllowed}
                   previewShape="wide"
                 />
+                {videoStatus && !removeVideo && isHeldVideoUrl(existingCoverVideo) ? (
+                  <p
+                    role="status"
+                    className="text-xs font-medium text-amber-700 dark:text-amber-300"
+                  >
+                    {HELD_VIDEO_MESSAGES[videoStatus]}
+                  </p>
+                ) : null}
 
                 {(newPromoVideoFile.length > 0 || (existingCoverVideo && !removeVideo)) && (
                   <MediaUpload

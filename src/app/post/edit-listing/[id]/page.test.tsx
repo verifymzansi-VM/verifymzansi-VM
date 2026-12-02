@@ -9,6 +9,8 @@ import {
 import EditListingPage from "./page";
 import { useParams, useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
+import { HELD_VIDEO_MESSAGES } from "@/lib/media/video-copies";
+import { foundationMediaUrl } from "@/lib/foundation/public-media-url";
 
 // The member accepted the current posting terms before (the edit form shows
 // no tick), unless a test serves them as not accepted yet.
@@ -295,6 +297,44 @@ describe("EditListingPage", () => {
     expect(mockToast).not.toHaveBeenCalledWith(
       expect.objectContaining({ title: "Edit submitted for review" })
     );
+  });
+
+  it("says a held video is processing, plays it at its signed-in address and saves its stored one", async () => {
+    const key = "0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b";
+    const held = `/api/media/held/11111111-2222-4333-8444-555555555555/${key}`;
+    const listing = (await mockMaybeSingle()).data;
+    mockMaybeSingle.mockResolvedValue({
+      data: { ...listing, videos: [held], video_status: "processing" },
+      error: null,
+    });
+    render(<EditListingPage />);
+    await termsLoaded();
+
+    expect(await screen.findByText(HELD_VIDEO_MESSAGES.processing)).toHaveAttribute(
+      "role",
+      "status"
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(payload.videos).toEqual([foundationMediaUrl(`media/${key}`)]);
+  });
+
+  it("says when a held video could not be processed", async () => {
+    const listing = (await mockMaybeSingle()).data;
+    mockMaybeSingle.mockResolvedValue({
+      data: {
+        ...listing,
+        videos: [
+          "/api/media/held/11111111-2222-4333-8444-555555555555/0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b",
+        ],
+        video_status: "failed",
+      },
+      error: null,
+    });
+    render(<EditListingPage />);
+    await termsLoaded();
+    expect(await screen.findByText(HELD_VIDEO_MESSAGES.failed)).toHaveAttribute("role", "status");
   });
 
   it("hydrates saved listing details and sends normalized payload on save", async () => {
