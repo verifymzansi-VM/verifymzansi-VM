@@ -39,6 +39,7 @@ const {
   storeVideoCopy,
   storeVideoCover,
   videoCopyProblem,
+  videoCoverNeeded,
 } = await import("./video-copy-jobs");
 
 const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -447,7 +448,7 @@ describe("moveWithheldVideos", () => {
 });
 
 describe("storeVideoCover", () => {
-  const live = { video_copy_claim: { data: { object_key: key, duration_ms: null } } };
+  const live = { video_cover_needed: { data: true } };
   const jpeg = (bytes = 64) => {
     const file = new Uint8Array(bytes);
     file.set([0xff, 0xd8, 0xff, 0xe0]);
@@ -485,6 +486,41 @@ describe("storeVideoCover", () => {
     expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
   });
 
+  it("makes nothing when no post needs a cover: no check, no storage, no record", async () => {
+    const { api, rpc } = service({ video_cover_needed: { data: false } });
+    // Even a picture that would be refused does not fail the attempt then.
+    expect(
+      await storeVideoCover(api, { objectId: id, claimToken: token }, new Uint8Array(64), env)
+    ).toBeNull();
+    expect(rpc).toHaveBeenCalledWith("video_cover_needed", {
+      p_object_id: id,
+      p_claim_token: token,
+    });
+    expect(rpc).not.toHaveBeenCalledWith("record_video_cover", expect.anything());
+    expect(storage.putR2Bytes).not.toHaveBeenCalled();
+    expect(cover.copies).not.toHaveBeenCalled();
+    expect(cover.save).not.toHaveBeenCalled();
+  });
+
+  it("asks the database whether a cover is needed, while the claim is live", async () => {
+    const claim = { objectId: id, claimToken: token };
+    expect(await videoCoverNeeded(service({ video_cover_needed: { data: true } }).api, claim)).toBe(
+      true
+    );
+    expect(
+      await videoCoverNeeded(
+        service({ video_cover_needed: { data: null, error: { code: "PT409" } } }).api,
+        claim
+      )
+    ).toBe("claim_gone");
+    await expect(
+      videoCoverNeeded(
+        service({ video_cover_needed: { data: null, error: { code: "XX000" } } }).api,
+        claim
+      )
+    ).rejects.toThrow();
+  });
+
   it("deletes what it stored when no post needs it, or when the claim is gone", async () => {
     const notNeeded = service({ ...live, record_video_cover: { data: { status: "not_needed" } } });
     expect(
@@ -500,13 +536,13 @@ describe("storeVideoCover", () => {
       "claim_gone"
     );
     expect(storage.deleteManyFromR2).toHaveBeenCalledOnce();
-    const before = service({ video_copy_claim: { data: null } });
+    const before = service({ video_cover_needed: { data: null, error: { code: "PT409" } } });
     expect(
       await storeVideoCover(before.api, { objectId: id, claimToken: token }, jpeg(), env)
     ).toBe("claim_gone");
   });
 
-  it("fails the attempt when the cover cannot be recorded", async () => {
+  it("fails the attempt but keeps the files when the record call fails (its answer may be lost)", async () => {
     const broken = service({
       ...live,
       record_video_cover: { data: null, error: { code: "XX000" } },
@@ -514,7 +550,8 @@ describe("storeVideoCover", () => {
     await expect(
       storeVideoCover(broken.api, { objectId: id, claimToken: token }, jpeg(), env)
     ).rejects.toThrow();
-    expect(storage.deleteManyFromR2).toHaveBeenCalledOnce();
+    expect(storage.putR2Bytes).toHaveBeenCalledOnce();
+    expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
   });
 
   it("LIM-APP-video-cover-size: refuses a picture over 5 MB, over 1080 px or not a JPEG", async () => {

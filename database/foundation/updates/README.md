@@ -83,7 +83,7 @@ preflight then reports the database ahead, and a forward fix is preferred.
 ## Video copies, simplified, 2 December 2026
 
 `20261202091521_video_copies_simplify.sql` is pending (see the applied
-register). Three new columns, one new index, five new internal functions, four
+register). Three new columns, one new index, seven new internal functions, five
 new API commands and eight replaced function bodies; nothing removed or renamed,
 no read changes shape (expand only).
 
@@ -138,14 +138,16 @@ no read changes shape (expand only).
   video's thumbnail while they process it: `internal.submit_post` lets a post
   with a held video go without a photo (the website sends a video the browser
   cannot show as a held upload, with no cover frame). The copies job converts
-  the video, makes one frame of it a JPEG and records it with
-  `api.record_video_cover` (service role, only while its copy claim is live: a
-  ready image owned by the video's owner, linked as the cover of every post
-  using the video that is not live, has no photo and no edit waiting;
-  'not_needed' and nothing created otherwise) before it records the conversion.
+  the video, asks `api.video_cover_needed` (service role, live copy claim only,
+  read only) whether a post using it still needs a cover and only then makes one
+  frame of it a JPEG and records it with `api.record_video_cover` (service role,
+  only while its copy claim is live: a ready image owned by the video's owner,
+  linked as the cover of every post using the video that is not live, has no
+  photo and no edit waiting; 'not_needed' and nothing created otherwise) before
+  it records the conversion. Both use one rule, `internal.video_cover_posts`.
   `internal.moderate_post` also refuses to approve a post with no photo where
-  submitting needs one. The rollback refuses while a post that is not live has a
-  held video and no photo.
+  submitting needs one. The rollback refuses while a post waiting for review has
+  a held video and no photo (drafts do not block it).
 
 ORDER: apply first, then deploy (the standard order). The live Worker still
 reserves its container and sends 'busy' only when the container is busy, which
@@ -153,9 +155,10 @@ this update still gives back; its one-at-a-time claims never meet the new
 live-claim rule; `api.held_videos` answers the same rows in the same shape; the
 live website never moves a video, so nothing is withheld before the new website
 is deployed; the live website's forms still require a cover, and nothing calls
-`api.record_video_cover` before the new Worker is deployed. It refuses with
-55000 unless the eight replaced functions have their reviewed bodies (or this
-update's) and no video still has a separate converted file. Read-only preflight:
+`api.video_cover_needed` or `api.record_video_cover` before the new Worker is
+deployed. It refuses with 55000 unless the eight replaced functions have their
+reviewed bodies (or this update's) and no video still has a separate converted
+file. Read-only preflight:
 `../preflight/20261202091521_video_copies_simplify.check.sql` (expect one
 summary row reading "update not applied"); rollback:
 `../rollback/20261202091521_video_copies_simplify.down.sql` (revert the website

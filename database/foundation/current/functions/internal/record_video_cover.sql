@@ -24,10 +24,7 @@ begin
   -- The posts are locked, then checked again, before anything is created.
   perform 1 from private.posts p join private.post_media pm on pm.post_id = p.id
     where pm.object_id = obj.id and pm.purpose = 'video' order by p.id for update of p;
-  if not exists (select 1 from private.post_media pm join private.posts p on p.id = pm.post_id
-      where pm.object_id = obj.id and pm.purpose = 'video' and p.status <> 'live'
-        and not exists (select 1 from private.post_media x where x.post_id = p.id and x.purpose in ('cover', 'gallery'))
-        and not exists (select 1 from private.posts e where e.edit_of = p.id)) then
+  if not exists (select 1 from internal.video_cover_posts(obj.id)) then
     return jsonb_build_object('status', 'not_needed');
   end if;
   insert into private.media_objects (owner_id, kind, object_key, declared_bytes, size_bytes, sha256, mime,
@@ -35,11 +32,7 @@ begin
     values (obj.owner_id, 'image', p_cover_key, p_size, p_size, p_sha256, 'image/jpeg', p_width, p_height, 'ready')
     returning id into cover;
   insert into private.post_media (post_id, object_id, purpose, position, focal_x, focal_y)
-    select distinct p.id, cover, 'cover', 0, 0.5, 0.5
-    from private.post_media pm join private.posts p on p.id = pm.post_id
-    where pm.object_id = obj.id and pm.purpose = 'video' and p.status <> 'live'
-      and not exists (select 1 from private.post_media x where x.post_id = p.id and x.purpose in ('cover', 'gallery'))
-      and not exists (select 1 from private.posts e where e.edit_of = p.id);
+    select needs.id, cover, 'cover', 0, 0.5, 0.5 from internal.video_cover_posts(obj.id) needs(id);
   get diagnostics linked = row_count;
   return jsonb_build_object('status', 'recorded', 'posts', linked);
 end;

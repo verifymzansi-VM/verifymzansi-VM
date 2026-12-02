@@ -27,8 +27,10 @@
 // post with only a held video can be submitted with no photo, is not approved
 // before the job records its cover (api.record_video_cover, only while the
 // copy claim is live), the cover is linked to every photo-less post using the
-// video and never twice, and no post is approved without a photo where
-// submitting needs one.
+// video and never twice (api.video_cover_needed answers the same rule
+// first), no post is approved without a photo where submitting needs one, and
+// the rollback waits for a post waiting for review without its cover, not for
+// a draft.
 //
 //   node --import tsx scripts/test-foundation-video-copies-simplify.mjs
 //
@@ -507,6 +509,10 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
         service(`select api.record_video_cover('${id}','${token}','${key}',2048,
           '${"a".repeat(64)}',1080,608);`);
       kit.fails(recordCover(randomUUID()), "PT409", /copy claim not found/);
+      // The job asks first, with the same rule as the record.
+      const needed = (token) => service(`select api.video_cover_needed('${id}','${token}');`);
+      kit.fails(needed(randomUUID()), "PT409", /copy claim not found/);
+      assert.equal(q(needed(job.claim_token)), "t", "photo-less posts need a cover");
       // LIM-SQL-video-cover-picture: at most 5 MB, within 1080 x 1080.
       for (const [size, width, height] of [
         [5242881, 1080, 608],
@@ -532,6 +538,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
         { status: "not_needed" },
         "no second cover"
       );
+      assert.equal(q(needed(job.claim_token)), "f", "no post needs a cover any more");
       assert.equal(record(id, job.claim_token, "done").status, "recorded");
       q(approveSql(moderator, post));
       assert.equal(row(post).status, "live");
@@ -547,6 +554,31 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       assert.equal(json(submitSql(owner, bare)).status, "pending_moderation");
       q(`update private.media_objects set copied_at=now() where id='${second}';`);
       kit.fails(approveSql(moderator, bare), "PT409", /at least one photo is required/);
+    }
+  );
+
+  await check(
+    "rollback waits only for a post waiting for review without its cover, not a draft",
+    () => {
+      // The rollback's precondition alone, in a transaction that is undone,
+      // with nothing withheld (earlier checks may leave a video withheld).
+      const precondition = kit.rollbackSql.match(/^do \$\$[\s\S]*?^end\$\$;/m)?.[0];
+      assert.ok(precondition, "the rollback has one precondition block");
+      const tryRollback = `begin;
+        update private.media_objects set withheld_at=null,withheld_move_until=null;
+        ${precondition}
+        rollback;`;
+      const id = q(`select vmtest.video('${seller.id}');`);
+      q(`update private.media_objects set duration_ms=10000,
+          video_facts='{"problem":"playback","held":true}' where id='${id}';`);
+      const draft = q(`select vmtest.posted('${seller.id}','${id}');`);
+      q(tryRollback);
+      // Its state set directly (the transition guard off).
+      q(`set session_replication_role=replica;
+        update private.posts set status='pending_moderation',submitted_at=now() where id='${draft}';`);
+      kit.fails(tryRollback, "55000", /waiting for review waits for its server-made cover/);
+      q(`set session_replication_role=replica;
+        update private.posts set status='draft',submitted_at=null where id='${draft}';`);
     }
   );
 

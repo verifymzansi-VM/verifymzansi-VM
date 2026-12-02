@@ -7143,6 +7143,30 @@
         "service_role": true
       },
       "authority": "Service role only (the video copies job), while its copy claim is live: records the JPEG cover picture it made from the video (stored at a media key it chose) as a ready image owned by the video's owner, linked as the cover of every post using the video that is not live, has no photo and no edit waiting. Answers 'not_needed' and creates nothing when no such post exists; refused unless the claim is live."
+    },
+    {
+      "name": "video_cover_needed",
+      "updates": ["updates/20261202091521_video_copies_simplify.sql"],
+      "arguments": [
+        {
+          "name": "p_object_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_claim_token",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "volatility": "s",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job), while its copy claim is live: whether a post using the video needs a server-made cover picture (not live, no photo, no edit waiting; the same rule as record_video_cover), so the job makes one only then. Read only; refused unless the claim is live."
     }
   ]
 }

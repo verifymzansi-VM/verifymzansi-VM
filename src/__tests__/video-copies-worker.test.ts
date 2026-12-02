@@ -12,12 +12,14 @@ let jobs: unknown[];
 let storeAnswer: Answer;
 let containerAnswer: (mode: string) => Response;
 let movesAnswer: () => Response;
+let coverAnswer: () => Response;
 const app = vi.fn(async (url: string, init: RequestInit = {}) => {
   const method = init.method ?? "GET";
   if (method === "POST") {
     const body = JSON.parse(String(init.body)) as { action: string };
     if (body.action === "claim") return Response.json({ jobs });
     if (body.action === "moves") return movesAnswer();
+    if (body.action === "cover") return coverAnswer();
     return Response.json({ result: "recorded" });
   }
   if (method === "PUT") return storeAnswer(init);
@@ -49,7 +51,10 @@ beforeEach(() => {
   storeAnswer = () => Response.json({ stored: true });
   containerAnswer = () => mp4();
   movesAnswer = () => Response.json({ moved: 0 });
+  coverAnswer = () => Response.json({ needed: false });
 });
+/** The modes the container was asked for, in order. */
+const modes = () => copier.fetch.mock.calls.map(([url]) => new URL(url).searchParams.get("mode"));
 /** The actions of the app's POST calls, in order. */
 const actions = () =>
   app.mock.calls
@@ -107,6 +112,38 @@ describe("video copies Worker", () => {
       mode === "hd" ? mp4() : new Response("Conversion failed", { status: 422 });
     await run();
     expect(finished()).toMatchObject({ outcome: "failed", light: false, hd: true });
+  });
+
+  it("makes a cover only when a post still needs one", async () => {
+    jobs = [job(true)];
+    await run();
+    expect(actions()).toEqual(["moves", "claim", "cover", "finish"]);
+    expect(modes()).toEqual(["hd", "light"]);
+    expect(finished()).toMatchObject({ outcome: "done", light: true, hd: true });
+
+    vi.clearAllMocks();
+    coverAnswer = () => Response.json({ needed: true });
+    await run();
+    expect(modes()).toEqual(["hd", "cover", "light"]);
+    expect(finished().outcome).toBe("done");
+  });
+
+  it("a refused cover fails the attempt only when one is needed", async () => {
+    jobs = [job(true)];
+    containerAnswer = (mode) =>
+      mode === "cover" ? new Response("No frame", { status: 422 }) : mp4();
+    await run();
+    expect(finished().outcome).toBe("done");
+
+    vi.clearAllMocks();
+    coverAnswer = () => Response.json({ needed: true });
+    await run();
+    expect(finished()).toMatchObject({ outcome: "failed", hd: true });
+  });
+
+  it("does not ask about a cover for a video that is not converted", async () => {
+    await run();
+    expect(actions()).not.toContain("cover");
   });
 });
 

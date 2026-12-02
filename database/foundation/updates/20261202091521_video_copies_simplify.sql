@@ -44,14 +44,16 @@
 --   the appeal. No copies are made of a withheld video.
 -- - Server-made cover pictures: a post may be submitted with no photo when it
 --   has a held video (the phone could not show it, so no cover frame was
---   taken there); the copies job makes one frame of the converted video the
---   post's cover picture (api.record_video_cover) before it records the
---   conversion, and a post is never approved without a photo where
---   submitting needs one.
+--   taken there); the copies job asks whether a post using the video still
+--   needs a cover (api.video_cover_needed) and only then makes one frame of
+--   the converted video the post's cover picture (api.record_video_cover)
+--   before it records the conversion; one rule (internal.video_cover_posts)
+--   names those posts for both. A post is never approved without a photo
+--   where submitting needs one.
 --
 -- Each part of this update has its own section below (between banner lines).
 --
--- Three new columns, one new index, five new internal functions, four new API
+-- Three new columns, one new index, seven new internal functions, five new API
 -- commands and eight replaced bodies; no removed command, argument, result
 -- field or status, and no read changes shape.
 -- ORDER: apply first, then deploy. The live website's Worker still reserves
@@ -60,8 +62,8 @@
 -- live-claim rule; api.held_videos answers the same rows in the same shape;
 -- the live website never moves a video, so nothing is withheld before the
 -- new website is deployed; the live website never sends a post with no photo
--- (its form still requires a cover), and nothing calls api.record_video_cover
--- before the new Worker is deployed.
+-- (its form still requires a cover), and nothing calls api.video_cover_needed
+-- or api.record_video_cover before the new Worker is deployed.
 -- It refuses with 55000 unless the eight replaced functions have their
 -- reviewed bodies and no video still has a separate converted file, or the
 -- update is already fully in place.
@@ -739,13 +741,50 @@ alter function internal.submit_post(uuid,integer) owner to postgres;
 revoke all on function internal.submit_post(uuid,integer) from public;
 grant execute on function internal.submit_post(uuid,integer) to authenticated;
 
+-- The posts that need a server-made cover picture from this video: every post
+-- using it that is not live, has no photo yet and no edit waiting. The rule is
+-- written once, here: internal.video_cover_needed asks it before the job makes
+-- a cover, internal.record_video_cover links the cover to exactly these posts.
+create or replace function internal.video_cover_posts(p_object_id uuid)
+returns setof uuid language sql stable set search_path = pg_catalog as $$
+  select distinct p.id
+  from private.post_media pm join private.posts p on p.id = pm.post_id
+  where pm.object_id = p_object_id and pm.purpose = 'video' and p.status <> 'live'
+    and not exists (select 1 from private.post_media x where x.post_id = p.id and x.purpose in ('cover', 'gallery'))
+    and not exists (select 1 from private.posts e where e.edit_of = p.id)
+$$;
+revoke all on function internal.video_cover_posts(uuid) from public,anon,authenticated,service_role;
+
+-- Service role (the video copies job), while its copy claim is live: whether
+-- a post using the video needs a server-made cover picture, so the job makes
+-- and stores one only then. Read only; a claim that is not live is refused
+-- (PT409).
+create or replace function internal.video_cover_needed(p_object_id uuid, p_claim_token uuid)
+returns boolean language plpgsql stable security definer set search_path = pg_catalog as $$
+begin
+  if p_object_id is null or p_claim_token is null
+      or internal.video_copy_claim(p_object_id, p_claim_token) is null then
+    raise exception 'copy claim not found' using errcode = 'PT409';
+  end if;
+  return exists (select 1 from internal.video_cover_posts(p_object_id));
+end;
+$$;
+revoke all on function internal.video_cover_needed(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function internal.video_cover_needed(uuid,uuid) to service_role;
+
+create or replace function api.video_cover_needed(p_object_id uuid, p_claim_token uuid)
+returns boolean language sql stable set search_path = pg_catalog as $$
+  select internal.video_cover_needed(p_object_id, p_claim_token)
+$$;
+revoke all on function api.video_cover_needed(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function api.video_cover_needed(uuid,uuid) to service_role;
+
 -- Service role (the video copies job), while its copy claim is live: records
 -- the cover picture the job made from the video and stored at p_cover_key (a
--- JPEG in the public bucket), as the first photo of every post that uses the
--- video and has no photo yet (not live, no edit waiting). 'recorded' with the
--- number of posts; 'not_needed' (nothing created) when every such post has a
--- photo; a claim that is not live is refused (PT409): the caller then deletes
--- what it stored.
+-- JPEG in the public bucket), as the first photo of every post that needs one
+-- (internal.video_cover_posts). 'recorded' with the number of posts;
+-- 'not_needed' (nothing created) when no post needs it any more; a claim that
+-- is not live is refused (PT409): the caller then deletes what it stored.
 create or replace function internal.record_video_cover(p_object_id uuid, p_claim_token uuid,
   p_cover_key text, p_size integer, p_sha256 text, p_width integer, p_height integer)
 returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
@@ -766,10 +805,7 @@ begin
   -- The posts are locked, then checked again, before anything is created.
   perform 1 from private.posts p join private.post_media pm on pm.post_id = p.id
     where pm.object_id = obj.id and pm.purpose = 'video' order by p.id for update of p;
-  if not exists (select 1 from private.post_media pm join private.posts p on p.id = pm.post_id
-      where pm.object_id = obj.id and pm.purpose = 'video' and p.status <> 'live'
-        and not exists (select 1 from private.post_media x where x.post_id = p.id and x.purpose in ('cover', 'gallery'))
-        and not exists (select 1 from private.posts e where e.edit_of = p.id)) then
+  if not exists (select 1 from internal.video_cover_posts(obj.id)) then
     return jsonb_build_object('status', 'not_needed');
   end if;
   insert into private.media_objects (owner_id, kind, object_key, declared_bytes, size_bytes, sha256, mime,
@@ -777,11 +813,7 @@ begin
     values (obj.owner_id, 'image', p_cover_key, p_size, p_size, p_sha256, 'image/jpeg', p_width, p_height, 'ready')
     returning id into cover;
   insert into private.post_media (post_id, object_id, purpose, position, focal_x, focal_y)
-    select distinct p.id, cover, 'cover', 0, 0.5, 0.5
-    from private.post_media pm join private.posts p on p.id = pm.post_id
-    where pm.object_id = obj.id and pm.purpose = 'video' and p.status <> 'live'
-      and not exists (select 1 from private.post_media x where x.post_id = p.id and x.purpose in ('cover', 'gallery'))
-      and not exists (select 1 from private.posts e where e.edit_of = p.id);
+    select needs.id, cover, 'cover', 0, 0.5, 0.5 from internal.video_cover_posts(obj.id) needs(id);
   get diagnostics linked = row_count;
   return jsonb_build_object('status', 'recorded', 'posts', linked);
 end;

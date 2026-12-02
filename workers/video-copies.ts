@@ -3,9 +3,9 @@
 // FFmpeg (containers/video-copies/) make them:
 // - a converted HD file of a video that broke the keep rule (or a MOV), which
 //   replaces the original at the video's own address;
-// - with it, a JPEG cover picture (one frame of the converted file), which
-//   the app keeps only for a post that has no photo (the phone could not show
-//   the video, so no cover frame was taken there);
+// - with it, only when the app says a post using the video has no photo (the
+//   phone could not show the video, so no cover frame was taken there), a
+//   JPEG cover picture (one frame of the converted file);
 // - a light copy (540p H.264/AAC) of every video, made from the file posts
 //   play (the converted one when there is one).
 // Each copy goes back to the app, which checks, stores and records it
@@ -192,6 +192,29 @@ async function makeCopy(
   return length;
 }
 
+/** Whether a post using the video still needs a server-made cover picture. */
+async function coverNeeded(env: Env, job: Job): Promise<boolean> {
+  const answer = await unlessServerError(
+    await appRequest(env, APP_PATH, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "cover",
+        objectId: job.objectId,
+        claimToken: job.claimToken,
+      }),
+    }),
+    "App"
+  );
+  if (!answer.ok) {
+    await answer.body?.cancel();
+    throw new Error(`App cover check answered HTTP ${answer.status}`);
+  }
+  const { needed } = (await answer.json()) as { needed?: unknown };
+  if (typeof needed !== "boolean") throw new Error("App cover check answered no decision");
+  return needed;
+}
+
 /**
  * The HD conversion first (when the upload broke the keep rule), then the
  * light copy, made from the file posts play (the converted one, which
@@ -210,10 +233,10 @@ async function copyVideo(env: Env, copier: CopierStub, job: Job) {
     if (job.convert) {
       await makeCopy(env, copier, job, "hd", "original");
       // The cover picture of a post sent with only this video (the phone
-      // could not show it): one frame of the converted file. The app keeps
-      // it only when a post using the video has no photo; a refused or
-      // failed cover fails the attempt, like the conversion.
-      await makeCopy(env, copier, job, "cover", "played");
+      // could not show it): one frame of the converted file, made only when
+      // a post using the video still has no photo. Then a refused or failed
+      // cover fails the attempt, like the conversion; otherwise none is made.
+      if (await coverNeeded(env, job)) await makeCopy(env, copier, job, "cover", "played");
     }
     light = (await makeCopy(env, copier, job, "light", "played")) !== null;
     outcome = "done";

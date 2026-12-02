@@ -238,17 +238,40 @@ export async function storeVideoCopy(
 }
 
 /**
+ * Whether a post using the video still needs a server-made cover picture (it
+ * has no photo, is not live and has no edit waiting), while the claim is live:
+ * the database answers with the same rule it records the cover by
+ * (api.video_cover_needed). "claim_gone" when the claim is not live.
+ */
+export async function videoCoverNeeded(
+  service: FoundationServiceApi,
+  claim: { objectId: string; claimToken: string }
+): Promise<boolean | "claim_gone"> {
+  const answer = await service.rpc("video_cover_needed", {
+    p_object_id: claim.objectId,
+    p_claim_token: claim.claimToken,
+  });
+  if (answer.error?.code === "PT409") return "claim_gone";
+  if (answer.error) throw new Error("Video cover need could not be checked");
+  return z.boolean().parse(answer.data);
+}
+
+/**
  * The cover picture the container made from a converted video (one JPEG
  * frame of the file posts play), for posts sent with only a video the phone
  * could not show: like YouTube or Instagram, the server makes the thumbnail
- * while it processes the video. It is stored in the public bucket at a new
- * photo key with its display copies (as an uploaded photo), then recorded
- * while the claim is live (api.record_video_cover), which makes it the first
- * photo of every post using the video that has none. When no post needs it,
- * or the claim is gone, the stored files are deleted again. Returns null when
- * stored (or not needed), "claim_gone", or the picture's problem; any other
- * failure throws, so the attempt fails like a failed conversion and the post
- * never stays without a photo once its video is converted.
+ * while it processes the video. Only when a post still needs it (asked
+ * first, so nothing is stored or checked otherwise), it is stored in the
+ * public bucket at a new photo key with its display copies (as an uploaded
+ * photo), then recorded while the claim is live (api.record_video_cover),
+ * which makes it the first photo of every post using the video that has
+ * none. When the database answers that no post needs it any more, or that
+ * the claim is gone, the stored files are deleted again; when the record call
+ * itself fails they are kept (it may have been recorded and only its answer
+ * lost: a rare unused file is better than a cover without its file). Returns
+ * null when stored or not needed, "claim_gone", or the picture's problem; any
+ * other failure throws, so the attempt fails like a failed conversion and a
+ * post never stays without a photo once its video is converted.
  */
 export async function storeVideoCover(
   service: FoundationServiceApi,
@@ -256,7 +279,9 @@ export async function storeVideoCover(
   bytes: Uint8Array,
   environment = process.env
 ): Promise<string | null> {
-  if (!(await liveVideo(service, claim.objectId, claim.claimToken))) return "claim_gone";
+  const needed = await videoCoverNeeded(service, claim);
+  if (needed === "claim_gone") return needed;
+  if (!needed) return null;
   const size = getImageDimensions(bytes);
   if (
     detectMimeFromMagicBytes(bytes) !== "image/jpeg" ||
@@ -290,10 +315,7 @@ export async function storeVideoCover(
     p_height: size.height,
   });
   const gone = recorded.error?.code === "PT409";
-  if (recorded.error && !gone) {
-    await deleteManyFromR2(bucket, stored);
-    throw new Error("Video cover could not be recorded");
-  }
+  if (recorded.error && !gone) throw new Error("Video cover could not be recorded");
   if (gone || coverRecorded.parse(recorded.data).status === "not_needed") {
     await deleteManyFromR2(bucket, stored);
     return gone ? "claim_gone" : null;

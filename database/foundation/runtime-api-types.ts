@@ -1110,6 +1110,10 @@ export type FoundationRuntimeServiceDatabase = {
         };
         Returns: Json;
       };
+      video_cover_needed: {
+        Args: { p_object_id: string; p_claim_token: string };
+        Returns: boolean;
+      };
       record_withheld_video_move: {
         Args: { p_object_id: string; p_move: string; p_moved: boolean };
         Returns: Json;

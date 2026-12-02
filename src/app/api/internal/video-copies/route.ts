@@ -11,6 +11,7 @@ import {
   storeVideoCopy,
   storeVideoCover,
   VIDEO_COPY_JOBS_PER_RUN,
+  videoCoverNeeded,
 } from "@/lib/foundation/video-copy-jobs";
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
 import { createLogger } from "@/lib/utils/logger";
@@ -27,6 +28,9 @@ const log = createLogger("VideoCopiesRoute");
  * - POST {"action":"moves"}: moves the videos of taken-down posts to the
  *   private bucket, and back once their hold is released (each run, before
  *   the claim);
+ * - POST {"action":"cover","objectId":...,"claimToken":...}: whether a post
+ *   using the video still needs a server-made cover picture (409 when the
+ *   claim is gone), asked before the container makes one;
  * - GET ?object=<id>&token=<claim token>&source=original|played: the file the
  *   container reads, while that claim is live;
  * - PUT ?object=<id>&token=<claim token>&copy=light|hd|cover&original=<bytes>:
@@ -43,6 +47,7 @@ const command = z.discriminatedUnion("action", [
   }),
   z.strictObject({ action: z.literal("health") }),
   z.strictObject({ action: z.literal("moves") }),
+  z.strictObject({ action: z.literal("cover"), objectId: z.uuid(), claimToken: z.uuid() }),
   z.strictObject({
     action: z.literal("finish"),
     objectId: z.uuid(),
@@ -99,6 +104,10 @@ export async function POST(request: Request) {
       return reply({ jobs: await claimVideoCopyJobs(service, input.limit) });
     if (input.action === "health") return reply({ health: await checkVideoCopiesHealth(service) });
     if (input.action === "moves") return reply({ moved: await moveWithheldVideos(service) });
+    if (input.action === "cover") {
+      const needed = await videoCoverNeeded(service, input);
+      return needed === "claim_gone" ? reply({ problem: needed }, 409) : reply({ needed }, 200);
+    }
     return reply({ result: await finishVideoCopies(service, input) });
   } catch {
     return reply({ error: "Video copies job could not be completed" }, 503);

@@ -5,8 +5,8 @@
 -- internal.held_videos, internal.moderate_post, internal.video_copy_claim,
 -- internal.video_copies_health, internal.requeue_video_copies and
 -- internal.submit_post byte for byte (same signatures, grants and owners),
--- and drops api.record_video_cover and its internal function,
--- internal.video_is_held,
+-- and drops api.record_video_cover, api.video_cover_needed, their internal
+-- functions, internal.video_cover_posts, internal.video_is_held,
 -- the withheld-video commands (api.claim_withheld_video_moves,
 -- api.record_withheld_video_move, api.withheld_videos and their internal
 -- functions), the index media_objects_copy_claim_idx and the columns
@@ -15,9 +15,10 @@
 -- It refuses (55000) while a video is withheld or a move is not recorded: its
 -- files are, or may be, in the private bucket. Release its post's hold, or
 -- wait for the copies job to move it back once that happens (the preflight
--- counts both), before rolling back. It also refuses while a post that is
--- not live has a held video and no photo (it would lose its server-made
--- cover picture): wait for the copies job, or reject the post.
+-- counts both), before rolling back. It also refuses while a post waiting
+-- for review has a held video and no photo (it would lose its server-made
+-- cover picture): wait for the copies job, or reject the post. Drafts and
+-- other posts that are not waiting for review do not block it.
 -- Claims then no longer wait for a live claim, 'busy' always gives the attempt
 -- back, and staff need post:moderate to see held videos.
 -- Revert the website (its pull request) first: its Worker relies on the
@@ -59,9 +60,9 @@ begin
   end if;
   if exists (select 1 from private.posts p join private.post_media pm on pm.post_id = p.id and pm.purpose = 'video'
       join private.media_objects m on m.id = pm.object_id
-      where p.status <> 'live' and internal.video_is_held(m)
+      where p.status = 'pending_moderation' and internal.video_is_held(m)
         and not exists (select 1 from private.post_media x where x.post_id = p.id and x.purpose in ('cover', 'gallery'))) then
-    raise exception 'rollback precondition: a post waits for its server-made cover picture' using errcode='55000';
+    raise exception 'rollback precondition: a post waiting for review waits for its server-made cover picture' using errcode='55000';
   end if;
 end$$;
 
@@ -467,6 +468,9 @@ grant execute on function internal.submit_post(uuid,integer) to authenticated;
 
 drop function api.record_video_cover(uuid,uuid,text,integer,text,integer,integer);
 drop function internal.record_video_cover(uuid,uuid,text,integer,text,integer,integer);
+drop function api.video_cover_needed(uuid,uuid);
+drop function internal.video_cover_needed(uuid,uuid);
+drop function internal.video_cover_posts(uuid);
 drop function api.withheld_videos(uuid[]);
 drop function api.record_withheld_video_move(uuid,text,boolean);
 drop function api.claim_withheld_video_moves(integer);
