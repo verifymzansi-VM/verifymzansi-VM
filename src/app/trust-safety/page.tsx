@@ -217,7 +217,7 @@ export default async function TrustSafetyPage() {
               <ul className="mt-6 space-y-2.5 text-sm text-foreground">
                 <li className="flex items-center gap-2.5">
                   <VerifiedTick className="h-5 w-5" decorative />
-                  Green tick: ID reviewed
+                  Blue tick: ID reviewed
                 </li>
               </ul>
             </div>

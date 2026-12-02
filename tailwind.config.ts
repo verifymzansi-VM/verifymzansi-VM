@@ -172,6 +172,7 @@ const config: Config = {
         // One colour per meaning, light and dark values in globals.css.
         meaning: {
           id: "hsl(var(--meaning-id))",
+          "id-fill": "hsl(var(--meaning-id-fill))",
           cipc: "hsl(var(--meaning-cipc))",
           seen: "hsl(var(--meaning-seen))",
           "seen-rim": "hsl(var(--meaning-seen-rim))",
