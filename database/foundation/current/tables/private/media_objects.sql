@@ -23,10 +23,17 @@ create table private.media_objects (
   upload_digest text,
   duration_ms integer,
   video_facts jsonb,
+  light_key text,
+  converted_key text,
+  copy_token uuid,
+  copy_lease_until timestamp with time zone,
+  copy_attempt integer default 0 not null,
+  copied_at timestamp with time zone,
   constraint media_objects_check CHECK (kind = 'image'::text AND declared_bytes <= 5242880 OR kind = 'video'::text AND declared_bytes <= 52428800),
   constraint media_objects_check1 CHECK (state <> 'ready'::text OR sha256 IS NOT NULL AND size_bytes IS NOT NULL AND size_bytes <= declared_bytes AND mime IS NOT NULL),
   constraint media_objects_check2 CHECK ((state = 'deleted'::text) = (deleted_at IS NOT NULL)),
   constraint media_objects_cleanup_attempt_check CHECK (cleanup_attempt >= 0),
+  constraint media_objects_copy_keys_check CHECK ((light_key IS NULL OR kind = 'video'::text AND light_key = (object_key || '.light.mp4'::text)) AND (converted_key IS NULL OR kind = 'video'::text AND converted_key = (object_key || '.hd.mp4'::text))),
   constraint media_objects_declared_bytes_check CHECK (declared_bytes > 0),
   constraint media_objects_duration_ms_check CHECK (duration_ms IS NULL OR kind = 'video'::text AND duration_ms >= 1 AND duration_ms <= 120999),
   constraint media_objects_height_check CHECK (height >= 1 AND height <= 20000),
@@ -43,6 +50,7 @@ create table private.media_objects (
 );
 alter table private.media_objects owner to postgres;
 alter table private.media_objects enable row level security;
+CREATE INDEX media_objects_copy_due_idx ON private.media_objects USING btree (created_at DESC) WHERE ((kind = 'video'::text) AND (state = 'ready'::text) AND (copied_at IS NULL));
 CREATE INDEX media_objects_owner_id_idx ON private.media_objects USING btree (owner_id);
 CREATE INDEX media_objects_owner_idx ON private.media_objects USING btree (owner_id) WHERE (state = ANY (ARRAY['intent'::text, 'ready'::text]));
 CREATE UNIQUE INDEX media_objects_upload_digest_idx ON private.media_objects USING btree (owner_id, upload_digest) WHERE ((upload_digest IS NOT NULL) AND (state = ANY (ARRAY['intent'::text, 'ready'::text])));

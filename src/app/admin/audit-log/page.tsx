@@ -7,6 +7,7 @@ import { formatRelativeTime } from "@/lib/utils/format";
 import Link from "next/link";
 import { ScrollText } from "lucide-react";
 import type { AuditLogEntry } from "@/lib/utils/admin-queries";
+import { auditActionLabel } from "@/lib/admin/action-labels";
 
 export const metadata = {
   title: "Audit log — Admin",
@@ -185,15 +186,21 @@ export default async function AdminAuditLogPage({
                 <div className="flex items-center gap-3">
                   <div className="flex-1 min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-[10px]">
-                        {entry.action}
-                      </Badge>
+                      <span className="text-sm font-medium">{auditActionLabel(entry.action)}</span>
                       {entry.target_type && (
                         <Badge variant="secondary" className="text-[10px]">
                           {entry.target_type}
                         </Badge>
                       )}
                     </div>
+                    {entry.target_label && entry.target_id && (
+                      <Link
+                        href={`/admin/audit-log?target=${entry.target_id}`}
+                        className="block truncate text-sm underline-offset-2 hover:underline"
+                      >
+                        {entry.target_label}
+                      </Link>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {entry.actor_id
                         ? actorMap.get(entry.actor_id) || entry.actor_id.slice(0, 8)
@@ -215,13 +222,6 @@ export default async function AdminAuditLogPage({
                         </pre>
                       </details>
                     ) : null}
-                    {entry.metadata && (
-                      <p className="text-xs text-muted-foreground truncate">
-                        {typeof entry.metadata === "string"
-                          ? entry.metadata
-                          : JSON.stringify(entry.metadata)}
-                      </p>
-                    )}
                   </div>
                 </div>
               </CardContent>

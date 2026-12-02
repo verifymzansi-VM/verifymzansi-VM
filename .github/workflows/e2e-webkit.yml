@@ -1,7 +1,9 @@
 name: E2E WebKit (advisory)
 
-# The browser tests of e2e-foundation.yml in iPhone Safari (WebKit, the
-# Playwright project mobile-safari), against their own throwaway test copy.
+# The phone browser tests of e2e-foundation.yml (every spec except
+# DESKTOP_ONLY_SPECS in playwright.foundation.config.ts) in iPhone Safari
+# (WebKit, the Playwright project mobile-safari), against their own throwaway
+# test copy.
 #
 # ADVISORY: this check is not required (it is not in
 # .github/rulesets/protect-main.json), it is not part of the required

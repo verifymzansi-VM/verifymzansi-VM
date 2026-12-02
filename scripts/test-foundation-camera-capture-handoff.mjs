@@ -79,10 +79,17 @@ try {
       key_id: "identity-number-v1",
     },
   });
+  // From 20261130180549_identity_review_consent.sql (a later update) an ID
+  // photo, and a link that takes it, carry the member's consent for staff to
+  // compare the photos.
+  const consent = () =>
+    bodyMd5("internal.identity_review_consent_version()") === "missing"
+      ? ""
+      : ",'identity-review-consent-v1'";
   /** The signed-in website path: reserve with the member's session. */
   const reserve = (owner, purpose) => {
     const request = randomUUID();
-    const names = purpose === "id_front" ? ",'Thando Sipho','Dlamini'" : "";
+    const names = purpose === "id_front" ? `,'Thando Sipho','Dlamini'${consent()}` : "";
     const reserved = json(
       member(
         owner,
@@ -111,7 +118,7 @@ try {
     member(
       owner,
       withId
-        ? `select api.start_capture_handoff('${sha(token)}','${names[0]}','${names[1]}',true);`
+        ? `select api.start_capture_handoff('${sha(token)}','${names[0]}','${names[1]}',true${consent()});`
         : `select api.start_capture_handoff('${sha(token)}');`
     );
   /** The website's server attaching the receipt it made from the typed number. */

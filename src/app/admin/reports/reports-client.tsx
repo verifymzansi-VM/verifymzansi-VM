@@ -4,6 +4,7 @@ import { StatusFilterButtons } from "@/components/admin/status-filter-buttons";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FlaggingQueueTable } from "@/components/admin/flagging-queue-table";
+import { QueueToolbar, useQueueFilter } from "@/components/admin/queue-toolbar";
 import {
   filterReportsByStatus,
   splitReportsByResolution,
@@ -28,7 +29,12 @@ export function ReportsClient({ reports, canEnforceDirectly = false }: ReportsCl
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<ReportStatusFilter>("all");
 
-  const filtered = filterReportsByStatus(reports, statusFilter);
+  const { visible, toolbarProps } = useQueueFilter(
+    filterReportsByStatus(reports, statusFilter),
+    (r) => [r.category, r.description, r.target_type].filter(Boolean).join(" "),
+    (r) => r.created_at
+  );
+  const filtered = visible;
   const { open: openReports, resolved: resolvedReports } = splitReportsByResolution(filtered);
 
   return (
@@ -39,6 +45,7 @@ export function ReportsClient({ reports, canEnforceDirectly = false }: ReportsCl
         onChange={setStatusFilter}
         rows={reports}
       />
+      <QueueToolbar {...toolbarProps} placeholder="Search by category or text" />
 
       {/* Open reports with SLA + enforcement */}
       {openReports.length > 0 && (

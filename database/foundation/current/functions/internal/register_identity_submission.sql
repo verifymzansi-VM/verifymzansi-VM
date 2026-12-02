@@ -1,7 +1,7 @@
 -- Generated from the replay of database/foundation by `pnpm db:foundation:snapshot`.
 -- Do not edit; change the schema with a reviewed file in database/foundation/updates/.
 
-CREATE OR REPLACE FUNCTION internal.register_identity_submission(p_case uuid, p_expected_version integer, p_id_artifact uuid, p_selfie_artifact uuid, p_fingerprint text, p_identity_key text, p_encrypted_number jsonb, p_receipt uuid, p_risk_score integer)
+CREATE OR REPLACE FUNCTION internal.register_identity_submission(p_case uuid, p_expected_version integer, p_id_artifact uuid, p_selfie_artifact uuid, p_fingerprint text, p_identity_key text, p_encrypted_number jsonb, p_receipt uuid, p_risk_score integer, p_consent_version text DEFAULT NULL::text, p_consented_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -24,6 +24,8 @@ begin
     or p_encrypted_number->>'iv' !~ '^[a-f0-9]{24}$' or p_encrypted_number->>'tag' !~ '^[a-f0-9]{32}$'
     or p_encrypted_number->>'key_id' is distinct from 'identity-number-v1' then
     raise exception 'bound processing receipt required' using errcode='22023'; end if;
+  if (p_consent_version is null)<>(p_consented_at is null) or p_consented_at>clock_timestamp() then
+    raise exception 'consent and its time come together' using errcode='22023'; end if;
   select e.subject_id into subject from private.evidence_cases e where e.id=p_case;
   if not found then raise exception 'case unavailable' using errcode='22023'; end if;
   perform internal.lock_verification_subject(subject);
@@ -47,6 +49,12 @@ begin
       raise exception 'receipt retry conflicts with current submission' using errcode='PT409'; end if;
     return jsonb_build_object('submission_id',s.id,'case_version',s.case_version,'reused',true);
   end if;
+  -- Staff compare the selfie with the ID photo only with the member's separate
+  -- consent to the current words. An automatic check (the receipt) holds its
+  -- own recorded consent, so its submission asks nothing more.
+  if not exists(select 1 from private.identity_checks k where k.id=p_receipt and k.owner_id=subject)
+    and p_consent_version is distinct from internal.identity_review_consent_version() then
+    raise exception 'identity review consent required' using errcode='PT409',detail='identity_review_consent_required'; end if;
   if c.version<>p_expected_version then raise exception 'case changed' using errcode='PT409'; end if;
   if not exists(select 1 from private.evidence_artifacts a where a.id=p_id_artifact and a.case_id=c.id and a.owner_id=subject
       and a.purpose='id_front' and a.state='clean' and (a.retain_until is null or a.retain_until>clock_timestamp()))
@@ -59,15 +67,17 @@ begin
   update private.evidence_cases set version=version+1 where subject_id=subject and status='open' and kind in('kyc','business');
   update private.accepted_identity_facts set revoked_at=clock_timestamp() where owner_id=subject and revoked_at is null;
   insert into private.verification_identity_submissions(case_id,owner_id,case_version,id_artifact_id,selfie_artifact_id,
-    identity_hmac,identity_key_id,number_ciphertext,number_iv,number_tag,encryption_key_id,receipt_id,recipe,risk_score)
+    identity_hmac,identity_key_id,number_ciphertext,number_iv,number_tag,encryption_key_id,receipt_id,recipe,risk_score,
+    consent_version,consented_at)
   values(c.id,subject,c.version+1,p_id_artifact,p_selfie_artifact,p_fingerprint,p_identity_key,
-    p_encrypted_number->>'ciphertext',p_encrypted_number->>'iv',p_encrypted_number->>'tag',p_encrypted_number->>'key_id',p_receipt,'manual-id-selfie-v1',p_risk_score)
+    p_encrypted_number->>'ciphertext',p_encrypted_number->>'iv',p_encrypted_number->>'tag',p_encrypted_number->>'key_id',p_receipt,'manual-id-selfie-v1',p_risk_score,
+    p_consent_version,p_consented_at)
   returning * into s;
   insert into private.verification_current_submissions(case_id,submission_id) values(c.id,s.id)
     on conflict(case_id) do update set submission_id=excluded.submission_id;
   return jsonb_build_object('submission_id',s.id,'case_version',s.case_version,'reused',false);
 end;
 $function$;
-alter function internal.register_identity_submission(uuid,integer,uuid,uuid,text,text,jsonb,uuid,integer) owner to postgres;
-revoke all on function internal.register_identity_submission(uuid,integer,uuid,uuid,text,text,jsonb,uuid,integer) from public;
-grant execute on function internal.register_identity_submission(uuid,integer,uuid,uuid,text,text,jsonb,uuid,integer) to service_role;
+alter function internal.register_identity_submission(uuid,integer,uuid,uuid,text,text,jsonb,uuid,integer,text,timestamp with time zone) owner to postgres;
+revoke all on function internal.register_identity_submission(uuid,integer,uuid,uuid,text,text,jsonb,uuid,integer,text,timestamp with time zone) from public;
+grant execute on function internal.register_identity_submission(uuid,integer,uuid,uuid,text,text,jsonb,uuid,integer,text,timestamp with time zone) to service_role;

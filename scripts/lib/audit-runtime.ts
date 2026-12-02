@@ -142,6 +142,12 @@ export async function execute(
     });
   });
 }
+// The job log shows why a check failed, not only that it did: the last lines
+// of its output, labelled with the check. The full output stays in the log file.
+function failureTail(id: string, output: string, log: string, lines = 80) {
+  const tail = redact(output).trimEnd().split(/\r?\n/).slice(-lines).join("\n");
+  return `----- ${id}: last ${lines} lines of output (full output: ${log}) -----\n${tail}\n----- end of ${id} output -----\n`;
+}
 export function assessment(results: CheckResult[], dryRun: boolean) {
   if (dryRun) return "DRY_RUN" as const;
   if (results.some((r) => r.required && r.status === "FAIL")) return "FAIL" as const;
@@ -277,6 +283,7 @@ export async function runAudit(mode: AuditMode, args = process.argv.slice(2), ru
       await writeFile(log, result.output);
       row.evidence.push(log);
       if (row.status !== "PASS") row.reason = `${row.command}: ${row.status}; inspect ${log}`;
+      if (result.status !== "PASS") process.stdout.write(failureTail(check.id, result.output, log));
       process.stdout.write(`${check.id}: ${row.status}\n`);
     }
     results.push(row);

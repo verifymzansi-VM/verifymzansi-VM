@@ -43,7 +43,10 @@ type BillingRpcName =
   | "start_package_checkout"
   | "get_my_slot_package"
   | "get_my_package_add_offer"
-  | "start_package_add_checkout";
+  | "start_package_add_checkout"
+  | "get_my_package_options"
+  | "start_package_renewal_checkout"
+  | "cancel_my_package_renewal";
 type BillingRpc = {
   rpc: (
     name: BillingRpcName,
@@ -318,6 +321,55 @@ export class FoundationPaymentCheckError extends FoundationBillingError {
     super(503, message);
   }
 }
+/** A package renewal (B4) is open from 14 days before the term ends, once. */
+const PACKAGE_RENEWAL_CLOSED = [
+  409,
+  "A package can be renewed from 14 days before it ends, once. Check My slots.",
+  "PACKAGE_RENEWAL_CLOSED",
+] as const;
+/** The renewal checkout's refusals (api.start_package_renewal_checkout, B4). */
+const PACKAGE_RENEWAL_REFUSALS: Readonly<
+  Record<string, readonly [status: 400 | 403 | 409, message: string, code: string]>
+> = {
+  PT403: [403, "Multi-listing packages are not on sale.", "PACKAGES_NOT_ON_SALE"],
+  PT412: [403, "Your ID review must be accepted before you renew.", "ID_REVIEW_REQUIRED"],
+  PT413: [
+    400,
+    `Renewals of more than 100 slots, or above what Ozow accepts in one payment, are not paid online. Email ${BILLING_EMAIL}.`,
+    "INVOICE_REQUIRED",
+  ],
+  PT428: [409, "The price changed. Check the total and try again.", "PRICE_CHANGED"],
+};
+/** A renewal's refusal in the member's words (B4); null when it is not one. */
+function packageRenewalRefusal(error: { code?: string; details?: string | null }) {
+  if (error.code === "PT409") {
+    if (hasDatabaseReason(error, "package_renewal_closed")) return PACKAGE_RENEWAL_CLOSED;
+    if (hasDatabaseReason(error, "package_invoice_unpaid")) return PACKAGE_INVOICE_UNPAID;
+    if (hasDatabaseReason(error, "package_add_price_expired")) return PACKAGE_ADD_PRICE_EXPIRED;
+    return null;
+  }
+  if (error.code === "22023" && hasDatabaseReason(error, "package_keep_invalid"))
+    return [
+      400,
+      "Keep only posts in this package, at most one for each slot.",
+      "KEEP_INVALID",
+    ] as const;
+  return PACKAGE_RENEWAL_REFUSALS[error.code ?? ""] ?? null;
+}
+/** A package team change's refusal in the member's words (B4). */
+function packageTeamRefusal(error: { code?: string; details?: string | null }) {
+  if (error.code === "PT409" && hasDatabaseReason(error, "package_team_full"))
+    return [409, "A package team has at most 10 members.", "PACKAGE_TEAM_FULL"] as const;
+  if (error.code === "22023" && hasDatabaseReason(error, "package_member_unavailable"))
+    return [
+      400,
+      "No VerifyMzansi account can join with this email. Ask the person to sign up first.",
+      "MEMBER_UNAVAILABLE",
+    ] as const;
+  if (error.code === "PT409" && hasDatabaseReason(error, "package_invite_unavailable"))
+    return [409, "This invitation is no longer waiting.", "INVITE_UNAVAILABLE"] as const;
+  return null;
+}
 /** An add's refusal in the member's words (P4b); null when it is not one. */
 function packageAddRefusal(error: { code?: string; details?: string | null }) {
   if (error.code === "PT409") {
@@ -364,19 +416,33 @@ async function command(
                 : PACKAGE_CHECKOUT_REFUSALS[error.code ?? ""]
             : name === "start_package_add_checkout"
               ? packageAddRefusal(error)
-              : // A package checkout is not sent to Ozow beside a package or an
-                // unpaid package invoice (update 20261119151152), nor an add
-                // whose package ended, has fewer than 7 days left or whose
-                // price is older than 30 minutes (P4b): the checkout's words.
-                name === "claim_checkout_request" && error.code === "PT409"
-                ? hasDatabaseReason(error, "package_invoice_unpaid")
-                  ? PACKAGE_INVOICE_UNPAID
-                  : hasDatabaseReason(error, "package_active")
-                    ? PACKAGE_CHECKOUT_REFUSALS.PT409
-                    : hasDatabaseReason(error, "package_busy")
-                      ? PACKAGE_BUSY
-                      : (packageAddRefusal(error) ?? null)
-                : null;
+              : name === "start_package_renewal_checkout"
+                ? packageRenewalRefusal(error)
+                : name === "manage_plan_member"
+                  ? packageTeamRefusal(error)
+                  : name === "cancel_my_package_renewal" &&
+                      error.code === "PT409" &&
+                      hasDatabaseReason(error, "package_renewal_not_waiting")
+                    ? ([
+                        409,
+                        "No renewal of this package is waiting to start.",
+                        "RENEWAL_NOT_WAITING",
+                      ] as const)
+                    : // A package checkout is not sent to Ozow beside a package or an
+                      // unpaid package invoice (update 20261119151152), nor an add
+                      // whose package ended, has fewer than 7 days left or whose
+                      // price is older than 30 minutes (P4b): the checkout's words.
+                      name === "claim_checkout_request" && error.code === "PT409"
+                      ? hasDatabaseReason(error, "package_invoice_unpaid")
+                        ? PACKAGE_INVOICE_UNPAID
+                        : hasDatabaseReason(error, "package_active")
+                          ? PACKAGE_CHECKOUT_REFUSALS.PT409
+                          : hasDatabaseReason(error, "package_busy")
+                            ? PACKAGE_BUSY
+                            : hasDatabaseReason(error, "package_renewal_closed")
+                              ? PACKAGE_RENEWAL_CLOSED
+                              : (packageAddRefusal(error) ?? null)
+                      : null;
   if (refusal) throw new FoundationBillingCommandError(...refusal);
   if (error)
     throw new FoundationBillingCommandError(
@@ -777,6 +843,131 @@ export async function startFoundationPackageAddCheckout(
     })
   );
   return openFoundationCheckout(quote, ownerId, app, service);
+}
+
+const packageOptionsSchema = z.strictObject({
+  package: z
+    .strictObject({
+      id: z.uuid(),
+      term_days: z.union([z.literal(30), z.literal(90), z.literal(180)]),
+      places: z.number().int().min(0).max(1000),
+      ends_at: instant,
+      // The grant to name when adding or removing a team member.
+      team_entitlement_id: z.uuid(),
+      team_max: z.literal(10),
+      team: z
+        .array(
+          z.strictObject({
+            member_id: z.uuid(),
+            name: z.string().max(120),
+            email: z.string().max(254),
+            added_at: instant,
+          })
+        )
+        .max(10),
+      // Invitations not answered yet; they count toward team_max.
+      invited: z
+        .array(
+          z.strictObject({ member_id: z.uuid(), email: z.string().max(254), invited_at: instant })
+        )
+        .max(10),
+      renew_from: instant,
+      renew_open: z.boolean(),
+      // Null while the package's term is not sold.
+      renewal_unit_price_cents: cents.nullable(),
+      online_limit_cents: cents,
+      renewal: z
+        .strictObject({
+          slots: z.number().int().min(1).max(250),
+          starts_at: instant,
+          ends_at: instant,
+          cancel_requested_at: instant.nullable(),
+        })
+        .nullable(),
+    })
+    .nullable(),
+  member_of: z
+    .array(
+      z.strictObject({
+        package_id: z.uuid(),
+        owner_name: z.string().max(120),
+        ends_at: instant,
+      })
+    )
+    .max(50),
+  // Package teams that invited the member and wait for an answer.
+  invites: z
+    .array(
+      z.strictObject({ package_id: z.uuid(), owner_name: z.string().max(120), ends_at: instant })
+    )
+    .max(50),
+});
+export type FoundationPackageOptions = z.infer<typeof packageOptionsSchema>;
+/** The package card's team and renewal (B4, api.get_my_package_options): the
+ * member's running package, its team (at most 10), whether and from when it
+ * can be renewed, the price per slot and the renewal bought; and the packages
+ * the member posts in as part of a team. */
+export async function readFoundationPackageOptions(
+  api: FoundationAuthenticatedApi
+): Promise<FoundationPackageOptions> {
+  return packageOptionsSchema.parse(await command(api, "get_my_package_options"));
+}
+
+/** The next term of the member's running package, paid online (B4). */
+export interface FoundationPackageRenewalOrder {
+  packageId: string;
+  slots: number;
+  keepPostIds: string[];
+  expectedTotalCents: number;
+  consent: boolean;
+}
+const packageRenewalOrderSchema = z.strictObject({
+  packageId: z.uuid(),
+  slots: z.number().int().min(5).max(100),
+  keepPostIds: z
+    .array(z.uuid())
+    .max(250)
+    .refine((ids) => new Set(ids).size === ids.length),
+  expectedTotalCents: z.number().int().positive().max(1_000_000),
+  consent: z.literal(true),
+});
+
+/** SQL owns the sales switch, the 14-day window and the one renewal per term,
+ * the price (the term's price per slot), the consent record, the ID review,
+ * 100 slots online, the online payment limit and the posts to keep; a total
+ * other than the one shown is refused. The new term starts when the current
+ * one ends. */
+export async function startFoundationPackageRenewalCheckout(
+  api: FoundationAuthenticatedApi,
+  ownerId: string,
+  order: FoundationPackageRenewalOrder,
+  appUrl: string,
+  service = createFoundationServiceApi()
+) {
+  const app = checkoutApp(appUrl);
+  const value = packageRenewalOrderSchema.parse(order);
+  const quote = quoteSchema.parse(
+    await command(api, "start_package_renewal_checkout", {
+      p_package_id: value.packageId,
+      p_slots: value.slots,
+      p_keep_post_ids: value.keepPostIds,
+      p_expected_total_cents: value.expectedTotalCents,
+      p_cooling_off_consent: value.consent,
+    })
+  );
+  return openFoundationCheckout(quote, ownerId, app, service);
+}
+
+/** The owner asks to cancel a renewal that has not started (B4); staff refund
+ * it in full. */
+export async function cancelFoundationPackageRenewal(
+  api: FoundationAuthenticatedApi,
+  packageId: string
+) {
+  z.uuid().parse(packageId);
+  return z
+    .strictObject({ success: z.literal(true) })
+    .parse(await command(api, "cancel_my_package_renewal", { p_package_id: packageId }));
 }
 
 function checkoutApp(appUrl: string) {
@@ -1283,16 +1474,21 @@ export async function runFoundationPaymentReconciliation(service = createFoundat
 }
 
 export async function manageFoundationPlanMember(api: FoundationAuthenticatedApi, input: unknown) {
+  // The owner adds or removes by email; an invited member answers, or a
+  // member leaves, naming the package (B4).
   const value = z
-    .strictObject({
-      entitlementId: z.uuid(),
-      action: z.enum(["add", "remove"]),
-      email: z.email().max(254),
-    })
+    .union([
+      z.strictObject({
+        entitlementId: z.uuid(),
+        action: z.enum(["add", "remove"]),
+        email: z.email().max(254),
+      }),
+      z.strictObject({ packageId: z.uuid(), action: z.enum(["accept", "decline", "leave"]) }),
+    ])
     .parse(input);
   return command(api, "manage_plan_member", {
-    p_entitlement_id: value.entitlementId,
+    p_entitlement_id: "packageId" in value ? value.packageId : value.entitlementId,
     p_action: value.action,
-    p_email: value.email,
+    p_email: "email" in value ? value.email : "",
   });
 }

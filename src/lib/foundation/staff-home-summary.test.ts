@@ -26,6 +26,15 @@ import { FoundationStaffReadError } from "./staff-read";
 
 const id = "11111111-1111-4111-8111-111111111111";
 
+/** The staff home read's own figures (counts and, for admins, staff per role). */
+function staffOf(role: "moderator" | "governor" | "admin", decisions: number) {
+  return {
+    role,
+    counts: { decisions, escalations_open: 2, decisions_expiring_24h: 1 },
+    platform: role === "admin" ? { staff_by_role: { moderator: 7, governor: 2, admin: 60 } } : null,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   m.session.mockResolvedValue({ user: { id }, api: {} });
@@ -71,7 +80,7 @@ beforeEach(() => {
 
 describe("readStaffHomeSummary", () => {
   it("gives a moderator only their own items", async () => {
-    const out = await readStaffHomeSummary(id, { role: "moderator", counts: { decisions: 0 } });
+    const out = await readStaffHomeSummary(id, staffOf("moderator", 0));
     expect(out.shift).toEqual({
       claims: [
         {
@@ -81,7 +90,7 @@ describe("readStaffHomeSummary", () => {
           expires_at: "2026-11-27T10:00:00Z",
         },
       ],
-      escalations_open: 0,
+      escalations_open: 2,
       actions_today: 3,
     });
     expect(out).not.toHaveProperty("decisions");
@@ -89,8 +98,15 @@ describe("readStaffHomeSummary", () => {
     expect(m.health).not.toHaveBeenCalled();
   });
 
+  it("counts escalations and expiring proposals for real, and every staff member (no 50 cap)", async () => {
+    const out = await readStaffHomeSummary(id, staffOf("admin", 3));
+    expect(out.decisions).toMatchObject({ escalated: 3, expiring_24h: 1 });
+    expect(out.shift?.escalations_open).toBe(2);
+    expect(out.platform?.staff.admin).toBe(60);
+  });
+
   it("fills the governor cards from the foundation reads", async () => {
-    const out = await readStaffHomeSummary(id, { role: "governor", counts: { decisions: 4 } });
+    const out = await readStaffHomeSummary(id, staffOf("governor", 4));
     expect(out.decisions).toMatchObject({
       escalated: 4,
       appeals_open: 1,
@@ -103,14 +119,14 @@ describe("readStaffHomeSummary", () => {
   });
 
   it("fills the admin platform, team and retention cards", async () => {
-    const out = await readStaffHomeSummary(id, { role: "admin", counts: { decisions: 0 } });
+    const out = await readStaffHomeSummary(id, staffOf("admin", 0));
     expect(out.platform).toEqual({
       incidents_open: 2,
       incidents_critical: 1,
       jobs_dead: 1,
       jobs_waiting: 4,
       expiry_last_run: "2026-11-27T09:00:00Z",
-      staff: { moderator: 1, governance_controller: 1, admin: 1 },
+      staff: { moderator: 7, governance_controller: 2, admin: 60 },
     });
     expect(out.retention).toEqual({ evidence_overdue: 3, deletions_stuck: 3, legal_holds: 5 });
   });
@@ -118,7 +134,7 @@ describe("readStaffHomeSummary", () => {
   it("leaves only the failed read unavailable, never zero", async () => {
     m.enforcement.mockRejectedValue(new Error("down"));
     m.health.mockRejectedValue(new Error("down"));
-    const out = await readStaffHomeSummary(id, { role: "admin", counts: { decisions: 0 } });
+    const out = await readStaffHomeSummary(id, staffOf("admin", 0));
     expect(out.restrictions).toBeNull();
     expect(out.platform).toBeNull();
     expect(out.retention).toBeNull();
@@ -128,25 +144,23 @@ describe("readStaffHomeSummary", () => {
 
   it("flags a read refused for an old authenticator code, so the page can ask to re-verify", async () => {
     m.privacy.mockRejectedValue(new FoundationStaffReadError(403, true));
-    const out = await readStaffHomeSummary(id, { role: "governor", counts: { decisions: 0 } });
+    const out = await readStaffHomeSummary(id, staffOf("governor", 0));
     expect(out.needs_reverify).toBe(true);
     m.privacy.mockRejectedValue(new Error("down"));
-    const other = await readStaffHomeSummary(id, { role: "governor", counts: { decisions: 0 } });
+    const other = await readStaffHomeSummary(id, staffOf("governor", 0));
     expect(other.needs_reverify).toBeUndefined();
   });
 
   it("leaves a failed appeals or staff-roles figure out of the decisions card", async () => {
     m.appeals.mockRejectedValue(new Error("down"));
     m.roles.mockRejectedValue(new Error("down"));
-    const out = await readStaffHomeSummary(id, { role: "governor", counts: { decisions: 4 } });
+    const out = await readStaffHomeSummary(id, staffOf("governor", 4));
     expect(out.decisions).not.toHaveProperty("appeals_open");
     expect(out.decisions).not.toHaveProperty("role_changes_pending");
   });
 
   it("refuses a changed account", async () => {
     m.session.mockResolvedValue({ user: { id: "other" }, api: {} });
-    await expect(
-      readStaffHomeSummary(id, { role: "admin", counts: { decisions: 0 } })
-    ).rejects.toThrow();
+    await expect(readStaffHomeSummary(id, staffOf("admin", 0))).rejects.toThrow();
   });
 });

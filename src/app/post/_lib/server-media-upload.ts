@@ -10,7 +10,7 @@ import {
   parseUploadResponse,
 } from "@/app/post/_lib/media-upload-response";
 import { normalizeCreatePostRuntimeError } from "@/app/post/_lib/create-post-errors";
-import type { VideoSource } from "@/lib/media/video-rule";
+import { videoReportHeaders, type VideoReport } from "@/lib/media/video-rule";
 import type { UploadArea } from "@/types/enums";
 
 export async function uploadMediaViaServer({
@@ -21,7 +21,7 @@ export async function uploadMediaViaServer({
   preferPayloadError = false,
   timeoutMs,
   onProgress,
-  videoSource,
+  videoReport,
 }: {
   files: File[];
   area: UploadArea;
@@ -31,21 +31,32 @@ export async function uploadMediaViaServer({
   timeoutMs?: number;
   /** Percent of the request body sent (0-100); switches the request to XHR. */
   onProgress?: UploadProgressHandler;
-  /** How a single prepared video was made (kept, remuxed or converted), stored with its facts. */
-  videoSource?: VideoSource;
+  /** How a single prepared video was made, stored with its facts. */
+  videoReport?: VideoReport;
 }): Promise<string[]> {
-  const uploadData = new FormData();
-  uploadData.append("area", area);
-  files.forEach((file) => uploadData.append("files", file));
-  if (videoSource && files.length === 1) uploadData.append("video_source", videoSource);
+  // An MP4, or a MOV the phone could not convert (the server converts it).
+  const video =
+    files.length === 1 && (files[0].type === "video/mp4" || files[0].type === "video/quicktime")
+      ? files[0]
+      : null;
+  let body: BodyInit;
+  let headers: Headers;
+  if (video) {
+    // A video goes as the whole body: the server reads it once into one
+    // buffer (no multipart copy), with its report in headers.
+    body = video;
+    headers = withCsrfHeaders({ "Content-Type": video.type, ...videoReportHeaders(videoReport) });
+  } else {
+    const uploadData = new FormData();
+    uploadData.append("area", area);
+    files.forEach((file) => uploadData.append("files", file));
+    body = uploadData;
+    headers = withCsrfHeaders();
+  }
 
   const response = await fetchWithRetry(
     "/api/media/upload",
-    {
-      method: "POST",
-      headers: withCsrfHeaders(),
-      body: uploadData,
-    },
+    { method: "POST", headers, body },
     undefined,
     timeoutMs ?? mediaUploadTimeoutMs(files.reduce((total, file) => total + file.size, 0)),
     onProgress ? (input, init) => xhrFetch(input, init, onProgress) : undefined
@@ -75,7 +86,7 @@ export async function uploadMediaFileViaServer({
   preferPayloadError,
   timeoutMs,
   onProgress,
-  videoSource,
+  videoReport,
 }: {
   file: File;
   area: UploadArea;
@@ -83,7 +94,7 @@ export async function uploadMediaFileViaServer({
   preferPayloadError?: boolean;
   timeoutMs?: number;
   onProgress?: UploadProgressHandler;
-  videoSource?: VideoSource;
+  videoReport?: VideoReport;
 }): Promise<string> {
   const urls = await uploadMediaViaServer({
     files: [file],
@@ -93,7 +104,7 @@ export async function uploadMediaFileViaServer({
     preferPayloadError,
     timeoutMs,
     onProgress,
-    videoSource,
+    videoReport,
   });
 
   return urls[0] ?? "";

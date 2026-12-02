@@ -15,13 +15,14 @@ import {
   SheetDescription,
   SheetFooter,
 } from "@/components/ui/sheet";
-import { CheckCircle, XCircle, Package, Eye, FolderX, Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { CheckCircle, XCircle, Package, Eye, FolderX } from "lucide-react";
+import { filterQueue, QueueToolbar, type QueueAge } from "@/components/admin/queue-toolbar";
 import { ModerationPreviewPanel, type ModerationItem } from "./moderation-preview-panel";
 import { ContentDecisionDialog } from "@/components/admin/content-decision-dialog";
 import { useContentDecision } from "@/components/admin/use-content-decision";
 import { ClaimBadge, ClaimGate } from "@/components/admin/queue-claims";
 import { claimTypeOf } from "@/lib/admin/moderation-items";
+import { HELD_VIDEO_MESSAGES } from "@/lib/media/video-copies";
 
 interface ModerationQueueClientProps {
   items: ModerationItem[];
@@ -44,6 +45,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
   const router = useRouter();
   const [areaFilter, setAreaFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
+  const [age, setAge] = useState<QueueAge>("all");
   const [previewItem, setPreviewItem] = useState<ModerationItem | null>(null);
   const {
     selectedItem,
@@ -69,16 +71,14 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
   });
 
   const areas = ["all", ...Array.from(new Set(items.map((i) => i.area)))];
-  const needle = query.trim().toLowerCase();
-  const filtered = items.filter(
+  const filtered = filterQueue(
+    items.filter((i) => areaFilter === "all" || i.area === areaFilter),
+    { query, age },
     (i) =>
-      (areaFilter === "all" || i.area === areaFilter) &&
-      (!needle ||
-        [i.title, i.itemType, i.category, i.location_city, i.location_province, i.description]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-          .includes(needle))
+      [i.title, i.itemType, i.category, i.location_city, i.location_province, i.description]
+        .filter(Boolean)
+        .join(" "),
+    (i) => i.created_at
   );
 
   function openPreview(item: ModerationItem) {
@@ -131,24 +131,19 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
         </div>
       )}
 
-      <div className="relative mb-4">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          aria-label="Search this queue"
+      <div className="mb-4">
+        <QueueToolbar
+          query={query}
+          onQueryChange={setQuery}
+          age={age}
+          onAgeChange={setAge}
           placeholder="Search by title, type, category or place"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="pl-9"
         />
       </div>
 
       {filtered.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">
-          Nothing in this queue matches that search.
+          Nothing in this queue matches that search or wait.
         </p>
       )}
 
@@ -234,7 +229,10 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                           size="sm"
                           variant="ghost"
                           className="h-8 min-w-0 text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-950"
-                          disabled={claim.blocked}
+                          disabled={claim.blocked || Boolean(item.video_status)}
+                          title={
+                            item.video_status ? HELD_VIDEO_MESSAGES[item.video_status] : undefined
+                          }
                           onClick={(e) => {
                             e.stopPropagation();
                             openReview(item, "approve");
@@ -272,7 +270,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                       </div>
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         <ClaimBadge type={claimTypeOf(item)} id={item.id} />
-                        {claim.blockedReason && (
+                        {claim.heldByOther && (
                           <p className="text-[13px] text-muted-foreground">{claim.blockedReason}</p>
                         )}
                       </div>
@@ -328,6 +326,12 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
               <Button
                 size="sm"
                 className="gap-1.5 bg-brand-green text-white hover:bg-brand-green/90 dark:bg-brand-green dark:text-white dark:hover:bg-brand-green/90"
+                disabled={Boolean(previewItem?.video_status)}
+                title={
+                  previewItem?.video_status
+                    ? HELD_VIDEO_MESSAGES[previewItem.video_status]
+                    : undefined
+                }
                 onClick={() => {
                   if (previewItem) openReview(previewItem, "approve");
                 }}

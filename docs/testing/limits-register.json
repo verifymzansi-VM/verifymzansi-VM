@@ -1604,6 +1604,25 @@
       ]
     },
     {
+      "id": "LIM-F-claim_video_copy_jobs",
+      "title": "internal.claim_video_copy_jobs: limit 1 to 4",
+      "value": "1 to 4",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/claim_video_copy_jobs.sql",
+          "symbol": "internal.claim_video_copy_jobs",
+          "contains": "if p_limit is null or p_limit not between 1 and 4 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-bounds.test.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-F-claim_notification_outbox",
       "title": "internal.claim_notification_outbox: invalid limit",
       "value": "1 to 50",
@@ -1777,13 +1796,13 @@
     {
       "id": "LIM-F-claim_supported_notification_outbox",
       "title": "internal.claim_supported_notification_outbox: supported mail kinds required",
-      "value": "1 to 28",
+      "value": "1 to 29",
       "category": "cap",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/claim_supported_notification_outbox.sql",
           "symbol": "internal.claim_supported_notification_outbox",
-          "contains": "if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 28 or coalesce(array_ndims(p_supported_kinds),0)<>1"
+          "contains": "if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 29 or coalesce(array_ndims(p_supported_kinds),0)<>1"
         }
       ],
       "tests": [
@@ -4287,7 +4306,7 @@
         {
           "file": "database/foundation/current/functions/internal/manage_plan_member.sql",
           "symbol": "internal.manage_plan_member",
-          "contains": "if p_action not in ('add','remove') or length(btrim(coalesce(p_email,''))) not between 3 and 254 then"
+          "contains": "or (p_action in ('add','remove') and length(btrim(coalesce(p_email,''))) not between 3 and 254) then"
         }
       ],
       "tests": [
@@ -4306,7 +4325,7 @@
         {
           "file": "database/foundation/current/functions/internal/manage_plan_member.sql",
           "symbol": "internal.manage_plan_member",
-          "contains": "if not found or ent.slot_capacity<2 or ent.source<>'retail_paid' or ent.status<>'active' or ent.ends_at<=clock_timestamp()"
+          "contains": "if ent.id is null or ent.slot_capacity<2 or ent.source<>'retail_paid' or ent.status<>'active' or ent.ends_at<=clock_timestamp()"
         }
       ],
       "tests": [
@@ -4902,6 +4921,25 @@
         {
           "kind": "behaviour",
           "file": "scripts/test-foundation-video-length.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-held-videos-posts",
+      "title": "Held videos: at most 50 posts per read",
+      "value": "50",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/held_videos.sql",
+          "symbol": "internal.held_videos",
+          "contains": "if p_posts is null or cardinality(p_posts) > 50 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-video-copy-retries.mjs"
         }
       ]
     },
@@ -14395,9 +14433,306 @@
           "file": "scripts/limits-sql.test.mjs"
         }
       ]
+    },
+    {
+      "id": "LIM-F-find_staff_account",
+      "title": "internal.find_staff_account: an exact email address or account number of 3 to 254 characters",
+      "value": ">= 3, <= 254",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/find_staff_account.sql",
+          "symbol": "internal.find_staff_account",
+          "contains": "if query is null or length(query) not between 3 and 254 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-staff-tools-and-closure-credit.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-za_notice_end",
+      "title": "internal.za_notice_end: the section 14 notice is 20 South African business days",
+      "value": 20,
+      "category": "expiry",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/za_notice_end.sql",
+          "symbol": "internal.za_notice_end",
+          "contains": "while counted < 20 loop"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-staff-tools-and-closure-credit.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-package_team_size",
+      "title": "internal.manage_plan_member: a package team has at most 10 members and invitations",
+      "value": 10,
+      "category": "cap",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/manage_plan_member.sql",
+          "symbol": "internal.manage_plan_member",
+          "contains": "+ (select count(*) from private.package_team_invites i where i.package_id=pkg.id)>=10 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-run_my_post_bulk_action",
+      "title": "internal.run_my_post_bulk_action: 1 to 50 posts per bulk action",
+      "value": "1 to 50",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/run_my_post_bulk_action.sql",
+          "symbol": "internal.run_my_post_bulk_action",
+          "contains": "jsonb_array_length(p_posts) not between 1 and 50"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-import_my_listing_drafts",
+      "title": "internal.import_my_listing_drafts: 1 to 100 spreadsheet rows per upload",
+      "value": "1 to 100",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/import_my_listing_drafts.sql",
+          "symbol": "internal.import_my_listing_drafts",
+          "contains": "cardinality(p_requests) not between 1 and 100"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/import_my_listing_drafts.sql",
+          "symbol": "internal.import_my_listing_drafts",
+          "contains": "raise exception 'between 1 and 100 rows required' using errcode='22023';"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-package_renewal_slots",
+      "title": "Package renewal: 5 to 250 slots",
+      "value": "5 to 250",
+      "category": "range",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/start_package_renewal_checkout.sql",
+          "symbol": "internal.start_package_renewal_checkout",
+          "contains": "if p_slots < 5 or p_slots > 250 then"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/slot_package_renewal_ok.sql",
+          "symbol": "internal.slot_package_renewal_ok",
+          "contains": "and coalesce(p_slots between 5 and 250, false)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-package_renewal_online",
+      "title": "internal.start_package_renewal_checkout: at most 100 slots online",
+      "value": 100,
+      "category": "cap",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/start_package_renewal_checkout.sql",
+          "symbol": "internal.start_package_renewal_checkout",
+          "contains": "if p_slots > 100 or total > internal.online_payment_max_cents() then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-package_renewal_keep",
+      "title": "internal.start_package_renewal_checkout: at most 250 posts to keep",
+      "value": 250,
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/start_package_renewal_checkout.sql",
+          "symbol": "internal.start_package_renewal_checkout",
+          "contains": "cardinality(keep) > 250"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-get_staff_packages",
+      "title": "internal.get_staff_packages: the latest 200 packages",
+      "value": 200,
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_staff_packages.sql",
+          "symbol": "internal.get_staff_packages",
+          "contains": "from (select p.* from private.slot_packages p order by p.created_at desc, p.id limit 200) k"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-b4-packages.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-APP-foundation-billing-renewal",
+      "title": "Request body cap for /api/billing/package-renewal-checkout",
+      "value": 16384,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/foundation/billing-route.ts",
+          "contains": "{ maxBytes: 16384 }"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "declaration",
+          "mechanism": "LIM-MECH-BODY-READER"
+        }
+      ]
+    },
+    {
+      "id": "LIM-APP-content-bulk",
+      "title": "Request body cap for /api/content/bulk",
+      "value": 8192,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/foundation/post-bulk-actions.ts",
+          "contains": "maxBytes: 8192"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "declaration",
+          "mechanism": "LIM-MECH-BODY-READER"
+        }
+      ]
+    },
+    {
+      "id": "LIM-APP-foundation-post-imports",
+      "title": "Request body cap for /api/foundation/post-imports",
+      "value": 524288,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/foundation/post-imports.ts",
+          "contains": "const POST_IMPORT_MAX_BYTES = 524_288;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "declaration",
+          "mechanism": "LIM-MECH-BODY-READER"
+        }
+      ]
+    },
+    {
+      "id": "LIM-APP-spreadsheet-upload-size",
+      "title": "Spreadsheet upload page: a file of at most 2 MB",
+      "value": 2097152,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/posting/spreadsheet-import.ts",
+          "contains": "export const SHEET_MAX_BYTES = 2 * 1024 * 1024;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/app/dashboard/slots/upload/spreadsheet-upload.test.tsx"
+        }
+      ]
     }
   ],
   "notLimits": [
+    {
+      "file": "database/foundation/current/functions/internal/claim_video_copy_jobs.sql",
+      "contains": "m.copy_attempt < 3",
+      "reason": "retry cap of the video copies job (a video is claimed at most 3 times, then keeps only its original); a cost guard on a service job, not a limit on members"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/record_video_copies.sql",
+      "contains": "when obj.copy_attempt >= 3 then 'gave_up'",
+      "reason": "the same retry cap of the video copies job, reported when a failed third attempt ends it (gave_up); a cost guard on a service job, not a limit on members"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/record_video_copies.sql",
+      "contains": "copy_lease_until = case when p_outcome = 'busy' or copy_attempt >= 3 then null",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: no wait is set after the last try"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/record_video_copies.sql",
+      "contains": "else statement_timestamp() + case when copy_attempt >= 2 then interval '2 hours'",
+      "reason": "retry backoff of the video copies job (30 minutes after the first failure, 2 hours after the second); spacing for a service job, not a limit on members"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/held_videos.sql",
+      "contains": "'state', case when m.copy_attempt >= 3",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: a held video with no tries left reads 'failed'"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/requeue_video_copies.sql",
+      "contains": "m.copy_attempt >= 3",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: the owner's re-queue gives videos with no tries left three fresh ones"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/video_copies_health.sql",
+      "contains": "'waiting', count(*) filter (where m.copy_attempt < 3",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: the health count of videos that still have tries"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/video_copies_health.sql",
+      "contains": "'gave_up', count(*) filter (where m.copy_attempt >= 3",
+      "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: the health count of videos with no tries left"
+    },
     {
       "file": "database/foundation/current/functions/internal/complete_frontend_video_upload.sql",
       "contains": "if p_facts is not null and (jsonb_typeof(p_facts)<>'object' or pg_column_size(p_facts)>512",
@@ -14417,6 +14752,11 @@
       "file": "database/foundation/current/functions/internal/complete_frontend_video_upload.sql",
       "contains": "then f.value::numeric between 0 and 1000 else false end)",
       "reason": "frame-rate range in the facts the upload server reads from a stored video's headers (video-rule.ts videoUploadFacts, which keeps them in these ranges); a shape check on server-written data, not a limit on members"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/complete_frontend_video_upload.sql",
+      "contains": "then f.value::numeric between 1 and 314572800 and f.value::numeric%1=0 else false end)))) then",
+      "reason": "range of the original's size the posting form reports with a video (video-rule.ts readVideoReport keeps it within MAX_VIDEO_ORIGINAL_BYTES, 300 MB, the limit LIM-APP-video-original-size, checked on the phone); a shape check on a stored measurement, not a limit on members"
     },
     {
       "file": "database/foundation/current/functions/internal/complete_frontend_video_upload.sql",
@@ -14577,6 +14917,16 @@
       "file": "database/foundation/current/functions/internal/staff_due_after.sql",
       "contains": "if extract(isodow from local_at)<6 then counted := counted+1; end if;",
       "reason": "Monday to Friday test that counts business days for a staff deadline, not a limit"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/account_closure_credit_lines.sql",
+      "contains": "(t.paid_ends - greatest(p_notice_from, t.starts_at))) / 86400)::integer)) as unused_days,",
+      "reason": "whole days left after the notice (seconds per day), arithmetic of the suggested credit, not a limit"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/account_closure_credit_lines.sql",
+      "contains": "coalesce((select sum(greatest(0, g.gross - 5000)) from (select sum(x.gross_cents) as gross from credit x",
+      "reason": "the R50 cancellation fee of the section 14 credit (Terms v6, as refund-amount.tsx), a price, not a limit; the credit never goes below R0"
     }
   ]
 }

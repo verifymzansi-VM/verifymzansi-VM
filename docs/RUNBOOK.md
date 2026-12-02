@@ -244,7 +244,8 @@ Production is the `verifymzansi` Cloudflare Worker on `verifymzansi.com` (see
     `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
   - Workers and release: `INTERNAL_JOBS_SECRET`, `OPS_JOBS_SECRET`,
     `HEALTH_DIAGNOSTIC_TOKEN`, `RATE_LIMITER_API_KEY`, `CLOUDFLARE_API_TOKEN`,
-    `DEPLOY_HEALTHCHECK_URL`
+    `DEPLOY_HEALTHCHECK_URL`, `VIDEO_COPIES_SECRET` (the video copies job's own
+    key; the website accepts it on the video copies routes only)
 
   <!-- /secrets:production -->
 
@@ -519,31 +520,36 @@ Everything below uses the live (foundation) backend. The old tables
    and send it to the address on the request.
 5. Correction or objection: make the change through the normal staff screens and
    complete the request with a short note.
-6. Deletion: follow the two-person procedure below.
+6. Deletion: follow the deletion procedure below.
 7. Complete the request on the screen. The database sends the "completed" notice
    to the address on the request; nothing else needs logging.
 
-### Deletion requests: two-person procedure
+### Deletion requests
 
-What "delete my account" does (owner decision OD-10, database update
-`20261116175757_close_and_erase_account.sql`):
+What "delete my account" does (owner decisions OD-10 and C1 to C5, database
+updates `20261116175757_close_and_erase_account.sql` and
+`20261130230100_staff_tools_and_closure_credit.sql`):
 
 - **At once:** the account is closed. Its posts leave the site, sign-in is
-  blocked and every session ends.
+  blocked and every session ends. Its unpaid invoices are cancelled, unless a
+  bank transfer for the invoice is waiting to be confirmed or an Ozow payment is
+  in progress (the erasure then waits for it).
 - **After 30 days:** the retention job (every 5 minutes) erases the account:
   posts, enquiries it received and sent, photos and videos (queued for deletion
   from storage), profile, drafts, notifications, consent records, organisation
   roles and the sign-in itself. Paid time ends.
-- **Kept:** payment records, invoices, Multi-listing packages and partner
-  commissions for 5 tax years, with no link to the person; the identity-ban
-  fingerprint and the trial fingerprint for their own periods; the verification
-  history for 5 years after closure; reports and released legal holds for their
-  own periods. The empty Auth row is deleted automatically once nothing kept
-  names it.
+- **Kept:** invoices and payment records are tax records, kept 7 years (settled
+  answer D5) with the buyer details on them; Multi-listing packages and partner
+  commissions are kept 7 years too; the proof of an erasure that records a
+  credit decision for 7 years (5 years otherwise); the identity-ban fingerprint
+  and the trial fingerprint for their own periods; the verification history for
+  5 years after closure; reports and released legal holds for their own periods.
+  The empty Auth row is deleted automatically once nothing kept names it.
 - **Waits:** the erasure does not run while any of these applies: a legal hold,
   an open fraud hold, a staff content hold, an open report about the person or
   their posts, a staff role, a rejected deletion request, a pending payment, a
-  paid order still to be delivered, an open refund, a bank transfer waiting for
+  paid order still to be delivered, an open refund, a credit decision still to
+  be made (paid time after the notice, see step 3), a bank transfer waiting for
   confirmation, an unpaid invoice, or an unpaid commission owed to the person as
   a partner. The reason is recorded and the job tries again an hour later.
 - **Deadline:** a deletion request is due 7 days after the 30-day grace period
@@ -557,70 +563,71 @@ What "delete my account" does (owner decision OD-10, database update
 - **Closed requests:** once a completed or rejected request's last notice is
   sent (or 30 days after it closed), its email is replaced by "removed" and its
   phone and description are cleared; the record is deleted 5 years after it
-  closed (provisional periods; the lawyer confirms).
-- **Cannot be undone.** Take a fresh backup before the first real use in
-  production, and rehearse this procedure once on staging with a test account.
+  closed.
+- **Cannot be undone after 30 days.** Within the 30 days a closure made by
+  mistake can be reversed by the owner (see "Reopening an account closed by
+  mistake" below).
 
-Two staff members take part: **Person A** checks the identity, **Person B**
-orders the erasure. The database refuses Person B if Person B also verified the
-identity.
+One staff member with the privacy role and an authenticator code from the last
+15 minutes handles the whole request (owner decision C1). The safeguards are the
+identity check, the typed ERASE, the fresh authenticator code, the email to the
+person, the 30 days before the erasure, and the request's event log. The
+database refuses the requester, the account's own holder and a staff account.
 
-1. **Person A: check the identity** (step 3 above) and press **Verify
-   identity**.
-2. **Person A: check what must be kept.** Look for open reports, fraud holds or
-   a legal reason to keep data (a dispute, a court order, a police request). If
-   there is one, place a legal hold with the reason and tell the person what is
-   kept and why. A hold makes the erasure wait; it does not stop the closure.
-3. **Person A: approve** the request (it moves to "in progress").
-4. **Person A: paid time.** If the account still has paid time and belongs to a
-   natural person, closing counts as a cancellation request (refund policy, rule
-   8): after 20 business days the unused whole days are credited at the plan's
-   daily rate, minus R50. Record the credit with the slot refund (reason
-   "s14_cancellation") before the erasure runs. Companies, close corporations
-   and trusts get no credit. An open refund makes the erasure wait.
-5. **Person B: order the erasure.** Once M1.6c ships this is the **Erase
-   account** button on the request. Until then Person B runs this reviewed
-   command in the owner's Supabase SQL editor, with Person A watching and
-   checking each value (replace the two placeholders):
+A deletion starts in one of two ways: the member presses **Delete account** (the
+account is closed at once and the request is linked to it), or the member emails
+us and staff record the request in **Admin → Data requests**.
 
-   ```sql
-   select internal.order_account_erasure('<request id>', null, '<Person B staff account id>');
-   ```
+1. **Open the request** in **Admin → Data requests**. A deletion request shows
+   its account: closed on, erased on (or what it waits for, in plain words), and
+   the **Paid time** box.
+2. **Verify the identity** (email requests only; a request made by **Delete
+   account** is already tied to its account) and **approve** the request. Look
+   for open reports, fraud holds or a legal reason to keep data (a dispute, a
+   court order, a police request). If there is one, place a legal hold with the
+   reason and tell the person what is kept and why.
+3. **Paid time and credit** (refund policy, rule 8; owner decision C3). Closing
+   counts as a cancellation. The **Paid time** box lists each paid slot and
+   package still running at the closure: its end date, the unused whole days
+   counted from the end of the 20 business days' notice (counted from when we
+   received the request; from the closure when the member closed the account
+   with no request before it), the daily price, one R50 fee per package (with
+   the slots added to it) and per single slot, and the suggested credit (never
+   below R0). Then either:
+   - **Record credit:** record the refund in **Admin → Payments & refunds** on
+     that payment (reason "Section 14 cancellation", the amount, paid back
+     through Ozow, or by EFT to an account in the member's own name with the
+     bank reference), then press **Use this refund** next to it in the **Paid
+     time** box. A refund below the suggested credit asks for the reason. A
+     credit above R1,000 needs a second staff member, as every refund does.
+   - **No credit due:** give the reason (a company, close corporation, trust,
+     partnership or association; or the credit is R0). The erasure waits until
+     one of these is done, so nobody is erased while we owe them money.
+4. **Erase account** (email requests): type ERASE and confirm. The account
+   closes at once and the person gets one email: "Your account is closed and
+   will be erased on <date>. If this was not you, reply before then."
+5. **Wait 30 days.** The retention job erases the account on its own. The
+   request shows where it stands: waiting for the 30 days, held (with the
+   reason), erased, or removed (the Auth user is deleted too). If it stays held
+   with an error (the retention job also logs the alert
+   `account_erasure_errors`), report it as an incident. What to do for the other
+   reasons:
 
-   It does exactly what the button will do: it refuses unless the request is a
-   verified deletion request in progress, Person B holds the privacy role, is
-   not the requester and did not verify the identity, and the account is not a
-   staff account; then it closes the account, links the request, records the
-   order on the request and sets its deadline. It returns the erasure state.
-
-6. **Wait 30 days.** The retention job erases the account on its own. To see
-   where it stands, read the state (read only):
-
-   ```sql
-   select internal.account_erasure_state(user_id)
-   from private.account_erasure_requests where request_id = '<request id>';
-   ```
-
-   `scheduled` waits for the 30 days, `held` names what it waits for
-   (`held_by`), `erased` means the content and sign-in are gone, `removed` means
-   the Auth user is deleted too. If it stays `held` with `error` (the retention
-   job also logs the alert `account_erasure_errors`), report it as an incident.
-   What to do for the other reasons:
-
-   - `invoice_unpaid`: void the unpaid invoice (Admin → Payments → Invoices), or
-     record its payment if the money arrived.
-   - `commission_unpaid` (the person is a partner): pay out the commission and
+   - Credit decision needed: step 3.
+   - Unpaid invoice: void it (Admin → Payments → Invoices), or record its
+     payment if the money arrived.
+   - Unpaid commission (the person is a partner): pay out the commission and
      record the payout, or forfeit it (reverse it with the reason), so nothing
      is owed.
-   - `report_open`: decide the open reports about the person or their posts.
-     Open reports can delay the erasure past the request's deadline: decide them
+   - Open report: decide the open reports about the person or their posts. Open
+     reports can delay the erasure past the request's deadline: decide them
      before the deadline, and if one needs longer, tell the person in writing
      that the erasure waits for the review and why.
-   - `payment_pending`, `payment_unresolved`, `refund_open`, `transfer_waiting`:
-     finish the payment step (wait for Ozow, deliver or refund, confirm or
-     decline the transfer).
-   - `legal_hold`, `fraud_hold`, `content_hold`: the erasure waits until staff
-     release the hold.
+   - Payment pending, payment unresolved, refund open, transfer waiting: finish
+     the payment step (wait for Ozow, deliver or refund, confirm or decline the
+     transfer).
+   - Legal hold, fraud hold, content hold: the erasure waits until staff release
+     the hold.
 
    A refund or chargeback of a payment whose account was erased always needs a
    second staff member's approval.
@@ -629,14 +636,84 @@ identity.
    account was created, up to 10,000); older or further entries leave with the
    normal Auth log retention.
 
-7. **Person A: complete the request** with the attestation ("Erased under the
-   deletion rules on <date>; payment records kept 5 years without the person").
+6. **Complete the request** with the attestation ("Erased under the deletion
+   rules on <date>; invoices and payment records kept 7 years as tax records").
    The database refuses to complete a deletion request before the account is
    erased, or one naming an account before the erasure was ordered. A request
    that names no account (no match) is completed with the attestation only.
 
 A staff member's own account is never erased this way: end their roles first
 (staff governance), then process the request.
+
+### Reopening an account closed by mistake (within 30 days)
+
+Owner only, by hand (owner decision Q9): there is no button and no database
+command for it. Possible only while the account is closed and not yet erased.
+Not restored: invoices cancelled at the closure (issue a new one if needed),
+package invoice requests withdrawn at the closure, the member's saved form
+drafts and post templates, a running ID check (they start a new one), and any
+credit already paid out (those paid days ended with it). Reopening also leaves
+the accepted ID check and the verified phone numbers revoked (the member
+verifies again), and it never clears a fraud ban.
+
+1. In **Admin → Data requests**, **Reject** the deletion request. Reject stays
+   available on a deletion request in progress until its account is erased, also
+   after **Erase account** was pressed. This stops the erasure at once (it
+   places the "Deletion request rejected" legal hold); the person is emailed
+   that the request was rejected.
+2. In the Supabase SQL editor (London project), check the account. Replace
+   `<email>` and go on only if exactly one row comes back, `erased_at` is empty
+   and `rejected_at` is set:
+
+   ```sql
+   select u.id, e.closed_at, e.erase_after, e.erased_at, e.rejected_at
+   from auth.users u join private.account_erasures e on e.user_id = u.id
+   where lower(u.email) = lower('<email>');
+   ```
+
+   Stop if the account has a ban, a fraud hold or an active restriction that the
+   closure did not create (each count must be 0):
+
+   ```sql
+   select
+     (select count(*) from private.frontend_account_restrictions x
+       where x.account_id = '<id>' and x.lifted_at is null) as restrictions,
+     (select count(*) from private.evidence_cases c
+       join private.evidence_fraud_holds f on f.case_id = c.id
+       where c.subject_id = '<id>' and f.closed_at is null) as fraud_holds;
+   ```
+
+3. Reopen it in one transaction (replace `<id>` with the account id from step
+   2):
+
+   ```sql
+   begin;
+   -- The evidence files whose keep-until date the closure set go back to the
+   -- normal keep rules.
+   update private.evidence_artifacts a set retain_until = null
+   from private.account_closures c
+   where c.user_id = '<id>' and a.owner_id = c.user_id
+     and a.retain_until = c.evidence_delete_after;
+   -- The closure: posts show again and the account can act again.
+   delete from private.account_closures where user_id = '<id>';
+   -- The erasure plan (its link to the request goes with it; the rejected
+   -- request and its event log stay as the record).
+   delete from private.account_erasures where user_id = '<id>';
+   -- The sign-in block the closure set.
+   update auth.users set banned_until = null where id = '<id>';
+   commit;
+   ```
+
+   A partner account suspended at the closure stays suspended: reactivate it in
+   **Admin → Partners** if it should earn again.
+
+4. Release the "Deletion request rejected" legal hold (legal-hold role), so the
+   member can manage their posts again.
+5. Tell the member to sign in again (they were signed out; their password and
+   Google sign-in still work).
+
+After 30 days, or once the erasure has run, reopening is impossible: the account
+is gone.
 
 ### Monitoring DSAR Deadlines
 
@@ -1404,6 +1481,13 @@ update `20261112080000_payment_problem_alerts.sql`; see
    update `20261112080000_payment_problem_alerts.sql` and set this secret before
    the release that uses them is deployed. To check the address works, look for
    the next morning's daily summary.
+6. **Site health traffic.** Create a Cloudflare custom API token with only
+   Account Analytics Read and Zone Analytics Read, and set it as the app Worker
+   secret `CF_ANALYTICS_API_TOKEN`:
+   `pnpm exec wrangler secret put CF_ANALYTICS_API_TOKEN --env production`. The
+   staff home's site health panel also needs the plain variable `CF_ACCOUNT_ID`
+   in `wrangler.toml` (`[env.production.vars]`); without both it says traffic is
+   not connected.
 
 ### When an alert arrives
 

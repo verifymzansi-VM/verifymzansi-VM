@@ -7,6 +7,7 @@ import { useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  Eye,
   Clock3,
   CreditCard,
   Mail,
@@ -28,6 +29,7 @@ import { VideoWithPoster } from "@/components/ui/video-with-poster";
 import { formatZAR, formatRelativeTime } from "@/lib/utils/format";
 import { formatVideoLength, formatVideoLimit } from "@/lib/media/video-length";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
+import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
 import { cn } from "@/lib/utils";
 import { getContentEditChanges, type ContentEditChange } from "@/lib/content-edit-diff";
 import { PAYMENT_METHOD_LABELS } from "@/lib/forms/business-form";
@@ -55,6 +57,8 @@ export interface ModerationItem {
   created_at: string;
   category?: string;
   owner_id?: string;
+  /** The poster's short public name (claimed posts only). */
+  owner_name?: string | null;
   area: string;
   areaLabel: string;
   itemType: string;
@@ -66,9 +70,13 @@ export interface ModerationItem {
   video_thumbnail?: string | null;
   price_cents?: number | null;
   price_negotiable?: boolean;
+  /** How the listing is priced: an amount, free or on request. */
+  price_mode?: "amount" | "free" | "on_request" | null;
   location_province?: string;
   location_city?: string;
   location_suburb?: string | null;
+  location_town?: string | null;
+  location_address?: string | null;
   attributes?: Record<string, unknown>;
   contact_methods?: string[];
   buyer_verification_required?: boolean;
@@ -108,6 +116,8 @@ export interface ModerationItem {
   owner_photo_urls?: string[];
   /** Each video's stored length and the post kind's limit (claimed posts only). */
   video_lengths?: { limitSeconds: number; videos: Array<{ seconds: number | null }> };
+  /** A video the server still converts, or could not convert: the post cannot be approved yet. */
+  video_status?: HeldVideoState;
   /** Copy a post: the post this one was copied from (claimed posts only). */
   copy_facts?: {
     copied_from: { id: string; title: string | null; status: string };
@@ -229,6 +239,7 @@ function getChangeSummary(item: ModerationItem) {
     "status",
     "targetId",
     "video_lengths",
+    "video_status",
   ].forEach((field) => {
     delete proposedFields[field];
   });
@@ -499,6 +510,13 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
   return (
     <ScrollArea className="h-full min-h-0">
       <div className="space-y-5 pr-2 sm:pr-4">
+        {item.foundation ? (
+          <VisitorPreviewLink id={item.id} />
+        ) : (
+          <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+            Claim to see details.
+          </p>
+        )}
         {item.isEditRequest && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
             <p className="font-medium">Edit review</p>
@@ -723,6 +741,7 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
             </div>
           )}
           <VideoLengthNote lengths={item.video_lengths} />
+          <HeldVideoNote status={item.video_status} />
         </div>
 
         <div className="space-y-3">
@@ -894,11 +913,11 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
             Account
           </h4>
           <div className="grid gap-2 sm:grid-cols-2">
-            {item.owner_id && (
+            {item.owner_name && (
               <BusinessInfoCard
                 icon={<User className="h-3.5 w-3.5" />}
-                label="Owner ID"
-                value={`${item.owner_id.slice(0, 12)}…`}
+                label="Posted by"
+                value={item.owner_name}
               />
             )}
             <BusinessInfoCard
@@ -931,6 +950,21 @@ function isBusinessModerationItem(item: ModerationItem) {
 }
 
 /** Advisory only: explains weaknesses; never auto-rejects. */
+/** Finding 271: the claimed post as visitors will see it, for staff only. */
+function VisitorPreviewLink({ id }: { id: string }) {
+  return (
+    <a
+      href={`/admin/moderation/preview/${id}`}
+      target="_blank"
+      rel="noopener"
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-link underline-offset-2 hover:underline"
+    >
+      <Eye className="h-4 w-4" aria-hidden="true" />
+      View as visitors will see it
+    </a>
+  );
+}
+
 function QualitySummary({ score, issues }: ReturnType<typeof scoreListingQuality>) {
   const tone =
     score >= 80
@@ -957,6 +991,20 @@ function QualitySummary({ score, issues }: ReturnType<typeof scoreListingQuality
         <p className="text-xs">No issues found.</p>
       )}
     </div>
+  );
+}
+
+/** A video the server still converts (approval waits for it), or could not convert. */
+function HeldVideoNote({ status }: { status: ModerationItem["video_status"] }) {
+  if (!status) return null;
+  return (
+    <p
+      role="status"
+      className="text-xs font-medium text-amber-700 dark:text-amber-300"
+      data-testid="held-video-note"
+    >
+      {HELD_VIDEO_MESSAGES[status]}
+    </p>
   );
 }
 
@@ -1063,26 +1111,44 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
 
   const attributes = item.attributes ?? {};
 
-  const locationParts = [item.location_suburb, item.location_city, item.location_province].filter(
-    Boolean
-  );
+  const locationParts = [
+    item.location_address,
+    item.location_suburb,
+    item.location_town,
+    item.location_city,
+    item.location_province,
+  ].filter(Boolean);
 
-  const quality = scoreListingQuality({
-    title: item.title,
-    description: item.description,
-    priceCents: item.price_cents,
-    priceExpected: item.contentType === "listing",
-    category: item.category,
-    location: item.location_city,
-    photos: item.photos,
-    recentOwnerTitles: item.owner_recent_titles,
-    ownerPhotoUrls: item.owner_photo_urls,
-  });
+  // Finding 267: an unclaimed row is a summary (no media, no body), so it is
+  // not scored. Finding 270: a price is expected only when the poster chose
+  // an amount, as on the posting form (create-listing page, Final check).
+  const quality = item.foundation
+    ? scoreListingQuality({
+        title: item.title,
+        description: item.description,
+        priceCents: item.price_cents,
+        priceExpected:
+          item.contentType === "listing" &&
+          (item.price_mode === "amount" || item.category === "jobs_services"),
+        category: item.category,
+        location: item.location_city,
+        photos: item.photos,
+        recentOwnerTitles: item.owner_recent_titles,
+        ownerPhotoUrls: item.owner_photo_urls,
+      })
+    : null;
 
   return (
     <div className="h-full min-h-0 overflow-auto">
       <div className="space-y-5 pr-4">
-        <QualitySummary score={quality.score} issues={quality.issues} />
+        {quality ? (
+          <QualitySummary score={quality.score} issues={quality.issues} />
+        ) : (
+          <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+            Claim to see details.
+          </p>
+        )}
+        {item.foundation && <VisitorPreviewLink id={item.id} />}
         {item.copy_facts ? <CopyFactsNotice facts={item.copy_facts} /> : null}
         {item.isEditRequest && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
@@ -1212,6 +1278,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
         )}
 
         <VideoLengthNote lengths={item.video_lengths} />
+        <HeldVideoNote status={item.video_status} />
 
         {/* ── Title & Badges ───────────────────────── */}
         <div className="space-y-2">
@@ -1239,15 +1306,21 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
         </div>
 
         {/* ── Price ────────────────────────────────── */}
-        {item.price_cents != null && (
-          <div className="flex items-baseline gap-2">
-            <p className="text-2xl font-bold font-display text-brand-green">
-              {formatZAR(item.price_cents)}
-            </p>
-            {item.price_negotiable && (
-              <Badge className="bg-brand-green/10 text-brand-green text-xs">Negotiable</Badge>
-            )}
-          </div>
+        {item.price_mode === "free" || item.price_mode === "on_request" ? (
+          <p className="text-2xl font-bold font-display text-brand-green">
+            {item.price_mode === "free" ? "Free" : "Price on request"}
+          </p>
+        ) : (
+          item.price_cents != null && (
+            <div className="flex items-baseline gap-2">
+              <p className="text-2xl font-bold font-display text-brand-green">
+                {formatZAR(item.price_cents)}
+              </p>
+              {item.price_negotiable && (
+                <Badge className="bg-brand-green/10 text-brand-green text-xs">Negotiable</Badge>
+              )}
+            </div>
+          )
         )}
 
         <Separator />
@@ -1284,12 +1357,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
             Account
           </h4>
           <div className="text-sm text-muted-foreground space-y-1">
-            <p>
-              <span className="text-muted-foreground">ID:</span>{" "}
-              <code className="text-xs bg-muted px-1 py-0.5 rounded">
-                {item.owner_id?.slice(0, 12)}…
-              </code>
-            </p>
+            {item.owner_name && <p className="text-foreground">{item.owner_name}</p>}
             {item.buyer_verification_required && (
               <p className="flex items-center gap-1 text-amber-600">
                 <ShieldCheck className="h-3.5 w-3.5" />

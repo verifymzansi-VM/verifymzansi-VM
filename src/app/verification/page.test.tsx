@@ -166,6 +166,11 @@ async function takeCameraPhoto() {
   fireEvent.click(await screen.findByRole("button", { name: /Take test photo/i }));
 }
 
+/** Ticks the staff route's consent box on the ID step. */
+function agreeToStaffReview() {
+  fireEvent.click(screen.getByRole("checkbox", { name: /staff compare my selfie/i }));
+}
+
 describe("VerificationPage", () => {
   // The page is large and the coverage-excluded lane runs five heavy jsdom
   // files side by side. A wait that takes about 0.3 s alone can take over 1 s
@@ -912,6 +917,7 @@ describe("VerificationPage", () => {
     });
 
     await takeCameraPhoto();
+    agreeToStaffReview();
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /^Continue$/i })).toBeEnabled();
     });
@@ -963,6 +969,7 @@ describe("VerificationPage", () => {
     });
 
     await takeCameraPhoto();
+    agreeToStaffReview();
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /^Continue$/i })).toBeEnabled();
     });
@@ -1007,6 +1014,7 @@ describe("VerificationPage", () => {
 
     photo.bytes = 5 * 1024 * 1024;
     await takeCameraPhoto();
+    agreeToStaffReview();
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /^Continue$/i })).toBeEnabled();
     });
@@ -1038,6 +1046,7 @@ describe("VerificationPage", () => {
     });
 
     await takeCameraPhoto();
+    agreeToStaffReview();
 
     fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
 
@@ -1069,7 +1078,67 @@ describe("VerificationPage", () => {
     const selfieBody = (verificationUploadCalls.at(-1)![1] as RequestInit).body as FormData;
     expect(selfieBody.get("docType")).toBe("selfie");
     expect(selfieBody.get("livenessPassed")).toBe("true");
+    // The consent travels with the ID photo only.
+    expect(selfieBody.get("consentVersion")).toBeNull();
+    const idBody = (verificationUploadCalls[0][1] as RequestInit).body as FormData;
+    expect(idBody.get("docType")).toBe("id_document");
+    expect(idBody.get("consentVersion")).toBe("identity-review-consent-v1");
     expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it("asks for the separate consent before staff compare the photos, once, before the ID photo is sent", async () => {
+    statusResponse = jsonResponse(
+      buildStatusPayload({
+        steps: [{ step_type: "phone", status: "approved" }],
+      }),
+      200
+    );
+
+    render(<VerificationPage />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/13-digit SA ID number/i)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/All first names \(as on your ID\)/i), {
+      target: { value: "Sipho" },
+    });
+    fireEvent.change(screen.getByLabelText(/Surname \(as on your ID\)/i), {
+      target: { value: "Mokoena" },
+    });
+    fireEvent.change(screen.getByLabelText(/13-digit SA ID number/i), {
+      target: { value: "8001015009087" },
+    });
+    await takeCameraPhoto();
+
+    const consent = screen.getByRole("checkbox", { name: /staff compare my selfie/i });
+    expect(consent).not.toBeChecked();
+    expect(screen.getByRole("link", { name: "privacy policy" })).toHaveAttribute(
+      "href",
+      "/privacy"
+    );
+    expect(
+      screen.getByText(/My ID photo is deleted 30 days after the decision on my check/i)
+    ).toBeInTheDocument();
+    // Everything else is ready: only the consent holds the photo back.
+    expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
+    agreeToStaffReview();
+    expect(screen.getByRole("button", { name: /^Continue$/i })).toBeEnabled();
+    agreeToStaffReview();
+    expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
+    expect(fetchCalls().some(([input]) => String(input).includes("/api/verification/upload"))).toBe(
+      false
+    );
+    agreeToStaffReview();
+    fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Step 3: Selfie/i })).toBeInTheDocument();
+    });
+    // Back on the ID step after the photo was sent, nothing is asked again.
+    fireEvent.click(screen.getByRole("button", { name: /^Back$/i }));
+    await waitFor(() => {
+      expect(screen.getByLabelText(/13-digit SA ID number/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("checkbox", { name: /staff compare my selfie/i })).toBeNull();
   });
 
   it("labels the names as on the ID and continues on a phone with the typed details", async () => {
@@ -1110,6 +1179,15 @@ describe("VerificationPage", () => {
     fireEvent.change(screen.getByLabelText(/13-digit SA ID number/i), {
       target: { value: "8001015009087" },
     });
+    // Without the consent for staff to compare the photos, no phone link either.
+    fireEvent.click(screen.getByRole("button", { name: /Continue on your phone/i }));
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Tick the box to agree first" })
+    );
+    expect(
+      fetchCalls().some(([input]) => String(input).includes("/api/verification/handoff"))
+    ).toBe(false);
+    agreeToStaffReview();
     fireEvent.click(screen.getByRole("button", { name: /Continue on your phone/i }));
 
     await screen.findByRole("heading", { name: /Step 2: Continue on your phone/i });
@@ -1122,6 +1200,7 @@ describe("VerificationPage", () => {
         idNumber: "8001015009087",
         firstName: "Thando Sipho",
         lastName: "Dlamini",
+        consentVersion: "identity-review-consent-v1",
       });
     });
     expect(
@@ -1220,7 +1299,7 @@ describe("VerificationPage", () => {
       await waitFor(() => expect(posts()).toHaveLength(1));
       expect(JSON.parse(String((posts()[0][1] as RequestInit).body))).toEqual({
         consent: true,
-        consentVersion: "identity-check-consent-v1",
+        consentVersion: "identity-check-consent-v2",
         firstName: "Thando Sipho",
         lastName: "Dlamini",
       });
@@ -1540,6 +1619,7 @@ describe("VerificationPage", () => {
     });
 
     await takeCameraPhoto();
+    agreeToStaffReview();
 
     fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
 

@@ -3678,7 +3678,8 @@
       "name": "reserve_frontend_verification_upload",
       "updates": [
         "updates/20261104000046_restored_verification_transport.sql",
-        "updates/20261104162910_preserved_identity_review_workflow.sql"
+        "updates/20261104162910_preserved_identity_review_workflow.sql",
+        "updates/20261130180549_identity_review_consent.sql"
       ],
       "arguments": [
         {
@@ -3705,6 +3706,11 @@
           "name": "p_last_name",
           "sqlType": "text",
           "optional": true
+        },
+        {
+          "name": "p_consent_version",
+          "sqlType": "text",
+          "optional": true
         }
       ],
       "returns": "jsonb",
@@ -3714,7 +3720,7 @@
         "authenticated": true,
         "service_role": false
       },
-      "authority": "Current confirmed active member and live matching session; owner derives from auth.uid(), request digest binds immutable native evidence reservation"
+      "authority": "Current confirmed active member and live matching session; owner derives from auth.uid(), request digest binds immutable native evidence reservation. An ID photo (id_front) needs p_consent_version naming the current consent words (internal.identity_review_consent_version()), recorded with the time on the receipt, or no receipt is made (PT409, detail identity_review_consent_required); a selfie takes none."
     },
     {
       "name": "record_my_selfie_capture",
@@ -5339,7 +5345,10 @@
     },
     {
       "name": "start_capture_handoff",
-      "updates": ["updates/20261120131212_camera_capture_handoff.sql"],
+      "updates": [
+        "updates/20261120131212_camera_capture_handoff.sql",
+        "updates/20261130180549_identity_review_consent.sql"
+      ],
       "arguments": [
         {
           "name": "p_token_sha256",
@@ -5360,6 +5369,11 @@
           "name": "p_with_id",
           "sqlType": "boolean",
           "optional": true
+        },
+        {
+          "name": "p_consent_version",
+          "sqlType": "text",
+          "optional": true
         }
       ],
       "returns": "jsonb",
@@ -5369,7 +5383,71 @@
         "authenticated": true,
         "service_role": false
       },
-      "authority": "Current member with a live session: stores a Continue on your phone link (SHA-256 of a website-made single-use token) for their own open identity case and this session, valid 15 minutes, with the typed legal names (saved as the ID upload saves them); only the newest link of an account works; at most 5 an hour. Never takes an ID number receipt: with p_with_id the link works only after the website server attaches one (attach_capture_handoff_identity); without it, only when an ID photo of the case is already uploaded. Refused once the identity is accepted or under independent review."
+      "authority": "Current member with a live session: stores a Continue on your phone link (SHA-256 of a website-made single-use token) for their own open identity case and this session, valid 15 minutes, with the typed legal names (saved as the ID upload saves them); only the newest link of an account works; at most 5 an hour. Never takes an ID number receipt: with p_with_id the link works only after the website server attaches one (attach_capture_handoff_identity); without it, only when an ID photo of the case is already uploaded. Refused once the identity is accepted or under independent review. A link with p_with_id needs p_consent_version naming the current consent words (internal.identity_review_consent_version()), recorded with the time on the link and taken by the phone's ID photo receipt, or no link is made (PT409, detail identity_review_consent_required); a link without it takes none."
+    },
+    {
+      "name": "register_identity_submission_with_consent",
+      "updates": ["updates/20261130180549_identity_review_consent.sql"],
+      "arguments": [
+        {
+          "name": "p_case",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_expected_version",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_id_artifact",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_selfie_artifact",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_fingerprint",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_identity_key",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_encrypted_number",
+          "sqlType": "jsonb",
+          "optional": false
+        },
+        {
+          "name": "p_receipt",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_risk_score",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_consent_version",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Website server only: registers a staff-route identity submission it made itself from the member's own ID photo and selfie (the same checks as api.register_identity_submission: clean subject-bound evidence, the expected case version, an active open identity case), with the member's consent for staff to compare the photos. p_consent_version must name the current consent words (internal.identity_review_consent_version()), recorded with the time of the call on the submission, or nothing is registered (PT409, detail identity_review_consent_required)."
     },
     {
       "name": "attach_capture_handoff_identity",
@@ -6602,6 +6680,353 @@
         "service_role": false
       },
       "authority": "Current account:restore capability (admins and governors) and recent authenticator proof: the release requests that can be decided (one waiting request covering every ban row of the number) and the latest 50 released numbers, each with the full number, the reason, the times and the short public names of the staff who asked and approved, and whether the caller asked or may not decide; only numbers someone asked to release, never the whole blocked list, the banned person or their accounts. Records nothing."
+    },
+    {
+      "name": "get_account_closure_credit",
+      "updates": ["updates/20261130230100_staff_tools_and_closure_credit.sql"],
+      "arguments": [
+        {
+          "name": "p_request",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current dsar:manage and payments:view capabilities: for one deletion request whose account is closed, the closure and erasure dates, the end of the 20 business days' notice, each paid line still running at the closure (payment and line ids, plan label, dates, unused whole days after the notice, daily price, R50 fee once per package or single slot, credit and amount left to refund), the suggested credit (never below R0), the account's section 14 refunds recorded since the closure (ids, amounts, status) and the current credit decision. Ids, dates and amounts only; never contacts. Records nothing."
+    },
+    {
+      "name": "record_account_closure_credit",
+      "updates": ["updates/20261130230100_staff_tools_and_closure_credit.sql"],
+      "arguments": [
+        {
+          "name": "p_request",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_decision",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_refund_id",
+          "sqlType": "uuid",
+          "optional": true
+        },
+        {
+          "name": "p_reason",
+          "sqlType": "text",
+          "optional": true
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current payments:refund capability, recent authenticator proof and the staff payment rules (own accepted ID review, not the same person): records the credit decision of a closed, not yet erased account. 'credited' names a section 14 refund of that account recorded after the closure; 'none_due' needs a reason of 5 to 500 characters. A later decision replaces an earlier one; each change is written to the request's event log. Until a decision (or a paid refund) exists, an account whose paid time runs past the notice end is not erased."
+    },
+    {
+      "name": "find_staff_account",
+      "updates": ["updates/20261130230100_staff_tools_and_closure_credit.sql"],
+      "arguments": [
+        {
+          "name": "p_query",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current account:restore capability (admins and governors): one account by its exact email address or account number, never a partial match: id, short public name, joined, closure and erasure dates, ID check state and active restriction count; never the email. Every search, found or not, is recorded for the audit log (the staff member and the account found; never the typed text)."
+    },
+    {
+      "name": "get_staff_house_slots",
+      "updates": ["updates/20261130230100_staff_tools_and_closure_credit.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current free_credit:view capability (admins): each holder of running house slots by short public name, with the number of slots and the last end date. Read only; records nothing."
+    },
+    {
+      "name": "claim_video_copy_jobs",
+      "updates": ["updates/20261201090000_video_light_copies.sql"],
+      "arguments": [
+        {
+          "name": "p_limit",
+          "sqlType": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job): claims up to 4 (1 to 4) ready videos used by a post that have no copies yet, newest first, each for 30 minutes and at most 3 times. Gives each one's id, key, size, a claim token and whether the upload broke the keep rule (convert). Never owners, names or post details."
+    },
+    {
+      "name": "video_copy_claim",
+      "updates": ["updates/20261201090000_video_light_copies.sql"],
+      "arguments": [
+        {
+          "name": "p_object_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_claim_token",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "s",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the upload server, before it stores a video copy): the video's key and length in milliseconds while this claim's token is current, its lease is running and the video is still ready; else null. Reads only."
+    },
+    {
+      "name": "record_video_copies",
+      "updates": [
+        "updates/20261201090000_video_light_copies.sql",
+        "updates/20261201160000_video_copy_retries.sql"
+      ],
+      "arguments": [
+        {
+          "name": "p_object_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_claim_token",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_light",
+          "sqlType": "boolean",
+          "optional": false
+        },
+        {
+          "name": "p_converted",
+          "sqlType": "boolean",
+          "optional": false
+        },
+        {
+          "name": "p_outcome",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job), with the current claim's token: ends the claim. 'done' records which copies were stored (keys made from the video's own key, '.light.mp4' and '.hd.mp4', never taken from the caller); 'busy' frees the video and gives the attempt back; 'failed' frees it for a later run, not before 30 minutes after the first failure and 2 hours after the second ('gave_up' after the third attempt). A video removed meanwhile answers 'removed'. Each answer gives the status and the video's key."
+    },
+    {
+      "name": "start_package_renewal_checkout",
+      "updates": ["updates/20261201093857_b4_packages.sql"],
+      "arguments": [
+        {
+          "name": "p_package_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_slots",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_keep_post_ids",
+          "sqlType": "uuid[]",
+          "optional": false
+        },
+        {
+          "name": "p_expected_total_cents",
+          "sqlType": "bigint",
+          "optional": false
+        },
+        {
+          "name": "p_cooling_off_consent",
+          "sqlType": "boolean",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound quote for the next term of the account's own running Multi-listing package (the package named must be it): only while the owner's sales switch is on; an accepted ID review; from 14 days before the term ends and only while no renewal is bought (PT409 package_renewal_closed); 5 to 250 slots, online at most 100 and internal.online_payment_max_cents() (PT413 package_invoice_required); the term's price per slot, the server total equal to the total shown (PT428); the posts to keep must be in the package, at most one per slot (22023 package_keep_invalid); the renewal consent recorded in the payment; no unpaid package invoice. One payment with one line holding every slot; the same order within 30 minutes continued, another unsent order replaced, one open at Ozow returned."
+    },
+    {
+      "name": "cancel_my_package_renewal",
+      "updates": ["updates/20261201093857_b4_packages.sql"],
+      "arguments": [
+        {
+          "name": "p_package_id",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound: records that the owner asks to cancel their own package's renewal that has not started (PT409 package_renewal_not_waiting otherwise). Changes nothing else; staff refund it with the existing refund tools."
+    },
+    {
+      "name": "get_my_package_options",
+      "updates": ["updates/20261201093857_b4_packages.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound read: the account's own running Multi-listing package (id, term, places, end, the grant naming its team, the team's names, emails and dates added and the emails it invited that have not answered, at most 10 together, whether and from when it can be renewed, the price per slot, the online payment limit and the renewal bought with its cancellation request), the packages the account posts in as a team member and the package teams that invited it (package id, owner's short public name, end). No other account's data beyond the caller's own team."
+    },
+    {
+      "name": "run_my_post_bulk_action",
+      "updates": ["updates/20261201093857_b4_packages.sql"],
+      "arguments": [
+        {
+          "name": "p_request",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_action",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_posts",
+          "sqlType": "jsonb",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound: pause, reactivate, mark sold or send for review 1 to 50 of the caller's own posts (id and expected revision each), each through api.execute_my_frontend_post_action's rules and receipts (request ID derived from p_request and the post); per-post results with the refusal's SQLSTATE and reason; one failure does not stop the others; repeating the request returns the same answers."
+    },
+    {
+      "name": "import_my_listing_drafts",
+      "updates": ["updates/20261201093857_b4_packages.sql"],
+      "arguments": [
+        {
+          "name": "p_requests",
+          "sqlType": "uuid[]",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound: 1 to 100 of the caller's own staged single-post form commands (new Mzansi Market listings, staged by the website's server after the post form's checks) saved as private drafts exactly as the post form saves them, without sending them for review; only for an account that posts into a running Multi-listing package (PT402 package_required); the draft allowance applies per row; per-row results; a repeated row returns its first answer."
+    },
+    {
+      "name": "get_staff_packages",
+      "updates": ["updates/20261201093857_b4_packages.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current payments:view capability: the latest 200 Multi-listing packages, those with a problem first: owner id and short public name, term, slots bought, places, state, dates, posts held, the renewal bought, team members' short public names, each purchase line (payment and line ids, reference, category, slots, amount, statuses, dates, cancellation request) and problems (unpaid package invoice, failing post move, renewal cancellation waiting for a refund). Read only; never contacts."
+    },
+    {
+      "name": "video_copies_health",
+      "updates": ["updates/20261201160000_video_copy_retries.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "s",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job): two counts of ready videos used by a post that have no copies, those still waiting an hour after upload with tries left ('waiting') and those with no tries left and no live claim ('gave_up'). Never ids, keys, owners or post details. Read only."
+    },
+    {
+      "name": "requeue_video_copies",
+      "updates": ["updates/20261201160000_video_copy_retries.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the owner, in the SQL editor): gives every ready video that gave up three fresh tries, and sends every ready video converted to a separate '.hd.mp4' file through the job again (its recorded copies stay until the new run records its own); videos with a live claim are left alone; no post changes. Answers the two counts only."
+    },
+    {
+      "name": "held_videos",
+      "updates": ["updates/20261201160000_video_copy_retries.sql"],
+      "arguments": [
+        {
+          "name": "p_posts",
+          "sqlType": "uuid[]",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Signed in: for up to 50 posts, the videos still waiting for the server's conversion ('processing') or that gave up ('failed'), with each one's post and key; only on the caller's own posts, or on any post for staff holding post:moderate. Read only."
     }
   ]
 }

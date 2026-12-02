@@ -59,6 +59,7 @@ describe("Health route", () => {
         africasTalking: { status: "ok", detail: "Africa's Talking OTP env is present" },
         turnstile: { status: "ok", detail: "Turnstile site and secret keys are present" },
         rateLimiter: { status: "ok", detail: "Shared rate limiter env is present" },
+        videoCopies: { status: "ok", detail: "Video copies key configured" },
         audit: { status: "ok", failureCount: 0 },
       },
     });
@@ -102,6 +103,7 @@ describe("Health route", () => {
         africasTalking: { status: "ok", detail: "Africa's Talking OTP env is present" },
         turnstile: { status: "ok", detail: "Turnstile site and secret keys are present" },
         rateLimiter: { status: "ok", detail: "Shared rate limiter env is present" },
+        videoCopies: { status: "ok", detail: "Video copies key configured" },
         audit: { status: "ok", failureCount: 0 },
       },
     });

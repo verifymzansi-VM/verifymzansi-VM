@@ -22,7 +22,7 @@ interface PostingTermsConsentProps {
   onCheckedChange: (checked: boolean) => void;
   error?: string;
   /** What is being posted, in the sentence ("this business post"). */
-  subject?: "post" | "business post" | "tourism or event post";
+  subject?: "post" | "business post" | "tourism or event post" | "posts";
   accent?: keyof typeof ACCENTS;
 }
 
@@ -49,7 +49,8 @@ export function PostingTermsConsent({
       />
       <span>
         I accept the VerifyMzansi posting terms, including the free-post visibility period and my
-        responsibility for the accuracy and legality of this {subject}.{" "}
+        responsibility for the accuracy and legality of{" "}
+        {subject === "posts" ? "these posts" : `this ${subject}`}.{" "}
         <a className={`font-semibold ${colours.link} underline underline-offset-2`} href="/terms">
           View terms
         </a>

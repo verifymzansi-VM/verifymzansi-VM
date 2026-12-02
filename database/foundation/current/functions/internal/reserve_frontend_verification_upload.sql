@@ -1,7 +1,7 @@
 -- Generated from the replay of database/foundation by `pnpm db:foundation:snapshot`.
 -- Do not edit; change the schema with a reviewed file in database/foundation/updates/.
 
-CREATE OR REPLACE FUNCTION internal.reserve_frontend_verification_upload(p_request uuid, p_purpose text, p_digest text, p_first_name text DEFAULT NULL::text, p_last_name text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION internal.reserve_frontend_verification_upload(p_request uuid, p_purpose text, p_digest text, p_first_name text DEFAULT NULL::text, p_last_name text DEFAULT NULL::text, p_consent_version text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -13,6 +13,8 @@ begin
   if p_request is null or p_purpose is null or p_purpose not in('id_front','selfie')
     or p_digest is null or p_digest !~ '^[a-f0-9]{64}$' then
     raise exception 'upload request required' using errcode='22023'; end if;
+  if p_purpose='selfie' and p_consent_version is not null then
+    raise exception 'unexpected consent' using errcode='22023'; end if;
   perform internal.lock_verification_subject(actor);
   perform internal.price_draft_actor();
   select * into old from private.frontend_verification_uploads where owner_id=actor and request_id=p_request;
@@ -23,6 +25,10 @@ begin
     return jsonb_build_object('artifact_id',old.artifact_id,'completed',old.completed_at is not null);
   end if;
   if p_purpose='id_front' then
+    -- Staff compare the selfie with this photo: the member's separate consent
+    -- to the current words comes first.
+    if p_consent_version is distinct from internal.identity_review_consent_version() then
+      raise exception 'identity review consent required' using errcode='PT409',detail='identity_review_consent_required'; end if;
     select * into profile from private.profiles where account_id=actor for update;
     if (profile.legal_first_name,profile.legal_last_name) is distinct from (p_first_name,p_last_name) then
       perform internal.save_my_legal_name(profile.revision,p_first_name,p_last_name);
@@ -44,12 +50,14 @@ begin
   end if;
   reserved:=internal.begin_evidence_upload((opened->>'case_id')::uuid,p_purpose);
   select c.version into version from private.evidence_cases c where c.id=(opened->>'case_id')::uuid;
-  insert into private.frontend_verification_uploads(owner_id,request_id,session_id,case_id,case_version,purpose,request_digest,artifact_id,id_request)
+  insert into private.frontend_verification_uploads(owner_id,request_id,session_id,case_id,case_version,purpose,request_digest,artifact_id,id_request,
+      consent_version,consented_at)
     values(actor,p_request,(auth.jwt()->>'session_id')::uuid,(opened->>'case_id')::uuid,version,p_purpose,p_digest,
-      (reserved->>'artifact_id')::uuid,prior);
+      (reserved->>'artifact_id')::uuid,prior,
+      case when p_purpose='id_front' then p_consent_version end,case when p_purpose='id_front' then clock_timestamp() end);
   perform internal.price_draft_actor();
   return jsonb_build_object('artifact_id',(reserved->>'artifact_id')::uuid,'completed',false);
 end$function$;
-alter function internal.reserve_frontend_verification_upload(uuid,text,text,text,text) owner to postgres;
-revoke all on function internal.reserve_frontend_verification_upload(uuid,text,text,text,text) from public;
-grant execute on function internal.reserve_frontend_verification_upload(uuid,text,text,text,text) to authenticated;
+alter function internal.reserve_frontend_verification_upload(uuid,text,text,text,text,text) owner to postgres;
+revoke all on function internal.reserve_frontend_verification_upload(uuid,text,text,text,text,text) from public;
+grant execute on function internal.reserve_frontend_verification_upload(uuid,text,text,text,text,text) to authenticated;

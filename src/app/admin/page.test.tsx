@@ -22,9 +22,9 @@ vi.mock("@/components/layout/page-header", () => ({
     </header>
   ),
 }));
-vi.mock("@/components/admin/home/traffic-panel", () => ({
-  TrafficPanel: () => <section>Website traffic</section>,
-  TrafficPanelSkeleton: () => null,
+vi.mock("@/components/admin/home/site-health", () => ({
+  SiteHealth: () => <section>Website health</section>,
+  SiteHealthSkeleton: () => null,
 }));
 
 import { redirect } from "next/navigation";
@@ -104,7 +104,7 @@ describe("Admin home", () => {
     expect(within(card("Open reports")).getByText("3 past their deadline")).toBeInTheDocument();
     expect(screen.queryByText("Waiting for a decision")).not.toBeInTheDocument();
     expect(screen.queryByText("Platform health")).not.toBeInTheDocument();
-    expect(screen.queryByText("Website traffic")).not.toBeInTheDocument();
+    expect(screen.queryByText("Website health")).not.toBeInTheDocument();
   });
 
   it("gives governors decisions, deadlines and oversight with their totals", async () => {
@@ -157,7 +157,7 @@ describe("Admin home", () => {
     expect(within(row("Reports past deadline")).getByText("3")).toBeInTheDocument();
     expect(screen.getByText("Running")).toBeInTheDocument();
     expect(screen.getByText("Keep at least two admins for recovery")).toBeInTheDocument();
-    expect(screen.getByText("Website traffic")).toBeInTheDocument();
+    expect(screen.getByText("Website health")).toBeInTheDocument();
   });
 
   it("shows Unavailable, never zero, for a section that could not be read", async () => {

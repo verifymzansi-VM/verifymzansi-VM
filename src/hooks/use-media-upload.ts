@@ -6,7 +6,7 @@ import { generateBlurHash } from "@/lib/utils/blurhash";
 import { fetchWithRetry } from "@/lib/utils/fetch-retry";
 import { mediaUploadTimeoutMs } from "@/lib/media/upload-policy";
 import { extractVideoFrame } from "@/lib/media/video-frame";
-import type { VideoSource } from "@/lib/media/video-rule";
+import { videoReportHeaders, type VideoReport, type VideoSource } from "@/lib/media/video-rule";
 
 interface UploadState {
   isUploading: boolean;
@@ -372,10 +372,10 @@ export function useMediaUpload(options: UploadOptions = {}) {
           // Kept, remuxed or converted with the keep rule the server enforces
           // (compress-before-upload.ts); a failure blocks the upload.
           let uploadFile: File;
-          let source: VideoSource;
+          let report: VideoReport;
           try {
             const { prepareVideoUpload } = await import("@/lib/media/compress-before-upload");
-            ({ file: uploadFile, source } = await prepareVideoUpload(file, {
+            ({ file: uploadFile, ...report } = await prepareVideoUpload(file, {
               onProgress: (pct) => {
                 setState((prev) => ({ ...prev, compressionProgress: pct }));
               },
@@ -396,25 +396,24 @@ export function useMediaUpload(options: UploadOptions = {}) {
           }
           // Cancelled (another upload or a reset) while it was prepared.
           if (compAbort.signal.aborted) return null;
-          setVideoSource(source);
+          setVideoSource(report.source);
 
           setState((prev) => ({ ...prev, isCompressing: false, compressionProgress: 100 }));
 
           // 1. Upload through the validated server endpoint
           setState((prev) => ({ ...prev, progress: 2 }));
 
-          const videoForm = new FormData();
-          videoForm.append("files", uploadFile);
-          videoForm.append("video_source", source);
-          videoForm.append("area", area);
-          videoForm.append("bucket", bucket);
-
+          // The video goes as the whole body, with its report in headers
+          // (read once into one buffer by the server).
           const uploadResponse = await fetchWithRetry(
             "/api/media/upload",
             {
               method: "POST",
-              headers: withCsrfHeaders(),
-              body: videoForm,
+              headers: withCsrfHeaders({
+                "Content-Type": "video/mp4",
+                ...videoReportHeaders(report),
+              }),
+              body: uploadFile,
             },
             undefined,
             mediaUploadTimeoutMs(uploadFile.size)

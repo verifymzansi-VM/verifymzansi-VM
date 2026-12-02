@@ -543,6 +543,7 @@ jobs:
           HEALTH_DIAGNOSTIC_TOKEN: ${{ secrets.HEALTH_DIAGNOSTIC_TOKEN }}
           RATE_LIMITER_API_KEY: ${{ secrets.RATE_LIMITER_API_KEY }}
           SITE_MONITOR_API_KEY: ${{ secrets.SITE_MONITOR_API_KEY }}
+          VIDEO_COPIES_SECRET: ${{ secrets.VIDEO_COPIES_SECRET }}
         run: |
           node scripts/prepare-cloudflare-candidate-secrets.mjs --include-workers
           pnpm run cloudflare:secrets:check -- --env=production "--pending-secrets-file=$RUNNER_TEMP/cloudflare-candidate-secrets.json"
@@ -690,6 +691,40 @@ jobs:
         if: always() && steps.public-verify.outcome == 'failure'
         run: |
           echo "::warning::Public/auth browser verification failed. This check is non-blocking because edge challenges can reject CI runner traffic. Review artifacts before release sign-off."
+
+      # Light copies and converted videos (video plan, phase 3): a scheduled
+      # Worker with a Cloudflare Container running FFmpeg. Wrangler builds the
+      # container image with the runner's Docker and pushes it to Cloudflare's
+      # registry. It holds only its own job credential (VIDEO_COPIES_SECRET, the
+      # same value the website got in its candidate secrets), which the website
+      # accepts on the video copies routes only. Without the GitHub secret the
+      # step fails (and never falls back to another key).
+      # Deployed after the release is healthy and never fails it. Without this
+      # Worker no video gets a light copy and no held video (an upload the
+      # server must convert, kept private) is converted: those posts cannot be
+      # approved, and the website's hourly ALERT and its health check say so.
+      - name: Deploy Video Copies Worker
+        id: deploy-video-copies
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VIDEO_COPIES_SECRET: ${{ secrets.VIDEO_COPIES_SECRET }}
+        run: |
+          if [ -z "$VIDEO_COPIES_SECRET" ]; then
+            echo "::error title=VIDEO_COPIES_SECRET missing::Add the GitHub secret VIDEO_COPIES_SECRET (a random value of at least 32 characters) and re-run the deploy."
+            exit 1
+          fi
+          secrets="$RUNNER_TEMP/cloudflare-video-copies-secrets.json"
+          trap 'rm -f -- "$secrets"' EXIT
+          node -e 'const k = process.env.VIDEO_COPIES_SECRET; require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ VIDEO_COPIES_SECRET: k }), { mode: 0o600, flag: "wx" })' "$secrets"
+          pnpm exec wrangler deploy --config wrangler.video-copies.toml --tag "$DEPLOY_TARGET_SHA" --secrets-file "$secrets"
+
+      - name: Annotate video copies deploy failure
+        if: steps.deploy-video-copies.outcome == 'failure'
+        run: |
+          echo "::error title=Video copies Worker not deployed::The release is live, but no video is converted or gets a light copy until verifymzansi-video-copies deploys: posts whose video the server must convert cannot be approved meanwhile. See the deploy step's log (VIDEO_COPIES_SECRET missing, or the API token lacks Containers Edit)."
+          echo "**Video copies Worker not deployed**: the release is live; videos the server must convert wait (their posts cannot be approved) until it deploys." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload safety gate artifacts (if present)
         if: always()

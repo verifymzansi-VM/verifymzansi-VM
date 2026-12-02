@@ -30,6 +30,7 @@ vi.mock("@/lib/foundation/post-manager", () => ({ readRestoredPostManager: vi.fn
 
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 
 vi.mock("next/link", () => ({
@@ -177,12 +178,13 @@ describe("Dashboard listings page", () => {
     expect(
       screen.getByRole("button", { name: "More actions for Demo bakkie" })
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Drafts (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Drafts (2)" })).toBeInTheDocument();
     expect(document.querySelector('a[href="/post/create-listing?copy=listing-copy"]')).toBeTruthy();
     expect(screen.getByText(/deleted 14 days after your last change/)).toBeInTheDocument();
     expect(screen.getByText(/Will be deleted on 18 March 2026/)).toBeInTheDocument();
-    // Only copies are listed: the 14-day rule covers them alone.
-    expect(screen.queryByText("Not a copy")).not.toBeInTheDocument();
+    // Every draft is listed (plan B4): a spreadsheet draft opens the edit form.
+    expect(document.querySelector('a[href="/post/edit-listing/draft-not-a-copy"]')).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Select Not a copy" })).toBeInTheDocument();
     expect(readFoundationMySlotPackage).toHaveBeenCalledWith(session.api);
   });
 
@@ -197,7 +199,8 @@ describe("Dashboard listings page", () => {
     postManager(copyPosts);
     render(await ListingsPage({ searchParams: Promise.resolve({}) }));
     expect(screen.queryByRole("button", { name: /More actions/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Drafts/ })).not.toBeInTheDocument();
+    // Drafts are listed whatever the switch (plan B4: spreadsheet drafts).
+    expect(screen.getByRole("button", { name: "Drafts (2)" })).toBeInTheDocument();
     expect(screen.queryByText("Live (1)")).toBeInTheDocument();
   });
 

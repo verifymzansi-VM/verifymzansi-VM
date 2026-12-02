@@ -50,6 +50,7 @@
     "security:audit:all": "tsx scripts/security-audit.ts --all",
     "payments:audit": "tsx scripts/payment-security-audit.ts",
     "licenses:check": "tsx scripts/check-licenses.ts",
+    "templates:spreadsheet": "tsx scripts/generate-spreadsheet-templates.ts",
     "secret-scan": "tsx scripts/secret-scan.ts",
     "emails:auth-templates": "tsx scripts/generate-auth-email-templates.ts",
     "secret-scan:strict": "tsx scripts/secret-scan.ts --strict",
@@ -86,7 +87,8 @@
     "db:foundation:snapshot": "node scripts/generate-foundation-snapshot.mjs",
     "db:foundation:api-check": "node scripts/check-foundation-api-drift.mjs",
     "db:foundation:lint": "node scripts/lint-foundation-sql.mjs",
-    "db:foundation:lifecycle-test": "node scripts/test-foundation-suites.mjs scripts/test-foundation-lifecycle-guards.mjs scripts/test-foundation-staff-rules.mjs scripts/test-foundation-selfie-capture.mjs scripts/test-foundation-payment-start-retry.mjs scripts/test-foundation-fk-indexes.mjs scripts/test-foundation-public-default-privileges.mjs scripts/test-foundation-payment-alerts.mjs scripts/test-foundation-posting-terms-v4.mjs scripts/test-foundation-posting-terms-switch.mjs scripts/test-foundation-individual-slots.mjs scripts/test-foundation-google-signup-name.mjs scripts/test-foundation-staff-payment-fixes.mjs scripts/test-foundation-retire-old-staff-reversals.mjs scripts/test-foundation-communication-choices.mjs scripts/test-foundation-staff-invoice-payments.mjs scripts/test-foundation-ozow-api-refunds.mjs scripts/test-foundation-bank-transfer-consent-fixes.mjs scripts/test-foundation-customer-invoices.mjs scripts/test-foundation-slot-renewals.mjs scripts/test-foundation-slot-packages.mjs scripts/test-foundation-account-erasure.mjs scripts/test-foundation-phone-in-use-before-sms.mjs scripts/test-foundation-ban-blocks-phone-numbers.mjs scripts/test-foundation-online-payment-limit.mjs scripts/test-foundation-skipped-email-status.mjs scripts/test-foundation-access-matrix.mjs scripts/test-foundation-member-notices.mjs scripts/test-foundation-remove-sample-post-hide-list.mjs scripts/test-foundation-bank-transfer-expiry.mjs scripts/test-foundation-staff-data-minimisation.mjs scripts/test-foundation-refund-follow-ups.mjs scripts/test-foundation-package-invoices.mjs scripts/test-foundation-privacy-tightening-2.mjs scripts/test-foundation-house-slots.mjs scripts/test-foundation-package-gap-fixes.mjs scripts/test-foundation-post-views-and-likes.mjs scripts/test-foundation-signup-mode.mjs scripts/test-foundation-package-add-slots.mjs scripts/test-foundation-sms-daily-limit.mjs scripts/test-foundation-camera-capture-handoff.mjs scripts/test-foundation-staff-operations-health.mjs scripts/test-foundation-identity-record-disclosure.mjs scripts/test-foundation-privacy-export-simple.mjs scripts/test-foundation-staff-sales-and-vat.mjs scripts/test-foundation-automatic-identity-checks.mjs scripts/test-foundation-post-performance-stats.mjs scripts/test-foundation-business-storefront.mjs scripts/test-foundation-one-person-admin-mode.mjs scripts/test-foundation-copy-a-post.mjs scripts/test-foundation-identity-keep-for.mjs scripts/test-foundation-fair-showroom.mjs scripts/test-foundation-term-ending-notice.mjs scripts/test-foundation-free-credits.mjs scripts/test-foundation-free-credit-reminder.mjs scripts/test-foundation-post-templates.mjs scripts/test-foundation-posting-terms-v6.mjs scripts/test-foundation-identity-check-consent.mjs scripts/test-foundation-retire-paid-addons.mjs scripts/test-foundation-lost-days.mjs scripts/test-foundation-lost-email-alert.mjs scripts/test-foundation-staff-part-refunds.mjs scripts/test-foundation-small-lifecycle-rules.mjs scripts/test-foundation-admin-removal-needs-approval.mjs scripts/test-foundation-change-verified-place.mjs scripts/test-foundation-end-admin-role-before-restriction.mjs scripts/test-foundation-part-refund-follow-ups.mjs scripts/test-foundation-email-alert-follow-ups.mjs scripts/test-foundation-release-one-phone-number.mjs scripts/test-foundation-lifecycle-rule-follow-ups.mjs scripts/test-foundation-staff-access-follow-ups.mjs scripts/test-foundation-video-length.mjs scripts/test-foundation-keep-for-periods.mjs scripts/test-foundation-invoice-pay-link.mjs scripts/test-foundation-catalogue-filters.mjs scripts/test-foundation-allowance-package-running.mjs scripts/test-foundation-business-check-retention.mjs scripts/test-foundation-public-presentation-fields.mjs scripts/test-foundation-reveal-business-contacts.mjs scripts/test-foundation-video-upload-facts.mjs scripts/test-foundation-close-unused-commands.mjs scripts/test-foundation-posting-form-display-fields.mjs",
+    "test:load:video-upload": "node --conditions=react-server --expose-gc --import tsx scripts/load-test-video-upload.mjs",
+    "db:foundation:lifecycle-test": "node scripts/test-foundation-suites.mjs scripts/test-foundation-lifecycle-guards.mjs scripts/test-foundation-staff-rules.mjs scripts/test-foundation-selfie-capture.mjs scripts/test-foundation-payment-start-retry.mjs scripts/test-foundation-fk-indexes.mjs scripts/test-foundation-public-default-privileges.mjs scripts/test-foundation-payment-alerts.mjs scripts/test-foundation-posting-terms-v4.mjs scripts/test-foundation-posting-terms-switch.mjs scripts/test-foundation-individual-slots.mjs scripts/test-foundation-google-signup-name.mjs scripts/test-foundation-staff-payment-fixes.mjs scripts/test-foundation-retire-old-staff-reversals.mjs scripts/test-foundation-communication-choices.mjs scripts/test-foundation-staff-invoice-payments.mjs scripts/test-foundation-ozow-api-refunds.mjs scripts/test-foundation-bank-transfer-consent-fixes.mjs scripts/test-foundation-customer-invoices.mjs scripts/test-foundation-slot-renewals.mjs scripts/test-foundation-slot-packages.mjs scripts/test-foundation-account-erasure.mjs scripts/test-foundation-phone-in-use-before-sms.mjs scripts/test-foundation-ban-blocks-phone-numbers.mjs scripts/test-foundation-online-payment-limit.mjs scripts/test-foundation-skipped-email-status.mjs scripts/test-foundation-access-matrix.mjs scripts/test-foundation-member-notices.mjs scripts/test-foundation-remove-sample-post-hide-list.mjs scripts/test-foundation-bank-transfer-expiry.mjs scripts/test-foundation-staff-data-minimisation.mjs scripts/test-foundation-refund-follow-ups.mjs scripts/test-foundation-package-invoices.mjs scripts/test-foundation-privacy-tightening-2.mjs scripts/test-foundation-house-slots.mjs scripts/test-foundation-package-gap-fixes.mjs scripts/test-foundation-post-views-and-likes.mjs scripts/test-foundation-signup-mode.mjs scripts/test-foundation-package-add-slots.mjs scripts/test-foundation-sms-daily-limit.mjs scripts/test-foundation-camera-capture-handoff.mjs scripts/test-foundation-staff-operations-health.mjs scripts/test-foundation-identity-record-disclosure.mjs scripts/test-foundation-privacy-export-simple.mjs scripts/test-foundation-staff-sales-and-vat.mjs scripts/test-foundation-automatic-identity-checks.mjs scripts/test-foundation-post-performance-stats.mjs scripts/test-foundation-business-storefront.mjs scripts/test-foundation-one-person-admin-mode.mjs scripts/test-foundation-copy-a-post.mjs scripts/test-foundation-identity-keep-for.mjs scripts/test-foundation-fair-showroom.mjs scripts/test-foundation-term-ending-notice.mjs scripts/test-foundation-free-credits.mjs scripts/test-foundation-free-credit-reminder.mjs scripts/test-foundation-post-templates.mjs scripts/test-foundation-posting-terms-v6.mjs scripts/test-foundation-identity-check-consent.mjs scripts/test-foundation-retire-paid-addons.mjs scripts/test-foundation-lost-days.mjs scripts/test-foundation-lost-email-alert.mjs scripts/test-foundation-staff-part-refunds.mjs scripts/test-foundation-small-lifecycle-rules.mjs scripts/test-foundation-admin-removal-needs-approval.mjs scripts/test-foundation-change-verified-place.mjs scripts/test-foundation-end-admin-role-before-restriction.mjs scripts/test-foundation-part-refund-follow-ups.mjs scripts/test-foundation-email-alert-follow-ups.mjs scripts/test-foundation-release-one-phone-number.mjs scripts/test-foundation-lifecycle-rule-follow-ups.mjs scripts/test-foundation-staff-access-follow-ups.mjs scripts/test-foundation-video-length.mjs scripts/test-foundation-keep-for-periods.mjs scripts/test-foundation-invoice-pay-link.mjs scripts/test-foundation-catalogue-filters.mjs scripts/test-foundation-allowance-package-running.mjs scripts/test-foundation-business-check-retention.mjs scripts/test-foundation-public-presentation-fields.mjs scripts/test-foundation-reveal-business-contacts.mjs scripts/test-foundation-video-upload-facts.mjs scripts/test-foundation-close-unused-commands.mjs scripts/test-foundation-posting-form-display-fields.mjs scripts/test-foundation-package-sales-on.mjs scripts/test-foundation-identity-review-consent.mjs scripts/test-foundation-deleted-post-media.mjs scripts/test-foundation-identity-check-consent-v2.mjs scripts/test-foundation-staff-tools-and-closure-credit.mjs scripts/test-foundation-video-light-copies.mjs scripts/test-foundation-video-copy-retries.mjs scripts/test-foundation-b4-packages.mjs",
     "preflight": "tsx scripts/check-node-version.ts && tsx scripts/preflight-check.ts",
     "preflight:prod": "tsx scripts/check-node-version.ts && tsx scripts/preflight-check.ts --mode=production",
     "preflight:foundation": "tsx scripts/check-node-version.ts && tsx scripts/preflight-foundation.ts",
@@ -108,7 +110,7 @@
     "generate:api-types": "pnpm exec openapi-typescript docs/openapi.json -o src/lib/api/v1.d.ts && pnpm exec prettier --write src/lib/api/v1.d.ts",
     "quality:openapi-drift": "tsx scripts/check-openapi-drift.ts",
     "quality:lighthouse": "node scripts/run-lighthouse.mjs",
-    "test:tooling": "node --import tsx --test scripts/audit-tooling.test.ts scripts/branch-ruleset.test.mjs scripts/foundation-replay.test.mjs scripts/foundation-snapshot.test.mjs scripts/foundation-api-drift.test.mjs scripts/foundation-sql-lint.test.mjs scripts/foundation-suite-runner.test.mjs scripts/foundation-e2e-target.test.mjs scripts/minimatch-compat.test.mjs scripts/run-lighthouse.test.mjs scripts/cloudflare-security.test.mjs scripts/checker-fixtures.test.ts scripts/backend-foundation.test.mjs docs/backend-foundation/tools/field-dispositions.test.mjs docs/backend-foundation/tools/post-field-proposals.test.mjs docs/backend-foundation/tools/apply-field-contracts.test.mjs scripts/foundation-native-lock.test.mjs scripts/foundation-api-contracts.test.mjs scripts/foundation-baseline-http.test.mjs scripts/foundation-baseline-guard.test.mjs scripts/foundation-api-openapi.test.mjs scripts/foundation-native-sql-barrier.test.mjs scripts/lint-staged-scope.test.mjs scripts/sentry-worker-runtime.test.mjs scripts/body-parser-runtime.test.mjs scripts/data-backend-config.test.mjs scripts/foundation-deployment.test.ts scripts/cloudflare-build-fingerprint.test.mjs scripts/source-database-tools.test.mjs scripts/foundation-runtime-api.test.mjs scripts/foundation-update-order.test.mjs scripts/foundation-error-reasons.test.mjs scripts/legacy-surface.test.mjs scripts/visual-diff-summary.test.mjs scripts/foundation-visual.test.mjs scripts/e2e-foundation-summary.test.mjs scripts/foundation-native-failure-summary.test.mjs scripts/next-typecheck-skip.test.mjs scripts/launch-config-build.test.mjs scripts/frontend-freeze.test.mjs scripts/foundation-native-isolation.test.mjs scripts/foundation-native-paths.test.mjs scripts/worker-size.test.mjs scripts/historical-docs.test.mjs scripts/doc-links.test.mjs scripts/check-foundation-hosted-exposure.test.mjs scripts/check-changes.test.mjs scripts/dangerous-html-allowlist.test.mjs scripts/e2e-fake-camera-isolation.test.mjs scripts/limits-register.test.mjs scripts/limits-sql.test.mjs scripts/limits-sql-bounds.test.mjs scripts/limits-sql-packages.test.mjs scripts/limits-sql-cases.test.mjs scripts/limits-sql-reads.test.mjs && pnpm cloudflare:types:companions:check && pnpm test:cloudflare:companions && pnpm test:cloudflare:offload && pnpm share-image:default --check && pnpm test:site-monitor:runtime",
+    "test:tooling": "node --import tsx --test scripts/audit-tooling.test.ts scripts/branch-ruleset.test.mjs scripts/foundation-replay.test.mjs scripts/foundation-snapshot.test.mjs scripts/foundation-api-drift.test.mjs scripts/foundation-sql-lint.test.mjs scripts/foundation-suite-runner.test.mjs scripts/foundation-e2e-target.test.mjs scripts/minimatch-compat.test.mjs scripts/run-lighthouse.test.mjs scripts/cloudflare-security.test.mjs scripts/checker-fixtures.test.ts scripts/backend-foundation.test.mjs docs/backend-foundation/tools/field-dispositions.test.mjs docs/backend-foundation/tools/post-field-proposals.test.mjs docs/backend-foundation/tools/apply-field-contracts.test.mjs scripts/foundation-native-lock.test.mjs scripts/foundation-api-contracts.test.mjs scripts/foundation-baseline-http.test.mjs scripts/foundation-baseline-guard.test.mjs scripts/foundation-api-openapi.test.mjs scripts/foundation-native-sql-barrier.test.mjs scripts/lint-staged-scope.test.mjs scripts/sentry-worker-runtime.test.mjs scripts/body-parser-runtime.test.mjs scripts/data-backend-config.test.mjs scripts/foundation-deployment.test.ts scripts/cloudflare-build-fingerprint.test.mjs scripts/source-database-tools.test.mjs scripts/foundation-runtime-api.test.mjs scripts/foundation-update-order.test.mjs scripts/foundation-error-reasons.test.mjs scripts/legacy-surface.test.mjs scripts/visual-diff-summary.test.mjs scripts/foundation-visual.test.mjs scripts/e2e-foundation-summary.test.mjs scripts/foundation-native-failure-summary.test.mjs scripts/next-typecheck-skip.test.mjs scripts/launch-config-build.test.mjs scripts/frontend-freeze.test.mjs scripts/foundation-native-isolation.test.mjs scripts/foundation-native-paths.test.mjs scripts/worker-size.test.mjs scripts/historical-docs.test.mjs scripts/doc-links.test.mjs scripts/check-foundation-hosted-exposure.test.mjs scripts/check-changes.test.mjs scripts/dangerous-html-allowlist.test.mjs scripts/e2e-fake-camera-isolation.test.mjs scripts/e2e-project-specs.test.mjs scripts/limits-register.test.mjs scripts/limits-sql.test.mjs scripts/limits-sql-bounds.test.mjs scripts/limits-sql-packages.test.mjs scripts/limits-sql-cases.test.mjs scripts/limits-sql-reads.test.mjs && pnpm cloudflare:types:companions:check && pnpm test:cloudflare:companions && pnpm test:cloudflare:offload && pnpm share-image:default --check && pnpm test:site-monitor:runtime",
     "test:foundation:local": "node --test scripts/backend-foundation.test.mjs docs/backend-foundation/tools/field-dispositions.test.mjs && node scripts/test-foundation-transport.mjs",
     "test:e2e:foundation": "pnpm exec playwright test --config=playwright.foundation.config.ts",
     "test:e2e:launch-config": "pnpm exec playwright test --config=playwright.launch-config.config.ts",
@@ -127,6 +129,8 @@
     "check:legacy-surface": "node scripts/check-legacy-surface.mjs",
     "check:frontend-freeze": "node scripts/check-frontend-freeze.mjs",
     "check:limits-register": "node scripts/check-limits-register.mjs",
+    "check:push": "tsx scripts/check-push.ts",
+    "test:ci-config": "pnpm exec vitest run src/__tests__/ci-honest-reporting.test.ts src/__tests__/deployment-workflow.test.ts src/__tests__/staging-isolation.test.ts src/__tests__/workflow-secret-scope.test.ts src/__tests__/scheduled-jobs-on-foundation.test.ts src/__tests__/cloudflare-preflight.test.ts src/__tests__/foundation-companion-workers.test.ts src/lib/payments/checkout-origins.test.ts src/lib/foundation/billing-checkout-origin.test.ts src/lib/foundation/billing-runtime.test.ts",
     "foundation:baseline:replay": "node scripts/replay-foundation-baseline.mjs",
     "cloudflare:types:companions": "node scripts/generate-companion-types.mjs",
     "cloudflare:types:companions:check": "node scripts/generate-companion-types.mjs --check",
@@ -164,11 +168,14 @@
     "framer-motion": "^13.4.3",
     "heic2any": "^0.0.4",
     "lucide-react": "^1.52.0",
+    "mediabunny": "1.56.1",
     "next": "16.4.5",
     "next-themes": "^0.4.6",
+    "papaparse": "5.7.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-hook-form": "^7.89.0",
+    "read-excel-file": "9.3.20",
     "resend": "^6.32.0",
     "server-only": "^0.0.1",
     "sharp": "^0.35.5",
@@ -196,6 +203,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
     "@types/node": "^26.6.5",
+    "@types/papaparse": "5.5.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/spdx-expression-parse": "^4.0.0",
@@ -208,12 +216,14 @@
     "eslint-config-next": "16.4.5",
     "eslint-plugin-security": "^4.2.0",
     "fast-check": "4.10.2",
+    "glob": "14.0.6",
     "husky": "^9.1.7",
     "jscpd": "^4.3.0",
     "jsdom": "^30.1.2",
     "knip": "^6.41.0",
     "lighthouse": "^13.5.0",
     "lint-staged": "^17.5.1",
+    "minimatch": "11.0.8",
     "only-allow": "^1.2.2",
     "openapi-typescript": "^7.13.0",
     "playwright": "^1.64.0",
@@ -231,9 +241,7 @@
     "typescript-eslint": "^8.71.2",
     "vite": "^7.3.7",
     "vitest": "^4.1.12",
-    "wrangler": "4.149.0",
-    "glob": "14.0.2",
-    "minimatch": "11.0.1"
+    "wrangler": "4.149.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -250,7 +258,9 @@
       "vite@>=7.0.0 <7.3.7": "7.3.7",
       "path-to-regexp@>=8.0.0 <8.4.0": "8.4.0",
       "form-data@>=4.0.0 <4.0.6": "4.0.6",
-      "ws@>=7.0.0 <7.5.13": "7.5.13",
+      "ws@>=7.0.0 <7.5.14": "7.5.14",
+      "ws@>=8.0.0 <8.23.0": "8.23.0",
+      "terser@>=5.0.0 <5.51.3": "5.51.3",
       "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
       "undici@>=6.0.0 <6.29.1": "6.29.1",
       "undici@>=7.0.0 <7.30.1": "7.30.1",
@@ -279,13 +289,13 @@
       "proxy-addr@<2.0.8": "2.0.8",
       "sharp@<0.35.5": "0.35.5",
       "qs@<6.16.1": "6.16.1",
-      "glob@>=9.0.0 <=14.0.1": "14.0.2",
-      "minimatch": "11.0.1"
+      "glob@>=9.0.0 <14.0.6": "14.0.6",
+      "minimatch": "11.0.8"
     },
     "patchedDependencies": {
       "braces@3.0.3": "patches/braces@3.0.3.patch",
       "@sentry/nextjs@10.75.2": "patches/@sentry__nextjs@10.75.2.patch",
-      "minimatch@11.0.1": "patches/minimatch@11.0.1.patch"
+      "minimatch@11.0.8": "patches/minimatch@11.0.8.patch"
     }
   }
 }

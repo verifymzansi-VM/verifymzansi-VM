@@ -95,6 +95,39 @@ describe("DsarActionButtons", () => {
     expect(screen.queryByRole("button", { name: /complete request/i })).not.toBeInTheDocument();
   });
 
+  it("keeps Reject on a deletion in progress (it stops an erasure ordered by mistake)", async () => {
+    render(
+      <DsarActionButtons
+        requestId={requestId}
+        status="in_progress"
+        requestType="deletion"
+        identityVerified
+        revision={3}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /reject request/i }));
+    await waitFor(() => expect(refreshMock).toHaveBeenCalledOnce());
+    const [url, options] = vi.mocked(global.fetch).mock.calls[0];
+    expect(url).toBe("/api/admin/dsar/decide");
+    expect(JSON.parse(options!.body as string)).toEqual({
+      requestId,
+      decision: "reject",
+      revision: 3,
+    });
+  });
+
+  it("offers no Reject on another request in progress", () => {
+    render(
+      <DsarActionButtons
+        requestId={requestId}
+        status="in_progress"
+        requestType="access"
+        identityVerified
+      />
+    );
+    expect(screen.queryByRole("button", { name: /reject request/i })).not.toBeInTheDocument();
+  });
+
   it("requires an explicit identity confirmation before enabling completion after refresh", async () => {
     const { rerender } = render(
       <DsarActionButtons

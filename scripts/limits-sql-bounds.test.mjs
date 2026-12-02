@@ -86,6 +86,7 @@ const MAIL_KINDS = [
   "staff_report",
   "sticker_renewal_reminder",
   "invoice_issued",
+  "package_team_invite",
 ];
 const batch = (id, command, max, error) => ({
   id,
@@ -114,6 +115,7 @@ const ROWS = [
     /invalid lost email alert limit/
   ),
   batch("LIM-F-claim_media_cleanup", "claim_media_cleanup", 500, /limit 1 to 500/),
+  batch("LIM-F-claim_video_copy_jobs", "claim_video_copy_jobs", 4, /limit 1 to 4/),
   batch("LIM-F-claim_notification_outbox", "claim_notification_outbox", 50, /invalid limit/),
   batch(
     "LIM-F-claim_ozow_refund_checks",
@@ -196,7 +198,7 @@ const ROWS = [
     error: /invalid payment summary request/,
   },
   {
-    // 28 kinds are supported; a 29th (unknown) kind is refused by the count
+    // 29 kinds are supported; a 30th (unknown) kind is refused by the count
     // before the unknown-kind rule ("unsupported mail kind") sees it.
     id: "LIM-F-claim_supported_notification_outbox",
     as: "service",

@@ -9,6 +9,7 @@ import {
 import type { R2Bucket } from "@cloudflare/workers-types";
 import { createLogger } from "@/lib/utils/logger";
 import { isPlaywrightFoundationCopy } from "@/lib/supabase/playwright-mode";
+import { MEDIA_CACHE_CONTROL } from "@/lib/media/upload-policy";
 
 const log = createLogger("Storage");
 
@@ -406,7 +407,7 @@ export async function uploadToR2(params: UploadParams): Promise<UploadResult> {
   const cacheControl =
     params.bucket === (process.env.R2_PRIVATE_BUCKET || "verifymzansi-private")
       ? "private, no-store"
-      : "public, max-age=31536000, immutable";
+      : MEDIA_CACHE_CONTROL;
   const binding = await getR2BucketBinding(params.bucket);
   if (binding) {
     const result = await binding.put(params.key, new Uint8Array(buffer), {
@@ -686,4 +687,98 @@ export async function getR2ObjectBytes(
     contentType: response.ContentType,
     contentLength: response.ContentLength,
   };
+}
+
+/**
+ * Writes bytes at a key, replacing what is there (the video copies job: a
+ * copy made on a fresh claim replaces one left by an earlier attempt). Throws
+ * when storage does not confirm the write.
+ */
+export async function putR2Bytes(
+  bucket: string,
+  key: string,
+  bytes: Uint8Array,
+  metadata: { contentType: string; cacheControl: string }
+): Promise<void> {
+  assertSafeStorageKey(key);
+  const fixture = await playwrightStoragePath(bucket, key);
+  if (fixture) {
+    const fs = await import("node:fs/promises");
+    const path = await import("node:path");
+    await fs.mkdir(path.dirname(fixture), { recursive: true });
+    await fs.writeFile(fixture, bytes);
+    return;
+  }
+  const binding = await getR2BucketBinding(bucket);
+  if (binding) {
+    const written = await binding.put(key, bytes, { httpMetadata: metadata });
+    if (!written) throw new Error("R2 write was not confirmed");
+    return;
+  }
+  await getR2Client().send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: bytes,
+      ContentType: metadata.contentType,
+      CacheControl: metadata.cacheControl,
+    }),
+    r2SendOptions(r2TransferTimeoutMs(bytes.byteLength))
+  );
+}
+
+/**
+ * A stored object (or the byte range asked for) as a stream, with the whole
+ * object's size, or null when it is missing.
+ */
+export async function getR2ObjectStream(
+  bucket: string,
+  key: string,
+  range?: { offset: number; length: number }
+): Promise<{ body: ReadableStream<Uint8Array>; size: number; contentType?: string } | null> {
+  assertSafeStorageKey(key);
+  const fixture = await playwrightStoragePath(bucket, key);
+  if (fixture) {
+    const fs = await import("node:fs/promises");
+    try {
+      const bytes = new Uint8Array(await fs.readFile(fixture));
+      const part = range ? bytes.slice(range.offset, range.offset + range.length) : bytes;
+      return { body: new Blob([part]).stream(), size: bytes.byteLength };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+  const binding = await getR2BucketBinding(bucket);
+  if (binding) {
+    const object = await binding.get(key, range ? { range } : undefined);
+    return object && "body" in object
+      ? {
+          body: object.body as unknown as ReadableStream<Uint8Array>,
+          size: object.size,
+          contentType: object.httpMetadata?.contentType,
+        }
+      : null;
+  }
+  try {
+    const response = await getR2Client().send(
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        ...(range ? { Range: `bytes=${range.offset}-${range.offset + range.length - 1}` } : {}),
+      }),
+      r2SendOptions(r2TransferTimeoutMs())
+    );
+    const total = Number(response.ContentRange?.split("/")[1] ?? response.ContentLength);
+    if (!response.Body || !Number.isFinite(total)) return null;
+    return {
+      body: response.Body.transformToWebStream() as ReadableStream<Uint8Array>,
+      size: total,
+      contentType: response.ContentType,
+    };
+  } catch (error) {
+    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 404) return null;
+    throw error;
+  }
 }

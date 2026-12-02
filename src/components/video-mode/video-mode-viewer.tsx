@@ -30,7 +30,11 @@ import { useAutoHide } from "@/components/video-mode/use-auto-hide";
 import { captionBottom, captionTop } from "@/components/video-mode/letterbox";
 import { useConstrainedNetwork, VideoModeMedia } from "@/components/video-mode/video-mode-media";
 import { VideoModeSeek } from "@/components/video-mode/video-mode-seek";
-import { useVideoModeFeed, type VideoModePost } from "@/components/video-mode/use-video-mode-feed";
+import {
+  useVideoModeFeed,
+  type VideoModePost,
+  type VideoModeStart,
+} from "@/components/video-mode/use-video-mode-feed";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDwellView } from "@/components/immersive/use-dwell-view";
 import {
@@ -52,6 +56,8 @@ import { VIDEO_MODE_FROM_KEY } from "@/lib/feed/video-mode-keys";
 import { AREA_ORDER, nextArea, rolloverBrowse, rolloverCue } from "@/lib/feed/rollover";
 import { useVideoMuteStore } from "@/stores/video-mute-store";
 import { cn } from "@/lib/utils";
+import { VideoQualityButton } from "@/components/ui/video-quality-button";
+import { useVideoSource } from "@/hooks/use-video-source";
 
 /** Movement before a gesture picks an axis, and the edge strip left to the system's back gesture. */
 const AXIS_LOCK_PX = 10;
@@ -334,9 +340,12 @@ type Gesture = {
 
 export function VideoModeViewer({
   initialBrowse,
+  start,
   fixtures,
 }: {
   initialBrowse: FeedBrowse;
+  /** The feed and its first post, read with the page (a fresh visit only). */
+  start?: VideoModeStart | null;
   /** Development demo at /dev/video-mode: fixed posts, no analytics, no storage. */
   fixtures?: FeedSlide[];
 }) {
@@ -370,6 +379,7 @@ export function VideoModeViewer({
 
   const feed = useVideoModeFeed({
     initialBrowse,
+    start: initialPosition.ctx || initialPosition.post ? null : start,
     ctx: initialPosition.ctx,
     activeId: active.id,
     fixtures,
@@ -785,6 +795,7 @@ export function VideoModeViewer({
   const browseValue = feed.browse;
   const filterCount = activeFilterCount(browseValue);
   const activeMedia = activeSlide?.media[Math.min(mediaIndex, activeSlide.media.length - 1)];
+  const playback = useVideoSource(activeMedia?.kind === "video" ? activeMedia.url : undefined);
   const views = activeSlide ? activeSlide.engagement.views + (viewCounts[activeSlide.key] ?? 0) : 0;
   const announcement = ended
     ? posts.length === 0
@@ -994,6 +1005,14 @@ export function VideoModeViewer({
           onToggle={toggleSound}
           inert={cleanView && !muted}
           className={cn("top-[calc(env(safe-area-inset-top)+12px)] z-30", !muted && "vm-chrome")}
+        />
+      ) : null}
+      {/* ── HD, beside the sound button: the light copy or HD for every video ── */}
+      {activeMedia?.kind === "video" && !ended && playback.canChoose ? (
+        <VideoQualityButton
+          hd={playback.hd}
+          inert={cleanView}
+          className="vm-chrome left-[calc(50%+1.5rem)] top-[calc(env(safe-area-inset-top)+12px)] z-30"
         />
       ) : null}
 

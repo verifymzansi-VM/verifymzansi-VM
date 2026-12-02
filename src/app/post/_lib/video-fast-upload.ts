@@ -6,7 +6,7 @@ import {
 import { MAX_VIDEO_ORIGINAL_BYTES } from "@/lib/media/upload-policy";
 import { extractVideoFrame } from "@/lib/media/video-frame";
 import { VIDEO_COVER_NEEDED } from "@/lib/forms/video-cover-photo";
-import type { VideoSource } from "@/lib/media/video-rule";
+import type { VideoReport } from "@/lib/media/video-rule";
 import { MAX_VIDEO_SECONDS, videoLengthProblem } from "@/lib/media/video-length";
 import { readVideoLengthSeconds } from "@/lib/media/video-length-client";
 import { normalizeSelectedFile } from "@/lib/utils/media-upload";
@@ -25,9 +25,19 @@ const uploadedVideos = new WeakMap<
  * starts after the pick-time preparation can show it. An entry lives only
  * while its preparation runs and is removed when it settles.
  */
+type PreparationListener = (percent: number, secondsLeft: number | null) => void;
 const preparationProgress = new Map<
   File,
-  { percent: number; listeners: Set<(p: number) => void> }
+  {
+    /** The bar: never goes back, also when a fallback encoder takes over. */
+    percent: number;
+    /** The current encoder's own percent, which the estimate is paced by. */
+    attempt: number;
+    /** Where the bar was when the current encoder started. */
+    base: number;
+    startedAt: number;
+    listeners: Set<PreparationListener>;
+  }
 >();
 
 /** The video's progress on the submit screen: converting first, then sending. */
@@ -36,17 +46,34 @@ export type VideoUploadProgress = {
   percent: number;
   /** The file this reading is for, so several videos can share one progress bar. */
   file?: File;
+  /** While converting: about how many seconds are left, once there is a pace to go by. */
+  secondsLeft?: number | null;
 };
+
+/**
+ * Seconds left of a conversion at its pace so far (finding 240: phones took
+ * up to 162 s with no estimate). Null for the first 3 seconds and 5%, when
+ * the pace is not yet known, and at 100%.
+ */
+export function conversionSecondsLeft(
+  startedAt: number,
+  percent: number,
+  now = Date.now()
+): number | null {
+  const elapsed = (now - startedAt) / 1000;
+  if (percent < 5 || percent >= 100 || elapsed < 3) return null;
+  return Math.ceil((elapsed * (100 - percent)) / percent);
+}
 
 /** How many preparations are still reporting progress (for tests). */
 export function pendingVideoPreparationCount(): number {
   return preparationProgress.size;
 }
 
-function watchPreparation(file: File, listener: (percent: number) => void): () => void {
+function watchPreparation(file: File, listener: PreparationListener): () => void {
   const entry = preparationProgress.get(file);
   if (!entry) return () => {};
-  listener(entry.percent);
+  listener(entry.percent, conversionSecondsLeft(entry.startedAt, entry.attempt));
   entry.listeners.add(listener);
   return () => entry.listeners.delete(listener);
 }
@@ -81,21 +108,34 @@ async function prepareVideoForUpload(file: File): Promise<PreparedVideo> {
     return existing;
   }
 
-  const progress = { percent: 0, listeners: new Set<(p: number) => void>() };
+  const progress = {
+    percent: 0,
+    attempt: 0,
+    base: 0,
+    startedAt: Date.now(),
+    listeners: new Set<PreparationListener>(),
+  };
   preparationProgress.set(file, progress);
-  const onProgress = (percent: number) => {
-    progress.percent = percent;
-    for (const listener of progress.listeners) listener(percent);
+  const onProgress = (attempt: number) => {
+    // A fallback encoder starts again from 0%: the estimate's pace starts again
+    // with it, and the bar fills what is left from where it stood, so both
+    // reach the end together. The bar keeps at least 10% to fill, so a failed
+    // attempt that reached 100% does not leave it full while time counts down.
+    if (attempt < progress.attempt) {
+      progress.startedAt = Date.now();
+      progress.base = Math.min(progress.percent, 90);
+    }
+    progress.attempt = attempt;
+    progress.percent = Math.round(progress.base + ((100 - progress.base) * attempt) / 100);
+    const left = conversionSecondsLeft(progress.startedAt, attempt);
+    for (const listener of progress.listeners) listener(progress.percent, left);
   };
 
   // Kept as it is when it meets the keep rule, else remuxed or converted; a
   // video whose headers cannot be read is converted, so what is uploaded can
   // be measured (an empty track or a trailer can hide its length).
   const prepared = prepareVideoUpload(file, { onProgress })
-    .then(({ file: preparedFile, source }) => ({
-      file: normalizeSelectedFile(preparedFile),
-      source,
-    }))
+    .then((prepared) => ({ ...prepared, file: normalizeSelectedFile(prepared.file) }))
     .catch((error) => {
       preparedVideoUploads.delete(file);
       throw error;
@@ -188,7 +228,7 @@ export async function uploadVideoWithFastPath({
   uploadViaServer: (
     file: File,
     onUploadProgress: (percent: number) => void,
-    source: VideoSource
+    report: VideoReport
   ) => Promise<string>;
   /** The post kind's limit: events 60 s, every other video 120 s. */
   maxSeconds?: number;
@@ -214,8 +254,8 @@ export async function uploadVideoWithFastPath({
   const entry = { promise: Promise.resolve(""), expires: Infinity };
   entry.promise = (async () => {
     const preparing = prepareVideoForUpload(file);
-    const stopWatching = watchPreparation(file, (percent) =>
-      onProgress?.({ phase: "preparing", percent, file })
+    const stopWatching = watchPreparation(file, (percent, secondsLeft) =>
+      onProgress?.({ phase: "preparing", percent, file, secondsLeft })
     );
     let prepared: PreparedVideo;
     try {
@@ -233,7 +273,7 @@ export async function uploadVideoWithFastPath({
       return uploadViaServer(
         uploadFile,
         (percent) => onProgress?.({ phase: "uploading", percent, file }),
-        prepared.source
+        prepared
       );
     });
     if (!url) throw new Error("Video upload returned no URL. Please retry.");

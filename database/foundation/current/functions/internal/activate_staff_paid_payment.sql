@@ -79,7 +79,8 @@ begin
         -- A Multi-listing package (20261114154823): one package per account
         -- at a time.
         perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('slot-package:'||pay.owner_id::text, 707));
-        if snap->>'category' is distinct from 'slot_package_add' and internal.slot_package_open(pay.owner_id) then
+        if coalesce(snap->>'category', '') not in ('slot_package_add', 'slot_package_renewal')
+            and internal.slot_package_open(pay.owner_id) then
           raise exception 'the account already has a package; refund this payment, or activate it once that package has ended'
             using errcode='PT409', detail='package_active';
         end if;
@@ -97,6 +98,14 @@ begin
             (select l.slot_count from private.payment_lines l where l.payment_id = pay.id and l.line_number = 1)) then
           raise exception 'the package these slots were added to has ended or has no room; refund this payment in full'
             using errcode='PT409', detail='package_ended';
+        end if;
+        -- The next term of a package (B4): only while that package can still
+        -- be renewed.
+        if snap->>'category' = 'slot_package_renewal' and not internal.slot_package_renewal_ok(pay.owner_id,
+            (snap->>'package_id')::uuid,
+            (select l.slot_count from private.payment_lines l where l.payment_id = pay.id and l.line_number = 1)) then
+          raise exception 'the package this renewal was for has ended or is already renewed; refund this payment in full'
+            using errcode='PT409', detail='package_renewal_closed';
         end if;
       else
         -- Within the person's Individual slot limit (every account of the

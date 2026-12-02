@@ -45,10 +45,12 @@ jobs:
         with:
           node-version: "22"
           cache: "pnpm"
-      - run: pnpm install --frozen-lockfile
+      - id: install
+        run: pnpm install --frozen-lockfile
       - name: Replay the foundation schema, check its access-policy invariants and fingerprint
         run: pnpm db:foundation:replay
       - name: Regenerate the readable schema snapshot (database/foundation/current)
+        id: snapshot
         run: pnpm db:foundation:snapshot
       - name: Fail when the committed snapshot is out of date
         run: |
@@ -59,20 +61,27 @@ jobs:
             echo "$untracked"
             exit 1
           fi
+      # The checks below are independent of each other: each still runs when an
+      # earlier one fails (once the snapshot, or install, they read succeeded),
+      # so one run names every failure. The job stays red if any step failed.
       - name: Check the API manifests and runtime types against the replay
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' }}
         run: pnpm db:foundation:api-check
       # Renaming a database error reason without updating the shared list
       # (src/lib/foundation/error-reasons.ts) fails here (roadmap M6.6).
       - name: Check the shared error-reason list against the current schema
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' }}
         run: node scripts/check-foundation-error-reasons.mjs
       # Every enforced limit is in docs/testing/limits-register.json with its
       # current value and a test that names it (launch checklist item 43).
       - name: Check the limits register against the current schema and code
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' }}
         run: node scripts/check-limits-register.mjs
       # Safe order: every update file has an applied-register line, and an API
       # command or argument removed or renamed against the base commit needs a
       # recorded second step (database/foundation/contract-steps.json).
       - name: Check the update register and API removals against the base commit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           EVENT_NAME: ${{ github.event_name }}
           BEFORE_SHA: ${{ github.event.before }}
@@ -149,27 +158,35 @@ jobs:
           FOUNDATION_STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FOUNDATION_STAGING_SUPABASE_PUBLISHABLE_KEY }}
         run: pnpm exec tsx scripts/check-foundation-update-drift.ts --target=staging
 
-  # plpgsql_check over every plpgsql function of the replayed schema, in a
-  # throwaway network-less Postgres 17 container (the Supabase image that ships
-  # plpgsql_check). Fails on any error not reviewed in lint-baseline.json and on
-  # more warnings than the baseline.
+  # The foundation database checks on the replayed schema, in throwaway
+  # network-less Postgres 17 containers (the Supabase image that ships
+  # plpgsql_check). Four jobs; only the last, `foundation-sql-lint`, is the
+  # required check:
+  #   - foundation-sql-scope ("Database checks: changed files") decides whether
+  #     the pull request touches the checks' inputs;
+  #   - foundation-sql-plpgsql ("Database lint (plpgsql_check)") runs
+  #     plpgsql_check over every plpgsql function. Fails on any error not
+  #     reviewed in lint-baseline.json and on more warnings than the baseline;
+  #   - foundation-sql-behaviour ("Database behaviour (1/2)" and "(2/2)") runs
+  #     the post lifecycle, staff rule and payment behaviour suites, half on
+  #     each runner (scripts/test-foundation-suites.mjs --shard). One job held
+  #     the lint and every suite and took 12 to 15 minutes (November 2026);
+  #   - foundation-sql-lint is green only when the lint and both behaviour
+  #     halves passed, or when no input changed and they were skipped for that
+  #     reason (like the aggregate `e2e-foundation` job).
   #
-  # Like foundation-native: a first step decides whether the pull request
-  # touches the lint's inputs; when it does not, the job ends green without
-  # pulling the image, so the required check still reports. Runs on main and
-  # manual runs always lint in full. On a draft pull request (without the
-  # run-full-ci label) the job reports under another name, so the required
-  # check waits for the full run that "Ready for review" starts.
-  foundation-sql-lint:
-    name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci')) && 'foundation-sql-lint (draft, not run)' || 'foundation-sql-lint' }}
+  # Like foundation-native: when a pull request touches none of the inputs the
+  # lint and behaviour jobs are skipped without pulling the image, and the
+  # required check still reports green. Runs on main and manual runs always
+  # check in full. On a draft pull request (without the run-full-ci label)
+  # nothing runs and the required check reports under another name, so it
+  # waits for the full run that "Ready for review" starts.
+  foundation-sql-scope:
+    name: "Database checks: changed files"
     runs-on: ubuntu-latest
-    # The behaviour suites, each in its own replayed database, took 12 to 13
-    # of this job's 14 minutes one after another (19 November 2026). They now
-    # run side by side (scripts/test-foundation-suites.mjs): 4 at once on a
-    # 4-core machine took 476 s instead of 1446 s; CI runs 3 at once (see the
-    # step below). 30 minutes leaves room for a slow run and for the image
-    # pull's worst case (about 8.5 minutes).
-    timeout-minutes: 30
+    timeout-minutes: 3
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -223,29 +240,101 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "No foundation SQL lint inputs changed; the lint is skipped and this check passes."
           fi
-      - if: steps.scope.outputs.run == 'true'
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+
+  # Independent of the behaviour halves: each still runs when another fails,
+  # so one run names every failure.
+  foundation-sql-plpgsql:
+    name: Database lint (plpgsql_check)
+    needs: foundation-sql-scope
+    if: needs.foundation-sql-scope.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    # The image pull's worst case is about 8.5 minutes; the lint itself is short.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: "pnpm"
-      - if: steps.scope.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       # By digest from GHCR with retries, then from ECR Public (same digest),
       # whose anonymous limit on shared runner addresses failed this job.
       - name: Pull the pinned Postgres image
-        if: steps.scope.outputs.run == 'true'
         run: node -e "import('./scripts/lib/foundation-sql-lint.mjs').then((m) => m.pullLintImage())"
       - name: Lint the replayed foundation SQL with plpgsql_check
-        if: steps.scope.outputs.run == 'true'
         run: pnpm db:foundation:lint
-      - name: Post lifecycle and staff rule behaviour on the replayed schema
-        if: steps.scope.outputs.run == 'true'
+
+  # The behaviour suites in two halves on two runners: every second suite of
+  # the db:foundation:lifecycle-test list each, so together they run every
+  # suite exactly once (scripts/foundation-suite-runner.test.mjs).
+  foundation-sql-behaviour:
+    name: Database behaviour (${{ matrix.shard }}/2)
+    needs: foundation-sql-scope
+    if: needs.foundation-sql-scope.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    # About half of the suites' 8 to 12 minutes each, plus the image pull's
+    # worst case (about 8.5 minutes).
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - name: Pull the pinned Postgres image
+        run: node -e "import('./scripts/lib/foundation-sql-lint.mjs').then((m) => m.pullLintImage())"
+      - name: Post lifecycle and staff rule behaviour on the replayed schema (${{ matrix.shard }}/2)
+        env:
+          SHARD: ${{ matrix.shard }}
         # 3 at once, not the runner's 4: some race tests hold a lock for a fixed
         # 400-700 ms and expect the other side to be waiting by then, so one
         # core is left free to keep their timing slack.
-        run: pnpm db:foundation:lifecycle-test --jobs=3
+        run: pnpm db:foundation:lifecycle-test --jobs=3 --shard="$SHARD/2"
+
+  # The single required check for the database lint and behaviour.
+  foundation-sql-lint:
+    name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci')) && 'foundation-sql-lint (draft, not run)' || 'foundation-sql-lint' }}
+    runs-on: ubuntu-latest
+    needs: [foundation-sql-scope, foundation-sql-plpgsql, foundation-sql-behaviour]
+    if: ${{ !cancelled() }}
+    timeout-minutes: 5
+    steps:
+      - name: The database lint and both behaviour halves passed
+        env:
+          SCOPE: ${{ needs.foundation-sql-scope.result }}
+          RUN: ${{ needs.foundation-sql-scope.outputs.run }}
+          LINT: ${{ needs.foundation-sql-plpgsql.result }}
+          BEHAVIOUR: ${{ needs.foundation-sql-behaviour.result }}
+          DRAFT_NOT_RUN: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') }}
+        run: |
+          if [ "$DRAFT_NOT_RUN" = "true" ]; then
+            echo "Draft pull request: the database checks run once it is marked ready for review (or with the run-full-ci label)."
+            exit 0
+          fi
+          if [ "$SCOPE" != "success" ]; then
+            echo "::error::Could not decide whether the database checks' inputs changed ($SCOPE)."
+            exit 1
+          fi
+          if [ "$RUN" = "false" ] && [ "$LINT" = "skipped" ] && [ "$BEHAVIOUR" = "skipped" ]; then
+            echo "No foundation SQL lint inputs changed: the lint and behaviour suites were not needed."
+            exit 0
+          fi
+          echo "Database lint: $LINT; database behaviour (both halves): $BEHAVIOUR"
+          if [ "$RUN" != "true" ] || [ "$LINT" != "success" ] || [ "$BEHAVIOUR" != "success" ]; then
+            echo "::error::The database lint or a behaviour half did not pass. Its job log names the failing suites."
+            exit 1
+          fi
 
   lint-type-security:
     runs-on: ubuntu-latest
@@ -259,12 +348,15 @@ jobs:
         with:
           node-version: "22"
           cache: "pnpm"
-      - run: pnpm install --frozen-lockfile
+      - id: install
+        run: pnpm install --frozen-lockfile
       - name: Shared static policy
         run: pnpm safety:ci-review -- --checks=format,lint,types,openapi,imports,legacy-surface,frontend-freeze,secrets,licenses,dependencies
       # M0.15b: the staging copy exists and shares no project, bucket, KV
-      # namespace, companion Worker or address with production.
+      # namespace, companion Worker or address with production. Still runs when
+      # the static policy fails, so one run names both.
       - name: Staging is isolated from production
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm cloudflare:staging:isolation -- --require-staging
       - name: Preserve audit evidence
         if: always()
@@ -438,7 +530,11 @@ jobs:
   unit-api-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 31
+    # lint-type-security is only a gate here (no outputs or files are used).
+    # On pull requests this job runs even when that gate fails, so one run
+    # shows every failure; pushes and manual runs still wait for it to pass.
     needs: lint-type-security
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.lint-type-security.result == 'success') }}
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
@@ -465,7 +561,9 @@ jobs:
   build-route-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Gate only; on pull requests runs even when it fails (see unit-api-contract).
     needs: lint-type-security
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.lint-type-security.result == 'success') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -479,15 +577,21 @@ jobs:
       - name: Prepare isolated foundation configuration
         run: node scripts/prepare-cloudflare-runtime-check.mjs
       - name: Build Cloudflare app
+        id: build
         run: pnpm run build:cloudflare
+      # The four build checks below are independent: each runs when the build
+      # succeeded, even if an earlier check failed, so one run names every
+      # failure. The job stays red if any step failed.
       - name: Verify built Worker startup in workerd
         timeout-minutes: 5
         run: pnpm test:cloudflare:startup
       # Cloudflare refuses a compressed Worker over 10 MB; stay under 9.5 MB.
       - name: Worker size budget
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 5
         run: pnpm check:worker-size
       - name: Verify critical payment routes in build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           echo "Checking critical payment routes exist in build output..."
           MISSING=0
@@ -508,6 +612,7 @@ jobs:
       # The Ozow payment callback, verification start and pricing
       # (scripts/lib/built-routes.mjs), checked in the generated route manifest.
       - name: Verify required routes in the build manifest
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node scripts/check-built-routes.mjs
       # The Worker runtime proof (the startup check's report and the build
       # fingerprint), formerly uploaded by the separate "Foundation Worker
@@ -547,7 +652,9 @@ jobs:
     # Pushes to main and manual runs always compare in full.
     name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci')) && 'Visual regression (chosen frontend) (draft, not run)' || 'Visual regression (chosen frontend)' }}
     runs-on: ubuntu-latest
+    # Gate only; on pull requests runs even when it fails (see unit-api-contract).
     needs: lint-type-security
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.lint-type-security.result == 'success') }}
     # Expected about 12-14 minutes (install, stack, build, image, 33 pictures);
     # locally on 4 cores: fresh stack 0.5-1, build 4.6, pictures about 2.
     # Step ceilings: stack 5, build 10, image 5, pictures 10.
@@ -740,7 +847,9 @@ jobs:
     name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci')) && 'bundle-analysis (draft, not run)' || 'bundle-analysis' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Gate only; on pull requests runs even when it fails (see unit-api-contract).
     needs: lint-type-security
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.lint-type-security.result == 'success') }}
     env:
       # Measurement build only; lint-type-security runs tsc on this commit.
       VERIFYMZANSI_SKIP_NEXT_TYPECHECK: "1"
@@ -817,9 +926,12 @@ jobs:
         with:
           node-version: "22"
           cache: "pnpm"
-      - run: pnpm install --frozen-lockfile
+      - id: install
+        run: pnpm install --frozen-lockfile
       - run: pnpm test:tooling
-      - run: pnpm safety:ci-review -- --dry-run --skip-optional
+      # Independent of the tooling tests: still runs when they fail.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm safety:ci-review -- --dry-run --skip-optional
 
   # Release gate (test plan step 10). On main, the two suites that run the
   # production (foundation) schema are part of this CI run, so the deploy,

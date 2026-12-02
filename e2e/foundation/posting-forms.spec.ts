@@ -34,12 +34,8 @@ test.setTimeout(180_000);
 // second form would be refused for the allowance, not tested.
 let member: VerifiedMember;
 let ref = "";
-test.beforeAll(async ({ browserName }, testInfo) => {
-  test.skip(
-    browserName !== "chromium" || testInfo.project.name !== "chromium",
-    "Desktop posting flows run once, in the chromium project."
-  );
-});
+// Desktop posting flows run once, in chromium (DESKTOP_ONLY_SPECS in
+// playwright.foundation.config.ts).
 
 test.beforeEach(async ({ context }) => {
   member = await registerVerifiedMember("posting");

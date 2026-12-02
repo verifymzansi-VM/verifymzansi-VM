@@ -8,6 +8,7 @@ import {
   sendDsarExtensionEmail,
   sendDsarRejectedEmail,
   sendDsarSubmissionEmail,
+  sendErasureOrderedEmail,
 } from "../services/email";
 
 const date = z.iso.datetime({ offset: true });
@@ -16,7 +17,16 @@ const jobSchema = z
     id: z.uuid(),
     request_id: z.uuid(),
     // "approved" and "exported" since 20261118072601_staff_data_minimisation.sql.
-    kind: z.enum(["submitted", "extended", "completed", "rejected", "approved", "exported"]),
+    // "erasure_ordered" since 20261130230100_staff_tools_and_closure_credit.sql.
+    kind: z.enum([
+      "submitted",
+      "extended",
+      "completed",
+      "rejected",
+      "approved",
+      "exported",
+      "erasure_ordered",
+    ]),
     recipient: z.email(),
     claim_token: z.uuid(),
     locked_until: date,
@@ -25,7 +35,8 @@ const jobSchema = z
   })
   .refine(
     (j) =>
-      Boolean(j.due) === (j.kind === "extended" || j.kind === "submitted") &&
+      Boolean(j.due) ===
+        (j.kind === "extended" || j.kind === "submitted" || j.kind === "erasure_ordered") &&
       Boolean(j.reason) === (j.kind === "extended")
   );
 /** Limits from the job run. `claimSignal` cuts the claim off early enough
@@ -71,6 +82,8 @@ export async function runFoundationPrivacyNotice(
           return sendDsarApprovedEmail(job.recipient, reference, key);
         case "exported":
           return sendDsarExportedEmail(job.recipient, reference, key);
+        case "erasure_ordered":
+          return sendErasureOrderedEmail(job.recipient, reference, job.due!, key);
       }
     });
     delivered = result.success;

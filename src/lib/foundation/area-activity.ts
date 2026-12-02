@@ -35,6 +35,10 @@ export async function readFrontendAreaActivity(
               area: z.enum(["market", "business", "tourism_events"]).nullable(),
               action: z.string().regex(/^[a-z_]{1,100}$/),
               created_at: z.iso.datetime({ offset: true }),
+              // 20261130230100_staff_tools_and_closure_credit.sql (#413): the
+              // post title (null once deleted) and the staff member's short name.
+              title: z.string().max(200).nullable(),
+              actor_name: z.string().max(120).nullable(),
             })
           )
           .max(limit),
@@ -46,8 +50,9 @@ export async function readFrontendAreaActivity(
           v.items.every((e) => !area || e.area === area)
       )
   );
-  const items: AuditLogEntry[] = result.items.map((row) => ({
+  const items: AuditLogEntry[] = result.items.map(({ title, ...row }) => ({
     ...row,
+    target_label: title,
     area: row.area ? restoredArea(row.area) : null,
     metadata: {},
   }));

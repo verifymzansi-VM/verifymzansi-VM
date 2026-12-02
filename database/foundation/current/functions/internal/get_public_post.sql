@@ -18,8 +18,13 @@ AS $function$
       'timezone',e.timezone) else null end,
     'condition', case when p.kind='listing' then d.facets->>'condition' end,
     'media', coalesce((select jsonb_agg(jsonb_build_object('purpose', pm.purpose, 'position', pm.position,
-        'object_key', m.object_key, 'kind', m.kind, 'width', m.width, 'height', m.height,
-        'focal_x', pm.focal_x, 'focal_y', pm.focal_y) order by pm.purpose, pm.position)
+        'object_key', case when m.kind = 'video' then coalesce(m.converted_key, m.object_key) else m.object_key end,
+        'kind', m.kind, 'width', m.width, 'height', m.height,
+        'focal_x', pm.focal_x, 'focal_y', pm.focal_y)
+        -- Only a video whose light copy exists gets 'has_light' (the website
+        -- before this update parses these rows strictly).
+        || case when m.light_key is not null then jsonb_build_object('has_light', true) else '{}'::jsonb end
+        order by pm.purpose, pm.position)
       from private.post_media pm join private.media_objects m on m.id = pm.object_id
       where pm.post_id = p.id and m.state = 'ready'), '[]'),
     'seller', jsonb_build_object(

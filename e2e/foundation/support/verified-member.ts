@@ -132,7 +132,9 @@ async function verifyIdentity(copy: TestCopy, ownerId: string, token: string) {
   const version = Number(
     queryTestCopy(`select version from private.evidence_cases where id = '${caseId}';`)
   );
-  const submitted = await serviceCall("register_identity_submission", {
+  // A staff-route submission carries the member's consent for staff to
+  // compare the photos.
+  const submitted = await serviceCall("register_identity_submission_with_consent", {
     p_case: caseId,
     p_expected_version: version,
     p_id_artifact: artifacts[0],
@@ -142,6 +144,7 @@ async function verifyIdentity(copy: TestCopy, ownerId: string, token: string) {
     p_encrypted_number: processed.encryptedNumber,
     p_receipt: randomUUID(),
     p_risk_score: 10,
+    p_consent_version: "identity-review-consent-v1",
   });
   const admin = await signIn(copy, "admin");
   const lease = await call(copy, "claim_evidence_case", { p_case_id: caseId }, admin.token);

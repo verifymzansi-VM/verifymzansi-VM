@@ -34,7 +34,9 @@ export type NavIcon =
   | "receipt"
   | "user-plus"
   | "gift"
-  | "toggle";
+  | "toggle"
+  | "search"
+  | "key";
 
 /** Keys of `staff_nav_counts()` shown as badges. */
 export type NavBadge =
@@ -53,10 +55,11 @@ export type NavSectionId =
   | "queues"
   | "areas"
   | "decisions"
+  | "people"
+  | "money"
   | "compliance"
   | "oversight"
-  | "commercial"
-  | "platform";
+  | "settings";
 
 export interface NavItem {
   href: string;
@@ -79,21 +82,25 @@ const NAV_SECTION_LABELS: Record<NavSectionId, string> = {
   queues: "Queues",
   areas: "Marketplace areas",
   decisions: "Decisions",
+  people: "People",
+  money: "Money",
   compliance: "Compliance",
   oversight: "Oversight",
-  commercial: "Commercial",
-  platform: "Platform",
+  settings: "Settings",
 };
 
+// Plan B3 (owner cuts of 1 December 2026): People and Money sections, and
+// the rarely used tools in a Settings section.
 const SECTION_ORDER: NavSectionId[] = [
   "home",
   "queues",
-  "decisions",
-  "compliance",
   "areas",
+  "decisions",
+  "people",
+  "money",
+  "compliance",
   "oversight",
-  "commercial",
-  "platform",
+  "settings",
 ];
 
 export const ADMIN_NAV: readonly NavItem[] = [
@@ -204,6 +211,47 @@ export const ADMIN_NAV: readonly NavItem[] = [
     capability: "enforcement:execute",
   },
 
+  // Accounts: one account by exact email or account number (owner decision O5).
+  {
+    href: "/admin/accounts",
+    label: "Accounts",
+    icon: "search",
+    section: "people",
+    capability: "enforcement:execute",
+  },
+  {
+    href: "/admin/governance/roles",
+    label: "Staff roles",
+    icon: "users",
+    section: "people",
+    capability: "role:review",
+    badge: "role_changes",
+  },
+
+  {
+    href: "/admin/payments",
+    label: "Payments & refunds",
+    icon: "receipt",
+    section: "money",
+    capability: "payments:view",
+  },
+  // Multi-listing packages: owner, slots, team, purchases and problems (plan B4).
+  {
+    href: "/admin/packages",
+    label: "Packages",
+    icon: "shopping",
+    section: "money",
+    capability: "payments:view",
+  },
+  // House slots: who holds them, how many and until when (read only).
+  {
+    href: "/admin/house-slots",
+    label: "House slots",
+    icon: "key",
+    section: "money",
+    capability: "free_credit:view",
+  },
+
   {
     href: "/admin/dsar",
     label: "Data requests",
@@ -228,14 +276,6 @@ export const ADMIN_NAV: readonly NavItem[] = [
     capability: "oversight:view",
   },
   {
-    href: "/admin/governance/roles",
-    label: "Staff roles",
-    icon: "users",
-    section: "oversight",
-    capability: "role:review",
-    badge: "role_changes",
-  },
-  {
     href: "/admin/audit-log",
     label: "Audit log",
     icon: "scroll",
@@ -255,7 +295,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
     href: "/admin/organisations",
     label: "Organisations",
     icon: "landmark",
-    section: "commercial",
+    section: "settings",
     capability: "organisations:manage",
     nativeCapability: "organisation:manage",
   },
@@ -263,23 +303,16 @@ export const ADMIN_NAV: readonly NavItem[] = [
     href: "/admin/partners",
     label: "Partners & commission",
     icon: "handshake",
-    section: "commercial",
+    section: "settings",
     capability: "partners:manage",
     nativeCapability: "partner:manage",
-  },
-  {
-    href: "/admin/payments",
-    label: "Payments & refunds",
-    icon: "receipt",
-    section: "commercial",
-    capability: "payments:view",
   },
   // Free credits: free posts an admin gives an ID-verified member.
   {
     href: "/admin/free-credits",
     label: "Free credits",
     icon: "gift",
-    section: "commercial",
+    section: "settings",
     capability: "free_credit:view",
   },
 
@@ -289,14 +322,14 @@ export const ADMIN_NAV: readonly NavItem[] = [
     href: "/admin/member-invitations",
     label: "Member invitations",
     icon: "user-plus",
-    section: "platform",
+    section: "settings",
     capability: "member:invite",
   },
   {
     href: "/admin/feature-flags",
     label: "Feature flags",
     icon: "toggle",
-    section: "platform",
+    section: "settings",
     capability: "feature_flag:toggle",
   },
 ];

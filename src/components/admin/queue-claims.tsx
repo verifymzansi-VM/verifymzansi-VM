@@ -46,10 +46,12 @@ export function useQueueClaim(type: ClaimItemType, id: string) {
     : blocked
       ? "Claim items from the queue to decide them"
       : null;
-  return { claim, blocked, blockedReason };
+  return { claim, blocked, blockedReason, heldByOther };
 }
 
-/** Render-prop form of useQueueClaim for rows rendered inside a map. */
+/** Render-prop form of useQueueClaim for rows rendered inside a map. A row
+ * says only who else holds it: the claim bar above the queue already says
+ * to claim items, once (never repeat information on a screen). */
 export function ClaimGate({
   type,
   id,
@@ -57,10 +59,14 @@ export function ClaimGate({
 }: {
   type: ClaimItemType;
   id: string;
-  children: (state: { blocked: boolean; blockedReason: string | null }) => React.ReactNode;
+  children: (state: {
+    blocked: boolean;
+    blockedReason: string | null;
+    heldByOther: boolean;
+  }) => React.ReactNode;
 }) {
-  const { blocked, blockedReason } = useQueueClaim(type, id);
-  return <>{children({ blocked, blockedReason })}</>;
+  const { blocked, blockedReason, heldByOther } = useQueueClaim(type, id);
+  return <>{children({ blocked, blockedReason, heldByOther })}</>;
 }
 
 export async function postQueue(body: Record<string, unknown>) {

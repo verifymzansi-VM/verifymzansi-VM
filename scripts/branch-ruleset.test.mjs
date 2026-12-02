@@ -242,8 +242,8 @@ test("marking a draft ready for review starts the full slow lanes", () => {
 // change pass the pull request (main still lints in full before deploying).
 test("the SQL lint's inputs cover every file its scripts import or read", () => {
   const ci = readWorkflow(".github/workflows/ci.yml");
-  const job = ci.slice(ci.indexOf("\n  foundation-sql-lint:\n"));
-  const pattern = /inputs='([^']+)'/.exec(job.slice(0, job.indexOf("\n  lint-type-security:")));
+  const job = ci.slice(ci.indexOf("\n  foundation-sql-scope:\n"));
+  const pattern = /inputs='([^']+)'/.exec(job.slice(0, job.indexOf("\n  foundation-sql-plpgsql:")));
   assert.ok(pattern, "the lint job lists its inputs");
   const inputs = new RegExp(pattern[1]);
 
@@ -358,6 +358,26 @@ test("the documents-and-ledgers list is the same everywhere and covers only docu
   }
 });
 
+// Jobs gated on lint-type-security still run on pull requests when it fails,
+// so one run shows every failure; pushes and manual runs (the deploy path)
+// still need it to pass.
+const LINT_GATE_IF =
+  "${{ !cancelled() && (github.event_name == 'pull_request' || needs.lint-type-security.result == 'success') }}";
+
+test("lint-gated jobs run on pull requests when lint fails, never on main", () => {
+  const ci = readWorkflow(".github/workflows/ci.yml");
+  const gated = ["build-route-verify", "bundle-analysis", "unit-api-contract", "visual-regression"];
+  // Exactly these four jobs wait for lint, each in the scalar form.
+  assert.equal(ci.split("lint-type-security\n").length - 1, gated.length);
+  assert.doesNotMatch(ci, /needs: \[[^\]\n]*lint-type-security/);
+  assert.equal(ci.split("\n    needs: lint-type-security\n").length - 1, gated.length);
+  for (const name of gated) {
+    const start = ci.indexOf(`\n  ${name}:\n`);
+    const job = ci.slice(start, ci.indexOf("\n    steps:\n", start) + 1);
+    assert.ok(job.includes(`\n    needs: lint-type-security\n    if: ${LINT_GATE_IF}\n`), name);
+  }
+});
+
 test("required checks report on documents-only pull requests; main runs in full", () => {
   // Required jobs decide in a step, never with a job-level skip, so their
   // check always reports under its required name outside drafts.
@@ -366,7 +386,11 @@ test("required checks report on documents-only pull requests; main runs in full"
     ci.indexOf("\n  visual-regression:\n"),
     ci.indexOf("\n  staging-config:\n")
   );
-  assert.doesNotMatch(visual, /^ {4}if:/m);
+  // Its only job-level `if` is the lint gate, which never skips a pull request.
+  assert.deepEqual(
+    [...visual.matchAll(/^ {4}if:.*$/gm)].map(([line]) => line),
+    [`    if: ${LINT_GATE_IF}`]
+  );
   assert.ok(visual.includes('if [ "$EVENT_NAME" != "pull_request" ]; then'));
   const native = readWorkflow(".github/workflows/foundation-native.yml");
   assert.ok(native.indexOf("docs_only=") < native.indexOf("inputs='"));
@@ -390,6 +414,56 @@ test("required checks report on documents-only pull requests; main runs in full"
   assert.match(aggregate, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
   assert.ok(aggregate.includes('if [ "$DOCS_ONLY" = "true" ] && [ "$RESULT" = "skipped" ]; then'));
   assert.ok(aggregate.includes('if [ "$RESULT" != "success" ]; then'));
+});
+
+test("the database behaviour runs as two halves and foundation-sql-lint needs every part", () => {
+  const ci = readWorkflow(".github/workflows/ci.yml");
+  const names = pullRequestCheckNames(ci);
+  for (const name of [
+    "Database checks: changed files",
+    "Database lint (plpgsql_check)",
+    "Database behaviour (1/2)",
+    "Database behaviour (2/2)",
+    "foundation-sql-lint (draft, not run)",
+    "foundation-sql-lint",
+  ])
+    assert.ok(names.includes(name), name);
+  const job = (id) => {
+    const start = ci.indexOf(`\n  ${id}:\n`);
+    assert.ok(start > 0, id);
+    const end = ci.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
+    return ci.slice(start, end < 0 ? undefined : start + 1 + end);
+  };
+  // The lint and both halves run only when the scope job says the inputs changed.
+  for (const id of ["foundation-sql-plpgsql", "foundation-sql-behaviour"]) {
+    assert.match(job(id), /^ {4}needs: foundation-sql-scope$/m, id);
+    assert.match(job(id), /^ {4}if: needs\.foundation-sql-scope\.outputs\.run == 'true'$/m, id);
+  }
+  assert.match(job("foundation-sql-plpgsql"), /run: pnpm db:foundation:lint$/m);
+  assert.match(job("foundation-sql-behaviour"), /^ {8}shard: \[1, 2\]$/m);
+  assert.ok(
+    job("foundation-sql-behaviour").includes(
+      'run: pnpm db:foundation:lifecycle-test --jobs=3 --shard="$SHARD/2"'
+    )
+  );
+  // The required aggregate passes a no-inputs skip, and otherwise only when every part passed.
+  const aggregate = job("foundation-sql-lint");
+  assert.match(
+    aggregate,
+    /^ {4}needs: \[foundation-sql-scope, foundation-sql-plpgsql, foundation-sql-behaviour\]$/m
+  );
+  assert.match(aggregate, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
+  assert.ok(aggregate.includes('if [ "$SCOPE" != "success" ]; then'));
+  assert.ok(
+    aggregate.includes(
+      'if [ "$RUN" = "false" ] && [ "$LINT" = "skipped" ] && [ "$BEHAVIOUR" = "skipped" ]; then'
+    )
+  );
+  assert.ok(
+    aggregate.includes(
+      'if [ "$RUN" != "true" ] || [ "$LINT" != "success" ] || [ "$BEHAVIOUR" != "success" ]; then'
+    )
+  );
 });
 
 test("chromium runs as two shards and the required check needs every lane", () => {

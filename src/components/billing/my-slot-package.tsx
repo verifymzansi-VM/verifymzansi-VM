@@ -1,11 +1,15 @@
 import Link from "next/link";
-import { ArrowRightLeft, Plus } from "lucide-react";
+import { ArrowRightLeft, FileSpreadsheet, Plus } from "lucide-react";
 import { BrandSurface, brandOutlineButtonClassName } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatSaLongDate, saCalendarDaysBetween } from "@/lib/utils/format";
 import { PACKAGE_ADD_MIN_DAYS } from "@/lib/billing/slot-packages";
-import type { FoundationMySlotPackage } from "@/lib/foundation/billing-runtime";
+import type {
+  FoundationMySlotPackage,
+  FoundationPackageOptions,
+} from "@/lib/foundation/billing-runtime";
+import { PackageTeamRenewal } from "./package-team-renewal";
 
 type SlotPackage = NonNullable<FoundationMySlotPackage["package"]>;
 type PackagePost = SlotPackage["posts"][number];
@@ -37,14 +41,18 @@ function wholeDaysLeft(endsAt: string, now: Date) {
  * and the days left, then the posts in the package (a post from an ended
  * Individual slot that the package took is shown as moving in) and its empty
  * places. "Add slots" (P4b) while packages are on sale and 7 or more whole
- * days are left; Renew and Team come with the later parts (P4c-P4d).
+ * days are left. Plan B4: "Upload from a spreadsheet", then Renew (from 14
+ * days before the end) and the Team under the card.
  */
 export function MySlotPackage({
   slotPackage,
   now = new Date(),
   onSale = false,
+  options = null,
 }: {
   slotPackage: SlotPackage;
+  /** Team and renewal (api.get_my_package_options); null when unavailable. */
+  options?: FoundationPackageOptions["package"] | null;
   now?: Date;
   /** Packages are on sale (the owner's switch): only then can slots be added. */
   onSale?: boolean;
@@ -108,7 +116,27 @@ export function MySlotPackage({
             </Link>
           </Button>
         ) : null}
+        {!ended ? (
+          <Button
+            asChild
+            variant="outline"
+            className={cn("mt-4 h-11 rounded-full", canAdd && "ml-2", brandOutlineButtonClassName)}
+          >
+            <Link href="/dashboard/slots/upload" data-testid="slot-package-upload">
+              <FileSpreadsheet aria-hidden="true" className="h-4 w-4" />
+              Upload from a spreadsheet
+            </Link>
+          </Button>
+        ) : null}
       </BrandSurface>
+
+      {!ended && options && options.id === slotPackage.id ? (
+        <PackageTeamRenewal
+          options={options}
+          now={now}
+          posts={slotPackage.posts.map((post) => ({ id: post.id, title: post.title }))}
+        />
+      ) : null}
 
       <div>
         <h2 className="font-display text-lg font-bold text-foreground">In your package</h2>

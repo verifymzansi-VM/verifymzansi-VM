@@ -221,6 +221,9 @@ test.describe("verification wizard with the camera", () => {
         request.method() === "POST" &&
         new URL(request.url()).pathname === "/api/verification/upload"
     );
+    await page
+      .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
+      .check();
     await page.getByRole("button", { name: /^continue$/i }).click();
     expect(uploadFields(await idUpload)).toMatchObject({
       file: expect.stringMatching(/^capture-\d+\.jpg \(image\/jpeg\)$/),

@@ -220,6 +220,43 @@ describe("email service", () => {
     expect(message.text).toContain("https://verifymzansi.com/dashboard/slots");
     vi.unstubAllEnvs();
   });
+  it("reminds a package owner that the package ends, with a link to My slots (plan B4)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
+    await sendPlatformNotice(
+      "member@example.invalid",
+      "slot_renewal_reminder",
+      "foundation-outbox/package",
+      undefined,
+      {
+        slotEndsAt: "2026-12-30T12:00:00Z",
+        slotRenewAll: null,
+        renewSlotId: "00000000-0000-4000-8000-0000000000a3",
+        renewalKind: "package",
+      }
+    );
+    const [message] = mockSend.mock.calls.at(-1)!;
+    expect(message.subject).toBe("Your Multi-listing package ends soon");
+    expect(message.text).toContain("Your Multi-listing package ends on 30 December 2026");
+    expect(message.text).toContain("the posts in your package are hidden when it ends");
+    expect(message.text).toContain("Renew my package: https://verifymzansi.com/dashboard/slots");
+    expect(message.text).not.toContain("billing/checkout");
+    vi.unstubAllEnvs();
+  });
+  it("invites a member to a package team, with what joining means (plan B4)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
+    await sendPlatformNotice(
+      "member@example.invalid",
+      "package_team_invite",
+      "foundation-outbox/invite",
+      undefined,
+      { teamOwnerName: "Lerato M." }
+    );
+    const [message] = mockSend.mock.calls.at(-1)!;
+    expect(message.subject).toBe("Lerato M. added you to their package team");
+    expect(message.text).toContain("become theirs if you leave or are removed");
+    expect(message.text).toContain("See my slots: https://verifymzansi.com/dashboard/slots");
+    vi.unstubAllEnvs();
+  });
   it("tells a member a long paid term ends, that nothing renews, and how to buy again (item 68b)", async () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
     await sendPlatformNotice(

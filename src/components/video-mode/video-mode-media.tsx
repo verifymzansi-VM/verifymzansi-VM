@@ -7,6 +7,8 @@ import { BrandShield } from "@/components/shared/brand-shield";
 import { VideoViewTracker } from "@/components/ui/video-view-tracker";
 import type { FeedMediaItem, FeedSlide } from "@/lib/feed/types";
 import { cn } from "@/lib/utils";
+import { useVideoSource } from "@/hooks/use-video-source";
+import { isLightCopyUrl } from "@/lib/media/video-copies";
 
 const RESUME_KEY = "vm:video:resume";
 
@@ -209,6 +211,8 @@ function ActiveVideo({
   onSoundBlocked: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  // The light copy on mobile data, HD otherwise (the HD button is the viewer's).
+  const src = useVideoSource(item.url).src;
   // The latest callbacks, so new ones never restart playback.
   const report = useRef({ onPlayingChange, onSoundBlocked });
   useEffect(() => {
@@ -256,7 +260,8 @@ function ActiveVideo({
     return () => {
       cancelled = true;
     };
-  }, [shouldPlay, attempt]);
+    // A new file (the HD choice, or HD when the light copy is missing) plays on.
+  }, [shouldPlay, attempt, src]);
 
   // Report playing and paused (whatever the cause) so the viewer knows when to keep things clean.
   useEffect(() => {
@@ -334,7 +339,7 @@ function ActiveVideo({
       <video
         key={attempt}
         ref={videoRef}
-        src={item.url}
+        src={src}
         poster={item.poster}
         className="absolute inset-0 h-full w-full object-contain"
         data-vm-active-video
@@ -359,7 +364,11 @@ function ActiveVideo({
         }}
         onWaiting={onWaiting}
         onPlaying={onPlaying}
-        onError={() => setFailed(true)}
+        onError={(event) => {
+          // A missing light copy switches to HD by itself (useVideoSource).
+          if (!isLightCopyUrl(event.currentTarget.currentSrc || event.currentTarget.src))
+            setFailed(true);
+        }}
       />
       <button
         type="button"

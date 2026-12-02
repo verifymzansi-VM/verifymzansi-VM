@@ -80,10 +80,374 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Video copy retries, held videos and the copies health count, 1 December 2026
+
+`20261201160000_video_copy_retries.sql` was applied on 1 December 2026 (see the
+applied register). Review fixes for the video copies job. Four replaced function
+bodies and three new API commands; nothing removed or renamed, no read changes
+shape (expand only).
+
+- **Retries wait.** `api.record_video_copies` no longer frees a failed video at
+  once: the next try waits 30 minutes after the first failure and 2 hours after
+  the second (`copy_lease_until`). A run that died without ending its claim was
+  already counted by the claim and is tried again when its 30-minute claim ends.
+- **Health count.** `api.video_copies_health` (service role) counts posted
+  videos still without copies an hour after upload (`waiting`) and those that
+  gave up after their last try (`gave_up`); the video copies job logs an ALERT
+  line once an hour while either is above zero.
+- **Re-queue.** `api.requeue_video_copies` (service role; the owner runs
+  `select api.requeue_video_copies();` in the SQL editor) gives every ready
+  video that gave up three fresh tries, and sends videos converted to a separate
+  `.hd.mp4` file before this update through the job again (their recorded copies
+  stay until the new run records its own; the converted file then replaces the
+  original at the video's own key). Videos with a live claim are left alone. No
+  post changes: nothing becomes public here.
+- **Held videos.** `internal.finalize_media` also accepts `video/quicktime` for
+  a video. The website keeps such a file (and any video that breaks the keep
+  rule, extra tracks included) in the private bucket until the copies job has
+  converted it, and says so in its upload facts (`held: true`, which
+  `internal.complete_frontend_video_upload` now accepts). A held video is one
+  with that fact and no recorded copies; a rule-breaking video stored publicly
+  before is not held. `internal.moderate_post` refuses to approve a post (or
+  edit) while one of its videos is held (PT409, `video_processing`), so a held
+  video only becomes public through an approved post. `api.held_videos` (signed
+  in) lists such videos ('processing', or 'failed' once the job gave up) for up
+  to 50 posts, on the caller's own posts or for staff holding `post:moderate`;
+  the website plays them to those people through a signed-in, uncached route.
+
+ORDER: apply first, then deploy (the standard order). The live website never
+sends `video/quicktime` and never calls the new commands; `record_video_copies`
+answers exactly as before; it never sends `held`, so its approvals are not
+affected. It refuses with 55000 unless the four replaced functions have their
+reviewed bodies (or this update's). Read-only preflight:
+`../preflight/20261201160000_video_copy_retries.check.sql` (expect one summary
+row reading "update not applied"); rollback:
+`../rollback/20261201160000_video_copy_retries.down.sql` (revert the website
+first). Behaviour test: `scripts/test-foundation-video-copy-retries.mjs`.
+
+## Package options for an invited account, 1 December 2026
+
+`20261201130509_b4_package_options_alias.sql` was applied on 1 December 2026 at
+13:20 UTC (see the applied register). A fix to `20261201093857_b4_packages.sql`:
+`api.get_my_package_options` failed with 42703 (record "k" has no field "id")
+for an account invited to a package team, because the 'invites' list in
+`internal.get_my_package_options` used `k` both as the function's record
+variable and as the alias of `private.slot_packages`. The alias is now `sp`;
+nothing else changes.
+
+One replaced body (`internal.get_my_package_options()`); no command, argument or
+grant changes. ORDER: apply-first (any order works). It refuses with 55000
+unless the function has the B4 body (or this update's). Read-only preflight:
+`../preflight/20261201130509_b4_package_options_alias.check.sql` (expect one
+summary row reading "update not applied"); rollback:
+`../rollback/20261201130509_b4_package_options_alias.down.sql` (puts the B4 body
+back).
+
+## Package teams, renewal, bulk actions, spreadsheet upload, staff packages, 1 December 2026
+
+`20261201093857_b4_packages.sql` was applied on 1 December 2026 at 13:10 UTC
+(see the applied register). Plan B4 (`docs/plans/b4/PLAN.md`; launch checklist
+items 15, 19, 17, 18, 26 and the last part of item 1). Twelve replaced function
+bodies, six new API commands, one table (`private.package_team_invites`), one
+outbox kind (`package_team_invite`), one nullable column; nothing removed or
+renamed (expand only).
+
+- **Package teams.** `internal.manage_plan_member` takes a grant of the caller's
+  running package: 'add' invites an account by email (a row of
+  `private.package_team_invites` and an email; at most 10 members and
+  invitations, PT409 `package_team_full`; 22023 `package_member_unavailable`);
+  the invited account answers 'accept' or 'decline' naming the package (PT409
+  `package_invite_unavailable`) and joins only on accept. 'remove' (the owner;
+  withdraws an unanswered invitation) or 'leave' (the member) moves the member's
+  posts in the package (with waiting edits and files, without their upload
+  fingerprint) to the owner in the same place. Members sit on every package
+  grant that has not ended; `internal.issue_slot_line_entitlements` copies the
+  team to a grant added later. `internal.core_identity_guard` and
+  `internal.media_object_transition_guard` allow that one owner move
+  (`vm.post_owner_move`).
+- **Renewal.** `api.start_package_renewal_checkout` (14 days before the end,
+  once; 5 to 100 slots online; posts to keep), delivered by
+  `internal.apply_provider_event`, `internal.activate_staff_paid_payment` and
+  `internal.issue_slot_line_entitlements` as a grant from the current end;
+  `internal.claim_checkout_request` holds the price 30 minutes. Helpers
+  `internal.slot_package_renewal_end` and `internal.slot_package_renewal_ok`.
+  `internal.slot_chain_end` funds the posts into the next term at read time
+  while it has a place for every post; `internal.run_slot_renewals` moves the
+  posts in when the term starts (1d, choosing the kept posts when fewer places),
+  skips "going below 5" for a renewed package (1c) and queues reminders 14 and 3
+  days before the end (2b, kind `slot_renewal_reminder`, which
+  `internal.claim_supported_notification_outbox` marks `renewal_kind`
+  `package`). `api.cancel_my_package_renewal` records the cancellation request
+  (`private.entitlements.renewal_cancel_requested_at`);
+  `internal.refund_renewal_not_started` lets staff refund a package's next term
+  with reason `renewal_cancelled_before_start` (also after it started when the
+  owner asked before). `api.get_my_package_options` reads the team, the
+  invitations and the renewal.
+- **Bulk actions.** `api.run_my_post_bulk_action` (up to 50 posts through
+  `api.execute_my_frontend_post_action`).
+- **Spreadsheet upload.** `api.import_my_listing_drafts` (up to 100 staged rows
+  as drafts); `internal.consume_frontend_post_command`'s body moved to
+  `internal.apply_frontend_post_command(p_request, p_submit)`.
+- **Staff.** `api.get_staff_packages` (`payments:view`).
+
+ORDER: apply-first (it adds API commands). It refuses with 55000 unless all
+twelve functions have their reviewed bodies (or this update's). Read-only
+preflight: `../preflight/20261201093857_b4_packages.check.sql` (expect one
+summary row reading "update not applied"); rollback:
+`../rollback/20261201093857_b4_packages.down.sql` (undo the website first;
+refused once the update has been used). Behaviour test:
+`scripts/test-foundation-b4-packages.mjs`.
+
+## Light video copies and converted videos, 1 December 2026
+
+`20261201090000_video_light_copies.sql` was applied on 1 December 2026 (see the
+applied register). Video plan, phase 3. New nullable columns, one constraint,
+one index, three new API commands, three replaced read bodies with two new
+result fields; nothing removed or renamed (expand only).
+
+- **What is recorded.** `private.media_objects` gains `light_key` (the 540p
+  copy, `<object_key>.light.mp4`), `converted_key` (the converted HD file,
+  `<object_key>.hd.mp4`), the copy job's claim (`copy_token`,
+  `copy_lease_until`, `copy_attempt`) and `copied_at`. A constraint keeps both
+  keys beside their video's own key.
+- **The copy job.** `api.claim_video_copy_jobs` (service role) claims up to 4
+  ready videos used by a post that have no copies, newest first (skip locked),
+  for 30 minutes, at most 3 times each; `convert` is true when the upload broke
+  the keep rule (`video_facts.problem`). `api.video_copy_claim` gives the
+  video's key only while the claim is live and the video ready (the upload
+  server stores a copy only then). `api.record_video_copies` (the claim's token)
+  ends the claim: `done` records the copies, `busy` gives the attempt back,
+  `failed` frees the video for the next run (`gave_up` after the third); a video
+  removed meanwhile answers `removed`. Each answer names the video's key, which
+  the website uses to delete and purge copies.
+- **Reads.** `internal.get_public_post`, `internal.showroom_feed` and
+  `internal.search_post_cards` give a video's `converted_key` instead of its
+  `object_key` once it exists, and mark a video whose light copy exists
+  (`has_light: true` on its media row, `video_light: true` in a card preview).
+  Both keys are present only then: a video without copies answers exactly as
+  before this update.
+- **Clean-up.** Both copies sit under the video's key, so the media clean-up
+  deletes them with it and its edge purge by prefix covers them
+  (`src/lib/foundation/retention-jobs.ts`), including after the owner's Delete.
+
+ORDER: apply first, then deploy (the standard order). Until a copy is recorded,
+the replaced reads answer exactly as before (no new key, the original video
+key), and only the new website's video copies job records copies, so the live
+website's strict parsers never meet the new fields. It refuses with 55000 unless
+the three read functions have their reviewed bodies (or this update's).
+Read-only preflight: `../preflight/20261201090000_video_light_copies.check.sql`
+(expect one summary row reading "update not applied"); rollback:
+`../rollback/20261201090000_video_light_copies.down.sql`. Reverting the website
+after the update was applied needs the rollback SQL first only once copies exist
+(the reverted website's strict parsers refuse the marks). Behaviour test:
+`scripts/test-foundation-video-light-copies.mjs`.
+
+## Staff tools and the closure credit, 1 December 2026
+
+`20261130230100_staff_tools_and_closure_credit.sql` was applied on 1 December
+2026 (see the applied register). Plan B3 (launch checklist items 85 and 14) with
+the owner's cuts of 1 December 2026. Ten replaced function bodies, four new API
+commands, one new table, nullable columns; nothing removed or renamed (expand
+only).
+
+- **One person orders an erasure (C1).** `internal.order_account_erasure` no
+  longer refuses `second_person_required`; every other refusal stays and the
+  wrapper `api.fulfil_account_deletion` still needs `dsar:manage` and a fresh
+  authenticator code. It queues one privacy notice of the new kind
+  `erasure_ordered` per request; `internal.claim_frontend_privacy_notice` gives
+  its erasure day as `due`.
+- **Unpaid invoices are cancelled at closure (C4).**
+  `internal.close_account_now` voids the account's `issued` invoices (reason
+  "The account was closed before the invoice was paid", no staff member) and
+  cancels their unsent payment attempts, unless a bank transfer for the invoice
+  is waiting or an Ozow attempt is live. `customer_invoices_void` and
+  `internal.customer_invoice_system_void_guard` accept only that reason for a
+  closed account besides the added-slots one. Accounts closed earlier keep their
+  invoices (owner cut 8).
+- **The credit hold (C3).** New columns on `private.account_erasures`
+  (`credit_decision`, `credit_refund_id`, `credit_reason`, `credit_decided_by`,
+  `credit_decided_at`) and erasure hold `credit_pending` (after `refund_open`):
+  paid time ends after the 20 business days' notice from the closure
+  (`internal.za_notice_end`) and there is no `none_due` decision and no
+  `credited` decision whose section 14 refund was paid.
+  `api.record_account_closure_credit` (`payments:refund`) records the decision;
+  `api.get_account_closure_credit` (`dsar:manage` and `payments:view`) lists the
+  paid lines, the suggested credit and the refunds recorded since the closure.
+  The proof of an erasure with a credit decision is kept 7 years
+  (`internal.run_account_erasures`, D5).
+- **Staff tools.** `api.find_staff_account` (exact email or account number,
+  `account:restore`) records each search in `private.staff_account_lookups`,
+  read by the audit log as `account:looked_up`. `api.get_staff_house_slots`
+  (`free_credit:view`). New result fields: area activity `title` and
+  `actor_name`; audit page `target_label`; staff home `counts.escalations_open`,
+  `counts.decisions_expiring_24h` and `platform.staff_by_role`; moderation queue
+  `owner_name` (claimed rows only).
+
+ORDER: apply only when this pull request is the next merge (it adds API
+commands). Between the apply and the new website, the staff home, area pages,
+audit log and moderation queue may show "Could not load" (owner decision O4). It
+refuses with 55000 unless all ten functions have their reviewed bodies (or this
+update's). Read-only preflight:
+`../preflight/20261130230100_staff_tools_and_closure_credit.check.sql` (expect
+one summary row reading "update not applied"); rollback:
+`../rollback/20261130230100_staff_tools_and_closure_credit.down.sql` (undo the
+website first; refused once the update has been used). Behaviour test:
+`scripts/test-foundation-staff-tools-and-closure-credit.mjs`.
+
+## A deleted post's files go at the next clean-up; the video report, 30 November 2026
+
+`20261130190500_deleted_post_media_and_video_report.sql` was applied on 30
+November 2026 (see the applied register). Video plan, launch checklist item 86
+(findings 241 and 273). Two replaced function bodies; no command, argument,
+result, table, column or grant changes.
+
+- **A deleted post's files go at once.** `internal.delete_post` (full body), the
+  owner's Delete, marks the deleted post's photos and videos, and its edit
+  copy's, `cleanup_required` with no lease when nothing else uses them (no other
+  post, staff hold, profile or organisation: `internal.media_object_in_use`, the
+  clean-up's own test). The media clean-up (every 5 minutes) deletes them from
+  storage and then purges the edge cache by prefix
+  (`src/lib/foundation/retention-jobs.ts`, inert until the owner sets
+  `MEDIA_CACHE_PURGE_TOKEN`), instead of a day after the unlink. Edits, the post
+  lifecycle and account erasure keep the day's wait (an edit moves its files
+  between rows).
+- **Reposts get new ids (finding 273).** `reserve_frontend_media_upload` reuses
+  only `intent` or `ready` files, so an identical repost after a delete gets a
+  new file and key, and a live repost is never deleted or purged.
+- **The posting form's video report.** `internal.complete_frontend_video_upload`
+  (full body) also accepts `encoder` (`webcodecs`, the phone's own encoder, or
+  `ffmpeg`) and `original_bytes` (the picked file's size, 1 to 300 MB) in
+  `p_facts`. Measurements only; nothing is decided from them.
+- **Copies expire within 7 days.** Stored files are written with
+  `Cache-Control: public, max-age=604800, immutable` from this release
+  (`MEDIA_CACHE_CONTROL`); files stored before keep the one-year header until
+  the Cloudflare cache rule on the media host caps it (owner step).
+
+ORDER: apply first, then merge. The live website sends neither new fact and
+deletes posts as before. It refuses with 55000 unless both functions have their
+reviewed bodies (or this update's). Read-only preflight:
+`../preflight/20261130190500_deleted_post_media_and_video_report.check.sql`
+(expect one summary row reading "update not applied"); rollback:
+`../rollback/20261130190500_deleted_post_media_and_video_report.down.sql` (undo
+the website first). Behaviour test:
+`scripts/test-foundation-deleted-post-media.mjs`.
+
+## New consent words for the automatic ID check, 30 November 2026
+
+`20261130220032_identity_check_consent_v2.sql` was applied on 30 November 2026
+(see the applied register). On "Didit, staff have the final say", and when Didit
+is unsure or a member asks a person to look again, VerifyMzansi staff also
+compare the member's selfie with the ID photo, so the consent words of the
+automatic check now name staff too ("and that, where needed, VerifyMzansi staff
+also compare my selfie with my ID photo"). The version changes with the words,
+on both sides together.
+
+- **The version.** `internal.identity_check_consent_version()` returns
+  `identity-check-consent-v2`, the website's `IDENTITY_CHECK_CONSENT_VERSION`.
+- **A short window for the earlier words.**
+  `internal.identity_check_consent_required()` (the trigger on new checks, full
+  body) accepts the current words and, for now, `identity-check-consent-v1` too,
+  so the live website keeps starting checks between the apply and the deploy. A
+  later update removes `identity-check-consent-v1` once the new website is
+  deployed; that changes only the trigger function's body, so it needs no
+  contract step. Checks already recorded keep the version the member agreed to.
+- **Guard.** It refuses with 55000 unless both functions have the bodies of
+  `20261124235920_identity_check_consent.sql` (or this update's).
+
+Expand only: no command, argument, grant, column or trigger changes. ORDER:
+**apply-first** (apply, then merge and deploy): the website of this pull request
+sends `identity-check-consent-v2`, which the database refuses until the update
+is applied; after it, both versions are accepted. Read-only preflight:
+`../preflight/20261130220032_identity_check_consent_v2.check.sql`. No rollback
+file: undo it with a forward update. Behaviour checks:
+`scripts/test-foundation-identity-check-consent-v2.mjs`.
+
+## The member's consent before staff compare the photos, 30 November 2026
+
+`20261130180549_identity_review_consent.sql` was applied on 30 November 2026
+(see the applied register). Launch checklist item 92 (the owner's answer to Q22,
+28 November 2026; legal review pack question L1; settled answers D5 and D6):
+before staff compare the selfie with the ID photo, the Get verified flow asks
+for the same separate, recorded consent as the automatic route, and SQL refuses
+a staff-route submission without it.
+
+- **One place for the version.** `internal.identity_review_consent_version()`
+  returns `identity-review-consent-v1`, the website's
+  `IDENTITY_REVIEW_CONSENT_VERSION`. Change both together when the words change.
+- **Given on the ID step.** `api.reserve_frontend_verification_upload` gains the
+  optional argument `p_consent_version` (the member's own call). A new ID photo
+  receipt is refused without the current version (PT409, detail
+  `identity_review_consent_required`) and records it with the time
+  (`private.frontend_verification_uploads` gains `consent_version` and
+  `consented_at`). `api.start_capture_handoff` gains the same argument: a
+  "Continue on your phone" link that takes the ID photo needs it and records it
+  (`private.capture_handoffs` gains the two columns), and the phone's ID photo
+  receipt takes it (`internal.reserve_handoff_verification_upload`, full body; a
+  link without it cannot take the ID photo). A selfie, or a selfie-only link,
+  asks nothing more: the consent given with the ID photo covers it.
+- **Kept with the submission.** `private.verification_identity_submissions`
+  gains `consent_version` and `consented_at`, so the consent lasts exactly as
+  long as the identity record it allowed and goes with it (D5).
+  `internal.register_identity_submission` gains `p_consent_version` and
+  `p_consented_at` (both or neither, never in the future) and refuses a
+  staff-route submission without the current version (PT409, detail
+  `identity_review_consent_required`). The upload completion
+  (`internal.complete_frontend_verification_upload`, full body) passes the
+  consent of the submission's ID photo. The new service command
+  `api.register_identity_submission_with_consent` registers a submission the
+  website's server makes itself (the older multipart route) with the member's
+  consent, recorded at the time of the call. The baseline service command
+  `api.register_identity_submission` keeps its arguments and body; without
+  consent it now registers only automatic-route submissions (a later contract
+  step can remove it). A submission whose receipt is an automatic identity check
+  asks nothing more (its check holds its own recorded consent), so nobody is
+  asked twice. `internal.verification_submission_immutable` (full body) keeps
+  the recorded consent unchangeable.
+- **Guard.** It refuses with 55000 unless the eight functions it replaces and
+  `api.register_identity_submission` have their reviewed bodies, and all 18 new
+  pieces are absent or all present.
+
+Expand only: every command keeps its name and every existing call; each new
+argument is optional. Existing receipts, links and submissions keep their empty
+consent and carry on; only a new ID photo, a new link with the ID photo, and a
+new staff-route submission need it. ORDER: **apply-first** (apply, then merge
+and deploy straight after): the website of this pull request sends the new
+argument, which exists only once the update is applied. Between the apply and
+the deploy the live website sends no consent, so a member who sends an ID photo
+or makes a phone link in those minutes is refused and sends it again from the
+new page, and a member who sent the ID photo before the apply is refused at the
+selfie and starts the ID step again. Read-only preflight:
+`../preflight/20261130180549_identity_review_consent.check.sql`. No rollback
+file: recorded consent is evidence, so undo it with a forward update. Behaviour
+checks: `scripts/test-foundation-identity-review-consent.mjs`.
+
+## Multi-listing packages on sale, 30 November 2026
+
+`20261130180449_package_sales_on.sql` was applied on 30 November 2026 (see the
+applied register). Launch checklist item 89 (the owner's answer to Q10, 28
+November 2026: "Switch it on. Do not put any restrictions."): the packages sales
+switch `private.slot_package_sales` is turned on with its reason and time. No
+command, argument, grant, function body or other row changes, and no limit is
+added: the existing minimum, the online maximum per payment and invoices for
+larger orders stay as they are. The website already shows the Multi-listing page
+and the package checkout; from the update they sell instead of answering
+"Multi-listing packages are not on sale yet."
+
+- **Guard.** It refuses with 55000 unless the switch table has its reviewed
+  columns and its one row, and the current posting terms state the package rules
+  (posting-v6 or later). Applying it again changes nothing.
+
+ORDER: **apply-first** (or any time): the live website already follows the
+switch. Read-only preflight:
+`../preflight/20261130180449_package_sales_on.check.sql` (the switch, when and
+why it last changed, the posting terms, and package counts). To switch packages
+off again, write a forward update.
+
 ## Posting form display fields; business numbers from the verified phone, 28 November 2026
 
 `20261128012529_posting_form_display_fields.sql` was applied on 28 November 2026
-(see the applied register). The posting forms batch (launch checklist item 84, ledger group 956).
+(see the applied register). The posting forms batch (launch checklist item 84,
+ledger group 956).
 
 - **New display keys on the public read.**
   `internal.public_post_presentation_data` (full body) lists the new details the
@@ -7562,8 +7926,7 @@ a synthetic staff session, and restores a hidden event. The only stand-in is
 3. Run `../fingerprint.sql` and compare with `../fingerprint.json`, which lists
    this update under `productionCheck.pendingApplication`. Once production's
    fingerprint matches again, move `matchedThroughUpdate` and
-   `matchedFingerprints` forward (`scripts/foundation-replay.test.mjs` checks
-   them).
+   `matchedFingerprints` forward (CI job `foundation-replay` checks them).
 
 The reviewed rollback is
 `../rollback/20261109073519_post_lifecycle_guards.down.sql` (only with the
@@ -9188,9 +9551,69 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   website-first (after the #395 deploy); production fingerprint after it
   (fingerprint.sql, read-only, 02:10 UTC) matched the full replay (except the
   known schema grant difference)
-- `20261128012529_posting_form_display_fields.sql`: applied 2026-11-28 06:21 UTC;
-  apply-first; preflight before it: not applied, 0 business posts with a
+- `20261128012529_posting_form_display_fields.sql`: applied 2026-11-28 06:21
+  UTC; apply-first; preflight before it: not applied, 0 business posts with a
   different stored number; production fingerprint after it (fingerprint.sql,
   read-only) matched the full replay (except the known schema grant difference)
+- `20261130180449_package_sales_on.sql`: applied 2026-11-30 21:04 UTC;
+  apply-first (before #432 merged); preflight before it: not applied (off),
+  posting terms posting-v6, 0 packages, 0 package payments; after it: on sale
+- `20261130180549_identity_review_consent.sql`: applied 2026-11-30 21:05 UTC;
+  apply-first (#432 merged straight after, 21:05 UTC); preflight before it: not
+  applied, 0 ID photos waiting for a selfie, 0 open phone links with the ID
+  photo; after it: already applied; production fingerprint after it
+  (fingerprint.sql, read-only, 21:05 UTC) matched the full replay (except the
+  known schema grant difference)
+- `20261130190500_deleted_post_media_and_video_report.sql`: applied 2026-11-30
+  22:10 UTC; apply-first (before #433 merged); preflight before it: update not
+  applied, 0 unused files waiting; after it: already applied; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
+- `20261130220032_identity_check_consent_v2.sql`: applied 2026-11-30 23:01 UTC;
+  apply-first (#437 merged straight after, 23:02 UTC); preflight before it
+  (`../preflight/20261130220032_identity_check_consent_v2.check.sql`): not
+  applied, mode manual, current words identity-check-consent-v1, 0 checks with
+  v1 or v2; after it: already applied, current words identity-check-consent-v2;
+  production fingerprint after it (fingerprint.sql, read-only, 23:02 UTC)
+  matched the full replay (except the known schema grant difference)
+- `20261130230100_staff_tools_and_closure_credit.sql`: applied 2026-12-01 06:10
+  UTC; apply-first (#440 merged straight after, 06:11 UTC); preflight before it
+  (`../preflight/20261130230100_staff_tools_and_closure_credit.check.sql`):
+  update not applied, 0 closed accounts waiting for erasure, 0 of their unpaid
+  invoices; after it: already applied, same counts; production fingerprint after
+  it (fingerprint.sql, read-only) matched the full replay (except the known
+  schema grant difference)
+- `20261201090000_video_light_copies.sql`: applied 2026-12-01 11:58 UTC;
+  apply-first, owner-approved, Supabase SQL editor (built-in browser); files
+  from raw GitHub at 90ae52a1 with sha256 checked in the page (update starting
+  87516a67ef64d5211d59, preflight acd1ee130e086c78); preflight before
+  (`../preflight/20261201090000_video_light_copies.check.sql`): update not
+  applied, posted videos to copy: 16; after it: already applied, same count;
+  production fingerprint after it (fingerprint.sql, read-only) matched the full
+  replay (except the known schema grant difference)
+- `20261201093857_b4_packages.sql`: applied 2026-12-01 13:10 UTC; apply-first,
+  owner-approved, Supabase SQL editor (built-in browser); files from raw GitHub
+  at a87e3d1a with sha256 checked in the page (update starting bf4ad855b38925b9,
+  preflight df3df603dfa88ac7); preflight before
+  (`../preflight/20261201093857_b4_packages.check.sql`): update not applied,
+  packages: 0; after it: already applied, same counts; production fingerprint
+  after it (fingerprint.sql, read-only) matched the full replay (except the
+  known schema grant difference)
+- `20261201130509_b4_package_options_alias.sql`: applied 2026-12-01 13:20 UTC;
+  owner-approved, Supabase SQL editor (built-in browser); files from raw GitHub
+  at a81bcbe9 with sha256 checked in the page (update starting 45dde4130cc2385e,
+  preflight 1bd4f7f6e0438a43); preflight before: update not applied, team
+  invitations waiting 0; after: already applied. Production fingerprint after it
+  (fingerprint.sql, read-only) matched the full replay (except the known schema
+  grant difference)
+- `20261201160000_video_copy_retries.sql`: applied 2026-12-01 18:38 UTC;
+  apply-first, owner-approved, Supabase SQL editor (built-in browser); files
+  from raw GitHub at d7bcb04a with sha256 checked in the page (update starting
+  37773544636a1471830545b3, preflight 637eb8135640277028d9); preflight before
+  (`../preflight/20261201160000_video_copy_retries.check.sql`): update not
+  applied, videos waiting for copies 0, gave up 0, converted 0; after it:
+  already applied, same counts; production fingerprint after it
+  (fingerprint.sql, read-only) matched the full replay (except the known schema
+  grant difference)
 
 <!-- applied-register:end -->

@@ -657,7 +657,8 @@ describe("CreateBusinessPage", () => {
     });
     const calls = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (input === "/api/media/upload") {
-        const file = (init?.body as FormData).get("files") as File;
+        const file =
+          init?.body instanceof FormData ? (init.body.get("files") as File) : (init?.body as File);
         if (file.type.startsWith("video/")) return videoResponse;
         return jsonResponse({ urls: ["https://media.verifymzansi.com/photo.png"] });
       }
@@ -745,7 +746,8 @@ describe("CreateBusinessPage", () => {
     );
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (input === "/api/media/upload") {
-        const file = init?.body instanceof FormData ? (init.body.get("files") as File) : null;
+        const file =
+          init?.body instanceof FormData ? (init.body.get("files") as File) : (init?.body as File);
         return jsonResponse({ urls: [file?.type === "image/jpeg" ? frameUrl : videoUrl] });
       }
       if (input === "/api/businesses") {

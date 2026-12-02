@@ -60,6 +60,19 @@ begin
           end if;
         end if;
       end if;
+    elsif pay.snapshot->>'category' = 'slot_package_renewal' then
+      -- The next term of a running package (B4): sent only while that package
+      -- can still be renewed; the price holds 30 minutes.
+      if pay.checkout_url is null then
+        if not internal.slot_package_renewal_ok(pay.owner_id, (pay.snapshot->>'package_id')::uuid,
+            (pay.snapshot->>'slot_capacity')::integer) then
+          raise exception 'this package can no longer be renewed' using errcode='PT409', detail='package_renewal_closed';
+        end if;
+        if pay.created_at <= clock_timestamp() - interval '30 minutes' then
+          raise exception 'the price of this renewal was held for 30 minutes; start again'
+            using errcode='PT409', detail='package_add_price_expired';
+        end if;
+      end if;
     elsif pay.checkout_url is null and internal.slot_package_open(pay.owner_id) then
       raise exception 'this account already has a Multi-listing package' using errcode='PT409', detail='package_active';
     end if;

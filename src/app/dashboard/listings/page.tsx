@@ -52,6 +52,8 @@ import { SHOW_ENGAGEMENT_TOTALS, SHOW_POST_COPY } from "@/lib/hidden-features";
 import { readFoundationMySlotPackage } from "@/lib/foundation/billing-runtime";
 import { readMyCopyDrafts } from "@/lib/foundation/post-copy";
 import { PostMoreMenu } from "@/components/listings/post-more-menu";
+import { PostBulkProvider, PostSelectBox } from "@/components/listings/post-bulk-actions";
+import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
 
 export const metadata = {
   title: "My posts",
@@ -82,6 +84,8 @@ type DashboardItem = {
   end_date?: string | null;
   /** Visibility funded by an organisation (derived from the slot). */
   sponsored?: boolean;
+  /** A video the server still converts, or could not convert. */
+  video_status?: HeldVideoState;
 };
 
 type BusinessDashboardRow = {
@@ -99,6 +103,7 @@ type BusinessDashboardRow = {
   deletes_at?: string | null;
   status_reason?: string | null;
   view_count?: number | null;
+  video_status?: HeldVideoState;
 };
 
 function sortByNewest(items: DashboardItem[]) {
@@ -278,6 +283,7 @@ export default async function ListingsPage({
         ...(Array.isArray(business.gallery_photos) ? business.gallery_photos : []),
       ].filter(Boolean) as string[],
       status_reason: business.status_reason,
+      video_status: business.video_status,
       expires_at: business.expires_at ?? null,
       deletes_at: business.deletes_at ?? null,
       price_cents: null,
@@ -323,8 +329,9 @@ export default async function ListingsPage({
       (item.status === "hidden" && item.status_reason === OWNER_DEACTIVATED_REASON)
   );
   const rejected = items.filter((item) => item.status === "rejected");
-  // Unfinished copies (SHOW_POST_COPY): the drafts the 14-day rule deletes.
-  const drafts = items.filter((item) => item.status === "draft" && copyDrafts.has(item.id));
+  // Drafts: unfinished copies (SHOW_POST_COPY, deleted by the 14-day rule)
+  // and spreadsheet drafts (plan B4), sent for review with the bulk bar.
+  const drafts = items.filter((item) => item.status === "draft");
 
   const byArea = (list: DashboardItem[]) =>
     areaFilter ? list.filter((item) => item.area === areaFilter) : list;
@@ -374,83 +381,85 @@ export default async function ListingsPage({
       <SlotUsageCard entries={slotUsage} />
       <PlanAdministratorsCard plans={planAdmins} />
 
-      <div className="space-y-4">
-        <Suspense>
-          <AreaFilter />
-        </Suspense>
+      <PostBulkProvider>
+        <div className="space-y-4">
+          <Suspense>
+            <AreaFilter />
+          </Suspense>
 
-        <Tabs defaultValue="active" className="min-w-0 max-w-full">
-          <div className="-mx-4 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:px-0">
-            <TabsList className="h-auto w-max max-w-none rounded-2xl p-1">
-              <TabsTrigger value="active" className="h-10 rounded-xl px-3.5">
-                Live ({filteredActive.length})
-              </TabsTrigger>
-              <TabsTrigger value="pending" className="h-10 rounded-xl px-3.5">
-                In review ({filteredPending.length})
-              </TabsTrigger>
-              <TabsTrigger value="rejected" className="h-10 rounded-xl px-3.5">
-                Rejected ({filteredRejected.length})
-              </TabsTrigger>
-              <TabsTrigger value="expired" className="h-10 rounded-xl px-3.5">
-                Ended ({filteredExpired.length})
-              </TabsTrigger>
-              {filteredDrafts.length > 0 ? (
-                <TabsTrigger value="drafts" className="h-10 rounded-xl px-3.5">
-                  Drafts ({filteredDrafts.length})
+          <Tabs defaultValue="active" className="min-w-0 max-w-full">
+            <div className="-mx-4 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:px-0">
+              <TabsList className="h-auto w-max max-w-none rounded-2xl p-1">
+                <TabsTrigger value="active" className="h-10 rounded-xl px-3.5">
+                  Live ({filteredActive.length})
                 </TabsTrigger>
-              ) : null}
-            </TabsList>
-          </div>
+                <TabsTrigger value="pending" className="h-10 rounded-xl px-3.5">
+                  In review ({filteredPending.length})
+                </TabsTrigger>
+                <TabsTrigger value="rejected" className="h-10 rounded-xl px-3.5">
+                  Rejected ({filteredRejected.length})
+                </TabsTrigger>
+                <TabsTrigger value="expired" className="h-10 rounded-xl px-3.5">
+                  Ended ({filteredExpired.length})
+                </TabsTrigger>
+                {filteredDrafts.length > 0 ? (
+                  <TabsTrigger value="drafts" className="h-10 rounded-xl px-3.5">
+                    Drafts ({filteredDrafts.length})
+                  </TabsTrigger>
+                ) : null}
+              </TabsList>
+            </div>
 
-          <TabsContent value="active" className="mt-4">
-            <ListingList
-              listings={filteredActive}
-              canCopy={canCopy}
-              empty={
-                hasAnyItems
-                  ? {
-                      title: `No live posts${inArea}`,
-                      description: "Approved posts show here.",
-                    }
-                  : {
-                      title: "You haven't posted yet",
-                      description: "We check each post, then it goes live here.",
-                      showCta: true,
-                    }
-              }
-            />
-          </TabsContent>
-          <TabsContent value="pending" className="mt-4">
-            <ListingList
-              listings={filteredPending}
-              canCopy={canCopy}
-              empty={{
-                title: `Nothing in review${inArea}`,
-                description: "Posts waiting for a check show here.",
-              }}
-            />
-          </TabsContent>
-          <TabsContent value="rejected" className="mt-4">
-            <RejectedListingList listings={filteredRejected} />
-          </TabsContent>
-          <TabsContent value="expired" className="mt-4">
-            <ListingList
-              listings={filteredExpired}
-              canCopy={canCopy}
-              empty={{
-                title: `No ended posts${inArea}`,
-                description:
-                  "Sold, expired and paused posts. Sold and expired posts are deleted after 3 days.",
-              }}
-            />
-          </TabsContent>
-          {filteredDrafts.length > 0 ? (
-            <TabsContent value="drafts" className="mt-4">
-              <DraftList drafts={filteredDrafts} deletesAt={copyDrafts} />
+            <TabsContent value="active" className="mt-4">
+              <ListingList
+                listings={filteredActive}
+                canCopy={canCopy}
+                empty={
+                  hasAnyItems
+                    ? {
+                        title: `No live posts${inArea}`,
+                        description: "Approved posts show here.",
+                      }
+                    : {
+                        title: "You haven't posted yet",
+                        description: "We check each post, then it goes live here.",
+                        showCta: true,
+                      }
+                }
+              />
             </TabsContent>
-          ) : null}
-        </Tabs>
-      </div>
+            <TabsContent value="pending" className="mt-4">
+              <ListingList
+                listings={filteredPending}
+                canCopy={canCopy}
+                empty={{
+                  title: `Nothing in review${inArea}`,
+                  description: "Posts waiting for a check show here.",
+                }}
+              />
+            </TabsContent>
+            <TabsContent value="rejected" className="mt-4">
+              <RejectedListingList listings={filteredRejected} />
+            </TabsContent>
+            <TabsContent value="expired" className="mt-4">
+              <ListingList
+                listings={filteredExpired}
+                canCopy={canCopy}
+                empty={{
+                  title: `No ended posts${inArea}`,
+                  description:
+                    "Sold, expired and paused posts. Sold and expired posts are deleted after 3 days.",
+                }}
+              />
+            </TabsContent>
+            {filteredDrafts.length > 0 ? (
+              <TabsContent value="drafts" className="mt-4">
+                <DraftList drafts={filteredDrafts} deletesAt={copyDrafts} />
+              </TabsContent>
+            ) : null}
+          </Tabs>
+        </div>
+      </PostBulkProvider>
     </div>
   );
 }
@@ -521,6 +530,11 @@ function ItemMeta({ item }: { item: DashboardItem }) {
       ) : null}
       <span>Posted {formatRelativeTime(item.created_at || new Date().toISOString())}</span>
       {item.deletes_at ? <span>Will be deleted on {formatSaLongDate(item.deletes_at)}</span> : null}
+      {item.video_status ? (
+        <span role="status" className="basis-full font-medium text-amber-700 dark:text-amber-300">
+          {HELD_VIDEO_MESSAGES[item.video_status]}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -543,6 +557,7 @@ function RejectedListingList({ listings }: { listings: DashboardItem[] }) {
           <Card className="border-brand-red-300/70 dark:border-brand-red-500/30">
             <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
               <div className="flex items-start gap-3 sm:gap-4">
+                <PostSelectBox id={listing.id} revision={listing.revision} title={listing.title} />
                 <Thumbnail item={listing} muted />
 
                 <div className="min-w-0 flex-1">
@@ -617,8 +632,8 @@ function DraftList({
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Copies you have not sent for review yet. Each is deleted 14 days after your last change to
-        it.
+        Posts you have not sent for review yet. Tick them to send them for review. A copy is deleted
+        14 days after your last change to it.
       </p>
       <ul className="space-y-3">
         {drafts.map((draft) => (
@@ -626,6 +641,7 @@ function DraftList({
             <Card>
               <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
                 <div className="flex items-start gap-3 sm:gap-4">
+                  <PostSelectBox id={draft.id} revision={draft.revision} title={draft.title} />
                   <Thumbnail item={draft} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
@@ -648,13 +664,21 @@ function DraftList({
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
                   <Button asChild variant="outline" size="sm" className="h-11 gap-1.5 px-4">
-                    <Link
-                      href={`/post/create-listing?copy=${draft.id}`}
-                      aria-label={`Continue ${draft.title}`}
-                    >
-                      <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
-                      Continue
-                    </Link>
+                    {deletesAt.has(draft.id) ? (
+                      <Link
+                        href={`/post/create-listing?copy=${draft.id}`}
+                        aria-label={`Continue ${draft.title}`}
+                      >
+                        <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                        Continue
+                      </Link>
+                    ) : (
+                      // A spreadsheet draft (plan B4): photos and details in the edit form.
+                      <Link href={getEditHref(draft)} aria-label={`Edit ${draft.title}`}>
+                        <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                        Edit
+                      </Link>
+                    )}
                   </Button>
                   <div className="ml-auto">
                     <DeletePostButton
@@ -700,6 +724,11 @@ function ListingList({
             <Card>
               <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
                 <div className="flex items-start gap-3 sm:gap-4">
+                  <PostSelectBox
+                    id={listing.id}
+                    revision={listing.revision}
+                    title={listing.title}
+                  />
                   <Thumbnail item={listing} />
 
                   <div className="min-w-0 flex-1">

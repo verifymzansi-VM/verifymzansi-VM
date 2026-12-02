@@ -85,10 +85,10 @@ test.describe("media cache policy", () => {
     await unlink(localFile);
   });
 
-  test("an existing media object is cached for a year and sets no cookie", async ({ request }) => {
+  test("an existing media object is cached for 7 days and sets no cookie", async ({ request }) => {
     const response = await request.get(`/api/media/serve/${key}`);
     expect(response.status()).toBe(200);
-    expect(response.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(response.headers()["cache-control"]).toBe("public, max-age=604800, immutable");
     expect(response.headers()["set-cookie"]).toBeUndefined();
     expect(await response.body()).toEqual(bytes);
   });

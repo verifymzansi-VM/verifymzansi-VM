@@ -9,7 +9,7 @@ import { glob, globSync } from "glob";
 const require = createRequire(import.meta.url);
 test("fixed minimatch supports legacy callable and modern named/default interfaces", () => {
   const legacy = require("minimatch");
-  assert.equal(require("minimatch/package.json").version, "11.0.1");
+  assert.equal(require("minimatch/package.json").version, "11.0.8");
   assert.equal(typeof legacy, "function");
   assert.equal(legacy.minimatch, legacy);
   assert.equal(modernDefault, minimatch);
@@ -23,15 +23,15 @@ test("fixed minimatch supports legacy callable and modern named/default interfac
 });
 
 test("the frozen lockfile records the exact reviewed compatibility patch", () => {
-  const patch = readFileSync("patches/minimatch@11.0.1.patch");
+  const patch = readFileSync("patches/minimatch@11.0.8.patch");
   const hash = createHash("sha256").update(patch).digest("hex");
   const lock = readFileSync("pnpm-lock.yaml", "utf8");
-  assert.equal(lock.match(/minimatch@11\.0\.1:\s+hash:\s+([a-f0-9]+)/)?.[1], hash);
+  assert.equal(lock.match(/minimatch@11\.0\.8:\s+hash:\s+([a-f0-9]+)/)?.[1], hash);
   assert.match(patch.toString(), /module\.exports = Object\.assign\(core\.minimatch, core\)/);
 });
 
 test("fixed glob preserves the synchronous and asynchronous build-tool APIs", async () => {
-  assert.equal(require("glob/package.json").version, "14.0.2");
+  assert.equal(require("glob/package.json").version, "14.0.6");
   const pattern = "src/lib/foundation/*-route.ts";
   const sync = globSync(pattern).sort();
   assert.ok(

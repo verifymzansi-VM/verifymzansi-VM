@@ -152,6 +152,7 @@ const PARTIAL_CAPABILITY_BRANCHES = new Map([]);
 // member otherwise (command:reason).
 const MEMBER_WITH_STAFF_BRANCH = new Map([
   ["get_my_account_context", "any member's own context; staff also see their queue counts"],
+  ["held_videos", "any member's own posts' held videos; staff who moderate posts see every post's"],
 ]);
 // Refusals of the staff session layer (internal.staff_actor): the intended
 // staff role must never meet one.
@@ -312,6 +313,9 @@ const OWNER_TABLES = [
     "entitlement_id in (select id from private.entitlements where owner_id=$1) or actor_id=$1",
   ],
   ["listing_price_drafts", "owner_id=$1"],
+  // Account searches (20261130230100_staff_tools_and_closure_credit): a
+  // search that found A, or one A made as staff.
+  ["staff_account_lookups", "account_id=$1 or staff_id=$1"],
   ["moderation_log", ownPosts],
   [
     "notification_dismissals",
@@ -380,6 +384,10 @@ const OWNER_TABLES = [
   ["reports", "reporter_id=$1 or subject_account_id=$1"],
   ["signup_terms_acceptances", "account_id=$1"],
   ["slot_packages", "owner_id=$1"],
+  [
+    "package_team_invites",
+    "member_id=$1 or package_id in (select id from private.slot_packages where owner_id=$1)",
+  ],
   ["staff_roles", "user_id=$1"],
   ["support_tickets", ownEmail],
   [
@@ -1273,9 +1281,9 @@ try {
       p_phone: world.verified.phone,
       p_invoice_number: world.otherInvoice,
       // The current ID check consent words
-      // (20261124235920_identity_check_consent.sql), so every principal's
+      // (20261130220032_identity_check_consent_v2.sql), so every principal's
       // start reaches the checks after the consent.
-      p_consent_version: "identity-check-consent-v1",
+      p_consent_version: "identity-check-consent-v2",
     })[name] ?? "Synthetic access sweep value";
   const bodies = (fn) =>
     sweepBodies(fn, {

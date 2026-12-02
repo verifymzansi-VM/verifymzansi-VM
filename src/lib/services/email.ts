@@ -157,11 +157,20 @@ const platformNotices = {
   // without the invoice and its link nothing is sent. Wording awaiting the
   // owner's approval.
   invoice_issued: ["Your invoice from VerifyMzansi", null],
+  // A package team invitation (plan B4); named after the inviting owner when
+  // the claim knows them.
+  package_team_invite: [
+    "You were added to a package team",
+    "A member added you to their package team. Accept or decline it on My slots.",
+  ],
 } as const;
 export type PlatformNoticeKind = keyof typeof platformNotices;
 /** The renewal reminder's second paragraph (awaiting the owner's approval). */
 const RENEWAL_REMINDER_BODY =
   "Nothing renews automatically. If you do not renew, the post in this slot is hidden when the slot ends and deleted 3 days later, with its photos and videos.";
+/** The package renewal reminder's second paragraph (plan B4). */
+const PACKAGE_RENEWAL_REMINDER_BODY =
+  "Nothing renews automatically. If you do not renew, the posts in your package are hidden when it ends and deleted 3 days later, with their photos and videos.";
 /** The term-ending notice's second paragraph: what happens next and how to
  * buy again, or, for an Individual slot whose post moves into the member's
  * Multi-listing package when it ends (renewing and buying are closed while the
@@ -205,6 +214,9 @@ export type PostLifecycleDetails = {
   renewSlotId?: string | null;
   slotEndsAt?: string | null;
   slotRenewAll?: boolean | null;
+  /** slot_renewal_reminder for a Multi-listing package (plan B4): 14 and 3
+   * days before it ends; renewed from My slots. */
+  renewalKind?: "individual" | "package" | null;
   /** term_ending_notice: when the paid term ends, what it is, whether the
    * member can sign in now (false while banned or suspended) and, for an
    * Individual slot, whether the member's Multi-listing package runs past
@@ -220,6 +232,8 @@ export type PostLifecycleDetails = {
   stickerKind?: "cipc" | "seen" | null;
   stickerEndsAt?: string | null;
   stickerBusinessId?: string | null;
+  /** package_team_invite: the name of the owner who invited the member. */
+  teamOwnerName?: string | null;
   /** invoice_issued: the invoice and its payment link. */
   invoice?: InvoiceEmail;
 };
@@ -248,6 +262,8 @@ function postLifecycleIntro(kind: PlatformNoticeKind, details?: PostLifecycleDet
   if (kind === "slot_renewal_reminder") {
     const ends = deletionTime(details?.slotEndsAt);
     if (!ends) return null;
+    if (details?.renewalKind === "package")
+      return `Your Multi-listing package ends on ${ends} (South African time). Renew it from My slots: the new term starts when the current one ends, so your posts stay live without a break.`;
     return details?.slotRenewAll
       ? `Your Individual slot ends on ${ends} (South African time), and another of your slots ends within 7 days. Renew them together in one payment: each slot's new days start when its current days end, so your posts stay live without a break.`
       : `Your Individual slot ends on ${ends} (South African time). Renew it now and your new days start when the current ones end, so your post stays live without a break.`;
@@ -300,7 +316,14 @@ export async function sendPlatformNotice(
     return sendEmail({ to, idempotencyKey, ...buildPaymentReceiptEmail(details.receipt) });
   if (kind === "invoice_issued" && details?.invoice)
     return sendEmail({ to, idempotencyKey, ...buildInvoiceEmail(details.invoice) });
-  const [subject, fallbackIntro] = platformNotices[kind];
+  const [noticeSubject, fallbackIntro] = platformNotices[kind];
+  const teamInvite = kind === "package_team_invite";
+  const subject =
+    kind === "slot_renewal_reminder" && details?.renewalKind === "package"
+      ? "Your Multi-listing package ends soon"
+      : teamInvite && details?.teamOwnerName
+        ? `${details.teamOwnerName} added you to their package team`
+        : noticeSubject;
   const intro = postLifecycleIntro(kind, details) ?? fallbackIntro;
   if (intro === null) throw new Error("Notice details unavailable");
   const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
@@ -324,8 +347,9 @@ export async function sendPlatformNotice(
   // package when it ends: no renew or buy wording (both are closed while the
   // package runs).
   const termIntoPackage = termSlot && details?.termPackageContinues === true;
-  // The free credit reminder links to My slots, where the gift is listed.
-  const creditEnding = kind === "free_credit_reminder";
+  // The free credit reminder links to My slots, where the gift is listed; so
+  // does a package team invitation, answered there.
+  const creditEnding = kind === "free_credit_reminder" || teamInvite;
   // The sticker renewal reminder links to that business's verification page.
   const stickerRenewal = kind === "sticker_renewal_reminder";
   const stickerKind = details?.stickerKind === "seen" ? "seen" : "cipc";
@@ -333,11 +357,15 @@ export async function sendPlatformNotice(
     details?.stickerBusinessId && /^[0-9a-f-]{36}$/i.test(details.stickerBusinessId)
       ? `/dashboard/businesses/${details.stickerBusinessId}/verification`
       : "/dashboard/businesses";
-  const renewPath = details?.slotRenewAll
-    ? "/billing/checkout?renew=soon"
-    : details?.renewSlotId && /^[0-9a-f-]{36}$/i.test(details.renewSlotId)
-      ? `/billing/checkout?renew=${details.renewSlotId}`
-      : "/dashboard/slots";
+  // A package is renewed from its card on My slots (plan B4).
+  const packageRenewal = renewal && details?.renewalKind === "package";
+  const renewPath = packageRenewal
+    ? "/dashboard/slots"
+    : details?.slotRenewAll
+      ? "/billing/checkout?renew=soon"
+      : details?.renewSlotId && /^[0-9a-f-]{36}$/i.test(details.renewSlotId)
+        ? `/billing/checkout?renew=${details.renewSlotId}`
+        : "/dashboard/slots";
   const path =
     kind === "business_check_update"
       ? "/dashboard/businesses"
@@ -368,7 +396,9 @@ export async function sendPlatformNotice(
     kind === "account_warning"
       ? noticeReason!
       : renewal
-        ? RENEWAL_REMINDER_BODY
+        ? packageRenewal
+          ? PACKAGE_RENEWAL_REMINDER_BODY
+          : RENEWAL_REMINDER_BODY
         : termEnding
           ? TERM_ENDING_BODY[
               termNoAccess
@@ -379,15 +409,19 @@ export async function sendPlatformNotice(
                     ? "individual"
                     : "other"
             ]
-          : creditEnding
-            ? FREE_CREDIT_REMINDER_BODY
-            : stickerRenewal
-              ? STICKER_RENEWAL_BODY[stickerKind]
-              : "Sign in to your account to view the details.";
+          : teamInvite
+            ? "Posts you make while in this team go into their package and become theirs if you leave or are removed."
+            : creditEnding
+              ? FREE_CREDIT_REMINDER_BODY
+              : stickerRenewal
+                ? STICKER_RENEWAL_BODY[stickerKind]
+                : "Sign in to your account to view the details.";
   const cta = renewal
     ? details?.slotRenewAll
       ? "Renew all"
-      : "Renew my slot"
+      : packageRenewal
+        ? "Renew my package"
+        : "Renew my slot"
     : termEnding
       ? termSlot
         ? "See my slots"
@@ -925,6 +959,42 @@ export async function sendDsarApprovedEmail(
   });
 
   const text = `Hi,\n\nYour VerifyMzansi data request has been approved. We are now processing it.\n\nReference: ${reference}\n\nWe will email you at this address when it is done. If you did not make this request, please contact support.\n\nMore information: ${appUrl}/dsar`;
+
+  return sendEmail({ to: email, subject, html, text, idempotencyKey });
+}
+
+/** Staff closed the account for a deletion request; it is erased on the day
+ * given (owner decision C1: the person's one email, their chance to stop it). */
+export async function sendErasureOrderedEmail(
+  email: string,
+  reference: string,
+  eraseOnIso: string,
+  idempotencyKey?: string
+): Promise<SendEmailResult> {
+  const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
+  const eraseOn = new Date(eraseOnIso).toLocaleDateString("en-ZA", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "Africa/Johannesburg",
+  });
+  const subject = `Your VerifyMzansi account is closed (${reference})`;
+  const html = brandedEmail({
+    tone: "neutral",
+    eyebrow: "Data request",
+    title: "Your account is closed",
+    intro: `Your VerifyMzansi account is closed and will be erased on ${eraseOn}.`,
+    bodyHtml: `
+      ${paragraph("Hi,")}
+      ${paragraph(`As you asked, your VerifyMzansi account is closed and will be erased on ${eraseOn}.`)}
+      ${detailList([["Reference", reference]])}
+      ${paragraph("If this was not you, reply to this email before then.")}
+    `,
+    cta: { label: "Data request information", href: `${appUrl}/dsar`, tone: "neutral" },
+    reason: "A deletion request connected to this email address was processed by VerifyMzansi.",
+  });
+
+  const text = `Hi,\n\nAs you asked, your VerifyMzansi account is closed and will be erased on ${eraseOn}.\n\nReference: ${reference}\n\nIf this was not you, reply to this email before then.\n\nMore information: ${appUrl}/dsar`;
 
   return sendEmail({ to: email, subject, html, text, idempotencyKey });
 }

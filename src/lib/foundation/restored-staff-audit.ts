@@ -35,6 +35,9 @@ const event = z.strictObject({
   ]),
   action: z.string().regex(/^[a-z][a-z0-9_]{0,149}$/),
   reason: z.string().max(5000).nullable(),
+  // The post's title or the account's short name
+  // (20261130230100_staff_tools_and_closure_credit.sql).
+  target_label: z.string().max(200).nullable(),
 });
 export async function readRestoredStaffAudit(
   api: FoundationAuthenticatedApi,

@@ -1,0 +1,48 @@
+# Video copies (video plan, phase 3): a scheduled Worker and a Cloudflare
+# Container running FFmpeg (containers/video-copies/). It makes a light copy
+# of every posted video and converts a video that broke the keep rule; the app
+# checks, stores and records each copy (src/app/api/internal/video-copies).
+# VIDEO_COPIES_SECRET matches the app's VIDEO_COPIES_SECRET, which the app
+# accepts on the video copies routes only (both set by the deploy from the
+# GitHub secret of that name). Database credentials and R2 bindings are
+# intentionally absent here.
+name = "verifymzansi-video-copies"
+main = "workers/video-copies.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[observability]
+enabled = true
+
+[vars]
+ENVIRONMENT = "production"
+APP_URL = "https://verifymzansi.com"
+
+[[services]]
+binding = "APP"
+service = "verifymzansi"
+
+# Cost guard (owner budget about $20 a month): one instance, standard-3
+# (2 vCPU, 8 GiB memory, 16 GB disk), so a 2-minute 4K conversion finishes
+# well inside the 15-minute run; one video at a time; it stops 2 minutes after
+# its last job. Cost estimate in workers/video-copies.ts.
+[[containers]]
+class_name = "VideoCopier"
+image = "./containers/video-copies/Dockerfile"
+instance_type = "standard-3"
+max_instances = 1
+
+[[durable_objects.bindings]]
+name = "VIDEO_COPIER"
+class_name = "VideoCopier"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VideoCopier"]
+
+[triggers]
+# Every 5 minutes: when the instance is free, a run takes the newest posted
+# video without copies (one video per run).
+crons = ["*/5 * * * *"]

@@ -119,14 +119,16 @@ describe("transcodeArguments", () => {
     ]);
   });
 
-  it("converts with sharper settings: H.264 High 4.0, CRF 23 capped at 3 Mbps, 2 s keyframes", () => {
+  it("converts with sharper settings: H.264 High 4.0, CRF 23 capped at 2 Mbps, 2 s keyframes", () => {
     const args = transcodeArguments("converted", facts());
     expect(after(args, "-c:v")).toBe("libx264");
     expect(after(args, "-profile:v")).toBe("high");
     expect(after(args, "-level")).toBe("4.0");
     expect(after(args, "-pix_fmt")).toBe("yuv420p");
     expect(after(args, "-crf")).toBe("23");
-    expect(after(args, "-maxrate")).toBe("3000k");
+    expect(after(args, "-maxrate")).toBe("2000k");
+    // A lower cap from the picked file's own bitrate (convertedVideoBitrate).
+    expect(after(transcodeArguments("converted", facts(), 900_000), "-maxrate")).toBe("900k");
     expect(after(args, "-bufsize")).toBe("6000k");
     expect(after(args, "-g")).toBe("60");
     expect(after(args, "-movflags")).toBe("+faststart");

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, mkdtempSync, rmSync, existsSync, writeFileSy
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { parse as parseToml } from "smol-toml";
@@ -102,7 +103,13 @@ describe("production deployment wiring", () => {
       /wrangler\s+(deploy|secret|versions|rollback)|opennextjs-cloudflare\s+(deploy|upload)/.test(
         step.run ?? ""
       ) || /wrangler-action/.test(step.uses ?? "");
+    // The video copies Worker deploys after the release is healthy and never
+    // fails it (continue-on-error, with a warning).
+    const videoCopies = steps.findIndex((step) => step.id === "deploy-video-copies");
+    expect(videoCopies).toBeGreaterThan(stop);
+    expect(steps[videoCopies]["continue-on-error"]).toBe(true);
     steps.forEach((step, index) => {
+      if (index === videoCopies) return;
       if (changesProduction(step)) {
         expect(index, step.name).toBeGreaterThanOrEqual(firstChange);
         expect(index, step.name).toBeLessThan(stop);
@@ -121,6 +128,104 @@ describe("production deployment wiring", () => {
     expect(runbook).toContain("### Manual rollback (all Workers)");
     expect(runbook).toContain("gh workflow disable deploy.yml");
   });
+});
+
+describe("manual deploys need green CI on main for the exact commit", () => {
+  const workflow = parse(readFileSync(".github/workflows/deploy.yml", "utf8"));
+  type Step = {
+    name?: string;
+    uses?: string;
+    run?: string;
+    if?: string;
+    with?: Record<string, unknown>;
+    env?: Record<string, string>;
+    "continue-on-error"?: unknown;
+  };
+  const check = "pnpm exec tsx scripts/check-deployment-ci.ts";
+
+  it.each(["deploy", "deploy-staging"])(
+    "%s checks CI for the deployed SHA before any credential, build or deploy step",
+    (jobName) => {
+      const job = workflow.jobs[jobName];
+      const steps = job.steps as Step[];
+      // One SHA, fixed at job start, is both checked out and checked.
+      expect(job.env.DEPLOY_TARGET_SHA).toBe(
+        "${{ github.event.workflow_run.head_sha || github.sha }}"
+      );
+      expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.ref).toBe(
+        "${{ env.DEPLOY_TARGET_SHA }}"
+      );
+      expect(job.permissions.actions).toBe("read");
+      const at = steps.findIndex((step) => step.run === check);
+      expect(at).toBeGreaterThan(-1);
+      // Runs for every trigger, a manual run included, and cannot be skipped
+      // or softened, nor pointed at another commit.
+      expect(steps[at].if).toBeUndefined();
+      expect(steps[at]["continue-on-error"]).toBeUndefined();
+      expect(steps[at].env).toEqual({ GITHUB_TOKEN: "${{ github.token }}" });
+      // Nothing before it holds a secret; every build and deploy comes after.
+      for (const step of steps.slice(0, at)) expect(JSON.stringify(step)).not.toContain("secrets.");
+      const builds = steps
+        .map((step, index) => ({ index, run: step.run ?? "" }))
+        .filter(({ run }) => /opennextjs-cloudflare|wrangler|pnpm (run )?build/.test(run));
+      expect(builds.length).toBeGreaterThan(0);
+      for (const { index } of builds) expect(index).toBeGreaterThan(at);
+    }
+  );
+
+  it("is the only CI gate a manual run gets: the job condition admits workflow_dispatch", () => {
+    for (const jobName of ["deploy", "staging-config"])
+      expect(workflow.jobs[jobName].if).toContain("github.event_name == 'workflow_dispatch'");
+  });
+
+  it("refuses when run for real against CI that did not pass for this commit", () => {
+    const sha = "c".repeat(40);
+    const success = {
+      head_sha: sha,
+      head_branch: "main",
+      event: "push",
+      status: "completed",
+      conclusion: "success",
+      head_repository: { full_name: "owner/platform" },
+    };
+    const dir = mkdtempSync(path.join(tmpdir(), "deploy-ci-gate-"));
+    const stub = path.join(dir, "fake-github.mjs");
+    writeFileSync(
+      stub,
+      "globalThis.fetch = async () => Response.json({ workflow_runs: JSON.parse(process.env.FAKE_RUNS) });\n"
+    );
+    const run = (runs: unknown[]) =>
+      spawnSync(
+        process.execPath,
+        ["--import", "tsx", "--import", pathToFileURL(stub).href, "scripts/check-deployment-ci.ts"],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            GITHUB_REPOSITORY: "owner/platform",
+            DEPLOY_TARGET_SHA: sha,
+            GITHUB_TOKEN: "fixture",
+            FAKE_RUNS: JSON.stringify(runs),
+          },
+        }
+      );
+    try {
+      for (const runs of [
+        [],
+        [{ ...success, status: "in_progress", conclusion: null }],
+        [{ ...success, conclusion: "failure" }],
+        [{ ...success, conclusion: "cancelled" }, success],
+        [{ ...success, head_sha: "d".repeat(40) }],
+      ]) {
+        const result = run(runs);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("successful main-push CI for this exact commit");
+      }
+      expect(run([success]).status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
 
 describe("staging before production (M0.15b)", () => {

@@ -6,14 +6,25 @@
  *   the end, extra tracks) is remuxed: streams copied, nothing re-encoded;
  * - anything else is converted.
  * A remux or conversion whose output still breaks the rule (or that fails or
- * times out) blocks the upload: the original is never published.
+ * times out) blocks the upload, except for an MP4 within the stored size: it
+ * goes up as it is and the server converts it (serverConverts below).
  *
- * The FFmpeg WASM encoder is lazy-loaded only for a remux or conversion, so a
- * kept file and pages without uploads pay nothing.
+ * The phone's own encoder (WebCodecs, video-webcodecs.ts) is tried first and
+ * FFmpeg WASM (video-compressor.ts) is the fallback, each with its own time
+ * budget. Both are lazy-loaded only
+ * for a remux or conversion, so a kept file and pages without uploads pay
+ * nothing.
  */
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
+import { MAX_CONVERTED_BITS_PER_SECOND } from "@/lib/media/video-compressor";
 import { readVideoBlobFacts, type VideoFileFacts } from "@/lib/media/video-length";
-import { videoPreparation, videoRuleProblem, type VideoSource } from "@/lib/media/video-rule";
+import {
+  videoPreparation,
+  videoRuleProblem,
+  type VideoEncoderName,
+  type VideoReport,
+  type VideoSource,
+} from "@/lib/media/video-rule";
 import { detectMimeFromMagicBytes } from "@/lib/utils/file-validation";
 
 /** Shown when a required conversion fails. */
@@ -31,11 +42,29 @@ export class VideoTranscodeError extends Error {
   }
 }
 
-/** The file to upload and how it was made (stored with its facts). */
-export type PreparedVideo = { file: File; source: VideoSource };
+/** The file to upload and how it was made (sent with it and stored with its facts). */
+export type PreparedVideo = { file: File } & VideoReport;
+
+/** The lowest, so a tiny original still converts to a watchable picture. */
+const MIN_CONVERTED_BITS_PER_SECOND = 600_000;
+
+/**
+ * A conversion's video bitrate: at most 2 Mbps, and never more than the
+ * picked file's own average, so a small, efficiently coded original (an
+ * iPhone HEVC clip) does not come out several times bigger.
+ */
+export function convertedVideoBitrate(facts: VideoFileFacts | null, sizeBytes: number): number {
+  if (!facts || !(facts.seconds > 0)) return MAX_CONVERTED_BITS_PER_SECOND;
+  const own = (sizeBytes * 8) / facts.seconds;
+  return Math.round(
+    Math.min(MAX_CONVERTED_BITS_PER_SECOND, Math.max(MIN_CONVERTED_BITS_PER_SECOND, own))
+  );
+}
 
 // Phone encodes can take several minutes, especially on a cold WASM download.
 const PREPARATION_TIMEOUT_MS = 10 * 60_000;
+/** The phone's own encoder is fast when it works; a stalled one is given up sooner. */
+const WEBCODECS_TIMEOUT_MS = 4 * 60_000;
 let preparationQueue: Promise<void> = Promise.resolve();
 
 function createTimeoutSignal(ms: number): {
@@ -76,7 +105,9 @@ export function prepareVideoUpload(
 ): Promise<PreparedVideo> {
   // A WASM instance holds both the input and output in memory. Multiple phone
   // videos must not compete for CPU/memory, or consume their timeout in a queue.
-  const prepared = preparationQueue.then(() => prepareVideo(file, options));
+  const prepared = preparationQueue.then(() =>
+    prepareVideo(file, options).catch((error: unknown) => serverConverts(file, error))
+  );
   preparationQueue = prepared.then(
     () => undefined,
     () => {
@@ -86,11 +117,28 @@ export function prepareVideoUpload(
   return prepared;
 }
 
-/** Whether the file is an MP4 by its type and by its first bytes, as the server checks. */
-async function isMp4(file: Blob): Promise<boolean> {
-  if (file.type !== "video/mp4") return false;
+/**
+ * When the phone cannot prepare a video (video plan, phase 3): an MP4 or MOV
+ * whose headers can be read and that fits the stored size goes up as it is;
+ * the server keeps it private and converts it after upload
+ * (src/lib/media/video-copies.ts). Anything else keeps the preparation's error.
+ */
+async function serverConverts(file: File, error: unknown): Promise<PreparedVideo> {
+  if (
+    !(error instanceof VideoTranscodeError) ||
+    file.size > MAX_VIDEO_UPLOAD_BYTES ||
+    !((await isMp4(file)) || (await isMp4(file, "video/quicktime"))) ||
+    !(await readVideoBlobFacts(file))
+  )
+    throw error;
+  return { file, source: "kept", originalBytes: file.size };
+}
+
+/** Whether the file is an MP4 (or `type`) by its type and by its first bytes, as the server checks. */
+async function isMp4(file: Blob, type = "video/mp4"): Promise<boolean> {
+  if (file.type !== type) return false;
   const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  return detectMimeFromMagicBytes(head) === "video/mp4";
+  return detectMimeFromMagicBytes(head) === type;
 }
 
 /** How a picked video will be prepared, from its headers only. */
@@ -110,31 +158,28 @@ export async function videoNeedsConversion(file: Blob): Promise<boolean> {
   return (await planPreparation(file)).source !== "kept";
 }
 
-async function transcode(
+/** Runs one encoder; a failure or a timeout throws. */
+async function encode(
+  encoder: VideoEncoderName,
   file: File,
   mode: "remuxed" | "converted",
   facts: VideoFileFacts | null,
-  options?: VideoPreparationOptions
+  signal: AbortSignal,
+  onProgress?: (percent: number) => void
 ): Promise<File> {
-  const { transcodeVideo } = await import("@/lib/media/video-compressor");
-  const timeout = createTimeoutSignal(options?.timeoutMs ?? PREPARATION_TIMEOUT_MS);
-  try {
-    return await Promise.race([
-      transcodeVideo(file, {
-        mode,
-        facts,
-        signal: timeout.signal,
-        ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
-      }),
-      timeout.promise,
-    ]);
-  } catch (error) {
-    if (timeout.timedOut()) throw new VideoTranscodeError(VIDEO_TOO_SLOW_MESSAGE);
-    console.warn("[video] preparation failed", { mode, error });
-    throw new VideoTranscodeError();
-  } finally {
-    timeout.cancel();
+  const options = {
+    mode,
+    facts,
+    bitrate: convertedVideoBitrate(facts, file.size),
+    signal,
+    ...(onProgress ? { onProgress } : {}),
+  };
+  if (encoder === "webcodecs") {
+    const { transcodeWithWebCodecs } = await import("@/lib/media/video-webcodecs");
+    return transcodeWithWebCodecs(file, options);
   }
+  const { transcodeVideo } = await import("@/lib/media/video-compressor");
+  return transcodeVideo(file, options);
 }
 
 /** The output's keep-rule problem (null when it can be stored as it is). */
@@ -146,17 +191,65 @@ async function outputProblem(output: File) {
 async function prepareVideo(file: File, options?: VideoPreparationOptions): Promise<PreparedVideo> {
   const { source, facts } = await planPreparation(file);
   if (source === "kept") return { file, source };
-  if (source === "remuxed") {
-    // A remux takes seconds; one whose output still breaks the rule (a
-    // container the copy cannot fix) falls back to a conversion.
-    const remuxed = await transcode(file, "remuxed", facts, options).catch(() => null);
-    if (remuxed && (await outputProblem(remuxed)) === null)
-      return { file: remuxed, source: "remuxed" };
+  const { webCodecsAvailable } = await import("@/lib/media/video-webcodecs");
+  const encoders: VideoEncoderName[] = webCodecsAvailable() ? ["webcodecs", "ffmpeg"] : ["ffmpeg"];
+  // A remux takes seconds; one whose output still breaks the rule (a
+  // container the copy cannot fix) falls back to a conversion.
+  const modes: Array<"remuxed" | "converted"> =
+    source === "remuxed" ? ["remuxed", "converted"] : ["converted"];
+  // The phone's encoder gets a shorter budget of its own, so a hung attempt
+  // still leaves FFmpeg (downloaded only when needed) its whole deadline.
+  const total = options?.timeoutMs ?? PREPARATION_TIMEOUT_MS;
+  const deadlines = new Map<VideoEncoderName, ReturnType<typeof createTimeoutSignal>>();
+  const deadline = (encoder: VideoEncoderName) => {
+    let timeout = deadlines.get(encoder);
+    if (!timeout) {
+      timeout = createTimeoutSignal(
+        encoder === "webcodecs" ? Math.min(WEBCODECS_TIMEOUT_MS, total) : total
+      );
+      timeout.promise.catch(() => {
+        // Raced by each attempt, which reports it.
+      });
+      deadlines.set(encoder, timeout);
+    }
+    return timeout;
+  };
+  let tooLarge = false;
+  // Set when a remux finished but its output broke the rule: another remux
+  // copies the same streams into the same container, so it is not repeated.
+  let remuxBrokeRule = false;
+  try {
+    // Every way of the phone's encoder (cheap) before FFmpeg (a 32 MB download
+    // that holds the whole original in memory).
+    for (const encoder of encoders) {
+      for (const mode of modes) {
+        if (mode === "remuxed" && remuxBrokeRule) continue;
+        const timeout = deadline(encoder);
+        if (timeout.timedOut()) break;
+        let output: File;
+        try {
+          output = await Promise.race([
+            encode(encoder, file, mode, facts, timeout.signal, options?.onProgress),
+            timeout.promise,
+          ]);
+        } catch (error) {
+          if (timeout.timedOut() && encoder === "ffmpeg") {
+            throw new VideoTranscodeError(VIDEO_TOO_SLOW_MESSAGE);
+          }
+          console.warn("[video] preparation failed", { mode, encoder, error });
+          continue;
+        }
+        const problem = await outputProblem(output);
+        if (problem === null && output.size <= MAX_VIDEO_UPLOAD_BYTES)
+          return { file: output, source: mode, encoder, originalBytes: file.size };
+        tooLarge ||= problem === "file_size" || output.size > MAX_VIDEO_UPLOAD_BYTES;
+        if (mode === "remuxed") remuxBrokeRule = true;
+        console.warn("[video] output breaks the keep rule", { mode, encoder, problem });
+      }
+    }
+    if (deadlines.get("ffmpeg")?.timedOut()) throw new VideoTranscodeError(VIDEO_TOO_SLOW_MESSAGE);
+  } finally {
+    for (const timeout of deadlines.values()) timeout.cancel();
   }
-  const converted = await transcode(file, "converted", facts, options);
-  const problem = await outputProblem(converted);
-  if (problem === "file_size" || converted.size > MAX_VIDEO_UPLOAD_BYTES)
-    throw new VideoTranscodeError(VIDEO_TOO_LARGE_MESSAGE);
-  if (problem) throw new VideoTranscodeError();
-  return { file: converted, source: "converted" };
+  throw new VideoTranscodeError(tooLarge ? VIDEO_TOO_LARGE_MESSAGE : undefined);
 }

@@ -667,6 +667,7 @@ export type FoundationRuntimeAuthenticatedDatabase = {
           p_digest: string;
           p_first_name?: string;
           p_last_name?: string;
+          p_consent_version?: string;
         };
         Returns: Json;
       };
@@ -702,6 +703,7 @@ export type FoundationRuntimeAuthenticatedDatabase = {
           p_first_name?: string;
           p_last_name?: string;
           p_with_id?: boolean;
+          p_consent_version?: string;
         };
         Returns: Json;
       };
@@ -765,6 +767,32 @@ export type FoundationRuntimeAuthenticatedDatabase = {
         Returns: Json;
       };
       get_frontend_staff_video_lengths: { Args: { p_posts: string[] }; Returns: Json };
+      held_videos: { Args: { p_posts: string[] }; Returns: Json };
+      get_account_closure_credit: { Args: { p_request: string }; Returns: Json };
+      record_account_closure_credit: {
+        Args: { p_request: string; p_decision: string; p_refund_id?: string; p_reason?: string };
+        Returns: Json;
+      };
+      find_staff_account: { Args: { p_query: string }; Returns: Json };
+      get_staff_house_slots: { Args: Record<never, never>; Returns: Json };
+      start_package_renewal_checkout: {
+        Args: {
+          p_package_id: string;
+          p_slots: number;
+          p_keep_post_ids: string[];
+          p_expected_total_cents: number;
+          p_cooling_off_consent: boolean;
+        };
+        Returns: Json;
+      };
+      cancel_my_package_renewal: { Args: { p_package_id: string }; Returns: Json };
+      get_my_package_options: { Args: Record<never, never>; Returns: Json };
+      run_my_post_bulk_action: {
+        Args: { p_request: string; p_action: string; p_posts: Json };
+        Returns: Json;
+      };
+      import_my_listing_drafts: { Args: { p_requests: string[] }; Returns: Json };
+      get_staff_packages: { Args: Record<never, never>; Returns: Json };
     };
   };
 };
@@ -935,6 +963,21 @@ export type FoundationRuntimeServiceDatabase = {
         Args: { p_owner: string; p_token_sha256: string; p_identity: Json };
         Returns: Json;
       };
+      register_identity_submission_with_consent: {
+        Args: {
+          p_case: string;
+          p_expected_version: number;
+          p_id_artifact: string;
+          p_selfie_artifact: string;
+          p_fingerprint: string;
+          p_identity_key: string;
+          p_encrypted_number: Json;
+          p_receipt: string;
+          p_risk_score: number;
+          p_consent_version: string;
+        };
+        Returns: Json;
+      };
       redeem_capture_handoff: {
         Args: { p_token_sha256: string; p_grant_sha256: string; p_signed_in: string };
         Returns: Json;
@@ -1039,6 +1082,20 @@ export type FoundationRuntimeServiceDatabase = {
         };
         Returns: Json;
       };
+      claim_video_copy_jobs: { Args: { p_limit: number }; Returns: Json };
+      video_copy_claim: { Args: { p_object_id: string; p_claim_token: string }; Returns: Json };
+      record_video_copies: {
+        Args: {
+          p_object_id: string;
+          p_claim_token: string;
+          p_light: boolean;
+          p_converted: boolean;
+          p_outcome: string;
+        };
+        Returns: Json;
+      };
+      video_copies_health: { Args: Record<PropertyKey, never>; Returns: Json };
+      requeue_video_copies: { Args: Record<PropertyKey, never>; Returns: Json };
     };
   };
 };

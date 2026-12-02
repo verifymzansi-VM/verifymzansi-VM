@@ -539,10 +539,19 @@ describe("views through the route", () => {
 
   it("a made-up identifier is never counted and never issued a cookie", async () => {
     const token = (await issueViewerToken())!;
+    // Change the first signature character: always a real change (the last
+    // base64url characters can carry ignored padding bits).
+    const [version, id, issuedAt, signature] = token.value.split(".") as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    const tampered = `${version}.${id}.${issuedAt}.${signature[0] === "A" ? "B" : "A"}${signature.slice(1)}`;
     for (const forged of [
       crypto.randomUUID(),
       `v1.${crypto.randomUUID()}.${Math.floor(Date.now() / 1000)}.${token.value.split(".")[3]}`,
-      `${token.value.slice(0, -2)}AA`,
+      tampered,
       `v1.${token.id}.${Math.floor(Date.now() / 1000) + 3600}.${token.value.split(".")[3]}`,
       (await issueViewerToken(Date.now() - 500 * 24 * 3600 * 1000))!.value,
     ]) {

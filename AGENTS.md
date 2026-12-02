@@ -42,9 +42,11 @@ baseline. Read `FRONTEND-RESTORE.md` before continuing integration work.
    `database/foundation/contract-steps.json` naming the earlier expand update,
    which `main` must already record as applied; CI
    (`scripts/check-foundation-update-order.mjs`) enforces it.
-3. Prove it locally: `pnpm test:foundation:native` (needs Docker Desktop's
-   `desktop-linux` context) and the replay and contract steps in
-   `database/foundation/README.md`.
+3. Prove it in CI: open the pull request as Ready for review (a draft skips the
+   native lane) and let CI's native, replay and contract lanes run once. Before
+   the first push, run locally only
+   `node scripts/check-foundation-api-contracts.mjs` and regenerate the
+   generated contract files. See "Testing and CI" below.
 4. The change travels in the same pull request as the code that needs it. The
    owner approves the update before either step, and its pull request states its
    order: **apply-first** (the default: apply in production, then merge) or
@@ -83,23 +85,58 @@ baseline. Read `FRONTEND-RESTORE.md` before continuing integration work.
 
 1. You may return a screen to the 27 October baseline (`0b562f42`) unless the
    owner approved the change.
-2. You may hide a feature until it works, and must record it in a list the owner
-   reviews.
-3. You may split very large files only when screenshot checks show no change,
-   and the owner signs off each time.
-4. Anything new or redesigned goes to the owner first.
+2. Do not hide a feature that is on the owner's plan or mark it "coming soon". A
+   feature that is not on the plan is removed only with the owner's agreement.
+3. You may split very large files only when CI's visual regression check shows
+   no change.
+4. Anything new or redesigned is approved by the owner in words at the plan
+   stage. There is no picture sign-off.
 
-Every frontend change is listed in the frontend change ledger for the owner's
-approval.
+Every frontend change is recorded in the frontend change ledger.
 
 ## Checks before a pull request
 
-- `pnpm lint` and `pnpm typecheck`.
-- The tests for what changed: `pnpm test` (blocking unit and database lanes),
-  `pnpm test:tooling` for scripts and workflows, `pnpm test:foundation:native`
-  for foundation SQL, and `node scripts/check-foundation-api-contracts.mjs` for
-  API contracts.
+- `pnpm check:push` before the first push: the fast checks CI runs, listed in
+  `scripts/check-push.ts` (lint, typecheck, tooling tests, API contracts and
+  more). It runs every check and names each failure. It runs automatically on
+  the first push of a branch (husky `pre-push`). Commit regenerated contract
+  files.
+- The tests for the files that changed only (for example
+  `pnpm exec vitest run <files>`).
 - Local production builds need `NODE_OPTIONS=--max-old-space-size=6144`.
+
+## Testing and CI (owner's rule)
+
+The aim is one CI run per pull request, and it passes. Tests are handled by
+category: lint and typecheck, unit, contracts, SQL lint, native database,
+browser e2e, visual.
+
+- **Before the first push**, run the checks above (`pnpm check:push` runs the
+  fast ones, automatically on the first push of a branch), plus the tests that
+  cover the change itself: for a database change, its own native test file (one
+  short local Docker run); for a screen change, its own browser test file. Do
+  not run the full suites or a production build: CI runs those once, and counts
+  only when the pull request is Ready for review (drafts skip the slowest
+  lanes). Push finished work.
+- **When CI fails**, list every failed job and every skipped or cancelled job,
+  and read the full log of each failed job: write down every failure, not only
+  the first. If the pull request did not cause it (runner trouble, a known flaky
+  test), re-run the failed jobs once without pushing.
+- Otherwise, for each **failed category** run that whole category locally until
+  it passes, not only the one failed test. Also run locally every category that
+  was **skipped or cancelled** because of the failure, since CI never checked
+  it. Do not re-run categories that passed in CI. Push once, only when all of
+  that passes locally. One local Docker run at a time. Later pushes do not run
+  `pnpm check:push` automatically: run it by hand when the fix touches more than
+  the failing check.
+- **Second failed run on the same pull request:** stop pushing and run every
+  category locally until it passes. **Third:** stop and tell the owner what
+  failed each time and why.
+- **A check that breaks for every pull request:** when a required check turns
+  red on pull requests that did not cause it (for example a newly published
+  dependency advisory), only the coordinator fixes it, in one pull request.
+  Other sessions first look for an open pull request that already fixes it, then
+  report it and wait.
 
 ## Glossary
 

@@ -21,7 +21,11 @@ const variants = (key: string) => [
   `${key}.w400.webp`,
   `${key}.w800.webp`,
   `${key}.w1600.webp`,
+  `${key}.light.mp4`,
+  `${key}.hd.mp4`,
 ];
+/** The keys a removed object's edge purge names: its key and its video copies. */
+const purged = (key: string) => [key, `${key}.light.mp4`, `${key}.hd.mp4`];
 const busy = () => Object.assign(new Error("SlowDown"), { retryLater: true });
 
 type StoredObject = {
@@ -163,6 +167,9 @@ function createWorld(
     storage.deleteOne.mock.calls.length +
     storage.deleteMany.mock.calls.length;
   const claims = () => rpc.mock.calls.filter(([name]) => name === "claim_media_cleanup");
+  /** Batch deletes in the public bucket (each round also sends one to the private bucket). */
+  const publicBatches = () =>
+    storage.deleteMany.mock.calls.filter(([bucket]) => bucket !== "verifymzansi-private");
   const run = (limits?: NonNullable<Parameters<typeof runFoundationRetention>[2]>["limits"]) =>
     runFoundationRetention({ rpc } as unknown as FoundationServiceApi, storage, { now, limits });
   return {
@@ -176,6 +183,7 @@ function createWorld(
     signals,
     subrequests,
     claims,
+    publicBatches,
     run,
   };
 }
@@ -201,13 +209,22 @@ afterEach(() => {
   delete process.env.R2_PRIVATE_BUCKET;
 });
 
-it("deletes a claimed object and its display variants in one batch request, then acknowledges it with its claim token", async () => {
+it("deletes a claimed object, its display variants and a held original in one batch request per bucket, then acknowledges it with its claim token", async () => {
   const world = createWorld({ media: 1, evidence: 1 });
   expect(await world.run()).toEqual({ claimed: 2, deleted: 2, retrying: 0, backlog: "drained" });
   const [object] = world.objects;
-  expect(world.storage.deleteMany).toHaveBeenCalledExactlyOnceWith(
+  expect(world.storage.deleteMany).toHaveBeenCalledTimes(2);
+  expect(world.storage.deleteMany).toHaveBeenNthCalledWith(
+    1,
     "verifymzansi-public",
     variants(object!.key),
+    expect.any(AbortSignal)
+  );
+  // A video kept private until converted (src/lib/foundation/media-upload.ts).
+  expect(world.storage.deleteMany).toHaveBeenNthCalledWith(
+    2,
+    "verifymzansi-private",
+    [object!.key],
     expect.any(AbortSignal)
   );
   expect(world.storage.deleteOne).toHaveBeenCalledExactlyOnceWith(
@@ -247,17 +264,17 @@ it("stays within 40 subrequests per run and reports the backlog that remains", a
   const first = await world.run();
   expect(world.subrequests()).toBeLessThanOrEqual(CLEANUP_LIMITS.subrequests);
   // 40 - 2 sweeps - 9 evidence (claim of 4, delete + acknowledgement each)
-  // - claim - batch delete = 27 acknowledgements.
+  // - claim - batch delete in each bucket = 26 acknowledgements.
   expect(world.rpc).toHaveBeenCalledWith("claim_evidence_cleanup", { p_limit: 4 });
-  expect(world.rpc).toHaveBeenCalledWith("claim_media_cleanup", { p_limit: 27 });
-  expect(world.storage.deleteMany).toHaveBeenCalledOnce();
-  expect(first).toEqual({ claimed: 31, deleted: 31, retrying: 0, backlog: "remaining" });
+  expect(world.rpc).toHaveBeenCalledWith("claim_media_cleanup", { p_limit: 26 });
+  expect(world.publicBatches()).toHaveLength(1);
+  expect(first).toEqual({ claimed: 30, deleted: 30, retrying: 0, backlog: "remaining" });
 
   let runs = 1;
   while ((await world.run()).backlog === "remaining") runs++;
   expect(world.objects.every((o) => o.state === "deleted" && o.acknowledged === 1)).toBe(true);
   expect(world.stored.size).toBe(0);
-  // 500 objects at 27+ per run: about 19 runs, i.e. under 2 hours at one run every 5 minutes.
+  // 500 objects at 26+ per run: about 19 runs, i.e. under 2 hours at one run every 5 minutes.
   expect(runs).toBeLessThanOrEqual(19);
 });
 
@@ -283,7 +300,7 @@ it("claims further rounds until a claim comes back short, then claims no more", 
     ["claim_media_cleanup", { p_limit: 10 }],
     ["claim_media_cleanup", { p_limit: 10 }],
   ]);
-  expect(world.storage.deleteMany).toHaveBeenCalledTimes(4);
+  expect(world.publicBatches()).toHaveLength(4);
   expect(world.stored.size).toBe(0);
 });
 
@@ -459,7 +476,7 @@ it("does not touch rows whose lease is too close to its end", async () => {
   });
   expect(world.storage.deleteMany).not.toHaveBeenCalled();
   expect(world.rpc.mock.calls.some(([name]) => name === "mark_media_deleted")).toBe(false);
-  expect(world.stored.size).toBe(8);
+  expect(world.stored.size).toBe(12);
 });
 
 it("falls back to one request per key when storage refuses the batch request, inside the same budget", async () => {
@@ -467,32 +484,33 @@ it("falls back to one request per key when storage refuses the batch request, in
   world.storage.deleteMany.mockRejectedValue(new Error("batch reply names no requested key"));
   const result = await world.run();
   expect(world.subrequests()).toBeLessThanOrEqual(CLEANUP_LIMITS.subrequests);
-  // 40 - 2 sweeps - evidence claim - media claim - refused batch = 35:
-  // seven objects at four deletes plus an acknowledgement each.
+  // 40 - 2 sweeps - evidence claim - media claim - the two batches (one
+  // refused) = 34: four objects at seven deletes (six public keys and the
+  // held original) plus an acknowledgement each.
   expect(world.storage.deleteOne).toHaveBeenCalledTimes(28);
-  expect(result).toEqual({ claimed: 35, deleted: 7, retrying: 28, backlog: "remaining" });
+  expect(result).toEqual({ claimed: 34, deleted: 4, retrying: 30, backlog: "remaining" });
   expect(logLine()).toMatchObject({ level: "warn" });
-  expect(logLine().line).toMatch(/"batch_fallback".*"deferred":28.*"batchFallback":true/);
+  expect(logLine().line).toMatch(/"batch_fallback".*"deferred":30.*"batchFallback":true/);
 
   // Later runs try the batch again first and keep making progress either way.
   world.clock.at += LEASE_MS;
   await world.run();
   expect(world.storage.deleteMany).toHaveBeenCalledTimes(2);
-  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(14);
+  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(8);
 });
 
 it("sizes later claims for the per-key cost once storage has refused the batch request", async () => {
   const world = createWorld({ media: 100 });
   world.storage.deleteMany.mockRejectedValue(new Error("batch reply names no requested key"));
   await world.run({ subrequests: 100, mediaClaimPerRound: 10 });
-  // Round 1: 100 - 2 sweeps - evidence claim - claim - batch - 10 x (4 + 1) = 45 left.
-  // Round 2 claims floor((45 - 1) / 5) = 8 and never tries the batch again.
+  // Round 1: 100 - 2 sweeps - evidence claim - claim - two batches - 10 x (7 + 1) = 14 left.
+  // Round 2 claims floor((14 - 1) / 8) = 1 and never tries the batch again.
   expect(world.claims()).toEqual([
     ["claim_media_cleanup", { p_limit: 10 }],
-    ["claim_media_cleanup", { p_limit: 8 }],
+    ["claim_media_cleanup", { p_limit: 1 }],
   ]);
   expect(world.storage.deleteMany).toHaveBeenCalledOnce();
-  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(18);
+  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(11);
   expect(world.subrequests()).toBeLessThanOrEqual(100);
 });
 
@@ -552,7 +570,7 @@ it("does not acknowledge evidence whose deletion failed", async () => {
 it("overlapping runs never act on the same object (leased claims, token-checked acknowledgements)", async () => {
   const world = createWorld({ media: 50 });
   await Promise.all([world.run(), world.run()]);
-  const batches = world.storage.deleteMany.mock.calls.map(([, keys]) => keys);
+  const batches = world.publicBatches().map(([, keys]) => keys);
   expect(batches).toHaveLength(2);
   const [first, second] = batches.map((keys) => new Set(keys));
   expect([...first!].some((key) => second!.has(key))).toBe(false);
@@ -823,8 +841,10 @@ describe("edge cache purge of removed media", () => {
       return { data: true, error: null };
     };
     expect(await runWith(world, edge)).toMatchObject({ deleted: 3, retrying: 0 });
+    // Each object's key, and its video copies by name (defensive: the prefix
+    // already covers them when the edge matches prefixes as strings).
     expect(edge.purge).toHaveBeenCalledExactlyOnceWith(
-      world.objects.map((o) => o.key),
+      world.objects.flatMap((o) => purged(o.key)),
       expect.any(AbortSignal)
     );
     expect(order).toEqual(["purge", "acknowledge", "acknowledge", "acknowledge"]);
@@ -978,19 +998,21 @@ describe("edge cache purge of removed media", () => {
     }
   });
 
-  it("claims at most 100 objects a round (Cloudflare's prefix limit) and counts the purge in the budget", async () => {
+  it("claims at most 33 objects a round (Cloudflare's 100 prefixes, three per object) and counts the purge in the budget", async () => {
     const world = createWorld({ media: 300 });
     const edge = recordingPurge(world);
-    await runWith(world, edge, { subrequests: 400, mediaClaimPerRound: 200 });
-    for (const [, args] of world.claims()) expect(args.p_limit).toBeLessThanOrEqual(100);
+    await runWith(world, edge, { subrequests: 400, mediaClaimPerRound: 150 });
+    for (const [, args] of world.claims()) expect(args.p_limit).toBeLessThanOrEqual(33);
+    for (const [keys] of edge.purge.mock.calls) expect(keys.length).toBeLessThanOrEqual(100);
     expect(world.subrequests() + edge.purge.mock.calls.length).toBeLessThanOrEqual(400);
 
     const small = createWorld({ media: 500 });
     const smallEdge = recordingPurge(small);
     await runWith(small, smallEdge);
-    // 40 - 2 sweeps - evidence claim - media claim - batch delete - 3 purge
-    // requests = 32 acknowledgements (three fewer than without the purge).
-    expect(small.rpc).toHaveBeenCalledWith("claim_media_cleanup", { p_limit: 32 });
+    // 40 - 2 sweeps - evidence claim - media claim - batch delete in each
+    // bucket - 3 purge requests = 31 acknowledgements (three fewer than
+    // without the purge).
+    expect(small.rpc).toHaveBeenCalledWith("claim_media_cleanup", { p_limit: 31 });
     expect(small.subrequests() + smallEdge.purge.mock.calls.length).toBeLessThanOrEqual(
       CLEANUP_LIMITS.subrequests
     );
@@ -1012,7 +1034,9 @@ describe("edge cache purge of removed media", () => {
     expect(init.method).toBe("POST");
     expect(init.headers).toMatchObject({ Authorization: "Bearer purge-token-fixture" });
     expect(JSON.parse(String(init.body))).toEqual({
-      prefixes: world.objects.map((o) => `media.verifymzansi.com/${o.key}`),
+      prefixes: world.objects.flatMap((o) =>
+        purged(o.key).map((key) => `media.verifymzansi.com/${key}`)
+      ),
     });
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });

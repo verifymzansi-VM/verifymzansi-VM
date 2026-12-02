@@ -58,14 +58,26 @@ such a check would block every pull request.
     no SECURITY DEFINER in `api`, a fixed `search_path` on every function,
     `anon`/`authenticated` execute on an `internal` function only when an `api`
     function reaches it (reviewed exceptions listed), and no functions in
-    `private` (`scripts/lib/foundation-replay.mjs`).
-  - `foundation-sql-lint`: runs plpgsql_check over every PL/pgSQL function of
-    that rebuilt schema in a throwaway local Postgres 17 and compares the result
-    with `database/foundation/lint-baseline.json`. Like `foundation-native`,
-    when a pull request touches none of its inputs (listed in `ci.yml`; a
-    tooling test keeps the list covering every file its scripts import or read)
-    the job ends green without starting Postgres. On `main` it always runs in
-    full.
+    `private` (`scripts/lib/foundation-replay.mjs`). It is also the one place
+    that checks the repository's bookkeeping: the limits register
+    (`scripts/check-limits-register.mjs`), the update register and API removals
+    against the base commit (`scripts/check-foundation-update-order.mjs`), and
+    that a replay through `productionCheck.matchedThroughUpdate` still rebuilds
+    the production capture in `fingerprint.json`. The tooling tests check only
+    the rules of these checkers, on made-up data.
+  - `foundation-sql-lint`: the aggregate of the database lint and behaviour jobs
+    in `ci.yml`, all in throwaway local Postgres 17 containers on the rebuilt
+    schema. `Database checks: changed files` decides whether a pull request
+    touches their inputs; `Database lint (plpgsql_check)` runs plpgsql_check
+    over every PL/pgSQL function and compares the result with
+    `database/foundation/lint-baseline.json`; `Database behaviour (1/2)` and
+    `Database behaviour (2/2)` each run half of the behaviour suites
+    (`db:foundation:lifecycle-test --shard`). `foundation-sql-lint` passes only
+    when the lint and both halves passed. Like `foundation-native`, when a pull
+    request touches none of the inputs (listed in `ci.yml`; a tooling test keeps
+    the list covering every file their scripts import or read) the lint and
+    behaviour jobs are skipped without starting Postgres and
+    `foundation-sql-lint` ends green. On `main` they always run in full.
   - `lint-type-security`: lint, typecheck, OpenAPI/import checks, secrets,
     dependencies and licences.
   - `knip`: dead code and dependencies.
@@ -87,11 +99,17 @@ such a check would block every pull request.
   - `e2e-foundation` (workflow "E2E foundation"): the browser tests of the
     restored website against the private local foundation test copy
     (`e2e/foundation/`, `playwright.foundation.config.ts`), in chromium and
-    mobile-chrome. Only the aggregate job is required: it passes only when both
-    per-project jobs, `e2e-foundation (chromium)` and
+    mobile-chrome. Desktop chromium runs every spec, as two shards; the phone
+    projects run every spec except `DESKTOP_ONLY_SPECS` in the config: flows
+    with no phone-only step, the specs that open no browser and desktop-only
+    specs, which run once, in chromium. A new spec runs on every project by
+    default. A tooling test (`scripts/e2e-project-specs.test.mjs`) fails when a
+    spec runs on no project, or a browser-free spec on more than one. Only the
+    aggregate job is required: it passes only when every per-project job,
+    `e2e-foundation (chromium-1-of-2)`, `e2e-foundation (chromium-2-of-2)` and
     `e2e-foundation (mobile-chrome)`, passed. It replaced the retired stub
     suite's `e2e-full-matrix` and its `Browser test build` on 2026-11-11. The
-    same tests in iPhone Safari (WebKit) run as
+    phone specs in iPhone Safari (WebKit) run as
     `e2e-foundation (mobile-safari, advisory)` in their own workflow
     (`e2e-webkit.yml`): that check is advisory, not required, and not part of
     the aggregate.
@@ -117,14 +135,17 @@ Every CI job that runs on a pull request is required, except
 `Workflow security audit (zizmor, advisory)` (advisory, `continue-on-error`) and
 the `(draft, not run)` names that `foundation-sql-lint`, `foundation-native` and
 `e2e-foundation` report under on a draft (see "Draft pull requests"), which must
-never be required. The Lighthouse audit is an advisory step inside
-`bundle-analysis`. This keeps `main` deployable: the deploy needs the whole CI
-run on `main` to succeed. `perf-baseline` and `k6-advisory` run only after a
-push to `main` and cannot be required on pull requests; when no staging address
-(`STAGING_APP_URL`) is configured they show as skipped, not as a success
-(`Staging address configured` decides this in a job-level condition). Later
-slices add their jobs here and to the ruleset file (foundation browser tests,
-frontend ledger).
+never be required, and the parts that an aggregate required check already
+covers: the e2e browser lanes under `e2e-foundation`, and
+`Database checks: changed files`, `Database lint (plpgsql_check)` and
+`Database behaviour (1/2)`/`(2/2)` under `foundation-sql-lint`. The Lighthouse
+audit is an advisory step inside `bundle-analysis`. This keeps `main`
+deployable: the deploy needs the whole CI run on `main` to succeed.
+`perf-baseline` and `k6-advisory` run only after a push to `main` and cannot be
+required on pull requests; when no staging address (`STAGING_APP_URL`) is
+configured they show as skipped, not as a success (`Staging address configured`
+decides this in a job-level condition). Later slices add their jobs here and to
+the ruleset file (foundation browser tests, frontend ledger).
 
 **Release gate.** On `main`, CI calls the workflows "Foundation native" and "E2E
 foundation" (jobs `Release gate (foundation native)` and
@@ -332,7 +353,10 @@ target commit, including tag and manual deploys.
 `scripts/check-deployment-ci.ts` reads GitHub's workflow API with
 `actions: read`; missing, failed, cancelled, unrelated or unfinished CI fails
 closed. A newer failed attempt is not hidden by an older successful run. Rerun
-CI successfully before retrying deployment.
+CI successfully before retrying deployment. A manual run (Actions → Deploy → Run
+workflow) gets the same check, before any credential is read or anything is
+built, for the one commit it checks out and deploys
+(`src/__tests__/deployment-workflow.test.ts`).
 
 The automatic `workflow_run` path additionally checks source repository, branch,
 event and conclusion. A release tag must target a commit already checked by main

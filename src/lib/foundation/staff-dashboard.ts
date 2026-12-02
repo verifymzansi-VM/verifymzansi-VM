@@ -19,6 +19,9 @@ const foundationStaffDashboardSchema = z
       kyc: count,
       business_kyc: count,
       decisions: count,
+      // 20261130230100_staff_tools_and_closure_credit.sql (finding #413).
+      escalations_open: count,
+      decisions_expiring_24h: count,
     }),
     claims: z
       .array(
@@ -30,7 +33,12 @@ const foundationStaffDashboardSchema = z
       )
       .max(40),
     platform: z
-      .strictObject({ jobs_waiting: count, cost_alarms: count, active_staff: count })
+      .strictObject({
+        jobs_waiting: count,
+        cost_alarms: count,
+        active_staff: count,
+        staff_by_role: z.strictObject({ moderator: count, governor: count, admin: count }),
+      })
       .nullable(),
     restored_queues: z
       .strictObject({

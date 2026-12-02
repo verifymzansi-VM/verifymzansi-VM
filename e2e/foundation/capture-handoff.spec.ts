@@ -66,6 +66,9 @@ async function computerMakesLink(page: Page, member: VerifiedMember) {
   await page.getByLabel("13-digit SA ID number").fill(syntheticIdNumber());
   await expect(page.getByText("ID number valid")).toBeVisible();
   await page.getByRole("button", { name: "Open camera" }).click();
+  await page
+    .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
+    .check();
   await page.getByRole("button", { name: "Continue on your phone" }).click();
   await expect(page.getByText("Waiting for your phone…")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Never send this code to anyone.")).toBeVisible();
@@ -87,11 +90,9 @@ function knownToken(member: VerifiedMember) {
 }
 
 test.describe("continue on your phone", () => {
-  // The computer side needs a desktop browser (phones are not offered the link).
-  test.skip(
-    ({ browserName, isMobile }) => browserName !== "chromium" || Boolean(isMobile),
-    "Continue on your phone starts on a desktop computer, checked once in chromium."
-  );
+  // The computer side needs a desktop browser (phones are not offered the link):
+  // it runs only in desktop chromium (DESKTOP_ONLY_SPECS in
+  // playwright.foundation.config.ts).
 
   test("a signed-out phone signs in as the same member, comes back and sends both photos", async ({
     browser,

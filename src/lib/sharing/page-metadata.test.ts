@@ -29,6 +29,13 @@ describe("public profile share previews", () => {
       ["/listing/one", "listing"],
       ["/tourism-events/one", "promotion"],
     ]) {
+      // A video with a light copy (the '#light' mark) is never printed either.
+      const marked = publicPageMetadata({
+        title: "Profile",
+        path,
+        video: "https://media.verifymzansi.com/media/a#light",
+      });
+      expect(JSON.stringify(marked)).not.toContain("#light");
       const meta = publicPageMetadata({ title: "Profile", path });
       expect(JSON.stringify(meta.openGraph)).toContain(`/api/share-preview/${kind}/one`);
       expect(meta.openGraph).not.toHaveProperty("videos");

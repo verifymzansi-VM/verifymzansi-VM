@@ -14,6 +14,7 @@ import {
   fingerprintFoundation,
   policyInvariantProblems,
   POLICY_INVARIANTS,
+  productionRecordProblems,
   replayFoundation,
 } from "./lib/foundation-replay.mjs";
 
@@ -68,3 +69,18 @@ if (differences.length > 0) {
   process.exit(1);
 }
 console.log(`Replay matches ${FINGERPRINT_FILE}.`);
+
+// The production record (productionCheck): the updates after the last one
+// production matched are exactly the pending ones, and the files production
+// already has still rebuild exactly what was captured there (pending updates
+// change the recorded fingerprint above, not this capture). Only this job
+// (CI foundation-replay) checks it; the tooling tests do not repeat it.
+const problems = await productionRecordProblems(recorded, updates);
+if (problems.length > 0) {
+  console.error(`::error::${FINGERPRINT_FILE} productionCheck does not match the replay:`);
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
+console.log(
+  `Replay through ${recorded.productionCheck.matchedThroughUpdate} matches the production capture.`
+);
