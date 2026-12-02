@@ -26,6 +26,34 @@ assertLocalFoundationTarget({
 
 const baseURL = `http://127.0.0.1:${E2E_FIXTURE.appPort}`;
 
+// Which specs run on which project. chromium runs every spec. The phone
+// projects (mobile-chrome, mobile-safari) run only the specs whose result can
+// depend on the device: layout, viewport, touch and tap, the mobile menu,
+// media and video behaviour, the camera, and specs that branch on isMobile or
+// the project name. A flow spec (sign-in, checkout, posting, staff screens)
+// and a spec that opens no browser at all check the same thing on any device,
+// so they run once, in chromium. When unsure, a spec goes on this list.
+// scripts/e2e-project-specs.test.mjs fails when a spec runs on no project, or
+// when a spec that opens no browser runs on more than one.
+const PHONE_SPECS = [
+  "a11y.spec.ts",
+  "business-contact.spec.ts",
+  "fixture-smoke.spec.ts",
+  "media-fit-cards.spec.ts",
+  "one-main-button.spec.ts",
+  "post-first-screen.spec.ts",
+  "public-forms.spec.ts",
+  "public-pages.spec.ts",
+  "showroom-behaviour.spec.ts",
+  "true-counters.spec.ts",
+  "verification-camera.spec.ts",
+  "video-card-autoplay.spec.ts",
+  "video-mode.spec.ts",
+  "video-playback.spec.ts",
+  "video-singleton-playback.spec.ts",
+  "webkit-fake-camera.spec.ts",
+];
+
 // WebKit has no fake camera flags: every WebKit context (the mobile-safari
 // project) gets a test-only camera picture instead (e2e/support/webkit-fake-camera.ts).
 installWebKitFakeCamera();
@@ -70,12 +98,12 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile-chrome", use: { ...devices["Pixel 7"] } },
+    { name: "mobile-chrome", use: { ...devices["Pixel 7"] }, testMatch: PHONE_SPECS },
     // iPhone Safari (WebKit), the same specs as mobile-chrome. Advisory: CI runs it
     // only in its own workflow, "E2E WebKit (advisory)" (e2e-webkit.yml), which
     // no required check depends on. Its camera is the test card from
     // installWebKitFakeCamera() above.
-    { name: "mobile-safari", use: { ...devices["iPhone 15"] } },
+    { name: "mobile-safari", use: { ...devices["iPhone 15"] }, testMatch: PHONE_SPECS },
   ],
   webServer: {
     command: "node --import tsx scripts/foundation-e2e.mjs serve",

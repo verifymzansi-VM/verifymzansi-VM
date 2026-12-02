@@ -1,16 +1,11 @@
-// Tests for the limits register check (scripts/lib/limits-register.mjs) and
-// the committed register (docs/testing/limits-register.json).
+// Tests for the limits register check (scripts/lib/limits-register.mjs), on
+// throwaway repositories.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import {
-  checkLimitsRegister,
-  readLimitsRegister,
-  scanLimitFindings,
-  sqlLimitNumbers,
-} from "./lib/limits-register.mjs";
+import { checkLimitsRegister, sqlLimitNumbers } from "./lib/limits-register.mjs";
 
 /** A throwaway repository with `files` ({ path: text }). */
 function fixture(files) {
@@ -201,9 +196,6 @@ test("a stale notLimits item, a duplicate id and a malformed entry fail", () => 
   assert.ok(failures.some((f) => /notLimits\[0\]: .* no longer has a line/.test(f)));
 });
 
-test("the committed register matches the repository", () => {
-  const register = readLimitsRegister();
-  const { failures, stats } = checkLimitsRegister({ register, findings: scanLimitFindings() });
-  assert.deepEqual(failures, []);
-  assert.ok(stats.limits > 500, `${stats.limits} limits`);
-});
+// The committed register is checked against the repository only by CI job
+// foundation-replay (scripts/check-limits-register.mjs, after it regenerates
+// the database snapshot), on pull requests and main.

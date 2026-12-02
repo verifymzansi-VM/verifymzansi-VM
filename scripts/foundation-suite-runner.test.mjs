@@ -31,6 +31,29 @@ test("refuses an empty, repeated or unclear suite list", () => {
   assert.throws(() => parseArgs(["--fast", "a.mjs"]), /Unknown option/);
   for (const jobs of ["0", "17", "2.5", "", "x"])
     assert.throws(() => parseArgs([`--jobs=${jobs}`, "a.mjs"]), /--jobs/);
+  for (const shard of ["0/2", "3/2", "1/17", "1", "a/b", "", "1/0"])
+    assert.throws(() => parseArgs([`--shard=${shard}`, "a.mjs"]), /--shard/);
+  assert.throws(() => parseArgs(["--shard=3/3", "a.mjs", "b.mjs"]), /holds none/);
+});
+
+test("two shards hold every suite exactly once, spread over the list", () => {
+  const all = ["a", "b", "c", "d", "e"];
+  const first = parseArgs(["--shard=1/2", ...all, "--jobs=3"]);
+  const second = parseArgs(["--jobs=3", "--shard=2/2", ...all]);
+  assert.deepEqual(first, {
+    jobs: 3,
+    suites: ["a", "c", "e"],
+    shard: { index: 1, total: 2, of: 5 },
+  });
+  assert.deepEqual(second.suites, ["b", "d"]);
+  assert.deepEqual([...first.suites, ...second.suites].sort(), all);
+  // The suite list CI shards: no suite is lost or run twice.
+  const listed = JSON.parse(readFileSync("package.json", "utf8")).scripts[
+    "db:foundation:lifecycle-test"
+  ].match(/scripts\/test-foundation-[\w.-]+\.mjs/g);
+  const halves = [1, 2].map((index) => parseArgs([`--shard=${index}/2`, ...listed]).suites);
+  assert.deepEqual([...halves[0], ...halves[1]].sort(), [...listed].sort());
+  assert.ok(Math.abs(halves[0].length - halves[1].length) <= 1);
 });
 
 test("keeps to the job limit, runs every suite after a failure, keeps the order", async () => {

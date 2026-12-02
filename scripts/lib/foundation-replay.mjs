@@ -112,6 +112,51 @@ export function compareFingerprints(recorded, replay) {
   return differences;
 }
 
+/**
+ * Checks fingerprint.json's production record against the repository:
+ * pendingApplication is exactly the updates after matchedThroughUpdate; with
+ * nothing pending, the recorded fingerprint equals the production capture; and
+ * a replay through matchedThroughUpdate rebuilds exactly matchedFingerprints.
+ * `replay` is replayed only when the record names a known update. Returns the
+ * problems (none when the record holds).
+ */
+export async function productionRecordProblems(
+  recorded,
+  updates,
+  { root = process.cwd(), replay = (through) => replayFoundation({ root, through }) } = {}
+) {
+  const check = recorded.productionCheck ?? {};
+  const through = check.matchedThroughUpdate;
+  const matched = Object.entries(check.matchedFingerprints ?? {});
+  if (!through || !updates.includes(through))
+    return [`matchedThroughUpdate ${through} is not an update in the repository`];
+  const problems = [];
+  if (matched.length === 0) problems.push("matchedFingerprints is empty");
+  const pending = updates.filter((update) => update > through);
+  if (JSON.stringify(check.pendingApplication ?? []) !== JSON.stringify(pending))
+    problems.push(
+      `pendingApplication must be exactly the updates after ${through}: ${pending.join(", ") || "none"}`
+    );
+  if (pending.length === 0)
+    for (const [category, fingerprint] of matched)
+      if (recorded.categories?.[category]?.fingerprint !== fingerprint)
+        problems.push(
+          `${category}: nothing is pending, so the recorded fingerprint must equal the production capture`
+        );
+  const { db } = await replay(through);
+  try {
+    const categories = await fingerprintFoundation(db, root);
+    for (const [category, fingerprint] of matched)
+      if (categories[category]?.fingerprint !== fingerprint)
+        problems.push(
+          `${category}: the replay through ${through} gives ${categories[category]?.fingerprint}, production was captured as ${fingerprint}`
+        );
+  } finally {
+    await db.close();
+  }
+  return problems;
+}
+
 // Access-policy invariants of the replayed schema. Unlike the fingerprint,
 // which only notices that something changed, these say what must always hold.
 // Execute grants to anon/authenticated on `internal` functions are expected

@@ -8,58 +8,79 @@ import {
   listUpdates,
   policyInvariantProblems,
   POLICY_INVARIANTS,
+  productionRecordProblems,
   replayFoundation,
 } from "./lib/foundation-replay.mjs";
 
 const recorded = JSON.parse(readFileSync(FINGERPRINT_FILE, "utf8"));
 
-test("the recorded fingerprint keeps the production-matched values", () => {
-  // Captured read-only from production on 25 November 2026, through the update
-  // below. Reviewed updates after it are listed as pending until the owner has
-  // applied them and production is captured again.
-  const check = recorded.productionCheck;
-  assert.equal(check.matchedThroughUpdate, "20261201160000_video_copy_retries.sql");
-  assert.deepEqual(check.matchedFingerprints, {
-    column_grants: "5e5623672e80b927048d8553487d5442",
-    columns: "24d7b87586d735869e40b32d5be0337d",
-    constraints: "6776d1e49339d6bede4228fbd0195ed4",
-    event_triggers: "821f7d069c595c075754fad9309136ac",
-    function_bodies: "83917c7ec4feea81ad5df4b51a06b26e",
-    function_grants: "ee6205653518198e3fb589a7368c2af7",
-    function_metadata: "5800d1f08a4f2dbdfde483209f01f2a9",
-    indexes: "c0d40458ea0f6914bfb326f58bb35b03",
-    policies: "085a305fbc41d38d34eb40c3748c0793",
-    row_level_security: "4b4c857ff5e479ddd6feb1d9a26152af",
-    triggers: "1f3db9884edd4e1edec7543d5f6f97ea",
-  });
-  const pending = listUpdates().filter((update) => update > check.matchedThroughUpdate);
-  assert.deepEqual(check.pendingApplication, pending);
-  if (pending.length === 0) {
-    for (const [category, fingerprint] of Object.entries(check.matchedFingerprints)) {
-      assert.equal(recorded.categories[category].fingerprint, fingerprint);
-    }
-  }
-});
+// The committed production record (fingerprint.json productionCheck) is checked
+// against the repository only by CI job foundation-replay
+// (`pnpm db:foundation:replay`), on pull requests and main. These tests check
+// the rules on made-up records.
+test("the production record check finds every way the record can be wrong", async () => {
+  const updates = ["20260101000000_a.sql", "20260102000000_b.sql", "20260103000000_c.sql"];
+  const replays = [];
+  const replay = async (through) => {
+    replays.push(through);
+    return {
+      db: {
+        query: async () => ({
+          rows: [
+            { category: "columns", items: 1, fingerprint: "col-at-b" },
+            { category: "indexes", items: 1, fingerprint: "idx-at-b" },
+          ],
+        }),
+        close: async () => {},
+      },
+    };
+  };
+  const record = (productionCheck, categories = {}) => ({ productionCheck, categories });
+  const good = {
+    matchedThroughUpdate: updates[1],
+    pendingApplication: [updates[2]],
+    matchedFingerprints: { columns: "col-at-b", indexes: "idx-at-b" },
+  };
+  assert.deepEqual(await productionRecordProblems(record(good), updates, { replay }), []);
+  assert.deepEqual(replays, [updates[1]]);
 
-test(
-  "the replay through the last applied update still equals the production capture",
-  { timeout: 120000 },
-  async () => {
-    // Pending updates change the recorded fingerprint; the files production
-    // already has must still rebuild exactly what was captured there.
-    const check = recorded.productionCheck;
-    const replay = await replayFoundation({ through: check.matchedThroughUpdate });
-    try {
-      assert.equal(replay.updates.at(-1), check.matchedThroughUpdate);
-      const categories = await fingerprintFoundation(replay.db);
-      for (const [category, fingerprint] of Object.entries(check.matchedFingerprints)) {
-        assert.equal(categories[category].fingerprint, fingerprint, category);
-      }
-    } finally {
-      await replay.db.close();
-    }
-  }
-);
+  const unknown = await productionRecordProblems(
+    record({ ...good, matchedThroughUpdate: "20291231000000_missing.sql" }),
+    updates,
+    { replay }
+  );
+  assert.match(unknown.join("\n"), /not an update in the repository/);
+  assert.equal(replays.length, 1, "no replay for an unknown update");
+
+  const wrongPending = await productionRecordProblems(
+    record({ ...good, pendingApplication: [] }),
+    updates,
+    { replay }
+  );
+  assert.match(wrongPending.join("\n"), /exactly the updates after/);
+
+  const wrongCapture = await productionRecordProblems(
+    record({ ...good, matchedFingerprints: { columns: "col-at-b", indexes: "edited" } }),
+    updates,
+    { replay }
+  );
+  assert.match(
+    wrongCapture.join("\n"),
+    /indexes: the replay through .* production was captured as edited/
+  );
+  assert.doesNotMatch(wrongCapture.join("\n"), /columns:/);
+
+  // Nothing pending: the recorded fingerprint must be the production capture.
+  const allApplied = { ...good, matchedThroughUpdate: updates[1], pendingApplication: [] };
+  const recordedElsewhere = await productionRecordProblems(
+    record(allApplied, { columns: { fingerprint: "col-at-b" }, indexes: { fingerprint: "x" } }),
+    updates.slice(0, 2),
+    { replay }
+  );
+  assert.deepEqual(recordedElsewhere, [
+    "indexes: nothing is pending, so the recorded fingerprint must equal the production capture",
+  ]);
+});
 
 test("a replay cannot stop at an update that does not exist", async () => {
   await assert.rejects(

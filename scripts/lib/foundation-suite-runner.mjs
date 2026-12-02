@@ -19,24 +19,51 @@ export function defaultJobs(cores = availableParallelism()) {
 }
 
 /**
- * Parses `[--jobs=N] suite.mjs ...`. Refuses an empty list, a repeated suite,
- * an unknown option and a job count that is not a whole number from 1 to 16.
+ * The suites of shard `index` of `total`: every total-th suite of the list,
+ * starting with the index-th, so the shards together hold every suite exactly
+ * once and the list's order is spread over all of them.
+ */
+function shardSuites(suites, { index, total }) {
+  return suites.filter((_, position) => position % total === index - 1);
+}
+
+/**
+ * Parses `[--jobs=N] [--shard=I/N] suite.mjs ...`. Refuses an empty list, a
+ * repeated suite, an unknown option, a job count that is not a whole number
+ * from 1 to 16, and a shard that is not I/N with 1 <= I <= N <= 16 or that
+ * would hold no suite. With --shard, `suites` is that shard's part of the list
+ * (CI runs the behaviour suites as two shards on two runners).
  */
 export function parseArgs(argv, { cores } = {}) {
   let jobs = defaultJobs(cores);
+  let shard = null;
   const suites = [];
   for (const arg of argv) {
     const option = /^--jobs=(.*)$/.exec(arg);
+    const shardOption = /^--shard=(.*)$/.exec(arg);
     if (option) {
       if (!/^\d+$/.test(option[1]) || Number(option[1]) < 1 || Number(option[1]) > 16)
         throw new Error(`--jobs must be a whole number from 1 to 16, not "${option[1]}"`);
       jobs = Number(option[1]);
+    } else if (shardOption) {
+      const parts = /^(\d+)\/(\d+)$/.exec(shardOption[1]);
+      const index = parts ? Number(parts[1]) : 0;
+      const total = parts ? Number(parts[2]) : 0;
+      if (!parts || index < 1 || total > 16 || index > total)
+        throw new Error(`--shard must be I/N with 1 <= I <= N <= 16, not "${shardOption[1]}"`);
+      shard = { index, total };
     } else if (arg.startsWith("-")) throw new Error(`Unknown option ${arg}`);
     else if (suites.includes(arg)) throw new Error(`${arg} is listed twice`);
     else suites.push(arg);
   }
   if (suites.length === 0) throw new Error("No suites given");
-  return { jobs, suites };
+  if (!shard) return { jobs, suites };
+  const part = shardSuites(suites, shard);
+  if (part.length === 0)
+    throw new Error(
+      `Shard ${shard.index}/${shard.total} holds none of the ${suites.length} suites`
+    );
+  return { jobs, suites: part, shard: { ...shard, of: suites.length } };
 }
 
 /** Starts one suite as `node --import tsx <suite>`, collecting its output. */
@@ -123,10 +150,11 @@ export async function main(
   argv = process.argv.slice(2),
   { write = (text) => process.stdout.write(text), env = process.env } = {}
 ) {
-  const { jobs, suites } = parseArgs(argv);
+  const { jobs, suites, shard } = parseArgs(argv);
   const actions = env.GITHUB_ACTIONS === "true";
   const started = Date.now();
-  write(`Running ${suites.length} foundation suites, ${jobs} at a time.\n`);
+  const part = shard ? ` (shard ${shard.index}/${shard.total} of ${shard.of})` : "";
+  write(`Running ${suites.length} foundation suites${part}, ${jobs} at a time.\n`);
   const results = await runSuites(suites, {
     jobs,
     report: (result) => write(formatResult(result, { actions })),

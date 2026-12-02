@@ -7926,8 +7926,7 @@ a synthetic staff session, and restores a hidden event. The only stand-in is
 3. Run `../fingerprint.sql` and compare with `../fingerprint.json`, which lists
    this update under `productionCheck.pendingApplication`. Once production's
    fingerprint matches again, move `matchedThroughUpdate` and
-   `matchedFingerprints` forward (`scripts/foundation-replay.test.mjs` checks
-   them).
+   `matchedFingerprints` forward (CI job `foundation-replay` checks them).
 
 The reviewed rollback is
 `../rollback/20261109073519_post_lifecycle_guards.down.sql` (only with the

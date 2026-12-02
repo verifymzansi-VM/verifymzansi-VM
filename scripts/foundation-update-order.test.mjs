@@ -27,8 +27,6 @@ import {
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const clone = (value) => JSON.parse(JSON.stringify(value));
-const readme = readFileSync(path.join(repo, UPDATES_README), "utf8");
-const fingerprint = readJsonFile(repo, FINGERPRINT);
 const files = listUpdateFiles(repo);
 const [baseline, runtime] = API_MANIFESTS.map((file) => readJsonFile(repo, file));
 // What each reviewed anonymous read answers the probe's synthetic arguments.
@@ -56,24 +54,10 @@ const manifests = (...functions) => [{ functions }];
 const register = (lines) =>
   `<!-- applied-register:start -->\n${lines.join("\n")}\n<!-- applied-register:end -->\n`;
 
-test("the committed register lists every update, applied with a time or pending as fingerprint.json says", () => {
-  const { rows, errors } = parseUpdateRegister(readme);
-  assert.deepEqual(errors, []);
-  assert.deepEqual(
-    rows.map((row) => row.file),
-    files
-  );
-  assert.deepEqual(checkUpdateRegister({ files, rows, fingerprint }), []);
-  const pending = fingerprint.productionCheck.pendingApplication;
-  assert.ok(
-    rows.every((row) =>
-      row.kind === "applied"
-        ? Boolean(row.date && row.evidence) && !pending.includes(row.file)
-        : row.kind === "pending" && pending.includes(row.file)
-    )
-  );
-  assert.deepEqual(parseContractSteps(readJsonFile(repo, CONTRACT_STEPS)).errors, []);
-});
+// The committed register, fingerprint.json's pending list and contract-steps.json
+// are checked against the repository only by CI job foundation-replay
+// (scripts/check-foundation-update-order.mjs, with the base commit), on pull
+// requests and main. The tests below check the rules on made-up registers.
 
 test("register problems are reported: missing, unknown, out of order, pending mismatch, bad dates", () => {
   const a = "20261101000000_a.sql";
