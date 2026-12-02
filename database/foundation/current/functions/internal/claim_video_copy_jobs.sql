@@ -12,6 +12,11 @@ begin
   if p_limit is null or p_limit not between 1 and 4 then
     raise exception 'limit 1 to 4' using errcode = '22023';
   end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('internal.claim_video_copy_jobs'));
+  if exists (select 1 from private.media_objects m
+      where m.copy_token is not null and m.copy_lease_until > statement_timestamp()) then
+    return rows;
+  end if;
   for obj in
     select m.* from private.media_objects m
     where m.kind = 'video' and m.state = 'ready' and m.copied_at is null and m.copy_attempt < 3

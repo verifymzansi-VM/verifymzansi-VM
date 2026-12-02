@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   isLightCopyUrl,
+  lightCopyKey,
   lightCopyUrl,
   prefersLightCopy,
-  videoCopyKey,
   videoCopyKeys,
 } from "./video-copies";
 
@@ -12,22 +12,20 @@ const host = "https://media.verifymzansi.com";
 
 describe("video copy keys", () => {
   it("sit beside the video's own key, under its purge prefix", () => {
-    expect(videoCopyKey(key, "light")).toBe(`${key}.light.mp4`);
-    expect(videoCopyKey(key, "hd")).toBe(`${key}.hd.mp4`);
-    expect(videoCopyKeys(key)).toEqual([`${key}.light.mp4`, `${key}.hd.mp4`]);
+    expect(lightCopyKey(key)).toBe(`${key}.light.mp4`);
+    expect(videoCopyKeys(key)).toEqual([`${key}.light.mp4`]);
     for (const copy of videoCopyKeys(key)) expect(copy.startsWith(key)).toBe(true);
   });
 
   it("are never made for anything but a stored file's key", () => {
-    expect(() => videoCopyKey("listings/a.mp4", "light")).toThrow();
+    expect(() => lightCopyKey("listings/a.mp4")).toThrow();
     expect(videoCopyKeys(`${key}.w800.webp`)).toEqual([]);
   });
 });
 
 describe("lightCopyUrl", () => {
-  it("finds the light copy of a marked video, its converted file or its proxied address", () => {
+  it("finds the light copy of a marked video or its proxied address", () => {
     expect(lightCopyUrl(`${host}/${key}#light`)).toBe(`${host}/${key}.light.mp4`);
-    expect(lightCopyUrl(`${host}/${key}.hd.mp4#light`)).toBe(`${host}/${key}.light.mp4`);
     expect(lightCopyUrl(`/api/media/serve/${key}#light`)).toBe(`${host}/${key}.light.mp4`);
     expect(lightCopyUrl(`${key}#light`)).toBe(`${host}/${key}.light.mp4`);
   });

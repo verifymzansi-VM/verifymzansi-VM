@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { createFoundationServiceApi, type FoundationServiceApi } from "./service-api";
 import { deleteFromR2, deleteManyFromR2, R2_DELETE_BATCH_LIMIT } from "../services/storage";
+import { privateBucket, publicBucket } from "../services/bucket-names";
 import { VARIANT_WIDTHS, variantKeyFor } from "../media/variant-keys";
 import { videoCopyKeys } from "../media/video-copies";
 import { deleteDiditSession, diditConfig } from "./didit-client";
@@ -52,10 +53,10 @@ export const CLEANUP_LIMITS: Readonly<CleanupLimits> = Object.freeze({
   slowClaimMs: 2_000,
 });
 
-/** The original, its display variants and its two video copies (light and
- * converted, src/lib/media/video-copies.ts): deleted together, acknowledged
- * once. The edge purge covers them by prefix (the video copies also by name). */
-const MEDIA_KEYS_PER_OBJECT = 1 + VARIANT_WIDTHS.length + 2;
+/** The original, its display variants and its video's light copy
+ * (src/lib/media/video-copies.ts): deleted together, acknowledged once. The
+ * edge purge covers them by prefix (the light copy also by name). */
+const MEDIA_KEYS_PER_OBJECT = 1 + VARIANT_WIDTHS.length + 1;
 /** Plus the private bucket's copy of a held video (an upload kept private
  * until the video copies job converted it, src/lib/foundation/media-upload.ts;
  * a missing one is harmless). */
@@ -136,8 +137,8 @@ const purgedKeys = (row: { object_key: string }) => [
   row.object_key,
   ...videoCopyKeys(row.object_key),
 ];
-/** Objects one purge request covers. */
-const PURGE_OBJECT_LIMIT = Math.floor(PURGE_PREFIX_LIMIT / 3);
+/** Objects one purge request covers (each takes its key and its light copy's). */
+const PURGE_OBJECT_LIMIT = Math.floor(PURGE_PREFIX_LIMIT / 2);
 /**
  * Purge requests one round may send (each is one subrequest, reserved before
  * the claim). After that many failures, or one setup error, the round's
@@ -480,11 +481,7 @@ async function cleanEvidence({
   await Promise.all(
     usable.map(async (row) => {
       try {
-        await storage.deleteOne(
-          process.env.R2_PRIVATE_BUCKET || "verifymzansi-private",
-          row.object_key,
-          signal
-        );
+        await storage.deleteOne(privateBucket(), row.object_key, signal);
         const marked = await service
           .rpc("mark_evidence_deleted", {
             p_artifact: row.artifact_id,
@@ -529,8 +526,8 @@ async function cleanMedia({
   elapsed,
   pause,
 }: RunContext) {
-  const bucket = process.env.R2_PUBLIC_BUCKET || "verifymzansi-public";
-  const heldBucket = process.env.R2_PRIVATE_BUCKET || "verifymzansi-private";
+  const bucket = publicBucket();
+  const heldBucket = privateBucket();
   const result = {
     claimed: 0,
     deleted: 0,

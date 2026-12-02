@@ -54,8 +54,7 @@ begin
     -- A video kept private until the server converts it (its upload facts
     -- say held) is never approved before that: the post waits for it.
     if exists (select 1 from private.post_media pm join private.media_objects m on m.id = pm.object_id
-        where pm.post_id = post.id and m.kind = 'video' and m.copied_at is null
-          and m.video_facts @> '{"held": true}'::jsonb) then
+        where pm.post_id = post.id and internal.video_is_held(m)) then
       raise exception 'a video is still being processed' using errcode = 'PT409', detail = 'video_processing';
     end if;
   end if;

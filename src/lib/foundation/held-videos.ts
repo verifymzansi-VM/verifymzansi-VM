@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
-import type { HeldVideoState } from "../media/video-copies";
+import { VIDEO_KEY, type HeldVideoState } from "../media/video-copies";
 import { createLogger } from "../utils/logger";
 
 /**
@@ -17,7 +17,6 @@ const log = createLogger("HeldVideos");
 
 export type HeldVideo = { objectKey: string; state: HeldVideoState };
 
-const VIDEO_KEY = /^media\/[0-9a-f-]{36}$/;
 const rows = z
   .array(
     z.strictObject({
@@ -30,9 +29,10 @@ const rows = z
 
 /**
  * The held videos of these posts that the caller may see (their own posts,
- * or any post for staff who moderate). A read that fails (or a database
- * without the command) leaves them out: the post then shows its public
- * address, as before.
+ * or any post for staff who can view the review queues: update
+ * 20261202091521_video_copies_simplify.sql). A read that fails (or a
+ * database without the command) leaves them out: the post then shows its
+ * public address, as before.
  */
 export async function readHeldVideos(
   api: FoundationAuthenticatedApi,

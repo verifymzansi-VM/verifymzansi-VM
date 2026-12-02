@@ -21,12 +21,13 @@ const log = createLogger("VideoCopiesRoute");
  * (no other job's secret is accepted here; without it every call is refused):
  * - POST {"action":"claim","limit":1}: a video to copy;
  * - POST {"action":"health"}: the copies health count, with an ALERT log line
- *   when videos wait (the Worker asks once an hour, even while it is busy);
+ *   when videos wait (the Worker asks once an hour, first in its run);
  * - GET ?object=<id>&token=<claim token>&source=original|played: the file the
  *   container reads, while that claim is live;
  * - PUT ?object=<id>&token=<claim token>&copy=light|hd&original=<bytes>: one
  *   copy's MP4 bytes, stored only while that claim is live;
- * - POST {"action":"finish",...,"outcome":"done"|"busy"|"failed"}: ends the claim.
+ * - POST {"action":"finish",...,"outcome":"done"|"busy"|"failed"}: ends the
+ *   claim ('busy': try later, no try used, at most 12 times a video).
  */
 const NO_STORE = { "Cache-Control": "private, no-store" };
 const command = z.discriminatedUnion("action", [

@@ -80,6 +80,48 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Video copies, simplified, 2 December 2026
+
+`20261202091521_video_copies_simplify.sql` is pending (see the applied
+register). One new column, one new index, one new internal function and four
+replaced function bodies; nothing removed or renamed, no read changes shape
+(expand only).
+
+- **One lock.** `api.claim_video_copy_jobs` answers nothing while another
+  video's copy claim is live, and claims wait for each other (a transaction
+  lock), so the claim is the copies job's only lock: the Worker no longer
+  reserves its container separately.
+- **Try later.** `api.record_video_copies` still gives a 'busy' attempt back,
+  now at most 12 times a video (`media_objects.copy_given_back`); after that
+  'busy' counts as a failed try. The Worker sends 'busy' when Cloudflare cannot
+  start the container or the container or the app answers with a server error,
+  so an outage uses no tries but cannot loop forever. The hourly health ALERT
+  names the recovery step, `select api.requeue_video_copies();`.
+- **Held videos for staff.** `api.held_videos` lists held videos to staff who
+  can view the review queues (`queue:view`), so they keep seeing "Video
+  processing" without a code from the last 15 minutes; approving still needs
+  `post:moderate` and is still refused while a video is held.
+- **Held rule once.** `internal.video_is_held(media object)` is the held rule,
+  used by `internal.held_videos` and `internal.moderate_post` (otherwise
+  unchanged).
+- **No '.hd.mp4' code in the website.** The converted file replaces the
+  original at the video's own key; `record_video_copies` is always sent
+  `p_converted = false`. Contract later: drop `media_objects.converted_key`,
+  its check and the `coalesce(converted_key, object_key)` in the public reads.
+  The preflight counts videos still converted to a separate file: when above 0,
+  run `select api.requeue_video_copies();` and merge only once it reads 0.
+
+ORDER: apply first, then deploy (the standard order). The live Worker still
+reserves its container and sends 'busy' only when the container is busy, which
+this update still gives back; its one-at-a-time claims never meet the new
+live-claim rule; `api.held_videos` answers the same rows in the same shape. It
+refuses with 55000 unless the four replaced functions have their reviewed
+bodies (or this update's). Read-only preflight:
+`../preflight/20261202091521_video_copies_simplify.check.sql` (expect one
+summary row reading "update not applied"); rollback:
+`../rollback/20261202091521_video_copies_simplify.down.sql` (revert the website
+first). Behaviour test: `scripts/test-foundation-video-copies-simplify.mjs`.
+
 ## Video copy retries, held videos and the copies health count, 1 December 2026
 
 `20261201160000_video_copy_retries.sql` was applied on 1 December 2026 (see the
@@ -9615,5 +9657,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   already applied, same counts; production fingerprint after it
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
+- `20261202091521_video_copies_simplify.sql`: pending; apply-first (before its
+  pull request merges)
 
 <!-- applied-register:end -->

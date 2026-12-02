@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundationServiceApi } from "./service-api";
 import type { VideoFileFacts } from "../media/video-length";
+import { MAX_KEPT_VIDEO_BITS_PER_SECOND } from "../media/video-rule";
 
 vi.mock("server-only", () => ({}));
 const storage = vi.hoisted(() => ({
@@ -136,6 +137,29 @@ describe("videoCopyProblem", () => {
   });
 });
 
+describe("the container's encoder settings", () => {
+  // The container (containers/video-copies/server.mjs) caps each copy's video
+  // with a maxrate and a buffer: over any stretch of T seconds it writes at
+  // most maxrate x T + buffer bits. With the audio (10% over its nominal rate)
+  // and room for the MP4 boxes, a clip of 1 second or more stays under the
+  // keep rule's average, so videoCopyProblem never refuses a copy for it.
+  const server = readFileSync("containers/video-copies/server.mjs", "utf8");
+  it.each(["hd", "light"])(
+    "%s: even a 1-second clip stays under the keep rule's average bitrate",
+    (mode) => {
+      // The mode's own settings (its line in MODES, then the first of each flag).
+      const block = server.slice(server.indexOf(`  ${mode}: [`));
+      const bits = (flag: string) => {
+        const value = Number(new RegExp(`"${flag}", "(\\d+)k"`).exec(block)?.[1]);
+        expect(value).toBeGreaterThan(0);
+        return value * 1000;
+      };
+      const worst = bits("-maxrate") + bits("-bufsize") + bits("-b:a") * 1.1 + 64_000;
+      expect(worst).toBeLessThanOrEqual(MAX_KEPT_VIDEO_BITS_PER_SECOND);
+    }
+  );
+});
+
 describe("storeVideoCopy", () => {
   const claim = { objectId: id, claimToken: token, copy: "hd" as const, originalBytes: 1 };
   const live = { video_copy_claim: { data: { object_key: key, duration_ms: null } } };
@@ -221,10 +245,10 @@ describe("finishVideoCopies", () => {
     });
   });
 
-  it("once a conversion is recorded, deletes the held original and an earlier '.hd.mp4' file", async () => {
+  it("once a conversion is recorded, deletes the held original only", async () => {
     expect(await finish("recorded", "done", { hd: true }).result).toBe("recorded");
-    expect(storage.deleteFromR2).toHaveBeenCalledWith("verifymzansi-private", key);
-    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", [`${key}.hd.mp4`]);
+    expect(storage.deleteFromR2).toHaveBeenCalledExactlyOnceWith("verifymzansi-private", key);
+    expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
   });
 
   it("deletes nothing when only a light copy was made", async () => {
@@ -245,17 +269,22 @@ describe("finishVideoCopies", () => {
 
   it("removed: deletes and purges the copies under the database's key", async () => {
     expect(await finish("removed", "done").result).toBe("removed");
-    const copies = [`${key}.light.mp4`, `${key}.hd.mp4`];
+    const copies = [`${key}.light.mp4`];
     expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", copies);
     expect(edge.purge).toHaveBeenCalledWith(copies, expect.any(AbortSignal));
   });
 
-  it("removed after this job stored a converted file: deletes that file at the video's address too", async () => {
-    expect(await finish("removed", "done", { hd: true }).result).toBe("removed");
-    const keys = [`${key}.light.mp4`, `${key}.hd.mp4`, key];
-    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", keys);
-    expect(edge.purge).toHaveBeenCalledWith(keys, expect.any(AbortSignal));
-  });
+  it.each(["done", "failed", "busy"] as const)(
+    "removed during a conversion job (%s): deletes the file at the video's address too",
+    async (outcome) => {
+      // The converted file may have been stored there even when a later step
+      // failed (its purge, say); the original is private.
+      expect(await finish("removed", outcome, { light: false, hd: true }).result).toBe("removed");
+      const keys = [`${key}.light.mp4`, key];
+      expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", keys);
+      expect(edge.purge).toHaveBeenCalledWith(keys, expect.any(AbortSignal));
+    }
+  );
 
   it.each(["failed", "gave_up"])(
     "%s: deletes nothing (recorded copies keep playing; a later attempt replaces what this one stored)",
@@ -283,6 +312,7 @@ describe("checkVideoCopiesHealth", () => {
     expect(await checkVideoCopiesHealth(api)).toEqual({ waiting: 2, gave_up: 1 });
     expect(rpc).toHaveBeenCalledWith("video_copies_health", {});
     expect(alerts()).toEqual([expect.stringContaining("ALERT posted videos without copies")]);
+    expect(alerts()[0]).toContain("select api.requeue_video_copies();");
   });
 
   it("stays quiet when nothing waits, and never fails the job", async () => {

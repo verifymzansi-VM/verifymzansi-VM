@@ -9,15 +9,18 @@
 // (src/app/api/internal/video-copies/route.ts). Uploads never wait for this.
 //
 // Cost guard: one video per run (every 5 minutes) on one container instance
-// (wrangler.video-copies.toml: standard-3, 2 vCPU), reserved for the whole job
-// (conversion and light copy); the instance stops 2 minutes after its last
-// job; a video is tried at most 3 times, 30 minutes then 2 hours apart (the
-// database's claim; a busy container does not use a try). Estimate: a
-// 2-minute light copy takes about a minute, a 2-minute 4K conversion up to
-// 10 minutes; at the Containers rates (about $0.00006 a second for 2 vCPU and
-// 8 GiB) that is about $0.01 and $0.04, and an instance busy all month (a
-// backlog that never empties, one job at a time) is at most about $155 before
-// the included usage. The hourly health alert says when videos wait.
+// (wrangler.video-copies.toml: standard-2, 1 vCPU, 6 GiB memory); the
+// database claim is the only lock (no video is claimed while another's claim
+// is live); the instance stops 2 minutes after its last job; a video is tried
+// at most 3 times, 30 minutes then 2 hours apart. "Try later" (Cloudflare
+// could not start the container, or the container or the app answered with a
+// server error) does not use a try, at most 12 times a video (the database's
+// record_video_copies). Estimate: a 2-minute light copy takes a minute or two,
+// a 2-minute 4K conversion up to 10 minutes; at the Containers rates (about
+// $0.000036 a second for 1 vCPU, 6 GiB and 12 GB of disk) that is under
+// $0.01 and about $0.02, and an instance busy all month (a backlog that never
+// empties, one job at a time) is at most about $95 before the included usage.
+// The hourly health alert says when videos wait.
 //
 // This Worker holds only its own job credential (VIDEO_COPIES_SECRET), which
 // the app accepts on the video copies routes only: no database or storage
@@ -55,10 +58,6 @@ type Env = {
 const PORT = 8080;
 /** An instance stops this long after its last job (the container's sleepAfter). */
 const IDLE_STOP_MS = 2 * 60_000;
-/** A job's hold on its instance: longer than a run can last, so a lost release ends. */
-const RESERVATION_MS = 15 * 60_000;
-/** Container instances (max_instances in wrangler.video-copies.toml). */
-const INSTANCES = 1;
 const APP_PATH = "/api/internal/video-copies";
 
 type Job = {
@@ -67,20 +66,20 @@ type Job = {
   sizeBytes: number;
   convert: boolean;
 };
+/** 'busy' asks the database to try later without using a try. */
 type Outcome = "done" | "busy" | "failed";
 
-/** The container (or its instance) was busy: the claim is given back unspent. */
-class CopierBusy extends Error {
-  override name = "CopierBusy";
+/** Cloudflare, the container or the app could not run the copy now: not the video's fault. */
+class TryLater extends Error {
+  override name = "TryLater";
 }
 
 /**
- * One container instance. A job reserves it for all its steps (the HD
- * conversion and the light copy), so no other run takes it in between; a
- * second reservation while it is held is refused.
+ * The one container instance (max_instances 1). The database claim is the
+ * job's only lock; the container itself refuses a second conversion (503).
+ * A container that does not start answers 503 here, so the job tries later.
  */
 export class VideoCopier {
-  private reservedUntil = 0;
   constructor(private readonly state: CopierState) {}
 
   private async ready(): Promise<ContainerControl> {
@@ -102,25 +101,18 @@ export class VideoCopier {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const held = Date.now() < this.reservedUntil;
-    if (url.pathname === "/reserve" && request.method === "POST") {
-      if (held) return new Response("Busy", { status: 409 });
-      this.reservedUntil = Date.now() + RESERVATION_MS;
-      return new Response("Reserved");
-    }
-    if (url.pathname === "/release" && request.method === "POST") {
-      this.reservedUntil = 0;
-      return new Response("Released");
-    }
     if (url.pathname !== "/convert" || request.method !== "POST")
       return new Response("Not found", { status: 404 });
-    if (!held) return new Response("Not reserved", { status: 409 });
-    const container = await this.ready();
-    return container.getTcpPort(PORT).fetch(`http://container/convert${url.search}`, {
-      method: "POST",
-      headers: { "Content-Length": request.headers.get("Content-Length") ?? "" },
-      body: request.body,
-    });
+    try {
+      const container = await this.ready();
+      return await container.getTcpPort(PORT).fetch(`http://container/convert${url.search}`, {
+        method: "POST",
+        headers: { "Content-Length": request.headers.get("Content-Length") ?? "" },
+        body: request.body,
+      });
+    } catch (error) {
+      return new Response(`Container unavailable: ${String(error)}`, { status: 503 });
+    }
   }
 }
 
@@ -128,6 +120,13 @@ function appRequest(env: Env, path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${env.VIDEO_COPIES_SECRET}`);
   return env.APP.fetch(new URL(path, env.APP_URL).href, { ...init, headers, redirect: "manual" });
+}
+
+/** A server error (5xx) of the container or the app: try later. */
+async function unlessServerError(response: Response, who: string) {
+  if (response.status < 500) return response;
+  await response.body?.cancel();
+  throw new TryLater(`${who} answered HTTP ${response.status}`);
 }
 
 /**
@@ -144,22 +143,21 @@ async function makeCopy(
   source: "original" | "played"
 ): Promise<number | null> {
   const where = new URLSearchParams({ object: job.objectId, token: job.claimToken, source });
-  const input = await appRequest(env, `${APP_PATH}?${where}`);
+  const input = await unlessServerError(await appRequest(env, `${APP_PATH}?${where}`), "App");
   // The app also names the size in its own header (a streamed answer may lose Content-Length).
   const size = Number(input.headers.get("X-Video-Size") ?? "0");
   if (!input.ok || !input.body || !(size > 0)) {
     await input.body?.cancel();
     throw new Error(`Source unavailable (HTTP ${input.status})`);
   }
-  const made = await copier.fetch(`http://copier/convert?mode=${copy}&original=${size}`, {
-    method: "POST",
-    headers: { "Content-Length": String(size) },
-    body: input.body,
-  });
-  if (made.status === 503 || made.status === 409) {
-    await made.body?.cancel();
-    throw new CopierBusy("Copier busy");
-  }
+  const made = await unlessServerError(
+    await copier.fetch(`http://copier/convert?mode=${copy}&original=${size}`, {
+      method: "POST",
+      headers: { "Content-Length": String(size) },
+      body: input.body,
+    }),
+    "Container"
+  );
   // 204: the light copy would not be smaller than its source.
   if (made.status === 204) return null;
   if (!made.ok || !made.body) throw new Error(`Container answered HTTP ${made.status}`);
@@ -170,11 +168,14 @@ async function makeCopy(
     copy,
     original: String(size),
   });
-  const stored = await appRequest(env, `${APP_PATH}?${query}`, {
-    method: "PUT",
-    headers: { "Content-Type": "video/mp4", "Content-Length": String(length) },
-    body: made.body,
-  });
+  const stored = await unlessServerError(
+    await appRequest(env, `${APP_PATH}?${query}`, {
+      method: "PUT",
+      headers: { "Content-Type": "video/mp4", "Content-Length": String(length) },
+      body: made.body,
+    }),
+    "App"
+  );
   await stored.body?.cancel();
   // Refused by the app's checks: never stored. A light copy is then left out;
   // a converted file is required, so the attempt fails.
@@ -187,20 +188,23 @@ async function makeCopy(
  * The HD conversion first (when the upload broke the keep rule), then the
  * light copy, made from the file posts play (the converted one, which
  * replaced the original). The claim is always ended, whatever happened: done,
- * busy (the attempt is given back) or failed (copies already stored are
- * deleted and the video is tried again on a later run, at most 3 times).
+ * busy (try later: the attempt is given back) or failed (the video is tried
+ * again on a later run, at most 3 times; a later attempt replaces what this
+ * one stored, and media clean-up deletes it with the video). `hd` tells the
+ * app the job converts the video, so a video removed meanwhile also loses the
+ * file at its own address, even when a later step of the conversion failed.
+ * The app logs the alert when a video gives up.
  */
 async function copyVideo(env: Env, copier: CopierStub, job: Job) {
   let outcome: Outcome = "failed";
-  let hd = false;
   let light = false;
   try {
-    if (job.convert) hd = (await makeCopy(env, copier, job, "hd", "original")) !== null;
+    if (job.convert) await makeCopy(env, copier, job, "hd", "original");
     light = (await makeCopy(env, copier, job, "light", "played")) !== null;
     outcome = "done";
   } catch (error) {
-    if (error instanceof CopierBusy) outcome = "busy";
-    else console.error("Video copy failed", { error: String(error) });
+    if (error instanceof TryLater) outcome = "busy";
+    console.error("Video copy failed", { error: String(error), outcome });
   }
   // Always reached: the catch above takes every error of the copies.
   const finished = await appRequest(env, APP_PATH, {
@@ -211,24 +215,17 @@ async function copyVideo(env: Env, copier: CopierStub, job: Job) {
       objectId: job.objectId,
       claimToken: job.claimToken,
       light,
-      hd,
+      hd: job.convert,
       outcome,
     }),
   });
-  if (!finished.ok) {
-    await finished.body?.cancel();
-    throw new Error(`App finish answered HTTP ${finished.status}`);
-  }
-  const { result } = (await finished.json()) as { result?: string };
-  // Picked up by Workers Logs alerts; the app raises the same alert.
-  if (result === "gave_up")
-    console.error("ALERT video copies gave up after 3 attempts", { objectId: job.objectId });
+  await finished.body?.cancel();
+  if (!finished.ok) throw new Error(`App finish answered HTTP ${finished.status}`);
 }
 
 /**
- * Once an hour (the first run of each hour), before anything else so a busy
- * instance never skips it: the app checks how many posted videos wait for
- * copies and logs an ALERT when any do.
+ * Once an hour (the first run of each hour), before anything else: the app
+ * checks how many posted videos wait for copies and logs an ALERT when any do.
  */
 async function checkHealth(env: Env, scheduledTime: number) {
   if (new Date(scheduledTime).getUTCMinutes() >= 5) return;
@@ -246,33 +243,23 @@ async function checkHealth(env: Env, scheduledTime: number) {
   }
 }
 
-/** One video per run, on a reserved instance, so a run stays inside its time limit. */
+/**
+ * One video per run, so a run stays inside its time limit. The database
+ * answers no job while another video's claim is live: it is the only lock.
+ */
 async function run(env: Env, scheduledTime: number) {
   await checkHealth(env, scheduledTime);
-  let copier: CopierStub | undefined;
-  for (let index = 0; index < INSTANCES && !copier; index++) {
-    const candidate = env.VIDEO_COPIER.getByName(`copier-${index}`);
-    const reserved = await candidate.fetch("http://copier/reserve", { method: "POST" });
-    await reserved.body?.cancel();
-    if (reserved.ok) copier = candidate;
+  const claimed = await appRequest(env, APP_PATH, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "claim", limit: 1 }),
+  });
+  if (!claimed.ok) {
+    await claimed.body?.cancel();
+    throw new Error(`App claim answered HTTP ${claimed.status}`);
   }
-  if (!copier) return;
-  try {
-    const claimed = await appRequest(env, APP_PATH, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "claim", limit: 1 }),
-    });
-    if (!claimed.ok) {
-      await claimed.body?.cancel();
-      throw new Error(`App claim answered HTTP ${claimed.status}`);
-    }
-    const { jobs } = (await claimed.json()) as { jobs: Job[] };
-    if (jobs[0]) await copyVideo(env, copier, jobs[0]);
-  } finally {
-    const released = await copier.fetch("http://copier/release", { method: "POST" });
-    await released.body?.cancel();
-  }
+  const { jobs } = (await claimed.json()) as { jobs: Job[] };
+  if (jobs[0]) await copyVideo(env, env.VIDEO_COPIER.getByName("copier-0"), jobs[0]);
 }
 
 const worker: ScheduledWorker<Env> = {

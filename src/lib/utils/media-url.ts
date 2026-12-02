@@ -18,6 +18,14 @@
 
 const MEDIA_BASE = process.env.NEXT_PUBLIC_MEDIA_URL || "https://media.verifymzansi.com";
 
+/** The media host's address (NEXT_PUBLIC_MEDIA_URL, read at call time), without a trailing slash. */
+export function mediaBaseUrl() {
+  return (process.env.NEXT_PUBLIC_MEDIA_URL || "https://media.verifymzansi.com").replace(
+    /\/+$/,
+    ""
+  );
+}
+
 const PROXY_PREFIX = "/api/media/serve/";
 const KNOWN_MEDIA_HOSTS = new Set(["media.verifymzansi.com", "media-staging.verifymzansi.com"]);
 

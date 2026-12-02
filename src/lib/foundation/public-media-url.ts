@@ -1,9 +1,14 @@
 import { LIGHT_COPY_MARK } from "../media/video-copies";
+import { mediaBaseUrl } from "../utils/media-url";
 
-/** A stored file's key, or a video's converted file ('<key>.hd.mp4', src/lib/media/video-copies.ts). */
+/**
+ * A stored file's key, or a video's '<key>.hd.mp4' file, which the public
+ * reads still answer for a video converted before update
+ * 20261201160000_video_copy_retries.sql (contract later: drop converted_key).
+ */
 export function foundationMediaUrl(key: string | null | undefined) {
   if (!key || !/^media\/[a-f0-9-]{36}(?:\.hd\.mp4)?$/.test(key)) return null;
-  return `${(process.env.NEXT_PUBLIC_MEDIA_URL || "https://media.verifymzansi.com").replace(/\/$/, "")}/${key}`;
+  return `${mediaBaseUrl()}/${key}`;
 }
 
 /**

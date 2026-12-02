@@ -11,8 +11,11 @@
 // light: short side 540 (never enlarged), H.264 Main ~900 kbps (at most
 //        1.2 Mbps), AAC 96 kbps, at most 30 fps, faststart.
 // hd:    within 1920x1080 (never enlarged), H.264 High, CRF 23 capped at
-//        3 Mbps, AAC 128 kbps, at most 30 fps, faststart: inside the keep
-//        rule (src/lib/media/video-rule.ts), 2 minutes under 50 MB.
+//        3 Mbps with a 750 kbit buffer, AAC 128 kbps, at most 30 fps,
+//        faststart: inside the keep rule (src/lib/media/video-rule.ts),
+//        2 minutes under 50 MB, and even a 1-second clip stays under the
+//        rule's 4 Mbps average (3 Mbps + 750 kbit + audio; checked by
+//        src/lib/foundation/video-copy-jobs.test.ts).
 // Both: only the first video and first audio track, no metadata; an HDR
 // source (PQ or HLG) is tone-mapped to SDR BT.709 when this FFmpeg has the
 // zscale and tonemap filters (else it is only converted to 8-bit).
@@ -27,10 +30,11 @@ import { pipeline } from "node:stream/promises";
 const PORT = 8080;
 const MAX_INPUT_BYTES = 52_428_800;
 const MAX_OUTPUT_BYTES = 52_428_800;
-/** On 2 vCPU (standard-3) a 2-minute 4K HEVC conversion takes several minutes
- * and a light copy of the 1080p result about one; anything longer is stuck.
- * Both (HD, then light) stay inside the Worker run's 15 minutes. */
-const FFMPEG_TIMEOUT_MS = { hd: 9 * 60_000, light: 3 * 60_000 };
+/** On 1 vCPU (standard-2) a 2-minute 4K HEVC conversion takes several minutes
+ * and a light copy of the 1080p result one or two; anything longer is stuck.
+ * Both (HD, then light, after up to a minute's start) stay inside the Worker
+ * run's 15 minutes. */
+const FFMPEG_TIMEOUT_MS = { hd: 10 * 60_000, light: 2 * 60_000 };
 
 const COMMON = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"];
 // prettier-ignore
@@ -56,7 +60,7 @@ const MODES = {
   ],
   hd: [
     "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level:v", "4.1",
-    "-crf", "23", "-maxrate", "3000k", "-bufsize", "6000k",
+    "-crf", "23", "-maxrate", "3000k", "-bufsize", "750k",
     "-c:a", "aac", "-b:a", "128k", "-ac", "2",
   ],
 };
@@ -68,7 +72,10 @@ const BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc"
 const canToneMap = (() => {
   const filters =
     spawnSync("ffmpeg", ["-hide_banner", "-filters"], { encoding: "utf8" }).stdout ?? "";
-  return / zscale /.test(filters) && / tonemap /.test(filters);
+  const found = / zscale /.test(filters) && / tonemap /.test(filters);
+  if (!found)
+    console.warn("zscale or tonemap unavailable: HDR videos are converted without tone mapping");
+  return found;
 })();
 
 /** The first video stream's transfer (HDR: PQ or HLG) and frame rate. */

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 import type { FoundationServiceApi } from "./service-api";
 import { getR2ObjectSize, putImmutableR2Bytes, type uploadToR2 } from "../services/storage";
+import { privateBucket, publicBucket } from "../services/bucket-names";
 import { detectMimeFromMagicBytes } from "../utils/file-validation";
 import { scanForMalware } from "../utils/malware-scan";
 import {
@@ -346,9 +347,7 @@ async function uploadCheckedMedia(
   let stored: Awaited<ReturnType<typeof uploadToR2>>;
   // A held video goes to the private bucket under its own key; its public
   // address answers once the copies job has stored the converted file there.
-  const targetBucket = held
-    ? environment.R2_PRIVATE_BUCKET || "verifymzansi-private"
-    : environment.R2_PUBLIC_BUCKET || "verifymzansi-public";
+  const targetBucket = held ? privateBucket(environment) : publicBucket(environment);
   try {
     if (write)
       stored = {
@@ -390,7 +389,7 @@ async function uploadCheckedMedia(
   // stop at the monthly copy budget, leaving the Images allowance for the
   // re-encodes, and a retry whose copies were stored does not make them again.
   const copyKeys = dimensions ? variantKeysFor(reserved.object_key, dimensions.width) : [];
-  const bucket = environment.R2_PUBLIC_BUCKET || "verifymzansi-public";
+  const bucket = publicBucket(environment);
   if (
     dimensions &&
     copyKeys.length &&

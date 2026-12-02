@@ -14705,8 +14705,13 @@
     },
     {
       "file": "database/foundation/current/functions/internal/record_video_copies.sql",
-      "contains": "copy_lease_until = case when p_outcome = 'busy' or copy_attempt >= 3 then null",
+      "contains": "copy_lease_until = case when later or copy_attempt >= 3 then null",
       "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: no wait is set after the last try"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/record_video_copies.sql",
+      "contains": "later := p_outcome = 'busy' and obj.copy_given_back < 12;",
+      "reason": "cap on 'try later' for the video copies job (an attempt is given back at most 12 times a video, then counts as a failed try), so a lasting outage cannot loop forever; a cost guard on a service job, not a limit on members"
     },
     {
       "file": "database/foundation/current/functions/internal/record_video_copies.sql",
