@@ -9699,7 +9699,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   already applied, same counts; production fingerprint after it
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
-- `20261202091521_video_copies_simplify.sql`: pending; apply-first (before its
-  pull request merges)
+- `20261202091521_video_copies_simplify.sql`: applied 2026-12-02 13:13 UTC;
+  apply-first, owner-approved, Supabase SQL editor (built-in browser); files
+  from raw GitHub at 46585772 with sha256 checked in the page (update starting
+  7b6d7268f011179c8ce3d0df, preflight 7e2dc402424772d2aa72); preflight before
+  (`../preflight/20261202091521_video_copies_simplify.check.sql`): update not
+  applied, live copy claims 0, converted to a separate file 0; after it: already
+  applied, live copy claims 0, converted 0, withheld videos 0, unrecorded moves
+  0; production fingerprint after it (fingerprint.sql, read-only) matched the
+  full replay (except the known schema grant difference)
 
 <!-- applied-register:end -->
