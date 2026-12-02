@@ -27,8 +27,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import {
-  applyAndProveRollback,
-  checkPreflightBeforeApply,
+  checkBodiesPreflightAndApply,
   functionBodyMd5,
   runTwoAdminUpdateCheck,
 } from "./lib/foundation-staff-payment-world.mjs";
@@ -73,20 +72,12 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   const { q, json, service } = kit;
   const bodyMd5 = (signature) => functionBodyMd5(kit, signature);
 
-  await check("before the update: the reviewed bodies", () => {
-    for (const [signature, [reviewed]] of Object.entries(BODIES))
-      assert.equal(bodyMd5(signature), reviewed);
-  });
-  await checkPreflightBeforeApply(kit, database, check, {
+  await checkBodiesPreflightAndApply(kit, database, check, {
     label: LABEL,
-    signatures: Object.keys(BODIES),
+    bodies: BODIES,
     notApplied: NOT_APPLIED,
-    rows: 2,
-  });
-  await applyAndProveRollback(kit, database, check, {
-    label: LABEL,
     applied: APPLIED,
-    notApplied: NOT_APPLIED,
+    rows: 2,
   });
 
   await check("the new bodies are in place; video_is_held is no API command", () => {

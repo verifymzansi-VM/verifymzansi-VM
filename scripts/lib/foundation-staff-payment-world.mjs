@@ -327,6 +327,30 @@ export function psqlSessions(database) {
  * one summary row matching `applied`, and that the rollback and two re-applies
  * return the fingerprint to the same values.
  */
+/**
+ * The common start of an update's checks: the reviewed bodies are in place,
+ * the read-only preflight (and its refusals), then apply -> rollback -> apply.
+ * `bodies` maps each replaced signature to [reviewed md5, applied md5].
+ */
+export async function checkBodiesPreflightAndApply(
+  kit,
+  database,
+  check,
+  { label, bodies, notApplied, applied, rows }
+) {
+  await check("before the update: the reviewed bodies", () => {
+    for (const [signature, [reviewed]] of Object.entries(bodies))
+      assert.equal(functionBodyMd5(kit, signature), reviewed, signature);
+  });
+  await checkPreflightBeforeApply(kit, database, check, {
+    label,
+    signatures: Object.keys(bodies),
+    notApplied,
+    rows,
+  });
+  await applyAndProveRollback(kit, database, check, { label, applied, notApplied });
+}
+
 export async function applyAndProveRollback(kit, database, check, { label, applied, notApplied }) {
   const before = kit.fingerprint();
   applySteps(database, [kit.step]);
