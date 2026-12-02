@@ -8,7 +8,8 @@
 // one) into the throwaway, network-less Postgres 17 container of the SQL lint
 // gate, with the synthetic world of the staff payment checks. It checks the
 // read-only preflight, a drifted body and a premature rollback, applies the
-// update and proves apply -> rollback -> apply, then checks: no video is
+// update and proves apply -> rollback -> apply (it is refused while a video
+// still has a separate converted file), then checks: no video is
 // claimed while another's claim is live (and one is once it ends or is
 // recorded); 'busy' frees the video without using a try twelve times, then
 // counts as a failed try; staff whose second-factor code is an hour old (no
@@ -19,7 +20,10 @@
 // publicly eligible post uses it, never while its copy claim is live, and to
 // restore once the hold is released; a withheld video is not claimed for
 // copies, not counted by the health check, and listed by api.withheld_videos
-// to its owner and to staff only.
+// to its owner and to staff only; a move that failed or was never recorded
+// ends where the hold says now (both ways), a failed move waits and others get
+// their turn, and an unrecorded move blocks no other video's copy claim;
+// api.requeue_video_copies resets the try-later count.
 //
 //   node --import tsx scripts/test-foundation-video-copies-simplify.mjs
 //
@@ -36,7 +40,7 @@ const UPDATE = "20261202091521_video_copies_simplify.sql";
 const BODIES = {
   "internal.claim_video_copy_jobs(integer)": [
     "4eda05dbc12c86383cc15be32388011c",
-    "dc1085a8bd4c5899c419a839c132b831",
+    "1af9ab3c4d7b1b67405373d9a9ad5804",
   ],
   "internal.record_video_copies(uuid,uuid,boolean,boolean,text)": [
     "fa2c436b4a1d5dcc10da8d9e1901fa56",
@@ -52,18 +56,22 @@ const BODIES = {
   ],
   "internal.video_copy_claim(uuid,uuid)": [
     "4eecb40bc5d07bd3ee70a7d66186cd6e",
-    "779edbea7577b7e8dc2e3be424886cc0",
+    "04a5b1e87995f03b9f1adde33d4b8546",
   ],
   "internal.video_copies_health()": [
     "4f79e3f1f7a623041123ffdbcab37643",
     "ba875bdfcffae8bf4863ab2af48a1bd0",
+  ],
+  "internal.requeue_video_copies()": [
+    "8cccf34ecff0665d60611c7d5eaf89dd",
+    "62c628244ce29562d37969fe18026185",
   ],
 };
 const LABEL = "video copies simplify";
 const COUNTS = "live copy claims: \\d+; converted to a separate file: \\d+$";
 const NOT_APPLIED = new RegExp(`^video copies simplify: update not applied; ${COUNTS}`);
 const APPLIED = new RegExp(
-  `^video copies simplify: already applied; ${COUNTS.slice(0, -1)}; withheld videos: \\d+$`
+  `^video copies simplify: already applied; ${COUNTS.slice(0, -1)}; withheld videos: \\d+; unrecorded moves: \\d+$`
 );
 
 const SETUP = { update: UPDATE, label: "vcs", title: "Video copies simplify" };
@@ -71,6 +79,27 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   const { database, check, kit, world, admin } = run;
   const { q, json, service } = kit;
   const bodyMd5 = (signature) => functionBodyMd5(kit, signature);
+  const seller = world.verified("vcs-seller", admin);
+
+  await check("refused while a video still has a separate converted file", () => {
+    const id = randomUUID();
+    q(`insert into private.media_objects(id,owner_id,kind,object_key,declared_bytes,size_bytes,sha256,mime,state,converted_key,copied_at)
+      values('${id}','${seller.id}','video','media/${id}',4096,4096,encode(sha256('${id}'::bytea),'hex'),
+        'video/mp4','ready','media/${id}.hd.mp4',now());`);
+    const [, problem] = kit.preflight();
+    assert.match(problem?.[1] ?? "", /separate converted file/);
+    kit.fails(kit.step.sql, "55000", /requeue_video_copies/);
+    // Its state set directly (the transition guard off).
+    q(`set session_replication_role=replica;
+      update private.media_objects set state='deleted',deleted_at=now() where id='${id}';`);
+    assert.deepEqual(
+      kit.preflight().map((r) => r[0]),
+      ["summary"],
+      "a deleted video does not count"
+    );
+    q(`set session_replication_role=replica;
+      delete from private.media_objects where id='${id}';`);
+  });
 
   await checkBodiesPreflightAndApply(kit, database, check, {
     label: LABEL,
@@ -111,7 +140,6 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       insert into private.post_media(post_id,object_id,purpose,position) values(pid,p_object,'video',0);
       return pid;
     end$$;`);
-  const seller = world.verified("vcs-seller", admin);
   const video = () => {
     const id = q(`select vmtest.video('${seller.id}');`);
     q(`select vmtest.posted('${seller.id}','${id}');`);
@@ -202,26 +230,43 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     assert.equal(held("null"), "f");
   });
 
+  const moves = (limit = 4) => json(service(`select api.claim_withheld_video_moves(${limit});`));
+  const recordMove = (job, moved = true) =>
+    json(
+      service(`select api.record_withheld_video_move('${job.object_id}','${job.move}',${moved});`)
+    ).status;
+  const withheldAt = (id) =>
+    q(`select withheld_at is not null from private.media_objects where id='${id}';`);
+  /** A hold written directly (its notice and media snapshot triggers off). */
+  const holdPost = (post) => {
+    const hold = randomUUID();
+    q(`set session_replication_role=replica;
+      insert into private.frontend_content_holds(id,post_id,account_id,reason,applied_at)
+        values('${hold}','${post}','${seller.id}','Fixture hold for a video',now());`);
+    return hold;
+  };
+  const release = (hold = null) =>
+    q(`set session_replication_role=replica;
+      update private.frontend_content_holds set released_at=now(),release_reason='Checked and fine'
+        where released_at is null ${hold ? `and id='${hold}'` : ""};`);
+  /** No hold is active and no video is withheld or mid-move. */
+  const calm = () => {
+    release();
+    q(`update private.media_objects set withheld_at=null,withheld_move_until=null;`);
+  };
+  const leaseEnded = (id) =>
+    q(
+      `update private.media_objects set withheld_move_until=now()-interval '1 second' where id='${id}';`
+    );
+
   await check("taken-down videos: withhold, lease skip, claim skip, restore", () => {
     settle();
     const id = q(`select vmtest.video('${seller.id}');`);
     q(`update private.media_objects set light_key=object_key||'.light.mp4' where id='${id}';`);
     const post = q(`select vmtest.posted('${seller.id}','${id}');`);
-    const moves = () => json(service("select api.claim_withheld_video_moves(4);"));
-    const recordMove = (job, moved = true) =>
-      json(
-        service(
-          `select api.record_withheld_video_move('${job.object_id}','${job.claim_token}',${moved});`
-        )
-      ).status;
-    const withheld = () =>
-      q(`select withheld_at is not null from private.media_objects where id='${id}';`);
+    const withheld = () => withheldAt(id);
     assert.deepEqual(moves(), [], "no hold: nothing to move");
-    // A hold written directly (its notice and media snapshot triggers off).
-    const hold = randomUUID();
-    q(`set session_replication_role=replica;
-      insert into private.frontend_content_holds(id,post_id,account_id,reason,applied_at)
-        values('${hold}','${post}','${seller.id}','Fixture hold for a video',now());`);
+    const hold = holdPost(post);
     // A live copy claim on the video: it waits.
     q(
       `update private.media_objects set copy_token=gen_random_uuid(),copy_lease_until=now()+interval '5 minutes' where id='${id}';`
@@ -231,19 +276,15 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     q(`update private.media_objects set copied_at=null where id='${id}';`);
     const [job, ...rest] = moves();
     assert.deepEqual(rest, []);
-    assert.deepEqual(
-      { ...job, claim_token: undefined },
-      {
-        object_id: id,
-        object_key: `media/${id}`,
-        claim_token: undefined,
-        move: "withhold",
-        light: true,
-        held: false,
-      }
-    );
-    assert.deepEqual(moves(), [], "the move claim is live");
-    assert.deepEqual(claim(), [], "no copy claim while the move claim is live");
+    assert.deepEqual(job, {
+      object_id: id,
+      object_key: `media/${id}`,
+      move: "withhold",
+      light: true,
+      held: false,
+    });
+    assert.deepEqual(moves(), [], "the move's lease is live");
+    assert.deepEqual(claim(), [], "no copy claim while the move is not recorded");
     assert.equal(recordMove(job), "withheld");
     assert.equal(withheld(), "t");
     assert.deepEqual(moves(), [], "withheld: nothing more to move");
@@ -261,14 +302,20 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       [],
       "api.held_videos is unchanged: no withheld rows"
     );
-    // A failed move only ends the claim.
-    q(`set session_replication_role=replica;
-      update private.frontend_content_holds set released_at=now(),release_reason='Checked and fine'
-        where id='${hold}';`);
+    // A failed move waits 30 minutes, then is named again.
+    release(hold);
     const [back] = moves();
     assert.equal(back?.move, "restore", "released: restore");
-    assert.equal(recordMove(back, false), "released");
+    assert.equal(recordMove(back, false), "failed");
     assert.equal(withheld(), "t", "still withheld after a failed move");
+    assert.deepEqual(moves(), [], "a failed move waits");
+    assert.equal(
+      q(
+        `select withheld_move_until > now()+interval '29 minutes' from private.media_objects where id='${id}';`
+      ),
+      "t"
+    );
+    leaseEnded(id);
     const [again] = moves();
     assert.equal(again?.move, "restore");
     assert.equal(recordMove(again), "restored");
@@ -309,6 +356,93 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     assert.equal(byId[id].light, false);
     assert.equal(byId[other].held, false);
     assert.equal(byId[other].move, "withhold");
+  });
+
+  await check("a withhold never recorded, then the hold released: it is restored", () => {
+    settle();
+    calm();
+    const id = video();
+    const post = q(`select post_id from private.post_media where object_id='${id}';`);
+    const hold = holdPost(post);
+    const [job] = moves();
+    assert.equal(job?.move, "withhold");
+    // The request died: nothing recorded. The hold is released meanwhile.
+    release(hold);
+    assert.deepEqual(moves(), [], "its lease is still live");
+    leaseEnded(id);
+    const [back] = moves();
+    assert.deepEqual([back?.object_id, back?.move], [id, "restore"], "the files go back");
+    assert.equal(recordMove(back), "restored");
+    assert.equal(withheldAt(id), "f");
+    assert.equal(
+      q(`select withheld_move_until is null from private.media_objects where id='${id}';`),
+      "t"
+    );
+    assert.deepEqual(moves(), []);
+  });
+
+  await check("a failed restore, then a new hold: it is withheld", () => {
+    settle();
+    calm();
+    const id = video();
+    const post = q(`select post_id from private.post_media where object_id='${id}';`);
+    const first = holdPost(post);
+    assert.equal(recordMove(moves()[0]), "withheld");
+    release(first);
+    const [back] = moves();
+    assert.equal(back?.move, "restore");
+    assert.equal(recordMove(back, false), "failed");
+    holdPost(post);
+    leaseEnded(id);
+    const [job] = moves();
+    assert.deepEqual([job?.object_id, job?.move], [id, "withhold"], "the files stay private");
+    assert.equal(recordMove(job), "withheld");
+    assert.equal(withheldAt(id), "t");
+    assert.deepEqual(moves(), []);
+  });
+
+  await check("a failed move backs off; an unrecorded move blocks no other copy claim", () => {
+    settle();
+    calm();
+    const older = video();
+    const newer = video();
+    q(`update private.media_objects set created_at=now()-interval '1 day' where id='${older}';`);
+    for (const id of [older, newer])
+      holdPost(q(`select post_id from private.post_media where object_id='${id}';`));
+    const [first] = moves(1);
+    assert.equal(first?.object_id, older, "oldest first");
+    assert.equal(recordMove(first, false), "failed");
+    const [next] = moves(1);
+    assert.equal(next?.object_id, newer, "the other video gets its turn");
+    // newer's move is not recorded; another video still gets its copy claim.
+    settle();
+    const other = video();
+    const [copy] = claim();
+    assert.equal(copy?.object_id, other, "an unrecorded move blocks no other video");
+    q(
+      `update private.media_objects set copied_at=null,copy_token=null,copy_lease_until=null where id='${newer}';`
+    );
+    q(
+      `update private.media_objects set copy_token=null,copy_lease_until=null,copied_at=now() where id='${other}';`
+    );
+    assert.deepEqual(claim(), [], "the video mid-move is not claimed for copies");
+    assert.equal(recordMove(next), "withheld");
+    kit.fails(
+      service(`select api.record_withheld_video_move('${newer}','withhold',true);`),
+      "PT409",
+      /move claim not found/
+    );
+  });
+
+  await check("api.requeue_video_copies resets the try-later count", () => {
+    settle();
+    calm();
+    const id = video();
+    q(
+      `update private.media_objects set copied_at=null,copy_attempt=3,copy_given_back=12 where id='${id}';`
+    );
+    assert.equal(json(service("select api.requeue_video_copies();")).gave_up, 1);
+    assert.deepEqual(row(id), { copy_attempt: 0, given_back: 0, claimed: false });
   });
 
   await check("preflight after the update: applied", () => {

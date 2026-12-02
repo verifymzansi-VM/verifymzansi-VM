@@ -348,9 +348,9 @@ describe("EditPromotionPage", () => {
   });
 
   it("says a held video could not be processed and saves its stored address", async () => {
-    const key = "0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b";
+    const objectUuid = "0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b";
     mockEditPromotionFetch({
-      videos: [`/api/media/held/11111111-2222-4333-8444-555555555555/${key}`],
+      videos: [`/api/media/held/11111111-2222-4333-8444-555555555555/${objectUuid}`],
       video_status: "failed",
     });
     render(<EditPromotionPage />);
@@ -360,7 +360,7 @@ describe("EditPromotionPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Save Changes/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const payload = JSON.parse(fetchMock.mock.calls[2][1].body as string);
-    expect(payload.videos).toEqual([foundationMediaUrl(`media/${key}`)]);
+    expect(payload.videos).toEqual([foundationMediaUrl(`media/${objectUuid}`)]);
   });
 
   it("allows saving a live promotion that only has video media", async () => {

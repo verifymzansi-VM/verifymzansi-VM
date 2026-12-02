@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { VideoCopier } from "../../workers/video-copies";
 
 const objectId = "0f8fad5b-d9cb-469f-a165-70867728950e";
-const claimToken = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const claimUuid = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 /** Not a minute of the hour's first run, so no health check is sent. */
 const scheduledTime = Date.UTC(2026, 11, 2, 10, 30);
 
@@ -34,7 +34,7 @@ const env = {
 };
 
 const mp4 = () => new Response("copy", { headers: { "Content-Length": "4" } });
-const job = (convert: boolean) => ({ objectId, claimToken, sizeBytes: 11, convert });
+const job = (convert: boolean) => ({ objectId, claimToken: claimUuid, sizeBytes: 11, convert });
 /** The body of the finish call that ended the claim. */
 function finished() {
   const call = app.mock.calls.find(([, init]) => String(init?.body).includes('"finish"'));

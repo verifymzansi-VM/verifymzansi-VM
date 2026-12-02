@@ -2,23 +2,23 @@
 -- Not part of the replay. Run it only if that update must be undone, after the
 -- owner has decided so; prefer a forward fix. It puts back the bodies of
 -- internal.claim_video_copy_jobs, internal.record_video_copies,
--- internal.held_videos, internal.moderate_post, internal.video_copy_claim and
--- internal.video_copies_health byte for byte (same signatures, grants and
--- owners), and drops internal.video_is_held, the withheld-video commands
--- (api.claim_withheld_video_moves, api.record_withheld_video_move,
--- api.withheld_videos and their internal functions,
--- internal.video_withheld_wanted), the indexes media_objects_copy_claim_idx
--- and media_objects_withheld_idx and the columns media_objects.copy_given_back
--- and media_objects.withheld_at.
--- It refuses (55000) while a video is withheld: its files are in the private
--- bucket. Release its post's hold, or wait for the copies job to move it back
--- once that happens (the preflight counts withheld videos), before rolling
--- back.
+-- internal.held_videos, internal.moderate_post, internal.video_copy_claim,
+-- internal.video_copies_health and internal.requeue_video_copies byte for
+-- byte (same signatures, grants and owners), and drops internal.video_is_held,
+-- the withheld-video commands (api.claim_withheld_video_moves,
+-- api.record_withheld_video_move, api.withheld_videos and their internal
+-- functions), the index media_objects_copy_claim_idx and the columns
+-- media_objects.copy_given_back, media_objects.withheld_at and
+-- media_objects.withheld_move_until.
+-- It refuses (55000) while a video is withheld or a move is not recorded: its
+-- files are, or may be, in the private bucket. Release its post's hold, or
+-- wait for the copies job to move it back once that happens (the preflight
+-- counts both), before rolling back.
 -- Claims then no longer wait for a live claim, 'busy' always gives the attempt
 -- back, and staff need post:moderate to see held videos.
 -- Revert the website (its pull request) first: its Worker relies on the
 -- claim being the only lock.
--- It refuses (55000) unless the six functions have this update's bodies (a
+-- It refuses (55000) unless the seven functions have this update's bodies (a
 -- later update changed one: undo that update first).
 begin;
 set local lock_timeout='5s';
@@ -33,20 +33,23 @@ begin
       ('internal.held_videos(uuid[])'),
       ('internal.moderate_post(uuid,integer,text,text,text,uuid)'),
       ('internal.video_copy_claim(uuid,uuid)'),
-      ('internal.video_copies_health()')) v(sig)
+      ('internal.video_copies_health()'),
+      ('internal.requeue_video_copies()')) v(sig)
   loop
     if shape not in (
-        'internal.claim_video_copy_jobs(integer) dc1085a8bd4c5899c419a839c132b831',
+        'internal.claim_video_copy_jobs(integer) 1af9ab3c4d7b1b67405373d9a9ad5804',
         'internal.record_video_copies(uuid,uuid,boolean,boolean,text) a4c2edfb32fb5a44157add899a271503',
         'internal.held_videos(uuid[]) 30d84f91ff59083c14f518d4253a32a1',
         'internal.moderate_post(uuid,integer,text,text,text,uuid) 72506176f365cb9f4e120332941d14de',
-        'internal.video_copy_claim(uuid,uuid) 779edbea7577b7e8dc2e3be424886cc0',
-        'internal.video_copies_health() ba875bdfcffae8bf4863ab2af48a1bd0') then
+        'internal.video_copy_claim(uuid,uuid) 04a5b1e87995f03b9f1adde33d4b8546',
+        'internal.video_copies_health() ba875bdfcffae8bf4863ab2af48a1bd0',
+        'internal.requeue_video_copies() 62c628244ce29562d37969fe18026185') then
       raise exception 'rollback precondition: % is not this update''s body', shape using errcode='55000';
     end if;
   end loop;
-  if exists (select 1 from private.media_objects m where m.withheld_at is not null) then
-    raise exception 'rollback precondition: a video is withheld (its files are private)' using errcode='55000';
+  if exists (select 1 from private.media_objects m
+      where m.withheld_at is not null or m.withheld_move_until is not null) then
+    raise exception 'rollback precondition: a video is withheld or its move is not recorded (its files are private)' using errcode='55000';
   end if;
 end$$;
 
@@ -293,17 +296,36 @@ $$;
 revoke all on function internal.video_copies_health() from public,anon,authenticated,service_role;
 grant execute on function internal.video_copies_health() to service_role;
 
+create or replace function internal.requeue_video_copies()
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
+declare gave_up integer; converted integer;
+begin
+  update private.media_objects m set copy_attempt = 0, copy_token = null, copy_lease_until = null
+    where m.kind = 'video' and m.state = 'ready' and m.copied_at is null and m.copy_attempt >= 3
+      and coalesce(m.copy_lease_until, '-infinity'::timestamptz) <= statement_timestamp();
+  get diagnostics gave_up = row_count;
+  update private.media_objects m set copied_at = null,
+      copy_attempt = 0, copy_token = null, copy_lease_until = null
+    where m.kind = 'video' and m.state = 'ready' and m.converted_key is not null
+      and m.copied_at is not null
+      and coalesce(m.copy_lease_until, '-infinity'::timestamptz) <= statement_timestamp();
+  get diagnostics converted = row_count;
+  return jsonb_build_object('gave_up', gave_up, 'converted_before', converted);
+end;
+$$;
+revoke all on function internal.requeue_video_copies() from public,anon,authenticated,service_role;
+grant execute on function internal.requeue_video_copies() to service_role;
+
 drop function api.withheld_videos(uuid[]);
-drop function api.record_withheld_video_move(uuid,uuid,boolean);
+drop function api.record_withheld_video_move(uuid,text,boolean);
 drop function api.claim_withheld_video_moves(integer);
 drop function internal.withheld_videos(uuid[]);
-drop function internal.record_withheld_video_move(uuid,uuid,boolean);
+drop function internal.record_withheld_video_move(uuid,text,boolean);
 drop function internal.claim_withheld_video_moves(integer);
-drop function internal.video_withheld_wanted(uuid);
-drop index private.media_objects_withheld_idx;
 drop function internal.video_is_held(private.media_objects);
 drop index private.media_objects_copy_claim_idx;
 alter table private.media_objects drop column copy_given_back;
 alter table private.media_objects drop column withheld_at;
+alter table private.media_objects drop column withheld_move_until;
 
 commit;

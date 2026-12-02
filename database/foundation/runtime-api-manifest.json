@@ -7057,8 +7057,8 @@
           "optional": false
         },
         {
-          "name": "p_claim_token",
-          "sqlType": "uuid",
+          "name": "p_move",
+          "sqlType": "text",
           "optional": false
         },
         {

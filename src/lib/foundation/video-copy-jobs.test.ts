@@ -11,7 +11,6 @@ const storage = vi.hoisted(() => ({
   getR2ObjectStream: vi.fn(async (_bucket: string, _key: string) => null as unknown),
   deleteFromR2: vi.fn(async () => undefined),
   deleteManyFromR2: vi.fn(async () => []),
-  getR2ObjectSize: vi.fn(async (_bucket: string, _key: string) => null as number | null),
   getR2ObjectBytes: vi.fn(async (_bucket: string, _key: string) => null as unknown),
 }));
 vi.mock("../services/storage", () => storage);
@@ -153,7 +152,8 @@ describe("the container's encoder settings", () => {
       // The mode's own settings (its line in MODES, then the first of each flag).
       const block = server.slice(server.indexOf(`  ${mode}: [`));
       const bits = (flag: string) => {
-        const value = Number(new RegExp(`"${flag}", "(\\d+)k"`).exec(block)?.[1]);
+        const start = block.indexOf(`"${flag}", "`) + flag.length + 5;
+        const value = Number(block.slice(start, block.indexOf('k"', start)));
         expect(value).toBeGreaterThan(0);
         return value * 1000;
       };
@@ -339,7 +339,6 @@ describe("moveWithheldVideos", () => {
   ) => ({
     object_id: id,
     object_key: key,
-    claim_token: token,
     move,
     light: true,
     held: false,
@@ -347,9 +346,6 @@ describe("moveWithheldVideos", () => {
   });
   /** Storage holding these bucket/key files. */
   const files = (...stored: string[]) => {
-    storage.getR2ObjectSize.mockImplementation(async (bucket, file) =>
-      stored.includes(`${bucket}/${file}`) ? 4 : null
-    );
     storage.getR2ObjectBytes.mockImplementation(async (bucket, file) =>
       stored.includes(`${bucket}/${file}`)
         ? { bytes: new Uint8Array(4), contentType: "video/mp4" }
@@ -381,12 +377,12 @@ describe("moveWithheldVideos", () => {
     expect(edge.purge).toHaveBeenCalledWith([key, light], expect.any(AbortSignal));
     expect(rpc).toHaveBeenCalledWith("record_withheld_video_move", {
       p_object_id: id,
-      p_claim_token: token,
+      p_move: "withhold",
       p_moved: true,
     });
   });
 
-  it("restores to the public bucket; a held video's own key never moves", async () => {
+  it("restores to the public bucket and purges the key; a held video's own key never moves", async () => {
     files(`priv/${key}`, `priv/${light}`);
     const { api } = moves([moveRow("restore", { held: true })], "restored");
     expect(await moveWithheldVideos(api, env)).toBe(1);
@@ -397,7 +393,8 @@ describe("moveWithheldVideos", () => {
       expect.objectContaining({ contentType: "video/mp4" })
     );
     expect(storage.deleteFromR2).toHaveBeenCalledExactlyOnceWith("priv", light);
-    expect(edge.purge).not.toHaveBeenCalled();
+    // A cached "not found" of the public address goes.
+    expect(edge.purge).toHaveBeenCalledWith([light], expect.any(AbortSignal));
   });
 
   it("a file already moved is skipped; a held video with no light copy only records", async () => {
@@ -415,11 +412,11 @@ describe("moveWithheldVideos", () => {
   it("a failed purge fails the move, so the next run purges again", async () => {
     files(`pub/${key}`);
     edge.purge.mockRejectedValueOnce(new Error("purge refused"));
-    const { api, rpc } = moves([moveRow("withhold", { light: false })], "released");
+    const { api, rpc } = moves([moveRow("withhold", { light: false })], "failed");
     expect(await moveWithheldVideos(api, env)).toBe(0);
     expect(rpc).toHaveBeenCalledWith("record_withheld_video_move", {
       p_object_id: id,
-      p_claim_token: token,
+      p_move: "withhold",
       p_moved: false,
     });
   });

@@ -414,10 +414,10 @@ describe("EditBusinessPage", () => {
   });
 
   it("says a held video is processing and saves its stored address", async () => {
-    const key = "0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b";
+    const objectUuid = "0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b";
     serveSavedBusiness({
       cover_photo: "https://media.verifymzansi.com/media/1b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b",
-      cover_video: `/api/media/held/11111111-2222-4333-8444-555555555555/${key}`,
+      cover_video: `/api/media/held/11111111-2222-4333-8444-555555555555/${objectUuid}`,
       video_status: "processing",
     });
     render(<EditBusinessPage />);
@@ -430,7 +430,7 @@ describe("EditBusinessPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     const payload = JSON.parse(fetchMock.mock.calls[1][1].body as string);
-    expect(payload.cover_video).toBe(foundationMediaUrl(`media/${key}`));
+    expect(payload.cover_video).toBe(foundationMediaUrl(`media/${objectUuid}`));
   });
 
   it("asks a tourism stay's From price in rand and hides the dropped star and band fields", async () => {

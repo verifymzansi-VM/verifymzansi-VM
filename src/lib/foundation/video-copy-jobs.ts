@@ -8,7 +8,6 @@ import {
   deleteFromR2,
   deleteManyFromR2,
   getR2ObjectBytes,
-  getR2ObjectSize,
   getR2ObjectStream,
   putR2Bytes,
 } from "../services/storage";
@@ -67,12 +66,11 @@ const finished = z.strictObject({
 const move = z.strictObject({
   object_id: z.uuid(),
   object_key: z.string().regex(VIDEO_KEY),
-  claim_token: z.uuid(),
   move: z.enum(["withhold", "restore"]),
   light: z.boolean(),
   held: z.boolean(),
 });
-const moved = z.strictObject({ status: z.enum(["withheld", "restored", "released"]) });
+const moved = z.strictObject({ status: z.enum(["withheld", "restored", "failed"]) });
 const health = z.strictObject({
   waiting: z.number().int().nonnegative(),
   gave_up: z.number().int().nonnegative(),
@@ -315,7 +313,6 @@ export async function checkVideoCopiesHealth(service: FoundationServiceApi) {
 /** Copies `key` from one bucket to the other (when it is there), then deletes it from the first. */
 async function moveFile(key: string, from: string, to: string, cacheControl: string) {
   // Missing: moved by an earlier attempt that stopped before it was recorded.
-  if ((await getR2ObjectSize(from, key)) === null) return;
   const file = await getR2ObjectBytes(from, key);
   if (!file) return;
   await putR2Bytes(to, key, file.bytes, {
@@ -332,12 +329,14 @@ async function moveFile(key: string, from: string, to: string, cacheControl: str
  * released. For each video the database names (at most
  * WITHHELD_VIDEO_MOVES_PER_RUN a run), its files move to the other bucket at
  * the same keys: copied first, then deleted, so nothing is lost if a step
- * fails. A withheld video's addresses are then purged from the edge cache (a
- * failed purge fails the move, so the next run purges again). A held video's
- * own key is never moved: its original is private until converted and
- * nothing of it is public. The move is then recorded; a failed move only ends
- * its claim and the next run tries again (moving again is harmless). Returns
- * how many videos moved. Photos are not moved.
+ * fails. The moved addresses are then purged from the edge cache by name, both
+ * ways (a cached video after a withhold, a cached "not found" after a
+ * restore); a failed purge fails the move. A held video's own key is never
+ * moved: its original is private until converted and nothing of it is
+ * public. The move is then recorded; a failed move is tried again after 30
+ * minutes, and one never recorded once its lease ends, whichever way the hold
+ * then says (moving again is harmless). Returns how many videos moved. Photos
+ * are not moved.
  */
 export async function moveWithheldVideos(service: FoundationServiceApi, environment = process.env) {
   const claimed = await service.rpc("claim_withheld_video_moves", {
@@ -359,18 +358,18 @@ export async function moveWithheldVideos(service: FoundationServiceApi, environm
     try {
       for (const key of keys)
         await moveFile(key, from, to, withhold ? "private, no-store" : MEDIA_CACHE_CONTROL);
-      if (withhold && keys.length > 0) await purgeKeys(keys, environment, true);
+      if (keys.length > 0) await purgeKeys(keys, environment, true);
       done = true;
     } catch {
       log.warn("Withheld video not moved; the next run tries again", { move: job.move });
     }
     const recorded = await service.rpc("record_withheld_video_move", {
       p_object_id: job.object_id,
-      p_claim_token: job.claim_token,
+      p_move: job.move,
       p_moved: done,
     });
     if (recorded.error) throw new Error("Withheld video move could not be recorded");
-    if (moved.parse(recorded.data).status !== "released") count++;
+    if (moved.parse(recorded.data).status !== "failed") count++;
   }
   return count;
 }

@@ -9,7 +9,8 @@ CREATE OR REPLACE FUNCTION internal.video_copy_claim(p_object_id uuid, p_claim_t
 AS $function$
   select jsonb_build_object('object_key', m.object_key, 'duration_ms', m.duration_ms)
   from private.media_objects m
-  where m.id = p_object_id and m.kind = 'video' and m.state = 'ready' and m.withheld_at is null
+  where m.id = p_object_id and m.kind = 'video' and m.state = 'ready'
+    and m.withheld_at is null and m.withheld_move_until is null
     and m.copy_token = p_claim_token and m.copy_lease_until > statement_timestamp()
 $function$;
 alter function internal.video_copy_claim(uuid,uuid) owner to postgres;

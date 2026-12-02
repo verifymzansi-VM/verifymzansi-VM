@@ -152,7 +152,8 @@ const PARTIAL_CAPABILITY_BRANCHES = new Map([]);
 // member otherwise (command:reason).
 const MEMBER_WITH_STAFF_BRANCH = new Map([
   ["get_my_account_context", "any member's own context; staff also see their queue counts"],
-  ["held_videos", "any member's own posts' held videos; staff who moderate posts see every post's"],
+  ["held_videos", "any member's own posts' held videos; queue:view staff see every post's"],
+  ["withheld_videos", "any member's own posts' withheld videos; queue:view staff see every post's"],
 ]);
 // Refusals of the staff session layer (internal.staff_actor): the intended
 // staff role must never meet one.

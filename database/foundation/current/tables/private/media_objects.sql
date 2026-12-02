@@ -31,6 +31,7 @@ create table private.media_objects (
   copied_at timestamp with time zone,
   copy_given_back integer default 0 not null,
   withheld_at timestamp with time zone,
+  withheld_move_until timestamp with time zone,
   constraint media_objects_check CHECK (kind = 'image'::text AND declared_bytes <= 5242880 OR kind = 'video'::text AND declared_bytes <= 52428800),
   constraint media_objects_check1 CHECK (state <> 'ready'::text OR sha256 IS NOT NULL AND size_bytes IS NOT NULL AND size_bytes <= declared_bytes AND mime IS NOT NULL),
   constraint media_objects_check2 CHECK ((state = 'deleted'::text) = (deleted_at IS NOT NULL)),
@@ -57,6 +58,5 @@ CREATE INDEX media_objects_copy_due_idx ON private.media_objects USING btree (cr
 CREATE INDEX media_objects_owner_id_idx ON private.media_objects USING btree (owner_id);
 CREATE INDEX media_objects_owner_idx ON private.media_objects USING btree (owner_id) WHERE (state = ANY (ARRAY['intent'::text, 'ready'::text]));
 CREATE UNIQUE INDEX media_objects_upload_digest_idx ON private.media_objects USING btree (owner_id, upload_digest) WHERE ((upload_digest IS NOT NULL) AND (state = ANY (ARRAY['intent'::text, 'ready'::text])));
-CREATE INDEX media_objects_withheld_idx ON private.media_objects USING btree (id) WHERE (withheld_at IS NOT NULL);
 CREATE TRIGGER media_object_transition BEFORE UPDATE ON private.media_objects FOR EACH ROW EXECUTE FUNCTION internal.media_object_transition_guard();
 revoke all on private.media_objects from public;

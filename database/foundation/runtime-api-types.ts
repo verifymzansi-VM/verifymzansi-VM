@@ -1099,7 +1099,7 @@ export type FoundationRuntimeServiceDatabase = {
       requeue_video_copies: { Args: Record<PropertyKey, never>; Returns: Json };
       claim_withheld_video_moves: { Args: { p_limit: number }; Returns: Json };
       record_withheld_video_move: {
-        Args: { p_object_id: string; p_claim_token: string; p_moved: boolean };
+        Args: { p_object_id: string; p_move: string; p_moved: boolean };
         Returns: Json;
       };
     };

@@ -300,8 +300,8 @@ describe("EditListingPage", () => {
   });
 
   it("says a held video is processing, plays it at its signed-in address and saves its stored one", async () => {
-    const key = "0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b";
-    const held = `/api/media/held/11111111-2222-4333-8444-555555555555/${key}`;
+    const objectUuid = "0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b";
+    const held = `/api/media/held/11111111-2222-4333-8444-555555555555/${objectUuid}`;
     const listing = (await mockMaybeSingle()).data;
     mockMaybeSingle.mockResolvedValue({
       data: { ...listing, videos: [held], video_status: "processing" },
@@ -317,7 +317,7 @@ describe("EditListingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
-    expect(payload.videos).toEqual([foundationMediaUrl(`media/${key}`)]);
+    expect(payload.videos).toEqual([foundationMediaUrl(`media/${objectUuid}`)]);
   });
 
   it("says when a held video could not be processed", async () => {
