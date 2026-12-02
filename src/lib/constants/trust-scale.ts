@@ -55,7 +55,7 @@ export const TRUST_TIERS: Record<TrustLevel, TrustTier> = {
     badgeClass: "trust-badge-3",
     cardClass: "trust-card-3",
     borderColor: "border-brand-green-400",
-    iconName: "ShieldCheck",
+    iconName: "IdPatch",
     glowAnimation: false,
   },
   4: {
@@ -65,7 +65,7 @@ export const TRUST_TIERS: Record<TrustLevel, TrustTier> = {
     badgeClass: "trust-badge-4",
     cardClass: "trust-card-4",
     borderColor: "border-brand-green-400",
-    iconName: "Crown",
+    iconName: "IdPatch",
     glowAnimation: true,
   },
 };

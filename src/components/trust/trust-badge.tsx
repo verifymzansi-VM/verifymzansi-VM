@@ -1,6 +1,6 @@
 "use client";
 
-import { Circle, CircleDashed, Clock, Crown } from "lucide-react";
+import { Circle, CircleDashed, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TrustPatchArt } from "@/components/trust/trust-patch";
 import { getTrustTier } from "@/lib/constants/trust-scale";
@@ -10,7 +10,6 @@ const ICONS = {
   Circle,
   CircleDashed,
   Clock,
-  Crown,
 } as const;
 
 interface TrustBadgeProps {
@@ -22,7 +21,8 @@ interface TrustBadgeProps {
 
 export function TrustBadge({ level, showLabel = true, size = "md", className }: TrustBadgeProps) {
   const tier = getTrustTier(level);
-  const IconComponent = ICONS[tier.iconName as keyof typeof ICONS];
+  const IconComponent =
+    tier.iconName === "IdPatch" ? null : ICONS[tier.iconName as keyof typeof ICONS];
 
   const sizeClasses = {
     sm: "text-xs px-1.5 py-0.5 gap-1",
@@ -46,10 +46,10 @@ export function TrustBadge({ level, showLabel = true, size = "md", className }: 
       aria-label={showLabel ? undefined : tier.label}
     >
       {/* ID reviewed (and Pro) show the same blue shield as the ID patch. */}
-      {level >= 3 ? (
-        <TrustPatchArt kind="id" className={iconSizes[size]} />
-      ) : (
+      {IconComponent ? (
         <IconComponent className={cn("shrink-0", iconSizes[size])} aria-hidden="true" />
+      ) : (
+        <TrustPatchArt kind="id" className={iconSizes[size]} />
       )}
       {showLabel && <span>{tier.label}</span>}
     </span>

@@ -56,6 +56,10 @@
 
     /* One colour per meaning (text and icons reach 4.5:1 on background and card). */
     --meaning-id: 224.3 76.3% 48%; /* #1D4ED8 */
+    /* ID shield fill (tick beside names): 3:1 on every surface it sits on. */
+    --meaning-id-fill: 224.3 76.3% 48%; /* #1D4ED8 */
+    /* ID text on the Pro chip's blue-to-gold fill. */
+    --meaning-id-pro: 224.3 76.3% 48%; /* #1D4ED8 */
     --meaning-cipc: 15 79.1% 33.7%; /* #9A3412 */
     --meaning-seen: 162 69.4% 14.1%; /* #0B3D2E */
     --meaning-seen-rim: 40.4 67.7% 53.9%; /* #D9A53A */
@@ -127,6 +131,10 @@
     --ring: 155.2 56.9% 60%;
 
     --meaning-id: 222 100% 73.9%; /* #7AA2FF */
+    /* The ID patch's top stop: 4.07:1 page, 3.70 card, 3.29 muted; white check 4.58:1. */
+    --meaning-id-fill: 223.8 85.8% 58.6%; /* #3B6CF0 */
+    /* 5.8:1 card, 5.2:1 muted on the Pro chip's gold end. */
+    --meaning-id-pro: 221.6 100% 80.8%; /* #9DBBFF */
     --meaning-cipc: 24.5 88% 67.3%; /* #F59E62 */
     --meaning-seen: 162 69.4% 14.1%; /* #0B3D2E */
     --meaning-seen-rim: 40.4 67.7% 53.9%; /* #D9A53A */
@@ -328,8 +336,8 @@
    Level 0: Unregistered — grey, muted, no badge
    Level 1: Incomplete — warm neutral, hollow circle
    Level 2: Pending Review — gold accent, pulsing dot
-   Level 3: Verified — green accent, green shield
-   Level 4: Premium — green+gold dual glow, gold-rimmed shield
+   Level 3: ID reviewed — ID blue, blue ID patch shield
+   Level 4: ID reviewed Pro — blue-to-gold fill, blue ID patch shield
    ══════════════════════════════════════════════════════════════ */
 
 /* ══ Desktop post viewer: cover the classic page until the viewer takes over ══
@@ -464,8 +472,9 @@
     @apply trust-badge bg-meaning-id/10 text-meaning-id ring-meaning-id/40;
   }
   .trust-badge-4 {
-    @apply trust-badge text-meaning-id ring-meaning-star/50;
-    background: linear-gradient(135deg, rgba(29, 78, 216, 0.1), rgba(249, 168, 38, 0.2));
+    @apply trust-badge ring-meaning-star/50;
+    color: hsl(var(--meaning-id-pro));
+    background: linear-gradient(135deg, hsl(var(--meaning-id) / 0.1), rgba(249, 168, 38, 0.2));
   }
 
   /* ── Gradient Backgrounds ────────────────────────────────── */
@@ -1734,7 +1743,8 @@ html[data-playwright="1"] [data-emblem][data-water-ready="late"] > .emblem-shiel
   color: var(--viewer-positive) !important;
 }
 
-/* Identity badge semantics remain legible independent of the site-wide theme. */
+/* Identity badge semantics remain legible independent of the site-wide theme:
+   fixed light pills (the site's ID and gold tokens flip in dark mode). */
 [data-viewer-theme] .trust-badge-1 {
   color: var(--viewer-muted);
   background: var(--viewer-hover);
