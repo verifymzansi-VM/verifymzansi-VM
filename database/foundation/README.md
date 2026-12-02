@@ -233,9 +233,9 @@ is retired: its checks that still describe current behaviour moved into the
 suites above, and CI no longer runs it. The prototype files and
 `scripts/build-foundation-baseline.mjs` stay as the record of how
 `candidate.sql` was assembled (`assembly.json` names the passing native run it
-was built from); `pnpm foundation:native:start` and
-`pnpm foundation:baseline:replay` still start that fixture for the baseline
-rehearsal below.
+was built from); `node scripts/prepare-foundation-native.mjs`,
+`pnpm foundation:native:start` and `pnpm foundation:baseline:replay` still start
+that fixture for the baseline rehearsal below.
 
 The local Docker guard (`localDockerContext` in
 `scripts/lib/foundation-native-isolation.mjs`, used by that fixture and by the

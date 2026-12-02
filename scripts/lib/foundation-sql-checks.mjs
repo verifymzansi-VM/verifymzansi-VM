@@ -420,7 +420,7 @@ export function assertDriftRefused(
 
 /** A long-lived psql session in the lint container `name`; exec(sql) resolves
  * with the statement's output. One statement at a time per session. */
-export function openPsqlSession(name) {
+function openPsqlSession(name) {
   const child = spawn(
     "docker",
     ["exec", "-i", name, "psql", "-X", "-q", "-A", "-t", "-U", "postgres", "-d", "postgres"],
@@ -479,7 +479,7 @@ export function openPsqlSession(name) {
  * owner id, `invoke` fingerprints that owner's rows with vmrpc.digest (the
  * caller defines it) before and after the call and rolls the call back.
  */
-export function openRpcHarness(database, { q, json }) {
+function openRpcHarness(database, { q, json }) {
   q(`create schema vmrpc;
     create function vmrpc.member(p_label text) returns jsonb language plpgsql as $$
     declare uid uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); mail text:=p_label||'-'||uid||'@example.invalid'; begin

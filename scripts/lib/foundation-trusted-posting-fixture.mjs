@@ -1,4 +1,3 @@
-import { nativeTotp } from "./foundation-native-totp.mjs";
 import { claimFixtureLegalName } from "./foundation-account-profile-fixture.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -165,61 +164,6 @@ export function createTrustedPostingFixture({ rpc, sql, reviewer }) {
     return { ...accepted, ...confirmed };
   };
   return { identity, phone, locality, ready };
-}
-
-/** Trusted harness role setup, then real Auth/TOTP. The role insertion is not
- * evidence acceptance; the routine review still runs as this actual caller. */
-export async function createPostingVerifier({
-  createUser,
-  sql,
-  fixtureAdminId,
-  role = "governor",
-  label = "posting-verification-reviewer",
-}) {
-  uuid(fixtureAdminId);
-  assert.ok(["moderator", "governor", "admin"].includes(role));
-  const reviewer = await createUser(label);
-  uuid(reviewer.id);
-  const enrolled = await reviewer.member.auth.mfa.enroll({ factorType: "totp" });
-  assert.equal(enrolled.error, null);
-  const factorId = enrolled.data.id,
-    secret = enrolled.data.totp.secret;
-  let lastVerifiedAt = 0;
-  const refresh = async (force = false) => {
-    // A local scheduling hint only. Fresh authority still comes from GoTrue/SQL;
-    // no claim or server AMR timestamp is forged, extended or restored here.
-    if (!force && Date.now() - lastVerifiedAt < 120000) return reviewer;
-    // A forced re-verification uses the next TOTP step, never a reused code.
-    const step = 30000 - (Date.now() % 30000);
-    if (force && Date.now() - lastVerifiedAt < 31000) await new Promise((r) => setTimeout(r, step));
-    const challenge = await reviewer.member.auth.mfa.challenge({ factorId });
-    assert.equal(challenge.error, null);
-    const verified = await reviewer.member.auth.mfa.verify({
-      factorId,
-      challengeId: challenge.data.id,
-      code: nativeTotp(secret),
-    });
-    assert.equal(verified.error, null);
-    reviewer.token = (await reviewer.member.auth.getSession()).data.session.access_token;
-    const claims = JSON.parse(Buffer.from(reviewer.token.split(".")[1], "base64url"));
-    assert.equal(claims.sub, reviewer.id);
-    assert.equal(claims.aal, "aal2");
-    uuid(claims.session_id);
-    lastVerifiedAt = Date.now();
-    return reviewer;
-  };
-  reviewer.refresh = refresh;
-  await refresh();
-  sql(
-    "insert into private.staff_roles(user_id,role,granted_by) values('" +
-      reviewer.id +
-      "','" +
-      role +
-      "','" +
-      fixtureAdminId +
-      "');"
-  );
-  return reviewer;
 }
 
 /** Submits an owned draft and approves it as the independent reviewer through
