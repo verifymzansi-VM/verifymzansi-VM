@@ -1,13 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { canBrowserShowVideo } from "@/lib/media/video-decode-client";
+import { canBrowserShowVideo, needsServerCover } from "@/lib/media/video-decode-client";
 import { MediaUpload } from "./media-upload";
-
-// Fake test bytes cannot be probed; a MOV is converted, an MP4 goes up as it is.
-vi.mock("@/lib/media/compress-before-upload", () => ({
-  videoNeedsConversion: vi.fn(async (file: Blob) => file.type !== "video/mp4"),
-}));
 
 vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
@@ -123,14 +118,57 @@ describe("MediaUpload", () => {
       ).toBeInTheDocument();
     });
 
-    it("refuses an MP4 that goes up as it is but cannot be shown, at the field and without adding it", async () => {
+    it("accepts an MP4 up to 50 MB that cannot be shown: the server converts it and makes its cover", async () => {
+      vi.mocked(canBrowserShowVideo).mockResolvedValueOnce(false);
+      const onChange = vi.fn();
+      render(
+        <MediaUpload
+          id="video-upload"
+          label="Video"
+          files={[]}
+          onChange={onChange}
+          accept="video/*"
+          maxFiles={1}
+        />
+      );
+      fireEvent.change(screen.getByLabelText("Video"), {
+        target: { files: [new File(["video"], "hevc.mp4", { type: "video/mp4" })] },
+      });
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      const [picked] = onChange.mock.calls[0]![0] as File[];
+      expect(needsServerCover(picked)).toBe(true);
+      expect(
+        screen.queryByText("This video format isn't supported. Try saving it as MP4.")
+      ).not.toBeInTheDocument();
+    });
+
+    it("refuses a video that cannot be shown and is not an MP4 or MOV, at the field and without adding it", async () => {
       vi.mocked(canBrowserShowVideo).mockResolvedValueOnce(false);
       render(<EventVideoHarness />);
-      pick("broken.mp4");
+      pick("broken.webm", "video/webm");
       expect(
         await screen.findByText("This video format isn't supported. Try saving it as MP4.")
       ).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Remove broken.mp4" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Remove broken.webm" })).not.toBeInTheDocument();
+    });
+
+    it("a shown video is not marked for a server-made cover", async () => {
+      const onChange = vi.fn();
+      render(
+        <MediaUpload
+          id="video-upload"
+          label="Video"
+          files={[]}
+          onChange={onChange}
+          accept="video/*"
+          maxFiles={1}
+        />
+      );
+      fireEvent.change(screen.getByLabelText("Video"), {
+        target: { files: [new File(["video"], "ok.mp4", { type: "video/mp4" })] },
+      });
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(needsServerCover((onChange.mock.calls[0]![0] as File[])[0])).toBe(false);
     });
 
     it("does not refuse a MOV the converter will handle, even if the browser cannot show it", async () => {

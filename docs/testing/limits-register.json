@@ -1276,6 +1276,25 @@
       ]
     },
     {
+      "id": "LIM-APP-video-cover-size",
+      "title": "Server-made video cover picture: at most 5 MB (a photo's limit)",
+      "value": 5242880,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/foundation/video-copy-jobs.ts",
+          "contains": "const MAX_COVER_BYTES = 5_242_880;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/lib/foundation/video-copy-jobs.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-F-advance_evidence_artifact",
       "title": "internal.advance_evidence_artifact: valid digest and bounded size required",
       "value": "1 to 20000000",
@@ -4940,6 +4959,35 @@
         {
           "kind": "behaviour",
           "file": "scripts/test-foundation-video-copy-retries.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-video-cover-picture",
+      "title": "Server-made video cover picture: at most 5 MB, within 1080 x 1080",
+      "value": "5242880 bytes, 1 to 1080 px",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/record_video_cover.sql",
+          "symbol": "internal.record_video_cover",
+          "contains": "or p_size is null or p_size not between 1 and 5242880"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/record_video_cover.sql",
+          "symbol": "internal.record_video_cover",
+          "contains": "or p_width is null or p_width not between 1 and 1080"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/record_video_cover.sql",
+          "symbol": "internal.record_video_cover",
+          "contains": "or p_height is null or p_height not between 1 and 1080 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-video-copies-simplify.mjs"
         }
       ]
     },

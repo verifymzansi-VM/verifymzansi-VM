@@ -23,7 +23,12 @@
 // to its owner and to staff only; a move that failed or was never recorded
 // ends where the hold says now (both ways), a failed move waits and others get
 // their turn, and an unrecorded move blocks no other video's copy claim;
-// api.requeue_video_copies resets the try-later count.
+// api.requeue_video_copies resets the try-later count; server-made covers: a
+// post with only a held video can be submitted with no photo, is not approved
+// before the job records its cover (api.record_video_cover, only while the
+// copy claim is live), the cover is linked to every photo-less post using the
+// video and never twice, and no post is approved without a photo where
+// submitting needs one.
 //
 //   node --import tsx scripts/test-foundation-video-copies-simplify.mjs
 //
@@ -33,6 +38,7 @@ import { randomUUID } from "node:crypto";
 import {
   checkBodiesPreflightAndApply,
   functionBodyMd5,
+  postReviewHelpers,
   runTwoAdminUpdateCheck,
 } from "./lib/foundation-staff-payment-world.mjs";
 
@@ -52,7 +58,7 @@ const BODIES = {
   ],
   "internal.moderate_post(uuid,integer,text,text,text,uuid)": [
     "2a3cee5f6c04d1e6f4e27bfdb0274d74",
-    "72506176f365cb9f4e120332941d14de",
+    "951d84e72631c5ac7a6888f6aaaf5a27",
   ],
   "internal.video_copy_claim(uuid,uuid)": [
     "4eecb40bc5d07bd3ee70a7d66186cd6e",
@@ -61,6 +67,10 @@ const BODIES = {
   "internal.video_copies_health()": [
     "4f79e3f1f7a623041123ffdbcab37643",
     "ba875bdfcffae8bf4863ab2af48a1bd0",
+  ],
+  "internal.submit_post(uuid,integer)": [
+    "56b073acfb683f53c9ae5639a3f0fa0e",
+    "a9901fa47665d628d7f1d6ce1d23093c",
   ],
   "internal.requeue_video_copies()": [
     "8cccf34ecff0665d60611c7d5eaf89dd",
@@ -76,7 +86,7 @@ const APPLIED = new RegExp(
 
 const SETUP = { update: UPDATE, label: "vcs", title: "Video copies simplify" };
 await runTwoAdminUpdateCheck(SETUP, async (run) => {
-  const { database, check, kit, world, admin } = run;
+  const { database, check, kit, world, admin, admin2 } = run;
   const { q, json, service } = kit;
   const bodyMd5 = (signature) => functionBodyMd5(kit, signature);
   const seller = world.verified("vcs-seller", admin);
@@ -444,6 +454,101 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     assert.equal(json(service("select api.requeue_video_copies();")).gave_up, 1);
     assert.deepEqual(row(id), { copy_attempt: 0, given_back: 0, claimed: false });
   });
+
+  await check(
+    "server-made cover: submit with only a held video; approval waits for the cover; every photo-less post gets it once",
+    () => {
+      settle();
+      const { submitSql, approveSql, row } = postReviewHelpers(kit);
+      const terms = (owner) =>
+        q(`insert into private.posting_terms_acceptances(owner_id,version,document_hash)
+            select '${owner.id}',v.version,v.document_hash from private.posting_terms_current c
+              join private.posting_terms_versions v using(version) where c.singleton
+            on conflict do nothing;`);
+      terms(seller);
+      const moderator = world.staffUser("vcs-mod", "moderator");
+      world.review(moderator, admin2, "vcs-mod");
+      const heldVideo = () => {
+        const id = q(`select vmtest.video('${seller.id}');`);
+        q(`update private.media_objects set duration_ms=10000,
+            video_facts='{"problem":"playback","held":true}' where id='${id}';`);
+        return id;
+      };
+      const photos = (post) =>
+        q(`select coalesce(string_agg(m.object_key||':'||pm.purpose,',' order by pm.purpose),'')
+            from private.post_media pm join private.media_objects m on m.id=pm.object_id
+            where pm.post_id='${post}' and pm.purpose in ('cover','gallery');`);
+      // A video that is not held still needs a photo.
+      const plain = q(`select vmtest.video('${seller.id}');`);
+      q(`update private.media_objects set duration_ms=10000 where id='${plain}';`);
+      const plainPost = q(`select vmtest.posted('${seller.id}','${plain}');`);
+      kit.fails(submitSql(seller, plainPost), "22023", /at least one photo is required/);
+
+      const id = heldVideo();
+      const post = q(`select vmtest.posted('${seller.id}','${id}');`);
+      const other = q(`select vmtest.posted('${seller.id}','${id}');`);
+      const withPhoto = q(`select vmtest.posted('${seller.id}','${id}');`);
+      const photo = randomUUID();
+      q(`insert into private.media_objects(id,owner_id,kind,object_key,declared_bytes,size_bytes,sha256,mime,width,height,state)
+          values('${photo}','${seller.id}','image','media/${photo}',1024,1024,'${"b".repeat(64)}','image/jpeg',800,600,'ready');
+        insert into private.post_media(post_id,object_id,purpose,position) values('${withPhoto}','${photo}','cover',0);`);
+      assert.equal(
+        json(submitSql(seller, post)).status,
+        "pending_moderation",
+        "held video, no photo"
+      );
+      kit.fails(approveSql(moderator, post), "PT409", /still being processed/);
+
+      // The copies job makes the cover while its claim is live.
+      const [job] = claim();
+      assert.equal(job?.object_id, id);
+      const cover = `media/${randomUUID()}`;
+      const recordCover = (token, key = cover) =>
+        service(`select api.record_video_cover('${id}','${token}','${key}',2048,
+          '${"a".repeat(64)}',1080,608);`);
+      kit.fails(recordCover(randomUUID()), "PT409", /copy claim not found/);
+      // LIM-SQL-video-cover-picture: at most 5 MB, within 1080 x 1080.
+      for (const [size, width, height] of [
+        [5242881, 1080, 608],
+        [2048, 1081, 608],
+        [2048, 1080, 1081],
+      ])
+        kit.fails(
+          service(`select api.record_video_cover('${id}','${job.claim_token}','${cover}',${size},
+            '${"a".repeat(64)}',${width},${height});`),
+          "22023",
+          /cover picture required/
+        );
+      assert.deepEqual(json(recordCover(job.claim_token)), { status: "recorded", posts: 2 });
+      for (const each of [post, other]) assert.equal(photos(each), `${cover}:cover`, each);
+      assert.equal(photos(withPhoto), `media/${photo}:cover`, "a post with a photo keeps it");
+      assert.equal(
+        q(`select owner_id||' '||kind||' '||mime||' '||state||' '||width||'x'||height
+            from private.media_objects where object_key='${cover}';`),
+        `${seller.id} image image/jpeg ready 1080x608`
+      );
+      assert.deepEqual(
+        json(recordCover(job.claim_token, `media/${randomUUID()}`)),
+        { status: "not_needed" },
+        "no second cover"
+      );
+      assert.equal(record(id, job.claim_token, "done").status, "recorded");
+      q(approveSql(moderator, post));
+      assert.equal(row(post).status, "live");
+
+      // Never approved without a photo where submitting needs one (another
+      // member: the seller's free first post is used).
+      const owner = world.verified("vcs-cover-owner", admin);
+      terms(owner);
+      const second = q(`select vmtest.video('${owner.id}');`);
+      q(`update private.media_objects set duration_ms=10000,
+          video_facts='{"problem":"playback","held":true}' where id='${second}';`);
+      const bare = q(`select vmtest.posted('${owner.id}','${second}');`);
+      assert.equal(json(submitSql(owner, bare)).status, "pending_moderation");
+      q(`update private.media_objects set copied_at=now() where id='${second}';`);
+      kit.fails(approveSql(moderator, bare), "PT409", /at least one photo is required/);
+    }
+  );
 
   await check("preflight after the update: applied", () => {
     const [summary, ...problems] = kit.preflight();

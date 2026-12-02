@@ -42,19 +42,27 @@
 --   media_objects.withheld_move_until is a move's lease; api.withheld_videos lets
 --   the post's owner and staff who can view the review queues play them, for
 --   the appeal. No copies are made of a withheld video.
+-- - Server-made cover pictures: a post may be submitted with no photo when it
+--   has a held video (the phone could not show it, so no cover frame was
+--   taken there); the copies job makes one frame of the converted video the
+--   post's cover picture (api.record_video_cover) before it records the
+--   conversion, and a post is never approved without a photo where
+--   submitting needs one.
 --
 -- Each part of this update has its own section below (between banner lines).
 --
--- Three new columns, one new index, four new internal functions, three new API
--- commands and seven replaced bodies; no removed command, argument, result
+-- Three new columns, one new index, five new internal functions, four new API
+-- commands and eight replaced bodies; no removed command, argument, result
 -- field or status, and no read changes shape.
 -- ORDER: apply first, then deploy. The live website's Worker still reserves
 -- its container and sends 'busy' only when the container is busy, which this
 -- update still gives back; its claims (one at a time) never meet the new
 -- live-claim rule; api.held_videos answers the same rows in the same shape;
 -- the live website never moves a video, so nothing is withheld before the
--- new website is deployed.
--- It refuses with 55000 unless the seven replaced functions have their
+-- new website is deployed; the live website never sends a post with no photo
+-- (its form still requires a cover), and nothing calls api.record_video_cover
+-- before the new Worker is deployed.
+-- It refuses with 55000 unless the eight replaced functions have their
 -- reviewed bodies and no video still has a separate converted file, or the
 -- update is already fully in place.
 -- Read-only preflight: ../preflight/20261202091521_video_copies_simplify.check.sql.
@@ -70,10 +78,11 @@ begin
       ('internal.claim_video_copy_jobs(integer)', '4eda05dbc12c86383cc15be32388011c', '1af9ab3c4d7b1b67405373d9a9ad5804'),
       ('internal.record_video_copies(uuid,uuid,boolean,boolean,text)', 'fa2c436b4a1d5dcc10da8d9e1901fa56', 'a4c2edfb32fb5a44157add899a271503'),
       ('internal.held_videos(uuid[])', '107ef4f525b4b4016ee3a38e3dec7108', '30d84f91ff59083c14f518d4253a32a1'),
-      ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '2a3cee5f6c04d1e6f4e27bfdb0274d74', '72506176f365cb9f4e120332941d14de'),
+      ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '2a3cee5f6c04d1e6f4e27bfdb0274d74', '951d84e72631c5ac7a6888f6aaaf5a27'),
       ('internal.video_copy_claim(uuid,uuid)', '4eecb40bc5d07bd3ee70a7d66186cd6e', '04a5b1e87995f03b9f1adde33d4b8546'),
       ('internal.video_copies_health()', '4f79e3f1f7a623041123ffdbcab37643', 'ba875bdfcffae8bf4863ab2af48a1bd0'),
-      ('internal.requeue_video_copies()', '8cccf34ecff0665d60611c7d5eaf89dd', '62c628244ce29562d37969fe18026185')
+      ('internal.requeue_video_copies()', '8cccf34ecff0665d60611c7d5eaf89dd', '62c628244ce29562d37969fe18026185'),
+      ('internal.submit_post(uuid,integer)', '56b073acfb683f53c9ae5639a3f0fa0e', 'a9901fa47665d628d7f1d6ce1d23093c')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
       when body.reviewed then reviewed:=reviewed+1;
@@ -81,11 +90,11 @@ begin
       else raise exception 'video copies simplify precondition: % is not the reviewed body', body.sig using errcode='55000';
     end case;
   end loop;
-  if reviewed not in (0, 7) then
-    raise exception 'video copies simplify precondition: % of 7 functions are in place', applied using errcode='55000';
+  if reviewed not in (0, 8) then
+    raise exception 'video copies simplify precondition: % of 8 functions are in place', applied using errcode='55000';
   end if;
   -- The website no longer serves or deletes a separate '.hd.mp4' file.
-  if reviewed = 7 and exists (select 1 from private.media_objects m
+  if reviewed = 8 and exists (select 1 from private.media_objects m
       where m.converted_key is not null and m.state <> 'deleted') then
     raise exception 'video copies simplify precondition: a video still has a separate converted file; run select api.requeue_video_copies(); and apply once the copies job has made it again (the preflight count reads 0)'
       using errcode='55000';
@@ -300,6 +309,12 @@ begin
     if exists (select 1 from private.post_media pm join private.media_objects m on m.id = pm.object_id
         where pm.post_id = post.id and internal.video_is_held(m)) then
       raise exception 'a video is still being processed' using errcode = 'PT409', detail = 'video_processing';
+    end if;
+    -- Never approved without a photo where submitting needs one (a post sent
+    -- with only a held video gets its cover picture from the copies job).
+    if ((post.kind='listing' and post.category_key<>'jobs_services') or (post.kind='business' and post.area='tourism_events'))
+      and not exists (select 1 from private.post_media pm where pm.post_id = post.id and pm.purpose in ('cover', 'gallery')) then
+      raise exception 'at least one photo is required' using errcode = 'PT409', detail = 'photo_required';
     end if;
   end if;
   if p_decision = 'reject' then
@@ -567,5 +582,220 @@ end;
 $$;
 revoke all on function internal.requeue_video_copies() from public,anon,authenticated,service_role;
 grant execute on function internal.requeue_video_copies() to service_role;
+
+-- ===========================================================================
+-- Server-made cover pictures for videos the phone could not show
+-- ===========================================================================
+-- Like YouTube or Instagram, which make a video's thumbnail while they
+-- process it: when the phone cannot show a picked video (so no cover frame
+-- can be taken there), the website sends it as a held upload and the post may
+-- be submitted with no photo. The video copies job converts it and, before it
+-- records the conversion, makes one frame of the converted file the post's
+-- cover picture (internal.record_video_cover). The post is never approved
+-- before that: a held video already blocks approval, and approval now also
+-- needs a photo wherever submitting does.
+
+-- Submitting: the "at least one photo" rule also passes when the post has a
+-- held video (the rest of the body is unchanged).
+CREATE OR REPLACE FUNCTION internal.submit_post(p_post_id uuid, p_expected_revision integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+  actor uuid := internal.price_draft_actor();
+  post private.posts;
+  photos integer;
+  videos integer;
+  photo_limit integer;
+  video_limit integer;
+  rev integer;
+begin
+  -- Edit mutations lock the original before their copy, matching approval and cleanup.
+  perform original.id from private.posts original join private.posts copy on copy.edit_of=original.id
+    where copy.id=p_post_id and copy.owner_id=actor for update of original;
+  perform internal.assert_post_revision(p_expected_revision);
+  select * into post from private.posts p where p.id = p_post_id and p.owner_id = actor for update;
+  if not found then raise exception 'post not found' using errcode = '22023'; end if;
+  if post.status not in ('draft', 'rejected', 'paused') then
+    raise exception 'this post cannot be submitted now' using errcode = '22023';
+  end if;
+  if post.revision <> p_expected_revision then raise exception 'post changed' using errcode = 'PT409'; end if;
+  perform internal.price_draft_actor();
+  perform internal.assert_post_contacts_ready(post.id,false);
+  perform internal.assert_posting_verification_ready(post.id,false);
+  if post.title is null then
+    raise exception 'title length does not meet the rules for this post type' using errcode = '22023';
+  end if;
+  perform internal.validate_attribute_value(jsonb_build_object('type','string',
+    'minLength',case when post.kind='business' then 2 else 5 end,
+    'maxLength',case when post.kind='event' then 120 else 100 end),to_jsonb(post.title));
+  if post.kind in ('listing','event') and post.description is null then
+    raise exception 'description length does not meet the rules for this post type' using errcode = '22023';
+  end if;
+  perform internal.validate_attribute_value(jsonb_build_object('type','string',
+    'minLength',case when post.kind='business' then 0 else 20 end,
+    'maxLength',case when post.kind='business' then 3000 else 5000 end),to_jsonb(coalesce(post.description,'')));
+  if post.province_id is null or (post.city_id is null and post.locality_label is null) then
+    raise exception 'province and city or locality required' using errcode = '22023';
+  end if;
+  if post.kind='listing' then
+    if not exists(select 1 from private.listing_details d where d.post_id=post.id and d.price_mode is not null) then
+      raise exception 'choose an explicit listing price' using errcode='22023';
+    end if;
+    perform internal.validate_listing_attributes(post.category_key,d.attributes,true)
+      from private.listing_details d where d.post_id=post.id;
+  end if;
+  select count(distinct pm.object_id) into photos from private.post_media pm
+    where pm.post_id = post.id and pm.purpose in ('cover', 'gallery');
+  select count(distinct pm.object_id) into videos from private.post_media pm where pm.post_id=post.id and pm.purpose='video';
+  -- A post whose video the server still converts may go without a photo: the
+  -- copies job makes its cover picture from the video (internal.record_video_cover)
+  -- before the video is converted, and it cannot be approved before that.
+  if ((post.kind='listing' and post.category_key<>'jobs_services') or (post.kind='business' and post.area='tourism_events')) and photos = 0
+    and not exists (select 1 from private.post_media pm join private.media_objects m on m.id = pm.object_id
+      where pm.post_id = post.id and pm.purpose = 'video' and internal.video_is_held(m)) then
+    raise exception 'at least one photo is required' using errcode = '22023';
+  end if;
+  if post.kind='event' and photos+videos=0 then raise exception 'at least one photo or video required' using errcode='22023'; end if;
+  if photos > 0 and not exists (select 1 from private.post_media pm where pm.post_id = post.id and pm.purpose = 'cover') then
+    raise exception 'choose a cover photo' using errcode = '22023';
+  end if;
+  if exists (select 1 from private.post_media pm join private.media_objects m on m.id = pm.object_id
+      where pm.post_id = post.id and m.state <> 'ready') then
+    raise exception 'a linked upload is no longer available' using errcode = '22023';
+  end if;
+  if post.edit_of is not null then
+    -- A live edit uses the live post's funding: no new activation or fair use.
+    if not exists (select 1 from private.posts o where o.id = post.edit_of and o.status = 'live') then
+      raise exception 'the live post is no longer published' using errcode = 'PT409';
+    end if;
+    if internal.edit_is_price_only(post.edit_of, post.id) then
+      if internal.recent_price_change(post.edit_of) then
+        raise exception 'one price change per day; try again tomorrow' using errcode = 'PT429';
+      end if;
+    elsif internal.approved_edit_count(post.edit_of) >= internal.edit_allowance(post.edit_of) then
+      raise exception 'all edits for this post are used; a price-only change is still allowed' using errcode = 'PT409';
+    end if;
+    select f.max_photos, f.max_videos into photo_limit, video_limit
+      from internal.post_funding(post.edit_of) f where f.funded_until > statement_timestamp();
+    if not found then raise exception 'funding or event window has ended' using errcode = 'PT409'; end if;
+    if (select count(distinct pm.object_id) from private.post_media pm where pm.post_id=post.id and pm.purpose<>'video')>photo_limit
+      or videos>video_limit then
+      raise exception 'media exceed the funded post allowance' using errcode = '22023';
+    end if;
+  elsif post.kind = 'event' then
+    -- Free events: fair use of 5 active (pending or live) and 10 submissions
+    -- per 30 days. The 10 are counted from the kept submission ledger, so an
+    -- event removed by the lifecycle job keeps its place; an owner deleting
+    -- their own event returns it (internal.delete_post).
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(actor::text, 909));
+    perform internal.price_draft_actor(); -- fresh authority before quota or duplicate errors
+    if (select count(*) from private.posts p where p.owner_id = actor and p.kind = 'event' and p.edit_of is null
+          and p.status in ('pending_moderation', 'live') and p.id <> post.id) >= 5
+      or (select count(distinct s.post_id) from private.event_submissions s where s.owner_id = actor
+          and s.released_at is null and s.submitted_at > statement_timestamp() - interval '30 days' and s.post_id <> post.id) >= 10 then
+      raise exception 'event fair-use limit reached' using errcode = 'PT429';
+    end if;
+  else
+    begin
+      perform internal.activate_post(post.id);
+      delete from private.intro_trial_requests r where r.post_id=post.id;
+    exception when sqlstate 'PT402' then
+      -- No plan covers this post: it waits for the member's free week, which
+      -- starts when it is approved (10 photos and 1 video).
+      perform internal.queue_intro_trial(post.id);
+    end;
+    select e.max_photos,e.max_videos into photo_limit,video_limit
+      from private.post_activations a join private.entitlements e on e.id=a.entitlement_id
+      where a.post_id=post.id and a.released_at is null;
+    if not found then photo_limit:=10; video_limit:=1; end if;
+    if (select count(distinct pm.object_id) from private.post_media pm where pm.post_id=post.id and pm.purpose<>'video')>photo_limit
+      or videos>video_limit then
+      raise exception 'media exceed the funded post allowance' using errcode='22023';
+    end if;
+  end if;
+  if post.kind='event' then
+    perform internal.assert_event_duplicate_absent(post.id,false);
+    if post.edit_of is not null and not exists(
+      select 1 from internal.post_funding(post.edit_of) f where f.funded_until>clock_timestamp()) then
+      raise exception 'funding or event window has ended' using errcode='PT409';
+    end if;
+  end if;
+  update private.posts set status = 'pending_moderation', submitted_at = statement_timestamp(),
+    status_reason = null, revision = revision + 1
+  where id = post.id returning revision into rev;
+  if post.kind = 'event' and post.edit_of is null then
+    insert into private.event_submissions(owner_id, post_id, submitted_at) values (actor, post.id, statement_timestamp());
+  end if;
+  perform internal.assert_post_contacts_ready(post.id,false);
+  perform internal.assert_posting_verification_ready(post.id,false);
+  perform internal.price_draft_actor(); -- final live owner/session check after all waits
+  return jsonb_build_object('id', post.id, 'status', 'pending_moderation', 'revision', rev);
+end;
+$function$;
+alter function internal.submit_post(uuid,integer) owner to postgres;
+revoke all on function internal.submit_post(uuid,integer) from public;
+grant execute on function internal.submit_post(uuid,integer) to authenticated;
+
+-- Service role (the video copies job), while its copy claim is live: records
+-- the cover picture the job made from the video and stored at p_cover_key (a
+-- JPEG in the public bucket), as the first photo of every post that uses the
+-- video and has no photo yet (not live, no edit waiting). 'recorded' with the
+-- number of posts; 'not_needed' (nothing created) when every such post has a
+-- photo; a claim that is not live is refused (PT409): the caller then deletes
+-- what it stored.
+create or replace function internal.record_video_cover(p_object_id uuid, p_claim_token uuid,
+  p_cover_key text, p_size integer, p_sha256 text, p_width integer, p_height integer)
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
+declare obj private.media_objects; cover uuid; linked integer;
+begin
+  if p_object_id is null or p_claim_token is null
+      or p_cover_key is null or p_cover_key !~ '^media/[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$'
+      or p_size is null or p_size not between 1 and 5242880
+      or p_sha256 is null or p_sha256 !~ '^[a-f0-9]{64}$'
+      or p_width is null or p_width not between 1 and 1080
+      or p_height is null or p_height not between 1 and 1080 then
+    raise exception 'cover picture required' using errcode = '22023';
+  end if;
+  select m.* into obj from private.media_objects m where m.id = p_object_id for update;
+  if not found or internal.video_copy_claim(p_object_id, p_claim_token) is null then
+    raise exception 'copy claim not found' using errcode = 'PT409';
+  end if;
+  -- The posts are locked, then checked again, before anything is created.
+  perform 1 from private.posts p join private.post_media pm on pm.post_id = p.id
+    where pm.object_id = obj.id and pm.purpose = 'video' order by p.id for update of p;
+  if not exists (select 1 from private.post_media pm join private.posts p on p.id = pm.post_id
+      where pm.object_id = obj.id and pm.purpose = 'video' and p.status <> 'live'
+        and not exists (select 1 from private.post_media x where x.post_id = p.id and x.purpose in ('cover', 'gallery'))
+        and not exists (select 1 from private.posts e where e.edit_of = p.id)) then
+    return jsonb_build_object('status', 'not_needed');
+  end if;
+  insert into private.media_objects (owner_id, kind, object_key, declared_bytes, size_bytes, sha256, mime,
+      width, height, state)
+    values (obj.owner_id, 'image', p_cover_key, p_size, p_size, p_sha256, 'image/jpeg', p_width, p_height, 'ready')
+    returning id into cover;
+  insert into private.post_media (post_id, object_id, purpose, position, focal_x, focal_y)
+    select distinct p.id, cover, 'cover', 0, 0.5, 0.5
+    from private.post_media pm join private.posts p on p.id = pm.post_id
+    where pm.object_id = obj.id and pm.purpose = 'video' and p.status <> 'live'
+      and not exists (select 1 from private.post_media x where x.post_id = p.id and x.purpose in ('cover', 'gallery'))
+      and not exists (select 1 from private.posts e where e.edit_of = p.id);
+  get diagnostics linked = row_count;
+  return jsonb_build_object('status', 'recorded', 'posts', linked);
+end;
+$$;
+revoke all on function internal.record_video_cover(uuid,uuid,text,integer,text,integer,integer) from public,anon,authenticated,service_role;
+grant execute on function internal.record_video_cover(uuid,uuid,text,integer,text,integer,integer) to service_role;
+
+create or replace function api.record_video_cover(p_object_id uuid, p_claim_token uuid,
+  p_cover_key text, p_size integer, p_sha256 text, p_width integer, p_height integer)
+returns jsonb language sql set search_path = pg_catalog as $$
+  select internal.record_video_cover(p_object_id, p_claim_token, p_cover_key, p_size, p_sha256,
+    p_width, p_height)
+$$;
+revoke all on function api.record_video_cover(uuid,uuid,text,integer,text,integer,integer) from public,anon,authenticated,service_role;
+grant execute on function api.record_video_cover(uuid,uuid,text,integer,text,integer,integer) to service_role;
 
 commit;

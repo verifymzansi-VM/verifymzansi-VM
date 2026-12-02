@@ -9,6 +9,7 @@ import {
   moveWithheldVideos,
   openVideoCopySource,
   storeVideoCopy,
+  storeVideoCover,
   VIDEO_COPY_JOBS_PER_RUN,
 } from "@/lib/foundation/video-copy-jobs";
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
@@ -28,8 +29,9 @@ const log = createLogger("VideoCopiesRoute");
  *   the claim);
  * - GET ?object=<id>&token=<claim token>&source=original|played: the file the
  *   container reads, while that claim is live;
- * - PUT ?object=<id>&token=<claim token>&copy=light|hd&original=<bytes>: one
- *   copy's MP4 bytes, stored only while that claim is live;
+ * - PUT ?object=<id>&token=<claim token>&copy=light|hd|cover&original=<bytes>:
+ *   one copy's MP4 bytes (cover: the JPEG cover picture made from the
+ *   converted video), stored only while that claim is live;
  * - POST {"action":"finish",...,"outcome":"done"|"busy"|"failed"}: ends the
  *   claim ('busy': try later, no try used, at most 12 times a video).
  */
@@ -58,7 +60,7 @@ const source = z.strictObject({
 const upload = z.strictObject({
   object: z.uuid(),
   token: z.uuid(),
-  copy: z.enum(["light", "hd"]),
+  copy: z.enum(["light", "hd", "cover"]),
   original: z.coerce.number().int().positive().max(MAX_VIDEO_UPLOAD_BYTES),
 });
 
@@ -136,16 +138,16 @@ export async function PUT(request: Request) {
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.length !== declared) return reply({ error: "Invalid request" }, 400);
   try {
-    const problem = await storeVideoCopy(
-      createFoundationServiceApi(),
-      {
-        objectId: query.data.object,
-        claimToken: query.data.token,
-        copy: query.data.copy,
-        originalBytes: query.data.original,
-      },
-      bytes
-    );
+    const service = createFoundationServiceApi();
+    const { object: objectId, token: claimToken, copy } = query.data;
+    const problem =
+      copy === "cover"
+        ? await storeVideoCover(service, { objectId, claimToken }, bytes)
+        : await storeVideoCopy(
+            service,
+            { objectId, claimToken, copy, originalBytes: query.data.original },
+            bytes
+          );
     if (problem === "claim_gone") return reply({ stored: false, problem }, 409);
     return problem ? reply({ stored: false, problem }, 422) : reply({ stored: true });
   } catch {

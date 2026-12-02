@@ -57,6 +57,12 @@ begin
         where pm.post_id = post.id and internal.video_is_held(m)) then
       raise exception 'a video is still being processed' using errcode = 'PT409', detail = 'video_processing';
     end if;
+    -- Never approved without a photo where submitting needs one (a post sent
+    -- with only a held video gets its cover picture from the copies job).
+    if ((post.kind='listing' and post.category_key<>'jobs_services') or (post.kind='business' and post.area='tourism_events'))
+      and not exists (select 1 from private.post_media pm where pm.post_id = post.id and pm.purpose in ('cover', 'gallery')) then
+      raise exception 'at least one photo is required' using errcode = 'PT409', detail = 'photo_required';
+    end if;
   end if;
   if p_decision = 'reject' then
     update private.post_activations set released_at = statement_timestamp(), release_reason = 'moderation'

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Film, ImagePlus, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { MAX_VIDEO_ORIGINAL_BYTES } from "@/lib/media/upload-policy";
+import { MAX_VIDEO_ORIGINAL_BYTES, MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
 import {
   formatVideoLimit,
   MAX_VIDEO_SECONDS,
@@ -12,9 +12,9 @@ import {
 import { checkPickedVideoLength } from "@/lib/media/video-length-client";
 import {
   canBrowserShowVideo,
+  markServerCoverVideo,
   UNSUPPORTED_VIDEO_FORMAT_MESSAGE,
 } from "@/lib/media/video-decode-client";
-import { videoNeedsConversion } from "@/lib/media/compress-before-upload";
 import { cn } from "@/lib/utils";
 
 const IMAGE_TYPES = [
@@ -365,18 +365,23 @@ export function MediaUpload({
             );
             continue;
           }
-          // A video that goes up as it is (an MP4 that needs no conversion) and
-          // that the browser still cannot show is refused here, not at upload. A video that will be converted
-          // (MOV, WebM, a large or non-H.264 MP4) skips this: the converter decides.
-          if (!(await videoNeedsConversion(normalized))) {
+          // A video up to the stored size (50 MB) that this browser cannot
+          // show (no picture, so no cover frame and no conversion here) goes up
+          // as it is: the server converts it and makes its cover picture. One
+          // that is not an MP4 or MOV is refused here, not at upload. A larger
+          // video skips this: the phone's converter decides.
+          if (normalized.size <= MAX_VIDEO_UPLOAD_BYTES) {
             setCheckingVideo(true);
             const showable = await canBrowserShowVideo(normalized).finally(() =>
               setCheckingVideo(false)
             );
             if (!showable) {
-              // Shown once, at the field (no pop-up as well).
-              rejected.push(UNSUPPORTED_VIDEO_FORMAT_MESSAGE);
-              continue;
+              if (!["video/mp4", "video/quicktime"].includes(normalized.type)) {
+                // Shown once, at the field (no pop-up as well).
+                rejected.push(UNSUPPORTED_VIDEO_FORMAT_MESSAGE);
+                continue;
+              }
+              markServerCoverVideo(normalized);
             }
           }
         }

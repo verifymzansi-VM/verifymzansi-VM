@@ -7094,6 +7094,55 @@
         "service_role": false
       },
       "authority": "Signed in: for up to 50 posts, the videos whose files are private because their post is taken down (withheld), with each one's post and key; only on the caller's own posts, or on any post for staff holding queue:view. Read only."
+    },
+    {
+      "name": "record_video_cover",
+      "updates": ["updates/20261202091521_video_copies_simplify.sql"],
+      "arguments": [
+        {
+          "name": "p_object_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_claim_token",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_cover_key",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_size",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_sha256",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_width",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_height",
+          "sqlType": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job), while its copy claim is live: records the JPEG cover picture it made from the video (stored at a media key it chose) as a ready image owned by the video's owner, linked as the cover of every post using the video that is not live, has no photo and no edit waiting. Answers 'not_needed' and creates nothing when no such post exists; refused unless the claim is live."
     }
   ]
 }

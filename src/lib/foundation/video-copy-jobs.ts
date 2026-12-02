@@ -1,8 +1,13 @@
 import "server-only";
 
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { FoundationServiceApi } from "./service-api";
 import { cloudflareEdgePurge } from "./retention-jobs";
+import { storePhotoDisplayCopies } from "./media-upload";
+import { openImagesAllowance } from "../media/images-allowance";
+import { variantKeysFor } from "../media/photo-variants";
+import { getImageDimensions } from "../utils/image-dimensions";
 import { privateBucket, publicBucket } from "../services/bucket-names";
 import {
   deleteFromR2,
@@ -71,6 +76,13 @@ const move = z.strictObject({
   held: z.boolean(),
 });
 const moved = z.strictObject({ status: z.enum(["withheld", "restored", "failed"]) });
+const coverRecorded = z.strictObject({
+  status: z.enum(["recorded", "not_needed"]),
+  posts: z.number().int().nonnegative().optional(),
+});
+/** A cover picture is a photo: at most 5 MB, within 1080 x 1080 (the container's frame). */
+const MAX_COVER_BYTES = 5_242_880;
+const MAX_COVER_SIDE = 1080;
 const health = z.strictObject({
   waiting: z.number().int().nonnegative(),
   gave_up: z.number().int().nonnegative(),
@@ -222,6 +234,70 @@ export async function storeVideoCopy(
   // The converted file replaced the original at the video's own address: an
   // edge copy of the original must go, so a failed purge fails the attempt.
   await purgeKeys([key], environment, claim.copy === "hd");
+  return null;
+}
+
+/**
+ * The cover picture the container made from a converted video (one JPEG
+ * frame of the file posts play), for posts sent with only a video the phone
+ * could not show: like YouTube or Instagram, the server makes the thumbnail
+ * while it processes the video. It is stored in the public bucket at a new
+ * photo key with its display copies (as an uploaded photo), then recorded
+ * while the claim is live (api.record_video_cover), which makes it the first
+ * photo of every post using the video that has none. When no post needs it,
+ * or the claim is gone, the stored files are deleted again. Returns null when
+ * stored (or not needed), "claim_gone", or the picture's problem; any other
+ * failure throws, so the attempt fails like a failed conversion and the post
+ * never stays without a photo once its video is converted.
+ */
+export async function storeVideoCover(
+  service: FoundationServiceApi,
+  claim: { objectId: string; claimToken: string },
+  bytes: Uint8Array,
+  environment = process.env
+): Promise<string | null> {
+  if (!(await liveVideo(service, claim.objectId, claim.claimToken))) return "claim_gone";
+  const size = getImageDimensions(bytes);
+  if (
+    detectMimeFromMagicBytes(bytes) !== "image/jpeg" ||
+    bytes.length > MAX_COVER_BYTES ||
+    !size ||
+    Math.max(size.width, size.height) > MAX_COVER_SIDE
+  ) {
+    log.warn("Video cover refused");
+    return "not_jpeg";
+  }
+  const key = `media/${randomUUID()}`;
+  const bucket = publicBucket(environment);
+  const stored = [key, ...variantKeysFor(key, size.width)];
+  await putR2Bytes(bucket, key, bytes, {
+    contentType: "image/jpeg",
+    cacheControl: MEDIA_CACHE_CONTROL,
+  });
+  const allowance = await openImagesAllowance();
+  try {
+    await storePhotoDisplayCopies(key, bytes, size.width, allowance, environment);
+  } finally {
+    await allowance.save();
+  }
+  const recorded = await service.rpc("record_video_cover", {
+    p_object_id: claim.objectId,
+    p_claim_token: claim.claimToken,
+    p_cover_key: key,
+    p_size: bytes.length,
+    p_sha256: createHash("sha256").update(bytes).digest("hex"),
+    p_width: size.width,
+    p_height: size.height,
+  });
+  const gone = recorded.error?.code === "PT409";
+  if (recorded.error && !gone) {
+    await deleteManyFromR2(bucket, stored);
+    throw new Error("Video cover could not be recorded");
+  }
+  if (gone || coverRecorded.parse(recorded.data).status === "not_needed") {
+    await deleteManyFromR2(bucket, stored);
+    return gone ? "claim_gone" : null;
+  }
   return null;
 }
 

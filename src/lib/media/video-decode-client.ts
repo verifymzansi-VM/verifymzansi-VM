@@ -3,9 +3,13 @@
  *
  * Some phone videos (for example HEVC in Chrome) load with no picture: the
  * video element errors, or reports a 0 x 0 size. Such a file cannot give a
- * cover frame or a preview, so it is refused when chosen instead of failing
- * later at upload. When the browser does not answer in time the video is
- * accepted, and the existing conversion and server checks decide.
+ * cover frame or a preview here. Up to the stored-file size (50 MB) it goes up
+ * as it is: the server keeps it private, converts it and makes the post's
+ * cover picture from it (like YouTube or Instagram make a thumbnail while
+ * they process a video), so the post may be sent with no photo. A larger one
+ * is refused when chosen instead of failing later at upload. When the browser
+ * does not answer in time the video is accepted, and the existing conversion
+ * and server checks decide.
  */
 
 export const UNSUPPORTED_VIDEO_FORMAT_MESSAGE =
@@ -38,4 +42,20 @@ export function canBrowserShowVideo(file: Blob, timeoutMs = DECODE_TIMEOUT_MS): 
     video.onerror = () => finish(false);
     video.src = url;
   });
+}
+
+/** Under a video the server makes the cover picture of (amber status line). */
+export const SERVER_COVER_NOTE = "We'll make the cover picture when the video is processed.";
+
+/** Picked videos this browser cannot show that go up as they are (see above). */
+const serverCoverVideos = new WeakSet<Blob>();
+
+/** Marks a picked video this browser cannot show: the server converts it and makes its cover. */
+export function markServerCoverVideo(file: Blob): void {
+  serverCoverVideos.add(file);
+}
+
+/** Whether the server converts this picked video and makes its cover picture. */
+export function needsServerCover(file: Blob | null | undefined): boolean {
+  return !!file && serverCoverVideos.has(file);
 }

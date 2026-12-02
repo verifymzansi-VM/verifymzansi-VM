@@ -19,6 +19,17 @@ vi.mock("./retention-jobs", () => ({
   cloudflareEdgePurge: () => (edge.on ? { purge: edge.purge } : null),
 }));
 
+const cover = vi.hoisted(() => ({
+  copies: vi.fn(async () => undefined),
+  save: vi.fn(async () => undefined),
+  size: { width: 1080, height: 608 } as { width: number; height: number } | null,
+}));
+vi.mock("./media-upload", () => ({ storePhotoDisplayCopies: cover.copies }));
+vi.mock("../media/images-allowance", () => ({
+  openImagesAllowance: async () => ({ save: cover.save }),
+}));
+vi.mock("../utils/image-dimensions", () => ({ getImageDimensions: () => cover.size }));
+
 const {
   checkVideoCopiesHealth,
   claimVideoCopyJobs,
@@ -26,6 +37,7 @@ const {
   moveWithheldVideos,
   openVideoCopySource,
   storeVideoCopy,
+  storeVideoCover,
   videoCopyProblem,
 } = await import("./video-copy-jobs");
 
@@ -431,5 +443,88 @@ describe("moveWithheldVideos", () => {
         env
       )
     ).rejects.toThrow();
+  });
+});
+
+describe("storeVideoCover", () => {
+  const live = { video_copy_claim: { data: { object_key: key, duration_ms: null } } };
+  const jpeg = (bytes = 64) => {
+    const file = new Uint8Array(bytes);
+    file.set([0xff, 0xd8, 0xff, 0xe0]);
+    return file;
+  };
+  const env = { R2_PUBLIC_BUCKET: "pub" } as unknown as NodeJS.ProcessEnv;
+  beforeEach(() => {
+    cover.size = { width: 1080, height: 608 };
+  });
+
+  it("stores the JPEG and its display copies at a new photo key, then records it", async () => {
+    const { api, rpc } = service({
+      ...live,
+      record_video_cover: { data: { status: "recorded", posts: 2 } },
+    });
+    const bytes = jpeg();
+    expect(await storeVideoCover(api, { objectId: id, claimToken: token }, bytes, env)).toBeNull();
+    const [, stored] = storage.putR2Bytes.mock.calls[0] as unknown as [string, string];
+    expect(stored).toMatch(/^media\/[0-9a-f-]{36}$/);
+    expect(storage.putR2Bytes).toHaveBeenCalledWith("pub", stored, bytes, {
+      contentType: "image/jpeg",
+      cacheControl: expect.any(String),
+    });
+    expect(cover.copies).toHaveBeenCalledWith(stored, bytes, 1080, expect.anything(), env);
+    expect(cover.save).toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("record_video_cover", {
+      p_object_id: id,
+      p_claim_token: token,
+      p_cover_key: stored,
+      p_size: 64,
+      p_sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      p_width: 1080,
+      p_height: 608,
+    });
+    expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
+  });
+
+  it("deletes what it stored when no post needs it, or when the claim is gone", async () => {
+    const notNeeded = service({ ...live, record_video_cover: { data: { status: "not_needed" } } });
+    expect(
+      await storeVideoCover(notNeeded.api, { objectId: id, claimToken: token }, jpeg(), env)
+    ).toBeNull();
+    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("pub", [
+      expect.stringMatching(/^media\//),
+      expect.stringMatching(/\.w800\.webp$/),
+    ]);
+    vi.clearAllMocks();
+    const gone = service({ ...live, record_video_cover: { data: null, error: { code: "PT409" } } });
+    expect(await storeVideoCover(gone.api, { objectId: id, claimToken: token }, jpeg(), env)).toBe(
+      "claim_gone"
+    );
+    expect(storage.deleteManyFromR2).toHaveBeenCalledOnce();
+    const before = service({ video_copy_claim: { data: null } });
+    expect(
+      await storeVideoCover(before.api, { objectId: id, claimToken: token }, jpeg(), env)
+    ).toBe("claim_gone");
+  });
+
+  it("fails the attempt when the cover cannot be recorded", async () => {
+    const broken = service({
+      ...live,
+      record_video_cover: { data: null, error: { code: "XX000" } },
+    });
+    await expect(
+      storeVideoCover(broken.api, { objectId: id, claimToken: token }, jpeg(), env)
+    ).rejects.toThrow();
+    expect(storage.deleteManyFromR2).toHaveBeenCalledOnce();
+  });
+
+  it("LIM-APP-video-cover-size: refuses a picture over 5 MB, over 1080 px or not a JPEG", async () => {
+    const { api } = service({ ...live, record_video_cover: { data: { status: "recorded" } } });
+    const store = (bytes: Uint8Array) =>
+      storeVideoCover(api, { objectId: id, claimToken: token }, bytes, env);
+    expect(await store(jpeg(5_242_880))).toBeNull();
+    expect(await store(jpeg(5_242_881))).toBe("not_jpeg");
+    expect(await store(new Uint8Array(64))).toBe("not_jpeg");
+    cover.size = { width: 1081, height: 600 };
+    expect(await store(jpeg())).toBe("not_jpeg");
   });
 });

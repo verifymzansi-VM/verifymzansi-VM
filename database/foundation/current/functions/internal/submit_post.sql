@@ -54,7 +54,12 @@ begin
   select count(distinct pm.object_id) into photos from private.post_media pm
     where pm.post_id = post.id and pm.purpose in ('cover', 'gallery');
   select count(distinct pm.object_id) into videos from private.post_media pm where pm.post_id=post.id and pm.purpose='video';
-  if ((post.kind='listing' and post.category_key<>'jobs_services') or (post.kind='business' and post.area='tourism_events')) and photos = 0 then
+  -- A post whose video the server still converts may go without a photo: the
+  -- copies job makes its cover picture from the video (internal.record_video_cover)
+  -- before the video is converted, and it cannot be approved before that.
+  if ((post.kind='listing' and post.category_key<>'jobs_services') or (post.kind='business' and post.area='tourism_events')) and photos = 0
+    and not exists (select 1 from private.post_media pm join private.media_objects m on m.id = pm.object_id
+      where pm.post_id = post.id and pm.purpose = 'video' and internal.video_is_held(m)) then
     raise exception 'at least one photo is required' using errcode = '22023';
   end if;
   if post.kind='event' and photos+videos=0 then raise exception 'at least one photo or video required' using errcode='22023'; end if;

@@ -195,6 +195,34 @@ async function storePhotoVariants(
 }
 
 /**
+ * Stores the display copies of a photo already stored in the public bucket
+ * (also the cover picture the video copies job makes,
+ * src/lib/foundation/video-copy-jobs.ts). Copies stop at the monthly copy
+ * budget, leaving the Images allowance for the re-encodes, and copies already
+ * stored (a retry) are not made again. Best effort, like storePhotoVariants.
+ */
+export async function storePhotoDisplayCopies(
+  objectKey: string,
+  bytes: Uint8Array,
+  width: number,
+  allowance: ImagesAllowance,
+  environment = process.env,
+  write?: typeof uploadToR2
+): Promise<void> {
+  const copyKeys = variantKeysFor(objectKey, width);
+  const bucket = publicBucket(environment);
+  if (
+    copyKeys.length &&
+    photoVariantsEnabled(environment) &&
+    (await allowance.allowsCopies(copyKeys.length)) &&
+    (await copiesMissing(bucket, copyKeys))
+  ) {
+    allowance.add(copyKeys.length);
+    await storePhotoVariants(bucket, objectKey, bytes, width, write);
+  }
+}
+
+/**
  * A file to store: a form's File, or a video read straight from the request
  * body (its bytes are then the only copy the server holds).
  */
@@ -283,7 +311,10 @@ async function uploadCheckedMedia(
     // The rule it broke is recorded: the copies job converts every video
     // whose facts name a problem (a MOV always has one).
     const broken = videoRuleProblem(facts!, bytes.length);
-    const ruleProblem = mov ? (broken ?? "container") : broken;
+    // A video the phone could not show or prepare (its report says held) is
+    // converted too: the copies job also makes its post's cover picture.
+    const ruleProblem =
+      broken ?? (mov ? "container" : null) ?? (videoReport?.held ? "playback" : null);
     held = ruleProblem !== null;
     // 'held' tells the database the file is in the private bucket: its post
     // is not approved before the conversion (update 20261201160000).
@@ -385,22 +416,16 @@ async function uploadCheckedMedia(
     );
   }
   // Before completion, so a photo is never shown before its copies exist.
-  // An unfinished upload's copies are deleted with it by media cleanup. Copies
-  // stop at the monthly copy budget, leaving the Images allowance for the
-  // re-encodes, and a retry whose copies were stored does not make them again.
-  const copyKeys = dimensions ? variantKeysFor(reserved.object_key, dimensions.width) : [];
-  const bucket = publicBucket(environment);
-  if (
-    dimensions &&
-    copyKeys.length &&
-    photoVariantsEnabled(environment) &&
-    usage.allowance &&
-    (await usage.allowance.allowsCopies(copyKeys.length)) &&
-    (await copiesMissing(bucket, copyKeys))
-  ) {
-    usage.allowance.add(copyKeys.length);
-    await storePhotoVariants(bucket, reserved.object_key, bytes, dimensions.width, write);
-  }
+  // An unfinished upload's copies are deleted with it by media cleanup.
+  if (dimensions && usage.allowance)
+    await storePhotoDisplayCopies(
+      reserved.object_key,
+      bytes,
+      dimensions.width,
+      usage.allowance,
+      environment,
+      write
+    );
   // Videos complete with the length read above (the database checks each
   // post kind's limit at submit); pictures with their dimensions.
   const completed =

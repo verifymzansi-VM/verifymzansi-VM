@@ -15,6 +15,7 @@
  * for a remux or conversion, so a kept file and pages without uploads pay
  * nothing.
  */
+import { needsServerCover } from "@/lib/media/video-decode-client";
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
 import { MAX_CONVERTED_BITS_PER_SECOND } from "@/lib/media/video-compressor";
 import { readVideoBlobFacts, type VideoFileFacts } from "@/lib/media/video-length";
@@ -105,6 +106,9 @@ export function prepareVideoUpload(
 ): Promise<PreparedVideo> {
   // A WASM instance holds both the input and output in memory. Multiple phone
   // videos must not compete for CPU/memory, or consume their timeout in a queue.
+  // A video this browser cannot show goes up as it is (the server converts it).
+  if (needsServerCover(file))
+    return Promise.resolve({ file, source: "kept", originalBytes: file.size, held: true });
   const prepared = preparationQueue.then(() =>
     prepareVideo(file, options).catch((error: unknown) => serverConverts(file, error))
   );
@@ -131,7 +135,7 @@ async function serverConverts(file: File, error: unknown): Promise<PreparedVideo
     !(await readVideoBlobFacts(file))
   )
     throw error;
-  return { file, source: "kept", originalBytes: file.size };
+  return { file, source: "kept", originalBytes: file.size, held: true };
 }
 
 /** Whether the file is an MP4 (or `type`) by its type and by its first bytes, as the server checks. */

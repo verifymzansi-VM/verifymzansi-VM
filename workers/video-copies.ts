@@ -3,6 +3,9 @@
 // FFmpeg (containers/video-copies/) make them:
 // - a converted HD file of a video that broke the keep rule (or a MOV), which
 //   replaces the original at the video's own address;
+// - with it, a JPEG cover picture (one frame of the converted file), which
+//   the app keeps only for a post that has no photo (the phone could not show
+//   the video, so no cover frame was taken there);
 // - a light copy (540p H.264/AAC) of every video, made from the file posts
 //   play (the converted one when there is one).
 // Each copy goes back to the app, which checks, stores and records it
@@ -141,7 +144,7 @@ async function makeCopy(
   env: Env,
   copier: CopierStub,
   job: Job,
-  copy: "light" | "hd",
+  copy: "light" | "hd" | "cover",
   source: "original" | "played"
 ): Promise<number | null> {
   const where = new URLSearchParams({ object: job.objectId, token: job.claimToken, source });
@@ -173,7 +176,10 @@ async function makeCopy(
   const stored = await unlessServerError(
     await appRequest(env, `${APP_PATH}?${query}`, {
       method: "PUT",
-      headers: { "Content-Type": "video/mp4", "Content-Length": String(length) },
+      headers: {
+        "Content-Type": copy === "cover" ? "image/jpeg" : "video/mp4",
+        "Content-Length": String(length),
+      },
       body: made.body,
     }),
     "App"
@@ -201,7 +207,14 @@ async function copyVideo(env: Env, copier: CopierStub, job: Job) {
   let outcome: Outcome = "failed";
   let light = false;
   try {
-    if (job.convert) await makeCopy(env, copier, job, "hd", "original");
+    if (job.convert) {
+      await makeCopy(env, copier, job, "hd", "original");
+      // The cover picture of a post sent with only this video (the phone
+      // could not show it): one frame of the converted file. The app keeps
+      // it only when a post using the video has no photo; a refused or
+      // failed cover fails the attempt, like the conversion.
+      await makeCopy(env, copier, job, "cover", "played");
+    }
     light = (await makeCopy(env, copier, job, "light", "played")) !== null;
     outcome = "done";
   } catch (error) {

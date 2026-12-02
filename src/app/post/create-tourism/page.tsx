@@ -103,6 +103,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { usePostDraftAutosave } from "@/hooks/use-post-draft-autosave";
 import { validateTourismStep } from "@/lib/forms/tourism-form";
+import { needsServerCover } from "@/lib/media/video-decode-client";
 import { BUSINESS_TEXT_LIMITS } from "@/lib/validations/business-limits";
 import type { TourismListingType } from "@/types/tourism-details";
 import {
@@ -1124,7 +1125,10 @@ function CreateTourismContent() {
       photoFiles.length,
       videoFiles.length,
       // A video still being prepared gets its thumbnail at submit at the latest.
-      videoThumbnailFile.length || (isVideoPreparing(videoFiles[0]) ? 1 : 0)
+      // A video still being prepared gets its frame at submit; one this
+      // browser cannot show gets its cover picture from the server.
+      videoThumbnailFile.length ||
+        (isVideoPreparing(videoFiles[0]) || needsServerCover(videoFiles[0]) ? 1 : 0)
     );
 
     // Plan-based media limits

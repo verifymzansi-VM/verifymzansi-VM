@@ -7,6 +7,7 @@ vi.mock("@sentry/nextjs", () => ({
 }));
 
 import { VideoFrameSelector } from "./video-frame-selector";
+import { markServerCoverVideo, SERVER_COVER_NOTE } from "@/lib/media/video-decode-client";
 
 /* ------------------------------------------------------------------ */
 /* helpers & mocks                                                    */
@@ -55,6 +56,14 @@ function makeVideoFile(name = "video.mp4") {
 /* ------------------------------------------------------------------ */
 
 describe("VideoFrameSelector", () => {
+  it("shows one amber line instead of the picker for a video the server makes the cover of", () => {
+    const file = new File(["v"], "hevc.mp4", { type: "video/mp4" });
+    markServerCoverVideo(file);
+    render(<VideoFrameSelector file={file} onFrameSelect={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent(SERVER_COVER_NOTE);
+    expect(screen.queryByText(/choose video cover frame/i)).not.toBeInTheDocument();
+  });
+
   it("renders header text", () => {
     const onFrameSelect = vi.fn();
     render(<VideoFrameSelector file={makeVideoFile()} onFrameSelect={onFrameSelect} />);

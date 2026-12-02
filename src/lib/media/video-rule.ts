@@ -37,7 +37,9 @@ export type VideoRuleProblem =
   | "file_size"
   | "bitrate"
   /** Not an MP4 (a MOV the phone could not convert): never the rule's own answer. */
-  | "container";
+  | "container"
+  /** The phone could not show or prepare it (its report says held): never the rule's own answer. */
+  | "playback";
 
 /** What a member is told when the server refuses a video under the rule. */
 export const VIDEO_RULE_MESSAGE =
@@ -75,13 +77,16 @@ const VIDEO_ENCODERS: readonly VideoEncoderName[] = ["webcodecs", "ffmpeg"];
 
 /**
  * What the posting form says about a prepared video: how it was made, by
- * which encoder and how big the picked original was. Measurements only, stored
- * with the video's facts; nothing is decided from them.
+ * which encoder and how big the picked original was (measurements only,
+ * stored with the video's facts), and `held` when the phone could not show or
+ * prepare it: the server then keeps it private and converts it, and makes the
+ * post's cover picture from it.
  */
 export type VideoReport = {
   source: VideoSource;
   encoder?: VideoEncoderName;
   originalBytes?: number;
+  held?: true;
 };
 
 /** The request headers that carry a video's report with its upload. */
@@ -89,6 +94,7 @@ const VIDEO_REPORT_HEADERS = {
   source: "x-video-source",
   encoder: "x-video-encoder",
   originalBytes: "x-video-original-bytes",
+  held: "x-video-held",
 } as const;
 
 export function videoReportHeaders(report: VideoReport | undefined): Record<string, string> {
@@ -99,6 +105,7 @@ export function videoReportHeaders(report: VideoReport | undefined): Record<stri
     ...(report.originalBytes
       ? { [VIDEO_REPORT_HEADERS.originalBytes]: String(report.originalBytes) }
       : {}),
+    ...(report.held ? { [VIDEO_REPORT_HEADERS.held]: "1" } : {}),
   };
 }
 
@@ -115,6 +122,7 @@ export function readVideoReport(headers: Pick<Headers, "get">): VideoReport | un
     source,
     ...(encoder && source !== "kept" ? { encoder } : {}),
     ...(originalBytes <= MAX_VIDEO_ORIGINAL_BYTES && originalBytes > 0 ? { originalBytes } : {}),
+    ...(headers.get(VIDEO_REPORT_HEADERS.held) === "1" ? { held: true as const } : {}),
   };
 }
 

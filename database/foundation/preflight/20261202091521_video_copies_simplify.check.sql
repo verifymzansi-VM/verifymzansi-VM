@@ -8,8 +8,8 @@
 --
 -- The summary says whether internal.claim_video_copy_jobs,
 -- internal.record_video_copies, internal.held_videos, internal.moderate_post,
--- internal.video_copy_claim, internal.video_copies_health and
--- internal.requeue_video_copies have the reviewed bodies (update not applied)
+-- internal.video_copy_claim, internal.video_copies_health,
+-- internal.requeue_video_copies and internal.submit_post have the reviewed bodies (update not applied)
 -- or the update's (already applied), and counts live copy claims, the videos
 -- (not deleted) still converted to a separate '.hd.mp4' file and (once
 -- applied) the withheld videos, whose files are private while their post is
@@ -25,10 +25,11 @@ with expected(sig, reviewed, updated) as (values
   ('internal.claim_video_copy_jobs(integer)', '4eda05dbc12c86383cc15be32388011c', '1af9ab3c4d7b1b67405373d9a9ad5804'),
   ('internal.record_video_copies(uuid,uuid,boolean,boolean,text)', 'fa2c436b4a1d5dcc10da8d9e1901fa56', 'a4c2edfb32fb5a44157add899a271503'),
   ('internal.held_videos(uuid[])', '107ef4f525b4b4016ee3a38e3dec7108', '30d84f91ff59083c14f518d4253a32a1'),
-  ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '2a3cee5f6c04d1e6f4e27bfdb0274d74', '72506176f365cb9f4e120332941d14de'),
+  ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '2a3cee5f6c04d1e6f4e27bfdb0274d74', '951d84e72631c5ac7a6888f6aaaf5a27'),
   ('internal.video_copy_claim(uuid,uuid)', '4eecb40bc5d07bd3ee70a7d66186cd6e', '04a5b1e87995f03b9f1adde33d4b8546'),
   ('internal.video_copies_health()', '4f79e3f1f7a623041123ffdbcab37643', 'ba875bdfcffae8bf4863ab2af48a1bd0'),
-  ('internal.requeue_video_copies()', '8cccf34ecff0665d60611c7d5eaf89dd', '62c628244ce29562d37969fe18026185')
+  ('internal.requeue_video_copies()', '8cccf34ecff0665d60611c7d5eaf89dd', '62c628244ce29562d37969fe18026185'),
+  ('internal.submit_post(uuid,integer)', '56b073acfb683f53c9ae5639a3f0fa0e', 'a9901fa47665d628d7f1d6ce1d23093c')
 ),
 bodies as (
   select e.*, (select md5(replace(p.prosrc, E'\r\n', E'\n')) from pg_proc p

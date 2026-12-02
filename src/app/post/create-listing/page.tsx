@@ -31,6 +31,7 @@ import {
   VIDEO_COVER_NEEDED,
   photosWithVideoCover,
 } from "@/lib/forms/video-cover-photo";
+import { needsServerCover } from "@/lib/media/video-decode-client";
 import { MediaCropPreview, type CropPosition } from "@/components/ui/media-crop-preview";
 import {
   UploadProgressPanel,
@@ -839,9 +840,13 @@ function CreateListingForm() {
 
     if (targetStep === 2) {
       const photoCount = existingPhotos.length + photoFiles.length;
-      // A video still being prepared gets its cover frame at submit at the latest.
+      // A video still being prepared gets its cover frame at submit at the
+      // latest; one this browser cannot show gets its cover from the server.
       const hasVideoCover =
-        videoFile.length > 0 && (videoCoverFile.length > 0 || isVideoPreparing(videoFile[0]));
+        videoFile.length > 0 &&
+        (videoCoverFile.length > 0 ||
+          isVideoPreparing(videoFile[0]) ||
+          needsServerCover(videoFile[0]));
       if (category !== "jobs_services" && photoCount === 0 && !hasVideoCover)
         errors.images = videoFile.length > 0 ? VIDEO_COVER_NEEDED : PHOTO_OR_VIDEO_RULE;
       if (photoCount > maxPhotos) {
