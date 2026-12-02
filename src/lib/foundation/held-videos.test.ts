@@ -30,24 +30,44 @@ describe("withHeldVideos", () => {
     ).toBe("failed");
     expect(withHeldVideos(row, post, undefined)).toBe(row);
   });
+
+  it("plays a withheld video through the signed-in route with no processing message", () => {
+    const row = { videos: [`${host}/${key}#light`], cover_video: `${host}/${key}` };
+    expect(withHeldVideos(row, post, [{ objectKey: key, state: "withheld" }])).toEqual({
+      videos: [heldVideoUrl(post, key)],
+      cover_video: heldVideoUrl(post, key),
+    });
+  });
 });
 
 describe("readHeldVideos", () => {
-  it("groups the database's answer by post, and leaves them out when the read fails", async () => {
-    const rpc = vi
-      .fn()
-      .mockResolvedValueOnce({
-        data: [{ post_id: post, object_key: key, state: "processing" }],
-        error: null,
-      })
-      .mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } });
+  it("groups held and withheld videos by post, and leaves out a read that fails", async () => {
+    const answers: Record<string, unknown[]> = {
+      held_videos: [{ post_id: post, object_key: key, state: "processing" }],
+      withheld_videos: [{ post_id: post, object_key: other }],
+    };
+    let failing = "";
+    const rpc = vi.fn(async (command: string) =>
+      command === failing
+        ? { data: null, error: { code: "PGRST202" } }
+        : { data: answers[command], error: null }
+    );
     const api = { rpc } as unknown as FoundationAuthenticatedApi;
     expect((await readHeldVideos(api, [post])).get(post)).toEqual([
       { objectKey: key, state: "processing" },
+      { objectKey: other, state: "withheld" },
     ]);
     expect(rpc).toHaveBeenCalledWith("held_videos", { p_posts: [post] }, { get: false });
-    expect((await readHeldVideos(api, [post])).size).toBe(0);
+    expect(rpc).toHaveBeenCalledWith("withheld_videos", { p_posts: [post] }, { get: false });
+    failing = "withheld_videos";
+    expect((await readHeldVideos(api, [post])).get(post)).toEqual([
+      { objectKey: key, state: "processing" },
+    ]);
+    failing = "held_videos";
+    expect((await readHeldVideos(api, [post])).get(post)).toEqual([
+      { objectKey: other, state: "withheld" },
+    ]);
     expect((await readHeldVideos(api, [])).size).toBe(0);
-    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledTimes(6);
   });
 });

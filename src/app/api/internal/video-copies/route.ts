@@ -6,9 +6,12 @@ import {
   checkVideoCopiesHealth,
   claimVideoCopyJobs,
   finishVideoCopies,
+  moveWithheldVideos,
   openVideoCopySource,
   storeVideoCopy,
+  storeVideoCover,
   VIDEO_COPY_JOBS_PER_RUN,
+  videoCoverNeeded,
 } from "@/lib/foundation/video-copy-jobs";
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
 import { createLogger } from "@/lib/utils/logger";
@@ -21,12 +24,20 @@ const log = createLogger("VideoCopiesRoute");
  * (no other job's secret is accepted here; without it every call is refused):
  * - POST {"action":"claim","limit":1}: a video to copy;
  * - POST {"action":"health"}: the copies health count, with an ALERT log line
- *   when videos wait (the Worker asks once an hour, even while it is busy);
+ *   when videos wait (the Worker asks once an hour, first in its run);
+ * - POST {"action":"moves"}: moves the videos of taken-down posts to the
+ *   private bucket, and back once their hold is released (each run, before
+ *   the claim);
+ * - POST {"action":"cover","objectId":...,"claimToken":...}: whether a post
+ *   using the video still needs a server-made cover picture (409 when the
+ *   claim is gone), asked before the container makes one;
  * - GET ?object=<id>&token=<claim token>&source=original|played: the file the
  *   container reads, while that claim is live;
- * - PUT ?object=<id>&token=<claim token>&copy=light|hd&original=<bytes>: one
- *   copy's MP4 bytes, stored only while that claim is live;
- * - POST {"action":"finish",...,"outcome":"done"|"busy"|"failed"}: ends the claim.
+ * - PUT ?object=<id>&token=<claim token>&copy=light|hd|cover&original=<bytes>:
+ *   one copy's MP4 bytes (cover: the JPEG cover picture made from the
+ *   converted video), stored only while that claim is live;
+ * - POST {"action":"finish",...,"outcome":"done"|"busy"|"failed"}: ends the
+ *   claim ('busy': try later, no try used, at most 12 times a video).
  */
 const NO_STORE = { "Cache-Control": "private, no-store" };
 const command = z.discriminatedUnion("action", [
@@ -35,6 +46,8 @@ const command = z.discriminatedUnion("action", [
     limit: z.number().int().min(1).max(VIDEO_COPY_JOBS_PER_RUN),
   }),
   z.strictObject({ action: z.literal("health") }),
+  z.strictObject({ action: z.literal("moves") }),
+  z.strictObject({ action: z.literal("cover"), objectId: z.uuid(), claimToken: z.uuid() }),
   z.strictObject({
     action: z.literal("finish"),
     objectId: z.uuid(),
@@ -52,7 +65,7 @@ const source = z.strictObject({
 const upload = z.strictObject({
   object: z.uuid(),
   token: z.uuid(),
-  copy: z.enum(["light", "hd"]),
+  copy: z.enum(["light", "hd", "cover"]),
   original: z.coerce.number().int().positive().max(MAX_VIDEO_UPLOAD_BYTES),
 });
 
@@ -90,6 +103,11 @@ export async function POST(request: Request) {
     if (input.action === "claim")
       return reply({ jobs: await claimVideoCopyJobs(service, input.limit) });
     if (input.action === "health") return reply({ health: await checkVideoCopiesHealth(service) });
+    if (input.action === "moves") return reply({ moved: await moveWithheldVideos(service) });
+    if (input.action === "cover") {
+      const needed = await videoCoverNeeded(service, input);
+      return needed === "claim_gone" ? reply({ problem: needed }, 409) : reply({ needed }, 200);
+    }
     return reply({ result: await finishVideoCopies(service, input) });
   } catch {
     return reply({ error: "Video copies job could not be completed" }, 503);
@@ -129,16 +147,16 @@ export async function PUT(request: Request) {
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.length !== declared) return reply({ error: "Invalid request" }, 400);
   try {
-    const problem = await storeVideoCopy(
-      createFoundationServiceApi(),
-      {
-        objectId: query.data.object,
-        claimToken: query.data.token,
-        copy: query.data.copy,
-        originalBytes: query.data.original,
-      },
-      bytes
-    );
+    const service = createFoundationServiceApi();
+    const { object: objectId, token: claimToken, copy } = query.data;
+    const problem =
+      copy === "cover"
+        ? await storeVideoCover(service, { objectId, claimToken }, bytes)
+        : await storeVideoCopy(
+            service,
+            { objectId, claimToken, copy, originalBytes: query.data.original },
+            bytes
+          );
     if (problem === "claim_gone") return reply({ stored: false, problem }, 409);
     return problem ? reply({ stored: false, problem }, 422) : reply({ stored: true });
   } catch {

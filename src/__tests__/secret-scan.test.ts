@@ -217,6 +217,31 @@ describe("secret scan allowlisting", () => {
     ).toBe(false);
   });
 
+  it("allows an image digest on a Dockerfile FROM line only", () => {
+    const rule = "64-char hex string (potential encryption key)";
+    expect(
+      shouldIgnoreSecretFinding({
+        filePath: "containers/video-copies/Dockerfile",
+        line: `FROM node:22-alpine@sha256:${fakeHash}`,
+        ruleName: rule,
+      })
+    ).toBe(true);
+    expect(
+      shouldIgnoreSecretFinding({
+        filePath: "containers/video-copies/Dockerfile",
+        line: `ENV KEY=${fakeHash}`,
+        ruleName: rule,
+      })
+    ).toBe(false);
+    expect(
+      shouldIgnoreSecretFinding({
+        filePath: "src/config.ts",
+        line: `FROM node:22-alpine@sha256:${fakeHash}`,
+        ruleName: rule,
+      })
+    ).toBe(false);
+  });
+
   it("detects unquoted env-style secret assignments for supported credentials", () => {
     expect(
       getRule("Hardcoded service role key assignment").pattern.test(

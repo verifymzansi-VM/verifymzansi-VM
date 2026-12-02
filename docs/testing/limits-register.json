@@ -1276,6 +1276,25 @@
       ]
     },
     {
+      "id": "LIM-APP-video-cover-size",
+      "title": "Server-made video cover picture: at most 5 MB (a photo's limit)",
+      "value": 5242880,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/foundation/video-copy-jobs.ts",
+          "contains": "const MAX_COVER_BYTES = 5_242_880;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/lib/foundation/video-copy-jobs.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-F-advance_evidence_artifact",
       "title": "internal.advance_evidence_artifact: valid digest and bounded size required",
       "value": "1 to 20000000",
@@ -4940,6 +4959,73 @@
         {
           "kind": "behaviour",
           "file": "scripts/test-foundation-video-copy-retries.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-video-cover-picture",
+      "title": "Server-made video cover picture: at most 5 MB, within 1080 x 1080",
+      "value": "5242880 bytes, 1 to 1080 px",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/record_video_cover.sql",
+          "symbol": "internal.record_video_cover",
+          "contains": "or p_size is null or p_size not between 1 and 5242880"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/record_video_cover.sql",
+          "symbol": "internal.record_video_cover",
+          "contains": "or p_width is null or p_width not between 1 and 1080"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/record_video_cover.sql",
+          "symbol": "internal.record_video_cover",
+          "contains": "or p_height is null or p_height not between 1 and 1080 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-video-copies-simplify.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-withheld-video-moves-limit",
+      "title": "Withheld video moves: 1 to 4 videos per claim",
+      "value": "1 to 4",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/claim_withheld_video_moves.sql",
+          "symbol": "internal.claim_withheld_video_moves",
+          "contains": "if p_limit is null or p_limit not between 1 and 4 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-video-copies-simplify.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-withheld-videos-posts",
+      "title": "Withheld videos: at most 50 posts per read",
+      "value": "50",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/withheld_videos.sql",
+          "symbol": "internal.withheld_videos",
+          "contains": "if p_posts is null or cardinality(p_posts) > 50 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-video-copies-simplify.mjs"
         }
       ]
     },
@@ -14705,8 +14791,13 @@
     },
     {
       "file": "database/foundation/current/functions/internal/record_video_copies.sql",
-      "contains": "copy_lease_until = case when p_outcome = 'busy' or copy_attempt >= 3 then null",
+      "contains": "copy_lease_until = case when later or copy_attempt >= 3 then null",
       "reason": "the retry cap of the video copies job (a video is tried at most 3 times); a cost guard on a service job, not a limit on members: no wait is set after the last try"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/record_video_copies.sql",
+      "contains": "later := p_outcome = 'busy' and obj.copy_given_back < 12;",
+      "reason": "cap on 'try later' for the video copies job (an attempt is given back at most 12 times a video, then counts as a failed try), so a lasting outage cannot loop forever; a cost guard on a service job, not a limit on members"
     },
     {
       "file": "database/foundation/current/functions/internal/record_video_copies.sql",

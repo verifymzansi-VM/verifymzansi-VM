@@ -314,6 +314,9 @@ describe("videoPreparation (what the phone does before upload, phase 1b)", () =>
     ).toEqual({ source: "remuxed" });
     expect(read({ "x-video-source": "remuxed", "x-video-original-bytes": "-5" })).toEqual({
       source: "remuxed",
-    });
+    }); // Held: the phone could not show or prepare it (the server converts it).
+    const held = { source: "kept", originalBytes: 2048, held: true } as const;
+    expect(read(videoReportHeaders(held))).toEqual(held);
+    expect(read({ "x-video-source": "kept", "x-video-held": "yes" })).toEqual({ source: "kept" });
   });
 });

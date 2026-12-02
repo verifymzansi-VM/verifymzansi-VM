@@ -3,17 +3,24 @@
 // internet access. One conversion at a time.
 //
 //   GET  /health                               200 when ready
-//   POST /convert?mode=light|hd&original=<n>   body: the source video (MP4 or MOV)
-//     200 with the MP4 copy; 204 when a light copy would not be smaller than
-//     its source (the file posts play: the converted one when there is one);
-//     422 when FFmpeg fails; 503 while another runs.
+//   POST /convert?mode=light|hd|cover&original=<n>   body: the source video (MP4 or MOV)
+//     200 with the MP4 copy (or, for cover, the JPEG); 204 when a light copy
+//     would not be smaller than its source (the file posts play: the
+//     converted one when there is one); 422 when FFmpeg fails; 503 while
+//     another runs.
 //
 // light: short side 540 (never enlarged), H.264 Main ~900 kbps (at most
 //        1.2 Mbps), AAC 96 kbps, at most 30 fps, faststart.
 // hd:    within 1920x1080 (never enlarged), H.264 High, CRF 23 capped at
-//        3 Mbps, AAC 128 kbps, at most 30 fps, faststart: inside the keep
-//        rule (src/lib/media/video-rule.ts), 2 minutes under 50 MB.
-// Both: only the first video and first audio track, no metadata; an HDR
+//        3 Mbps with a 750 kbit buffer, AAC 128 kbps, at most 30 fps,
+//        faststart: inside the keep rule (src/lib/media/video-rule.ts),
+//        2 minutes under 50 MB, and even a 1-second clip stays under the
+//        rule's 4 Mbps average (3 Mbps + 750 kbit + audio; checked by
+//        src/lib/foundation/video-copy-jobs.test.ts).
+// cover: one JPEG frame at 1 s (the first frame of a shorter clip), within
+//        1080x1080 (never enlarged), no metadata: the cover picture of a post
+//        whose video the phone could not show (made from the converted file).
+// All: only the first video and first audio track, no metadata; an HDR
 // source (PQ or HLG) is tone-mapped to SDR BT.709 when this FFmpeg has the
 // zscale and tonemap filters (else it is only converted to 8-bit).
 import { spawn, spawnSync } from "node:child_process";
@@ -27,10 +34,13 @@ import { pipeline } from "node:stream/promises";
 const PORT = 8080;
 const MAX_INPUT_BYTES = 52_428_800;
 const MAX_OUTPUT_BYTES = 52_428_800;
-/** On 2 vCPU (standard-3) a 2-minute 4K HEVC conversion takes several minutes
- * and a light copy of the 1080p result about one; anything longer is stuck.
- * Both (HD, then light) stay inside the Worker run's 15 minutes. */
-const FFMPEG_TIMEOUT_MS = { hd: 9 * 60_000, light: 3 * 60_000 };
+/** On 1 vCPU (standard-2) a 2-minute 4K HEVC conversion takes several minutes
+ * and a light copy of the 1080p result one or two; anything longer is stuck.
+ * Both (HD, then light, after up to a minute's start) stay inside the Worker
+ * run's 15 minutes. */
+const FFMPEG_TIMEOUT_MS = { hd: 10 * 60_000, light: 2 * 60_000, cover: 60_000 };
+/** A cover picture is a photo: at most 5 MB, like every uploaded photo. */
+const MAX_COVER_BYTES = 5_242_880;
 
 const COMMON = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"];
 // prettier-ignore
@@ -46,6 +56,7 @@ const SCALE = {
   light:
     "scale=w='if(gte(iw,ih),-2,trunc(min(540,iw)/2)*2)':h='if(gte(iw,ih),trunc(min(540,ih)/2)*2,-2)'",
   hd: "scale=w='min(iw,if(gte(iw,ih),1920,1080))':h='min(ih,if(gte(iw,ih),1080,1920))':force_original_aspect_ratio=decrease:force_divisible_by=2",
+  cover: "scale=w='min(iw,1080)':h='min(ih,1080)':force_original_aspect_ratio=decrease",
 };
 // prettier-ignore
 const MODES = {
@@ -56,9 +67,11 @@ const MODES = {
   ],
   hd: [
     "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level:v", "4.1",
-    "-crf", "23", "-maxrate", "3000k", "-bufsize", "6000k",
+    "-crf", "23", "-maxrate", "3000k", "-bufsize", "750k",
     "-c:a", "aac", "-b:a", "128k", "-ac", "2",
   ],
+  // One frame as a JPEG (quality 3 of 31), no metadata.
+  cover: ["-map", "0:v:0", "-map_metadata", "-1", "-frames:v", "1", "-q:v", "3", "-f", "mjpeg"],
 };
 
 /** HDR to SDR BT.709 (Hable), when this FFmpeg build has the filters. */
@@ -68,7 +81,10 @@ const BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc"
 const canToneMap = (() => {
   const filters =
     spawnSync("ffmpeg", ["-hide_banner", "-filters"], { encoding: "utf8" }).stdout ?? "";
-  return / zscale /.test(filters) && / tonemap /.test(filters);
+  const found = / zscale /.test(filters) && / tonemap /.test(filters);
+  if (!found)
+    console.warn("zscale or tonemap unavailable: HDR videos are converted without tone mapping");
+  return found;
 })();
 
 /** The first video stream's transfer (HDR: PQ or HLG) and frame rate. */
@@ -131,6 +147,34 @@ function answer(response, status, text = "") {
   response.end(text);
 }
 
+/** Non-zero size of a file, or 0 when it is missing. */
+async function sizeOf(file) {
+  try {
+    return (await stat(file)).size;
+  } catch {
+    return 0;
+  }
+}
+
+/** The cover frame at 1 s, or the first frame when the clip is shorter. */
+async function coverFrame(input, output) {
+  const args = (seek) => [
+    ...COMMON,
+    ...(seek ? ["-ss", "1"] : []),
+    "-i",
+    input,
+    ...videoFilters("cover", input),
+    ...MODES.cover,
+    output,
+  ];
+  try {
+    await ffmpeg(args(true), FFMPEG_TIMEOUT_MS.cover);
+  } catch {
+    // A clip shorter than 1 s has no frame there.
+  }
+  if ((await sizeOf(output)) === 0) await ffmpeg(args(false), FFMPEG_TIMEOUT_MS.cover);
+}
+
 async function convert(request, response, url) {
   const mode = url.searchParams.get("mode");
   const original = Number(url.searchParams.get("original"));
@@ -140,23 +184,30 @@ async function convert(request, response, url) {
   const folder = await mkdtemp(join(tmpdir(), "copy-"));
   try {
     const input = join(folder, "in.mp4");
-    const output = join(folder, "out.mp4");
+    const cover = mode === "cover";
+    const output = join(folder, cover ? "out.jpg" : "out.mp4");
     await pipeline(request, createWriteStream(input));
     if ((await stat(input)).size !== declared) return answer(response, 400, "Short body");
     try {
-      await ffmpeg(
-        [...COMMON, "-i", input, ...videoFilters(mode, input), ...MODES[mode], ...OUTPUT, output],
-        FFMPEG_TIMEOUT_MS[mode]
-      );
+      if (cover) await coverFrame(input, output);
+      else
+        await ffmpeg(
+          [...COMMON, "-i", input, ...videoFilters(mode, input), ...MODES[mode], ...OUTPUT, output],
+          FFMPEG_TIMEOUT_MS[mode]
+        );
     } catch (error) {
       console.error("copy failed", { mode, error: String(error) });
       return answer(response, 422, "Conversion failed");
     }
-    const size = (await stat(output)).size;
+    const size = await sizeOf(output);
     // The light copy is never larger than its source; nothing is too large.
     if (mode === "light" && original > 0 && size >= original) return answer(response, 204);
-    if (size > MAX_OUTPUT_BYTES) return answer(response, 422, "Too large");
-    response.writeHead(200, { "Content-Type": "video/mp4", "Content-Length": String(size) });
+    if (size === 0 || size > (cover ? MAX_COVER_BYTES : MAX_OUTPUT_BYTES))
+      return answer(response, 422, "Too large");
+    response.writeHead(200, {
+      "Content-Type": cover ? "image/jpeg" : "video/mp4",
+      "Content-Length": String(size),
+    });
     await pipeline(createReadStream(output), response);
   } finally {
     await rm(folder, { recursive: true, force: true });

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundationServiceApi } from "./service-api";
 import type { VideoFileFacts } from "../media/video-length";
+import { MAX_KEPT_VIDEO_BITS_PER_SECOND } from "../media/video-rule";
 
 vi.mock("server-only", () => ({}));
 const storage = vi.hoisted(() => ({
@@ -10,6 +11,7 @@ const storage = vi.hoisted(() => ({
   getR2ObjectStream: vi.fn(async (_bucket: string, _key: string) => null as unknown),
   deleteFromR2: vi.fn(async () => undefined),
   deleteManyFromR2: vi.fn(async () => []),
+  getR2ObjectBytes: vi.fn(async (_bucket: string, _key: string) => null as unknown),
 }));
 vi.mock("../services/storage", () => storage);
 const edge = vi.hoisted(() => ({ purge: vi.fn(async () => undefined), on: true }));
@@ -17,13 +19,27 @@ vi.mock("./retention-jobs", () => ({
   cloudflareEdgePurge: () => (edge.on ? { purge: edge.purge } : null),
 }));
 
+const cover = vi.hoisted(() => ({
+  copies: vi.fn(async () => undefined),
+  save: vi.fn(async () => undefined),
+  size: { width: 1080, height: 608 } as { width: number; height: number } | null,
+}));
+vi.mock("./media-upload", () => ({ storePhotoDisplayCopies: cover.copies }));
+vi.mock("../media/images-allowance", () => ({
+  openImagesAllowance: async () => ({ save: cover.save }),
+}));
+vi.mock("../utils/image-dimensions", () => ({ getImageDimensions: () => cover.size }));
+
 const {
   checkVideoCopiesHealth,
   claimVideoCopyJobs,
   finishVideoCopies,
+  moveWithheldVideos,
   openVideoCopySource,
   storeVideoCopy,
+  storeVideoCover,
   videoCopyProblem,
+  videoCoverNeeded,
 } = await import("./video-copy-jobs");
 
 const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -136,6 +152,30 @@ describe("videoCopyProblem", () => {
   });
 });
 
+describe("the container's encoder settings", () => {
+  // The container (containers/video-copies/server.mjs) caps each copy's video
+  // with a maxrate and a buffer: over any stretch of T seconds it writes at
+  // most maxrate x T + buffer bits. With the audio (10% over its nominal rate)
+  // and room for the MP4 boxes, a clip of 1 second or more stays under the
+  // keep rule's average, so videoCopyProblem never refuses a copy for it.
+  const server = readFileSync("containers/video-copies/server.mjs", "utf8");
+  it.each(["hd", "light"])(
+    "%s: even a 1-second clip stays under the keep rule's average bitrate",
+    (mode) => {
+      // The mode's own settings (its line in MODES, then the first of each flag).
+      const block = server.slice(server.indexOf(`  ${mode}: [`));
+      const bits = (flag: string) => {
+        const start = block.indexOf(`"${flag}", "`) + flag.length + 5;
+        const value = Number(block.slice(start, block.indexOf('k"', start)));
+        expect(value).toBeGreaterThan(0);
+        return value * 1000;
+      };
+      const worst = bits("-maxrate") + bits("-bufsize") + bits("-b:a") * 1.1 + 64_000;
+      expect(worst).toBeLessThanOrEqual(MAX_KEPT_VIDEO_BITS_PER_SECOND);
+    }
+  );
+});
+
 describe("storeVideoCopy", () => {
   const claim = { objectId: id, claimToken: token, copy: "hd" as const, originalBytes: 1 };
   const live = { video_copy_claim: { data: { object_key: key, duration_ms: null } } };
@@ -221,10 +261,10 @@ describe("finishVideoCopies", () => {
     });
   });
 
-  it("once a conversion is recorded, deletes the held original and an earlier '.hd.mp4' file", async () => {
+  it("once a conversion is recorded, deletes the held original only", async () => {
     expect(await finish("recorded", "done", { hd: true }).result).toBe("recorded");
-    expect(storage.deleteFromR2).toHaveBeenCalledWith("verifymzansi-private", key);
-    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", [`${key}.hd.mp4`]);
+    expect(storage.deleteFromR2).toHaveBeenCalledExactlyOnceWith("verifymzansi-private", key);
+    expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
   });
 
   it("deletes nothing when only a light copy was made", async () => {
@@ -245,17 +285,22 @@ describe("finishVideoCopies", () => {
 
   it("removed: deletes and purges the copies under the database's key", async () => {
     expect(await finish("removed", "done").result).toBe("removed");
-    const copies = [`${key}.light.mp4`, `${key}.hd.mp4`];
+    const copies = [`${key}.light.mp4`];
     expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", copies);
     expect(edge.purge).toHaveBeenCalledWith(copies, expect.any(AbortSignal));
   });
 
-  it("removed after this job stored a converted file: deletes that file at the video's address too", async () => {
-    expect(await finish("removed", "done", { hd: true }).result).toBe("removed");
-    const keys = [`${key}.light.mp4`, `${key}.hd.mp4`, key];
-    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", keys);
-    expect(edge.purge).toHaveBeenCalledWith(keys, expect.any(AbortSignal));
-  });
+  it.each(["done", "failed", "busy"] as const)(
+    "removed during a conversion job (%s): deletes the file at the video's address too",
+    async (outcome) => {
+      // The converted file may have been stored there even when a later step
+      // failed (its purge, say); the original is private.
+      expect(await finish("removed", outcome, { light: false, hd: true }).result).toBe("removed");
+      const keys = [`${key}.light.mp4`, key];
+      expect(storage.deleteManyFromR2).toHaveBeenCalledWith("verifymzansi-public", keys);
+      expect(edge.purge).toHaveBeenCalledWith(keys, expect.any(AbortSignal));
+    }
+  );
 
   it.each(["failed", "gave_up"])(
     "%s: deletes nothing (recorded copies keep playing; a later attempt replaces what this one stored)",
@@ -283,6 +328,7 @@ describe("checkVideoCopiesHealth", () => {
     expect(await checkVideoCopiesHealth(api)).toEqual({ waiting: 2, gave_up: 1 });
     expect(rpc).toHaveBeenCalledWith("video_copies_health", {});
     expect(alerts()).toEqual([expect.stringContaining("ALERT posted videos without copies")]);
+    expect(alerts()[0]).toContain("select api.requeue_video_copies();");
   });
 
   it("stays quiet when nothing waits, and never fails the job", async () => {
@@ -291,5 +337,231 @@ describe("checkVideoCopiesHealth", () => {
     const broken = service({ video_copies_health: { data: null, error: { code: "42883" } } });
     expect(await checkVideoCopiesHealth(broken.api)).toBeNull();
     expect(alerts()).toEqual([]);
+  });
+});
+
+describe("moveWithheldVideos", () => {
+  const env = {
+    R2_PUBLIC_BUCKET: "pub",
+    R2_PRIVATE_BUCKET: "priv",
+  } as unknown as NodeJS.ProcessEnv;
+  const light = `${key}.light.mp4`;
+  const moveRow = (
+    move: "withhold" | "restore",
+    extra: { light?: boolean; held?: boolean } = {}
+  ) => ({
+    object_id: id,
+    object_key: key,
+    move,
+    light: true,
+    held: false,
+    ...extra,
+  });
+  /** Storage holding these bucket/key files. */
+  const files = (...stored: string[]) => {
+    storage.getR2ObjectBytes.mockImplementation(async (bucket, file) =>
+      stored.includes(`${bucket}/${file}`)
+        ? { bytes: new Uint8Array(4), contentType: "video/mp4" }
+        : null
+    );
+  };
+  const moves = (rows: unknown[], status = "withheld") =>
+    service({
+      claim_withheld_video_moves: { data: rows },
+      record_withheld_video_move: { data: { status } },
+    });
+
+  it("withholds: copies the video and its light copy to the private bucket, deletes them, purges, records", async () => {
+    files(`pub/${key}`, `pub/${light}`);
+    const { api, rpc } = moves([moveRow("withhold")]);
+    expect(await moveWithheldVideos(api, env)).toBe(1);
+    expect(rpc).toHaveBeenCalledWith("claim_withheld_video_moves", { p_limit: 2 });
+    for (const file of [key, light]) {
+      expect(storage.putR2Bytes).toHaveBeenCalledWith("priv", file, expect.any(Uint8Array), {
+        contentType: "video/mp4",
+        cacheControl: "private, no-store",
+      });
+      expect(storage.deleteFromR2).toHaveBeenCalledWith("pub", file);
+    }
+    // Copied before deleted: nothing is lost when a step fails.
+    expect(storage.putR2Bytes.mock.invocationCallOrder[0]).toBeLessThan(
+      storage.deleteFromR2.mock.invocationCallOrder[0]!
+    );
+    expect(edge.purge).toHaveBeenCalledWith([key, light], expect.any(AbortSignal));
+    expect(rpc).toHaveBeenCalledWith("record_withheld_video_move", {
+      p_object_id: id,
+      p_move: "withhold",
+      p_moved: true,
+    });
+  });
+
+  it("restores to the public bucket and purges the key; a held video's own key never moves", async () => {
+    files(`priv/${key}`, `priv/${light}`);
+    const { api } = moves([moveRow("restore", { held: true })], "restored");
+    expect(await moveWithheldVideos(api, env)).toBe(1);
+    expect(storage.putR2Bytes).toHaveBeenCalledExactlyOnceWith(
+      "pub",
+      light,
+      expect.any(Uint8Array),
+      expect.objectContaining({ contentType: "video/mp4" })
+    );
+    expect(storage.deleteFromR2).toHaveBeenCalledExactlyOnceWith("priv", light);
+    // A cached "not found" of the public address goes.
+    expect(edge.purge).toHaveBeenCalledWith([light], expect.any(AbortSignal));
+  });
+
+  it("a file already moved is skipped; a held video with no light copy only records", async () => {
+    files();
+    const { api, rpc } = moves([moveRow("withhold", { held: true, light: false })]);
+    expect(await moveWithheldVideos(api, env)).toBe(1);
+    expect(storage.putR2Bytes).not.toHaveBeenCalled();
+    expect(edge.purge).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith(
+      "record_withheld_video_move",
+      expect.objectContaining({ p_moved: true })
+    );
+  });
+
+  it("a failed purge fails the move, so the next run purges again", async () => {
+    files(`pub/${key}`);
+    edge.purge.mockRejectedValueOnce(new Error("purge refused"));
+    const { api, rpc } = moves([moveRow("withhold", { light: false })], "failed");
+    expect(await moveWithheldVideos(api, env)).toBe(0);
+    expect(rpc).toHaveBeenCalledWith("record_withheld_video_move", {
+      p_object_id: id,
+      p_move: "withhold",
+      p_moved: false,
+    });
+  });
+
+  it("refuses unexpected rows and failed claims", async () => {
+    await expect(
+      moveWithheldVideos(moves([{ ...moveRow("withhold"), object_key: "listings/a.mp4" }]).api, env)
+    ).rejects.toThrow();
+    await expect(
+      moveWithheldVideos(
+        service({ claim_withheld_video_moves: { data: null, error: { code: "x" } } }).api,
+        env
+      )
+    ).rejects.toThrow();
+  });
+});
+
+describe("storeVideoCover", () => {
+  const live = { video_cover_needed: { data: true } };
+  const jpeg = (bytes = 64) => {
+    const file = new Uint8Array(bytes);
+    file.set([0xff, 0xd8, 0xff, 0xe0]);
+    return file;
+  };
+  const env = { R2_PUBLIC_BUCKET: "pub" } as unknown as NodeJS.ProcessEnv;
+  beforeEach(() => {
+    cover.size = { width: 1080, height: 608 };
+  });
+
+  it("stores the JPEG and its display copies at a new photo key, then records it", async () => {
+    const { api, rpc } = service({
+      ...live,
+      record_video_cover: { data: { status: "recorded", posts: 2 } },
+    });
+    const bytes = jpeg();
+    expect(await storeVideoCover(api, { objectId: id, claimToken: token }, bytes, env)).toBeNull();
+    const [, stored] = storage.putR2Bytes.mock.calls[0] as unknown as [string, string];
+    expect(stored).toMatch(/^media\/[0-9a-f-]{36}$/);
+    expect(storage.putR2Bytes).toHaveBeenCalledWith("pub", stored, bytes, {
+      contentType: "image/jpeg",
+      cacheControl: expect.any(String),
+    });
+    expect(cover.copies).toHaveBeenCalledWith(stored, bytes, 1080, expect.anything(), env);
+    expect(cover.save).toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("record_video_cover", {
+      p_object_id: id,
+      p_claim_token: token,
+      p_cover_key: stored,
+      p_size: 64,
+      p_sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      p_width: 1080,
+      p_height: 608,
+    });
+    expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
+  });
+
+  it("makes nothing when no post needs a cover: no check, no storage, no record", async () => {
+    const { api, rpc } = service({ video_cover_needed: { data: false } });
+    // Even a picture that would be refused does not fail the attempt then.
+    expect(
+      await storeVideoCover(api, { objectId: id, claimToken: token }, new Uint8Array(64), env)
+    ).toBeNull();
+    expect(rpc).toHaveBeenCalledWith("video_cover_needed", {
+      p_object_id: id,
+      p_claim_token: token,
+    });
+    expect(rpc).not.toHaveBeenCalledWith("record_video_cover", expect.anything());
+    expect(storage.putR2Bytes).not.toHaveBeenCalled();
+    expect(cover.copies).not.toHaveBeenCalled();
+    expect(cover.save).not.toHaveBeenCalled();
+  });
+
+  it("asks the database whether a cover is needed, while the claim is live", async () => {
+    const claim = { objectId: id, claimToken: token };
+    expect(await videoCoverNeeded(service({ video_cover_needed: { data: true } }).api, claim)).toBe(
+      true
+    );
+    expect(
+      await videoCoverNeeded(
+        service({ video_cover_needed: { data: null, error: { code: "PT409" } } }).api,
+        claim
+      )
+    ).toBe("claim_gone");
+    await expect(
+      videoCoverNeeded(
+        service({ video_cover_needed: { data: null, error: { code: "XX000" } } }).api,
+        claim
+      )
+    ).rejects.toThrow();
+  });
+
+  it("deletes what it stored when no post needs it, or when the claim is gone", async () => {
+    const notNeeded = service({ ...live, record_video_cover: { data: { status: "not_needed" } } });
+    expect(
+      await storeVideoCover(notNeeded.api, { objectId: id, claimToken: token }, jpeg(), env)
+    ).toBeNull();
+    expect(storage.deleteManyFromR2).toHaveBeenCalledWith("pub", [
+      expect.stringMatching(/^media\//),
+      expect.stringMatching(/\.w800\.webp$/),
+    ]);
+    vi.clearAllMocks();
+    const gone = service({ ...live, record_video_cover: { data: null, error: { code: "PT409" } } });
+    expect(await storeVideoCover(gone.api, { objectId: id, claimToken: token }, jpeg(), env)).toBe(
+      "claim_gone"
+    );
+    expect(storage.deleteManyFromR2).toHaveBeenCalledOnce();
+    const before = service({ video_cover_needed: { data: null, error: { code: "PT409" } } });
+    expect(
+      await storeVideoCover(before.api, { objectId: id, claimToken: token }, jpeg(), env)
+    ).toBe("claim_gone");
+  });
+
+  it("fails the attempt but keeps the files when the record call fails (its answer may be lost)", async () => {
+    const broken = service({
+      ...live,
+      record_video_cover: { data: null, error: { code: "XX000" } },
+    });
+    await expect(
+      storeVideoCover(broken.api, { objectId: id, claimToken: token }, jpeg(), env)
+    ).rejects.toThrow();
+    expect(storage.putR2Bytes).toHaveBeenCalledOnce();
+    expect(storage.deleteManyFromR2).not.toHaveBeenCalled();
+  });
+
+  it("LIM-APP-video-cover-size: refuses a picture over 5 MB, over 1080 px or not a JPEG", async () => {
+    const { api } = service({ ...live, record_video_cover: { data: { status: "recorded" } } });
+    const store = (bytes: Uint8Array) =>
+      storeVideoCover(api, { objectId: id, claimToken: token }, bytes, env);
+    expect(await store(jpeg(5_242_880))).toBeNull();
+    expect(await store(jpeg(5_242_881))).toBe("not_jpeg");
+    expect(await store(new Uint8Array(64))).toBe("not_jpeg");
+    cover.size = { width: 1081, height: 600 };
+    expect(await store(jpeg())).toBe("not_jpeg");
   });
 });

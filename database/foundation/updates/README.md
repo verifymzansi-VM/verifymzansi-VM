@@ -80,6 +80,90 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Video copies, simplified, 2 December 2026
+
+`20261202091521_video_copies_simplify.sql` is pending (see the applied
+register). Three new columns, one new index, seven new internal functions, five
+new API commands and eight replaced function bodies; nothing removed or renamed,
+no read changes shape (expand only).
+
+- **One lock.** `api.claim_video_copy_jobs` answers nothing while another
+  video's copy claim is live, and claims wait for each other (a transaction
+  lock), so the claim is the copies job's only lock: the Worker no longer
+  reserves its container separately.
+- **Try later.** `api.record_video_copies` still gives a 'busy' attempt back,
+  now at most 12 times a video (`media_objects.copy_given_back`); after that
+  'busy' counts as a failed try. The Worker sends 'busy' when Cloudflare cannot
+  start the container or the container or the app answers with a server error,
+  so an outage uses no tries but cannot loop forever. The hourly health ALERT
+  names the recovery step, `select api.requeue_video_copies();`.
+- **Held videos for staff.** `api.held_videos` lists held videos to staff who
+  can view the review queues (`queue:view`), so they keep seeing "Video
+  processing" without a code from the last 15 minutes; approving still needs
+  `post:moderate` and is still refused while a video is held.
+- **Held rule once.** `internal.video_is_held(media object)` is the held rule,
+  used by `internal.held_videos` and `internal.moderate_post` (otherwise
+  unchanged).
+- **No '.hd.mp4' code in the website.** The converted file replaces the original
+  at the video's own key; `record_video_copies` is always sent
+  `p_converted = false`. Contract later: drop `media_objects.converted_key`, its
+  check and the `coalesce(converted_key, object_key)` in the public reads. The
+  update refuses (55000) while a video that is not deleted is still converted to
+  a separate file (the preflight counts them): run
+  `select api.requeue_video_copies();` and apply only once the count reads 0.
+  `api.requeue_video_copies` now also resets the try-later count
+  (`copy_given_back`) of the videos it requeues.
+- **Taken-down videos go private.** While a content hold is active on a post (or
+  on the post an edit belongs to), its videos and their light copies move from
+  the public bucket to the private one and are purged from the edge cache,
+  unless a publicly eligible post still uses them; when the hold is released
+  (appeal upheld or staff release) they move back (`media_objects.withheld_at`).
+  The video copies job moves them every 5 minutes, before its claim:
+  `api.claim_withheld_video_moves` (service role, 1 to 4 videos, skipping videos
+  under a live copy claim) and `api.record_withheld_video_move`. A move has its
+  own 10-minute lease (`media_objects.withheld_move_until`); a video is named
+  when its files are not where its hold wants them or its lease ran out, always
+  for the move the hold wants now, so a half-done move ends where the hold says
+  whichever way it changed; a failed move waits 30 minutes. Both ways, the moved
+  keys are purged from the edge cache by name. No copies are made of a withheld
+  video or one whose move is not recorded (`claim_video_copy_jobs`,
+  `video_copy_claim`) and the health count leaves withheld videos out.
+  `api.withheld_videos` (signed in, owner or `queue:view` staff) lets the
+  website play it from the private bucket for the appeal; it is a separate read
+  because the live website parses `api.held_videos` strictly. A held video's own
+  key is never moved (its original is private and nothing of it is public).
+  Photos are not moved. The rollback refuses while a video is withheld or a move
+  is not recorded (the preflight counts both once applied).
+- **Server-made cover pictures.** Like YouTube or Instagram, which make a
+  video's thumbnail while they process it: `internal.submit_post` lets a post
+  with a held video go without a photo (the website sends a video the browser
+  cannot show as a held upload, with no cover frame). The copies job converts
+  the video, asks `api.video_cover_needed` (service role, live copy claim only,
+  read only) whether a post using it still needs a cover and only then makes one
+  frame of it a JPEG and records it with `api.record_video_cover` (service role,
+  only while its copy claim is live: a ready image owned by the video's owner,
+  linked as the cover of every post using the video that is not live, has no
+  photo and no edit waiting; 'not_needed' and nothing created otherwise) before
+  it records the conversion. Both use one rule, `internal.video_cover_posts`.
+  `internal.moderate_post` also refuses to approve a post with no photo where
+  submitting needs one. The rollback refuses while a post waiting for review has
+  a held video and no photo (drafts do not block it).
+
+ORDER: apply first, then deploy (the standard order). The live Worker still
+reserves its container and sends 'busy' only when the container is busy, which
+this update still gives back; its one-at-a-time claims never meet the new
+live-claim rule; `api.held_videos` answers the same rows in the same shape; the
+live website never moves a video, so nothing is withheld before the new website
+is deployed; the live website's forms still require a cover, and nothing calls
+`api.video_cover_needed` or `api.record_video_cover` before the new Worker is
+deployed. It refuses with 55000 unless the eight replaced functions have their
+reviewed bodies (or this update's) and no video still has a separate converted
+file. Read-only preflight:
+`../preflight/20261202091521_video_copies_simplify.check.sql` (expect one
+summary row reading "update not applied"); rollback:
+`../rollback/20261202091521_video_copies_simplify.down.sql` (revert the website
+first). Behaviour test: `scripts/test-foundation-video-copies-simplify.mjs`.
+
 ## Video copy retries, held videos and the copies health count, 1 December 2026
 
 `20261201160000_video_copy_retries.sql` was applied on 1 December 2026 (see the
@@ -9615,5 +9699,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   already applied, same counts; production fingerprint after it
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
+- `20261202091521_video_copies_simplify.sql`: applied 2026-12-02 13:13 UTC;
+  apply-first, owner-approved, Supabase SQL editor (built-in browser); files
+  from raw GitHub at 46585772 with sha256 checked in the page (update starting
+  7b6d7268f011179c8ce3d0df, preflight 7e2dc402424772d2aa72); preflight before
+  (`../preflight/20261202091521_video_copies_simplify.check.sql`): update not
+  applied, live copy claims 0, converted to a separate file 0; after it: already
+  applied, live copy claims 0, converted 0, withheld videos 0, unrecorded moves
+  0; production fingerprint after it (fingerprint.sql, read-only) matched the
+  full replay (except the known schema grant difference)
 
 <!-- applied-register:end -->

@@ -159,9 +159,26 @@ function isGeneratedArtifactHashMatch({ filePath, ruleName }: SecretScanMatchCon
   return /^(?:\.next|\.open-next|out|build|dist)\//.test(normalizedPath);
 }
 
+/**
+ * A container image pinned by digest on a Dockerfile FROM line (a Dockerfile
+ * cannot carry the allow marker on that line). Only the digest is public.
+ */
+function isDockerfileImageDigestMatch({
+  filePath,
+  line,
+  ruleName,
+}: SecretScanMatchContext): boolean {
+  return (
+    ruleName === "64-char hex string (potential encryption key)" &&
+    /(?:^|\/)Dockerfile$/.test(normalizeFilePath(filePath)) &&
+    /^FROM\s+[\w./:-]+@sha256:[0-9a-f]{64}(?:\s+AS\s+\w+)?\s*$/i.test(line.trim())
+  );
+}
+
 export function shouldIgnoreSecretFinding(context: SecretScanMatchContext): boolean {
   return (
     isAllowedLine(context.line) ||
+    isDockerfileImageDigestMatch(context) ||
     isDeterministicFixtureMatch(context) ||
     isAllowedComputedHashMatch(context) ||
     isGeneratedArtifactHashMatch(context)

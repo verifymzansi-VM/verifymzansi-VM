@@ -45,6 +45,8 @@ import { editLimitReachedMessage } from "@/lib/posting/package-rules";
 import { useToast } from "@/hooks/use-toast";
 import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
 import { loadOwnListing } from "./load-own-listing";
+import { heldVideoStatus, isHeldVideoUrl, savedVideoUrl } from "../../_lib/held-video";
+import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
 import { CategoryPicker } from "@/components/listings/category-picker";
 import { MediaUpload } from "@/components/ui/media-upload";
 import {
@@ -153,6 +155,7 @@ export default function EditListingPage() {
   const [existingPhotos, setExistingPhotos] = useState<string[]>([]);
   const [existingVideos, setExistingVideos] = useState<string[]>([]);
   const [existingVideoThumbnail, setExistingVideoThumbnail] = useState<string | null>(null);
+  const [videoStatus, setVideoStatus] = useState<HeldVideoState | null>(null);
   const [listingUpdatedAt, setListingUpdatedAt] = useState<string | null>(null);
   const [newLogoFile, setNewLogoFile] = useState<File[]>([]);
   const [newPhotoFiles, setNewPhotoFiles] = useState<File[]>([]);
@@ -288,6 +291,7 @@ export default function EditListingPage() {
         );
         setExistingPhotos(Array.isArray(data.photos) ? (data.photos as string[]) : []);
         setExistingVideos(Array.isArray(data.videos) ? (data.videos as string[]) : []);
+        setVideoStatus(heldVideoStatus((data as Record<string, unknown>).video_status));
         setFocalPoint({
           x:
             typeof (data as Record<string, unknown>).focal_x === "number"
@@ -594,7 +598,7 @@ export default function EditListingPage() {
           town: town || "",
           address: locationAddress || "",
           images: photosWithVideoCover(allPhotos, allVideos.length > 0, videoThumbnail),
-          videos: allVideos,
+          videos: allVideos.map(savedVideoUrl),
           videoThumbnail,
           logo_url: finalLogoUrl,
           contactMethods: sentContactMethods(contactMethods, profile),
@@ -951,6 +955,14 @@ export default function EditListingPage() {
                     disabled={!videoAllowed}
                     previewShape="wide"
                   />
+                  {videoStatus && existingVideos.some(isHeldVideoUrl) ? (
+                    <p
+                      role="status"
+                      className="text-xs font-medium text-amber-700 dark:text-amber-300"
+                    >
+                      {HELD_VIDEO_MESSAGES[videoStatus]}
+                    </p>
+                  ) : null}
 
                   <MediaUpload
                     id="edit-listing-logo-input"

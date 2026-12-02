@@ -30,3 +30,12 @@ f1283a25285af694451b3fb5b17ada8a7a1836f1:src/lib/foundation/identity-disclosures
 0058a5230df9cc4bfb528557a2d3b9844337fc6e:src/lib/foundation/video-copy-jobs.test.ts:generic-api-key:75
 0058a5230df9cc4bfb528557a2d3b9844337fc6e:src/lib/foundation/video-copy-jobs.test.ts:generic-api-key:129
 a315bdc9a9fd6966b7f3277dfa7718a3da2de73f:src/lib/foundation/video-copy-jobs.test.ts:generic-api-key:22
+
+# Test input, not a credential: made-up uuids used as a video's object key and
+# a copy claim token in the held-video edit page tests and the video copies
+# Worker test (pull request #462). Renamed in a later commit. Exact
+# fingerprints only.
+9500a43d20fc4a59a17051421722e34b7b7412f2:src/app/post/edit-tourism/[id]/page.test.tsx:generic-api-key:351
+9500a43d20fc4a59a17051421722e34b7b7412f2:src/app/post/edit-listing/[id]/page.test.tsx:generic-api-key:303
+9500a43d20fc4a59a17051421722e34b7b7412f2:src/app/post/edit-business/[id]/page.test.tsx:generic-api-key:417
+1b9f897f22581e92ae8a1fbfac8087bcf7d6b0ba:src/__tests__/video-copies-worker.test.ts:generic-api-key:6

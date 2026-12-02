@@ -8,6 +8,7 @@ import {
   VideoTranscodeError,
 } from "@/lib/media/compress-before-upload";
 import { syntheticMp4 } from "@/test/synthetic-video";
+import { markServerCoverVideo } from "@/lib/media/video-decode-client";
 
 const transcodeVideo = vi.hoisted(() => vi.fn());
 const webCodecs = vi.hoisted(() => ({ available: false, transcode: vi.fn() }));
@@ -166,7 +167,21 @@ describe("prepareVideoUpload (phase 1b: keep, remux or convert)", () => {
       file,
       source: "kept",
       originalBytes: file.size,
+      held: true,
     });
+  });
+
+  it("sends a video this browser cannot show as it is, held, without converting it", async () => {
+    const file = sample("fail-mp3-audio.mp4");
+    markServerCoverVideo(file);
+    const calls = transcodeVideo.mock.calls.length;
+    await expect(prepareVideoUpload(file)).resolves.toEqual({
+      file,
+      source: "kept",
+      originalBytes: file.size,
+      held: true,
+    });
+    expect(transcodeVideo.mock.calls.length).toBe(calls);
   });
 
   it("refuses a conversion that runs out of time", async () => {

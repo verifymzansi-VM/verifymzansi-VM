@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Camera, RotateCcw } from "lucide-react";
+import { needsServerCover, SERVER_COVER_NOTE } from "@/lib/media/video-decode-client";
 
 interface VideoFrameSelectorProps {
   /** Video File to scrub for a poster frame. */
@@ -60,6 +61,16 @@ export function VideoFrameSelector({
     };
   }, [picked, prepareVideo, waiting]);
   const file = !waiting ? picked : prepared?.picked === picked ? prepared.file : null;
+  // This browser cannot show the video: the server makes its cover picture.
+  if (needsServerCover(picked))
+    return (
+      <p
+        role="status"
+        className={cn("text-xs font-medium text-amber-700 dark:text-amber-300", className)}
+      >
+        {SERVER_COVER_NOTE}
+      </p>
+    );
   if (!file) {
     const percent = preparing?.picked === picked ? preparing.percent : 0;
     return (

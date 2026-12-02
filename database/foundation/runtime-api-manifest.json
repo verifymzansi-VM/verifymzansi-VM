@@ -7026,7 +7026,147 @@
         "authenticated": true,
         "service_role": false
       },
-      "authority": "Signed in: for up to 50 posts, the videos still waiting for the server's conversion ('processing') or that gave up ('failed'), with each one's post and key; only on the caller's own posts, or on any post for staff holding post:moderate. Read only."
+      "authority": "Signed in: for up to 50 posts, the videos still waiting for the server's conversion ('processing') or that gave up ('failed'), with each one's post and key; only on the caller's own posts, or on any post for staff holding queue:view. Read only."
+    },
+    {
+      "name": "claim_withheld_video_moves",
+      "updates": ["updates/20261202091521_video_copies_simplify.sql"],
+      "arguments": [
+        {
+          "name": "p_limit",
+          "sqlType": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job): claims up to 4 ready videos whose files must move between the public and private buckets ('withhold': a post using it is under an active content hold and no publicly eligible post uses it; 'restore': withheld, and that is no longer so), each with its key, a 10-minute move claim and whether it has a light copy or is held. Skips videos under a live copy claim; no post changes."
+    },
+    {
+      "name": "record_withheld_video_move",
+      "updates": ["updates/20261202091521_video_copies_simplify.sql"],
+      "arguments": [
+        {
+          "name": "p_object_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_move",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_moved",
+          "sqlType": "boolean",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job): ends a move claim; when moved, records the video withheld (files private) or public again. Refused unless the claim token is current. No post changes."
+    },
+    {
+      "name": "withheld_videos",
+      "updates": ["updates/20261202091521_video_copies_simplify.sql"],
+      "arguments": [
+        {
+          "name": "p_posts",
+          "sqlType": "uuid[]",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Signed in: for up to 50 posts, the videos whose files are private because their post is taken down (withheld), with each one's post and key; only on the caller's own posts, or on any post for staff holding queue:view. Read only."
+    },
+    {
+      "name": "record_video_cover",
+      "updates": ["updates/20261202091521_video_copies_simplify.sql"],
+      "arguments": [
+        {
+          "name": "p_object_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_claim_token",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_cover_key",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_size",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_sha256",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_width",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_height",
+          "sqlType": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job), while its copy claim is live: records the JPEG cover picture it made from the video (stored at a media key it chose) as a ready image owned by the video's owner, linked as the cover of every post using the video that is not live, has no photo and no edit waiting. Answers 'not_needed' and creates nothing when no such post exists; refused unless the claim is live."
+    },
+    {
+      "name": "video_cover_needed",
+      "updates": ["updates/20261202091521_video_copies_simplify.sql"],
+      "arguments": [
+        {
+          "name": "p_object_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_claim_token",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "volatility": "s",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only (the video copies job), while its copy claim is live: whether a post using the video needs a server-made cover picture (not live, no photo, no edit waiting; the same rule as record_video_cover), so the job makes one only then. Read only; refused unless the claim is live."
     }
   ]
 }

@@ -359,6 +359,8 @@ describe("readStaffModerationQueue", () => {
         error: null,
       });
       rpc.mockResolvedValueOnce(held);
+      // Withheld videos (a post taken down): none here.
+      rpc.mockResolvedValueOnce({ data: [], error: null });
       rpc.mockResolvedValueOnce(answer);
       return readStaffModerationQueue(api, staff);
     };

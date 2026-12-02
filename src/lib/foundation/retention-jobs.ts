@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { createFoundationServiceApi, type FoundationServiceApi } from "./service-api";
 import { deleteFromR2, deleteManyFromR2, R2_DELETE_BATCH_LIMIT } from "../services/storage";
+import { privateBucket, publicBucket } from "../services/bucket-names";
 import { VARIANT_WIDTHS, variantKeyFor } from "../media/variant-keys";
 import { videoCopyKeys } from "../media/video-copies";
 import { deleteDiditSession, diditConfig } from "./didit-client";
@@ -52,14 +53,21 @@ export const CLEANUP_LIMITS: Readonly<CleanupLimits> = Object.freeze({
   slowClaimMs: 2_000,
 });
 
-/** The original, its display variants and its two video copies (light and
- * converted, src/lib/media/video-copies.ts): deleted together, acknowledged
- * once. The edge purge covers them by prefix (the video copies also by name). */
-const MEDIA_KEYS_PER_OBJECT = 1 + VARIANT_WIDTHS.length + 2;
-/** Plus the private bucket's copy of a held video (an upload kept private
- * until the video copies job converted it, src/lib/foundation/media-upload.ts;
- * a missing one is harmless). */
-const MEDIA_DELETES_PER_OBJECT = MEDIA_KEYS_PER_OBJECT + 1;
+/** The original, its display variants and its video's light copy
+ * (src/lib/media/video-copies.ts): deleted together, acknowledged once. The
+ * edge purge covers them by prefix (the light copy also by name). */
+const MEDIA_KEYS_PER_OBJECT = 1 + VARIANT_WIDTHS.length + 1;
+/** Plus the private bucket's copies: a held video (an upload kept private
+ * until the video copies job converted it, src/lib/foundation/media-upload.ts)
+ * and a withheld video with its light copy (moved there while its post was
+ * taken down, src/lib/foundation/video-copy-jobs.ts moveWithheldVideos); a
+ * missing one is harmless. */
+const privateKeys = (row: { object_key: string }) => [
+  row.object_key,
+  ...videoCopyKeys(row.object_key),
+];
+const PRIVATE_KEYS_PER_OBJECT = 2;
+const MEDIA_DELETES_PER_OBJECT = MEDIA_KEYS_PER_OBJECT + PRIVATE_KEYS_PER_OBJECT;
 
 function checkedLimits(override: Partial<CleanupLimits>): CleanupLimits {
   const limits = { ...CLEANUP_LIMITS, ...override };
@@ -136,8 +144,8 @@ const purgedKeys = (row: { object_key: string }) => [
   row.object_key,
   ...videoCopyKeys(row.object_key),
 ];
-/** Objects one purge request covers. */
-const PURGE_OBJECT_LIMIT = Math.floor(PURGE_PREFIX_LIMIT / 3);
+/** Objects one purge request covers (each takes its key and its light copy's). */
+const PURGE_OBJECT_LIMIT = Math.floor(PURGE_PREFIX_LIMIT / 2);
 /**
  * Purge requests one round may send (each is one subrequest, reserved before
  * the claim). After that many failures, or one setup error, the round's
@@ -480,11 +488,7 @@ async function cleanEvidence({
   await Promise.all(
     usable.map(async (row) => {
       try {
-        await storage.deleteOne(
-          process.env.R2_PRIVATE_BUCKET || "verifymzansi-private",
-          row.object_key,
-          signal
-        );
+        await storage.deleteOne(privateBucket(), row.object_key, signal);
         const marked = await service
           .rpc("mark_evidence_deleted", {
             p_artifact: row.artifact_id,
@@ -529,8 +533,8 @@ async function cleanMedia({
   elapsed,
   pause,
 }: RunContext) {
-  const bucket = process.env.R2_PUBLIC_BUCKET || "verifymzansi-public";
-  const heldBucket = process.env.R2_PRIVATE_BUCKET || "verifymzansi-private";
+  const bucket = publicBucket();
+  const heldBucket = privateBucket();
   const result = {
     claimed: 0,
     deleted: 0,
@@ -607,14 +611,13 @@ async function cleanMedia({
           await storage.deleteMany(bucket, pending.flatMap(mediaKeys), signal)
         );
         const heldLeft = new Set(
-          await storage.deleteMany(
-            heldBucket,
-            pending.map((row) => row.object_key),
-            signal
-          )
+          await storage.deleteMany(heldBucket, pending.flatMap(privateKeys), signal)
         );
         for (const row of pending) {
-          if (mediaKeys(row).some((key) => unconfirmed.has(key)) || heldLeft.has(row.object_key))
+          if (
+            mediaKeys(row).some((key) => unconfirmed.has(key)) ||
+            privateKeys(row).some((key) => heldLeft.has(key))
+          )
             result.failed++;
           else deleted.push(row);
         }
@@ -643,7 +646,7 @@ async function cleanMedia({
         affordable.map(async (row) => {
           const outcomes = await Promise.allSettled([
             ...mediaKeys(row).map((key) => storage.deleteOne(bucket, key, signal)),
-            storage.deleteOne(heldBucket, row.object_key, signal),
+            ...privateKeys(row).map((key) => storage.deleteOne(heldBucket, key, signal)),
           ]);
           if (outcomes.every((outcome) => outcome.status === "fulfilled")) deleted.push(row);
           else {

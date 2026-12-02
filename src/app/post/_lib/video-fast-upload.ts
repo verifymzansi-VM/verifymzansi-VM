@@ -5,6 +5,7 @@ import {
 } from "@/lib/media/compress-before-upload";
 import { MAX_VIDEO_ORIGINAL_BYTES } from "@/lib/media/upload-policy";
 import { extractVideoFrame } from "@/lib/media/video-frame";
+import { needsServerCover } from "@/lib/media/video-decode-client";
 import { VIDEO_COVER_NEEDED } from "@/lib/forms/video-cover-photo";
 import type { VideoReport } from "@/lib/media/video-rule";
 import { MAX_VIDEO_SECONDS, videoLengthProblem } from "@/lib/media/video-length";
@@ -194,10 +195,19 @@ export async function videoCoverForSubmit(
   cover: File[],
   required = false
 ): Promise<File[]> {
-  if (cover.length > 0 || !video) return cover;
+  // The server makes the cover picture of a video this browser cannot show.
+  if (cover.length > 0 || !video || needsServerCover(video)) return cover;
   const frame = await extractVideoFrame(await prepareVideoForCover(video, () => {}));
   if (frame) return [frame];
-  if (required) throw new VideoCoverMissingError();
+  // A video the phone could not prepare goes up held: the server makes its cover too.
+  if (
+    required &&
+    !(await prepareVideoForUpload(video).then(
+      (prepared) => prepared.held,
+      () => false
+    ))
+  )
+    throw new VideoCoverMissingError();
   return [];
 }
 

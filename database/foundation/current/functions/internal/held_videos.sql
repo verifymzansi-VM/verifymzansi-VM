@@ -16,7 +16,7 @@ begin
     raise exception 'up to 50 posts' using errcode = '22023';
   end if;
   begin
-    perform internal.staff_actor('post:moderate');
+    perform internal.staff_actor('queue:view');
     staff := true;
   exception when insufficient_privilege then
     staff := false;
@@ -29,8 +29,7 @@ begin
     join private.posts p on p.id = pm.post_id
     join private.media_objects m on m.id = pm.object_id
     where pm.post_id = any (p_posts) and (staff or p.owner_id = actor)
-      and m.kind = 'video' and m.state = 'ready' and m.copied_at is null
-      and m.video_facts @> '{"held": true}'::jsonb), '[]'::jsonb);
+      and m.state = 'ready' and internal.video_is_held(m)), '[]'::jsonb);
 end;
 $function$;
 alter function internal.held_videos(uuid[]) owner to postgres;

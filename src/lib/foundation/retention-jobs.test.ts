@@ -22,10 +22,9 @@ const variants = (key: string) => [
   `${key}.w800.webp`,
   `${key}.w1600.webp`,
   `${key}.light.mp4`,
-  `${key}.hd.mp4`,
 ];
-/** The keys a removed object's edge purge names: its key and its video copies. */
-const purged = (key: string) => [key, `${key}.light.mp4`, `${key}.hd.mp4`];
+/** The keys a removed object's edge purge names: its key and its light copy. */
+const purged = (key: string) => [key, `${key}.light.mp4`];
 const busy = () => Object.assign(new Error("SlowDown"), { retryLater: true });
 
 type StoredObject = {
@@ -220,11 +219,12 @@ it("deletes a claimed object, its display variants and a held original in one ba
     variants(object!.key),
     expect.any(AbortSignal)
   );
-  // A video kept private until converted (src/lib/foundation/media-upload.ts).
+  // A video kept private until converted (src/lib/foundation/media-upload.ts),
+  // or withheld with its light copy while its post was taken down.
   expect(world.storage.deleteMany).toHaveBeenNthCalledWith(
     2,
     "verifymzansi-private",
-    [object!.key],
+    [object!.key, `${object!.key}.light.mp4`],
     expect.any(AbortSignal)
   );
   expect(world.storage.deleteOne).toHaveBeenCalledExactlyOnceWith(
@@ -476,7 +476,7 @@ it("does not touch rows whose lease is too close to its end", async () => {
   });
   expect(world.storage.deleteMany).not.toHaveBeenCalled();
   expect(world.rpc.mock.calls.some(([name]) => name === "mark_media_deleted")).toBe(false);
-  expect(world.stored.size).toBe(12);
+  expect(world.stored.size).toBe(10);
 });
 
 it("falls back to one request per key when storage refuses the batch request, inside the same budget", async () => {
@@ -485,8 +485,8 @@ it("falls back to one request per key when storage refuses the batch request, in
   const result = await world.run();
   expect(world.subrequests()).toBeLessThanOrEqual(CLEANUP_LIMITS.subrequests);
   // 40 - 2 sweeps - evidence claim - media claim - the two batches (one
-  // refused) = 34: four objects at seven deletes (six public keys and the
-  // held original) plus an acknowledgement each.
+  // refused) = 34: four objects at seven deletes (five public keys, and the
+  // private original and light copy) plus an acknowledgement each.
   expect(world.storage.deleteOne).toHaveBeenCalledTimes(28);
   expect(result).toEqual({ claimed: 34, deleted: 4, retrying: 30, backlog: "remaining" });
   expect(logLine()).toMatchObject({ level: "warn" });
@@ -998,11 +998,11 @@ describe("edge cache purge of removed media", () => {
     }
   });
 
-  it("claims at most 33 objects a round (Cloudflare's 100 prefixes, three per object) and counts the purge in the budget", async () => {
+  it("claims at most 50 objects a round (Cloudflare's 100 prefixes, two per object) and counts the purge in the budget", async () => {
     const world = createWorld({ media: 300 });
     const edge = recordingPurge(world);
     await runWith(world, edge, { subrequests: 400, mediaClaimPerRound: 150 });
-    for (const [, args] of world.claims()) expect(args.p_limit).toBeLessThanOrEqual(33);
+    for (const [, args] of world.claims()) expect(args.p_limit).toBeLessThanOrEqual(50);
     for (const [keys] of edge.purge.mock.calls) expect(keys.length).toBeLessThanOrEqual(100);
     expect(world.subrequests() + edge.purge.mock.calls.length).toBeLessThanOrEqual(400);
 

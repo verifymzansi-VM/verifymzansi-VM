@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { markServerCoverVideo } from "@/lib/media/video-decode-client";
 
 const { MockVideoTranscodeError, mockPrepare, mockLogWarn, mockReadLength } = vi.hoisted(() => {
   class MockVideoTranscodeError extends Error {
@@ -584,5 +585,19 @@ describe("videoCoverForSubmit", () => {
     await expect(
       videoCoverForSubmit(new File(["mp4"], "blank2.mp4", { type: "video/mp4" }), [], true)
     ).rejects.toThrow(VIDEO_COVER_NEEDED);
+  });
+
+  it("needs no frame for a video this browser cannot show: the server makes its cover", async () => {
+    const video = new File(["mp4"], "hevc.mp4", { type: "video/mp4" });
+    markServerCoverVideo(video);
+    await expect(videoCoverForSubmit(video, [], true)).resolves.toEqual([]);
+    expect(mockExtractFrame).not.toHaveBeenCalled();
+  });
+
+  it("lets a post with only a video go without a frame when the video goes up held", async () => {
+    const video = new File(["mov"], "rescued.mov", { type: "video/quicktime" });
+    mockPrepare.mockResolvedValueOnce({ file: video, source: "kept", held: true });
+    mockExtractFrame.mockResolvedValueOnce(null);
+    await expect(videoCoverForSubmit(video, [], true)).resolves.toEqual([]);
   });
 });

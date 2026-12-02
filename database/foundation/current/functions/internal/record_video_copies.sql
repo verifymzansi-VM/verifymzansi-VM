@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION internal.record_video_copies(p_object_id uuid, p_clai
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare obj private.media_objects;
+declare obj private.media_objects; later boolean;
 begin
   if p_object_id is null or p_claim_token is null or p_light is null or p_converted is null
       or p_outcome is null or p_outcome not in ('done', 'busy', 'failed')
@@ -30,14 +30,16 @@ begin
       where id = obj.id;
     return jsonb_build_object('status', 'recorded', 'object_key', obj.object_key);
   end if;
+  later := p_outcome = 'busy' and obj.copy_given_back < 12;
   update private.media_objects set copy_token = null,
-      copy_lease_until = case when p_outcome = 'busy' or copy_attempt >= 3 then null
+      copy_lease_until = case when later or copy_attempt >= 3 then null
         else statement_timestamp() + case when copy_attempt >= 2 then interval '2 hours'
           else interval '30 minutes' end end,
-      copy_attempt = case when p_outcome = 'busy' then greatest(copy_attempt - 1, 0) else copy_attempt end
+      copy_attempt = case when later then greatest(copy_attempt - 1, 0) else copy_attempt end,
+      copy_given_back = copy_given_back + case when later then 1 else 0 end
     where id = obj.id;
   return jsonb_build_object('object_key', obj.object_key, 'status',
-    case when p_outcome = 'busy' then 'released' when obj.copy_attempt >= 3 then 'gave_up' else 'failed' end);
+    case when later then 'released' when obj.copy_attempt >= 3 then 'gave_up' else 'failed' end);
 end;
 $function$;
 alter function internal.record_video_copies(uuid,uuid,boolean,boolean,text) owner to postgres;
