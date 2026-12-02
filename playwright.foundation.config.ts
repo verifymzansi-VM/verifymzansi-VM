@@ -26,13 +26,6 @@ assertLocalFoundationTarget({
 
 const baseURL = `http://127.0.0.1:${E2E_FIXTURE.appPort}`;
 
-// The picture checks run only inside the pinned Playwright image
-// (scripts/foundation-visual.mjs, playwright.visual.config.ts).
-// launch-config.spec.ts needs the launch-configuration build and runs only
-// in playwright.launch-config.config.ts, as does owner-pictures.spec.ts
-// (pictures for the owner, kept in that lane's artifact).
-const IGNORED = ["visual-regression.spec.ts", "launch-config.spec.ts", "owner-pictures.spec.ts"];
-
 // Specs that run in desktop chromium only. Every other spec also runs on the
 // phone projects (mobile-chrome, mobile-safari), so a new spec runs everywhere
 // by default. A spec belongs here only when it checks the same thing on any
@@ -63,6 +56,12 @@ const DESKTOP_ONLY_SPECS = [
   "immersive-viewer.spec.ts",
   "posting-forms.spec.ts",
 ];
+const PHONE_IGNORE = [
+  "visual-regression.spec.ts",
+  "launch-config.spec.ts",
+  "owner-pictures.spec.ts",
+  ...DESKTOP_ONLY_SPECS,
+];
 
 // WebKit has no fake camera flags: every WebKit context (the mobile-safari
 // project) gets a test-only camera picture instead (e2e/support/webkit-fake-camera.ts).
@@ -70,7 +69,13 @@ installWebKitFakeCamera();
 
 export default defineConfig({
   testDir: "./e2e/foundation",
-  testIgnore: IGNORED,
+  // The picture checks run only inside the pinned Playwright image
+  // (scripts/foundation-visual.mjs, playwright.visual.config.ts).
+  // launch-config.spec.ts needs the launch-configuration build and runs only
+  // in playwright.launch-config.config.ts, as does owner-pictures.spec.ts
+  // (pictures for the owner, kept in that lane's artifact). Kept a literal:
+  // scripts/lib/check-changes.mjs reads it from this file's text.
+  testIgnore: ["visual-regression.spec.ts", "launch-config.spec.ts", "owner-pictures.spec.ts"],
   globalSetup: "./e2e/foundation/global.setup.ts",
   outputDir: "test-results/foundation",
   fullyParallel: false,
@@ -103,21 +108,14 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    // A project's testIgnore replaces the top-level one, so it repeats IGNORED.
-    {
-      name: "mobile-chrome",
-      use: { ...devices["Pixel 7"] },
-      testIgnore: [...IGNORED, ...DESKTOP_ONLY_SPECS],
-    },
+    // A project's own ignore list replaces the top-level one, so PHONE_IGNORE
+    // repeats it (scripts/e2e-project-specs.test.mjs fails if they differ).
+    { name: "mobile-chrome", use: { ...devices["Pixel 7"] }, testIgnore: PHONE_IGNORE },
     // iPhone Safari (WebKit), the same specs as mobile-chrome. Advisory: CI runs it
     // only in its own workflow, "E2E WebKit (advisory)" (e2e-webkit.yml), which
     // no required check depends on. Its camera is the test card from
     // installWebKitFakeCamera() above.
-    {
-      name: "mobile-safari",
-      use: { ...devices["iPhone 15"] },
-      testIgnore: [...IGNORED, ...DESKTOP_ONLY_SPECS],
-    },
+    { name: "mobile-safari", use: { ...devices["iPhone 15"] }, testIgnore: PHONE_IGNORE },
   ],
   webServer: {
     command: "node --import tsx scripts/foundation-e2e.mjs serve",
