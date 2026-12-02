@@ -34,7 +34,7 @@ const refused = (response, status, code) => {
  * claim hand-offs and support mail receipts (scripts/test-foundation-staff-rules.mjs).
  */
 export async function testStaffControls(world) {
-  const { rpc, call, sql, record, createUser, createStaff } = world;
+  const { rpc, call, sql, sqlFails, record, createUser, createStaff } = world;
   const admin = world.admin;
   const otherAdmin = await createStaff("controls-admin", "admin");
   const governor = await createStaff("controls-governor", "governor");
@@ -176,6 +176,26 @@ export async function testStaffControls(world) {
     ),
     "falsefalse"
   );
+  const flag = flags.flags[0];
+  const setFlag = (who, revision, mode = "allowlist") =>
+    rpc(
+      "set_frontend_feature_flag",
+      {
+        p_key: flag.key,
+        p_expected_revision: revision,
+        p_mode: mode,
+        p_percent: 0,
+        p_roles: ["admin", "moderator"],
+        p_reason: "Synthetic reviewer canary",
+      },
+      who
+    );
+  refused(await setFlag(governor, flag.revision), 403, "42501");
+  const set = await setFlag(admin, flag.revision);
+  assert.equal(set.status, 200);
+  // An exact retry gets the same answer; a stale change is refused.
+  assert.deepEqual((await setFlag(admin, flag.revision)).data, set.data);
+  refused(await setFlag(admin, flag.revision, "on"), 409, "PT409");
   record("restored-display-settings-admin-read-service-config-no-table-access");
 
   // ------------------------------------------------- staff claim hand-off
@@ -242,6 +262,20 @@ export async function testStaffControls(world) {
     "42501"
   );
   record("restored-support-mail-receipt-service-only-first-receipt-stands");
+
+  // Staff decision and audit reads, and the last-administrator guard.
+  for (const name of ["staff_decision_page", "staff_audit_page"]) {
+    assert.equal((await rpc(name, {}, governor)).status, 200, name);
+    refused(await rpc(name, {}, subject), 403, "42501");
+  }
+  sqlFails(
+    `do $$declare r record; begin
+      for r in select id,user_id from private.staff_roles where role='admin' and revoked_at is null loop
+        update private.staff_roles set revoked_at=clock_timestamp(),revoked_by=r.user_id where id=r.id;
+      end loop; end$$;`,
+    "23514"
+  );
+  record("restored-staff-decision-and-audit-reads-and-last-admin-kept");
 }
 
 /**
@@ -250,7 +284,7 @@ export async function testStaffControls(world) {
  * (scripts/test-foundation-identity-review-consent.mjs).
  */
 export async function testIdentityReviewCommands(world) {
-  const { rpc, call, sql, record, createUser, createStaff, fixture } = world;
+  const { rpc, call, sql, json, record, createUser, createStaff, fixture } = world;
   const reviewer = await createStaff("identity-commands-reviewer", "governor");
   const member = await createUser("identity-commands-member");
   const before = await call("get_my_verification_case", {}, member);
@@ -484,6 +518,39 @@ export async function testIdentityReviewCommands(world) {
     "t"
   );
   record("restored-staff-evidence-metadata-fenced-claim-and-release");
+
+  // The member's own receipts, the reviewer's context and the two approvals.
+  const uploads = await call("get_my_frontend_verification_uploads", {}, returned);
+  assert.deepEqual(uploads.map((u) => u.purpose).sort(), ["id_front", "selfie"]);
+  const pair = json(
+    `select to_jsonb(s) from private.verification_identity_submissions s
+      join private.verification_current_submissions v on v.submission_id=s.id where v.case_id='${caseId}';`
+  );
+  const review = await call("claim_evidence_case", { p_case_id: caseId }, reviewer);
+  const shown = await call(
+    "get_frontend_staff_identity_context",
+    { p_owner: returned.id, p_artifact: null },
+    reviewer
+  );
+  assert.equal(shown.submission_id, pair.id);
+  const approve = (artifact, matches) =>
+    rpc(
+      "approve_frontend_identity_step",
+      {
+        p_case: caseId,
+        p_submission: pair.id,
+        p_artifact: artifact,
+        p_expected_version: pair.case_version,
+        p_claim_generation: review.claim_generation,
+        p_claim_nonce: review.claim_nonce,
+        p_matches: matches,
+      },
+      reviewer
+    );
+  refused(await approve(pair.id_artifact_id, false), 400, "22023");
+  assert.equal((await approve(pair.id_artifact_id, true)).data.status, "step_approved");
+  assert.equal((await approve(pair.selfie_artifact_id, true)).data.status, "accepted");
+  record("restored-identity-uploads-context-and-two-step-approval");
   assert.ok(ready.caseId);
 }
 
@@ -492,7 +559,7 @@ export async function testIdentityReviewCommands(world) {
  * attributes and the price draft (scripts/test-foundation-posting-form-display-fields.mjs).
  */
 export async function testListingDraftCommands(world) {
-  const { rpc, call, record, createUser } = world;
+  const { rpc, call, sql, record, createUser } = world;
   const owner = await createUser("drafts-owner");
   const other = await createUser("drafts-other");
   const draft = await call(
@@ -511,6 +578,33 @@ export async function testListingDraftCommands(world) {
     foreignAttributes.status !== 200 || foreignAttributes.data === null,
     JSON.stringify(foreignAttributes)
   );
+  // The member resolves only their own uploads.
+  const upload = await call("begin_media_upload", { p_kind: "image", p_bytes: 128 }, owner);
+  await call(
+    "finalize_media",
+    {
+      p_object_id: upload.object_id,
+      p_size: 128,
+      p_sha256: sha(upload.object_id),
+      p_mime: "image/jpeg",
+      p_width: 800,
+      p_height: 600,
+    },
+    null,
+    true
+  );
+  const mine = await call(
+    "resolve_my_frontend_media",
+    { p_keys: null, p_ids: [upload.object_id] },
+    owner
+  );
+  assert.equal(mine[0].object_key, upload.object_key);
+  const theirs = await rpc(
+    "resolve_my_frontend_media",
+    { p_keys: null, p_ids: [upload.object_id] },
+    other
+  );
+  assert.ok(theirs.status !== 200 || !JSON.stringify(theirs.data).includes(upload.object_key));
   record("restored-core-listing-draft-and-attributes-owner-only");
 
   assert.equal(await call("read_listing_price_draft", {}, owner), null);
@@ -537,6 +631,81 @@ export async function testListingDraftCommands(world) {
   );
   assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
   record("restored-price-draft-own-revision-fenced-roundtrip");
+
+  // Posting terms consent (internal.guard_posting_terms_submission): no
+  // submission without consent to the current terms, none while no terms are
+  // published, and a new version needs a new consent.
+  const author = await createUser("terms-author", { postingTerms: false });
+  await world.fixture.ready(author);
+  const post = await eventDraft(world, author, "terms");
+  const submit = () =>
+    rpc("submit_post", { p_post_id: post.id, p_expected_revision: post.revision }, author);
+  const status = () => sql(`select status from private.posts where id='${post.id}';`);
+  const refusedWithDetail = async (code, detail) => {
+    const response = await submit();
+    assert.equal(response.data.code, code, JSON.stringify(response.data));
+    assert.equal(response.data.details, detail);
+    assert.equal(status(), "draft", "a refused submission changes nothing");
+  };
+  await refusedWithDetail("PT409", "posting_terms_required");
+  const current = sql("select version from private.posting_terms_current;");
+  sql("delete from private.posting_terms_current;");
+  try {
+    await refusedWithDetail("PT503", "posting_terms_unavailable");
+  } finally {
+    sql(`insert into private.posting_terms_current(version) values('${current}');`);
+  }
+  await world.acceptPostingTerms(author);
+  const next = "vmtest-terms-" + randomBytes(4).toString("hex");
+  sql(
+    `insert into private.posting_terms_versions(version,document_hash) values('${next}','${randomBytes(32).toString("base64url").slice(0, 43)}');
+     update private.posting_terms_current set version='${next}';`
+  );
+  try {
+    await refusedWithDetail("PT409", "posting_terms_required");
+    await world.acceptPostingTerms(author);
+    assert.equal((await submit()).status, 200);
+  } finally {
+    sql(`update private.posting_terms_current set version='${current}';`);
+  }
+  record("restored-posting-terms-consent-required-fail-closed-and-renewed");
+}
+
+/** A verified member's event draft with a cover, ready to submit. */
+async function eventDraft({ call, sql }, owner, label) {
+  let post = await call(
+    "create_core_draft",
+    {
+      p_kind: "event",
+      p_area: "tourism_events",
+      p_category_key: "events",
+      p_activity_key: sql(
+        "select key from private.category_activities where category_key='events' order by key limit 1;"
+      ),
+      p_detail: {
+        contact_channels: ["form"],
+        starts_at: new Date(Date.now() + 2 * 86400000).toISOString(),
+        ends_at: new Date(Date.now() + 3 * 86400000).toISOString(),
+        timezone: "Africa/Johannesburg",
+      },
+    },
+    owner
+  );
+  post = await call(
+    "save_post_content",
+    {
+      p_post_id: post.id,
+      p_expected_revision: post.revision,
+      p_content: {
+        title: `Synthetic ${label} event`,
+        description: "A synthetic community event used only for these checks.",
+        province_id: "gp",
+        city_id: "gp_johannesburg",
+      },
+    },
+    owner
+  );
+  return attachFixtureCover(call, post, owner);
 }
 
 /**
@@ -909,6 +1078,12 @@ export async function testBusinessReviewCommands(world) {
   );
   assert.equal(publicCipc[0].registration_number, registration);
   assert.equal(JSON.stringify(publicCipc).includes("123 Private Registry Street"), false);
+  const state = await call(
+    "get_my_frontend_business_review_state",
+    { p_business: business.id },
+    owner
+  );
+  assert.equal(state.stickers.cipc.registeredName, "Fixture Registered Company");
   record("restored-cipc-approval-needs-the-official-document-and-a-fenced-claim");
 
   const show = (who, value) =>
@@ -1012,6 +1187,27 @@ export async function testBusinessReviewCommands(world) {
     403,
     "42501"
   );
+  // The verifier records the call back to the business.
+  const callback = await call("claim_evidence_case", { p_case_id: represented.case_id }, verifier);
+  const called = await rpc(
+    "record_frontend_cipc_callback",
+    {
+      p_case: represented.case_id,
+      p_expected: updatedAt(represented.case_id),
+      p_generation: callback.claim_generation,
+      p_nonce: callback.claim_nonce,
+      p_domain: true,
+      p_callback: {
+        numberSource: "Official fixture website",
+        spokeTo: "Fixture director",
+        confirmedPosition: "Manager",
+        confirmed: true,
+        notes: null,
+      },
+    },
+    verifier
+  );
+  assert.equal(called.status, 200, JSON.stringify(called.data));
   record("restored-cipc-work-email-code-counts-only-after-its-send-receipt");
 }
 
@@ -1200,6 +1396,12 @@ export async function testOrganisationActions(world) {
     sql(`select status from private.organisation_affiliations where id='${affiliation}';`),
     "active"
   );
+  const slug = sql(`select slug from private.organisations where id='${org}';`);
+  const workspace = await call("get_frontend_affiliation_workspace", { p_slug: slug }, owner);
+  assert.ok(workspace.businesses.some((b) => b.id === business.id));
+  const directory = await call("get_frontend_staff_organisation_directory", {}, admin);
+  assert.ok(JSON.stringify(directory).includes(org));
+  refused(await rpc("get_frontend_staff_organisation_directory", {}, owner), 403, "42501");
   record("restored-organisation-actions-scoped-to-the-administrators-organisation");
 }
 
@@ -1217,42 +1419,7 @@ export async function testEventFairUse(world) {
   // reviewer's session.
   const reviewer = await createStaff("fair-use-reviewer", "governor");
   await fixture.ready(reviewer);
-  const activity = sql(
-    "select a.key from private.category_activities a where a.category_key='events' order by a.key limit 1;"
-  );
-  const event = async (n) => {
-    let post = await call(
-      "create_core_draft",
-      {
-        p_kind: "event",
-        p_area: "tourism_events",
-        p_category_key: "events",
-        p_activity_key: activity,
-        p_detail: {
-          contact_channels: ["form"],
-          starts_at: new Date(Date.now() + 2 * 86400000).toISOString(),
-          ends_at: new Date(Date.now() + 3 * 86400000).toISOString(),
-          timezone: "Africa/Johannesburg",
-        },
-      },
-      owner
-    );
-    post = await call(
-      "save_post_content",
-      {
-        p_post_id: post.id,
-        p_expected_revision: post.revision,
-        p_content: {
-          title: `Synthetic fair-use event ${n}`,
-          description: "A synthetic community event used only for the fair-use check.",
-          province_id: "gp",
-          city_id: "gp_johannesburg",
-        },
-      },
-      owner
-    );
-    return attachFixtureCover(call, post, owner);
-  };
+  const event = (n) => eventDraft(world, owner, "fair-use " + n);
   // Each draft is submitted before the next one is made (drafts have their
   // own limit).
   const posts = [];

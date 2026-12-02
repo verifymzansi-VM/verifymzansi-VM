@@ -479,24 +479,8 @@ function openPsqlSession(name) {
  * owner id, `invoke` fingerprints that owner's rows with vmrpc.digest (the
  * caller defines it) before and after the call and rolls the call back.
  */
-function openRpcHarness(database, { q, json }) {
+export function openRpcHarness(database, { q, json }) {
   q(`create schema vmrpc;
-    create function vmrpc.member(p_label text) returns jsonb language plpgsql as $$
-    declare uid uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); mail text:=p_label||'-'||uid||'@example.invalid'; begin
-      insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
-        values(uid,mail,now(),jsonb_build_object('display_name','Fixture '||initcap(p_label)));
-      insert into auth.sessions(id,user_id,aal) values(sid,uid,'aal1');
-      return jsonb_build_object('id',uid,'session',sid,'email',mail);
-    end$$;
-    create function vmrpc.staff(p_label text,p_role text) returns jsonb language plpgsql as $$
-    declare m jsonb:=vmrpc.member(p_label); begin
-      update auth.sessions set aal='aal2' where id=(m->>'session')::uuid;
-      insert into auth.mfa_factors(user_id,factor_type,status) values((m->>'id')::uuid,'totp','verified');
-      if p_role is not null then
-        insert into private.staff_roles(user_id,role) values((m->>'id')::uuid,p_role);
-      end if;
-      return m;
-    end$$;
     create function vmrpc.try(p_role text,p_claims jsonb,p_call text,p_owner uuid) returns jsonb
     language plpgsql as $$
     declare v_data jsonb; v_ok boolean:=false; v_state text; v_message text; v_detail text; v_hint text;
@@ -684,13 +668,24 @@ function openRpcHarness(database, { q, json }) {
     byToken.set(token, user);
     return token;
   };
-  const person = (label) => {
-    const user = json(`select vmrpc.member('${label}');`);
+  // A member: an Auth user with a live session; a staff person also has an
+  // AAL2 session, a verified authenticator app and the role.
+  const person = (label, role) => {
+    const user =
+      json(`with u as (insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
+        select id,'${label}-'||id||'@example.invalid',now(),jsonb_build_object('display_name','Fixture '||initcap('${label}'))
+        from (select gen_random_uuid() id) g returning id,email),
+      s as (insert into auth.sessions(id,user_id,aal)
+        select gen_random_uuid(),id,'${role === undefined ? "aal1" : "aal2"}' from u returning id),
+      f as (insert into auth.mfa_factors(user_id,factor_type,status)
+        select id,'totp','verified' from u where ${role !== undefined})
+      select jsonb_build_object('id',u.id,'session',s.id,'email',u.email) from u,s;`);
+    if (role) q(`insert into private.staff_roles(user_id,role) values('${user.id}','${role}');`);
     user.token = tokenOf(user);
     return user;
   };
   const staffPerson = (label, role) => {
-    const user = json(`select vmrpc.staff('${label}',${role ? `'${role}'` : "null"});`);
+    const user = person(label, role ?? null);
     user.staff = true;
     user.token = tokenOf(user);
     user.refresh = async () => user;
@@ -825,6 +820,7 @@ export async function openAreaWorld(database, checks, { createTrustedPostingFixt
     ...harness,
     sql,
     sqlFails,
+    json: helpers.json,
     record,
     stage: () => {},
     createUser,

@@ -5,6 +5,7 @@ import {
   readFoundationPartnerDashboard,
   recordFoundationAcquisition,
   saveFoundationPartner,
+  saveRestoredPartner,
 } from "../../src/lib/foundation/partners.ts";
 
 // Synthetic local proof of partner attribution and commissions following
@@ -105,6 +106,23 @@ export async function testPartners(world) {
     ).status,
     "active"
   );
+  // The staff partner form's command (save_frontend_partner).
+  await assert.rejects(
+    saveRestoredPartner(world.api(reviewer), {
+      account_id: late.id,
+      action: "create",
+      code: code + "L",
+      reason,
+    }),
+    (error) => error.status === 403
+  );
+  const formPartner = await saveRestoredPartner(await asStaff(), {
+    account_id: late.id,
+    action: "create",
+    code: code + "L",
+    reason,
+  });
+  assert.equal(formPartner.status, "pending");
   record("partner-staff-only-no-self-unique-code-and-verified-activation");
 
   stage("partners first-touch attribution");
