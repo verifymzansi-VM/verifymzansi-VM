@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
 import {
   FoundationProfileError,
   readFoundationAccountProfile,
@@ -12,18 +11,11 @@ import { isPersonName } from "../../src/lib/foundation/person-name.ts";
 import rule from "../../src/lib/foundation/person-name-ranges.json" with { type: "json" };
 
 // Synthetic local proof of account profiles; no provider or hosted project.
-export async function testAccountProfiles({
-  createUser,
-  rpc,
-  sql,
-  sqlFails,
-  verificationFixture,
-  record,
-  connection,
-}) {
+export async function testAccountProfiles(world) {
+  const { createUser, rpc, sql, sqlFails, verificationFixture, record } = world;
   const owner = await createUser("profile-owner");
   const other = await createUser("profile-other");
-  const typed = (user) => createFoundationAuthenticatedApi(connection, user.token);
+  const typed = (user) => world.api(user);
   const call = async (name, body, user = owner) => {
     const result = await rpc(name, body, user?.token ?? null);
     assert.equal(result.status, 200, "profile " + name);
@@ -51,7 +43,7 @@ export async function testAccountProfiles({
     .map((code) => (isPersonName(String.fromCodePoint(code) + "a") ? "1" : "0"))
     .join("");
   assert.equal(sqlVerdicts, appVerdicts);
-  record("native-profile-name-rule-sql-app-parity", { codePoints: unique.length });
+  record("profile-name-rule-sql-app-parity", { codePoints: unique.length });
 
   // Signup trigger keeps only a valid, unreserved metadata display name.
   const signups = [
@@ -96,7 +88,7 @@ export async function testAccountProfiles({
     ),
     "0"
   );
-  record("native-profile-signup-trigger-validates-metadata-and-cascades-deletion");
+  record("profile-signup-trigger-validates-metadata-and-cascades-deletion");
 
   let profile = await readFoundationAccountProfile(typed(owner));
   assert.equal(profile.legal_name_locked, false);
@@ -124,7 +116,7 @@ export async function testAccountProfiles({
   } finally {
     sql("update auth.users set email_confirmed_at=clock_timestamp() where id='" + owner.id + "';");
   }
-  record("native-profile-caller-bound-and-confirmed-email-required");
+  record("profile-caller-bound-and-confirmed-email-required");
 
   profile = await saveFoundationAccountProfile(typed(owner), {
     expected_revision: profile.revision,
@@ -170,7 +162,7 @@ export async function testAccountProfiles({
     "update private.profiles set display_name='x' where account_id='" + owner.id + "';",
     "23514"
   );
-  record("native-profile-edit-validation-revision-fence-and-idempotent-replay");
+  record("profile-edit-validation-revision-fence-and-idempotent-replay");
 
   // Identity registration requires the subject's own legal-name claim.
   const unnamed = await createUser("profile-unnamed");
@@ -197,7 +189,7 @@ export async function testAccountProfiles({
       "';",
     "23514"
   );
-  record("native-profile-identity-submission-requires-claim-and-lock-needs-accepted-fact");
+  record("profile-identity-submission-requires-claim-and-lock-needs-accepted-fact");
 
   const accepted = await verificationFixture.identity(owner);
   profile = await readFoundationAccountProfile(typed(owner));
@@ -241,7 +233,7 @@ export async function testAccountProfiles({
       "';",
   ])
     sqlFails(statement, "23514");
-  record("native-profile-accepted-identity-propagates-and-locks-reviewed-names");
+  record("profile-accepted-identity-propagates-and-locks-reviewed-names");
 
   // Avatar: own ready image only; the link protects it from media cleanup.
   const upload = async (user) => {
@@ -290,7 +282,7 @@ export async function testAccountProfiles({
     sql("select unlinked_at is not null from private.media_objects where id='" + mine + "';"),
     "t"
   );
-  record("native-profile-avatar-owner-bound-and-cleanup-protected");
+  record("profile-avatar-owner-bound-and-cleanup-protected");
 
   // First administrator bootstrap: operator SQL only, once, MFA required.
   const bootstrap = (email) =>
@@ -326,5 +318,5 @@ export async function testAccountProfiles({
       ),
       "f"
     );
-  record("native-profile-first-admin-bootstrap-operator-only-once-with-mfa");
+  record("profile-first-admin-bootstrap-operator-only-once-with-mfa");
 }

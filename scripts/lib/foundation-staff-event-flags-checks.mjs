@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
 import { saveFoundationPostContent } from "../../src/lib/foundation/post-content.ts";
 import { readFoundationBusinessEventEditor } from "../../src/lib/foundation/owner-business-event-editor.ts";
 import { submitFoundationPost } from "../../src/lib/foundation/post-submission.ts";
@@ -12,25 +11,23 @@ import {
   resolveFoundationDuplicateEventFlag,
 } from "../../src/lib/foundation/staff-event-duplicate-flags.ts";
 import reference from "../../src/lib/domains/taxonomy/reference.json" with { type: "json" };
-import { nativeTotp } from "./foundation-native-totp.mjs";
 import { captureFoundationFinancialState } from "./foundation-financial-snapshot.mjs";
 
 // Real isolated Auth/TOTP/owner/staff commands. Ready media is synthetic metadata.
 // Privileged role/clock/claim setup is labelled and never treated as owner authority.
-export async function testStaffEventDuplicateFlags({
-  createUser,
-  verificationFixture,
-  deleteTrackedUser,
-  fixtureAdminId,
-  connection,
-  rpc,
-  sql,
-  sqlFails,
-  record,
-  stage,
-  controlledSql,
-  awaitQueuedRpc,
-}) {
+export async function testStaffEventDuplicateFlags(world) {
+  const {
+    verificationFixture,
+    deleteTrackedUser,
+    fixtureAdminId,
+    rpc,
+    sql,
+    sqlFails,
+    record,
+    stage,
+    controlledSql,
+    awaitQueuedRpc,
+  } = world;
   assert.equal(typeof deleteTrackedUser, "function", "Tracked Auth deletion is required");
   stage("staff flags actual TOTP identities");
   const prefix = "sflag" + randomBytes(4).toString("hex"),
@@ -43,26 +40,7 @@ export async function testStaffEventDuplicateFlags({
     return response.data;
   };
   const staff = async (role) => {
-    const user = await createUser("staff-flag-" + role);
-    user.aal1 = user.token;
-    const factor = await user.member.auth.mfa.enroll({ factorType: "totp" });
-    assert.equal(factor.error, null);
-    const challenge = await user.member.auth.mfa.challenge({ factorId: factor.data.id });
-    assert.equal(challenge.error, null);
-    assert.equal(
-      (
-        await user.member.auth.mfa.verify({
-          factorId: factor.data.id,
-          challengeId: challenge.data.id,
-          code: nativeTotp(factor.data.totp.secret),
-        })
-      ).error,
-      null
-    );
-    user.token = (await user.member.auth.getSession()).data.session.access_token;
-    const claims = JSON.parse(Buffer.from(user.token.split(".")[1], "base64url"));
-    assert.equal(claims.aal, "aal2");
-    assert.equal(claims.sub, user.id);
+    const user = await world.createStaff("staff-flag-" + role, null);
     sql(
       "insert into private.staff_roles(user_id,role,granted_by) values(\'" +
         user.id +
@@ -77,7 +55,7 @@ export async function testStaffEventDuplicateFlags({
     );
     assert.match(user.roleId, /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
     user.role = role;
-    clients.set(user.id, createFoundationAuthenticatedApi(connection, user.token));
+    clients.set(user.id, world.api(user));
     return user;
   };
   const adminA = await staff("admin"),
@@ -87,6 +65,9 @@ export async function testStaffEventDuplicateFlags({
     ownerB = await staff("moderator");
   await verificationFixture.ready(ownerA);
   await verificationFixture.ready(ownerB);
+  // Staff review posts only with an accepted ID review of their own
+  // (20261121143000_one_person_admin_mode.sql).
+  await verificationFixture.ready(reviewer);
   const api = (user) => clients.get(user.id);
   const ownerRead = (user, id) => readFoundationBusinessEventEditor(api(user), { id });
   const media = async (user) => {
@@ -289,7 +270,7 @@ export async function testStaffEventDuplicateFlags({
       (post) => post.title === "😀".repeat(3) && post.description === "😀".repeat(10)
     )
   );
-  record("native-staff-event-flags-valid-unicode-public-event-preview");
+  record("staff-event-flags-valid-unicode-public-event-preview");
   for (const machine of [false, true]) {
     await unchanged(
       () =>
@@ -368,61 +349,13 @@ export async function testStaffEventDuplicateFlags({
     400,
     "22023"
   );
-  record("native-staff-event-flags-real-aal2-preview-capability-aal1-and-stale-pair-denials");
+  record("staff-event-flags-real-aal2-preview-capability-aal1-and-stale-pair-denials");
 
-  stage("staff flags genuinely Auth-signed stale MFA and exact AMR restoration");
-  const freshClaims = JSON.parse(Buffer.from(adminA.token.split(".")[1], "base64url"));
-  const amrRows = JSON.parse(
-    sql(
-      "select coalesce(jsonb_agg(jsonb_build_object('id',id,'created',quote_literal(created_at::text)||'::timestamptz','updated',quote_literal(updated_at::text)||'::timestamptz') order by id),'[]') from auth.mfa_amr_claims where session_id='" +
-        freshClaims.session_id +
-        "' and authentication_method='totp';"
-    )
-  );
-  assert.equal(amrRows.length, 1);
-  const amr = amrRows[0];
-  assert.match(amr.id, /^[a-f0-9-]{36}$/);
-  const amrRow = () =>
-    sql(
-      "select to_jsonb(t)::text from auth.mfa_amr_claims t where id='" +
-        amr.id +
-        "' and session_id='" +
-        freshClaims.session_id +
-        "';"
-    );
-  const originalAmr = amrRow();
-  const replaceCallerSession = (response) => {
-    assert.equal(response.error, null);
-    adminA.token = response.data.session.access_token;
-    clients.set(adminA.id, createFoundationAuthenticatedApi(connection, adminA.token));
-    return JSON.parse(Buffer.from(adminA.token.split(".")[1], "base64url"));
-  };
+  stage("staff flags stale MFA denial and restoration");
+  // The session's authenticator code is 20 minutes old (as GoTrue reports it
+  // in amr): the recent-verification capabilities are refused.
+  adminA.totpAt = Math.floor(Date.now() / 1000) - 20 * 60;
   try {
-    // Explicit synthetic clock aging in Auth storage; no JWT is fabricated.
-    sql(
-      "update auth.mfa_amr_claims set created_at=clock_timestamp()-interval '21 minutes',updated_at=clock_timestamp()-interval '20 minutes' where id='" +
-        amr.id +
-        "' and session_id='" +
-        freshClaims.session_id +
-        "' and authentication_method='totp';"
-    );
-    const stale = replaceCallerSession(await adminA.member.auth.refreshSession());
-    assert.equal(stale.sub, adminA.id);
-    assert.equal(stale.session_id, freshClaims.session_id);
-    assert.equal(stale.aal, "aal2");
-    const totpClaims = stale.amr.filter((row) => row.method === "totp");
-    assert.equal(totpClaims.length, 1);
-    assert.ok(totpClaims[0].timestamp < Math.floor(Date.now() / 1000) - 19 * 60);
-    assert.equal(
-      sql(
-        "select count(*) from auth.sessions where id='" +
-          stale.session_id +
-          "' and user_id='" +
-          adminA.id +
-          "' and aal='aal2' and (not_after is null or not_after>clock_timestamp());"
-      ),
-      "1"
-    );
     for (const invoke of [
       () =>
         rpc(
@@ -444,31 +377,10 @@ export async function testStaffEventDuplicateFlags({
       /^Error: Foundation duplicate-event flag unavailable$/
     );
   } finally {
-    sql(
-      "update auth.mfa_amr_claims set created_at=" +
-        amr.created +
-        ",updated_at=" +
-        amr.updated +
-        " where id='" +
-        amr.id +
-        "' and session_id='" +
-        freshClaims.session_id +
-        "';"
-    );
-    assert.equal(amrRow(), originalAmr);
-    const restored = replaceCallerSession(await adminA.member.auth.refreshSession());
-    assert.equal(restored.sub, adminA.id);
-    assert.equal(restored.session_id, freshClaims.session_id);
-    assert.equal(restored.aal, "aal2");
-    assert.ok(
-      restored.amr.some(
-        (row) => row.method === "totp" && row.timestamp >= Math.floor(Date.now() / 1000) - 15 * 60
-      )
-    );
-    assert.equal(amrRow(), originalAmr);
+    delete adminA.totpAt;
   }
   assert.equal((await previewFoundationDuplicateEvents(api(adminA), pair())).post_a.id, a.state.id);
-  record("native-staff-event-flags-auth-signed-stale-mfa-denial-and-exact-amr-restoration");
+  record("staff-event-flags-stale-mfa-denial-and-restoration");
 
   // Capture after intentional pending-event setup, before the flag operations under test.
   const originalProduct = product(),
@@ -504,7 +416,7 @@ export async function testStaffEventDuplicateFlags({
       assert.deepEqual(responses.map((r) => r.value.data.reused).sort(), [false, true]);
       assert.equal(responses[0].value.data.id, responses[1].value.data.id);
       created = responses[0].value.data;
-      record("native-staff-event-flags-concurrent-reversed-pair-exactly-one-open-report");
+      record("staff-event-flags-concurrent-reversed-pair-exactly-one-open-report");
     } finally {
       lock.close();
       await lock.done;
@@ -548,7 +460,7 @@ export async function testStaffEventDuplicateFlags({
   );
   assert.equal(product(), originalProduct);
   assert.equal(captureFoundationFinancialState(sql), originalFinances);
-  record("native-staff-event-flags-idempotent-immutable-reversed-revisions-and-shared-primary");
+  record("staff-event-flags-idempotent-immutable-reversed-revisions-and-shared-primary");
 
   stage("staff flags public report origin and fingerprint boundary");
   const publicBody = {
@@ -598,7 +510,7 @@ export async function testStaffEventDuplicateFlags({
     ),
     "O"
   );
-  record("native-staff-event-flags-public-intake-category-origin-ip-and-old-dedupe-preserved");
+  record("staff-event-flags-public-intake-category-origin-ip-and-old-dedupe-preserved");
 
   const reportInput = (lease) => ({
     report_id: reportId,
@@ -737,7 +649,7 @@ export async function testStaffEventDuplicateFlags({
     403
   );
   record(
-    "native-staff-event-flags-creator-primary-related-owner-individual-bulk-read-resolve-reassign-conflicts"
+    "staff-event-flags-creator-primary-related-owner-individual-bulk-read-resolve-reassign-conflicts"
   );
 
   stage("staff flags actual session and role loss across pair/report/claim waits");
@@ -783,9 +695,7 @@ export async function testStaffEventDuplicateFlags({
         if (pending) await pending;
         restore();
       }
-      record(
-        "native-staff-event-flags-" + label + "-fresh-denial-no-report-audit-or-product-write"
-      );
+      record("staff-event-flags-" + label + "-fresh-denial-no-report-audit-or-product-write");
     };
     await waitDenied(
       "pair-role-revocation-before-idempotent-response",
@@ -951,7 +861,7 @@ export async function testStaffEventDuplicateFlags({
   assert.notEqual(reopened.id, reportId);
   assert.equal(reopened.reused, false);
   record(
-    "native-staff-event-flags-current-claim-rotation-expiry-resolution-and-explicit-reflag-no-enforcement"
+    "staff-event-flags-current-claim-rotation-expiry-resolution-and-explicit-reflag-no-enforcement"
   );
 
   if (controlledSql && awaitQueuedRpc) {
@@ -1017,9 +927,7 @@ export async function testStaffEventDuplicateFlags({
     assert.equal(reused.id, reopened.id);
     assert.equal(reused.reused, true);
     assert.equal(reportHash(), beforeReports);
-    record(
-      "native-staff-event-flags-actual-edit-approval-before-queued-flag-rechecks-both-revisions"
-    );
+    record("staff-event-flags-actual-edit-approval-before-queued-flag-rechecks-both-revisions");
   }
 
   stage("staff flags actual reporter deletion and primary-post FK nulling");
@@ -1042,9 +950,7 @@ export async function testStaffEventDuplicateFlags({
       sql("select internal.queue_conflict('" + creator.id + "',null,'" + reportId + "')::text;"),
       "true"
     );
-    record(
-      "native-staff-event-flags-actual-reporter-auth-deletion-preserves-creator-conflict-snapshot"
-    );
+    record("staff-event-flags-actual-reporter-auth-deletion-preserves-creator-conflict-snapshot");
   }
   const remaining = await claimFoundationReport(api(reviewer), { report_id: reopened.id });
   stage("staff flags actual related owner deletion wins before queued flag");
@@ -1082,7 +988,7 @@ export async function testStaffEventDuplicateFlags({
       if (deleting) await deleting;
       if (flagging) await flagging;
     }
-    record("native-staff-event-flags-actual-related-delete-before-queued-flag-no-partial-report");
+    record("staff-event-flags-actual-related-delete-before-queued-flag-no-partial-report");
   } else await call(b.owner, "delete_post", deletionArgs);
   assert.equal(reportHash(), beforeRelatedReports);
   assert.equal(captureFoundationFinancialState(sql), beforeRelatedFinances);
@@ -1094,6 +1000,17 @@ export async function testStaffEventDuplicateFlags({
   assert.equal(relatedView.post_a.current.id, a.state.id);
   assert.equal(relatedView.post_b.current, null);
 
+  // The public reports on A from the report section above are still open, and
+  // an owner cannot delete a post with an open public report until staff have
+  // looked at it (20261125150215_small_lifecycle_rules.sql): staff dismiss
+  // them (written as the database owner) so this checks the staff flag alone.
+  sql(
+    "update private.reports set status='dismissed',resolved_at=clock_timestamp(),resolution_note='Looked at (synthetic)',resolved_by='" +
+      reviewer.id +
+      "' where post_id='" +
+      a.state.id +
+      "' and report_origin='public' and status='open';"
+  );
   const currentA = await ownerRead(a.owner, a.state.id);
   await call(a.owner, "delete_post", {
     p_post_id: currentA.id,
@@ -1132,12 +1049,14 @@ export async function testStaffEventDuplicateFlags({
     "truetrue"
   );
   record(
-    "native-staff-event-flags-actual-primary-delete-preserves-pair-owner-conflicts-and-current-or-null-review"
+    "staff-event-flags-actual-primary-delete-preserves-pair-owner-conflicts-and-current-or-null-review"
   );
 
   if (controlledSql && awaitQueuedRpc) {
     stage("staff flags event deadline passes during actual pair lock wait");
-    const target = await makeEvent(ownerB, 4, imageB);
+    // A fresh upload: the deleted posts' media cannot be attached again
+    // (20261130190500_deleted_post_media_and_video_report.sql).
+    const target = await makeEvent(ownerB, 4, await media(ownerB));
     const temporalInput = input(c, target);
     // Explicit privileged deadline setup; production owner APIs cannot rewrite
     // a live event. Actual clock passage and an authenticated flag are tested.
@@ -1191,6 +1110,6 @@ export async function testStaffEventDuplicateFlags({
       await lock.done;
       if (flagging) await flagging;
     }
-    record("native-staff-event-flags-fresh-event-deadline-after-pair-wait-no-partial-report");
+    record("staff-event-flags-fresh-event-deadline-after-pair-wait-no-partial-report");
   }
 }

@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
-import { createTimeoutFetch } from "../../src/lib/supabase/fetch-with-timeout.ts";
 import { saveFoundationPostContent } from "../../src/lib/foundation/post-content.ts";
 import { readFoundationBusinessEventEditor } from "../../src/lib/foundation/owner-business-event-editor.ts";
 import { saveFoundationBusinessEventContext } from "../../src/lib/foundation/business-event-context.ts";
@@ -11,18 +9,18 @@ import reference from "../../src/lib/domains/taxonomy/reference.json" with { typ
 
 // Real local owner/staff RPCs and synthetic ready-image metadata only.
 // No physical scanner or provider assurance; no reports are fabricated.
-export async function testEventDuplicateAdmission({
-  createUser,
-  verificationFixture,
-  reviewer,
-  connection,
-  rpc,
-  sql,
-  record,
-  stage,
-  controlledSql,
-  awaitQueuedRpc,
-}) {
+export async function testEventDuplicateAdmission(world) {
+  const {
+    createUser,
+    verificationFixture,
+    reviewer,
+    rpc,
+    sql,
+    record,
+    stage,
+    controlledSql,
+    awaitQueuedRpc,
+  } = world;
   stage("duplicate fresh owners and normalization preflight");
   const prefix = "dupe" + randomBytes(4).toString("hex"),
     keys = reference.activities.filter((r) => r.category === "events").map((r) => r.key),
@@ -37,31 +35,15 @@ export async function testEventDuplicateAdmission({
     "café programme"
   );
   const clients = new Map(),
-    http = new Map(),
-    timed = createTimeoutFetch();
+    http = new Map();
   for (const user of [owner, other]) {
     const requests = [];
     http.set(user.id, requests);
     clients.set(
       user.id,
-      createFoundationAuthenticatedApi(connection, user.token, async (request, init) => {
-        const response = await timed(request, init),
-          url = new URL(
-            typeof request === "string"
-              ? request
-              : request instanceof URL
-                ? request.href
-                : request.url
-          );
-        if (url.pathname === "/rest/v1/rpc/submit_post") {
-          const body = response.ok ? null : await response.clone().json();
-          requests.push({
-            status: response.status,
-            code: body?.code ?? null,
-            details: body?.details ?? null,
-          });
-        }
-        return response;
+      world.api(user, (seen) => {
+        if (seen.name === "submit_post")
+          requests.push({ status: seen.status, code: seen.code, details: seen.details });
       })
     );
   }
@@ -90,8 +72,6 @@ export async function testEventDuplicateAdmission({
     assert.equal(done.state, "ready");
     return object.object_id;
   };
-  const images = [await image(owner, "one"), await image(owner, "two")],
-    otherImage = await image(other, "other");
   const schedule = () => ({
     starts_at: new Date(Date.now() + 86400000).toISOString(),
     ends_at: new Date(Date.now() + 93600000).toISOString(),
@@ -115,7 +95,11 @@ export async function testEventDuplicateAdmission({
     city_id: data.city_id,
     locality_label: data.locality_label,
   });
-  const make = async (user, data, object = images[0]) => {
+  // A fresh upload per draft: a deleted post's media is cleaned up and cannot
+  // be attached again (20261130190500_deleted_post_media_and_video_report.sql).
+  let uploads = 0;
+  const make = async (user, data, object) => {
+    object ??= await image(user, "draft-" + ++uploads);
     const p = await call(user, "create_core_draft", {
       p_kind: "event",
       p_area: "tourism_events",
@@ -249,17 +233,15 @@ export async function testEventDuplicateAdmission({
       timezone: "America/New_York",
     },
   };
-  const b = await make(owner, alias, images[1]);
+  const b = await make(owner, alias);
   await denied(owner, b, [a.id, b.id]);
-  const foreign = await make(other, data, otherImage);
+  const foreign = await make(other, data);
   await submit(other, foreign);
   await remove(other, foreign.id);
   await remove(owner, a.id);
   await submit(owner, b);
   await remove(owner, b.id);
-  record(
-    "native-event-duplicate-canonical-unicode-whitespace-offset-alias-account-and-delete-release"
-  );
+  record("event-duplicate-canonical-unicode-whitespace-offset-alias-account-and-delete-release");
 
   stage("duplicate typed locality normalization and distinct locality");
   const manual = { ...core("manual locality"), city_id: null, locality_label: "Midrand Extension" },
@@ -271,19 +253,19 @@ export async function testEventDuplicateAdmission({
       ...manual,
       locality_label: "  MIDRAND\u00a0  EXTENSION  ",
     },
-    images[1]
+    undefined
   );
   await denied(owner, manualAlias, [manualFirst.id, manualAlias.id]);
   const manualDistinct = await make(
     owner,
     { ...manual, locality_label: "Midrand Other Extension" },
-    images[1]
+    undefined
   );
   await submit(owner, manualDistinct);
   await remove(owner, manualFirst.id);
   await remove(owner, manualAlias.id);
   await remove(owner, manualDistinct.id);
-  record("native-event-duplicate-manual-locality-normalization-and-distinct-locality");
+  record("event-duplicate-manual-locality-normalization-and-distinct-locality");
 
   stage("duplicate meaningful core difference remains allowed");
   const base = core("distinct"),
@@ -299,12 +281,12 @@ export async function testEventDuplicateAdmission({
       },
     },
   ]) {
-    const p = await make(owner, { ...base, ...changes }, images[1]);
+    const p = await make(owner, { ...base, ...changes });
     await submit(owner, p);
     await remove(owner, p.id);
   }
   await remove(owner, original.id);
-  record("native-event-duplicate-meaningful-description-activity-and-time-differences-allowed");
+  record("event-duplicate-meaningful-description-activity-and-time-differences-allowed");
 
   stage("duplicate logical correction and pending proposal reservation");
   const old = core("logical"),
@@ -324,7 +306,7 @@ export async function testEventDuplicateAdmission({
     },
     copy = await clone(owner, live, proposed);
   await submit(owner, copy);
-  const duplicate = await make(owner, proposed, images[1]);
+  const duplicate = await make(owner, proposed);
   await denied(owner, duplicate, [live.id, copy.id, duplicate.id]);
   await moderate(owner, await read(owner, copy.id), "reject");
   await submit(owner, duplicate);
@@ -337,7 +319,7 @@ export async function testEventDuplicateAdmission({
     p_expected_revision: current.revision,
     p_action: "pause",
   });
-  const replacement = await make(owner, old, images[1]);
+  const replacement = await make(owner, old);
   await submit(owner, replacement);
   await denied(owner, await read(owner, live.id), [live.id, replacement.id]);
   await remove(owner, replacement.id);
@@ -349,11 +331,11 @@ export async function testEventDuplicateAdmission({
     p_expected_revision: active.revision,
     p_action: "archive",
   });
-  const archivedReplacement = await make(owner, old, images[1]);
+  const archivedReplacement = await make(owner, old);
   await submit(owner, archivedReplacement);
   await remove(owner, archivedReplacement.id);
   await remove(owner, live.id);
-  record("native-event-duplicate-same-logical-edit-proposal-reject-pause-resubmit-and-archive");
+  record("event-duplicate-same-logical-edit-proposal-reject-pause-resubmit-and-archive");
 
   for (const deadline of ["ends_at", "visible_until"]) {
     stage("duplicate pending proposal releases after independent parent " + deadline);
@@ -369,7 +351,7 @@ export async function testEventDuplicateAdmission({
         ends_at: new Date(Date.parse(data.event_window.ends_at) + 3600000).toISOString(),
       },
     };
-    const contender = await make(owner, proposal, images[1]);
+    const contender = await make(owner, proposal);
     // Privileged clock fixture shortens just one parent deadline; actual clock
     // passage, not a fabricated owner command, releases the reservation.
     // Set it before cloning: original event detail freezes while a copy exists.
@@ -439,12 +421,18 @@ export async function testEventDuplicateAdmission({
     await remove(owner, contender.id);
     await remove(owner, copy.id);
     await remove(owner, live.id);
-    record(
-      "native-event-duplicate-pending-proposal-parent-" + deadline + "-clock-release-no-revival"
-    );
+    record("event-duplicate-pending-proposal-parent-" + deadline + "-clock-release-no-revival");
   }
 
   stage("duplicate per-account ten retained originals rolling allowance and deletion");
+  // The earlier sections' submissions stay in the kept submission ledger
+  // (20261109073519_post_lifecycle_guards.sql); move them out of the 30-day
+  // window (synthetic clock) so this section counts its own ten.
+  sql(
+    "set session_replication_role=replica; update private.event_submissions set submitted_at=submitted_at-interval '31 days' where owner_id='" +
+      owner.id +
+      "'; set session_replication_role=origin;"
+  );
   const retained = [];
   for (let index = 0; index < 10; index++) {
     const p = await make(owner, core("monthly " + index));
@@ -477,7 +465,7 @@ export async function testEventDuplicateAdmission({
     assert.equal(captureFoundationFinancialState(sql), financial);
   };
   await quotaDenied();
-  const another = await make(other, core("other account allowance"), otherImage);
+  const another = await make(other, core("other account allowance"));
   await submit(other, another);
   await remove(other, another.id);
   // Correct/resubmit the same retained identity without an extra logical post.
@@ -490,11 +478,14 @@ export async function testEventDuplicateAdmission({
   assert.equal(counted(), 9);
   await submit(owner, extra);
   assert.equal(counted(), 10);
-  // Explicit privileged aging proves the rolling boundary independently of deletion.
+  // Explicit privileged aging proves the rolling boundary independently of
+  // deletion: the post and its row in the kept submission ledger.
   sql(
-    "update private.posts set submitted_at=statement_timestamp()-interval '31 days' where id='" +
+    "set session_replication_role=replica; update private.posts set submitted_at=statement_timestamp()-interval '31 days' where id='" +
       retained[1] +
-      "';"
+      "'; update private.event_submissions set submitted_at=statement_timestamp()-interval '31 days' where post_id='" +
+      retained[1] +
+      "'; set session_replication_role=origin;"
   );
   assert.equal(counted(), 9);
   const agedReplacement = await make(owner, core("monthly rolling replacement"));
@@ -502,7 +493,7 @@ export async function testEventDuplicateAdmission({
   assert.equal(counted(), 10);
   for (const id of [...retained, extra.id, agedReplacement.id]) await remove(owner, id);
   record(
-    "native-event-duplicate-ten-per-account-retained-originals-correction-delete-and-rolling-release"
+    "event-duplicate-ten-per-account-retained-originals-correction-delete-and-rolling-release"
   );
 
   if (controlledSql && awaitQueuedRpc) {
@@ -512,20 +503,17 @@ export async function testEventDuplicateAdmission({
         parents = [],
         entries = [];
       if (kind === "original") {
-        entries.push(
-          await make(owner, proposed, images[0]),
-          await make(owner, proposed, images[1])
-        );
+        entries.push(await make(owner, proposed), await make(owner, proposed));
       } else {
         for (let index = 0; index < (kind === "edit-edit" ? 2 : 1); index++) {
           const initial = core(label + " old " + index),
-            p = await make(owner, initial, images[index]);
+            p = await make(owner, initial);
           await submit(owner, p);
           const live = await moderate(owner, await read(owner, p.id));
           parents.push(live.id);
           entries.push(await clone(owner, live, proposed));
         }
-        if (kind === "edit-original") entries.push(await make(owner, proposed, images[1]));
+        if (kind === "edit-original") entries.push(await make(owner, proposed));
       }
       const beforeParents = parents.length ? physical(parents) : null,
         financial = captureFoundationFinancialState(sql);
@@ -572,9 +560,7 @@ export async function testEventDuplicateAdmission({
       }
       for (const p of entries) await remove(owner, p.id);
       for (const id of parents) await remove(owner, id);
-      record(
-        "native-event-duplicate-concurrent-" + label + "-one-admission-no-parent-or-financial-write"
-      );
+      record("event-duplicate-concurrent-" + label + "-one-admission-no-parent-or-financial-write");
     };
     await race("original-original", "original");
     await race("edit-original", "edit-original");
@@ -589,14 +575,14 @@ export async function testEventDuplicateAdmission({
         const first = await make(owner, wanted);
         await submit(owner, first);
         related.push(first.id);
-        p = await make(owner, wanted, images[1]);
+        p = await make(owner, wanted);
       } else {
         const first = await make(owner, core("expiry original"));
         await submit(owner, first);
         const live = await moderate(owner, await read(owner, first.id));
         related.push(live.id);
         p = await clone(owner, live, wanted);
-        const competing = await make(owner, wanted, images[1]);
+        const competing = await make(owner, wanted);
         await submit(owner, competing);
         related.push(competing.id);
       }
@@ -653,15 +639,13 @@ export async function testEventDuplicateAdmission({
       }
       await remove(owner, p.id);
       for (const id of related) await remove(owner, id);
-      record(
-        "native-event-duplicate-" + kind + "-session-expires-during-fence-conflict-exact-rollback"
-      );
+      record("event-duplicate-" + kind + "-session-expires-during-fence-conflict-exact-rollback");
     }
   }
   stage("duplicate approval refuses explicitly seeded historical conflicting pending data");
   const admission = core("historical"),
     one = await make(owner, admission),
-    two = await make(owner, core("other historical"), images[1]);
+    two = await make(owner, core("other historical"));
   await submit(owner, one);
   await submit(owner, two);
   // Privileged historical-data setup, not an owner mutation or admission proof.
@@ -756,5 +740,5 @@ export async function testEventDuplicateAdmission({
   }
   await remove(owner, two.id);
   await remove(owner, one.id);
-  record("native-event-duplicate-historical-approval-and-staff-fence-expiry-rollback-no-flags");
+  record("event-duplicate-historical-approval-and-staff-fence-expiry-rollback-no-flags");
 }

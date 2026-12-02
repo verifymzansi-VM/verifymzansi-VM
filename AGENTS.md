@@ -43,8 +43,8 @@ baseline. Read `FRONTEND-RESTORE.md` before continuing integration work.
    which `main` must already record as applied; CI
    (`scripts/check-foundation-update-order.mjs`) enforces it.
 3. Prove it in CI: open the pull request as Ready for review (a draft skips the
-   native lane) and let CI's native, replay and contract lanes run once. Before
-   the first push, run locally only
+   database behaviour lane) and let CI's database behaviour, replay and contract
+   lanes run once. Before the first push, run locally only
    `node scripts/check-foundation-api-contracts.mjs` and regenerate the
    generated contract files. See "Testing and CI" below.
 4. The change travels in the same pull request as the code that needs it. The
@@ -108,16 +108,16 @@ Every frontend change is recorded in the frontend change ledger.
 ## Testing and CI (owner's rule)
 
 The aim is one CI run per pull request, and it passes. Tests are handled by
-category: lint and typecheck, unit, contracts, SQL lint, native database,
+category: lint and typecheck, unit, contracts, SQL lint, database behaviour,
 browser e2e, visual.
 
 - **Before the first push**, run the checks above (`pnpm check:push` runs the
   fast ones, automatically on the first push of a branch), plus the tests that
-  cover the change itself: for a database change, its own native test file (one
-  short local Docker run); for a screen change, its own browser test file. Do
-  not run the full suites or a production build: CI runs those once, and counts
-  only when the pull request is Ready for review (drafts skip the slowest
-  lanes). Push finished work.
+  cover the change itself: for a database change, its own database behaviour
+  test file (one short local Docker run); for a screen change, its own browser
+  test file. Do not run the full suites or a production build: CI runs those
+  once, and counts only when the pull request is Ready for review (drafts skip
+  the slowest lanes). Push finished work.
 - **When CI fails**, list every failed job and every skipped or cancelled job,
   and read the full log of each failed job: write down every failure, not only
   the first. If the pull request did not cause it (runner trouble, a known flaky
@@ -143,8 +143,13 @@ browser e2e, visual.
 - **Foundation**: the live backend described above.
 - **Restored**: the frontend from `0b562f42`, and the adapters (`restored-*`
   files) that serve its pages from foundation.
-- **Native**: the local Docker test setup for foundation SQL
-  (`pnpm test:foundation:native`), not a backend.
+- **Database behaviour suite**: the proof that foundation SQL behaves. The
+  `scripts/test-foundation-*.mjs` files listed in
+  `pnpm db:foundation:lifecycle-test` replay `candidate.sql` and every update
+  (what production runs) into a throwaway local Docker Postgres and call the
+  production commands; CI runs them as "Database behaviour (1/2)" and "(2/2)"
+  behind the required check `foundation-sql-lint`. The older native suite on the
+  October prototype fixture is retired.
 - **Source** or **legacy**: the retired backend.
 - **Coordinator**: the one agent session the owner designates to coordinate
   work. It may merge pull requests under the owner's standing approval, which

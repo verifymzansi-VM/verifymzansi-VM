@@ -452,8 +452,8 @@ test("watermark generation preserves sizes, transparent containment and named va
 test("no gate runs the retired backend's database lanes", async () => {
   // The PGlite lanes, the isolated Supabase stack (db-rls) and the static
   // migration checks only ever built the retired supabase/migrations schema.
-  // Production's schema is checked by foundation-replay, foundation-sql-lint
-  // and foundation-native instead.
+  // Production's schema is checked by foundation-replay and foundation-sql-lint
+  // (with the database behaviour suites) instead.
   const { scripts } = JSON.parse(await readFile("package.json", "utf8"));
   const ci = await readFile(".github/workflows/ci.yml", "utf8");
   const retired = /^(db-(?!.*foundation)|isolated-db$|security-advisor$)/;

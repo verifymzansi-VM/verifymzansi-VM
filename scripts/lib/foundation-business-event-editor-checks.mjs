@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { captureOwnerRestrictions } from "./foundation-native-owner-restrictions.mjs";
 import { randomUUID, createHash } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
-import { createTimeoutFetch } from "../../src/lib/supabase/fetch-with-timeout.ts";
 import { createFoundationPostDraft } from "../../src/lib/foundation/post-draft.ts";
 import { readFoundationBusinessEventEditor } from "../../src/lib/foundation/owner-business-event-editor.ts";
 import { saveFoundationPostContent } from "../../src/lib/foundation/post-content.ts";
@@ -10,30 +8,20 @@ import reference from "../../src/lib/domains/taxonomy/reference.json" with { typ
 
 // Metadata only: synthetic scanner finalization and stored live/pending fixtures
 // below do not establish physical media or complete submit/moderate workflows.
-export async function testOwnerBusinessEventEditor({
-  createUser,
-  reviewer,
-  connection,
-  rpc,
-  sql,
-  record,
-  stage,
-  controlledSql,
-  awaitQueuedRpc,
-}) {
+// Event drafts must end in the future and start within 12 months: a fixed
+// day about 60 days ahead, in UTC.
+const EVENT_DAY = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+
+export async function testOwnerBusinessEventEditor(world) {
+  const { createUser, reviewer, rpc, sql, record, stage, controlledSql, awaitQueuedRpc } = world;
   stage("business/event metadata fresh actual owner");
   const owner = await createUser("business-event-editor-owner"),
-    http = [],
-    timed = createTimeoutFetch();
-  const api = createFoundationAuthenticatedApi(connection, owner.token, async (request, init) => {
-    const response = await timed(request, init);
-    if (new URL(String(request)).pathname === "/rest/v1/rpc/get_owner_business_event_editor") {
-      const body = response.status === 403 ? await response.clone().json() : null;
-      http.push({ status: response.status, code: body?.code ?? null });
-    }
-    return response;
+    http = [];
+  const api = world.api(owner, (seen) => {
+    if (seen.name === "get_owner_business_event_editor")
+      http.push({ status: seen.status, code: seen.status === 403 ? seen.code : null });
   });
-  const foreign = createFoundationAuthenticatedApi(connection, reviewer.token);
+  const foreign = world.api(reviewer);
   const read = (id) => readFoundationBusinessEventEditor(api, { id });
   const call = async (name, args, token = owner.token, service = false) => {
     const result = await rpc(name, args, token, service);
@@ -58,8 +46,8 @@ export async function testOwnerBusinessEventEditor({
     p_category_key: "events",
     p_activity_key: reference.activities.find((row) => row.category === "events").key,
     p_detail: {
-      starts_at: "2020-01-01T00:00:00.123Z",
-      ends_at: "2020-01-01T01:00:00.123Z",
+      starts_at: `${EVENT_DAY}T00:00:00.123Z`,
+      ends_at: `${EVENT_DAY}T01:00:00.123Z`,
       timezone: "US/Eastern",
     },
   });
@@ -74,12 +62,12 @@ export async function testOwnerBusinessEventEditor({
     assert.deepEqual(value.media, []);
   }
   assert.deepEqual((await read(event.id)).event_window, {
-    starts_at: "2020-01-01T00:00:00.123Z",
-    ends_at: "2020-01-01T01:00:00.123Z",
+    starts_at: `${EVENT_DAY}T00:00:00.123Z`,
+    ends_at: `${EVENT_DAY}T01:00:00.123Z`,
     timezone: "US/Eastern",
   });
   assert.equal((await read(business.id)).event_window, null);
-  record("native-owner-business-event-core-snapshot-and-ended-alias-window");
+  record("owner-business-event-core-snapshot-and-ended-alias-window");
 
   stage("business/event actual content and media metadata roundtrip");
   const updated = await saveFoundationPostContent(api, {
@@ -124,7 +112,7 @@ export async function testOwnerBusinessEventEditor({
   assert.equal(restored.media[0].object_id, restored.media[1].object_id);
   assert.equal(Object.hasOwn(restored, "owner_id"), false);
   assert.equal(Object.hasOwn(restored.media[0], "object_key"), false);
-  record("native-owner-business-event-content-media-and-revision");
+  record("owner-business-event-content-media-and-revision");
 
   stage("business/event stored-state inspection and separate edit-copy snapshot");
   // Direct SQL establishes stored lifecycle fixtures only; the read and edit
@@ -167,7 +155,7 @@ export async function testOwnerBusinessEventEditor({
     `update private.posts set status='archived' where id='${event.id}' and owner_id='${owner.id}';`
   );
   assert.equal((await read(event.id)).status, "archived");
-  record("native-owner-business-event-stored-state-inspection-copy-isolation");
+  record("owner-business-event-stored-state-inspection-copy-isolation");
 
   stage("business/event owner kind role and current actor denials");
   assert.equal(await read(listing.id), null);
@@ -207,7 +195,7 @@ export async function testOwnerBusinessEventEditor({
   } finally {
     restrictions.restoreAccount();
   }
-  record("native-owner-business-event-authority-and-resource-denials");
+  record("owner-business-event-authority-and-resource-denials");
 
   if (controlledSql && awaitQueuedRpc) {
     stage("business/event session expiry during blocked metadata read");
@@ -236,6 +224,6 @@ export async function testOwnerBusinessEventEditor({
       restrictions.restoreSession();
     }
     assert.equal((await read(event.id)).status, "archived");
-    record("native-owner-business-event-expiry-during-blocked-read");
+    record("owner-business-event-expiry-during-blocked-read");
   }
 }

@@ -91,29 +91,29 @@ completion or export, never processing by the requester, and never by a
 moderator or an ineligible assignee; report warnings, content hides and appeals
 keep reviewers independent; a stale mail outbox lease cannot acknowledge a
 delivery; and the activation limit per period holds with free slots. These
-checks complement the ones in `scripts/test-restored-post-commands.mjs`, which
-still runs on the older prototype fixture with only some of the updates.
+checks were first made by the retired `scripts/test-restored-post-commands.mjs`
+on the older prototype fixture.
 
 The same command also runs `scripts/test-foundation-access-matrix.mjs`, the
-access matrix of the native suite run on the replayed schema instead of the
-prototype fixture, so it covers every API command an update adds. It checks that
-each command's execute grants equal the manifests and that browsers have no
-table access, builds one member's private data through the production commands
-(identity review, phone, an event with an enquiry, a business, an organisation
-application, a paid and a pending payment, a seen check, another member's report
-on the event, a saved form draft, a privacy request and a support message), then
-calls every `api` command as a signed-out visitor, a member with no rights,
-another member, an organisation administrator, each staff role, that member, and
-the service role, each call in a subtransaction that is rolled back. It fails
-when a grant or a staff capability is bypassed or wrongly refused, or when
-anyone else sees one of the member's private values or changes their rows
-outside the reviewed lists at the top of the script, or when a reviewed entry is
-no longer observed. The fingerprint includes the member's Auth user, sessions
-and authenticator apps. It also fails when a table in an application schema that
-references an account, a post, a case or a notification (or carries an account,
-contact, name, identity-document, address, bank, secret, hash, object key, IP or
-account-like uuid column, or any json, jsonb or inet column) is missing from the
-member's row fingerprint without a reviewed reason; when a command listed in
+access matrix on the replayed schema, so it covers every API command an update
+adds. It checks that each command's execute grants equal the manifests and that
+browsers have no table access, builds one member's private data through the
+production commands (identity review, phone, an event with an enquiry, a
+business, an organisation application, a paid and a pending payment, a seen
+check, another member's report on the event, a saved form draft, a privacy
+request and a support message), then calls every `api` command as a signed-out
+visitor, a member with no rights, another member, an organisation administrator,
+each staff role, that member, and the service role, each call in a
+subtransaction that is rolled back. It fails when a grant or a staff capability
+is bypassed or wrongly refused, or when anyone else sees one of the member's
+private values or changes their rows outside the reviewed lists at the top of
+the script, or when a reviewed entry is no longer observed. The fingerprint
+includes the member's Auth user, sessions and authenticator apps. It also fails
+when a table in an application schema that references an account, a post, a case
+or a notification (or carries an account, contact, name, identity-document,
+address, bank, secret, hash, object key, IP or account-like uuid column, or any
+json, jsonb or inet column) is missing from the member's row fingerprint without
+a reviewed reason; when a command listed in
 `scripts/lib/foundation-access-matrix-exercised.json` no longer reaches a
 successful answer for its intended caller; and when a fingerprint table listed
 there no longer holds any of the member's rows (rewrite that file with
@@ -142,10 +142,10 @@ public and a fingerprint equal to `fingerprint.json`. It then adds
 the sign-up hook is switched on) and seeds the test people and posts from
 `e2e/foundation/fixture/` through the real local Auth, the mail catcher and the
 production API commands. Every entry point refuses any database address that is
-not this local stack, and the copy uses the native fixture's Docker guard (see
-below), so it runs only on Docker Desktop on Windows or a GitHub-hosted Linux
-runner. `reset` rebuilds the copy; `down` deletes the stack, its data and the
-files the copy wrote (`tmp/foundation-e2e/state.json`, the fake SMS sink,
+not this local stack, and the copy uses the local Docker guard (see below), so
+it runs only on Docker Desktop on Windows or a GitHub-hosted Linux runner.
+`reset` rebuilds the copy; `down` deletes the stack, its data and the files the
+copy wrote (`tmp/foundation-e2e/state.json`, the fake SMS sink,
 `public/e2e-media/*` and `tmp/e2e-private-storage/*`, all git-ignored).
 
 The website environment blanks every key named in the root `.env*` files, so
@@ -207,64 +207,43 @@ OpenAPI manifests are checked by builds and contract tests. Canonical LF source
 bytes and generator-owned JSON formatting keep these hashes reproducible across
 Windows and CI.
 
-Local reproduction creates its own ignored evidence:
+### Which suite is the proof
 
-1. Run node scripts/prepare-foundation-native.mjs and the owned local startup.
-2. Run node --import tsx scripts/test-foundation-native.mjs.
-3. Supply that passing results.json path to node
-   scripts/build-foundation-baseline.mjs.
-4. Run node scripts/replay-foundation-baseline.mjs.
-5. Run node scripts/check-foundation-api-contracts.mjs and maintained review
-   gates.
+The database behaviour suite is the proof that foundation SQL behaves: the
+`scripts/test-foundation-*.mjs` files in `pnpm db:foundation:lifecycle-test`.
+Each replays `candidate.sql` and every file in `updates/` (what production runs)
+into the throwaway Postgres 17 container of the SQL lint gate and calls the
+production commands. CI runs them in two halves ("Database behaviour (1/2)" and
+"(2/2)") behind the required check `foundation-sql-lint`. A database change adds
+its own file to that list.
 
-The native suite also runs in CI: the `foundation-native` job
-(`.github/workflows/foundation-native.yml`) prepares the fixture, starts the
-local stack with the pinned Supabase CLI and runs `pnpm test:foundation:native`
-on an ubuntu-latest runner, then uploads the redacted `results.json` (and the
-staff-read probe record) as the `foundation-native-results` run artifact. It
-runs nightly, on manual dispatch, on every pull request and, on `main`, inside
-the CI run as part of the release gate (the deploy waits for it); when a pull
-request does not touch `database/foundation/`,
-`docs/backend-foundation/prototypes/`, `src/lib/`, `src/types/`, `src/app/api/`,
-the native scripts or the dependencies, the job passes without starting Docker.
-The fixture's Docker guard (`localDockerContext` in
-`scripts/lib/foundation-native-isolation.mjs`, also used by the browser test
-copy through `localDockerEnvironment`) accepts only Docker Desktop's local Linux
-engine pipe on Windows, or the default context on the local socket
-`/var/run/docker.sock` of a GitHub-hosted runner; it refuses TCP, SSH and other
-remote endpoints, other contexts, a `DOCKER_HOST` or `DOCKER_CONTEXT` pointing
-elsewhere, and Linux outside GitHub-hosted CI.
+Checks of commands the updates did not touch run there too, through
+`openAreaWorld` in `scripts/lib/foundation-sql-checks.mjs`, which calls the
+commands as PostgREST does (synthetic Auth users and sessions, AAL2 staff,
+concurrent calls on separate sessions) so the `src/lib/foundation` adapters can
+be used against the real schema. The area checks live in
+`scripts/lib/foundation-*-checks.mjs` and run at the end of the suite named in
+each one (organisations, sponsorships and partners in
+`scripts/test-foundation-organisations.mjs`).
 
-What each part of `pnpm test:foundation:native` proves:
+The older native suite (`scripts/test-foundation-native.mjs`, its probes and
+`scripts/test-restored-post-commands.mjs`) ran on the October prototype files in
+`docs/backend-foundation/prototypes/` with none or only some of the updates. It
+is retired: its checks that still describe current behaviour moved into the
+suites above, and CI no longer runs it. The prototype files and
+`scripts/build-foundation-baseline.mjs` stay as the record of how
+`candidate.sql` was assembled (`assembly.json` names the passing native run it
+was built from); `node scripts/prepare-foundation-native.mjs`,
+`pnpm foundation:native:start` and `pnpm foundation:baseline:replay` still start
+that fixture for the baseline rehearsal below.
 
-- `scripts/test-foundation-native.mjs` and its two probes build the **prototype
-  baseline**: the 41 files in `docs/backend-foundation/prototypes/` that
-  `candidate.sql` was assembled from, plus fixture-only drivers, with **none**
-  of the files in `updates/` applied. The suite checks that every installed
-  function body matches those prototypes, so its results describe the baseline
-  behaviour, not the bodies production runs after the updates. On the replayed
-  schema (`candidate.sql` plus every update), the CI job `foundation-sql-lint`
-  tests the behaviour of four updates with
-  `scripts/test-foundation-lifecycle-guards.mjs`
-  (`pnpm db:foundation:lifecycle-test`): `20261109073519_post_lifecycle_guards`,
-  `20261109104020_post_expiry_rules`, `20261109224337_fix_post_command_target`
-  and `20261110045944_intro_trial_at_first_approval`. It tests the staff rules
-  listed above with `scripts/test-foundation-staff-rules.mjs`. Other updates are
-  not behaviour-tested on the replayed schema by these two scripts, but every
-  API command they add is swept by `scripts/test-foundation-access-matrix.mjs`.
-- `scripts/test-restored-post-commands.mjs` applies a fixed list of 44 of the
-  update files on top of that prototype fixture inside one transaction, tests
-  the restored-frontend commands (posting forms, staff moderation, identity
-  review, governance, reports, privacy requests, staff roles, payments,
-  partners, organisations, autosave) and rolls everything back. It does not
-  apply the later updates or five earlier ones, so it is a regression net for
-  those commands, not proof of the production schema. Its redacted record is
-  written to `tmp/backend-reconciliation/native-post-commands.json` and uploaded
-  with the other native results.
-
-If replay changes generated types captured by the native run, repeat steps 2–4
-with the refreshed inputs. The final native source hashes and clean replay must
-match the same working bytes; an earlier passing record remains historical.
+The local Docker guard (`localDockerContext` in
+`scripts/lib/foundation-native-isolation.mjs`, used by that fixture and by the
+browser test copy through `localDockerEnvironment`) accepts only Docker
+Desktop's local Linux engine pipe on Windows, or the default context on the
+local socket `/var/run/docker.sock` of a GitHub-hosted runner; it refuses TCP,
+SSH and other remote endpoints, other contexts, a `DOCKER_HOST` or
+`DOCKER_CONTEXT` pointing elsewhere, and Linux outside GitHub-hosted CI.
 
 The empty-baseline rehearsal copies the local CLI Auth definitions, ownership,
 permissions and component migration ledger, without copying accounts or
@@ -332,13 +311,13 @@ Every staff role (moderator, governor, admin) needs a verified authenticator app
 12 hours old; sensitive capabilities need one under 15 minutes. A session raised
 by any other factor type grants nothing. An event trigger enables row level
 security on every new table in public, api, private and internal, and refuses
-any change that would leave an application table without it. The native access
-matrix calls every production API command as a signed-out visitor, another
-account, an unverified account, an organisation administrator and each staff
-role, with the owner's real identifiers and current revisions, and fails if any
-of the owner's private values (legal surname, phone, email, enquiries, identity,
-payment and application records) appear outside a short reviewed list, or if
-anyone else changes the owner's data. Before cutover,
+any change that would leave an application table without it. The access matrix
+(`scripts/test-foundation-access-matrix.mjs`) calls every production API command
+as a signed-out visitor, another account, an unverified account, an organisation
+administrator and each staff role, with the owner's real identifiers and current
+revisions, and fails if any of the owner's private values (legal surname, phone,
+email, enquiries, identity, payment and application records) appear outside a
+short reviewed list, or if anyone else changes the owner's data. Before cutover,
 scripts/check-foundation-hosted-exposure.mjs probes the hosted Data API with the
 publishable key: private and internal must stay unexposed, GraphQL must answer
 nothing, and from cutover api must be the only exposed schema.
@@ -358,7 +337,4 @@ domain adapter. Return both success and error responses through respond() to
 preserve refresh/clear cookies and private browser/CDN cache headers. No client
 or context may be shared across requests. Existing routes use these bridges when
 the data backend is `foundation`, as it is in production; they do not provision
-Auth accounts. A bounded local transport check is available with node
---conditions=react-server --import tsx
-scripts/probe-foundation-staff-adapter.mjs --request-session after preparing the
-owned native fixture; it never targets hosted projects.
+Auth accounts.

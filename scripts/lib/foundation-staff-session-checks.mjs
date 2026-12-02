@@ -1,52 +1,20 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { createPostingVerifier } from "./foundation-trusted-posting-fixture.mjs";
 
 // Synthetic local proof that every staff role needs a verified authenticator
 // app and a TOTP verification within 12 hours for any staff action, and within
-// 15 minutes for sensitive ones. Clock aging edits only the local Auth AMR
-// claim rows of synthetic sessions; no JWT is fabricated.
-export async function testStaffSessionPolicy({
-  createUser,
-  rpc,
-  sql,
-  record,
-  fixtureAdminId,
-  stage,
-}) {
+// 15 minutes for sensitive ones. Aging moves the time of the authenticator
+// code in the session's claims (as GoTrue reports it in amr).
+export async function testStaffSessionPolicy(world) {
+  const { rpc, sql, record, stage } = world;
   stage("staff session policy real TOTP staff");
-  const claimsOf = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url"));
   const age = async (user, interval) => {
-    const session = claimsOf(user.token).session_id;
-    assert.match(interval, /^[0-9]+ (?:minutes|hours)$/);
-    assert.equal(
-      sql(
-        "with aged as (update auth.mfa_amr_claims set created_at=clock_timestamp()-interval '" +
-          interval +
-          "',updated_at=clock_timestamp()-interval '" +
-          interval +
-          "' where session_id='" +
-          session +
-          "' and authentication_method='totp' returning 1) select count(*) from aged;"
-      ),
-      "1"
-    );
-    const refreshed = await user.member.auth.refreshSession();
-    assert.equal(refreshed.error, null);
-    user.token = refreshed.data.session.access_token;
-    const claims = claimsOf(user.token);
-    assert.equal(claims.aal, "aal2");
-    assert.equal(claims.session_id, session);
+    const [amount, unit] = interval.split(" ");
+    user.totpAt = Math.floor(Date.now() / 1000) - Number(amount) * (unit === "hours" ? 3600 : 60);
   };
   const staff = {};
   for (const role of ["moderator", "governor", "admin"]) {
-    const user = await createPostingVerifier({
-      createUser,
-      sql,
-      fixtureAdminId,
-      role,
-      label: "session-policy-" + role,
-    });
+    const user = await world.createStaff("session-policy-" + role, role);
     staff[role] = user;
   }
   // Routine (no recent-MFA flag) and sensitive commands per role. Sensitive
@@ -61,7 +29,7 @@ export async function testStaffSessionPolicy({
   for (const role of Object.keys(routine)) assert.equal((await routine[role]()).status, 200, role);
   const fresh = await sensitive();
   assert.notEqual(fresh.status, 403);
-  record("native-staff-session-fresh-totp-routine-and-sensitive-authority");
+  record("staff-session-fresh-totp-routine-and-sensitive-authority");
 
   stage("staff session policy aged TOTP");
   for (const role of Object.keys(routine)) await age(staff[role], "11 hours");
@@ -75,12 +43,12 @@ export async function testStaffSessionPolicy({
     assert.equal(expired.status, 403, role);
     assert.equal(expired.data.message, "staff second-factor verification expired", role);
   }
-  record("native-staff-session-every-role-totp-expires-after-12-hours-sensitive-after-15-minutes");
+  record("staff-session-every-role-totp-expires-after-12-hours-sensitive-after-15-minutes");
 
   stage("staff session policy authenticator removal");
   // A fresh TOTP verification restores authority without a new sign-in.
   for (const role of Object.keys(routine)) {
-    await staff[role].refresh(true);
+    delete staff[role].totpAt;
     assert.equal((await routine[role]()).status, 200, role);
   }
   // A live AAL2 session whose account has no verified TOTP factor (factor
@@ -100,24 +68,19 @@ export async function testStaffSessionPolicy({
       const denied = await rpc("my_queue_claims", {}, governor.token);
       assert.equal(denied.status, 403);
       assert.equal(denied.data.message, "verified authenticator app required");
-      assert.equal(claimsOf(governor.token).aal, "aal2");
     } finally {
       assert.equal(factorRow("status='verified',factor_type='totp'"), "1");
     }
   }
   assert.equal((await rpc("my_queue_claims", {}, governor.token)).status, 200);
-  // Removing the authenticator through Auth also ends staff authority.
+  // Removing the authenticator (as Auth does on unenrolment) also ends staff
+  // authority.
   const moderator = staff.moderator;
-  const factors = await moderator.member.auth.mfa.listFactors();
-  assert.equal(factors.error, null);
-  assert.equal(
-    (await moderator.member.auth.mfa.unenroll({ factorId: factors.data.totp[0].id })).error,
-    null
-  );
+  sql("delete from auth.mfa_factors where user_id='" + moderator.id + "';");
   assert.equal(
     sql("select count(*) from auth.mfa_factors where user_id='" + moderator.id + "';"),
     "0"
   );
   assert.equal((await rpc("my_queue_claims", {}, moderator.token)).status, 403);
-  record("native-staff-session-aal2-token-without-verified-authenticator-grants-nothing");
+  record("staff-session-aal2-token-without-verified-authenticator-grants-nothing");
 }

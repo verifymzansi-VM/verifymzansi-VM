@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
 import {
   FoundationInboxError,
   buildFoundationEnquiry,
@@ -8,37 +7,24 @@ import {
   readFoundationEnquiries,
   readFoundationInboxCounts,
   readFoundationNotifications,
+  readFoundationPresentedEnquiries,
   setFoundationEnquiryStatus,
 } from "../../src/lib/foundation/owner-inbox.ts";
-import {
-  attachFixtureCover,
-  createPostingVerifier,
-  createTrustedPostingFixture,
-  publishFixturePost,
-} from "./foundation-trusted-posting-fixture.mjs";
+import { attachFixtureCover, publishFixturePost } from "./foundation-trusted-posting-fixture.mjs";
 import reference from "../../src/lib/domains/taxonomy/reference.json" with { type: "json" };
 
 // Synthetic local proof of enquiries, notifications and owner signals. Hosted
 // Realtime delivery is exercised separately against the target project.
-export async function testOwnerInbox({
-  createUser,
-  rpc,
-  sql,
-  sqlFails,
-  componentSql,
-  record,
-  connection,
-  fixtureAdminId,
-  stage,
-}) {
+export async function testOwnerInbox(world) {
+  const { createUser, rpc, sql, sqlFails, componentSql, record, stage } = world;
   stage("owner inbox live posts");
-  const reviewer = await createPostingVerifier({ createUser, sql, fixtureAdminId });
-  const fixture = createTrustedPostingFixture({ rpc, sql, reviewer });
+  const reviewer = world.reviewer;
+  const fixture = world.fixture;
   const owner = await createUser("inbox-owner");
   const buyer = await createUser("inbox-buyer");
   const stranger = await createUser("inbox-stranger");
   await fixture.ready(owner);
-  const typed = (user) => createFoundationAuthenticatedApi(connection, user.token);
+  const typed = (user) => world.api(user);
   const call = async (name, body, user = owner, service = false) => {
     const response = await rpc(name, body, user?.token ?? null, service);
     assert.equal(response.status, 200, "inbox fixture " + name);
@@ -149,7 +135,7 @@ export async function testOwnerInbox({
     buildFoundationEnquiry({ request_id: randomUUID(), ...enquiry, sender: owner.id }, null)
   );
   assert.equal(rows(), before);
-  record("native-inbox-service-only-submission-and-refusals-roll-back");
+  record("inbox-service-only-submission-and-refusals-roll-back");
 
   // Hosted Realtime is absent locally: a recording stand-in proves the exact,
   // content-free private signal, then is removed.
@@ -160,7 +146,10 @@ export async function testOwnerInbox({
     "t"
   );
   componentSql(
-    "create table realtime.inbox_signal_calls(payload jsonb,event text,topic text,private boolean);" +
+    // The replayed schema has no Realtime component: a stand-in schema holds the
+    // recorder (internal.signal_owner_inbox calls realtime.send when present).
+    "create schema if not exists realtime;" +
+      "create table realtime.inbox_signal_calls(payload jsonb,event text,topic text,private boolean);" +
       "create function realtime.send(payload jsonb,event text,topic text,private boolean) returns void " +
       "language sql security definer set search_path=pg_catalog " +
       "as 'insert into realtime.inbox_signal_calls values(payload,event,topic,private)';"
@@ -244,7 +233,7 @@ export async function testOwnerInbox({
     ),
     "3"
   );
-  record("native-inbox-idempotent-submission-confirmed-email-derived-and-private-signal");
+  record("inbox-idempotent-submission-confirmed-email-derived-and-private-signal");
 
   // LIM-SQL-enquiry-per-sender-post-day (docs/testing/limits-register.json)
   stage("owner inbox flood limits");
@@ -255,7 +244,7 @@ export async function testOwnerInbox({
   const limited = await submit({ ...enquiry, buyer_email: "flood@example.org" });
   assert.equal(limited.status, 429);
   assert.equal(limited.data.details, "enquiry_limit");
-  record("native-inbox-per-post-sender-flood-limit");
+  record("inbox-per-post-sender-flood-limit");
 
   stage("owner inbox owner reads and status");
   const mine = await readFoundationEnquiries(typed(owner), { limit: 2 });
@@ -266,6 +255,13 @@ export async function testOwnerInbox({
   assert.equal(rest.items.length, 4);
   assert.equal(rest.next_cursor, null);
   assert.equal(new Set([...mine.items, ...rest.items].map((x) => x.id)).size, 6);
+  // The website's presented list (list_my_frontend_enquiries) shows the same six.
+  const presented = await readFoundationPresentedEnquiries(typed(owner), { limit: 50 });
+  assert.deepEqual(
+    new Set(presented.items.map((x) => x.id)),
+    new Set([...mine.items, ...rest.items].map((x) => x.id))
+  );
+  assert.deepEqual((await readFoundationPresentedEnquiries(typed(buyer))).items, []);
   assert.equal(
     [...mine.items, ...rest.items].find((x) => x.id === confirmedId).post_title,
     "Synthetic inbox event 1"
@@ -288,10 +284,22 @@ export async function testOwnerInbox({
   );
   const read = await setFoundationEnquiryStatus(typed(owner), { id: confirmedId, status: "read" });
   assert.equal(read.status, "read");
-  assert.deepEqual(await readFoundationInboxCounts(typed(owner)), {
-    unread_enquiries: 5,
-    unread_notifications: 5,
-  });
+  // Other notices (such as the accepted ID check) now reach the owner too: five
+  // unread enquiry notices among all their unread notices.
+  const counts = await readFoundationInboxCounts(typed(owner));
+  assert.equal(counts.unread_enquiries, 5);
+  const unread = (kind) =>
+    Number(
+      sql(
+        "select count(*) from private.notifications where account_id='" +
+          owner.id +
+          "' and read_at is null" +
+          (kind ? " and kind='" + kind + "'" : "") +
+          ";"
+      )
+    );
+  assert.equal(unread("enquiry_received"), 5);
+  assert.equal(counts.unread_notifications, unread());
   sqlFails(
     "update private.enquiries set message='Changed synthetic text' where id='" + confirmedId + "';",
     "23514"
@@ -300,9 +308,16 @@ export async function testOwnerInbox({
     "update private.enquiries set owner_id='" + buyer.id + "' where id='" + confirmedId + "';",
     "23514"
   );
-  record("native-inbox-owner-only-reads-status-pagination-and-immutable-content");
+  record("inbox-owner-only-reads-status-pagination-and-immutable-content");
 
   stage("owner inbox notifications");
+  // The owner's other notices (such as the accepted ID check) are read first,
+  // so the counts below are the enquiry notices' alone.
+  sql(
+    "update private.notifications set read_at=clock_timestamp() where account_id='" +
+      owner.id +
+      "' and kind<>'enquiry_received' and read_at is null;"
+  );
   const notes = await readFoundationNotifications(typed(owner), { limit: 50 });
   assert.equal(notes.items.length, 6);
   assert.equal(notes.unread_count, 5);
@@ -322,7 +337,7 @@ export async function testOwnerInbox({
     unread_count: 0,
   });
   sqlFails("update private.notifications set read_at=null where id='" + one + "';", "23514");
-  record("native-inbox-notifications-owner-only-and-first-read-immutable");
+  record("inbox-notifications-owner-only-and-first-read-immutable");
 
   stage("owner inbox realtime join authority");
   const claims = (user) => JSON.parse(Buffer.from(user.token.split(".")[1], "base64url"));
@@ -330,6 +345,8 @@ export async function testOwnerInbox({
     sql(
       "begin; set local role authenticated; select set_config('request.jwt.claims','" +
         JSON.stringify({ ...claims(user), session_id: sessionId }) +
+        "',true); select set_config('request.jwt.claim.sub','" +
+        user.id +
         "',true); select internal.can_receive_owner_topic('" +
         topic +
         "'); rollback;"
@@ -350,7 +367,7 @@ export async function testOwnerInbox({
       ),
       "f"
     );
-  record("native-inbox-private-topic-join-requires-own-live-session");
+  record("inbox-private-topic-join-requires-own-live-session");
 
   stage("owner inbox retention and account deletion");
   sql(
@@ -401,5 +418,5 @@ export async function testOwnerInbox({
     ),
     "1:0"
   );
-  record("native-inbox-retention-purge-service-only-and-sender-deletion-keeps-owner-copy");
+  record("inbox-retention-purge-service-only-and-sender-deletion-keeps-owner-copy");
 }

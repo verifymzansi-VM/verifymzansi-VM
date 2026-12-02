@@ -7,9 +7,8 @@
 // 20261105053509_restored_member_appeals.sql), mail outbox lease fencing and
 // the activation limit per period.
 //
-// scripts/test-restored-post-commands.mjs checked most of these first, but on
-// the older prototype fixture, which carries only some of the updates. This
-// script replays ALL of database/foundation (prelude, candidate.sql, every
+// The retired scripts/test-restored-post-commands.mjs checked most of these
+// first, on the older prototype fixture. This script replays ALL of database/foundation (prelude, candidate.sql, every
 // update: what production runs) into the throwaway, network-less Postgres 17
 // container of the SQL lint gate, then calls the production API commands:
 // members and staff as `authenticated` with synthetic JWT claims and live
@@ -27,8 +26,15 @@
 // released content hold restore the post as it does for a verified owner.
 import assert from "node:assert/strict";
 import { replaySteps } from "./lib/foundation-replay.mjs";
-import { createChecks, sqlHelpers } from "./lib/foundation-sql-checks.mjs";
+import { createChecks, sqlHelpers, openAreaWorld } from "./lib/foundation-sql-checks.mjs";
 import { applySteps, startLintDatabase } from "./lib/foundation-sql-lint.mjs";
+import { testStaffEventDuplicateFlags } from "./lib/foundation-staff-event-flags-checks.mjs";
+import { testStaffSessionPolicy } from "./lib/foundation-staff-session-checks.mjs";
+import {
+  testStaffControls,
+  testDecisionWithdrawal,
+} from "./lib/foundation-restored-command-checks.mjs";
+import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
 
 // md5 of the full production definition of internal.current_verified_identity
 // (body, volatility, security, search_path) after every update.
@@ -997,6 +1003,25 @@ try {
       1
     );
   });
+  // Area checks on the fully replayed schema, through the production API as
+  // PostgREST calls it (scripts/lib/foundation-sql-checks.mjs openAreaWorld).
+  const area = await openAreaWorld(
+    database,
+    { passed: [], current },
+    { createTrustedPostingFixture }
+  );
+  try {
+    await check("moved: duplicate event flags and reports", () =>
+      testStaffEventDuplicateFlags(area)
+    );
+    await check("moved: staff session policy", () => testStaffSessionPolicy(area));
+    await check("moved: governance, restrictions, settings, hand-offs, support mail", () =>
+      testStaffControls(area)
+    );
+    await check("moved: decision withdrawal", () => testDecisionWithdrawal(area));
+  } finally {
+    area.close();
+  }
 } catch (error) {
   console.error(`FAIL ${current()}`);
   throw error;

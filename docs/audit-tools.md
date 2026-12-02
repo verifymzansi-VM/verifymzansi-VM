@@ -74,9 +74,9 @@ recorded fingerprint (including grants and row level security) by
 security on every table, no PUBLIC execute, no SECURITY DEFINER in `api`, a
 fixed `search_path` on every function, browser-role execute on `internal`
 functions only behind an `api` function, no functions in `private`), and its
-access rules are exercised by the native suite (`foundation-native`). A check of
-the hosted project's own security settings is not part of the release gate any
-more.
+access rules are exercised by the database behaviour suite
+(`foundation-sql-lint`). A check of the hosted project's own security settings
+is not part of the release gate any more.
 
 License reports fail closed on JSON/shape errors, unknown expressions and
 restricted license terms. The existing FFmpeg 0.12.9 exception requires the
@@ -120,8 +120,8 @@ copy").
 
 The PGlite lanes, `test:db:isolated` and the static migration checks covered
 only the retired `supabase/migrations` schema and were retired with it.
-Production's schema is rebuilt and checked by `foundation-replay`,
-`foundation-sql-lint` and `foundation-native`.
+Production's schema is rebuilt and checked by `foundation-replay` and
+`foundation-sql-lint` (with the database behaviour suite).
 
 The release gate's `browser` check runs `test:e2e:foundation`: the browser tests
 of the restored website (`e2e/foundation/`) in Chromium and mobile Chrome

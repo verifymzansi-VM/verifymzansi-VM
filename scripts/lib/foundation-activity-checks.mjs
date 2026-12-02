@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
 import {
   createFoundationPostDraft,
   readFoundationPostDraft,
@@ -7,19 +6,12 @@ import {
 import { readCoreDraft } from "../../src/lib/domains/posts/identity.ts";
 import reference from "../../src/lib/domains/taxonomy/reference.json" with { type: "json" };
 
-export async function testCoreActivityCreation({
-  createUser,
-  reviewer,
-  connection,
-  rpc,
-  sql,
-  record,
-  stage,
-}) {
+export async function testCoreActivityCreation(world) {
+  const { createUser, reviewer, rpc, sql, record, stage } = world;
   stage("activity creation fresh real owner");
   const owner = await createUser("activity-owner");
-  const api = createFoundationAuthenticatedApi(connection, owner.token);
-  const foreign = createFoundationAuthenticatedApi(connection, reviewer.token);
+  const api = world.api(owner);
+  const foreign = world.api(reviewer);
   const choices = (category) => reference.activities.filter((row) => row.category === category);
   const eventActivity = choices("events")[0].key;
   const tourismActivity = choices("tourism_hospitality")[0].key;
@@ -56,14 +48,14 @@ export async function testCoreActivityCreation({
   });
   assert.ok(!context.includes("'"));
   const positional = sql(
-    `begin; do $ctx$ begin perform set_config('request.jwt.claims','${context}',true); end $ctx$; set local role authenticated; select api.create_core_draft('listing','market','electronics','{}'::jsonb); rollback;`
+    `begin; do $ctx$ begin perform set_config('request.jwt.claims','${context}',true); perform set_config('request.jwt.claim.sub','${owner.id}',true); end $ctx$; set local role authenticated; select api.create_core_draft('listing','market','electronics','{}'::jsonb); rollback;`
   );
   const positionalDto = readCoreDraft(
     JSON.parse(positional.split("\n").find((line) => line.startsWith("{")))
   );
   assert.equal(Object.keys(positionalDto).length, 6);
   assert.equal(count(), 1);
-  record("native-activity-legacy-four-named-http-and-four-positional-sql-compatibility");
+  record("activity-legacy-four-named-http-and-four-positional-sql-compatibility");
 
   stage("activity real canonical create and identity restore");
   const event = await createFoundationPostDraft(api, {
@@ -109,7 +101,7 @@ export async function testCoreActivityCreation({
     );
   }
   assert.equal(count(), 4);
-  record("native-activity-required-event-tourism-and-optional-business-sdk-roundtrip");
+  record("activity-required-event-tourism-and-optional-business-sdk-roundtrip");
 
   stage("activity invalid pairs leave no partial rows");
   const invalid = [
@@ -159,7 +151,7 @@ export async function testCoreActivityCreation({
     )
   );
   assert.deepEqual(children, { listing: 2, business: 2, event: 1 });
-  record("native-activity-invalid-pairs-atomicity-explicit-null-and-unchanged-draft-quota");
+  record("activity-invalid-pairs-atomicity-explicit-null-and-unchanged-draft-quota");
 
   stage("activity authority and exact signatures");
   for (const service of [false, true])
@@ -214,5 +206,5 @@ export async function testCoreActivityCreation({
       serviceExecute: false,
     }))
   );
-  record("native-activity-current-authority-single-defaulted-signature-and-exact-grants");
+  record("activity-current-authority-single-defaulted-signature-and-exact-grants");
 }

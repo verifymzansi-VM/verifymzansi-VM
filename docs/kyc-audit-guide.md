@@ -49,11 +49,11 @@ exist. Unsupported provider names fail instead of falling back silently.
 
 `test:kyc` discovers maintained KYC/encryption/review regression files. The
 retired source schema's database lanes (`test:kyc:db`, `test:db:isolated`) were
-removed; the live schema is checked by `foundation-replay` and
-`foundation-native`. The retired stub suite's synthetic KYC scenarios
-(`test:browser:isolated`) were removed on 2026-11-11. The signed-in KYC journey
-(ID and selfie through the website, staff claim and review, acceptance) runs on
-the production schema in the foundation browser suite
+removed; the live schema is checked by `foundation-replay` and the database
+behaviour suite (`foundation-sql-lint`). The retired stub suite's synthetic KYC
+scenarios (`test:browser:isolated`) were removed on 2026-11-11. The signed-in
+KYC journey (ID and selfie through the website, staff claim and review,
+acceptance) runs on the production schema in the foundation browser suite
 (`e2e/foundation/member-post-publish.spec.ts`,
 `e2e/foundation/staff-review.spec.ts`), part of the main release gate. The
 high-risk governance screens have no browser test there yet

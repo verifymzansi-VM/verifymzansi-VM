@@ -1,30 +1,29 @@
 import { captureFoundationFinancialState } from "./foundation-financial-snapshot.mjs";
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
-import { createFoundationPublicApi } from "../../src/lib/foundation/public-api.ts";
 import { readFoundationPublicPost } from "../../src/lib/foundation/public-post.ts";
 import { saveFoundationPostContent } from "../../src/lib/foundation/post-content.ts";
 
 // Real core publication commands; scanner finalization is synthetic metadata.
 // SQL clock aging is explicit fixture setup, never an owner permission.
-export async function testEventContextApprovals({
-  owner,
-  reviewer,
-  connection,
-  rpc,
-  sql,
-  record,
-  stage,
-  controlledSql,
-  awaitQueuedRpc,
-  api,
-  read,
-  save,
-  call,
-  eventKeys,
-}) {
+export async function testEventContextApprovals(world) {
+  const {
+    owner,
+    reviewer,
+    rpc,
+    sql,
+    record,
+    stage,
+    controlledSql,
+    awaitQueuedRpc,
+    api,
+    read,
+    save,
+    call,
+    eventKeys,
+  } = world;
   stage("event public client and financial snapshot setup");
-  const publicApi = createFoundationPublicApi(connection),
+  const publicApi = world.publicApi,
     detail = (id) => readFoundationPublicPost(publicApi, { id });
   const prefix = "ctxevt" + randomBytes(4).toString("hex");
   const window = () => ({
@@ -184,45 +183,10 @@ export async function testEventContextApprovals({
   const main = await makeEvent("main"),
     published = main.visible.published_at;
   assert.equal(finances(), financialBefore);
-  // Synthetic capability setup; settlement below uses real local API transactions.
+  // Synthetic capability setup. (A paid boost window on the event was set up
+  // here until paid add-ons were retired: 20261125044115_retire_paid_addons.sql.)
   sql(
-    `insert into private.entitlements(owner_id,source,area,granted_by,slot_capacity,max_photos,max_videos,starts_at,ends_at,addon_capabilities) values('${owner.id}','staff_grant','tourism_events','${reviewer.id}',1,10,1,clock_timestamp()-interval '1 hour',clock_timestamp()+interval '7 days',array['boost']);`
-  );
-  const addon = JSON.parse(
-    sql(
-      "select jsonb_build_object('id',id,'amount',price_cents) from private.addon_versions where kind='boost' and retired_at is null order by version desc limit 1;"
-    )
-  );
-  const payment = await call("start_checkout", { p_product_id: addon.id, p_target_post: main.id });
-  const request = prefix + "-request";
-  await call(
-    "attach_provider_request",
-    { p_payment_id: payment.payment_id, p_request_id: request },
-    null,
-    true
-  );
-  const settled = await call(
-    "apply_provider_event",
-    {
-      p_event: {
-        payload_sha256: createHash("sha256").update(prefix).digest("hex"),
-        merchant_reference: payment.merchant_reference,
-        provider_request_id: request,
-        provider_transaction_id: prefix + "-txn",
-        status: "complete",
-        amount_cents: addon.amount,
-        currency: "ZAR",
-      },
-    },
-    null,
-    true
-  );
-  assert.equal(settled.outcome, "completed");
-  assert.equal(
-    sql(
-      `select count(*) from private.post_addon_windows where post_id='${main.id}' and payment_id='${payment.payment_id}';`
-    ),
-    "1"
+    `insert into private.entitlements(owner_id,source,area,granted_by,slot_capacity,max_photos,max_videos,starts_at,ends_at) values('${owner.id}','staff_grant','tourism_events','${reviewer.id}',1,10,1,clock_timestamp()-interval '1 hour',clock_timestamp()+interval '7 days');`
   );
   financialBefore = finances();
   await contextDenied(main.id, main.editor.revision);
@@ -299,9 +263,8 @@ export async function testEventContextApprovals({
   );
   await archive(main.id);
   assert.equal(finances(), financialBefore);
-  record("native-event-context-real-publication-reject-extend-shorten-and-two-edit-cap", {
+  record("event-context-real-publication-reject-extend-shorten-and-two-edit-cap", {
     financialSnapshot: JSON.parse(financialBefore),
-    targetPaidWindow: true,
   });
 
   const ageOriginal = (original, mode) => {
@@ -328,10 +291,12 @@ export async function testEventContextApprovals({
     const original = await makeEvent(which + "-before");
     if (which === "original") ageOriginal(original, "original");
     const w = window();
-    if (which === "copy") w.ends_at = new Date(Date.now() - 1000).toISOString();
+    // An edit cannot be saved with an end already past, so the copy ends 5 s
+    // from now and is reviewed after that.
+    if (which === "copy") w.ends_at = new Date(Date.now() + 5000).toISOString();
     const pending = await copyAndSubmit(original, w),
       claim = await claims(pending.id, pending.revision);
-    if (which === "original") await new Promise((resolve) => setTimeout(resolve, 5500));
+    await new Promise((resolve) => setTimeout(resolve, 5500));
     const before = physical(original.id),
       denied = await moderation(pending.id, pending.revision, claim);
     assert.equal(denied.status, 409);
@@ -341,7 +306,7 @@ export async function testEventContextApprovals({
     else assert.equal(await detail(original.id), null);
     await cleanupDenied(original, pending);
     assert.equal(finances(), financialBefore);
-    record(`native-event-${which}-deadline-before-approval-rolls-back`);
+    record(`event-${which}-deadline-before-approval-rolls-back`);
   }
 
   if (controlledSql && awaitQueuedRpc) {
@@ -421,7 +386,7 @@ export async function testEventContextApprovals({
       else assert.equal(await detail(original.id), null);
       await cleanupDenied(original, pending);
       assert.equal(finances(), financialBefore);
-      record(`native-event-${scenario}-wait-fresh-eligibility-and-exact-rollback`);
+      record(`event-${scenario}-wait-fresh-eligibility-and-exact-rollback`);
     }
   }
 
@@ -451,5 +416,5 @@ export async function testEventContextApprovals({
   synchronized(paused.id);
   assert.equal(finances(), financialBefore);
   await archive(paused.id);
-  record("native-event-paused-approval-preserves-state-publication-stamps-and-financial-rows");
+  record("event-paused-approval-preserves-state-publication-stamps-and-financial-rows");
 }

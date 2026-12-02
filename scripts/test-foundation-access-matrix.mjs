@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Access matrix of the production (foundation) schema: candidate.sql plus every
 // update in database/foundation/updates/, replayed exactly as production runs
-// it. scripts/lib/foundation-access-matrix-native.mjs makes the same sweep on
-// the older prototype fixture, which carries none of the updates; this one
-// covers every API command the updates added (staff payments, invoices and
+// it (the retired native suite made an older copy of this sweep on the
+// October prototype fixture). It covers every API command the updates added (staff payments, invoices and
 // refunds, account closure and erasure, phone bans, payment limits, ...).
 //
 // It replays database/foundation (prelude, candidate.sql, every update) into
@@ -45,11 +44,10 @@
 // authenticator app and an AAL2 session), as the other replayed-schema checks
 // do; everything else goes through the production API commands.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { replaySteps } from "./lib/foundation-replay.mjs";
-import { createChecks, sqlHelpers } from "./lib/foundation-sql-checks.mjs";
+import { createChecks, openRpcHarness, sqlHelpers } from "./lib/foundation-sql-checks.mjs";
 import { applySteps, startLintDatabase } from "./lib/foundation-sql-lint.mjs";
 import {
   buildAccessOwnerWorld,
@@ -472,7 +470,7 @@ const FREE_FORM_TYPES = ["json", "jsonb", "json[]", "jsonb[]", "inet", "cidr"];
 const { check, current, passed } = createChecks();
 const started = Date.now();
 const database = await startLintDatabase({ log: (line) => console.log(line) });
-let session;
+let harness;
 try {
   const { steps, updates } = replaySteps();
   applySteps(database, steps);
@@ -739,159 +737,24 @@ try {
   });
 
   // ------------------------------------------------------ calling commands
-  // One psql session for every call. vmtest.try runs one command as the given
-  // role and JWT claims inside a subtransaction, catches its error, and (for
-  // the sweep) fingerprints owner A's rows before and after it and rolls it
-  // back, so every call sees the same world.
+  // The shared caller (openRpcHarness): vmrpc.try runs one command as the
+  // given role and JWT claims inside a subtransaction, catches its error, and
+  // for the sweep fingerprints owner A's rows with vmrpc.digest before and
+  // after it and rolls it back, so every call sees the same world.
   // One jsonb_build_object per table (a function takes at most 100 arguments).
   const ownerDigest = OWNER_TABLES.map(
     ([table, where]) =>
       `jsonb_build_object('${table}',(select md5(coalesce(string_agg(to_jsonb(t)::text,'|' order by to_jsonb(t)::text),'')) from ${relation(table)} t where ${where.replaceAll("$1", "p_owner")}))`
   ).join("||");
-  sql(`create schema vmtest;
-    create function vmtest.member(p_label text) returns jsonb language plpgsql as $$
-    declare uid uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); mail text:=p_label||'-'||uid||'@example.invalid'; begin
-      insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
-        values(uid,mail,now(),jsonb_build_object('display_name','Fixture '||initcap(p_label)));
-      insert into auth.sessions(id,user_id,aal) values(sid,uid,'aal1');
-      return jsonb_build_object('id',uid,'session',sid,'email',mail);
-    end$$;
-    create function vmtest.staff(p_label text,p_role text) returns jsonb language plpgsql as $$
-    declare m jsonb:=vmtest.member(p_label); begin
-      update auth.sessions set aal='aal2' where id=(m->>'session')::uuid;
-      insert into auth.mfa_factors(user_id,factor_type,status) values((m->>'id')::uuid,'totp','verified');
-      insert into private.staff_roles(user_id,role) values((m->>'id')::uuid,p_role);
-      return m;
-    end$$;
-    -- plpgsql keeps the plan of the digest query for the session.
-    create function vmtest.digest(p_owner uuid) returns jsonb language plpgsql as $$
-      begin return ${ownerDigest}; end $$;
-    create function vmtest.try(p_role text,p_claims jsonb,p_call text,p_owner uuid) returns jsonb
-    language plpgsql as $$
-    declare v_data jsonb; v_ok boolean:=false; v_state text; v_message text; v_detail text; v_hint text;
-      v_before jsonb; v_after jsonb; v_changed text[]:='{}';
-    begin
-      if p_owner is not null then v_before:=vmtest.digest(p_owner); end if;
-      begin
-        perform set_config('request.jwt.claims',coalesce(p_claims::text,''),true);
-        perform set_config('request.jwt.claim.sub',coalesce(p_claims->>'sub',''),true);
-        perform set_config('role',p_role,true);
-        execute p_call into v_data;
-        perform set_config('role','none',true);
-        v_ok:=true;
-        if p_owner is not null then
-          v_after:=vmtest.digest(p_owner);
-          select coalesce(array_agg(k order by k),'{}') into v_changed from jsonb_object_keys(v_before) k
-            where v_before->k is distinct from v_after->k;
-          raise exception using errcode='VMRB0';
-        end if;
-      exception
-        when sqlstate 'VMRB0' then null;
-        when others then
-          get stacked diagnostics v_state=returned_sqlstate,v_message=message_text,
-            v_detail=pg_exception_detail,v_hint=pg_exception_hint;
-      end;
-      return jsonb_build_object('ok',v_ok,'data',v_data,'code',v_state,'message',v_message,
-        'details',v_detail,'hint',v_hint,'changed',to_jsonb(v_changed));
-    end$$;`);
-
-  session = openPsqlSession(database.name);
-  const types = new Map(
-    catalogue.map((fn) => [fn.name, new Map(fn.args.map((a) => [a.name, a.type]))])
-  );
-  const literal = (value, type) => {
-    if (value === null || value === undefined) return `null::${type}`;
-    if (type.endsWith("[]"))
-      return `array[${value.map((v) => literal(v, type.slice(0, -2))).join(",")}]::${type}`;
-    const text = typeof value === "object" ? JSON.stringify(value) : String(value);
-    return `'${text.replaceAll("'", "''")}'::${type}`;
-  };
-  const callSql = (name, body) => {
-    const argTypes = types.get(name);
-    assert.ok(argTypes, `unknown command ${name}`);
-    const args = Object.entries(body).map(([arg, value]) => {
-      assert.ok(argTypes.has(arg), `${name} has no argument ${arg}`);
-      return `${arg}=>${literal(value, argTypes.get(arg))}`;
-    });
-    return `select to_jsonb(api.${name}(${args.join(",")}))`;
-  };
-  const nowSeconds = () => Math.floor(Date.now() / 1000);
-  // A principal's role and JWT claims, as PostgREST would set them.
-  const claimsOf = (principal) => {
-    if (principal === "service") return ["service_role", { role: "service_role" }];
-    if (!principal) return ["anon", { role: "anon" }];
-    const base = {
-      sub: principal.id,
-      role: "authenticated",
-      email: principal.email,
-      session_id: principal.session,
-      aal: "aal1",
-      is_anonymous: false,
-    };
-    // A recent sign-in is an amr entry, as GoTrue issues it.
-    if (!principal.staff)
-      return ["authenticated", { ...base, amr: [{ method: "password", timestamp: nowSeconds() }] }];
-    return [
-      "authenticated",
-      {
-        ...base,
-        aal: "aal2",
-        amr: [
-          { method: "totp", timestamp: nowSeconds() },
-          { method: "password", timestamp: nowSeconds() },
-        ],
-      },
-    ];
-  };
-  const tag = "$vmcall" + randomBytes(4).toString("hex") + "$";
-  const invoke = async (name, body, principal, ownerId = null) => {
-    const [role, claims] = claimsOf(principal);
-    const statement = callSql(name, body);
-    assert.ok(!statement.includes(tag));
-    const out = await session.exec(
-      `select vmtest.try('${role}',${literal(claims, "jsonb")},${tag}${statement}${tag},${ownerId ? `'${ownerId}'` : "null"});`
-    );
-    return JSON.parse(out);
-  };
-  // PostgREST-shaped result for the shared fixtures: {status, data}.
-  const statusOf = (result, role) => {
-    if (result.ok) return 200;
-    if (result.code === "42501") return role === "anon" ? 401 : 403;
-    if (/^PT\d{3}$/.test(result.code)) return Number(result.code.slice(2));
-    if (["23505", "23503", "40001"].includes(result.code)) return 409;
-    if (result.code === "P0002") return 404;
-    return 400;
-  };
-  const rpc = async (name, body, token, service = false) => {
-    const principal = service ? "service" : (token ?? null);
-    const result = await invoke(name, body, principal);
-    const status = statusOf(result, claimsOf(principal)[0]);
-    return {
-      status,
-      data: result.ok
-        ? result.data
-        : { code: result.code, message: result.message, details: result.details },
-    };
-  };
-  const call = async (name, body, principal = owner, service = false) => {
-    const response = await rpc(name, body, principal, service);
-    assert.equal(response.status, 200, `${name}: ${JSON.stringify(response.data)}`);
-    return response.data;
-  };
+  harness = openRpcHarness(database, { q, json });
+  // plpgsql keeps the plan of the digest query for the session.
+  sql(`create function vmrpc.digest(p_owner uuid) returns jsonb language plpgsql as $$
+      begin return ${ownerDigest}; end $$;`);
+  const { invoke, rpc, literal, person, staffPerson } = harness;
+  const call = (name, body, principal = owner, service = false) =>
+    harness.call(name, body, principal, service);
 
   // ------------------------------------------------------------ the world
-  const person = (label) => {
-    const user = json(`select vmtest.member('${label}');`);
-    user.token = user;
-    return user;
-  };
-  const staffPerson = (label, role) => {
-    const user = json(`select vmtest.staff('${label}','${role}');`);
-    user.staff = true;
-    user.token = user;
-    user.refresh = async () => user;
-    return user;
-  };
   const reviewer = staffPerson("access-reviewer", "governor");
   const staff = Object.fromEntries(
     STAFF_ROLES.map((role) => [role, staffPerson(`access-${role}`, role)])
@@ -1579,53 +1442,6 @@ try {
     return quoted.payment_id;
   }
 } finally {
-  session?.close();
+  harness?.close();
   database.stop();
-}
-
-/** A long-lived psql session in the lint container; exec(sql) resolves with
- * the statement's output (one line per call, as vmtest.try returns). */
-function openPsqlSession(name) {
-  const child = spawn(
-    "docker",
-    ["exec", "-i", name, "psql", "-X", "-q", "-A", "-t", "-U", "postgres", "-d", "postgres"],
-    { windowsHide: true }
-  );
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
-  let out = "";
-  let err = "";
-  let waiting = null;
-  let sequence = 0;
-  const settle = () => {
-    if (!waiting) return;
-    const at = out.indexOf(waiting.marker + "\n");
-    if (at < 0) return;
-    const body = out.slice(0, at).replace(/\r/g, "").trim();
-    out = out.slice(at + waiting.marker.length + 1);
-    const { resolve, reject } = waiting;
-    waiting = null;
-    if (!body) reject(new Error(`psql returned nothing: ${err.trim()}`));
-    else resolve(body);
-    err = "";
-  };
-  child.stdout.on("data", (chunk) => {
-    out += chunk;
-    settle();
-  });
-  child.stderr.on("data", (chunk) => {
-    err += chunk;
-  });
-  return {
-    exec: (statement) =>
-      new Promise((resolve, reject) => {
-        const marker = `@@vm-access-${++sequence}`;
-        waiting = { marker, resolve, reject };
-        child.stdin.write(`${statement}\n\\echo ${marker}\n`);
-      }),
-    close: () => {
-      child.stdin.end();
-      child.kill();
-    },
-  };
 }

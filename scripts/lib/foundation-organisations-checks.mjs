@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
-import { createFoundationPublicApi } from "../../src/lib/foundation/public-api.ts";
 import {
   FoundationOrganisationError,
   acceptFoundationOrganisationInvite,
@@ -13,40 +11,22 @@ import {
   readFoundationPostAffiliations,
   readFoundationPublicOrganisation,
 } from "../../src/lib/foundation/organisations.ts";
-import {
-  attachFixtureCover,
-  createPostingVerifier,
-  createTrustedPostingFixture,
-} from "./foundation-trusted-posting-fixture.mjs";
+import { attachFixtureCover } from "./foundation-trusted-posting-fixture.mjs";
 
 // Synthetic local proof of organisations, invitations and affiliation.
-export async function testOrganisations({
-  createUser,
-  rpc,
-  sql,
-  sqlFails,
-  record,
-  connection,
-  fixtureAdminId,
-  stage,
-}) {
+export async function testOrganisations(world) {
+  const { createUser, rpc, sql, sqlFails, record, stage } = world;
   stage("organisations staff, reviewer and verified people");
-  const reviewer = await createPostingVerifier({ createUser, sql, fixtureAdminId });
-  const fixture = createTrustedPostingFixture({ rpc, sql, reviewer });
-  const commercial = await createPostingVerifier({
-    createUser,
-    sql,
-    fixtureAdminId,
-    role: "admin",
-    label: "org-commercial",
-  });
+  const reviewer = world.reviewer;
+  const fixture = world.fixture;
+  const commercial = world.admin;
   const orgAdmin = await createUser("org-admin");
   const unverified = await createUser("org-unverified");
   const owner = await createUser("org-owner");
   await fixture.ready(orgAdmin);
   await fixture.ready(owner);
-  const typed = (user) => createFoundationAuthenticatedApi(connection, user.token);
-  const publicApi = createFoundationPublicApi(connection);
+  const typed = (user) => world.api(user);
+  const publicApi = world.api(null);
   const call = async (name, body, user, service = false) => {
     const response = await rpc(name, body, user?.token ?? null, service);
     assert.equal(response.status, 200, "organisation fixture " + name);
@@ -153,7 +133,7 @@ export async function testOrganisations({
       p_reason: reason,
     })
   ).data;
-  record("native-organisations-staff-only-creation-allowlisted-revision-fenced-update");
+  record("organisations-staff-only-creation-allowlisted-revision-fenced-update");
 
   stage("organisations public directory and logo permission");
   let directory = await readFoundationOrganisationDirectory(publicApi);
@@ -202,7 +182,7 @@ export async function testOrganisations({
   listed = directory.find((x) => x.slug === slug);
   assert.equal(listed.logo_object_key, image.object_key);
   assert.equal(sql("select internal.media_object_in_use('" + image.object_id + "');"), "t");
-  record("native-organisations-public-directory-detail-and-logo-only-with-permission");
+  record("organisations-public-directory-detail-and-logo-only-with-permission");
 
   stage("organisations administrator invitations");
   const token = () => randomBytes(32).toString("base64url");
@@ -264,9 +244,7 @@ export async function testOrganisations({
     sql("select count(*) from private.organisation_invites where token_hash ~ '[^a-f0-9]';"),
     "0"
   );
-  record(
-    "native-organisations-invite-hash-only-masked-preview-email-and-identity-bound-acceptance"
-  );
+  record("organisations-invite-hash-only-masked-preview-email-and-identity-bound-acceptance");
 
   stage("organisations business application");
   await call("grant_verified_intro_trial", { p_owner: owner.id, p_days: 7 }, null, true);
@@ -318,7 +296,7 @@ export async function testOrganisations({
     ),
     "1"
   );
-  record("native-organisations-consented-own-business-application-and-admin-notification");
+  record("organisations-consented-own-business-application-and-admin-notification");
 
   stage("organisations administrator review");
   await assert.rejects(
@@ -377,7 +355,7 @@ export async function testOrganisations({
     ),
     "2"
   );
-  record("native-organisations-admin-only-minimal-review-info-request-and-approval");
+  record("organisations-admin-only-minimal-review-info-request-and-approval");
 
   stage("organisations public badges follow live status and revocation");
   assert.deepEqual(
@@ -457,7 +435,7 @@ export async function testOrganisations({
     await commercial.refresh()
   );
   assert.equal(await readFoundationPublicOrganisation(publicApi, { slug }), null);
-  record("native-organisations-badges-only-live-listed-active-and-revocation-notifies");
+  record("organisations-badges-only-live-listed-active-and-revocation-notifies");
 
   stage("organisations staff view, audit and removal");
   const view = (await staff("staff_get_organisation", { p_id: org })).data;
@@ -493,5 +471,5 @@ export async function testOrganisations({
   await assert.rejects(
     readFoundationOrganisationApplications(typed(orgAdmin), { organisation_id: org })
   );
-  record("native-organisations-staff-view-masks-invites-append-only-audit-and-admin-removal");
+  record("organisations-staff-view-masks-invites-append-only-audit-and-admin-removal");
 }

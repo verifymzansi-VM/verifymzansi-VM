@@ -1,6 +1,5 @@
-// Shared by the two API access matrices: the native one on the prototype
-// fixture (foundation-access-matrix-native.mjs) and the one on the replayed
-// production schema (scripts/test-foundation-access-matrix.mjs). Builds owner
+// Used by the API access matrix on the replayed production schema
+// (scripts/test-foundation-access-matrix.mjs). Builds owner
 // A's private world through the production commands and generates the sweep's
 // synthetic arguments.
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";

@@ -302,24 +302,24 @@ test("the include patterns are read from main's vitest and Playwright configs", 
   assert.ok(globToRegExp("src/**/*.{test,spec}.{ts,tsx}").test("src/a.spec.tsx"));
 });
 
-test("removed native database checks and changes to the native checks are reported", () => {
+test("removed database behaviour checks and changes to the behaviour checks are reported", () => {
   const result = analyseChanges([
     modified(
       "scripts/test-foundation-customer-invoices.mjs",
-      '-  record("native-invoice-totals");',
-      '-  record("native-invoice-currency");',
-      '+  record("native-invoice-currency");',
+      '-  record("invoice-totals");',
+      '-  record("invoice-currency");',
+      '+  record("invoice-currency");',
       "-  const kept = transfers.record(admin, {});"
     ),
-    modified("scripts/lib/foundation-access-matrix-native.mjs", '-  "orgAdmin:x:y",'),
-    modified("scripts/lib/foundation-activity-native.mjs", "-  const x = 1;", "+  const x = 2;"),
+    modified("scripts/lib/foundation-access-matrix-exercised.json", '-  "orgAdmin:x:y",'),
+    modified("scripts/lib/foundation-activity-checks.mjs", "-  const x = 1;", "+  const x = 2;"),
   ]);
   assert.equal(result.removedChecks, 1);
   assert.deepEqual(result.configGroups, [
     "the reviewed database access list",
-    "the native database checks",
+    "the database behaviour checks",
   ]);
-  assert.match(summarySentence(result), /removes 1 native database check/);
+  assert.match(summarySentence(result), /removes 1 database behaviour check/);
 });
 
 test("every check-configuration group is reported, including binary baselines", () => {
@@ -366,7 +366,7 @@ test("dependency, type, lint, scanner and repository settings are check configur
     "scripts/security-audit.ts",
     "scripts/dependency-audit-policy.ts",
     "scripts/lib/check-registry.ts",
-    "scripts/lib/foundation-activity-native.mjs",
+    "scripts/lib/foundation-activity-checks.mjs",
   ]) {
     assert.ok(checkConfigGroup(file), file);
   }
@@ -759,52 +759,54 @@ test("changes to check commands and to the scripts they run are reported", () =>
 
 test("main's workflows make the foundation scripts and their libraries check scripts", () => {
   const real = readBaseChecks(repoRoot);
-  for (const command of ["test:foundation:native", "db:foundation:lint", "db:foundation:replay"]) {
+  for (const command of [
+    "db:foundation:lifecycle-test",
+    "db:foundation:lint",
+    "db:foundation:replay",
+  ]) {
     assert.ok(real.commands.has(command), command);
   }
   for (const file of [
     "scripts/lint-foundation-sql.mjs",
     "scripts/replay-foundation-schema.mjs",
-    "scripts/probe-foundation-staff-read.mjs",
-    "scripts/probe-foundation-runtime-repairs.mjs",
-    "scripts/lib/foundation-native-lock.mjs",
+    "scripts/test-foundation-staff-rules.mjs",
+    "scripts/lib/foundation-sql-checks.mjs",
+    "scripts/lib/foundation-retention-checks.mjs",
   ]) {
     assert.ok(real.files.has(file), file);
   }
   assert.ok(!real.files.has("scripts/check-changes.test.mjs"));
   assert.ok(![...real.files].some((file) => file.startsWith("src/")));
 
-  // Dropping a whole native suite from the runner is a check change, not a
+  // Dropping a whole set of moved checks from a suite is a check change, not a
   // clean edit of a test file.
-  assert.ok(real.files.has("scripts/test-foundation-native.mjs"));
+  assert.ok(real.files.has("scripts/test-foundation-keep-for-periods.mjs"));
   const dropped = analyseChanges(
     [
       {
-        filename: "scripts/test-foundation-native.mjs",
+        filename: "scripts/test-foundation-keep-for-periods.mjs",
         status: "modified",
         patch: [
-          "@@ -7703,7 +7703,6 @@",
-          "     });",
-          '     nativeStage = "data retention";',
-          "-    await testRetention({",
-          "+    void ({",
-          "       createUser: createTrackedUser,",
-          "       rpc,",
-          "       sql,",
+          "@@ -540,5 +540,5 @@",
+          "   try {",
+          '-    await check("moved: data retention", () => testRetention(area));',
+          '+    void check("moved: data retention", () => area);',
+          "   } finally {",
+          "     area.close();",
         ].join("\n"),
       },
     ],
     { checks: real, suites: readBaseSuites(repoRoot) }
   );
   assert.equal(verdictLabel(dropped), LABEL_CHANGED);
-  assert.deepEqual(dropped.configFiles, ["scripts/test-foundation-native.mjs"]);
+  assert.deepEqual(dropped.configFiles, ["scripts/test-foundation-keep-for-periods.mjs"]);
   assert.deepEqual(dropped.configGroups, ["the scripts the CI commands run"]);
   const removedCall = analyseChanges(
     [
       modified(
-        "scripts/test-foundation-native.mjs",
-        '     nativeStage = "data retention";',
-        "-    await testRetention(context);"
+        "scripts/test-foundation-keep-for-periods.mjs",
+        "   try {",
+        '-    await check("moved: data retention", () => testRetention(area));'
       ),
     ],
     { checks: real }

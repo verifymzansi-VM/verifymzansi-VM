@@ -10004,7 +10004,7 @@
       "tests": [
         {
           "kind": "behaviour",
-          "file": "scripts/lib/foundation-owner-inbox-native.mjs"
+          "file": "scripts/lib/foundation-owner-inbox-checks.mjs"
         }
       ]
     },
@@ -10061,7 +10061,7 @@
       "tests": [
         {
           "kind": "behaviour",
-          "file": "scripts/test-foundation-native.mjs"
+          "file": "scripts/lib/foundation-restored-command-checks.mjs"
         }
       ]
     },

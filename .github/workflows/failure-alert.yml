@@ -15,7 +15,6 @@ on:
     workflows:
       - CI
       - Deploy
-      - Foundation native
       - E2E foundation
       # Advisory on pull requests; its nightly run alerts like any other.
       - E2E WebKit (advisory)

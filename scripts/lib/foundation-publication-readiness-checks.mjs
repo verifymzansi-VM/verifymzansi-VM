@@ -1,31 +1,18 @@
-import { createFoundationAuthenticatedApi } from "../../src/lib/foundation/authenticated-api.ts";
 import { readFoundationVerificationReadiness } from "../../src/lib/foundation/verification-readiness.ts";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import {
-  attachFixtureCover,
-  createPostingVerifier,
-  createTrustedPostingFixture,
-} from "./foundation-trusted-posting-fixture.mjs";
+import { attachFixtureCover } from "./foundation-trusted-posting-fixture.mjs";
 import { captureFoundationFinancialState } from "./foundation-financial-snapshot.mjs";
 import reference from "../../src/lib/domains/taxonomy/reference.json" with { type: "json" };
 
 /** Actual Auth/HTTP + canonical
  * verification review; scanner/phone delivery remain synthetic metadata. */
-export async function testPublicationVerificationReadiness({
-  createUser,
-  connection,
-  fixtureAdminId,
-  rpc,
-  sql,
-  stage,
-  record,
-  controlledSql,
-  awaitQueuedRpc,
-}) {
+export async function testPublicationVerificationReadiness(world) {
+  const { createUser, fixtureAdminId, rpc, sql, stage, record, controlledSql, awaitQueuedRpc } =
+    world;
   stage("publication readiness genuine reviewer and owners");
-  const reviewer = await createPostingVerifier({ createUser, sql, fixtureAdminId });
-  const fixture = createTrustedPostingFixture({ rpc, sql, reviewer });
+  const reviewer = world.reviewer;
+  const fixture = world.fixture;
   const owner = await createUser("readiness-owner");
   const prefix = "readiness" + randomBytes(4).toString("hex");
   let serial = 0;
@@ -34,8 +21,7 @@ export async function testPublicationVerificationReadiness({
     assert.equal(response.status, 200, "readiness fixture " + name);
     return response.data;
   };
-  const observe = (user = owner) =>
-    readFoundationVerificationReadiness(createFoundationAuthenticatedApi(connection, user.token));
+  const observe = (user = owner) => readFoundationVerificationReadiness(world.api(user));
   const expected = (ready, phone, locality) => ({
     verification_ready: ready,
     phone_verified: phone,
@@ -183,7 +169,7 @@ export async function testPublicationVerificationReadiness({
       .status,
     404
   );
-  record("native-readiness-current-owner-only-three-booleans-anon-service-actor-injection-denied");
+  record("readiness-current-owner-only-three-booleans-anon-service-actor-injection-denied");
 
   stage("publication readiness private preparation remains usable");
   const drafts = [];
@@ -192,7 +178,7 @@ export async function testPublicationVerificationReadiness({
     drafts.push(post);
     await denied(() => submit(post));
   }
-  record("native-readiness-unverified-listing-business-event-submit-denied-private-drafts-usable");
+  record("readiness-unverified-listing-business-event-submit-denied-private-drafts-usable");
 
   stage("publication readiness canonical incomplete combinations");
   await fixture.identity(owner);
@@ -207,7 +193,7 @@ export async function testPublicationVerificationReadiness({
   assert.deepEqual(await observe(phoneOnly), expected(false, true, true));
   await fixture.locality(owner);
   assert.deepEqual(await observe(), expected(true, true, true));
-  record("native-readiness-identity-only-and-missing-locality-and-phone-locality-only-denied");
+  record("readiness-identity-only-and-missing-locality-and-phone-locality-only-denied");
 
   stage("publication readiness genuine positive publication and independent approval");
   const submitted = await call("submit_post", {
@@ -222,7 +208,7 @@ export async function testPublicationVerificationReadiness({
     sql("select count(*) from private.post_search_documents where post_id='" + submitted.id + "';"),
     "1"
   );
-  record("native-readiness-complete-canonical-event-submit-and-independent-approval");
+  record("readiness-complete-canonical-event-submit-and-independent-approval");
 
   stage("publication readiness proof revocation blocks approval but rejection remains usable");
   const revoked = await createUser("readiness-revoked");
@@ -242,9 +228,7 @@ export async function testPublicationVerificationReadiness({
   assert.deepEqual(await observe(revoked), expected(false, true, true));
   await denied(() => decide(pendingAck, pendingLease));
   assert.equal((await decide(pendingAck, pendingLease, "reject")).status, 200);
-  record(
-    "native-readiness-revoked-identity-blocks-approval-atomic-claim-log-rollback-rejection-allowed"
-  );
+  record("readiness-revoked-identity-blocks-approval-atomic-claim-log-rollback-rejection-allowed");
 
   const adverse = [
     [
@@ -261,7 +245,7 @@ export async function testPublicationVerificationReadiness({
     sql(mutate(ready));
     assert.deepEqual(await observe(user), expected(false, true, true));
     await denied(() => submit(post, user));
-    record("native-readiness-" + label + "-blocks-submit-without-publication-or-financial-change");
+    record("readiness-" + label + "-blocks-submit-without-publication-or-financial-change");
   }
   // DEC-35: files of a decided case are deleted after 30 days; the reviewed
   // decision, not the stored bytes, keeps the account verified.
@@ -287,7 +271,7 @@ export async function testPublicationVerificationReadiness({
       ready = await fixture.ready(user);
     sql(mutate(ready));
     assert.deepEqual(await observe(user), expected(true, true, true));
-    record("native-readiness-" + label + "-after-decision-keeps-verification");
+    record("readiness-" + label + "-after-decision-keeps-verification");
   }
 
   if (controlledSql) {
@@ -346,7 +330,7 @@ export async function testPublicationVerificationReadiness({
         await blocker.done;
         blocker.close();
       }
-      record("native-readiness-confirmed-post-lock-wait-" + label + "-submit-atomic-denial");
+      record("readiness-confirmed-post-lock-wait-" + label + "-submit-atomic-denial");
     }
   }
   stage("publication readiness contact-specific precedence and live getter denial");
@@ -374,7 +358,7 @@ export async function testPublicationVerificationReadiness({
   );
   assert.equal((await rpc("get_owner_verification_readiness", {}, phoneOnly.token)).status, 403);
   record(
-    "native-readiness-contact-phone-specific-conflict-before-global-refusal-expired-restricted-getter-denied"
+    "readiness-contact-phone-specific-conflict-before-global-refusal-expired-restricted-getter-denied"
   );
 
   if (controlledSql) {
@@ -508,7 +492,7 @@ export async function testPublicationVerificationReadiness({
         await blocker.done;
         blocker.close();
       }
-      record("native-readiness-final-" + mode + "-wait-canonical-loss-exact-atomic-rollback");
+      record("readiness-final-" + mode + "-wait-canonical-loss-exact-atomic-rollback");
     }
   }
 }

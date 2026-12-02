@@ -17,6 +17,7 @@ pull request whose required checks pass.
 | 2026-11-11 | Added `Workflow lint (actionlint)` and `Browser test build` after both jobs had run on `main`.                                                                                                                                                                                                                                                    |
 | 2026-11-11 | Ruleset file adds `e2e-foundation` (it had passed on 11 consecutive `main` runs). Not enforced until the owner applies it, after the release-gate change is on `main`.                                                                                                                                                                            |
 | 2026-11-11 | Stub browser suite retired (owner decision): the ruleset file removes `e2e-full-matrix (chromium)`, `e2e-full-matrix (firefox)`, `e2e-full-matrix (mobile-chrome)` and `Browser test build`; `e2e-foundation` stays required. The owner edits the live ruleset just before that pull request merges (see "Switching the required browser check"). |
+| 2026-12-02 | Ruleset file drops `foundation-native`: the old-baseline native suite and its workflow are retired; the database behaviour suites behind `foundation-sql-lint` are the proof. Not enforced until the owner applies it to the live ruleset.                                                                                                        |
 
 Update this table when GitHub's enforced ruleset changes. Verify at any time,
 read-only:
@@ -73,11 +74,13 @@ such a check would block every pull request.
     `database/foundation/lint-baseline.json`; `Database behaviour (1/2)` and
     `Database behaviour (2/2)` each run half of the behaviour suites
     (`db:foundation:lifecycle-test --shard`). `foundation-sql-lint` passes only
-    when the lint and both halves passed. Like `foundation-native`, when a pull
-    request touches none of the inputs (listed in `ci.yml`; a tooling test keeps
-    the list covering every file their scripts import or read) the lint and
-    behaviour jobs are skipped without starting Postgres and
-    `foundation-sql-lint` ends green. On `main` they always run in full.
+    when the lint and both halves passed. The behaviour suites are the proof of
+    the database (the retired native suite on the October prototype fixture no
+    longer runs). When a pull request touches none of the inputs (listed in
+    `ci.yml`; a tooling test keeps the list covering every file their scripts
+    import or read) the lint and behaviour jobs are skipped without starting
+    Postgres and `foundation-sql-lint` ends green. On `main` they always run in
+    full.
   - `lint-type-security`: lint, typecheck, OpenAPI/import checks, secrets,
     dependencies and licences.
   - `knip`: dead code and dependencies.
@@ -117,10 +120,6 @@ such a check would block every pull request.
     the approved pictures of the chosen frontend, served from the private local
     foundation test copy, with the browser in the pinned Playwright image
     (`scripts/foundation-visual.mjs`).
-  - `foundation-native` (workflow "Foundation native"): the native database
-    suite. It starts on every pull request to `main`; when a pull request does
-    not touch the suite's inputs the job ends green without starting Docker, so
-    the check never waits forever.
 - **"Require branches to be up to date" is off.** Turning it on would force a
   rebase and a fresh CI run (about 48 minutes) after every merge. It is safe to
   leave off because the deploy also requires a successful CI run on the merge
@@ -133,54 +132,53 @@ Every job has a time limit of about one and a half times its usual longest run.
 
 Every CI job that runs on a pull request is required, except
 `Workflow security audit (zizmor, advisory)` (advisory, `continue-on-error`) and
-the `(draft, not run)` names that `foundation-sql-lint`, `foundation-native` and
-`e2e-foundation` report under on a draft (see "Draft pull requests"), which must
-never be required, and the parts that an aggregate required check already
-covers: the e2e browser lanes under `e2e-foundation`, and
-`Database checks: changed files`, `Database lint (plpgsql_check)` and
-`Database behaviour (1/2)`/`(2/2)` under `foundation-sql-lint`. The Lighthouse
-audit is an advisory step inside `bundle-analysis`. This keeps `main`
-deployable: the deploy needs the whole CI run on `main` to succeed.
-`perf-baseline` and `k6-advisory` run only after a push to `main` and cannot be
-required on pull requests; when no staging address (`STAGING_APP_URL`) is
-configured they show as skipped, not as a success (`Staging address configured`
-decides this in a job-level condition). Later slices add their jobs here and to
-the ruleset file (foundation browser tests, frontend ledger).
+the `(draft, not run)` names that `foundation-sql-lint` and `e2e-foundation`
+report under on a draft (see "Draft pull requests"), which must never be
+required, and the parts that an aggregate required check already covers: the e2e
+browser lanes under `e2e-foundation`, and `Database checks: changed files`,
+`Database lint (plpgsql_check)` and `Database behaviour (1/2)`/`(2/2)` under
+`foundation-sql-lint`. The Lighthouse audit is an advisory step inside
+`bundle-analysis`. This keeps `main` deployable: the deploy needs the whole CI
+run on `main` to succeed. `perf-baseline` and `k6-advisory` run only after a
+push to `main` and cannot be required on pull requests; when no staging address
+(`STAGING_APP_URL`) is configured they show as skipped, not as a success
+(`Staging address configured` decides this in a job-level condition). Later
+slices add their jobs here and to the ruleset file (foundation browser tests,
+frontend ledger).
 
-**Release gate.** On `main`, CI calls the workflows "Foundation native" and "E2E
-foundation" (jobs `Release gate (foundation native)` and
-`Release gate (e2e foundation)`), so the deploy, which needs the whole `main` CI
-run to succeed, waits for both suites. They are not called on pull requests,
-where the two workflows run on their own and report `foundation-native` and
-`e2e-foundation`. Each caller job has a concurrency group per commit and is
-never cancelled, so a later merge cannot cancel an earlier commit's gate. A
-failed `main` or scheduled run of any workflow opens or updates one GitHub issue
-(workflow "Failure alert").
+**Release gate.** On `main`, CI calls the workflow "E2E foundation" (job
+`Release gate (e2e foundation)`) and runs the database behaviour suites itself,
+so the deploy, which needs the whole `main` CI run to succeed, waits for both.
+The browser workflow is not called on pull requests, where it runs on its own
+and reports `e2e-foundation`. The caller job has a concurrency group per commit
+and is never cancelled, so a later merge cannot cancel an earlier commit's gate.
+A failed `main` or scheduled run of any workflow opens or updates one GitHub
+issue (workflow "Failure alert").
 
 ## Draft pull requests
 
-To save Actions capacity, the three slowest lanes, `foundation-sql-lint`,
-`foundation-native` and `e2e-foundation`, do not run their work while a pull
-request is a draft. GitHub counts a skipped or green job as a passed required
-check, and a result recorded on the draft would still count after "Ready for
-review" until the new run reports (for `e2e-foundation`, whose job is created
-only after both browser projects finish, about 20 minutes). So on a draft these
-jobs report under another name, ending in `(draft, not run)`, which is never
-required: the required checks show as waiting, and a draft cannot merge anyway.
+To save Actions capacity, the two slowest lanes, `foundation-sql-lint` and
+`e2e-foundation`, do not run their work while a pull request is a draft. GitHub
+counts a skipped or green job as a passed required check, and a result recorded
+on the draft would still count after "Ready for review" until the new run
+reports (for `e2e-foundation`, whose job is created only after both browser
+projects finish, about 20 minutes). So on a draft these jobs report under
+another name, ending in `(draft, not run)`, which is never required: the
+required checks show as waiting, and a draft cannot merge anyway.
 
-- **Ready for review** (`ready_for_review` is a trigger of `ci.yml`,
-  `foundation-native.yml` and `e2e-foundation.yml`) starts a new run on the head
-  commit, which reports the required names. In that run `e2e-foundation` always
-  runs in full; `foundation-sql-lint` and `foundation-native` run in full, or
-  end green under their required names when the pull request touches none of
-  their inputs, exactly as for a pull request opened ready for review. So a pull
-  request can merge only on results from a non-draft run on its head; re-running
-  a draft-time run reports the draft names again and changes nothing.
+- **Ready for review** (`ready_for_review` is a trigger of `ci.yml` and
+  `e2e-foundation.yml`) starts a new run on the head commit, which reports the
+  required names. In that run `e2e-foundation` always runs in full;
+  `foundation-sql-lint` runs in full, or ends green under its required name when
+  the pull request touches none of their inputs, exactly as for a pull request
+  opened ready for review. So a pull request can merge only on results from a
+  non-draft run on its head; re-running a draft-time run reports the draft names
+  again and changes nothing.
 - **Label `run-full-ci`** makes a draft behave like a ready pull request: the
-  three jobs report their required names, `e2e-foundation` runs in full, and
-  `foundation-sql-lint` and `foundation-native` still end green when no input
-  changed. The label is read from the event that starts a run, so after adding
-  it push a commit (or close and reopen the pull request).
+  two jobs report their required names, `e2e-foundation` runs in full, and
+  `foundation-sql-lint` still ends green when no input changed. The label is
+  read from the event that starts a run, so after adding it push a commit (or
+  close and reopen the pull request).
 - Pull requests opened ready for review, pushes to `main`, the nightly and
   manual runs are unchanged. Tooling tests (`scripts/branch-ruleset.test.mjs`)
   check the draft names, the shared draft condition and the triggers.
@@ -254,26 +252,26 @@ words whether it:
   to `scripts/`);
 - removes test cases (removed and added test cases are counted separately, so
   swapping real tests for empty ones is reported; a table-driven test's
-  `.each(...)` table is part of it, so emptying the table is reported) or native
-  database checks (`record(...)` calls);
+  `.each(...)` table is part of it, so emptying the table is reported) or
+  database behaviour checks (`record(...)` calls);
 - adds skip, only, todo, fails or fixme marks, including aliases, bracket calls
   and context skips such as `ctx.skip()`, `ctx["skip"]()`, `const s = ctx.skip`
   and `testInfo.fixme()`;
 - changes the files that configure the checks: coverage thresholds and the unit
   test setup, audit baselines and the dependency audit, rulesets, workflows,
   code owners and Dependabot, check scripts and every `scripts/lib` file they
-  import, the native database checks and the reviewed access list, lint, type,
-  duplication, Lighthouse and scanner configuration, Playwright configuration,
-  the browser test skip policy, visual baselines, database contract steps,
-  `next.config.js`, and the package manager settings, lockfile and dependency
-  patches;
+  import, the database behaviour checks and the reviewed access list, lint,
+  type, duplication, Lighthouse and scanner configuration, Playwright
+  configuration, the browser test skip policy, visual baselines, database
+  contract steps, `next.config.js`, and the package manager settings, lockfile
+  and dependency patches;
 - changes a command `main`'s CI runs: every `package.json` script its workflows
   call with `pnpm <name>` or `pnpm run <name>`, and the scripts those call
   through `pnpm` or `npm run` (plus any script named like a test or check), or
   edits a script file those commands execute, found from their command lines and
   the files under `scripts/` they import (for example
-  `scripts/lint-foundation-sql.mjs`, `scripts/probe-foundation-*.mjs` and
-  `scripts/lib/foundation-native-lock.mjs`);
+  `scripts/lint-foundation-sql.mjs`, `scripts/test-foundation-*.mjs` and
+  `scripts/lib/foundation-sql-checks.mjs`);
 - adds dependencies, takes a dependency from outside the registry (`github:`,
   `npm:` aliases, `file:`, `link:`, `workspace:`, URLs, git) or by dist-tag
   (`latest`, `next`), adds or changes overrides, changes anything else under

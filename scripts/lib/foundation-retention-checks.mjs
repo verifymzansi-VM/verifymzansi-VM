@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
-import {
-  createPostingVerifier,
-  createTrustedPostingFixture,
-} from "./foundation-trusted-posting-fixture.mjs";
+import { readFileSync } from "node:fs";
 
 const uuid = (value) => {
   assert.match(value, /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
@@ -15,36 +12,13 @@ const uuid = (value) => {
 // other kind of personal data is removed by the daily sweep at its period.
 // Rows are aged by direct harness SQL; guarded tables are aged with their
 // guard disabled only inside the harness transaction.
-export async function testRetention({
-  createUser,
-  rpc,
-  sql,
-  sqlFails,
-  record,
-  fixtureAdminId,
-  stage,
-}) {
+export async function testRetention(world) {
+  const { createUser, rpc, sql, sqlFails, record, fixtureAdminId, stage } = world;
   stage("retention reviewers and verified owners");
-  const reviewer = await createPostingVerifier({
-    createUser,
-    sql,
-    fixtureAdminId,
-    label: "retention-reviewer",
-  });
-  const governor = await createPostingVerifier({
-    createUser,
-    sql,
-    fixtureAdminId,
-    label: "retention-fraud-governor",
-  });
-  const moderator = await createPostingVerifier({
-    createUser,
-    sql,
-    fixtureAdminId,
-    role: "moderator",
-    label: "retention-moderator",
-  });
-  const fixture = createTrustedPostingFixture({ rpc, sql, reviewer });
+  const reviewer = await world.createStaff("retention-reviewer", "governor");
+  const governor = await world.createStaff("retention-fraud-governor", "governor");
+  const moderator = await world.createStaff("retention-moderator", "moderator");
+  const fixture = world.fixture;
   const owner = await createUser("retention-owner");
   const ready = await fixture.ready(owner);
   const service = async (name, body) => {
@@ -79,7 +53,7 @@ export async function testRetention({
     "30,30"
   );
   assert.equal(verified(owner), "t");
-  record("native-retention-decision-sets-30-day-deadline-on-reviewed-files");
+  record("retention-decision-sets-30-day-deadline-on-reviewed-files");
 
   stage("retention fraud hold capability and idempotence");
   const holdBody = { p_case_id: ready.caseId, p_reason: "Synthetic fraud investigation" };
@@ -110,7 +84,7 @@ export async function testRetention({
       "';",
     "23514"
   );
-  record("native-retention-fraud-hold-governor-only-idempotent-immutable");
+  record("retention-fraud-hold-governor-only-idempotent-immutable");
 
   stage("retention fraud hold keeps due evidence and the identity number");
   const files = artifactsOf(ready.caseId);
@@ -133,7 +107,7 @@ export async function testRetention({
     ),
     "t"
   );
-  record("native-retention-open-fraud-hold-blocks-file-deletion-and-number-erasure");
+  record("retention-open-fraud-hold-blocks-file-deletion-and-number-erasure");
 
   stage("retention closing the hold releases the files, verification stays");
   const closeBody = {
@@ -181,15 +155,22 @@ export async function testRetention({
     ).status,
     200
   );
-  record("native-retention-stale-close-cannot-release-a-new-fraud-hold");
+  record("retention-stale-close-cannot-release-a-new-fraud-hold");
   const versionBefore = caseVersion(ready.caseId);
   const released = await service("claim_evidence_cleanup", { p_limit: 100 });
+  // The selfie stays while the identity record is kept
+  // (scripts/test-foundation-identity-keep-for.mjs); the ID photo goes.
+  const selfie = sql(
+    "select selfie_artifact_id from private.verification_identity_submissions where id='" +
+      ready.submissionId +
+      "';"
+  );
   assert.deepEqual(
     released
       .map((row) => row.artifact_id)
       .filter((id) => files.includes(id))
       .sort(),
-    [...files].sort()
+    files.filter((id) => id !== selfie).sort()
   );
   for (const row of released.filter((row) => files.includes(row.artifact_id))) {
     assert.match(row.claim_token, /^[a-f0-9-]{36}$/);
@@ -208,27 +189,19 @@ export async function testRetention({
     ),
     "t"
   );
-  record("native-retention-deleted-files-keep-case-version-identity-and-verification");
+  record("retention-deleted-files-keep-case-version-identity-and-verification");
 
-  stage("retention erases the identity number, nothing else");
-  const erased = await sweep();
-  assert.ok(erased.verification.identity_numbers_erased >= 1);
-  assert.equal(
-    sql(
-      "select (number_ciphertext is null and number_iv is null and number_tag is null and number_erased_at is not null and identity_hmac is not null)::text from private.verification_identity_submissions where id='" +
-        uuid(ready.submissionId) +
-        "';"
-    ),
-    "true"
-  );
-  assert.equal(verified(owner), "t");
+  stage("retention keeps the submission otherwise immutable");
+  // When the identity number is erased now follows how long the identity record
+  // is kept (20261122022323_identity_keep_for.sql), checked by
+  // scripts/test-foundation-identity-keep-for.mjs.
   sqlFails(
     "update private.verification_identity_submissions set risk_score=11 where id='" +
       ready.submissionId +
       "';",
     "23514"
   );
-  record("native-retention-number-erased-fingerprint-kept-submission-otherwise-immutable");
+  record("retention-submission-otherwise-immutable");
 
   stage("retention cannot hide changed reviewed bytes");
   const changedOwner = await createUser("retention-changed-bytes");
@@ -251,7 +224,7 @@ export async function testRetention({
   );
   assert.ok(Number(caseVersion(changedReady.caseId)) > Number(reviewedVersion));
   assert.equal(verified(changedOwner), "f");
-  record("native-retention-retirement-with-changed-bytes-revokes-verification");
+  record("retention-retirement-with-changed-bytes-revokes-verification");
 
   stage("retention closure never extends the decision deadline");
   const closing = await createUser("retention-closing");
@@ -266,7 +239,7 @@ export async function testRetention({
     ),
     "30,30"
   );
-  record("native-retention-account-closure-keeps-sooner-decision-deadline");
+  record("retention-account-closure-keeps-sooner-decision-deadline");
 
   stage("retention guards stay closed outside the sweep");
   sql(
@@ -280,86 +253,30 @@ export async function testRetention({
     "delete from private.evidence_access_log where case_id='" + closingReady.caseId + "';",
     "23514"
   );
-  record("native-retention-append-only-guards-refuse-deletes-outside-the-sweep");
+  record("retention-append-only-guards-refuse-deletes-outside-the-sweep");
 
-  stage("retention closed account details after 30 days, history after 5 years");
-  const files2 = artifactsOf(closingReady.caseId);
-  sql(
-    "update private.account_closures set closed_at=closed_at-interval '31 days',evidence_delete_after=evidence_delete_after-interval '31 days' where user_id='" +
-      closing.id +
-      "'; update private.evidence_artifacts set retain_until=statement_timestamp()-interval '1 second' where case_id='" +
-      closingReady.caseId +
-      "';"
-  );
-  const closedFiles = await service("claim_evidence_cleanup", { p_limit: 100 });
-  for (const row of closedFiles.filter((r) => files2.includes(r.artifact_id)))
-    await service("mark_evidence_deleted", {
-      p_artifact: row.artifact_id,
-      p_claim_token: row.claim_token,
-    });
-  await sweep();
-  assert.equal(
-    count(
-      "select count(*) from private.verification_localities where owner_id='" + closing.id + "';"
-    ),
-    0
-  );
-  assert.equal(
-    count(
-      "select count(*) from private.posting_terms_acceptances where owner_id='" + closing.id + "';"
-    ),
-    0
-  );
-  assert.equal(
-    count(
-      "select count(*) from private.accepted_identity_facts where owner_id='" + closing.id + "';"
-    ),
-    1
-  );
-  sql(
-    "update private.account_closures set closed_at=closed_at-interval '5 years',evidence_delete_after=evidence_delete_after-interval '5 years' where user_id='" +
-      closing.id +
-      "';"
-  );
-  const history = await sweep();
-  assert.ok(history.verification.closed_account_verification_histories >= 1);
-  assert.equal(
-    sql(
-      "select concat_ws(':'," +
-        [
-          "accepted_identity_facts where owner_id",
-          "identity_submission_names where owner_id",
-          "verification_identity_submissions where owner_id",
-          "evidence_artifacts where owner_id",
-          "evidence_cases where subject_id",
-          "verification_phone_proofs where owner_id",
-          "verification_phone_challenges where owner_id",
-        ]
-          .map((t) => "(select count(*) from private." + t + "='" + closing.id + "')")
-          .join(",") +
-        ",(select count(*) from private.account_closures where user_id='" +
-        closing.id +
-        "'),(select count(*) from auth.users where id='" +
-        closing.id +
-        "'));"
-    ),
-    "0:0:0:0:0:0:0:1:1"
-  );
-  record("native-retention-closed-account-details-30-days-history-5-years-closure-kept");
+  // What a closed account keeps, and for how long, now follows account
+  // closure and erasure (20261116175757_close_and_erase_account.sql) and the
+  // identity keep-for setting (20261122022323_identity_keep_for.sql), checked by
+  // scripts/test-foundation-account-erasure.mjs and
+  // scripts/test-foundation-identity-keep-for.mjs.
 
   stage("retention phone codes and revoked proofs");
   const phoneOwner = await createUser("retention-phone");
-  const proof = await fixture.phone(phoneOwner);
+  // Codes are sent before the number is verified: a number already verified
+  // gets no new code (20261116194000_phone_in_use_before_sms.sql).
+  const unverifiedPhone = "+2770009" + String(Date.now()).slice(-4);
   await service("create_verification_phone_challenge", {
     p_owner: phoneOwner.id,
-    p_phone: proof.phone,
+    p_phone: unverifiedPhone,
     p_hash: randomBytes(32).toString("hex"),
   });
   const fresh = await service("create_verification_phone_challenge", {
     p_owner: phoneOwner.id,
-    p_phone: proof.phone,
+    p_phone: unverifiedPhone,
     p_hash: randomBytes(32).toString("hex"),
   });
+  const proof = await fixture.phone(phoneOwner);
   sql(
     "update private.verification_phone_challenges set created_at=created_at-interval '2 days',expires_at=expires_at-interval '2 days' where owner_id='" +
       phoneOwner.id +
@@ -386,7 +303,7 @@ export async function testRetention({
     ),
     0
   );
-  record("native-retention-phone-codes-24h-after-expiry-revoked-proofs-after-30-days");
+  record("retention-phone-codes-24h-after-expiry-revoked-proofs-after-30-days");
 
   stage("retention staff records, restrictions kept");
   const subject = await createUser("retention-subject");
@@ -431,33 +348,11 @@ export async function testRetention({
     count(`select count(*) from private.current_account_access where id='${restricted.id}';`),
     0
   );
-  record("native-retention-staff-records-2-years-roles-holds-5-years-restrictions-kept");
+  record("retention-staff-records-2-years-roles-holds-5-years-restrictions-kept");
 
-  stage("retention money records 5 years after the tax year");
-  const payer = await createUser("retention-payer");
-  const oldPayment = randomUUID(),
-    newPayment = randomUUID();
-  const sevenYears = "statement_timestamp()-interval '7 years'";
-  sql(
-    `insert into private.payments(id,owner_id,product_kind,plan_version_id,amount_cents,currency,snapshot,status,created_at,status_changed_at) select '${oldPayment}','${payer.id}','plan',id,100,'ZAR','{}','failed',${sevenYears},${sevenYears} from private.plan_versions order by id limit 1;` +
-      `insert into private.payments(id,owner_id,product_kind,plan_version_id,amount_cents,currency,snapshot,status) select '${newPayment}','${payer.id}','plan',id,100,'ZAR','{}','failed' from private.plan_versions order by id limit 1;` +
-      `insert into private.invoices(payment_id,invoice_number,amount_ex_vat_cents,vat_cents,total_cents,description,issued_at) values('${oldPayment}','RET-${randomBytes(4).toString("hex")}',87,13,100,'Synthetic invoice',${sevenYears}),('${newPayment}','RET-${randomBytes(4).toString("hex")}',87,13,100,'Synthetic invoice',statement_timestamp());` +
-      `insert into private.provider_events(provider,payload_sha256,merchant_reference,provider_request_id,reported_status,amount_cents,currency,payment_id,outcome,received_at) values('ozow','${randomBytes(32).toString("hex")}','ret-old','ret-old','error',100,'ZAR','${oldPayment}','ignored',${sevenYears});`
-  );
-  await sweep();
-  assert.equal(
-    sql(
-      `select concat_ws(':',(select count(*) from private.payments where id='${oldPayment}'),(select count(*) from private.payments where id='${newPayment}'),(select count(*) from private.invoices where payment_id in('${oldPayment}','${newPayment}')),(select count(*) from private.provider_events where payment_id='${oldPayment}'));`
-    ),
-    "0:1:1:0"
-  );
-  assert.equal(
-    sql(
-      "select internal.retention_tax_year_due(make_timestamptz(2026,2,27,12,0,0,'Africa/Johannesburg'))::text||':'||internal.retention_tax_year_due(statement_timestamp()-interval '4 years 11 months')::text;"
-    ),
-    "false:false"
-  );
-  record("native-retention-payments-invoices-provider-events-5-years-after-tax-year");
+  // Payment records are now kept 7 years after the tax year
+  // (20261126053631_keep_for_periods.sql), checked by
+  // scripts/test-foundation-keep-for-periods.mjs.
 
   stage("retention sign-in audit, outbox, invites and organisation records");
   const auditOld = randomUUID(),
@@ -484,11 +379,21 @@ export async function testRetention({
   sql(
     `delete from auth.audit_log_entries where id='${auditNew}'; delete from private.organisation_invites where organisation_id='${org}'; delete from private.organisation_events where organisation_id='${org}'; delete from private.organisations where id='${org}';`
   );
-  record("native-retention-auth-audit-30-days-outbox-invites-organisation-records");
+  record("retention-auth-audit-30-days-outbox-invites-organisation-records");
 
   stage("retention sweep is server-only and bounded");
   assert.equal((await rpc("run_retention", { p_limit: 10 }, owner.token)).status, 403);
   assert.equal((await rpc("run_retention", { p_limit: 0 }, null, true)).status, 400);
   assert.equal(sql("select current_setting('vm.retention',true) is distinct from 'on';"), "t");
-  record("native-retention-sweep-service-only-bounded-flag-not-leaked");
+  record("retention-sweep-service-only-bounded-flag-not-leaked");
+
+  stage("retention held prefix and abandoned uploads");
+  // A held owner's files sorting first never starve later owners' cleanup,
+  // and abandoned uploads expire (one transaction, rolled back).
+  assert.ok(
+    sql(readFileSync("scripts/lib/foundation-retention-held-prefix.sql", "utf8")).includes(
+      "PASS runtime retention regressions"
+    )
+  );
+  record("retention-held-prefix-progress-and-abandoned-upload-expiry");
 }

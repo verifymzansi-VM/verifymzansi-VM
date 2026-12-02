@@ -15,8 +15,11 @@ Code and database must never disagree, so every change follows this order:
    new commands, new optional arguments, new fields. Add its line to the
    [applied register](#applied-register) as `pending` and list it in
    `../fingerprint.json` `productionCheck.pendingApplication`.
-2. **Prove it locally and in CI** (`pnpm test:foundation:native`, replay,
-   snapshot, contracts and lint; see below). CI also runs
+2. **Prove it locally and in CI** (the update's own database behaviour test file
+   in `scripts/test-foundation-*.mjs`, added to
+   `pnpm db:foundation:lifecycle-test`; replay, snapshot, contracts and lint;
+   see below). The database behaviour suite is the proof: it runs on
+   `candidate.sql` plus every update, as production does. CI also runs
    `scripts/check-foundation-update-order.mjs`, which fails when the register
    misses a file or when the API manifests remove or rename a command or
    argument compared with `main`.

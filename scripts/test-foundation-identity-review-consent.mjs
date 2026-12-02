@@ -28,8 +28,12 @@ import {
   executeGrants,
   openUpdateCheck,
   sqlJsonb,
+  openAreaWorld,
 } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
+import { testTrustedIdentity } from "./lib/foundation-identity-checks.mjs";
+import { testIdentityReviewCommands } from "./lib/foundation-restored-command-checks.mjs";
+import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
 
 const UPDATE = "20261130180549_identity_review_consent.sql";
 const PREFLIGHT = readFileSync(
@@ -453,6 +457,21 @@ try {
       );
       reserve(owner, "id_front", VERSION);
     });
+  }
+  // Area checks on the fully replayed schema, through the production API as
+  // PostgREST calls it (scripts/lib/foundation-sql-checks.mjs openAreaWorld).
+  const area = await openAreaWorld(
+    database,
+    { passed: [], current },
+    { createTrustedPostingFixture }
+  );
+  try {
+    await check("moved: trusted identity review", () => testTrustedIdentity(area));
+    await check("moved: identity state, uploads, returned steps, evidence metadata", () =>
+      testIdentityReviewCommands(area)
+    );
+  } finally {
+    area.close();
   }
 } catch (error) {
   console.error(`FAIL ${current()}`);
