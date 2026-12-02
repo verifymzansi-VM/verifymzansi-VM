@@ -4944,6 +4944,44 @@
       ]
     },
     {
+      "id": "LIM-SQL-withheld-video-moves-limit",
+      "title": "Withheld video moves: 1 to 4 videos per claim",
+      "value": "1 to 4",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/claim_withheld_video_moves.sql",
+          "symbol": "internal.claim_withheld_video_moves",
+          "contains": "if p_limit is null or p_limit not between 1 and 4 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-video-copies-simplify.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-withheld-videos-posts",
+      "title": "Withheld videos: at most 50 posts per read",
+      "value": "50",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/withheld_videos.sql",
+          "symbol": "internal.withheld_videos",
+          "contains": "if p_posts is null or cardinality(p_posts) > 50 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-video-copies-simplify.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-SQL-copy-draft-age",
       "title": "Copy a post: an unfinished copy is deleted 14 days after its last change",
       "value": "14 days",

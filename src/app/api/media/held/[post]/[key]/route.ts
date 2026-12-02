@@ -15,7 +15,9 @@ import { mediaBaseUrl } from "@/lib/utils/media-url";
  * A video kept private until the server converts it
  * (src/lib/foundation/held-videos.ts), played from the private bucket to the
  * post's owner or to staff who can view the review queues, and to nobody else
- * (api.held_videos decides). Never cached (private, no-store); Range requests
+ * (api.held_videos decides). A withheld video (its post taken down by staff,
+ * its files private until the hold is released) plays the same way for the
+ * appeal (api.withheld_videos decides). Never cached (private, no-store); Range requests
  * are answered so phones can seek. A video that is no longer held (converted
  * meanwhile), or whose private file is gone, is sent to its public address,
  * which serves only public files.

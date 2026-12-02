@@ -6,6 +6,7 @@ import {
   checkVideoCopiesHealth,
   claimVideoCopyJobs,
   finishVideoCopies,
+  moveWithheldVideos,
   openVideoCopySource,
   storeVideoCopy,
   VIDEO_COPY_JOBS_PER_RUN,
@@ -22,6 +23,9 @@ const log = createLogger("VideoCopiesRoute");
  * - POST {"action":"claim","limit":1}: a video to copy;
  * - POST {"action":"health"}: the copies health count, with an ALERT log line
  *   when videos wait (the Worker asks once an hour, first in its run);
+ * - POST {"action":"moves"}: moves the videos of taken-down posts to the
+ *   private bucket, and back once their hold is released (each run, before
+ *   the claim);
  * - GET ?object=<id>&token=<claim token>&source=original|played: the file the
  *   container reads, while that claim is live;
  * - PUT ?object=<id>&token=<claim token>&copy=light|hd&original=<bytes>: one
@@ -36,6 +40,7 @@ const command = z.discriminatedUnion("action", [
     limit: z.number().int().min(1).max(VIDEO_COPY_JOBS_PER_RUN),
   }),
   z.strictObject({ action: z.literal("health") }),
+  z.strictObject({ action: z.literal("moves") }),
   z.strictObject({
     action: z.literal("finish"),
     objectId: z.uuid(),
@@ -91,6 +96,7 @@ export async function POST(request: Request) {
     if (input.action === "claim")
       return reply({ jobs: await claimVideoCopyJobs(service, input.limit) });
     if (input.action === "health") return reply({ health: await checkVideoCopiesHealth(service) });
+    if (input.action === "moves") return reply({ moved: await moveWithheldVideos(service) });
     return reply({ result: await finishVideoCopies(service, input) });
   } catch {
     return reply({ error: "Video copies job could not be completed" }, 503);

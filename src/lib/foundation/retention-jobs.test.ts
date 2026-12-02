@@ -219,11 +219,12 @@ it("deletes a claimed object, its display variants and a held original in one ba
     variants(object!.key),
     expect.any(AbortSignal)
   );
-  // A video kept private until converted (src/lib/foundation/media-upload.ts).
+  // A video kept private until converted (src/lib/foundation/media-upload.ts),
+  // or withheld with its light copy while its post was taken down.
   expect(world.storage.deleteMany).toHaveBeenNthCalledWith(
     2,
     "verifymzansi-private",
-    [object!.key],
+    [object!.key, `${object!.key}.light.mp4`],
     expect.any(AbortSignal)
   );
   expect(world.storage.deleteOne).toHaveBeenCalledExactlyOnceWith(
@@ -484,9 +485,9 @@ it("falls back to one request per key when storage refuses the batch request, in
   const result = await world.run();
   expect(world.subrequests()).toBeLessThanOrEqual(CLEANUP_LIMITS.subrequests);
   // 40 - 2 sweeps - evidence claim - media claim - the two batches (one
-  // refused) = 34: four objects at six deletes (five public keys and the
-  // held original) plus an acknowledgement each.
-  expect(world.storage.deleteOne).toHaveBeenCalledTimes(24);
+  // refused) = 34: four objects at seven deletes (five public keys, and the
+  // private original and light copy) plus an acknowledgement each.
+  expect(world.storage.deleteOne).toHaveBeenCalledTimes(28);
   expect(result).toEqual({ claimed: 34, deleted: 4, retrying: 30, backlog: "remaining" });
   expect(logLine()).toMatchObject({ level: "warn" });
   expect(logLine().line).toMatch(/"batch_fallback".*"deferred":30.*"batchFallback":true/);
@@ -502,14 +503,14 @@ it("sizes later claims for the per-key cost once storage has refused the batch r
   const world = createWorld({ media: 100 });
   world.storage.deleteMany.mockRejectedValue(new Error("batch reply names no requested key"));
   await world.run({ subrequests: 100, mediaClaimPerRound: 10 });
-  // Round 1: 100 - 2 sweeps - evidence claim - claim - two batches - 10 x (6 + 1) = 24 left.
-  // Round 2 claims floor((24 - 1) / 7) = 3 and never tries the batch again.
+  // Round 1: 100 - 2 sweeps - evidence claim - claim - two batches - 10 x (7 + 1) = 14 left.
+  // Round 2 claims floor((14 - 1) / 8) = 1 and never tries the batch again.
   expect(world.claims()).toEqual([
     ["claim_media_cleanup", { p_limit: 10 }],
-    ["claim_media_cleanup", { p_limit: 3 }],
+    ["claim_media_cleanup", { p_limit: 1 }],
   ]);
   expect(world.storage.deleteMany).toHaveBeenCalledOnce();
-  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(13);
+  expect(world.objects.filter((o) => o.state === "deleted")).toHaveLength(11);
   expect(world.subrequests()).toBeLessThanOrEqual(100);
 });
 

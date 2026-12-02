@@ -57,10 +57,17 @@ export const CLEANUP_LIMITS: Readonly<CleanupLimits> = Object.freeze({
  * (src/lib/media/video-copies.ts): deleted together, acknowledged once. The
  * edge purge covers them by prefix (the light copy also by name). */
 const MEDIA_KEYS_PER_OBJECT = 1 + VARIANT_WIDTHS.length + 1;
-/** Plus the private bucket's copy of a held video (an upload kept private
- * until the video copies job converted it, src/lib/foundation/media-upload.ts;
- * a missing one is harmless). */
-const MEDIA_DELETES_PER_OBJECT = MEDIA_KEYS_PER_OBJECT + 1;
+/** Plus the private bucket's copies: a held video (an upload kept private
+ * until the video copies job converted it, src/lib/foundation/media-upload.ts)
+ * and a withheld video with its light copy (moved there while its post was
+ * taken down, src/lib/foundation/video-copy-jobs.ts moveWithheldVideos); a
+ * missing one is harmless. */
+const privateKeys = (row: { object_key: string }) => [
+  row.object_key,
+  ...videoCopyKeys(row.object_key),
+];
+const PRIVATE_KEYS_PER_OBJECT = 2;
+const MEDIA_DELETES_PER_OBJECT = MEDIA_KEYS_PER_OBJECT + PRIVATE_KEYS_PER_OBJECT;
 
 function checkedLimits(override: Partial<CleanupLimits>): CleanupLimits {
   const limits = { ...CLEANUP_LIMITS, ...override };
@@ -604,14 +611,13 @@ async function cleanMedia({
           await storage.deleteMany(bucket, pending.flatMap(mediaKeys), signal)
         );
         const heldLeft = new Set(
-          await storage.deleteMany(
-            heldBucket,
-            pending.map((row) => row.object_key),
-            signal
-          )
+          await storage.deleteMany(heldBucket, pending.flatMap(privateKeys), signal)
         );
         for (const row of pending) {
-          if (mediaKeys(row).some((key) => unconfirmed.has(key)) || heldLeft.has(row.object_key))
+          if (
+            mediaKeys(row).some((key) => unconfirmed.has(key)) ||
+            privateKeys(row).some((key) => heldLeft.has(key))
+          )
             result.failed++;
           else deleted.push(row);
         }
@@ -640,7 +646,7 @@ async function cleanMedia({
         affordable.map(async (row) => {
           const outcomes = await Promise.allSettled([
             ...mediaKeys(row).map((key) => storage.deleteOne(bucket, key, signal)),
-            storage.deleteOne(heldBucket, row.object_key, signal),
+            ...privateKeys(row).map((key) => storage.deleteOne(heldBucket, key, signal)),
           ]);
           if (outcomes.every((outcome) => outcome.status === "fulfilled")) deleted.push(row);
           else {

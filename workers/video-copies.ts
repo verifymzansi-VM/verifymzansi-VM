@@ -7,6 +7,8 @@
 //   play (the converted one when there is one).
 // Each copy goes back to the app, which checks, stores and records it
 // (src/app/api/internal/video-copies/route.ts). Uploads never wait for this.
+// Each run first has the app move the videos of taken-down posts to the
+// private bucket (and back once their hold is released).
 //
 // Cost guard: one video per run (every 5 minutes) on one container instance
 // (wrangler.video-copies.toml: standard-2, 1 vCPU, 6 GiB memory); the
@@ -244,11 +246,31 @@ async function checkHealth(env: Env, scheduledTime: number) {
 }
 
 /**
+ * Every run, before the claim: the app moves the videos of taken-down posts
+ * to the private bucket, and back once their hold is released. A failure is
+ * only logged: the copies still run, and the next run moves them.
+ */
+async function moveWithheld(env: Env) {
+  try {
+    const answered = await appRequest(env, APP_PATH, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "moves" }),
+    });
+    await answered.body?.cancel();
+    if (!answered.ok) console.error("Withheld video moves refused", { status: answered.status });
+  } catch (error) {
+    console.error("Withheld video moves failed", { error: String(error) });
+  }
+}
+
+/**
  * One video per run, so a run stays inside its time limit. The database
  * answers no job while another video's claim is live: it is the only lock.
  */
 async function run(env: Env, scheduledTime: number) {
   await checkHealth(env, scheduledTime);
+  await moveWithheld(env);
   const claimed = await appRequest(env, APP_PATH, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

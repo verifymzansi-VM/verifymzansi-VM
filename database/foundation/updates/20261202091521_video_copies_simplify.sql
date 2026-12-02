@@ -28,17 +28,29 @@
 --   once the preflight's "converted to a separate file" count is 0 in
 --   production (before then, `select api.requeue_video_copies();` sends those
 --   videos through the job again).
+-- - Taken-down videos go private: while a content hold is active on a post
+--   (private.frontend_content_holds, released_at null), its videos and their
+--   light copies move from the public bucket to the private one (and out of
+--   the edge cache), unless a publicly eligible post still uses them; when the
+--   hold is released they move back. media_objects.withheld_at says a video's
+--   files are in the private bucket. api.claim_withheld_video_moves names the
+--   videos to move (the video copies job moves them every 5 minutes) and
+--   api.record_withheld_video_move records each move; api.withheld_videos lets
+--   the post's owner and staff who can view the review queues play them, for
+--   the appeal. No copies are made of a withheld video.
 --
 -- Each part of this update has its own section below (between banner lines).
 --
--- One new column, one new index, one new internal function and four replaced
--- bodies; no removed command, argument, result field or status, and no read
--- changes shape.
+-- Two new columns, two new indexes, five new internal functions, three new API
+-- commands and six replaced bodies; no removed command, argument, result field
+-- or status, and no read changes shape.
 -- ORDER: apply first, then deploy. The live website's Worker still reserves
 -- its container and sends 'busy' only when the container is busy, which this
 -- update still gives back; its claims (one at a time) never meet the new
--- live-claim rule; api.held_videos answers the same rows in the same shape.
--- It refuses with 55000 unless the four replaced functions have their
+-- live-claim rule; api.held_videos answers the same rows in the same shape;
+-- the live website never moves a video, so nothing is withheld before the
+-- new website is deployed.
+-- It refuses with 55000 unless the six replaced functions have their
 -- reviewed bodies, or the update is already fully in place.
 -- Read-only preflight: ../preflight/20261202091521_video_copies_simplify.check.sql.
 -- Rollback: ../rollback/20261202091521_video_copies_simplify.down.sql.
@@ -50,10 +62,12 @@ do $$
 declare body record; reviewed integer:=0; applied integer:=0;
 begin
   for body in select * from (values
-      ('internal.claim_video_copy_jobs(integer)', '4eda05dbc12c86383cc15be32388011c', '76ecd65a52ca384e791df306735523df'),
+      ('internal.claim_video_copy_jobs(integer)', '4eda05dbc12c86383cc15be32388011c', 'dc1085a8bd4c5899c419a839c132b831'),
       ('internal.record_video_copies(uuid,uuid,boolean,boolean,text)', 'fa2c436b4a1d5dcc10da8d9e1901fa56', 'a4c2edfb32fb5a44157add899a271503'),
       ('internal.held_videos(uuid[])', '107ef4f525b4b4016ee3a38e3dec7108', '30d84f91ff59083c14f518d4253a32a1'),
-      ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '2a3cee5f6c04d1e6f4e27bfdb0274d74', '72506176f365cb9f4e120332941d14de')
+      ('internal.moderate_post(uuid,integer,text,text,text,uuid)', '2a3cee5f6c04d1e6f4e27bfdb0274d74', '72506176f365cb9f4e120332941d14de'),
+      ('internal.video_copy_claim(uuid,uuid)', '4eecb40bc5d07bd3ee70a7d66186cd6e', '779edbea7577b7e8dc2e3be424886cc0'),
+      ('internal.video_copies_health()', '4f79e3f1f7a623041123ffdbcab37643', 'ba875bdfcffae8bf4863ab2af48a1bd0')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
       when body.reviewed then reviewed:=reviewed+1;
@@ -61,8 +75,8 @@ begin
       else raise exception 'video copies simplify precondition: % is not the reviewed body', body.sig using errcode='55000';
     end case;
   end loop;
-  if reviewed not in (0, 4) then
-    raise exception 'video copies simplify precondition: % of 4 functions are in place', applied using errcode='55000';
+  if reviewed not in (0, 6) then
+    raise exception 'video copies simplify precondition: % of 6 functions are in place', applied using errcode='55000';
   end if;
 end$$;
 
@@ -73,6 +87,10 @@ end$$;
 -- Attempts given back for 'busy' (try later), at most 12 a video.
 alter table private.media_objects
   add column if not exists copy_given_back integer not null default 0;
+-- Set while the video's files are in the private bucket because its post is
+-- taken down (the section "Taken-down videos" below); null: public as usual.
+alter table private.media_objects
+  add column if not exists withheld_at timestamptz;
 -- The claim's check for a live copy claim.
 create index if not exists media_objects_copy_claim_idx on private.media_objects (copy_lease_until)
   where copy_token is not null;
@@ -89,7 +107,8 @@ revoke all on function internal.video_is_held(private.media_objects) from public
 -- Service role: claim up to p_limit videos for the copy job. Nothing is
 -- claimed while another video's claim is live: the job copies one video at a
 -- time and this claim is its only lock (claims wait for each other here). A
--- claim lasts 30 minutes; a video is claimed at most 3 times.
+-- claim lasts 30 minutes; a video is claimed at most 3 times. A withheld video
+-- (its post taken down) is not copied until it is public again.
 create or replace function internal.claim_video_copy_jobs(p_limit integer)
 returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
 declare rows jsonb := '[]'::jsonb; obj private.media_objects; token uuid;
@@ -105,6 +124,7 @@ begin
   for obj in
     select m.* from private.media_objects m
     where m.kind = 'video' and m.state = 'ready' and m.copied_at is null and m.copy_attempt < 3
+      and m.withheld_at is null
       and coalesce(m.copy_lease_until, '-infinity'::timestamptz) <= statement_timestamp()
       and exists (select 1 from private.post_media pm where pm.object_id = m.id)
     order by m.created_at desc limit p_limit
@@ -327,5 +347,199 @@ $function$;
 alter function internal.moderate_post(uuid,integer,text,text,text,uuid) owner to postgres;
 revoke all on function internal.moderate_post(uuid,integer,text,text,text,uuid) from public;
 grant execute on function internal.moderate_post(uuid,integer,text,text,text,uuid) to authenticated;
+
+-- ===========================================================================
+-- Taken-down videos: private while a content hold is active
+-- ===========================================================================
+-- Like YouTube or Facebook, a video whose post staff took down is no longer
+-- reachable at its public address, but kept for the appeal, and public again
+-- when the hold is released (appeal upheld or staff release). The video copies
+-- job moves the files every 5 minutes: api.claim_withheld_video_moves names
+-- the videos to move, the website copies each file to the other bucket at the
+-- same key, deletes it from the first and purges the edge cache, then
+-- api.record_withheld_video_move records where the files are now.
+-- A move holds the video's copy claim (copy_token, 10 minutes), so a move and
+-- a copy of the same video never overlap: claims skip a video under a live
+-- claim and copy no withheld video.
+-- Photos are not moved (out of scope here).
+
+-- The withheld videos (for the moves and the owner's and staff reads).
+create index if not exists media_objects_withheld_idx on private.media_objects (id)
+  where withheld_at is not null;
+
+-- Whether a video should be private: a post that uses it (or the post an edit
+-- of it belongs to) is under an active content hold, or an active hold kept it
+-- (private.frontend_content_hold_media, also after its post was deleted), and
+-- no publicly eligible post uses it.
+create or replace function internal.video_withheld_wanted(p_object_id uuid)
+returns boolean language sql stable set search_path = pg_catalog as $$
+  select (exists (select 1 from private.frontend_content_hold_media hm
+        join private.frontend_content_holds h on h.id = hm.hold_id
+        where hm.object_id = p_object_id and h.released_at is null)
+      or exists (select 1 from private.post_media pm
+        join private.posts p on p.id = pm.post_id
+        join private.frontend_content_holds h on h.post_id = coalesce(p.edit_of, p.id)
+        where pm.object_id = p_object_id and h.released_at is null))
+    and not exists (select 1 from private.post_media pm
+        join private.public_eligible_posts e on e.id = pm.post_id
+        where pm.object_id = p_object_id)
+$$;
+revoke all on function internal.video_withheld_wanted(uuid) from public,anon,authenticated,service_role;
+
+-- Service role: claim up to p_limit videos to move: 'withhold' (public, but
+-- should be private) or 'restore' (withheld, but should be public). Each with
+-- 'light' (it has a light copy) and 'held' (its original is kept private until
+-- converted: its own key is never moved, nothing of it is public). A video
+-- under a live copy claim waits. The claim lasts 10 minutes; recording the
+-- move ends it.
+create or replace function internal.claim_withheld_video_moves(p_limit integer)
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
+declare rows jsonb := '[]'::jsonb; obj private.media_objects; token uuid;
+begin
+  if p_limit is null or p_limit not between 1 and 4 then
+    raise exception 'limit 1 to 4' using errcode = '22023';
+  end if;
+  for obj in
+    select m.* from private.media_objects m
+    where m.kind = 'video' and m.state = 'ready'
+      and not (m.copy_token is not null and m.copy_lease_until > statement_timestamp())
+      and (m.withheld_at is not null or m.id in (
+        select hm.object_id from private.frontend_content_hold_media hm
+          join private.frontend_content_holds h on h.id = hm.hold_id
+          where h.released_at is null
+        union all
+        select pm.object_id from private.frontend_content_holds h
+          join private.posts p on p.id = h.post_id or p.edit_of = h.post_id
+          join private.post_media pm on pm.post_id = p.id
+          where h.released_at is null))
+      and (m.withheld_at is null) = internal.video_withheld_wanted(m.id)
+    order by m.created_at limit p_limit
+    for update of m skip locked
+  loop
+    token := pg_catalog.gen_random_uuid();
+    update private.media_objects set copy_token = token,
+        copy_lease_until = statement_timestamp() + interval '10 minutes'
+      where id = obj.id;
+    rows := rows || jsonb_build_array(jsonb_build_object('object_id', obj.id,
+      'object_key', obj.object_key, 'claim_token', token,
+      'move', case when obj.withheld_at is null then 'withhold' else 'restore' end,
+      'light', obj.light_key is not null, 'held', internal.video_is_held(obj)));
+  end loop;
+  return rows;
+end;
+$$;
+revoke all on function internal.claim_withheld_video_moves(integer) from public,anon,authenticated,service_role;
+grant execute on function internal.claim_withheld_video_moves(integer) to service_role;
+
+-- Service role: end a move claim. p_moved true records the files moved
+-- ('withheld' or 'restored', whatever the hold says by now: the next run moves
+-- them again if it changed); false (the move failed) only ends the claim. The
+-- claim's wait is cleared too, so a video waiting after a failed copy try may
+-- be tried again a little sooner.
+create or replace function internal.record_withheld_video_move(p_object_id uuid,
+  p_claim_token uuid, p_moved boolean)
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
+declare obj private.media_objects;
+begin
+  if p_object_id is null or p_claim_token is null or p_moved is null then
+    raise exception 'move result required' using errcode = '22023';
+  end if;
+  select m.* into obj from private.media_objects m where m.id = p_object_id for update;
+  if not found or obj.kind <> 'video' or obj.copy_token is distinct from p_claim_token then
+    raise exception 'move claim not found' using errcode = 'PT409';
+  end if;
+  update private.media_objects set copy_token = null, copy_lease_until = null,
+      withheld_at = case when not p_moved then withheld_at
+        when withheld_at is null then statement_timestamp() end
+    where id = obj.id;
+  return jsonb_build_object('status', case when not p_moved then 'released'
+    when obj.withheld_at is null then 'withheld' else 'restored' end);
+end;
+$$;
+revoke all on function internal.record_withheld_video_move(uuid,uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function internal.record_withheld_video_move(uuid,uuid,boolean) to service_role;
+
+-- Signed in: the withheld videos of up to 50 posts, on the caller's own posts,
+-- or on any post for staff who can view the review queues (as
+-- api.held_videos), so they can play them from the private bucket for the
+-- appeal. A separate read because the live website parses api.held_videos
+-- strictly (its rows and states cannot grow).
+create or replace function internal.withheld_videos(p_posts uuid[])
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
+declare actor uuid := auth.uid(); staff boolean := false;
+begin
+  if actor is null then
+    raise exception 'sign-in required' using errcode = '42501';
+  end if;
+  if p_posts is null or cardinality(p_posts) > 50 then
+    raise exception 'up to 50 posts' using errcode = '22023';
+  end if;
+  begin
+    perform internal.staff_actor('queue:view');
+    staff := true;
+  exception when insufficient_privilege then
+    staff := false;
+  end;
+  return coalesce((select jsonb_agg(jsonb_build_object('post_id', pm.post_id, 'object_key', m.object_key)
+      order by pm.post_id, pm.position)
+    from private.post_media pm
+    join private.posts p on p.id = pm.post_id
+    join private.media_objects m on m.id = pm.object_id
+    where pm.post_id = any (p_posts) and (staff or p.owner_id = actor)
+      and m.kind = 'video' and m.state = 'ready' and m.withheld_at is not null), '[]'::jsonb);
+end;
+$$;
+revoke all on function internal.withheld_videos(uuid[]) from public,anon,authenticated,service_role;
+grant execute on function internal.withheld_videos(uuid[]) to authenticated;
+
+create or replace function api.claim_withheld_video_moves(p_limit integer)
+returns jsonb language sql set search_path = pg_catalog as $$
+  select internal.claim_withheld_video_moves(p_limit)
+$$;
+revoke all on function api.claim_withheld_video_moves(integer) from public,anon,authenticated,service_role;
+grant execute on function api.claim_withheld_video_moves(integer) to service_role;
+
+create or replace function api.record_withheld_video_move(p_object_id uuid, p_claim_token uuid,
+  p_moved boolean)
+returns jsonb language sql set search_path = pg_catalog as $$
+  select internal.record_withheld_video_move(p_object_id, p_claim_token, p_moved)
+$$;
+revoke all on function api.record_withheld_video_move(uuid,uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function api.record_withheld_video_move(uuid,uuid,boolean) to service_role;
+
+create or replace function api.withheld_videos(p_posts uuid[])
+returns jsonb language sql set search_path = pg_catalog as $$
+  select internal.withheld_videos(p_posts)
+$$;
+revoke all on function api.withheld_videos(uuid[]) from public,anon,authenticated,service_role;
+grant execute on function api.withheld_videos(uuid[]) to authenticated;
+
+-- A copy claim is live only while its video is not withheld (defensive: a
+-- withheld video is never claimed).
+create or replace function internal.video_copy_claim(p_object_id uuid, p_claim_token uuid)
+returns jsonb language sql stable security definer set search_path = pg_catalog as $$
+  select jsonb_build_object('object_key', m.object_key, 'duration_ms', m.duration_ms)
+  from private.media_objects m
+  where m.id = p_object_id and m.kind = 'video' and m.state = 'ready' and m.withheld_at is null
+    and m.copy_token = p_claim_token and m.copy_lease_until > statement_timestamp()
+$$;
+revoke all on function internal.video_copy_claim(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function internal.video_copy_claim(uuid,uuid) to service_role;
+
+-- The copies health count leaves withheld videos out (they wait for their
+-- post's appeal, not for the job).
+create or replace function internal.video_copies_health()
+returns jsonb language sql stable security definer set search_path = pg_catalog as $$
+  select jsonb_build_object(
+    'waiting', count(*) filter (where m.copy_attempt < 3
+      and m.created_at < statement_timestamp() - interval '1 hour'),
+    'gave_up', count(*) filter (where m.copy_attempt >= 3
+      and coalesce(m.copy_lease_until, '-infinity'::timestamptz) <= statement_timestamp()))
+  from private.media_objects m
+  where m.kind = 'video' and m.state = 'ready' and m.copied_at is null and m.withheld_at is null
+    and exists (select 1 from private.post_media pm where pm.object_id = m.id)
+$$;
+revoke all on function internal.video_copies_health() from public,anon,authenticated,service_role;
+grant execute on function internal.video_copies_health() to service_role;
 
 commit;

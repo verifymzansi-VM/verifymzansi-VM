@@ -4,7 +4,14 @@ import { z } from "zod";
 import type { FoundationServiceApi } from "./service-api";
 import { cloudflareEdgePurge } from "./retention-jobs";
 import { privateBucket, publicBucket } from "../services/bucket-names";
-import { deleteFromR2, deleteManyFromR2, getR2ObjectStream, putR2Bytes } from "../services/storage";
+import {
+  deleteFromR2,
+  deleteManyFromR2,
+  getR2ObjectBytes,
+  getR2ObjectSize,
+  getR2ObjectStream,
+  putR2Bytes,
+} from "../services/storage";
 import { MEDIA_CACHE_CONTROL, MAX_VIDEO_UPLOAD_BYTES } from "../media/upload-policy";
 import { lightCopyKey, VIDEO_KEY, videoCopyKeys, type VideoCopy } from "../media/video-copies";
 import { readVideoBytesFacts, type VideoFileFacts } from "../media/video-length";
@@ -57,6 +64,15 @@ const finished = z.strictObject({
   status: z.enum(["recorded", "removed", "released", "failed", "gave_up"]),
   object_key: z.string().regex(VIDEO_KEY),
 });
+const move = z.strictObject({
+  object_id: z.uuid(),
+  object_key: z.string().regex(VIDEO_KEY),
+  claim_token: z.uuid(),
+  move: z.enum(["withhold", "restore"]),
+  light: z.boolean(),
+  held: z.boolean(),
+});
+const moved = z.strictObject({ status: z.enum(["withheld", "restored", "released"]) });
 const health = z.strictObject({
   waiting: z.number().int().nonnegative(),
   gave_up: z.number().int().nonnegative(),
@@ -74,6 +90,9 @@ export type VideoCopyJob = {
 export type VideoCopyOutcome = "done" | "busy" | "failed";
 /** Which file the container reads: the upload as it came, or the file posts play. */
 export type VideoCopySource = "original" | "played";
+
+/** Videos moved a run (each up to two files of at most 50 MB, read into memory one at a time). */
+const WITHHELD_VIDEO_MOVES_PER_RUN = 2;
 
 /**
  * Purges these keys from the edge cache (when set up). A failure is only
@@ -291,4 +310,67 @@ export async function checkVideoCopiesHealth(service: FoundationServiceApi) {
     log.warn("Video copies health not checked");
     return null;
   }
+}
+
+/** Copies `key` from one bucket to the other (when it is there), then deletes it from the first. */
+async function moveFile(key: string, from: string, to: string, cacheControl: string) {
+  // Missing: moved by an earlier attempt that stopped before it was recorded.
+  if ((await getR2ObjectSize(from, key)) === null) return;
+  const file = await getR2ObjectBytes(from, key);
+  if (!file) return;
+  await putR2Bytes(to, key, file.bytes, {
+    contentType: file.contentType ?? "video/mp4",
+    cacheControl,
+  });
+  await deleteFromR2(from, key);
+}
+
+/**
+ * Taken-down videos (update 20261202091521_video_copies_simplify.sql): like
+ * YouTube or Facebook, a video whose post is under an active content hold is
+ * no longer public but kept for the appeal, and public again when the hold is
+ * released. For each video the database names (at most
+ * WITHHELD_VIDEO_MOVES_PER_RUN a run), its files move to the other bucket at
+ * the same keys: copied first, then deleted, so nothing is lost if a step
+ * fails. A withheld video's addresses are then purged from the edge cache (a
+ * failed purge fails the move, so the next run purges again). A held video's
+ * own key is never moved: its original is private until converted and
+ * nothing of it is public. The move is then recorded; a failed move only ends
+ * its claim and the next run tries again (moving again is harmless). Returns
+ * how many videos moved. Photos are not moved.
+ */
+export async function moveWithheldVideos(service: FoundationServiceApi, environment = process.env) {
+  const claimed = await service.rpc("claim_withheld_video_moves", {
+    p_limit: WITHHELD_VIDEO_MOVES_PER_RUN,
+  });
+  if (claimed.error) throw new Error("Withheld video moves could not be claimed");
+  const jobs = z.array(move).max(WITHHELD_VIDEO_MOVES_PER_RUN).parse(claimed.data);
+  let count = 0;
+  for (const job of jobs) {
+    const keys = [
+      ...(job.held ? [] : [job.object_key]),
+      ...(job.light ? [lightCopyKey(job.object_key)] : []),
+    ];
+    const withhold = job.move === "withhold";
+    const [from, to] = withhold
+      ? [publicBucket(environment), privateBucket(environment)]
+      : [privateBucket(environment), publicBucket(environment)];
+    let done = false;
+    try {
+      for (const key of keys)
+        await moveFile(key, from, to, withhold ? "private, no-store" : MEDIA_CACHE_CONTROL);
+      if (withhold && keys.length > 0) await purgeKeys(keys, environment, true);
+      done = true;
+    } catch {
+      log.warn("Withheld video not moved; the next run tries again", { move: job.move });
+    }
+    const recorded = await service.rpc("record_withheld_video_move", {
+      p_object_id: job.object_id,
+      p_claim_token: job.claim_token,
+      p_moved: done,
+    });
+    if (recorded.error) throw new Error("Withheld video move could not be recorded");
+    if (moved.parse(recorded.data).status !== "released") count++;
+  }
+  return count;
 }

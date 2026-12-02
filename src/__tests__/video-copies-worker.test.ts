@@ -11,11 +11,13 @@ type Answer = (init: RequestInit) => Response;
 let jobs: unknown[];
 let storeAnswer: Answer;
 let containerAnswer: (mode: string) => Response;
+let movesAnswer: () => Response;
 const app = vi.fn(async (url: string, init: RequestInit = {}) => {
   const method = init.method ?? "GET";
   if (method === "POST") {
     const body = JSON.parse(String(init.body)) as { action: string };
     if (body.action === "claim") return Response.json({ jobs });
+    if (body.action === "moves") return movesAnswer();
     return Response.json({ result: "recorded" });
   }
   if (method === "PUT") return storeAnswer(init);
@@ -46,15 +48,28 @@ beforeEach(() => {
   jobs = [job(false)];
   storeAnswer = () => Response.json({ stored: true });
   containerAnswer = () => mp4();
+  movesAnswer = () => Response.json({ moved: 0 });
 });
+/** The actions of the app's POST calls, in order. */
+const actions = () =>
+  app.mock.calls
+    .filter(([, init]) => init?.method === "POST")
+    .map(([, init]) => (JSON.parse(String(init?.body)) as { action: string }).action);
 
 describe("video copies Worker", () => {
   it("claims through the app only (no separate reservation); no job, no container", async () => {
     jobs = [];
     await run();
-    expect(app).toHaveBeenCalledOnce();
+    expect(actions()).toEqual(["moves", "claim"]);
     expect(env.VIDEO_COPIER.getByName).not.toHaveBeenCalled();
     expect(copier.fetch).not.toHaveBeenCalled();
+  });
+
+  it("moves taken-down videos before the claim; a failed move still lets the copies run", async () => {
+    movesAnswer = () => Response.json({ error: "failed" }, { status: 503 });
+    await run();
+    expect(actions()).toEqual(["moves", "claim", "finish"]);
+    expect(finished()).toMatchObject({ outcome: "done" });
   });
 
   it("records a finished light copy", async () => {
