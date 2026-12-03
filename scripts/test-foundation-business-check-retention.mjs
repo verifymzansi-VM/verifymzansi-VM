@@ -617,7 +617,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
  * production commands as PostgREST calls them: switching an open director
  * request to a representative one, a reviewer's decision against the case
  * version, withdrawing an open check, a renewal or a link to another verified
- * business, and a revocation by a second senior reviewer. Each check starts
+ * business, and a revocation by a senior reviewer (decision:approve). Each check starts
  * its own businesses, so one failing does not hide another.
  */
 async function cipcLifecycleChecks(area, check) {
@@ -858,7 +858,7 @@ async function cipcLifecycleChecks(area, check) {
   );
 
   await check(
-    "CIPC: only a second senior reviewer revokes, with a reason, at the current version",
+    "CIPC: only a senior reviewer (decision:approve) revokes, with a reason, at the current version",
     async () => {
       const member = await owner("cipc-revoke-owner");
       const post = await business(member, "Synthetic revoked workshop");

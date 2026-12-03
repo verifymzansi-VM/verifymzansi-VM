@@ -28,6 +28,7 @@ import {
 import {
   registerUnreviewedMember,
   registerVerifiedMember,
+  submitBusiness,
   reviewStaffIdentity,
   type VerifiedMember,
 } from "./support/verified-member";
@@ -951,6 +952,12 @@ test.describe("checkout to fulfilment", () => {
     // using the site would be.
     await signInBrowser(context, banned);
     await page.goto("/dashboard");
+    // The posting terms the member's open form holds, read before the ban.
+    const terms = await page.evaluate(() =>
+      fetch("/api/foundation/posting-terms", { cache: "no-store" }).then((response) =>
+        response.json()
+      )
+    );
     // Trusted local step: an approved account restriction, written as the
     // staff decision commands leave it (the copy has one staff member who may
     // approve, and the restriction needs a second), as the database ban
@@ -968,49 +975,30 @@ test.describe("checkout to fulfilment", () => {
           '${moderator}', now(), 'approved', 'native' from c;
       set session_replication_role = origin;`
     );
-    const answered = await page.evaluate(async (planId) => {
+    const pay = await page.evaluate(async (planId) => {
       const token = document.cookie.match(/(?:^|; )vm_csrf=([a-f0-9]{64})/)?.[1] ?? "";
-      const send = async (path: string, body: unknown) => {
-        const response = await fetch(path, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json", "x-csrf-token": token },
-          body: JSON.stringify(body),
-        });
-        return response.status;
-      };
-      const terms = await fetch("/api/foundation/posting-terms", { cache: "no-store" }).then(
-        (response) => response.json()
-      );
-      return {
-        pay: await send("/api/billing/create-checkout", {
+      const response = await fetch("/api/billing/create-checkout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "x-csrf-token": token },
+        body: JSON.stringify({
           planId,
           slots: 1,
           expectedTotalCents: 6900,
           coolingOffConsent: true,
         }),
-        post: await send("/api/businesses", {
-          postRequestId: crypto.randomUUID(),
-          postingTerms: { version: terms.version, document_hash: terms.document_hash },
-          business_name: "Banned member studio",
-          slug: `banned-studio-${crypto.randomUUID().slice(0, 8)}`,
-          business_type: "online_only",
-          category: "general_other",
-          description: "Hand-made prints, ordered online and delivered to your door.",
-          location_province: "KwaZulu-Natal",
-          location_city: "Richards Bay",
-          contact_methods: ["form"],
-          category_details: {
-            customer_access: { version: 2, methods: ["online"], publishAddress: false },
-          },
-          trialDays: 7,
-          termsAccepted: true,
-        }),
-      };
+      });
+      return response.status;
     }, plans.business.id);
+    const post = await submitBusiness(
+      page,
+      "Banned member studio",
+      `banned-studio-${banned.id.slice(0, 8)}`,
+      terms
+    );
     // The same session is refused by the server.
-    expect(answered.pay).toBeGreaterThanOrEqual(400);
-    expect(answered.post).toBeGreaterThanOrEqual(400);
+    expect(pay).toBe(403);
+    expect(post.status).toBe(403);
     // The checkout shows the ban, with no way to pay.
     await page.goto(`/billing/checkout?plan=${plans.business.id}`);
     await expect(page.getByRole("heading", { name: "Your account has been banned" })).toBeVisible();

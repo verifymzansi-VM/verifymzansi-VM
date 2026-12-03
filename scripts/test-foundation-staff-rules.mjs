@@ -26,6 +26,7 @@
 // released content hold restore the post as it does for a verified owner.
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
+import { buyPackage } from "./lib/foundation-staff-payment-world.mjs";
 import { buildListingPriceDraftCommand } from "../src/lib/domains/listings/price-draft.ts";
 import { replaySteps } from "./lib/foundation-replay.mjs";
 import { createChecks, sqlHelpers, openAreaWorld } from "./lib/foundation-sql-checks.mjs";
@@ -41,8 +42,21 @@ import {
   publishFixtureBusiness,
 } from "./lib/foundation-trusted-posting-fixture.mjs";
 
-/** The Multi-listing package terms (20261114154823_slot_packages.sql). */
-const PACKAGE_TERMS = "5b0f4c1e-2a7d-4c43-9b51-7e0d3f6a9c11";
+/** The requester's own rows of the datasets whose rows name nobody, so only
+ * their number shows another member's rows (table, owner column). */
+const ANONYMOUS_ROW_DATASETS = {
+  phone_verification: ["private.verification_phone_proofs", "owner_id"],
+  listing_drafts: ["private.listing_price_drafts", "owner_id"],
+  slot_packages: ["private.slot_packages", "owner_id"],
+  entitlements: ["private.entitlements", "owner_id"],
+  communication_choices: ["private.communication_choice_events", "account_id"],
+  posting_terms: ["private.posting_terms_acceptances", "owner_id"],
+  verification_cases: ["private.evidence_cases", "subject_id"],
+  evidence_metadata: ["private.evidence_artifacts", "owner_id"],
+  media_metadata: ["private.media_objects", "owner_id"],
+  locality_verification: ["private.verification_localities", "owner_id"],
+  post_likes: ["private.post_likes", "account_id"],
+};
 
 /** Every dataset of internal.frontend_privacy_export_data, in its order. */
 const EXPORT_DATASETS = [
@@ -1080,7 +1094,7 @@ try {
     await check(
       "privacy: two members with the same kinds of records; one access export",
       async () => {
-        access = await accessExport(area);
+        access = await accessExport(area, { q, json, member, service });
       }
     );
     await check("privacy: the access export holds every dataset and the requester's records", () =>
@@ -1110,7 +1124,7 @@ console.log(
  * export of one holds every dataset, each record the member made, and nothing
  * that names or belongs to the other.
  */
-async function accessExport(area) {
+async function accessExport(area, kit) {
   const { rpc, call, sql, createUser, createStaff, fixture, admin } = area;
   const reviewer = await createStaff("export-reviewer", "governor");
   await fixture.ready(reviewer);
@@ -1125,7 +1139,7 @@ async function accessExport(area) {
   });
   const member = async (label) => {
     const who = await createUser(label);
-    await fixture.ready(who);
+    who.ready = await fixture.ready(who);
     who.marker = `export-marker-${label}-${randomUUID().slice(0, 8)}`;
     who.post = await publishFixtureBusiness({
       call,
@@ -1145,54 +1159,10 @@ async function accessExport(area) {
     );
     // A running Multi-listing package (templates need one): the package
     // checkout and Ozow's settlement notice, as the website's server applies it.
-    const quoted = await call(
-      "start_package_checkout",
-      {
-        p_plan_id: PACKAGE_TERMS,
-        p_slots: 5,
-        p_expected_total_cents: 50000,
-        p_cooling_off_consent: true,
-      },
-      who
+    buyPackage(kit, who, 5);
+    who.payment = sql(
+      `select id from private.payments where owner_id='${who.id}' order by created_at desc limit 1;`
     );
-    const lease = await call(
-      "claim_checkout_request",
-      { p_payment_id: quoted.payment_id, p_owner_id: who.id },
-      null,
-      true
-    );
-    await call(
-      "complete_checkout_request",
-      {
-        p_payment_id: quoted.payment_id,
-        p_owner_id: who.id,
-        p_claim_token: lease.claim_token,
-        p_request_id: `req-${quoted.payment_id}`,
-        p_checkout_url: `https://one.ozow.com/checkout/req-${quoted.payment_id}`,
-      },
-      null,
-      true
-    );
-    const settled = await call(
-      "apply_provider_event",
-      {
-        p_event: {
-          payload_sha256: createHash("sha256").update(`event-${quoted.payment_id}`).digest("hex"),
-          merchant_reference: sql(
-            `select merchant_reference from private.payments where id='${quoted.payment_id}';`
-          ),
-          provider_request_id: `req-${quoted.payment_id}`,
-          provider_transaction_id: `tx-${quoted.payment_id}`,
-          status: "complete",
-          amount_cents: 50000,
-          currency: "ZAR",
-        },
-      },
-      null,
-      true
-    );
-    assert.equal(settled.fulfillment_status, "fulfilled", JSON.stringify(settled));
-    who.payment = quoted.payment_id;
     await call(
       "save_my_post_template",
       { p_name: who.marker, p_data: { category: "electronics" } },
@@ -1266,7 +1236,7 @@ async function accessExport(area) {
     requester
   );
   assert.equal(refusedForOwn.status, 403);
-  return { exported, requester, other, third, theirs };
+  return { exported, requester, other, third, theirs, sql };
 }
 
 function exportHoldsEveryDataset({ exported, requester, theirs }) {
@@ -1302,12 +1272,19 @@ function exportHoldsEveryDataset({ exported, requester, theirs }) {
   has("data_requests", (row) => row.id === exported.request_id);
 }
 
-function exportHoldsOnlyTheRequester({ exported, other, third }) {
-  // Not the other member's account, email, posts, records or words.
+function exportHoldsOnlyTheRequester({ exported, requester, other, third, sql }) {
+  // Exactly the requester's rows where a row names nobody.
+  for (const [dataset, [table, owner]] of Object.entries(ANONYMOUS_ROW_DATASETS)) {
+    const own = Number(sql(`select count(*) from ${table} where ${owner}='${requester.id}';`));
+    assert.ok(own > 0, `${dataset}: the requester has rows`);
+    assert.equal(exported.datasets[dataset].length, own, `${dataset}: only the requester's rows`);
+  }
+  // Not the other member's account, email, phone, posts, records or words.
   const text = JSON.stringify(exported);
   for (const value of [
     other.id,
     other.email,
+    other.ready.phone,
     other.post.id,
     other.marker,
     other.request.id,

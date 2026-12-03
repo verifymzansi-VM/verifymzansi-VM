@@ -28,7 +28,7 @@ import {
   type Person,
   unusedPhoneNumber,
 } from "./support/test-copy";
-import { registerVerifiedMember } from "./support/verified-member";
+import { registerVerifiedMember, submitBusiness } from "./support/verified-member";
 
 // Critical-flow test (M0.9b): a member's journey on the restored website in
 // foundation mode against the private test copy. A new person per run:
@@ -188,43 +188,6 @@ async function runOpsJob(request: APIRequestContext) {
  * is sent (never once one was sent, even while its reply is slow: a second
  * claim would find nothing left and replace the page's message); the claim
  * must then succeed. */
-/** Sends a business for review through the form's own route, from a signed-in
- * member page (with its CSRF cookie), with the current posting terms ticked. */
-async function submitBusiness(page: Page, name: string, slug: string) {
-  return page.evaluate(
-    async ({ name, slug }) => {
-      const token = document.cookie.match(/(?:^|; )vm_csrf=([a-f0-9]{64})/)?.[1] ?? "";
-      const terms = await fetch("/api/foundation/posting-terms", { cache: "no-store" }).then(
-        (response) => response.json()
-      );
-      const response = await fetch("/api/businesses", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "x-csrf-token": token },
-        body: JSON.stringify({
-          postRequestId: crypto.randomUUID(),
-          postingTerms: { version: terms.version, document_hash: terms.document_hash },
-          business_name: name,
-          slug,
-          business_type: "online_only",
-          category: "general_other",
-          description: "Hand-made studio prints and frames, ordered online and delivered.",
-          location_province: "KwaZulu-Natal",
-          location_city: "Richards Bay",
-          contact_methods: ["form"],
-          category_details: {
-            customer_access: { version: 2, methods: ["online"], publishAddress: false },
-          },
-          trialDays: 7,
-          termsAccepted: true,
-        }),
-      });
-      return { status: response.status, body: await response.json() };
-    },
-    { name, slug }
-  );
-}
-
 async function claimQueue(page: Page, claims: () => Reply[], sent: () => number) {
   const button = page.getByRole("button", { name: "Claim next 10" });
   await expect(async () => {

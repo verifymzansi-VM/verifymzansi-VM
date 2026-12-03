@@ -7,6 +7,7 @@
 // are trusted local SQL steps (an owner SQL session in production). No
 // introductory trial is granted: a new member owns nothing until they pay.
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
 import { processIdentityNumber } from "@/lib/domains/verification/identity-processing";
 import { E2E_FIXTURE } from "../../../scripts/lib/foundation-e2e-target.mjs";
 import {
@@ -293,5 +294,56 @@ export async function reviewStaffIdentity(
     "confirm_verification_locality",
     { p_province: "gp", p_city: "gp_johannesburg" },
     session.token
+  );
+}
+
+/** The posting terms a member accepts with a post (the form's own read). */
+export type PostingTermsTicked = { version: string; document_hash: string };
+
+/**
+ * Sends a business for review through the form's own route (/api/businesses),
+ * from a signed-in member page with its CSRF cookie, with the posting terms
+ * ticked: `terms` when given (read earlier, as an open form holds them),
+ * otherwise the current terms read now.
+ */
+export async function submitBusiness(
+  page: Page,
+  name: string,
+  slug: string,
+  terms?: PostingTermsTicked
+) {
+  return page.evaluate(
+    async ({ name, slug, terms }) => {
+      const token = document.cookie.match(/(?:^|; )vm_csrf=([a-f0-9]{64})/)?.[1] ?? "";
+      const ticked =
+        terms ??
+        (await fetch("/api/foundation/posting-terms", { cache: "no-store" }).then((response) =>
+          response.json()
+        ));
+      const response = await fetch("/api/businesses", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "x-csrf-token": token },
+        body: JSON.stringify({
+          postRequestId: crypto.randomUUID(),
+          postingTerms: { version: ticked.version, document_hash: ticked.document_hash },
+          business_name: name,
+          slug,
+          business_type: "online_only",
+          category: "general_other",
+          description: "Hand-made studio prints and frames, ordered online and delivered.",
+          location_province: "KwaZulu-Natal",
+          location_city: "Richards Bay",
+          contact_methods: ["form"],
+          category_details: {
+            customer_access: { version: 2, methods: ["online"], publishAddress: false },
+          },
+          trialDays: 7,
+          termsAccepted: true,
+        }),
+      });
+      return { status: response.status, body: await response.json() };
+    },
+    { name, slug, terms }
   );
 }
