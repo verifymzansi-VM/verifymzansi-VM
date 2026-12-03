@@ -354,10 +354,14 @@ try {
       );
     // Another member's notice in the list is ignored, not dismissed.
     assert.deepEqual(dismiss(mine, [first, foreign]), { dismissed: 1, unread_count: 1 });
-    const dismissed = (id) => count(`private.notification_dismissals where notification_id='${id}'`);
+    const dismissed = (id) =>
+      count(`private.notification_dismissals where notification_id='${id}'`);
     assert.equal(dismissed(first), 1);
     assert.equal(dismissed(foreign), 0);
-    assert.equal(q(`select read_at is null from private.notifications where id='${foreign}';`), "t");
+    assert.equal(
+      q(`select read_at is null from private.notifications where id='${foreign}';`),
+      "t"
+    );
     // Clearing all is repeatable: the second call dismisses nothing.
     assert.deepEqual(dismiss(mine), { dismissed: 1, unread_count: 0 });
     assert.deepEqual(dismiss(mine), { dismissed: 0, unread_count: 0 });
@@ -374,7 +378,9 @@ try {
     );
     for (const role of ["anon", "service_role"])
       assert.equal(
-        q(`select has_function_privilege('${role}','api.dismiss_my_notifications(uuid[])','execute');`),
+        q(
+          `select has_function_privilege('${role}','api.dismiss_my_notifications(uuid[])','execute');`
+        ),
         "f",
         role
       );
