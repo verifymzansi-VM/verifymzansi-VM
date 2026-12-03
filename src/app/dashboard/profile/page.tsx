@@ -692,15 +692,65 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-2xl space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-[2.25rem]">
-            My profile
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Your details, security and account.</p>
-        </div>
-        <div className="shrink-0 pt-2">{getVerificationBadge()}</div>
-      </div>
+      <h1 className="font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-[2.25rem]">
+        My profile
+      </h1>
+
+      {/* Who you are: photo, name and the one verification mark, on every tab */}
+      <Card>
+        <CardContent className="flex items-center gap-4 p-4 sm:p-5">
+          <button
+            type="button"
+            className="relative shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Change profile photo"
+          >
+            <Avatar className="h-20 w-20 border-2 border-brand-gold">
+              {avatarUrl ? <AvatarImage src={avatarUrl} alt="" className="object-cover" /> : null}
+              <AvatarFallback className="bg-brand-gold text-brand-gold-950 text-lg font-bold">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+            {isUploadingAvatar ? (
+              <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40">
+                <Loader2 className="h-5 w-5 animate-spin text-white" />
+              </span>
+            ) : null}
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-0.5 -right-0.5 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-brand-gold text-brand-gold-950"
+            >
+              <Camera className="h-3.5 w-3.5" />
+            </span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={handleAvatarChange}
+            aria-label="Upload avatar image"
+          />
+          <div className="min-w-0">
+            <p className="truncate font-display text-lg font-semibold leading-tight">
+              {displayName || "Member"}
+            </p>
+            <div className="mt-1.5">
+              {verificationStatus === "verified" || verificationStatus === "pending_review" ? (
+                getVerificationBadge()
+              ) : (
+                <Link
+                  href="/verification"
+                  className="inline-flex rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  {getVerificationBadge()}
+                  <span className="sr-only">: continue verification</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
@@ -723,43 +773,6 @@ export default function ProfilePage() {
         <TabsContent value="profile">
           <Card>
             <CardContent className="pt-6 space-y-5">
-              {/* Avatar */}
-              <div className="flex flex-col items-center gap-2">
-                <button
-                  type="button"
-                  className="relative group rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label="Change profile photo"
-                >
-                  <Avatar className="h-20 w-20 border-2 border-brand-gold">
-                    {avatarUrl ? (
-                      <AvatarImage src={avatarUrl} alt={displayName || "Avatar"} />
-                    ) : null}
-                    <AvatarFallback className="bg-brand-gold text-brand-gold-950 text-lg font-bold">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {isUploadingAvatar ? (
-                      <Loader2 className="h-5 w-5 animate-spin text-white" />
-                    ) : (
-                      <Camera className="h-5 w-5 text-white" />
-                    )}
-                  </span>
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="sr-only"
-                  onChange={handleAvatarChange}
-                  aria-label="Upload avatar image"
-                />
-                <p className="text-xs text-muted-foreground">Tap to change photo</p>
-              </div>
-
-              <Separator />
-
               {/* Profile form */}
               <form noValidate onSubmit={handleSave} className="space-y-3">
                 {(legalFirstName || legalLastName) && (
@@ -1157,19 +1170,6 @@ export default function ProfilePage() {
                       </Button>
                     </div>
                   </form>
-                )}
-              </div>
-
-              {/* Verification status */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">Verification</p>
-                  <div className="mt-0.5">{getVerificationBadge()}</div>
-                </div>
-                {verificationStatus !== "verified" && (
-                  <Button asChild variant="outline" size="sm" className="h-11">
-                    <Link href="/verification">Continue verification</Link>
-                  </Button>
                 )}
               </div>
 

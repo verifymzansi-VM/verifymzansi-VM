@@ -13,6 +13,7 @@ import {
 } from "@/components/brand";
 import { LayoutList, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { VerifiedTick } from "@/components/trust/verified-tick";
 import { summarizeVerification } from "@/lib/account/verification-summary";
 import { computeTrustLevel } from "@/lib/constants/trust-scale";
@@ -122,6 +123,13 @@ export default async function DashboardPage({
 
   const displayName = profile?.display_name || user.user_metadata?.display_name || "Member";
   const firstName = displayName.split(" ")[0];
+  const initials = displayName
+    .split(" ")
+    .map((part: string) => part[0] ?? "")
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+  const avatarUrl: string | null = profile?.avatar_url ?? null;
 
   // Build posts for the mini listing manager
   const listingRows = ownerListingsResult.data ?? [];
@@ -152,9 +160,6 @@ export default async function DashboardPage({
       updated_at: l.updated_at,
     })
   );
-
-  // Plan tier label for quick links
-  const planLabel = foundationDashboard.snapshot.paid_plans[0]?.label ?? undefined;
 
   // Verification chip helpers
   const isVerified = trustLevel >= 3;
@@ -210,20 +215,32 @@ export default async function DashboardPage({
           unoptimized
           className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 object-contain opacity-[0.12] sm:right-6 sm:top-1/2 sm:-translate-y-1/2 sm:opacity-20"
         />
-        <div className="relative min-w-0">
-          <h1 className="font-display text-[1.75rem] font-bold leading-tight tracking-tight text-white sm:text-[2.25rem]">
-            Hi, <span className="gold-shine text-brand-gold-300">{firstName}</span>
-          </h1>
-          {isVerified ? (
-            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-1.5 pr-2.5 font-semibold text-white ring-1 ring-inset ring-white/15">
-                <VerifiedTick decorative onBrand className="h-4 w-4" />
-                <span>{VERIFICATION_LEVEL_LABELS[verificationLevel]}</span>
-              </span>
-            </p>
-          ) : (
-            <p className="mt-2 text-sm text-white/70">Welcome to your dashboard.</p>
-          )}
+        <div className="relative flex min-w-0 items-center gap-4">
+          <Link
+            href="/dashboard/profile"
+            aria-label="My profile"
+            className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+          >
+            <Avatar className="h-14 w-14 border-2 border-brand-gold sm:h-16 sm:w-16">
+              {avatarUrl ? <AvatarImage src={avatarUrl} alt="" className="object-cover" /> : null}
+              <AvatarFallback className="bg-brand-gold text-base font-bold text-brand-gold-950">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+          </Link>
+          <div className="min-w-0">
+            <h1 className="font-display text-[1.75rem] font-bold leading-tight tracking-tight text-white sm:text-[2.25rem]">
+              Hi, <span className="gold-shine text-brand-gold-300">{firstName}</span>
+            </h1>
+            {isVerified ? (
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-1.5 pr-2.5 font-semibold text-white ring-1 ring-inset ring-white/15">
+                  <VerifiedTick decorative onBrand className="h-4 w-4" />
+                  <span>{VERIFICATION_LEVEL_LABELS[verificationLevel]}</span>
+                </span>
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <div className="relative grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:pr-40">
@@ -307,7 +324,7 @@ export default async function DashboardPage({
 
         <aside aria-label="More for your account" className="min-w-0 space-y-6">
           <IntroductoryTrialCard foundationClaim={foundationDashboard.introTrial} />
-          <QuickLinks planLabel={planLabel} />
+          <QuickLinks />
         </aside>
       </div>
     </div>

@@ -312,6 +312,27 @@ describe("ProfilePage", () => {
     expect(screen.queryByText("Legal surname")).not.toBeInTheDocument();
   });
 
+  it("shows the photo and the one verification badge in the header card, not again on the Account tab (item 87)", async () => {
+    window.location.hash = "#account";
+    try {
+      render(<ProfilePage />);
+      await waitFor(() => {
+        expect(screen.getByRole("heading", { name: "My profile" })).toBeInTheDocument();
+      });
+      expect(screen.getByRole("button", { name: "Change profile photo" })).toBeInTheDocument();
+      // A verified member's badge is the only verification mark, with no next step to link to.
+      expect(screen.getByText("Verified")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: /continue verification/i })
+      ).not.toBeInTheDocument();
+      // The Account tab no longer repeats the verification row.
+      expect(screen.queryByText("Verification")).not.toBeInTheDocument();
+      expect(screen.queryByText("Your details, security and account.")).not.toBeInTheDocument();
+    } finally {
+      window.location.hash = "";
+    }
+  });
+
   it("while account deletion is hidden, offers a data request instead of Delete", async () => {
     window.location.hash = "#account";
     hiddenFeature.shown = false;
