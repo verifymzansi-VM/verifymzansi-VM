@@ -95,7 +95,9 @@ try {
   const early = user("early");
   await check("the shipped posting-v4 document is the one the update publishes", () => {
     assert.ok(
-      ["posting-v3", "posting-v4", "posting-v5", "posting-v6"].includes(CATALOGUE.active_version)
+      ["posting-v3", "posting-v4", "posting-v5", "posting-v6", "posting-v7"].includes(
+        CATALOGUE.active_version
+      )
     );
     assert.equal(DOCUMENT.version, "posting-v4");
     assert.equal(
@@ -215,10 +217,13 @@ try {
     applySteps(database, later);
     await check("later updates keep posting-v4 published unchanged", () => {
       // The switch (20261112173841) makes posting-v4 current; a later version's
-      // own switch (posting-v5, 20261117082021; posting-v6, 20261123225900) may
+      // own switch (posting-v5, 20261117082021; posting-v6, 20261123225900;
+      // posting-v7, 20261203225627) may
       // replace it.
       assert.ok(
-        ["posting-v3", "posting-v4", "posting-v5", "posting-v6"].includes(currentTerms().version)
+        ["posting-v3", "posting-v4", "posting-v5", "posting-v6", "posting-v7"].includes(
+          currentTerms().version
+        )
       );
       assert.deepEqual(v4Rows(), [V4.document_hash]);
     });

@@ -215,6 +215,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 972. Item 93 second pass: post viewer, gallery, views, posting forms, dashboard and search (and the group 972 part of 31 rows elsewhere) | approved by owner 2026-12-03 (plan of 3 December; the Delivery Available filter removal approved by owner 2026-12-03) | Desktop post viewer: arrows beside the picture, one full screen with our buttons, photos wait while the mouse is over them; the gallery's full screen keeps its buttons; views never show 'Verify you are human'; posting forms: 'Saved' after a pause in typing, Call, WhatsApp and Message start on, a city hint, 'Visitors come to our venue' for tours, no weekly hours for stays, tourism questions when editing a tourism post, one short edit-rule line, no 'Delivery Available' where 'How the buyer gets it' is asked; My slots card groups equal slots; no 'Launching soon' pop-up for signed-in members; search 'All' shows its results together |
 | 973. Payment page after a cancel at Ozow (the group 973 part of 1 row elsewhere) | awaiting owner | /billing/cancel, after a buyer cancels on Ozow's payment page: the page shows the payment's real status (for example 'Checkout expired' or 'Payment not completed') instead of 'Payment not found'. |
 | 974. Sponsors and institutions (plan B5) (and the group 974 part of 17 rows elsewhere) | approved by plan, 2 Dec 2026 (B5) | Invitation page with Accept from the server's answer and a business Join form; organisation console: agreement, Invite a business, member list with badge state and Member until, reasons, Performance tab; Affiliations: any section, Leave, reasons; tag line on Market and Tourism & Events cards and pages; Section filter on the organisation page; staff organisation page without wording or founding fields; /sponsors and /advertise wording. |
+| 976. Terms posting-v7: the institution badge (item 88, plan B5) (no file rows: Terms text outside the checked scope) | approved by plan, 2 Dec 2026 (B5) | The Terms page says what the 'Member of' an institution badge means and what an institution sees, and that a programme suspended for abuse ends its sponsored places at once; repeated package and enforcement sentences and the old 'standard placement' line are trimmed. Members tick the posting terms again before their next post or edit (the same tick as today). |
 
 Questions for the owner:
 
@@ -5827,6 +5828,46 @@ Decision: approved by plan, 2 Dec 2026 (B5).
 | `src/components/admin/commercial/organisation-registrations.tsx` | wording-behaviour | Group 974: Staff 'Registrations waiting': each registration with Open the letter, Approve and Refuse (reason). | Admin > Organisations: the Registrations waiting section. | keep | approved by plan, 2 Dec 2026 (B5) | 2026-12-03 | 65f65b6ac506 |
 | `src/components/listings/sponsor-filter-select.tsx` | helper | Group 974: The Business Sponsor select shared by the Market and Tourism & Events filters. | The Business Sponsor filter in those filter bars and drawers. | keep | approved by plan, 2 Dec 2026 (B5) | 2026-12-03 | 4efd91beb5fe |
 | `src/components/organisations/organisation-post-grids.tsx` | helper | Group 974: Market listing and event cards on an organisation's page (the sections' own cards). | Organisation page: the Mzansi Market and Events grids. | keep | approved by plan, 2 Dec 2026 (B5) | 2026-12-03 | 763ce527b03d |
+
+### 976. Terms posting-v7: the institution badge (item 88, plan B5)
+
+Launch checklist item 88, plan B5 of 2 December 2026 (question 4, Terms
+version 7, approved in words). The Terms page (`/terms`) reads the current
+Terms from the database, so its text changes when database update
+`20261203225627_posting_terms_v7.sql` (pending, website-first) makes posting-v7
+current. The text is outside the checked scope
+(`src/lib/legal/terms-documents/posting-v7.json`; `src/lib/legal/terms-text.ts`
+shows it when the database cannot be read). The page's layout, navigation and
+sections are unchanged.
+
+What visitors see on `/terms`:
+
+- 'What our checks mean': a new line 'Member of an institution (optional, paid
+  posts only)': the institution confirmed the membership, VerifyMzansi checks
+  the person's ID, not the membership, and the badge shows only on a post in a
+  paid slot or package or in a sponsored place, never on a free post; and a new
+  paragraph on what an institution sees with the business's consent (business
+  name, category and location, posts and their status, whether its badge shows;
+  the verified legal name only if shared; never the ID document, selfie or
+  verification records).
+- 'Slots & prices': a programme we suspend, for example for abuse, ends its
+  sponsored places at once, cancels places still waiting, and hides the posts
+  in its places; the repeated 'Paid visibility starts only after the payment is
+  confirmed.' is gone.
+- 'Multi-listing packages': the package price, the fair-use counting rule,
+  'we never charge you automatically' and the 3-day reactivation rule are no
+  longer repeated (each stays stated once elsewhere).
+- 'Prohibited content': the notice period for a breach is stated once, under
+  'Refunds & cancelling'.
+- 'Free first post & visibility': 'A free post has standard placement only,
+  with no automatic charge or free renewal.' becomes 'A free post does not
+  renew.'
+
+The posting tick on the create forms is unchanged. After the switch every
+member ticks it once more before their next submission or edit, as after
+posting-v6.
+
+Decision: approved by plan, 2 Dec 2026 (B5).
 
 <!-- frontend-ledger:end -->
 
