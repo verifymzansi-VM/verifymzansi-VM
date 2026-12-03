@@ -27,6 +27,7 @@ import {
   applyStepsBefore,
   assertReadOnlyPreflight,
   createChecks,
+  openRpcHarness,
   planOnSale,
   planQuoteSql,
   sqlHelpers,
@@ -387,6 +388,132 @@ try {
       assert.equal(row(first.id).status, "expired");
       retryLater(`later-${randomUUID().slice(0, 8)}`, retryPlan);
     });
+  }
+
+  // The payment reads the website calls (launch checklist item 97), through
+  // the production commands as PostgREST calls them, on the replayed schema.
+  const harness = openRpcHarness(database, { q, json });
+  try {
+    const onSale = planOnSale(q, plans[2]);
+    /** A started payment with the request Ozow returned attached. */
+    const attachedStart = (label) => {
+      const owner = user(label);
+      const quoted = quote(owner, onSale);
+      const leased = lease(owner, quoted.payment_id);
+      q(attachSql(owner, quoted.payment_id, leased.claim_token, `req-${quoted.payment_id}`));
+      return { owner, id: quoted.payment_id };
+    };
+    const reference = (id) =>
+      q(`select merchant_reference from private.payments where id='${id}';`);
+
+    await check("a member reads only their own payment", async () => {
+      const mine = attachedStart("reader");
+      const stranger = user("stranger");
+      const read = await harness.call("get_my_payment", { p_payment_id: mine.id }, mine.owner);
+      assert.equal(read.id, mine.id);
+      assert.equal(read.owner_id, mine.owner.id);
+      assert.equal(read.provider_request_id, `req-${mine.id}`);
+      assert.equal(await harness.call("get_my_payment", { p_payment_id: mine.id }, stranger), null);
+      assert.equal(
+        (await harness.rpc("get_my_payment", { p_payment_id: mine.id }, null)).status,
+        401
+      );
+    });
+
+    await check("the checkout read takes one selector, for the server only", async () => {
+      const mine = attachedStart("checkout");
+      const ref = reference(mine.id);
+      const byId = await harness.call(
+        "get_checkout_payment",
+        { p_payment_id: mine.id },
+        null,
+        true
+      );
+      const byRef = await harness.call(
+        "get_checkout_payment",
+        { p_merchant_reference: ref },
+        null,
+        true
+      );
+      assert.equal(byId.id, mine.id);
+      assert.deepEqual(byRef, byId);
+      for (const body of [{}, { p_payment_id: mine.id, p_merchant_reference: ref }]) {
+        const refused = await harness.rpc("get_checkout_payment", body, null, true);
+        assert.equal(refused.status, 400, JSON.stringify(body));
+        assert.equal(refused.data.code, "22023");
+      }
+      assert.equal(
+        await harness.call(
+          "get_checkout_payment",
+          { p_merchant_reference: `${ref}-not-ours` },
+          null,
+          true
+        ),
+        null
+      );
+      for (const who of [null, mine.owner])
+        assert.ok(
+          [401, 403].includes(
+            (await harness.rpc("get_checkout_payment", { p_payment_id: mine.id }, who)).status
+          )
+        );
+    });
+
+    await check(
+      "the status check lists unfinished payments with a request, up to 14 days old",
+      async () => {
+        const open = attachedStart("reconcile-open");
+        const paid = attachedStart("reconcile-paid");
+        const old = attachedStart("reconcile-old");
+        const unattached = failedStart("reconcile-unattached", onSale);
+        q(`set session_replication_role=replica;
+        update private.payments set status='complete',fulfillment_status='fulfilled',completed_at=clock_timestamp(),
+          provider_transaction_id='txn-${paid.id}' where id='${paid.id}';
+        update private.payments set created_at=clock_timestamp()-interval '15 days' where id='${old.id}';
+        update private.payments set reconciliation_checked_at=clock_timestamp()
+          where id not in ('${open.id}','${paid.id}','${old.id}','${unattached.id}');
+        set session_replication_role=origin;`);
+        const listed = await harness.call(
+          "list_reconcilable_payments",
+          { p_limit: 50 },
+          null,
+          true
+        );
+        const ids = listed.map((p) => p.id);
+        assert.ok(ids.includes(open.id), "the open payment with a request is listed");
+        for (const [name, id] of [
+          ["paid", paid.id],
+          ["older than 14 days", old.id],
+          ["without a request", unattached.id],
+        ])
+          assert.equal(ids.includes(id), false, `a payment ${name} is not listed`);
+        for (const row of listed) {
+          assert.ok(["pending", "failed", "expired", "cancelled"].includes(row.status));
+          assert.ok(row.provider_request_id);
+        }
+        // The never-checked one comes first.
+        assert.equal(
+          (await harness.call("list_reconcilable_payments", { p_limit: 1 }, null, true))[0].id,
+          open.id
+        );
+        for (const limit of [0, 51]) {
+          const refused = await harness.rpc(
+            "list_reconcilable_payments",
+            { p_limit: limit },
+            null,
+            true
+          );
+          assert.equal(refused.data.code, "22023", `limit ${limit}`);
+        }
+        assert.ok(
+          [401, 403].includes(
+            (await harness.rpc("list_reconcilable_payments", { p_limit: 5 }, open.owner)).status
+          )
+        );
+      }
+    );
+  } finally {
+    harness.close();
   }
 } catch (error) {
   console.error(`FAIL ${current()}`);

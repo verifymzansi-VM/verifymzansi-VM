@@ -32,7 +32,9 @@ export function createTrustedPostingFixture({ rpc, sql, reviewer }) {
     assert.equal(result.status, 200, "trusted posting fixture " + name);
     return result.data;
   };
-  const identity = async (owner, { claimLegalName = true } = {}) => {
+  /** The owner's ID and selfie, submitted and (unless `review` is false)
+   * accepted by the independent reviewer. */
+  const identity = async (owner, { claimLegalName = true, review = true } = {}) => {
     if (typeof reviewer.refresh === "function") await reviewer.refresh();
     uuid(owner.id);
     // Registration now requires the owner's own legal-name claim.
@@ -97,6 +99,8 @@ export function createTrustedPostingFixture({ rpc, sql, reviewer }) {
       null,
       true
     );
+    if (!review)
+      return { caseId, submissionId: submitted.submission_id, artifacts: [...artifacts] };
     const lease = await call("claim_evidence_case", { p_case_id: caseId }, reviewer.token);
     const reviewed = await call(
       "review_identity_submission",
@@ -214,4 +218,35 @@ export async function attachFixtureCover(call, post, owner) {
     },
     owner
   );
+}
+
+/** A live business post of `owner` (a verified member), titled `title`: the
+ * real draft, content, cover, submit and moderation commands. */
+export async function publishFixtureBusiness({ call, sql, owner, reviewer, title }) {
+  let post = await call(
+    "create_core_draft",
+    { p_kind: "business", p_area: "business", p_category_key: "automotive_services", p_detail: {} },
+    owner
+  );
+  post = await call(
+    "save_post_content",
+    {
+      p_post_id: post.id,
+      p_expected_revision: post.revision,
+      p_content: {
+        title,
+        description: "Synthetic local business for the database behaviour checks.",
+        province_id: "gp",
+        city_id: "gp_johannesburg",
+      },
+    },
+    owner
+  );
+  post = await attachFixtureCover(call, post, owner);
+  return publishFixturePost({
+    call: (name, body, who) => call(name, body, who ?? owner),
+    sql,
+    post,
+    reviewer,
+  });
 }

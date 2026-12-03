@@ -46,8 +46,11 @@ vi.mock("@/lib/foundation/service-api", () => ({
   createFoundationServiceApi: () => {
     touch("service");
     return {
-      rpc: async () => {
-        throw new Error("no database in this test");
+      // A refused call, also through supabase-js's abortSignal chain.
+      rpc: () => {
+        const refused = Promise.reject(new Error("no database in this test"));
+        refused.catch(() => {});
+        return Object.assign(refused, { abortSignal: () => refused });
       },
     };
   },
@@ -128,13 +131,17 @@ const routeName = (file: string) =>
 
 let routes: Array<{ name: string; method: string; handler: Handler }> = [];
 
-beforeAll(async () => {
+function stubSiteEnv() {
   vi.stubEnv("NEXT_PUBLIC_APP_URL", SITE);
   // Routes behind a launch switch answer 503 before their checks while it is off.
   vi.stubEnv("FOUNDATION_PHONE_VERIFICATION_ENABLED", "true");
   vi.stubEnv("FOUNDATION_PASSWORD_AUTH_MODE", "native-captcha");
   vi.stubEnv("FOUNDATION_AUTH_CALLBACK_ENABLED", "true");
   vi.stubEnv("FOUNDATION_RECOVERY_ENABLED", "true");
+}
+
+beforeAll(async () => {
+  stubSiteEnv();
   vi.stubGlobal("fetch", async () => {
     touch("network");
     throw new Error("no network in this test");
@@ -262,6 +269,59 @@ describe("server-to-server routes refuse a caller without their credential", () 
       const response = await send(route, { origin: SITE });
       expect(response.status, `${route.method} ${name}`).toBeGreaterThanOrEqual(400);
       expect(touched.calls.filter((call) => call !== "rate-limit")).toEqual([]);
+    }
+  });
+});
+
+describe("the internal job routes refuse a wrong or short secret", () => {
+  const RIGHT = "r".repeat(40);
+  const OTHER = "o".repeat(40);
+  // Each route's own secret; the other job's secret is never accepted.
+  const jobs = [
+    ["internal/retention/run", "INTERNAL_JOBS_SECRET", "VIDEO_COPIES_SECRET"],
+    ["internal/video-copies", "VIDEO_COPIES_SECRET", "INTERNAL_JOBS_SECRET"],
+  ] as const;
+  const call = (name: string, authorization: string) =>
+    Promise.all(
+      routes
+        .filter((route) => route.name === name)
+        .map((route) => send(route, { origin: SITE, authorization }))
+    );
+
+  it.each(jobs)("%s", async (name, own, other) => {
+    expect(routes.filter((route) => route.name === name).length).toBeGreaterThan(0);
+    try {
+      vi.stubEnv(own, RIGHT);
+      vi.stubEnv(other, OTHER);
+      for (const [label, authorization] of [
+        ["a wrong secret of the same length", `Bearer ${"w".repeat(40)}`],
+        ["the start of the right secret", `Bearer ${RIGHT.slice(0, 32)}`],
+        ["the right secret with more after it", `Bearer ${RIGHT}x`],
+        ["the right secret without the scheme", RIGHT],
+        ["another job's secret", `Bearer ${OTHER}`],
+      ]) {
+        touched.calls.length = 0;
+        for (const response of await call(name, authorization))
+          expect(response.status, label).toBe(401);
+        expect(touched.calls, label).toEqual([]);
+      }
+
+      // A configured secret shorter than 32 characters refuses everyone,
+      // also a caller who sends exactly that secret.
+      vi.stubEnv(own, "s".repeat(31));
+      touched.calls.length = 0;
+      for (const response of await call(name, `Bearer ${"s".repeat(31)}`))
+        expect(response.status, "a short secret").toBe(401);
+      expect(touched.calls).toEqual([]);
+
+      // The right secret gets past the check (so the refusals above are the
+      // secret check's, not something earlier).
+      vi.stubEnv(own, RIGHT);
+      for (const response of await call(name, `Bearer ${RIGHT}`))
+        expect(response.status, "the right secret").not.toBe(401);
+    } finally {
+      vi.unstubAllEnvs();
+      stubSiteEnv();
     }
   });
 });

@@ -1,10 +1,12 @@
 /** @vitest-environment node */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
+import { POST as findAccount } from "./accounts/route";
 import { POST as decideContent } from "./content/decide/route";
 import { POST as decideContentEdit } from "./content-edits/decide/route";
 import { POST as flaggingAction } from "./flagging/action/route";
 import { POST as governanceDecide } from "./governance/decide/route";
+import { POST as identityCheckSettings } from "./identity-check-settings/route";
 import { POST as queueAction } from "./queue/route";
 import { POST as supportUpdate } from "./support/update/route";
 import { POST as verificationDecide } from "./verification/decide/route";
@@ -161,5 +163,67 @@ describe("back-office routes on foundation", () => {
       status: 409,
       message: "This request was resolved more than 12 months ago and can no longer be changed.",
     });
+  });
+  it("finds one account by its exact address and returns it", async () => {
+    expect(await findAccount(post("accounts"))).toBe(answer);
+    const options = vi.mocked(handleFoundationOwnerRoute).mock.calls[0][0] as OwnerRouteOptions;
+    expect(options).toMatchObject({ action: "admin:accounts:find", mutate: true });
+    const found = {
+      id,
+      name: "Thando D.",
+      joined_at: "2026-11-01T08:00:00Z",
+      closed_at: null,
+      erase_after: null,
+      erased_at: null,
+      id_check: "accepted",
+      restrictions: 0,
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: { account: found }, error: null });
+    const api = { rpc } as unknown as Parameters<OwnerRouteOptions["command"]>[0];
+    await expect(options.command(api, { query: " member@example.invalid " })).resolves.toEqual({
+      account: {
+        id,
+        name: "Thando D.",
+        joinedAt: "2026-11-01T08:00:00Z",
+        closedAt: null,
+        eraseAfter: null,
+        erasedAt: null,
+        idCheck: "accepted",
+        restrictions: 0,
+      },
+    });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "find_staff_account",
+      { p_query: "member@example.invalid" },
+      { get: false }
+    );
+    rpc.mockResolvedValueOnce({ data: { account: null }, error: null });
+    await expect(options.command(api, { query: id })).resolves.toEqual({ account: null });
+    await expect(options.command(api, { query: "member" })).rejects.toThrow();
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("sets where ID checks go, with the reason, and returns the new setting", async () => {
+    expect(await identityCheckSettings(post("identity-check-settings"))).toBe(answer);
+    const options = vi.mocked(handleFoundationOwnerRoute).mock.calls[0][0] as OwnerRouteOptions;
+    expect(options).toMatchObject({ action: "admin:identity-check-settings", mutate: true });
+    const rpc = vi.fn().mockResolvedValue({
+      data: { mode: "staff_final", changed: true, resumed: false },
+      error: null,
+    });
+    const api = { rpc } as unknown as Parameters<OwnerRouteOptions["command"]>[0];
+    const reason = "Automatic checks paused while the provider is down";
+    await expect(options.command(api, { mode: "staff_final", reason })).resolves.toEqual({
+      mode: "staff_final",
+      changed: true,
+      resumed: false,
+    });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "set_identity_check_mode",
+      { p_mode: "staff_final", p_reason: reason },
+      { get: false }
+    );
+    await expect(options.command(api, { mode: "off", reason })).rejects.toThrow();
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 });

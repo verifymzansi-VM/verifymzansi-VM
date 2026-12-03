@@ -28,6 +28,7 @@ import {
   type Person,
   unusedPhoneNumber,
 } from "./support/test-copy";
+import { registerVerifiedMember } from "./support/verified-member";
 
 // Critical-flow test (M0.9b): a member's journey on the restored website in
 // foundation mode against the private test copy. A new person per run:
@@ -187,6 +188,43 @@ async function runOpsJob(request: APIRequestContext) {
  * is sent (never once one was sent, even while its reply is slow: a second
  * claim would find nothing left and replace the page's message); the claim
  * must then succeed. */
+/** Sends a business for review through the form's own route, from a signed-in
+ * member page (with its CSRF cookie), with the current posting terms ticked. */
+async function submitBusiness(page: Page, name: string, slug: string) {
+  return page.evaluate(
+    async ({ name, slug }) => {
+      const token = document.cookie.match(/(?:^|; )vm_csrf=([a-f0-9]{64})/)?.[1] ?? "";
+      const terms = await fetch("/api/foundation/posting-terms", { cache: "no-store" }).then(
+        (response) => response.json()
+      );
+      const response = await fetch("/api/businesses", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "x-csrf-token": token },
+        body: JSON.stringify({
+          postRequestId: crypto.randomUUID(),
+          postingTerms: { version: terms.version, document_hash: terms.document_hash },
+          business_name: name,
+          slug,
+          business_type: "online_only",
+          category: "general_other",
+          description: "Hand-made studio prints and frames, ordered online and delivered.",
+          location_province: "KwaZulu-Natal",
+          location_city: "Richards Bay",
+          contact_methods: ["form"],
+          category_details: {
+            customer_access: { version: 2, methods: ["online"], publishAddress: false },
+          },
+          trialDays: 7,
+          termsAccepted: true,
+        }),
+      });
+      return { status: response.status, body: await response.json() };
+    },
+    { name, slug }
+  );
+}
+
 async function claimQueue(page: Page, claims: () => Reply[], sent: () => number) {
   const button = page.getByRole("button", { name: "Claim next 10" });
   await expect(async () => {
@@ -622,38 +660,7 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
     await signInBrowser(context, member);
     // Any member page gives the browser the CSRF cookie the form would use.
     await page.goto("/dashboard");
-    const submitted = await page.evaluate(
-      async ({ name, slug }) => {
-        const token = document.cookie.match(/(?:^|; )vm_csrf=([a-f0-9]{64})/)?.[1] ?? "";
-        const terms = await fetch("/api/foundation/posting-terms", { cache: "no-store" }).then(
-          (response) => response.json()
-        );
-        const response = await fetch("/api/businesses", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json", "x-csrf-token": token },
-          body: JSON.stringify({
-            postRequestId: crypto.randomUUID(),
-            postingTerms: { version: terms.version, document_hash: terms.document_hash },
-            business_name: name,
-            slug,
-            business_type: "online_only",
-            category: "general_other",
-            description: "Hand-made studio prints and frames, ordered online and delivered.",
-            location_province: "KwaZulu-Natal",
-            location_city: "Richards Bay",
-            contact_methods: ["form"],
-            category_details: {
-              customer_access: { version: 2, methods: ["online"], publishAddress: false },
-            },
-            trialDays: 7,
-            termsAccepted: true,
-          }),
-        });
-        return { status: response.status, body: await response.json() };
-      },
-      { name: business.name, slug: `journey-studio-${member.ref}` }
-    );
+    const submitted = await submitBusiness(page, business.name, `journey-studio-${member.ref}`);
     expect(submitted).toMatchObject({
       status: 200,
       body: { success: true, pendingReview: true, status: "pending_moderation" },
@@ -775,6 +782,65 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
     const card = page.getByRole("region", { name: "Free posts and trials" });
     await expect(card).toContainText("Your 7-day introductory trial");
     await expect(card).toContainText(`Visible until ${endDate}.`);
+    expect(outside).toEqual([]);
+  });
+  test("a rejected post is shown to its member as rejected, and is not public", async ({
+    browser,
+    context,
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const author = await registerVerifiedMember("rejected");
+    const name = `Rejected studio ${author.id.slice(0, 8)}`;
+    const reason = "The description does not describe this business";
+    const { outside } = await guard(context);
+    await signInBrowser(context, author);
+    await page.goto("/dashboard");
+    const submitted = await submitBusiness(page, name, `rejected-studio-${author.id.slice(0, 8)}`);
+    expect(submitted).toMatchObject({ status: 200, body: { status: "pending_moderation" } });
+    const postId = (submitted.body as { id: string }).id;
+
+    // A moderator rejects it with a reason in the staff moderation queue.
+    const staff = await browser.newContext({ serviceWorkers: "block" });
+    try {
+      const moderation = await guard(staff);
+      await signInBrowser(staff, "moderator");
+      const staffPage = await staff.newPage();
+      await staffPage.goto("/admin/moderation");
+      await claimQueue(
+        staffPage,
+        () => moderation.reply("/api/admin/queue"),
+        () => moderation.sentTo("/api/admin/queue")
+      );
+      const item = staffPage
+        .locator("div")
+        .filter({ hasText: name })
+        .filter({ has: staffPage.getByRole("button", { name: "Reject" }) })
+        .last();
+      await item.getByRole("button", { name: "Reject" }).click();
+      const dialog = staffPage.getByRole("dialog", { name: "Reject Content" });
+      await dialog.getByRole("textbox").fill(reason);
+      await dialog.getByRole("button", { name: "Reject" }).click();
+      await expect.poll(() => moderation.reply("/api/admin/content/decide").length).toBe(1);
+      expect(moderation.reply("/api/admin/content/decide")[0].status).toBe(200);
+      expect(moderation.outside).toEqual([]);
+    } finally {
+      await staff.close();
+    }
+    expect(queryTestCopy(`select status from private.posts where id = '${postId}';`)).toBe(
+      "rejected"
+    );
+
+    // The member's list shows it under Rejected, with the reviewer's reason.
+    await page.goto("/dashboard/listings?area=MZANSI_BUSINESS");
+    await page.getByRole("tab", { name: /^Rejected \(1\)$/ }).click();
+    const row = page.getByRole("listitem").filter({ hasText: name });
+    await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
+    await expect(row.getByText(reason)).toBeVisible();
+    // Nobody else sees it.
+    await context.clearCookies();
+    const response = await page.goto(`/mzansi-business/${postId}`);
+    expect(response?.status()).toBe(404);
     expect(outside).toEqual([]);
   });
 });

@@ -942,6 +942,90 @@ test.describe("checkout to fulfilment", () => {
     expectNoOutboundSince(mark);
   });
 
+  test("a banned member cannot pay or send a post for review", async ({ context, page }) => {
+    test.setTimeout(150_000);
+    const mark = readOutboundAttempts().length;
+    const { outside, failures } = await guard(context);
+    const banned = await registerVerifiedMember("banned");
+    // Signed in, on a member page, before the ban, as a member already
+    // using the site would be.
+    await signInBrowser(context, banned);
+    await page.goto("/dashboard");
+    // Trusted local step: an approved account restriction, written as the
+    // staff decision commands leave it (the copy has one staff member who may
+    // approve, and the restriction needs a second), as the database ban
+    // checks do.
+    const [admin, moderator] = ["admin", "moderator"].map((role) =>
+      queryTestCopy(`select id from auth.users where email = '${role}@verifymzansi.test';`)
+    );
+    queryTestCopy(
+      `set session_replication_role = replica;
+      with c as (insert into private.evidence_cases(subject_id, kind, status)
+        values ('${banned.id}', 'restriction', 'decided') returning id)
+      insert into private.decisions(case_id, action, payload, case_version, reviewed_snapshot,
+          proposed_by, proposed_at, approved_by, approved_at, status, scope_kind)
+        select c.id, 'restrict_account', '{}'::jsonb, 1, '[]'::jsonb, '${admin}', now(),
+          '${moderator}', now(), 'approved', 'native' from c;
+      set session_replication_role = origin;`
+    );
+    const answered = await page.evaluate(async (planId) => {
+      const token = document.cookie.match(/(?:^|; )vm_csrf=([a-f0-9]{64})/)?.[1] ?? "";
+      const send = async (path: string, body: unknown) => {
+        const response = await fetch(path, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "x-csrf-token": token },
+          body: JSON.stringify(body),
+        });
+        return response.status;
+      };
+      const terms = await fetch("/api/foundation/posting-terms", { cache: "no-store" }).then(
+        (response) => response.json()
+      );
+      return {
+        pay: await send("/api/billing/create-checkout", {
+          planId,
+          slots: 1,
+          expectedTotalCents: 6900,
+          coolingOffConsent: true,
+        }),
+        post: await send("/api/businesses", {
+          postRequestId: crypto.randomUUID(),
+          postingTerms: { version: terms.version, document_hash: terms.document_hash },
+          business_name: "Banned member studio",
+          slug: `banned-studio-${crypto.randomUUID().slice(0, 8)}`,
+          business_type: "online_only",
+          category: "general_other",
+          description: "Hand-made prints, ordered online and delivered to your door.",
+          location_province: "KwaZulu-Natal",
+          location_city: "Richards Bay",
+          contact_methods: ["form"],
+          category_details: {
+            customer_access: { version: 2, methods: ["online"], publishAddress: false },
+          },
+          trialDays: 7,
+          termsAccepted: true,
+        }),
+      };
+    }, plans.business.id);
+    // The same session is refused by the server.
+    expect(answered.pay).toBeGreaterThanOrEqual(400);
+    expect(answered.post).toBeGreaterThanOrEqual(400);
+    // The checkout shows the ban, with no way to pay.
+    await page.goto(`/billing/checkout?plan=${plans.business.id}`);
+    await expect(page.getByRole("heading", { name: "Your account has been banned" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Pay .+ securely$/ })).toHaveCount(0);
+    expect(
+      queryTestCopy(
+        `select (select count(*) from private.payments where owner_id = '${banned.id}') || '|' ||
+          (select count(*) from private.posts where owner_id = '${banned.id}' and status <> 'draft');`
+      )
+    ).toBe("0|0");
+    expect(failures).toEqual([]);
+    expect(outside).toEqual([]);
+    expectNoOutboundSince(mark);
+  });
+
   test("the receipt email arrives with the payment details", async ({ request }) => {
     test.setTimeout(180_000);
     const mark = readOutboundAttempts().length;

@@ -25,7 +25,10 @@ import {
 // - staff activate what was paid for; an audit row exists and the member
 //   sees the slot;
 // - recording a refund without Ozow's reference is refused (the form, the
-//   website route and the database command).
+//   website route and the database command);
+// - with the reference, the refund is recorded end to end: the form, the
+//   website route and the database command; the payment shows as refunded to
+//   staff and the member's slot ends.
 //
 // The payment is arranged with the production commands the website calls for
 // a mock checkout (the member's quote, the server's lease and the attached
@@ -310,5 +313,65 @@ test.describe("staff fix paid but not delivered", () => {
       )
     ).toBe("0");
     expect(outside).toEqual([]);
+  });
+  test("recording a refund with the Ozow reference refunds the payment", async ({
+    browser,
+    context,
+    page,
+  }) => {
+    const outside = await guard(context);
+    await signInBrowser(context, "moderator");
+    await page.goto("/admin/payments");
+    const row = paymentRow(page);
+    await row.getByRole("button", { name: "Record refund" }).click();
+    const form = page.getByRole("form", { name: "Refund of this payment" });
+    await form.locator("select[name=reasonCode]").selectOption("billing_error");
+    const reference = `E2E-REFUND-${payment.id.slice(0, 8)}`;
+    await form.getByLabel("Ozow refund reference").fill(reference);
+    await form.locator("input[name=reason]").fill("Charged twice by mistake");
+    page.once("dialog", (dialog) => dialog.accept());
+    const answered = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/admin/commercial" &&
+        response.request().method() === "POST"
+    );
+    await form.getByRole("button", { name: "Record refund" }).click();
+    expect((await answered).status()).toBe(200);
+    await expect(page.getByRole("status").filter({ hasText: "Payment updated" })).toBeVisible();
+
+    // The database recorded it once, with the reference and the staff member.
+    expect(paymentState()).toBe("refunded|reversed");
+    expect(
+      queryTestCopy(
+        "select kind || '|' || ozow_reference || '|' || status || '|' || requested_by || '|' || amount_cents " +
+          `from private.payment_refund_requests where payment_id = '${payment.id}';`
+      )
+    ).toBe(`refunded|${reference}|applied|${staffId}|${payment.amountCents}`);
+    // Staff see it refunded.
+    await page.reload();
+    await expect(
+      paymentRow(page)
+        .getByText(/refunded/i)
+        .first()
+    ).toBeVisible();
+    await expect(paymentRow(page).getByRole("button", { name: "Record refund" })).toHaveCount(0);
+    expect(outside).toEqual([]);
+
+    // The member's paid slot has ended.
+    const memberContext = await browser.newContext({ serviceWorkers: "block" });
+    try {
+      const memberOutside = await guard(memberContext);
+      await signInBrowser(memberContext, member);
+      const memberPage = await memberContext.newPage();
+      await memberPage.goto("/dashboard/slots");
+      await expect(
+        memberPage
+          .getByRole("list", { name: "Your slots" })
+          .getByText("Individual slot", { exact: true })
+      ).toHaveCount(0);
+      expect(memberOutside).toEqual([]);
+    } finally {
+      await memberContext.close();
+    }
   });
 });
