@@ -37,6 +37,17 @@ import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fi
 import { processIdentityNumber } from "../src/lib/domains/verification/identity-processing.ts";
 import { validateSaIdChecksum } from "../src/lib/utils/sa-id-validation.ts";
 
+// A synthetic South African ID number with a valid check digit (its own
+// range, so it never matches another check's member).
+let idSequence = 7000;
+const validId = () => {
+  for (;;) {
+    const prefix = "800101" + String(idSequence++).padStart(4, "0") + "08";
+    for (let digit = 0; digit < 10; digit++)
+      if (validateSaIdChecksum(prefix + digit)) return prefix + digit;
+  }
+};
+
 const UPDATE = "20261130180549_identity_review_consent.sql";
 const PREFLIGHT = readFileSync(
   `database/foundation/preflight/${UPDATE.replace(/\.sql$/, ".check.sql")}`,
@@ -497,17 +508,6 @@ console.log(
 /** api.evidence_upload_target (the website's server, before it stores an
  * owner's evidence file): only the owner's file that waits for its upload,
  * on an open case of a live account. */
-// A synthetic South African ID number with a valid check digit (its own
-// range, so it never matches another check's member).
-let idSequence = 7000;
-const validId = () => {
-  for (;;) {
-    const prefix = "800101" + String(idSequence++).padStart(4, "0") + "08";
-    for (let digit = 0; digit < 10; digit++)
-      if (validateSaIdChecksum(prefix + digit)) return prefix + digit;
-  }
-};
-
 /**
  * The website's ID and selfie upload commands on the replayed schema (moved
  * from an in-memory test that loaded only the November update): the pair is
@@ -570,11 +570,8 @@ async function uploadPathChecks({ rpc, call, sql, createUser }) {
   // The pair: ID, then the selfie, whose completion is repeated.
   const pair = await staged("uploads-pair");
   assert.equal((await pair.complete()).status, 200);
-  const context = await call(
-    "frontend_verification_upload_context",
-    { p_owner: pair.who.id, p_request: pair.request },
-    null,
-    true
+  const caseId = sql(
+    `select case_id from private.frontend_verification_uploads where owner_id='${pair.who.id}' and request_id='${pair.request}';`
   );
   const selfieRequest = randomUUID();
   await call(
@@ -600,7 +597,7 @@ async function uploadPathChecks({ rpc, call, sql, createUser }) {
   await completeSelfie();
   assert.equal(
     sql(
-      `select count(*) from private.verification_identity_submissions where case_id='${context.case_id}';`
+      `select count(*) from private.verification_identity_submissions where case_id='${caseId}';`
     ),
     "1"
   );
@@ -615,8 +612,7 @@ async function uploadPathChecks({ rpc, call, sql, createUser }) {
   assert.ok(!JSON.stringify(uploads).includes(pair.number.fingerprint), "fingerprint shown");
   // A completed upload keeps its first content receipt: a different one is
   // refused and the case version does not move.
-  const caseVersion = () =>
-    sql(`select version from private.evidence_cases where id='${context.case_id}';`);
+  const caseVersion = () => sql(`select version from private.evidence_cases where id='${caseId}';`);
   const versionBefore = caseVersion();
   assert.throws(() =>
     sql(
