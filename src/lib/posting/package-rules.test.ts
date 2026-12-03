@@ -15,10 +15,13 @@ it("states the live allowance over the post's life, by slot length (internal.edi
   expect(SLOT_EDIT_ALLOWANCE).toBe(
     "up to 2, 6 or 12 approved edits for a 30-, 90- or 180-day slot"
   );
+  // One short line on the edit screens, true for every slot length.
   expect(CURRENT_EDIT_RULE).toBe(
-    "Each live post can have up to 2, 6 or 12 approved edits for a 30-, 90- or 180-day slot (a free post or an event: 2). It stays visible while we review an edit."
+    "This post can have 2 approved edits for every 30 days of its slot. It stays visible while we check an edit."
   );
-  expect(CURRENT_EDIT_RULE).not.toMatch(/per 30 days|every 30 days/);
+  expect(EVENT_EDIT_RULE).toBe(
+    "This event can be edited twice. It stays visible while we check an edit."
+  );
 });
 
 describe("package rules (DEC-28/29)", () => {
@@ -45,7 +48,7 @@ describe("package rules (DEC-28/29)", () => {
 
 it("tells the edit screens the slot-based allowance, and events their 2 edits", () => {
   for (const kind of ["listing", "business", "event"] as const) {
-    expect(editScreenRules(kind)).toEqual([CURRENT_EDIT_RULE]);
+    expect(editScreenRules(kind)).toEqual([kind === "event" ? EVENT_EDIT_RULE : CURRENT_EDIT_RULE]);
     expect(editLimitReachedMessage(kind)).not.toContain("price");
   }
   expect(editLimitReachedMessage("listing")).toBe(

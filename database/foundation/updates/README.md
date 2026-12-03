@@ -83,6 +83,21 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Dashboard counts every post in review, 3 December 2026
+
+`20261203080612_dashboard_counts_every_post_in_review.sql` is pending (see the
+applied register). One replaced body, `internal.restored_owner_dashboard()`:
+`counts.pending_listings` ("N under review" on the dashboard and in the sidebar)
+now counts every kind of post waiting for review (Market, Business, Tourism and
+events), not Market posts only. Edit copies stay out, as before. Same key and
+shape; no command, argument or grant changes (expand only).
+
+ORDER: apply first, then deploy (the standard order). The live website reads the
+same key. It refuses with 55000 unless the function has the body of
+`20261114093742_renew_slots_early.sql` (or this update's). Behaviour test:
+`scripts/test-foundation-slot-renewals.mjs` (its later-updates check) and
+`src/lib/foundation/owner-dashboard-sql.test.ts`.
+
 ## Video copies, simplified, 2 December 2026
 
 `20261202091521_video_copies_simplify.sql` is pending (see the applied
@@ -9711,5 +9726,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   applied, live copy claims 0, converted 0, withheld videos 0, unrecorded moves
   0; production fingerprint after it (fingerprint.sql, read-only) matched the
   full replay (except the known schema grant difference)
+- `20261203080612_dashboard_counts_every_post_in_review.sql`: pending;
+  apply-first (before its pull request merges)
 
 <!-- applied-register:end -->

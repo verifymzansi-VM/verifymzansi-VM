@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
+import { devices, expect, test, type Locator, type Page, type Response } from "@playwright/test";
 import { E2E_FIXTURE } from "../../scripts/lib/foundation-e2e-target.mjs";
 import { eventDateInput } from "../event-dates";
 import {
@@ -269,6 +269,31 @@ test("an event is submitted through its form", async ({ page }) => {
   const saved = savedPost(title);
   expect(saved.id).toMatch(UUID);
   expect(saved.kind).toBe("event");
+});
+
+// Typing on a phone keeps every letter: the draft waits for a pause in typing,
+// so a key press redraws the long Tourism and Event form once. This spec runs
+// in chromium only, so the phone is Chrome's Pixel 7 emulation.
+const { defaultBrowserType: _browser, ...pixel } = devices["Pixel 7"];
+test.describe("typing on a phone", () => {
+  test.use(pixel);
+  for (const [route, nameLabel] of [
+    ["/post/create-tourism?type=tourism_business", /^Name of your stay or activity/],
+    ["/post/create-tourism?type=event", /^Event name/],
+  ] as const) {
+    test(`keeps every typed letter on ${route}`, async ({ page }) => {
+      const nameField = page.getByLabel(nameLabel).first();
+      await openForm(page, route, nameField);
+      const name = `Sunset Lodge and Safari ${ref}`;
+      const description =
+        "A quiet place by the river with breakfast, braai areas and guided walks every morning.";
+      await nameField.pressSequentially(name, { delay: 30 });
+      const descriptionField = page.getByLabel(/^Description/).first();
+      await descriptionField.pressSequentially(description, { delay: 30 });
+      await expect(nameField).toHaveValue(name);
+      await expect(descriptionField).toHaveValue(description);
+    });
+  }
 });
 
 test("a tourism stay is submitted through its form", async ({ page }) => {

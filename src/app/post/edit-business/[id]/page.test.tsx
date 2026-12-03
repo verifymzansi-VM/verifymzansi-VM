@@ -453,6 +453,87 @@ describe("EditBusinessPage", () => {
     expect(payload.category_details.price_from_cents).toBe(1_500_000);
   });
 
+  it("gives a tourism stay its check-in and check-out times and no weekly hours", async () => {
+    serveSavedBusiness({
+      area: "PROMOTIONS_EVENTS",
+      category: "tourism_hospitality",
+      subcategory: "guest_house_bnb",
+      operating_hours: { Mon_Fri: "08:00 - 17:00" },
+      category_details: {
+        customer_access: {
+          version: 2,
+          methods: ["visit"],
+          premises: "standalone_shop",
+          publishAddress: false,
+        },
+        contact_methods: ["call"],
+        check_in_time: "14:00",
+        check_out_time: "10:00",
+      },
+    });
+    render(<EditBusinessPage />);
+    await termsLoaded();
+    expect(await screen.findByLabelText(/^Check-in time/)).toHaveValue("14:00");
+    expect(screen.getByLabelText(/^Check-out time/)).toHaveValue("10:00");
+    expect(screen.queryByLabelText("Mon – Fri opens")).toBeNull();
+    expect(screen.queryByText(/How do visitors join/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Check-in time/), { target: { value: "15:00" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const payload = JSON.parse(fetchMock.mock.calls[1][1].body as string);
+    expect(payload.category_details).toMatchObject({
+      check_in_time: "15:00",
+      check_out_time: "10:00",
+    });
+    expect(payload.operating_hours).toEqual({});
+  });
+
+  it("asks a tour how visitors join, as the create form did, and saves the meeting point", async () => {
+    serveSavedBusiness({
+      area: "PROMOTIONS_EVENTS",
+      category: "tourism_hospitality",
+      subcategory: "tour_operator",
+      category_details: {
+        customer_access: {
+          version: 2,
+          methods: ["visit", "travel"],
+          premises: "standalone_shop",
+          serviceAreas: "Sandton",
+          publishAddress: false,
+        },
+        contact_methods: ["call"],
+        meeting_point: "Outside the museum",
+      },
+    });
+    render(<EditBusinessPage />);
+    await termsLoaded();
+    expect(await screen.findByText(/How do visitors join your tour/)).toBeInTheDocument();
+    expect(screen.getByLabelText("At a meeting point")).toBeChecked();
+    expect(screen.getByLabelText("I collect visitors")).toBeChecked();
+    expect(screen.getByLabelText("Visitors come to our venue")).not.toBeChecked();
+    expect(screen.getByLabelText(/^Pickup areas/)).toHaveValue("Sandton");
+    fireEvent.change(screen.getByLabelText(/^Meeting point/), {
+      target: { value: "Gate 2 of the museum" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const payload = JSON.parse(fetchMock.mock.calls[1][1].body as string);
+    expect(payload.category_details.meeting_point).toBe("Gate 2 of the museum");
+    expect(payload.category_details.customer_access).toMatchObject({
+      methods: ["visit", "travel"],
+      serviceAreas: "Sandton",
+    });
+  });
+
+  it("keeps a business that is not tourism on its own questions", async () => {
+    serveSavedBusiness({});
+    render(<EditBusinessPage />);
+    await termsLoaded();
+    await waitFor(() => expect(screen.getByDisplayValue("Lerato Nails")).toBeInTheDocument());
+    expect(screen.queryByText(/How do visitors join/)).toBeNull();
+    expect(screen.getByLabelText("Mon – Fri opens")).toBeInTheDocument();
+  });
+
   it("keeps typed rand decimals and saves them as cents", async () => {
     serveSavedBusiness({
       category: "tourism_hospitality",

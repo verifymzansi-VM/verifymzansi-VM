@@ -29,6 +29,17 @@ describe("categories", () => {
     expect(values).toContain("baby_kids");
   });
 
+  it("asks one delivery question: no form shows Delivery Available beside How the buyer gets it", () => {
+    for (const category of CATEGORIES) {
+      const shown = category.attributeFields.filter((field) => !field.formHidden);
+      const names = shown.map((field) => field.name);
+      if (names.includes("delivery_methods")) expect(names).not.toContain("delivery_available");
+      // Older posts keep showing it, but it is no longer a browse filter.
+      const stored = category.attributeFields.find((field) => field.name === "delivery_available");
+      if (stored) expect(stored.filterable).toBe(false);
+    }
+  });
+
   it("every attribute field has required props", () => {
     for (const cat of CATEGORIES) {
       for (const field of cat.attributeFields) {

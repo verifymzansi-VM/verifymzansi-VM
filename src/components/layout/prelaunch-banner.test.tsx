@@ -4,9 +4,13 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockUsePathname } = vi.hoisted(() => ({ mockUsePathname: vi.fn() }));
+const { mockUsePathname, auth } = vi.hoisted(() => ({
+  mockUsePathname: vi.fn(),
+  auth: { isAuthenticated: false, isLoading: false },
+}));
 
 vi.mock("next/navigation", () => ({ usePathname: mockUsePathname }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => auth }));
 
 import { PrelaunchBanner } from "./prelaunch-banner";
 import { VIEWER_CHECK_EVENT } from "@/lib/engagement";
@@ -15,6 +19,14 @@ describe("PrelaunchBanner", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     mockUsePathname.mockReturnValue("/");
+    auth.isAuthenticated = false;
+  });
+
+  it("never shows to a signed-in member", async () => {
+    auth.isAuthenticated = true;
+    render(<PrelaunchBanner />);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   afterEach(() => {

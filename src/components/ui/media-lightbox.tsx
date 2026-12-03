@@ -13,6 +13,11 @@ import { triggerHaptic } from "@/lib/utils/haptics";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
+import {
+  phoneVideoFullscreen,
+  toggleFullscreen,
+  useFullscreenActive,
+} from "@/lib/utils/fullscreen";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -344,20 +349,13 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
     }
   }, []);
 
+  // Full screen shows the whole gallery, so our sound, pause and arrow buttons
+  // stay. Only where elements cannot go full screen (iPhone) does the video
+  // use the phone's own player.
+  const galleryRef = useRef<HTMLDivElement | null>(null);
+  const fullscreen = useFullscreenActive();
   const enterFullscreen = useCallback(() => {
-    const v = videoRef.current;
-    if (!v) return;
-    try {
-      if (v.requestFullscreen) {
-        v.requestFullscreen();
-      } else if (
-        (v as HTMLVideoElement & { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen
-      ) {
-        (v as HTMLVideoElement & { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen?.();
-      }
-    } catch {
-      /* fullscreen not supported */
-    }
+    void toggleFullscreen(galleryRef.current, () => phoneVideoFullscreen(videoRef.current));
   }, []);
 
   /* ---- close handler ---- */
@@ -388,7 +386,8 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
         <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
 
         <DialogPrimitive.Content
-          className="fixed inset-0 z-[100] flex flex-col outline-none"
+          ref={galleryRef}
+          className="fixed inset-0 z-[100] flex flex-col outline-none [&:fullscreen]:bg-black"
           onKeyDown={handleKeyDown}
           aria-label="Media gallery"
         >
@@ -543,7 +542,7 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
                         enterFullscreen();
                       }}
                       className="rounded-full bg-black/60 p-2.5 text-white transition-colors hover:bg-black/80"
-                      aria-label="Fullscreen"
+                      aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
                     >
                       <Maximize2 className="h-5 w-5" />
                     </button>

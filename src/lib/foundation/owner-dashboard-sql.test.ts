@@ -17,6 +17,13 @@ const repair = readFileSync(
   "database/foundation/updates/20261103183017_repair_dashboard_identity_lookup.sql",
   "utf8"
 );
+// Today's dashboard body (every kind of post waiting for review is counted).
+const latest = readFileSync(
+  "database/foundation/updates/20261203080612_dashboard_counts_every_post_in_review.sql",
+  "utf8"
+).match(
+  /CREATE OR REPLACE FUNCTION internal\.restored_owner_dashboard\(\)[\s\S]*?\$function\$;/
+)![0];
 const identityHelper = [
   ...baseline.matchAll(
     /create(?: or replace)? function internal\.current_verified_identity\(\s*p_owner uuid\)[\s\S]*?\$\$;/g
@@ -66,6 +73,10 @@ beforeAll(async () => {
     `);
   await db.exec(update);
   await db.exec(repair);
+  // A post's end is its own date here (no slots in this fixture).
+  await db.exec(`create function internal.post_shown_until(p_post_id uuid,p_kind text,p_visible_until timestamptz)
+    returns timestamptz language sql stable as $$select p_visible_until$$;`);
+  await db.exec(latest);
 }, 30000);
 beforeEach(async () => {
   await db.exec(`reset role; truncate auth.users,auth.sessions,private.profiles,private.posts,private.event_details,private.post_media,private.media_objects,private.enquiries,private.notifications,private.organisation_admins,private.entitlements,private.payments,private.entitlement_members,private.verification_phone_proofs,private.verification_localities,private.accepted_identity_facts,private.evidence_cases,private.verification_identity_submissions;
@@ -85,13 +96,16 @@ it("counts only owned original posts and applies actual expiry/event windows", a
     ('${id(2)}','${owner}','listing','market','live',now()-interval '1 day'),
     ('${id(3)}','${owner}','listing','market','rejected',null),
     ('${id(4)}','${owner}','listing','market','pending_moderation',null),
+    ('${id(11)}','${owner}','business','business','pending_moderation',null),
+    ('${id(12)}','${owner}','event','tourism_events','pending_moderation',null),
+    ('${id(13)}','${owner}','listing','market','pending_moderation',null),
     ('${id(5)}','${owner}','business','business','draft',null),
     ('${id(6)}','${owner}','business','tourism_events','draft',null),
     ('${id(7)}','${owner}','event','tourism_events','live',now()+interval '3 days'),
     ('${id(8)}','${owner}','event','tourism_events','live',now()+interval '3 days'),
     ('${id(9)}','${other}','listing','market','live',now()+interval '1 day'),
     ('${id(10)}','${owner}','listing','market','live',now()+interval '1 day');
-    update private.posts set edit_of='${id(1)}' where id='${id(10)}';
+    update private.posts set edit_of='${id(1)}' where id in ('${id(10)}','${id(13)}');
     insert into private.event_details values ('${id(7)}',now()+interval '1 day'),('${id(8)}',now()-interval '1 day');
     set role authenticated;`);
   const result = await read();
@@ -99,10 +113,11 @@ it("counts only owned original posts and applies actual expiry/event windows", a
     active_listings: 1,
     active_events: 1,
     rejected_listings: 1,
-    pending_listings: 1,
+    // Every kind of post waiting for review; an edit copy is not counted.
+    pending_listings: 3,
     expiring_listings: 1,
     expiring_events: 1,
-    businesses: 1,
+    businesses: 2,
     tourism_businesses: 1,
   });
   expect(result.posts.map((p) => p.id)).not.toContain(id(9));

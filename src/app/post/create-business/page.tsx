@@ -393,12 +393,13 @@ function CreateBusinessContent() {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [submitSucceeded, setSubmitSucceeded] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
-  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const { toast } = useToast();
   const {
     save: saveDraft,
     restore: restoreDraft,
     discard: discardDraft,
+    lastSavedAt,
+    setLastSavedAt,
   } = usePostDraftAutosave<BusinessDraftData>("business", user?.id, !isLoading);
   const locationValue: LocationValue = {
     province,
@@ -577,7 +578,7 @@ function CreateBusinessContent() {
         });
       });
     });
-  }, [user?.id, isLoading, submitSucceeded, restoreDraft, toast]);
+  }, [user?.id, isLoading, submitSucceeded, restoreDraft, setLastSavedAt, toast]);
 
   useEffect(() => {
     if (!user?.id || isLoading || isSubmitting || submitSucceeded) return;
@@ -617,10 +618,8 @@ function CreateBusinessContent() {
       businessDetails: businessDetails as Record<string, unknown> | null,
       selectedLayout: layoutTemplate || "",
     };
+    // The hook writes after a pause in typing and then shows "Saved".
     saveDraft(step, draft);
-    queueMicrotask(() => {
-      setLastSavedAt(Date.now());
-    });
   }, [
     user?.id,
     isLoading,
@@ -1199,7 +1198,6 @@ function CreateBusinessContent() {
     setLayoutTemplate(null);
     setFieldErrors({});
     setFormError(null);
-    setLastSavedAt(null);
     toast({
       title: "Draft discarded",
       description: "You can start a fresh business profile now.",

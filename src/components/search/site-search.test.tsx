@@ -112,7 +112,8 @@ describe("SiteSearch", () => {
     const fetcher = vi.fn().mockRejectedValue(new Error("Offline"));
     vi.stubGlobal("fetch", fetcher);
     render(<SiteSearch query="privacy" />);
-    expect(screen.getByRole("link", { name: /Privacy Policy/ })).toHaveAttribute(
+    // Shown with the other sections once every area has answered (here, failed).
+    expect(await screen.findByRole("link", { name: /Privacy Policy/ })).toHaveAttribute(
       "href",
       "/privacy"
     );
@@ -223,6 +224,43 @@ describe("SiteSearch", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "All 9 results" }));
     expect(new URL(window.location.href).searchParams.has("area")).toBe(false);
+  });
+
+  it("on All, shows one placeholder and keeps every section hidden until the last area answers", async () => {
+    const answers: Record<string, (total: number) => void> = {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string) => {
+        const key = new URL(input, "https://example.com").pathname.split("/").pop()!;
+        return new Promise((resolve) => {
+          answers[key] = (total) =>
+            resolve({
+              ok: true,
+              json: async () => ({
+                [key]: Array.from({ length: total }, (_, index) => ({
+                  id: `${key}-${index}`,
+                  title: `${key} ${index}`,
+                })),
+                total,
+              }),
+            });
+        });
+      })
+    );
+    render(<SiteSearch query="phone" />);
+    await waitFor(() =>
+      expect(["listings", "businesses", "promotions"].every((key) => answers[key])).toBe(true)
+    );
+    await act(async () => {
+      answers.listings(2);
+      answers.businesses(1);
+    });
+    expect(screen.getByTestId("search-all-loading")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^listings / })).toBeNull();
+    await act(async () => answers.promotions(1));
+    await waitFor(() => expect(screen.queryByTestId("search-all-loading")).toBeNull());
+    expect(screen.getAllByRole("link", { name: /^listings / })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: /^promotions / })).toHaveLength(1);
   });
 
   it("shows one clear empty state when nothing matches anywhere", async () => {

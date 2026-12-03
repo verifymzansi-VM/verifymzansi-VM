@@ -72,8 +72,10 @@ describe("post templates", () => {
       address: "",
       contactMethods: ["call", "in_app"],
     });
+    // Without saved methods, the shared default: Call, WhatsApp and the enquiry.
     expect(formFieldsFromTemplate({ category: "electronics" }).contactMethods).toEqual([
       "call",
+      "whatsapp",
       "in_app",
     ]);
   });

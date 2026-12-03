@@ -242,6 +242,49 @@ test("panel scrolling and dialogs keep the profile, and playback stays exclusive
   await expect(page.locator("video")).toHaveCount(1);
 });
 
+for (const width of [1280, 1600]) {
+  test(`the media arrows sit outside the picture at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/dev/immersive");
+    await expect(page.getByRole("button", { name: "Next profile", exact: true })).toBeEnabled();
+    const media = (await active(page).locator("[data-viewer-media]").boundingBox())!;
+    for (const name of ["Previous photo or video", "Next photo or video"]) {
+      // The first item's Previous arrow is hidden (disabled), so find it by its label.
+      const arrow = (await active(page).locator(`button[aria-label="${name}"]`).boundingBox())!;
+      const overlaps =
+        arrow.x < media.x + media.width &&
+        arrow.x + arrow.width > media.x &&
+        arrow.y < media.y + media.height &&
+        arrow.y + arrow.height > media.y;
+      expect(overlaps, name).toBe(false);
+    }
+  });
+}
+
+test("the gallery opened from a photo plays one video, with its sound", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/dev/immersive");
+  await expect(page.getByRole("button", { name: "Next profile", exact: true })).toBeEnabled();
+  // The first post: its video, then two photos. Move to the first photo.
+  await active(page).getByRole("button", { name: "Next photo or video", exact: true }).click();
+  await active(page)
+    .getByRole("button", { name: /^Open photo 2 of 3 full screen$/ })
+    .click();
+  const gallery = page.getByRole("dialog", { name: /^Media viewer/ });
+  await expect(gallery).toBeVisible();
+  await gallery.getByRole("button", { name: "Previous", exact: true }).click();
+  await gallery.getByRole("button", { name: "Turn sound on", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("video")]
+          .filter((video) => !video.paused)
+          .map((video) => ({ muted: video.muted, inGallery: !!video.closest('[role="dialog"]') }))
+      )
+    )
+    .toEqual([{ muted: false, inGallery: true }]);
+});
+
 test("the video's progress line is easy to grab and states the time and length", async ({
   page,
 }) => {

@@ -12,6 +12,10 @@ import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
  * ("interaction-only", bottom corner), then /api/engagement/viewer. One check
  * at a time per page; after a failure no new check for 10 minutes, so a page
  * never loops. Resolves true when the browser now holds an identifier.
+ *
+ * Counting a view never shows the box (`interactive: false`): when Cloudflare
+ * would need a click, that view is simply not counted, and it is not a failure,
+ * so a later Like still gets its own check.
  */
 
 export const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
@@ -27,6 +31,8 @@ const CHALLENGE_TIMEOUT_MS = 60 * 1000;
 const FAILED_AT_KEY = "vmz:viewer-check-failed-at";
 
 let pending: Promise<boolean> | null = null;
+/** Whether the check in flight may show the box. */
+let pendingInteractive = false;
 
 function readFailedAt(): number {
   try {
@@ -58,15 +64,23 @@ export function resetViewerChallengeForTests({ keepStorage = false } = {}) {
   }
 }
 
-export function obtainViewerIdentifier(): Promise<boolean> {
+export function obtainViewerIdentifier({ interactive = true } = {}): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false);
   const failedAt = Math.max(readFailedAt(), memoryFailedAt);
   const now = Date.now();
   if (now >= failedAt && now - failedAt < RETRY_AFTER_FAILURE_MS) return Promise.resolve(false);
-  pending ??= run()
-    .then((ok) => {
-      if (!ok) rememberFailure(Date.now());
-      return ok;
+  if (pending) {
+    // A Like that finds a view's silent check running waits for it, then runs
+    // its own check if the silent one gave up.
+    return interactive && !pendingInteractive
+      ? pending.then((ok) => ok || obtainViewerIdentifier())
+      : pending;
+  }
+  pendingInteractive = interactive;
+  pending = run(interactive)
+    .then((result) => {
+      if (result === false) rememberFailure(Date.now());
+      return result === true;
     })
     .finally(() => {
       pending = null;
@@ -74,8 +88,10 @@ export function obtainViewerIdentifier(): Promise<boolean> {
   return pending;
 }
 
-async function run() {
-  const token = await challengeToken();
+/** True with an identifier; "gave-up" when a silent check would have needed a click. */
+async function run(interactive: boolean): Promise<boolean | "gave-up"> {
+  const token = await challengeToken(interactive);
+  if (token === "gave-up") return token;
   if (!token) return false;
   try {
     await ensureCsrfTokenReady();
@@ -90,7 +106,7 @@ async function run() {
   }
 }
 
-function challengeToken(): Promise<string | null> {
+function challengeToken(interactive: boolean): Promise<string | null | "gave-up"> {
   return new Promise((resolve) => {
     const host = document.createElement("div");
     host.setAttribute("data-viewer-challenge", "");
@@ -108,14 +124,20 @@ function challengeToken(): Promise<string | null> {
     let shown = false;
     const announce = (isPending: boolean) =>
       window.dispatchEvent(new CustomEvent(VIEWER_CHECK_EVENT, { detail: { pending: isPending } }));
-    const interactive = () => {
+    const needsClick = () => {
       if (done || shown) return;
+      if (!interactive) {
+        finish("gave-up");
+        return;
+      }
       shown = true;
       announce(true);
     };
-    const finish = (token: string | null) => {
+    const finish = (token: string | null | "gave-up") => {
       if (done) return;
       done = true;
+      // A silent check that gives up hides at once: the box never appears.
+      if (token === "gave-up") host.hidden = true;
       if (shown) announce(false);
       window.clearTimeout(timer);
       // Unmount after the widget's own callback has returned.
@@ -132,7 +154,7 @@ function challengeToken(): Promise<string | null> {
         action={VIEWER_CHALLENGE_ACTION}
         size="compact"
         onSuccess={(token) => finish(token)}
-        onInteractive={interactive}
+        onInteractive={needsClick}
         onError={() => finish(null)}
         onUnavailable={() => finish(null)}
       />

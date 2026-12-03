@@ -124,8 +124,16 @@ export function validateListingAttributes(
   return errors;
 }
 
-/** Private inbox enquiries are always on for Market listings, whatever else the seller picks. */
-export const DEFAULT_LISTING_CONTACT_METHODS = ["call", "in_app"];
+/**
+ * Every posting form starts with Call, WhatsApp and Message on; each can be
+ * switched off. Business and Tourism call Message "form" (the inbox).
+ */
+export const DEFAULT_CONTACT_METHODS = ["call", "whatsapp", "form"];
+
+/** Market's Message is the private enquiry, always on whatever else the seller picks. */
+export const DEFAULT_LISTING_CONTACT_METHODS = DEFAULT_CONTACT_METHODS.map((method) =>
+  method === "form" ? "in_app" : method
+);
 
 export function withListingEnquiry(methods: string[]): string[] {
   return methods.includes("in_app") ? methods : [...methods, "in_app"];

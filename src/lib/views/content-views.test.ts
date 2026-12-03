@@ -68,6 +68,8 @@ describe("trackContentView", () => {
     await vi.advanceTimersByTimeAsync(1100);
     await expect(view).resolves.toBe(true);
     expect(challenge).toHaveBeenCalledTimes(1);
+    // Counting a view never shows the "Verify you are human" box.
+    expect(challenge).toHaveBeenCalledWith({ interactive: false });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][1].body).toBe(fetchMock.mock.calls[0][1].body);
   });

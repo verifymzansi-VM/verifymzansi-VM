@@ -1,9 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
+// Debounced calls run at once, or wait in `debounce.waiting` while `hold` is set.
+const debounce = vi.hoisted(() => ({ hold: false, waiting: [] as Array<() => void> }));
 vi.mock("@/hooks/use-debounce", () => ({
   useDebouncedCallback: (fn: Function, _delay: number) => {
-    const wrapper = (...args: unknown[]) => fn(...args);
+    const wrapper = (...args: unknown[]) => {
+      if (debounce.hold) debounce.waiting.push(() => fn(...args));
+      else fn(...args);
+    };
     wrapper.cancel = vi.fn();
     return wrapper;
   },
@@ -51,6 +56,29 @@ describe("usePostDraftAutosave", () => {
     });
 
     expect(mockSaveDraft).toHaveBeenCalledWith("listing", "user-1", 1, { title: "Test" });
+  });
+
+  it("shows Saved only once the debounced write has happened, and clears it on discard", async () => {
+    const { result } = renderHook(() => usePostDraftAutosave("tourism", "user-1", true));
+    await act(async () => {
+      await result.current.restore();
+    });
+    debounce.hold = true;
+    try {
+      act(() => {
+        result.current.save(1, { title: "T" });
+        result.current.save(1, { title: "Te" });
+      });
+      expect(result.current.lastSavedAt).toBeNull();
+      expect(mockSaveDraft).not.toHaveBeenCalled();
+      act(() => debounce.waiting.splice(0).forEach((run) => run()));
+    } finally {
+      debounce.hold = false;
+    }
+    expect(mockSaveDraft).toHaveBeenLastCalledWith("tourism", "user-1", 1, { title: "Te" });
+    expect(result.current.lastSavedAt).toEqual(expect.any(Number));
+    act(() => result.current.discard());
+    expect(result.current.lastSavedAt).toBeNull();
   });
 
   it("does not save when userId is null", () => {

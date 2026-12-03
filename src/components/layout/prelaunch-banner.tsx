@@ -8,6 +8,8 @@ import { X } from "lucide-react";
 import { BRAND_SHIELD_LARGE_SRC, BrandMark } from "@/components/brand";
 import { SaFlagStripe } from "@/components/brand/sa-flag-stripe";
 import { Button } from "@/components/ui/button";
+import { useSignedInShell } from "@/components/providers/session-hint-provider";
+import { useAuth } from "@/hooks/use-auth";
 import { VIEWER_CHECK_EVENT } from "@/lib/engagement";
 
 // Full-screen viewers cover the page and have their own controls; task pages
@@ -40,7 +42,7 @@ function rememberClosed() {
 /**
  * Full-screen "Launching soon" pop-up shown each time a visitor opens the site.
  * Escape, the close button or "Explore the site" closes it for the rest of that
- * visit; the site works normally behind it.
+ * visit; the site works normally behind it. Signed-in members never see it.
  */
 export function PrelaunchBanner() {
   const pathname = usePathname();
@@ -48,7 +50,10 @@ export function PrelaunchBanner() {
   // A "not a robot" check on screen: the pop-up steps aside until it is done,
   // so the check is never covered and focus stays with it.
   const [checking, setChecking] = useState(false);
-  const blocked = BANNER_BLOCKED_PATH_PREFIXES.some((prefix) => pathname?.startsWith(prefix));
+  // The header's own signed-in test: members are already in, so no join prompt.
+  const signedIn = useSignedInShell(useAuth());
+  const blocked =
+    signedIn || BANNER_BLOCKED_PATH_PREFIXES.some((prefix) => pathname?.startsWith(prefix));
 
   useEffect(() => {
     const onCheck = (event: Event) =>

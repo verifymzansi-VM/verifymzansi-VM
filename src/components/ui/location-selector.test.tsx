@@ -63,3 +63,14 @@ it("advances keyboard focus while the changed city select still has focus", () =
   flushFocus();
   expect(screen.getByPlaceholderText("Enter your town or suburb")).toHaveFocus();
 });
+
+it("tells people with an unlisted city to pick the nearest and type their town, only where a town can be typed", () => {
+  const value = { province: "Gauteng", city: "Johannesburg" };
+  const hint = "Not listed? Pick the nearest city and type your town below.";
+  const { rerender } = render(<LocationSelector value={value} onChange={() => {}} showTown />);
+  expect(screen.getByText(hint)).toBeInTheDocument();
+  // Screen readers hear the hint with the City field.
+  expect(screen.getByLabelText("City or town", { exact: true })).toHaveAccessibleDescription(hint);
+  rerender(<LocationSelector value={value} onChange={() => {}} showTown={false} />);
+  expect(screen.queryByText(hint)).toBeNull();
+});

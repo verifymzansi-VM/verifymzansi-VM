@@ -24,14 +24,15 @@ export function editAllowanceForDays(packageDays: number): number {
 /** "up to 2, 6 or 12 approved edits for a 30-, 90- or 180-day slot" */
 export const SLOT_EDIT_ALLOWANCE = `up to ${editAllowanceForDays(30)}, ${editAllowanceForDays(90)} or ${editAllowanceForDays(180)} approved edits for a 30-, 90- or 180-day slot`;
 
-export const CURRENT_EDIT_RULE = `Each live post can have ${SLOT_EDIT_ALLOWANCE} (a free post or an event: ${CURRENT_MAX_APPROVED_CONTENT_EDITS}). It stays visible while we review an edit.`;
+/** One short line for every post (editAllowanceForDays: 2 per started 30 days, at least 2). */
+export const CURRENT_EDIT_RULE = `This post can have ${EDITS_PER_30_DAYS} approved edits for every 30 days of its slot. It stays visible while we check an edit.`;
 
 export type PostKind = "listing" | "business" | "event";
 
 const EDIT_RULE = `Each live post can have ${SLOT_EDIT_ALLOWANCE}. One price change a day doesn't count. Your post stays visible while we check an edit.`;
 
 export const EVENT_EDIT_RULE =
-  "Each live event can be edited twice. It stays visible while we check an edit.";
+  "This event can be edited twice. It stays visible while we check an edit.";
 
 const DELETE_AND_REPOST_RULE =
   "Need a bigger change? Delete the post and put up a new one in the same slot. Your package's end date stays the same.";
@@ -61,6 +62,6 @@ export function editLimitReachedMessage(
 
 /** The rules a person sees when they press Edit, in order. */
 export function editScreenRules(kind: PostKind, policy: PackageRulePolicy = "source"): string[] {
-  if (policy === "source") return [CURRENT_EDIT_RULE];
+  if (policy === "source") return [kind === "event" ? EVENT_EDIT_RULE : CURRENT_EDIT_RULE];
   return [kind === "event" ? EVENT_EDIT_RULE : EDIT_RULE, DELETE_AND_REPOST_RULE, EXPIRY_RULE];
 }

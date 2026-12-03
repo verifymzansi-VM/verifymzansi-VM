@@ -271,6 +271,10 @@ function validateStep2(v: TourismFormValues, errors: Record<string, string>) {
   ) {
     const methods = v.joinMethods ?? [];
     if (methods.length === 0) errors.joinMethods = "Choose at least one way visitors join you.";
+    if (methods.includes("venue") && !v.locationAddress?.trim()) {
+      errors.locationAddress =
+        "Add the address where visitors find you, or deselect the venue option.";
+    }
     if (methods.includes("meeting_point") && !v.meetingPoint?.trim()) {
       errors.meetingPoint =
         "Describe where visitors meet you, or deselect the meeting point option.";

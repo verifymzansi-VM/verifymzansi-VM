@@ -128,3 +128,32 @@ describe("viewer check back-off", () => {
     expect(checkHost()).toBeNull();
   });
 });
+
+describe("silent check for views", () => {
+  it("gives up when Cloudflare needs a click: no box, no stored failure, and a Like still asks", async () => {
+    const silent = obtainViewerIdentifier({ interactive: false });
+    // A Like pressed while the silent check runs waits for it, then asks itself.
+    const like = obtainViewerIdentifier();
+    await expect(silent).resolves.toBe(false);
+    await vi.waitFor(() => {
+      if (widget.passes.length < 2) throw new Error("no second check yet");
+    });
+    expect(window.sessionStorage.getItem("vmz:viewer-check-failed-at")).toBeNull();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 200 }))
+    );
+    expect(await screen.findByRole("region", { name: "Security check" })).toBeVisible();
+    widget.passes.at(-1)?.("token");
+    await expect(like).resolves.toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves no box in the page after giving up", async () => {
+    await expect(obtainViewerIdentifier({ interactive: false })).resolves.toBe(false);
+    await vi.waitFor(() => {
+      if (checkHost()) throw new Error("box still in the page");
+    });
+    expect(window.sessionStorage.getItem("vmz:viewer-check-failed-at")).toBeNull();
+  });
+});

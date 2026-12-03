@@ -169,7 +169,8 @@ function PostSlide({
         <div className="flex min-h-0 items-center gap-3">
           <div
             data-viewer-media
-            className="viewer-media relative shrink-0 overflow-hidden bg-black ring-1 ring-[color:var(--viewer-border)]"
+            // The margins hold the left/right arrows, just outside the media.
+            className="viewer-media relative mx-14 shrink-0 bg-black ring-1 ring-[color:var(--viewer-border)]"
           >
             <ImmersiveStage
               slide={slide}

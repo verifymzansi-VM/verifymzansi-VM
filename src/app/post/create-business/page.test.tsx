@@ -1073,8 +1073,9 @@ describe("CreateBusinessPage", () => {
     await completeAccessStep();
     expect(screen.queryByLabelText(/Phone Number/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Your verified number 08/).length).toBe(2);
+    // Every form starts with Call, WhatsApp and Message on; WhatsApp is switched off.
+    expect(screen.getByRole("switch", { name: "VerifyMzansi inbox" })).toBeChecked();
     fireEvent.click(screen.getByRole("switch", { name: "WhatsApp" }));
-    fireEvent.click(screen.getByRole("switch", { name: "VerifyMzansi inbox" }));
     expect(screen.getByText("Enquiries arrive in your account")).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
     acceptBusinessTerms();
@@ -1104,6 +1105,8 @@ describe("CreateBusinessPage", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
     expect(screen.getByRole("switch", { name: "Call" })).toBeDisabled();
     expect(screen.getByRole("switch", { name: "Call" })).not.toBeChecked();
+    // The inbox needs no number, so it stays on; switched off, nothing is left.
+    fireEvent.click(screen.getByRole("switch", { name: "VerifyMzansi inbox" }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
     expect(screen.getAllByText("Choose at least one contact method.").length).toBeGreaterThan(0);
   });

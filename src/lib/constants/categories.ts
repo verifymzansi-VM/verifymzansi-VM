@@ -1237,8 +1237,17 @@ for (const c of CATEGORIES) {
   // Rent is entered once, in the main price field (labelled Monthly rent).
   if (c.value === "property")
     c.attributeFields = c.attributeFields.filter((field) => field.name !== "monthly_rent_zar");
+  // One delivery question: "How the buyer gets it" replaces "Delivery Available",
+  // which older posts keep showing (no longer asked, so no longer a filter).
   if (c.value !== "property" && c.value !== "jobs_services")
-    c.attributeFields = [...c.attributeFields, DELIVERY_METHODS_FIELD];
+    c.attributeFields = [
+      ...c.attributeFields.map((field) =>
+        field.name === "delivery_available"
+          ? { ...field, formHidden: true, filterable: false as const }
+          : field
+      ),
+      DELIVERY_METHODS_FIELD,
+    ];
   if (c.value === "jobs_services") {
     c.label = "Jobs";
     c.description = "Advertise a vacancy. To offer services, create a business profile.";

@@ -1557,12 +1557,12 @@
   --shadow-xl: 0 8px 16px -4px rgb(16 23 20 / 0.06), 0 28px 60px -12px rgb(16 23 20 / 0.18);
 }
 .viewer-slide {
-  --frame-width: min(calc(100dvh * 0.5625), calc(100vw - 456px));
+  --frame-width: min(calc(100dvh * 0.5625), calc(100vw - 568px));
   --frame-height: 100dvh;
 }
 @media (min-width: 1280px) {
   .viewer-slide {
-    --frame-width: min(calc(100dvh * 0.5625), calc(100vw - 708px));
+    --frame-width: min(calc(100dvh * 0.5625), calc(100vw - 820px));
   }
 }
 .viewer-panel {
