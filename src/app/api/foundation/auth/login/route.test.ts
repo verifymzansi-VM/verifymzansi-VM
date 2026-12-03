@@ -78,6 +78,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetcher);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -140,9 +141,10 @@ it.each(["whole", "chunks"])(
           : session()
       )
     );
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
     const response = await POST(request(credentials, { extraCookies }));
     // Initial-session subscribers must settle without refreshing old identity.
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.advanceTimersByTimeAsync(20);
     expect(response.status).toBe(200);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(String(fetcher.mock.calls[0][0])).toBe(
@@ -163,8 +165,9 @@ it("keeps the previous browser session unchanged when the new credentials are re
   fetcher.mockImplementation(async () =>
     Response.json({ code: "invalid_credentials", msg: "refused" }, { status: 400 })
   );
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
   const response = await POST(request(credentials, { extraCookies: `${name}=${previous}` }));
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await vi.advanceTimersByTimeAsync(20);
   expect(response.status).toBe(401);
   expect(response.headers.has("set-cookie")).toBe(false);
   expect(fetcher).toHaveBeenCalledTimes(1);

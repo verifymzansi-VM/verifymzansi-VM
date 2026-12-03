@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const widget = vi.hoisted(() => ({
@@ -58,6 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   document.querySelectorAll("[data-viewer-challenge]").forEach((host) => host.remove());
 });
@@ -107,7 +108,8 @@ describe("viewer check placement", () => {
     await vi.waitFor(() => {
       if (widget.passes.length === 0) throw new Error("no check yet");
     });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(() => vi.advanceTimersByTimeAsync(50));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
