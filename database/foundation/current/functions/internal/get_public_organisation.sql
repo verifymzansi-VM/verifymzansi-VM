@@ -13,8 +13,17 @@ AS $function$
     'logo_object_key',internal.organisation_logo_key(o),'programme_status',o.programme_status,
     'accepting_applications',o.accepting_applications and o.programme_status not in('suspended','ended'),
     'affiliation_wording',o.affiliation_wording,
-    'live_businesses',(select count(distinct f.post_id) from private.organisation_affiliations f
-      join private.public_eligible_posts e on e.id=f.post_id where f.organisation_id=o.id and f.status='active'),
+    'live_businesses',(select count(distinct p.id) from private.organisation_affiliations f
+      cross join lateral (select y.* from private.posts y where y.owner_id=f.account_id offset 0) p
+      cross join lateral (select 1 from private.public_eligible_posts e0 where e0.id=p.id offset 0) e where f.organisation_id=o.id and f.status='active'
+        and internal.organisation_tag_visible(p.id,o.id)),
+    'live_by_section',(select jsonb_build_object('market',count(distinct p.id) filter(where p.area='market'),
+        'business',count(distinct p.id) filter(where p.area='business'),
+        'tourism_events',count(distinct p.id) filter(where p.area='tourism_events'))
+      from private.organisation_affiliations f
+      cross join lateral (select y.* from private.posts y where y.owner_id=f.account_id offset 0) p
+      cross join lateral (select 1 from private.public_eligible_posts e0 where e0.id=p.id offset 0) e where f.organisation_id=o.id and f.status='active'
+        and internal.organisation_tag_visible(p.id,o.id)),
     'programmes',coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'slug',p.slug,'name',p.name,
       'description',p.description) order by p.name) from private.organisation_programmes p
       where p.organisation_id=o.id and p.active),'[]'))

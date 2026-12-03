@@ -152,12 +152,15 @@ export interface SponsorProgrammePrice {
   price180Cents: number;
 }
 
+/** R150 per place per 30 days, for 90 or 180 days, from 10 places. */
+export const SPONSOR_PLACE_PRICE_CENTS_PER_30_DAYS = 15_000;
 export const SPONSOR_PROGRAMME_PRICES: readonly SponsorProgrammePrice[] = [
-  { capacity: 25, price90Cents: 1_500_000, price180Cents: 2_500_000 },
-  { capacity: 50, price90Cents: 2_250_000, price180Cents: 4_000_000 },
-  { capacity: 100, price90Cents: 3_500_000, price180Cents: 6_500_000 },
-  { capacity: 250, price90Cents: 7_500_000, price180Cents: 14_000_000 },
-];
+  10, 25, 50, 100, 250,
+].map((capacity) => ({
+  capacity,
+  price90Cents: capacity * SPONSOR_PLACE_PRICE_CENTS_PER_30_DAYS * 3,
+  price180Cents: capacity * SPONSOR_PLACE_PRICE_CENTS_PER_30_DAYS * 6,
+}));
 
 /** Programme administrators included with every sponsor programme. */
 export const SPONSOR_PROGRAMME_ADMINS = 3;

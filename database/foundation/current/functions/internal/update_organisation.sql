@@ -9,7 +9,8 @@ CREATE OR REPLACE FUNCTION internal.update_organisation(p_id uuid, p_expected_re
 AS $function$
 declare actor uuid:=internal.staff_actor('organisation:manage'); o private.organisations; k text; t text;
   text_keys text[]:=array['name','organisation_type','description','programme_description','service_area','province_id',
-    'website','public_email','public_phone','programme_status','affiliation_wording','sponsorship_wording'];
+    'website','public_email','public_phone','programme_status','affiliation_wording','sponsorship_wording',
+    'authority_check_note'];
   bool_keys text[]:=array['is_public','accepting_applications','show_on_strip','show_on_home'];
   int_keys text[]:=array['sponsored_capacity','admin_limit','display_order'];
   time_keys text[]:=array['programme_starts_at','programme_ends_at'];
@@ -28,6 +29,14 @@ begin
   actor:=internal.staff_actor('organisation:manage');
   if o.revision<>p_expected_revision then
     raise exception 'organisation changed; reload it' using errcode='PT409',detail='organisation_changed'; end if;
+  -- No new free founding pilot: an organisation already on one keeps it.
+  if p_patch->>'programme_status'='founding_trial' and o.programme_status<>'founding_trial' then
+    raise exception 'the founding pilot is closed' using errcode='22023',detail='organisation_invalid'; end if;
+  -- The authority check (who checked, when, how): a letter on letterhead and
+  -- a call to the organisation's switchboard, in the note.
+  if p_patch ? 'authority_check_note' and p_patch->>'authority_check_note' is not null
+    and not internal.plain_text_valid(p_patch->>'authority_check_note',5,500,true) then
+    raise exception 'organisation details are invalid' using errcode='22023',detail='organisation_invalid'; end if;
   begin
     update private.organisations x set
       name=case when p_patch?'name' then p_patch->>'name' else x.name end,
@@ -40,8 +49,13 @@ begin
       public_email=case when p_patch?'public_email' then p_patch->>'public_email' else x.public_email end,
       public_phone=case when p_patch?'public_phone' then p_patch->>'public_phone' else x.public_phone end,
       programme_status=case when p_patch?'programme_status' then p_patch->>'programme_status' else x.programme_status end,
-      affiliation_wording=case when p_patch?'affiliation_wording' then p_patch->>'affiliation_wording' else x.affiliation_wording end,
-      sponsorship_wording=case when p_patch?'sponsorship_wording' then p_patch->>'sponsorship_wording' else x.sponsorship_wording end,
+      -- Tag wording is fixed: the wording keys are accepted and ignored.
+      authority_checked_at=case when p_patch?'authority_check_note' then case when p_patch->>'authority_check_note' is null
+        then null else statement_timestamp() end else x.authority_checked_at end,
+      authority_checked_by=case when p_patch?'authority_check_note' then case when p_patch->>'authority_check_note' is null
+        then null else actor end else x.authority_checked_by end,
+      authority_check_note=case when p_patch?'authority_check_note' then p_patch->>'authority_check_note'
+        else x.authority_check_note end,
       is_public=case when p_patch?'is_public' then (p_patch->>'is_public')::boolean else x.is_public end,
       accepting_applications=case when p_patch?'accepting_applications' then (p_patch->>'accepting_applications')::boolean else x.accepting_applications end,
       show_on_strip=case when p_patch?'show_on_strip' then (p_patch->>'show_on_strip')::boolean else x.show_on_strip end,

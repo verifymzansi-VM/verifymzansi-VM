@@ -3,10 +3,14 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { OrganisationCreateForm } from "@/components/admin/commercial/organisation-forms";
+import { OrganisationRegistrations } from "@/components/admin/commercial/organisation-registrations";
 
 import { redirect } from "next/navigation";
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
-import { readFrontendStaffOrganisationDirectory } from "@/lib/foundation/staff-organisations";
+import {
+  readFoundationStaffRegistrations,
+  readFrontendStaffOrganisationDirectory,
+} from "@/lib/foundation/staff-organisations";
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
@@ -20,14 +24,17 @@ const date = new Intl.DateTimeFormat("en-ZA", {
 
 async function readNativeDirectory() {
   const { api } = await readFoundationServerSession();
-  const { total, items } = await readFrontendStaffOrganisationDirectory(api).catch(
-    (error: unknown) => {
-      if (error instanceof FoundationStaffCommandError && error.mfaRequired)
-        redirect(staffVerifyHref("/staff/two-step", "/admin/organisations"));
-      throw error;
-    }
-  );
+  const mfa = (error: unknown): never => {
+    if (error instanceof FoundationStaffCommandError && error.mfaRequired)
+      redirect(staffVerifyHref("/staff/two-step", "/admin/organisations"));
+    throw error;
+  };
+  const [{ total, items }, registrations] = await Promise.all([
+    readFrontendStaffOrganisationDirectory(api).catch(mfa),
+    readFoundationStaffRegistrations(api).catch(mfa),
+  ]);
   return {
+    registrations,
     total,
     items: items.map((row) => ({ ...row, trial_ends_at: row.ends_at })),
     countError: false,
@@ -36,15 +43,17 @@ async function readNativeDirectory() {
 
 export default async function OrganisationsAdminPage() {
   await requireStaff("organisations:manage");
-  const { total, items, countError } = await readNativeDirectory();
+  const { total, items, countError, registrations } = await readNativeDirectory();
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Organisations"
-        description="Founding Organisation Programme: invitation only, 90 days at no platform fee, capped sponsored cohort, no automatic renewal. Organisations confirm affiliation; they never award VerifyMzansi verification or change ranking."
+        description="Business Sponsors pay R150 per place per 30 days; institutions list their members for free. Organisations confirm affiliation; they never award VerifyMzansi verification or change ranking."
         breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Organisations" }]}
       />
+
+      <OrganisationRegistrations registrations={registrations} />
 
       <OrganisationCreateForm />
 

@@ -75,6 +75,16 @@ export default function PrivacyPolicyPage() {
       deletion: "Request through the data-rights workflow; calls are not recorded",
     },
     {
+      dataType: "Organisation links",
+      purpose:
+        "Show the tag of a sponsor, programme or membership body you join (with your consent) on your paid posts",
+      recipients:
+        "The organisation you join: your business name, your posts and their status; never your ID, selfie or phone",
+      retention:
+        "Kept while your account is open; the organisation's reason for ending a link is kept with it",
+      deletion: "Leave the organisation on your Affiliations page, or close your account",
+    },
+    {
       dataType: "Payment data",
       purpose: "Checkout, slots and packages, accounting, refunds, and dispute handling",
       recipients: "Ozow (payment provider), our accounting records, and platform support",
@@ -117,7 +127,7 @@ export default function PrivacyPolicyPage() {
       content: [
         "• Needed to run the site: sign-in cookies that keep you signed in, a form-protection cookie (vm_csrf, 12 hours), and short-lived cookies for phone codes, password recovery and continuing your ID check on your phone. Cloudflare may add its own security cookies to stop bots.",
         "• View and like counting: after a Cloudflare Turnstile check, your browser gets a random identifier in a cookie that we sign (vmz_viewer), kept for a year. For views we store only a one-way hash of it mixed with a code that changes every day; both are deleted within 3 days, so a post counts you once a day but we cannot follow you from day to day. A post appearing at the front of a showroom stores the same kind of daily one-way hash, so it counts once a day for you. A like made while signed out stores a keyed one-way hash of the identifier for as long as the post is up, so you can undo it. A like made while signed in is stored with your account, appears in your data export and is deleted with your account. When you are signed in we use your account to leave out views of your own posts (and all views by our staff); it is not stored with a view. We do not store your network address for counting. Post owners only see totals.",
-        "• Where you came from: if you arrive through a partner's or campaign link, or from a search engine or social media site, a cookie (vm_acq, 30 days) remembers the code or campaign, the page you landed on and the site that sent you, so a partner can be credited and we can see which channels bring sign-ups. If you sign up, this is stored with your account and deleted with it.",
+        "• Where you came from: if you arrive through a partner's, organisation's or campaign link, or from a search engine or social media site, a cookie (vm_acq, 30 days) remembers the code or campaign, the page you landed on and the site that sent you, so a partner can be credited and we can see which channels bring sign-ups. If you sign up, this is stored with your account and deleted with it.",
         "• Browser storage: your browser notes the posts you viewed in the last 30 minutes and the posts you liked, so they count once, and keeps settings such as your theme and unsent post drafts. It stays on your device.",
       ],
     },

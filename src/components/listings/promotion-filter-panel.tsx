@@ -1,6 +1,7 @@
 "use client";
 
 import { Building2, Calendar, X } from "lucide-react";
+import { SponsorFilterSelect } from "@/components/listings/sponsor-filter-select";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +28,8 @@ export interface PromotionFilterState {
   city?: string;
   businessId?: string;
   eventState?: PromotionEventState;
+  /** Business Sponsor: an organisation's tagged posts (`org`). */
+  organisation?: string;
 }
 
 export interface PromotionFilterCallbacks {
@@ -41,6 +44,8 @@ export interface PromotionFilterCallbacks {
   onClearAll: () => void;
   /** Clears the linked-business filter; the chip is removable only when provided. */
   onBusinessClear?: () => void;
+  /** The Business Sponsor filter; shown only when provided. */
+  onOrganisationChange?: (value: string | undefined) => void;
 }
 
 interface PromotionFilterPanelProps extends PromotionFilterCallbacks {
@@ -74,6 +79,7 @@ export function PromotionFilterPanel({
   onClearQuery,
   onClearAll,
   onBusinessClear,
+  onOrganisationChange,
   className,
   mode = "desktop",
 }: PromotionFilterPanelProps) {
@@ -91,7 +97,8 @@ export function PromotionFilterPanel({
     filters.province ||
     filters.city ||
     filters.businessId ||
-    filters.eventState
+    filters.eventState ||
+    filters.organisation
   );
 
   return (
@@ -182,6 +189,15 @@ export function PromotionFilterPanel({
             </select>
           </div>
         </div>
+
+        {onOrganisationChange ? (
+          <SponsorFilterSelect
+            id={fieldId("organisation")}
+            value={filters.organisation}
+            onChange={onOrganisationChange}
+            className={selectClassName}
+          />
+        ) : null}
 
         {activeTab === "events" && (
           <div className="space-y-1.5">

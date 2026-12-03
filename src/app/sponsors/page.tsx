@@ -34,7 +34,7 @@ export default async function SponsorsPage() {
       <main id="main-content" className="flex-1 scroll-mt-24">
         <InfoHero
           title="Business Sponsors"
-          accent="backing local business."
+          accent="and who they support."
           description="Chambers, municipalities, enterprise-development programmes and companies that support local businesses on VerifyMzansi."
           breadcrumbs={[{ label: "Business Sponsors" }]}
           actions={
@@ -59,13 +59,14 @@ export default async function SponsorsPage() {
 
         <section aria-labelledby="sponsors-what" className="container-page py-10 sm:py-12">
           <h2 id="sponsors-what" className="section-title">
-            What a Business Sponsor is
+            What the tags mean
           </h2>
           <p className="section-lede max-w-3xl">
-            A Business Sponsor funds or runs a programme that helps local businesses get online.
-            Businesses join only with their consent and show &ldquo;Supported by&rdquo; the partner.
-            That label means programme membership. It is not a verification, safety or quality
-            endorsement: VerifyMzansi reviews every poster&rsquo;s identity separately.
+            &ldquo;Supported by&rdquo; means the organisation pays for that business&rsquo;s place.
+            &ldquo;Part of the &hellip; programme&rdquo; means the business is in the
+            organisation&rsquo;s programme and pays for its own posts. &ldquo;Member of&rdquo; means
+            a chamber or association confirmed the membership. The organisation decides who shows
+            its tag; VerifyMzansi reviews every person&rsquo;s ID. A tag never moves a post up.
           </p>
 
           {sponsors.length === 0 ? (
@@ -137,16 +138,21 @@ export default async function SponsorsPage() {
                   id="sponsors-cta"
                   className="font-display text-2xl font-bold tracking-tight text-foreground"
                 >
-                  Want to support local businesses?
+                  Run a programme or a membership body?
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
-                  Give 25 to 250 businesses a free profile (each owner still passes our ID review),
-                  a branded showcase and an activity summary every 30 days.
+                  Pay R150 per place per 30 days to give the businesses you choose a live post.
+                  Chambers and associations list their members for free.
                 </p>
               </div>
-              <Button asChild variant="outline" className="h-11 shrink-0 rounded-full px-5">
-                <Link href="/advertise#programmes">Become a Business Sponsor</Link>
-              </Button>
+              <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                <Button asChild variant="outline" className="h-11 rounded-full px-5">
+                  <Link href="/advertise#programmes">Become a Business Sponsor</Link>
+                </Button>
+                <Button asChild variant="outline" className="h-11 rounded-full px-5">
+                  <Link href="/organisations/register">Register your institution</Link>
+                </Button>
+              </div>
             </div>
           </section>
         ) : null}

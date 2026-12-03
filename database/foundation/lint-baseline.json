@@ -39,13 +39,6 @@
       "count": 1
     },
     {
-      "function": "internal.execute_frontend_organisation_action(uuid,uuid,text,text,text)",
-      "level": "warning extra",
-      "sqlstate": "00000",
-      "message": "never read variable \"actor\"",
-      "count": 1
-    },
-    {
       "function": "internal.execute_frontend_report_action_v2(uuid,integer,text,uuid,text,text,integer,boolean,integer)",
       "level": "warning extra",
       "sqlstate": "00000",

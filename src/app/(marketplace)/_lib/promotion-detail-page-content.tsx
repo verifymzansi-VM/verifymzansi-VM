@@ -10,6 +10,9 @@ import { ContactActionTracker } from "@/components/analytics/contact-action-trac
 import type { Metadata } from "next";
 
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import { BusinessAffiliationsSection } from "@/components/organisations/business-affiliations-section";
+import { readRestoredBusinessAffiliations } from "@/lib/foundation/public-business-affiliations";
+import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import { PromotionDetailContent } from "@/components/listings/promotion-detail-content";
 import { normalizeOwnerRecord } from "@/lib/account/compat";
 import { ImmersiveDetailGate } from "@/components/immersive/immersive-detail-gate";
@@ -105,6 +108,10 @@ export async function PromotionDetailPageContent({ id }: { id: string }) {
     shares: null,
   });
 
+  // Organisation tags (paid posts only), in every section.
+  const affiliations = await Promise.resolve()
+    .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [promotion.id]))
+    .catch(() => []);
   const page = (
     <>
       <script
@@ -128,6 +135,7 @@ export async function PromotionDetailPageContent({ id }: { id: string }) {
           advertiserProfile={safeAdvertiser}
           linkedBusiness={linkedBusiness}
         />
+        <BusinessAffiliationsSection affiliations={affiliations} />
       </div>
     </>
   );

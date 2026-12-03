@@ -38,7 +38,10 @@ import { replaySteps } from "./lib/foundation-replay.mjs";
 import { createChecks, openAreaWorld } from "./lib/foundation-sql-checks.mjs";
 import { applySteps, startLintDatabase } from "./lib/foundation-sql-lint.mjs";
 import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
-import { testOrganisations } from "./lib/foundation-organisations-checks.mjs";
+import {
+  testOrganisationInvoicesAndRegistrations,
+  testOrganisations,
+} from "./lib/foundation-organisations-checks.mjs";
 import { testSponsorships } from "./lib/foundation-sponsorships-checks.mjs";
 import { testPartners } from "./lib/foundation-partners-checks.mjs";
 import { testOrganisationActions } from "./lib/foundation-restored-command-checks.mjs";
@@ -56,6 +59,7 @@ try {
   await testSponsorships(world);
   await testPartners(world);
   await testOrganisationActions(world);
+  await testOrganisationInvoicesAndRegistrations(world);
   console.log(
     `All ${checks.passed.length} organisation checks passed in ${Math.round((Date.now() - started) / 1000)} s.`
   );

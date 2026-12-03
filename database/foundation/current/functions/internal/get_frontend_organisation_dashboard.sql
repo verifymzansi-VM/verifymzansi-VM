@@ -21,6 +21,10 @@ begin
     'programme_status',o.programme_status,'starts_at',o.programme_starts_at,'ends_at',o.programme_ends_at,
     'sponsored_capacity',o.sponsored_capacity,'admin_limit',o.admin_limit,'is_public',o.is_public,
     'affiliation_wording',o.affiliation_wording,
+    -- The console's agreement card: an institution (membership only) or a
+    -- sponsor accepts its agreement once before its page is listed.
+    'organisation_type',o.organisation_type,'agreement_version',o.agreement_version,
+    'agreement_accepted_at',o.agreement_accepted_at,
     'applications',(select jsonb_build_object('pending',count(*) filter(where a.status='submitted'),
       'moreInfo',count(*) filter(where a.status='more_info_required'),'approved',count(*) filter(where a.status='approved'),
       'declined',count(*) filter(where a.status='declined')) from private.organisation_applications a where a.organisation_id=o.id),

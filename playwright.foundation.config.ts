@@ -35,7 +35,6 @@ const baseURL = `http://127.0.0.1:${E2E_FIXTURE.appPort}`;
 // project, or when a spec that opens no browser runs on more than one.
 const DESKTOP_ONLY_SPECS = [
   // Open no browser (only HTTP requests, commands and logs).
-  "legacy-client-log.spec.ts",
   "one-sign-in-check.spec.ts",
   "payment-alerts.spec.ts",
   "public-api-guards.spec.ts",
@@ -45,7 +44,9 @@ const DESKTOP_ONLY_SPECS = [
   "checkout-fulfilment.spec.ts",
   "checkout-smoke.spec.ts",
   "identity-check-document-load.spec.ts",
+  "institution-registration.spec.ts",
   "member-post-publish.spec.ts",
+  "organisation-invite.spec.ts",
   "sign-in.spec.ts",
   "staff-bank-transfer.spec.ts",
   "staff-lost-days.spec.ts",

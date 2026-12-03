@@ -146,6 +146,19 @@ describe("closeMyAccount", () => {
     ).toMatchObject({ status: 409, reason: "staff_account" });
   });
 
+  it("tells an organisation's only owner to hand it on or ask staff", async () => {
+    const refusal = await refusalFor({
+      code: "PT409",
+      details: "sole_organisation_owner",
+      message: "the only owner of an organisation cannot close the account",
+    });
+    expect(refusal).toMatchObject({
+      status: 409,
+      reason: "sole_organisation_owner",
+      error: expect.stringContaining("only owner of an organisation"),
+    });
+  });
+
   it("asks for a fresh sign-in when the session is gone or unconfirmed", async () => {
     expect(
       await refusalFor({ code: "42501", message: "live confirmed member session required" })

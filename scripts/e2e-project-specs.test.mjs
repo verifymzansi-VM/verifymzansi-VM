@@ -20,7 +20,6 @@ const OTHER_CONFIG = {
 
 /** Specs that open no browser (only `request` or none): they run once. */
 const BROWSER_FREE = [
-  "legacy-client-log.spec.ts",
   "one-sign-in-check.spec.ts",
   "payment-alerts.spec.ts",
   "public-api-guards.spec.ts",

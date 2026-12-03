@@ -245,10 +245,12 @@ async function readCards(
 ) {
   const cards: PresentedCard[] = [];
   let total = 0;
+  // An organisation's list is small: the database serves all its pages.
+  const deepest = input.organisation ? Number.POSITIVE_INFINITY : SEARCH_MAX_OFFSET;
   for (;;) {
     const requested = Math.min(48, want - cards.length);
     const offset = start + cards.length;
-    if (offset > SEARCH_MAX_OFFSET) break;
+    if (offset > deepest) break;
     const result = await searchFoundationPresentedCards(api, {
       ...input,
       offset,
@@ -296,7 +298,11 @@ export function restoredCollectionSearch(
   const limit = integer(params, "limit", 24, 50);
   // Page links stop at the deepest page served (search-depth.ts); a deeper
   // page number shows that last page, so old or hand-typed links still work.
-  const page = Math.min(integer(params, "page", 1, 10000), searchLastPage(limit));
+  // An organisation's list is small, so its pages are not capped.
+  const page = Math.min(
+    integer(params, "page", 1, 10000),
+    params.get("org") ? 10000 : searchLastPage(limit)
+  );
   const tourism =
     collection === "businesses" && params.get("category") === TOURISM_BUSINESS_CATEGORY;
   const area =
@@ -418,6 +424,16 @@ export function restoredCollectionSearch(
   // instead of one area (map 03a C8).
   if (collection === "businesses" && q && !category) {
     delete input.area;
+    input.kind = "business";
+  }
+  // An organisation's businesses in both sections (Mzansi Business and
+  // Tourism & Events), or one section chosen on its page.
+  if (collection === "businesses" && organisation && !category) {
+    const section = params.get("section");
+    if (section && section !== "business" && section !== "tourism_events")
+      throw new MarketplaceQueryError("Invalid section");
+    if (section) input.area = section;
+    else delete input.area;
     input.kind = "business";
   }
   try {

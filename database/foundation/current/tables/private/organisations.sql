@@ -33,8 +33,18 @@ create table private.organisations (
   created_by uuid,
   created_at timestamp with time zone default statement_timestamp() not null,
   updated_at timestamp with time zone default statement_timestamp() not null,
+  authority_checked_at timestamp with time zone,
+  authority_checked_by uuid,
+  authority_check_note text,
+  agreement_version text,
+  agreement_accepted_at timestamp with time zone,
+  agreement_accepted_by uuid,
   constraint organisations_admin_limit_check CHECK (admin_limit >= 1 AND admin_limit <= 50),
   constraint organisations_affiliation_wording_check CHECK (internal.plain_text_valid(affiliation_wording, 3, 60, false)),
+  constraint organisations_agreement_accepted_by_fkey FOREIGN KEY (agreement_accepted_by) REFERENCES auth.users(id) ON DELETE SET NULL,
+  constraint organisations_agreement_check CHECK ((agreement_accepted_at IS NULL) = (agreement_version IS NULL) AND (agreement_version IS NULL OR (agreement_version = ANY (ARRAY['sponsor-agreement-v1'::text, 'institution-agreement-v1'::text])))),
+  constraint organisations_authority_check CHECK ((authority_checked_at IS NULL) = (authority_check_note IS NULL) AND (authority_check_note IS NULL OR internal.plain_text_valid(authority_check_note, 5, 500, true))),
+  constraint organisations_authority_checked_by_fkey FOREIGN KEY (authority_checked_by) REFERENCES auth.users(id) ON DELETE SET NULL,
   constraint organisations_check CHECK (programme_ends_at IS NULL OR programme_starts_at IS NULL OR programme_ends_at > programme_starts_at),
   constraint organisations_check1 CHECK ((logo_permission_at IS NULL) = (logo_permission_by IS NULL)),
   constraint organisations_check2 CHECK (logo_permission_at IS NULL OR logo_permission_reference IS NOT NULL),
@@ -61,6 +71,8 @@ create table private.organisations (
 );
 alter table private.organisations owner to postgres;
 alter table private.organisations enable row level security;
+CREATE INDEX organisations_agreement_accepted_by_idx ON private.organisations USING btree (agreement_accepted_by) WHERE (agreement_accepted_by IS NOT NULL);
+CREATE INDEX organisations_authority_checked_by_idx ON private.organisations USING btree (authority_checked_by) WHERE (authority_checked_by IS NOT NULL);
 CREATE INDEX organisations_public_idx ON private.organisations USING btree (display_order, name) WHERE is_public;
 CREATE TRIGGER organisations_sponsorship_rules AFTER UPDATE OF programme_status, sponsored_capacity ON private.organisations FOR EACH ROW WHEN (new.programme_status IS DISTINCT FROM old.programme_status OR new.sponsored_capacity <> old.sponsored_capacity) EXECUTE FUNCTION internal.organisation_sponsorship_rules();
 revoke all on private.organisations from public;

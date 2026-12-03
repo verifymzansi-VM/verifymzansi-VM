@@ -72,8 +72,31 @@ const organisation = z.object({
   logo_object_key: objectKey.nullable(),
   logo_permission_at: instant.nullable(),
   logo_permission_reference: z.string().nullable(),
+  // The authority check and the accepted agreement
+  // (20261203200027_sponsors_and_institutions.sql).
+  authority_checked_at: instant.nullable().optional(),
+  authority_check_note: z.string().nullable().optional(),
+  agreement_version: z.string().nullable().optional(),
+  agreement_accepted_at: instant.nullable().optional(),
   active_affiliations: count,
   open_applications: count,
+  // Its sponsor invoices (20261203200027_sponsors_and_institutions.sql).
+  invoices: z
+    .array(
+      z.strictObject({
+        id: z.uuid(),
+        invoice_number: z.string(),
+        status: z.enum(["issued", "paid", "void"]),
+        places: count,
+        term_days: count.nullable(),
+        total_cents: count,
+        purchase_order: z.string().nullable(),
+        issued_at: instant,
+        due_on: z.iso.date(),
+        paid_at: instant.nullable(),
+      })
+    )
+    .optional(),
   admins: z
     .array(
       z.strictObject({
@@ -118,4 +141,32 @@ export async function readFoundationStaffOrganisation(
   if (record && record.id !== id.toLowerCase())
     throw new FoundationOrganisationError("unavailable");
   return record;
+}
+
+const registration = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  organisation_type: z.enum([
+    "chamber_of_commerce",
+    "professional_body",
+    "business_association",
+    "tourism_association",
+  ]),
+  website: z.string().nullable(),
+  official_email: z.string(),
+  applicant_name: z.string().nullable(),
+  created_at: instant,
+  status: z.enum(["submitted", "approved", "refused"]),
+  decided_at: instant.nullable(),
+  decision_reason: z.string().nullable(),
+  letter_ready: z.boolean(),
+  organisation_id: z.uuid().nullable(),
+});
+export type StaffOrganisationRegistration = z.infer<typeof registration>;
+/** Staff's "Registrations waiting" list (and the last 90 days' decisions). */
+export async function readFoundationStaffRegistrations(api: FoundationAuthenticatedApi) {
+  return settleStaffCommand(
+    api.rpc("get_staff_organisation_registrations", {}, { get: false }),
+    z.array(registration).max(200)
+  );
 }

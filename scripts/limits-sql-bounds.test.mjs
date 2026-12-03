@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { emailOfLength, lit, openLimitsDb, refused } from "./lib/limits-sql-harness.mjs";
+import { acceptIdentity } from "./lib/limits-sql-fixtures.mjs";
 
 let h;
 before(async () => {
@@ -87,6 +88,11 @@ const MAIL_KINDS = [
   "sticker_renewal_reminder",
   "invoice_issued",
   "package_team_invite",
+  "organisation_application_received",
+  "organisation_application_decided",
+  "organisation_membership_ended",
+  "organisation_membership_ending",
+  "organisation_registration_decided",
 ];
 const batch = (id, command, max, error) => ({
   id,
@@ -198,7 +204,7 @@ const ROWS = [
     error: /invalid payment summary request/,
   },
   {
-    // 29 kinds are supported; a 30th (unknown) kind is refused by the count
+    // 34 kinds are supported; a 35th (unknown) kind is refused by the count
     // before the unknown-kind rule ("unsupported mail kind") sees it.
     id: "LIM-F-claim_supported_notification_outbox",
     as: "service",
@@ -978,6 +984,16 @@ const ROWS = [
     error: /bank reference must be 4 to 60 letters/,
   },
   {
+    id: "LIM-F-mark_organisation_invoice_paid",
+    as: "staff",
+    sql: (ref) =>
+      `select api.mark_organisation_invoice_paid(gen_random_uuid(),${lit(ref)},null,'Synthetic mark reason')`,
+    at: ["AB-CD"],
+    then: /date the money cleared required/,
+    over: ["AB-C"],
+    error: /bank reference must be 4 to 60 letters/,
+  },
+  {
     id: "LIM-F-record_staff_invoice_transfer",
     as: "staff",
     sql: (ref) =>
@@ -1194,10 +1210,11 @@ async function seedPost(owner, { kind = "listing", status = "pending_moderation"
 }
 
 /** A listed organisation that accepts applications (fixture). */
+// Listed: listing needs an accepted agreement (20261203200027_sponsors_and_institutions.sql).
 async function seedOrganisation() {
   const id = randomUUID();
-  await h.seed(`insert into private.organisations(id,slug,name,is_public,programme_status,accepting_applications)
-    values(${lit(id)},${lit(`fixture-${id.slice(0, 8)}`)},'Fixture Organisation',true,'affiliation_only',true);`);
+  await h.seed(`insert into private.organisations(id,slug,name,is_public,programme_status,accepting_applications,agreement_version,agreement_accepted_at,agreement_accepted_by)
+    values(${lit(id)},${lit(`fixture-${id.slice(0, 8)}`)},'Fixture Organisation',true,'affiliation_only',true,'institution-agreement-v1',now(),(select id from auth.users order by id limit 1));`);
   return id;
 }
 
@@ -1465,7 +1482,9 @@ describe("stored rows, attempts and counts", () => {
   });
 
   test("LIM-F-apply_to_organisation: at most 10 organisation requests a day", async () => {
+    // Only an ID-reviewed member reaches an organisation.
     const owner = await h.member("apply-owner");
+    await acceptIdentity(h, owner);
     const post = await seedPost(owner, { kind: "business", status: "draft" });
     await h.seed(
       `insert into private.organisation_applications(organisation_id,post_id,applicant_id,share_representative_name,consented_at,post_kind)
@@ -1478,6 +1497,46 @@ describe("stored rows, attempts and counts", () => {
       );
     await apply();
     await refused(apply(), "PT429", /too many requests today/);
+  });
+
+  test("LIM-F-register_institution: at most 3 institution registrations in 30 days", async () => {
+    const refusedEarlier = async (member, count) =>
+      h.seed(`with c as (insert into private.evidence_cases(subject_id,kind)
+          select ${lit(member.id)},'registration' from generate_series(1,${count}) returning id)
+        insert into private.organisation_registrations(applicant_id,name,organisation_type,official_email,letter_case_id,
+            letter_mime,letter_digest,status,decided_at,decided_by,decision_reason)
+        select ${lit(member.id)},'Fixture Institution','chamber_of_commerce','info@example.org',c.id,'application/pdf',
+          repeat('a',64),'refused',now(),${lit(member.id)},'Synthetic refusal reason' from c;`);
+    const register = (member) =>
+      h.asMember(
+        member,
+        `select api.register_institution('Fixture Chamber','chamber_of_commerce','https://chamber.example.org','info@chamber.example.org',repeat('b',64),'application/pdf')`
+      );
+    const two = await h.member("register-two");
+    await acceptIdentity(h, two);
+    await refusedEarlier(two, 2);
+    await register(two);
+    const three = await h.member("register-three");
+    await acceptIdentity(h, three);
+    await refusedEarlier(three, 3);
+    await refused(register(three), "PT429", /too many registrations this month/);
+  });
+
+  test("LIM-F-execute_frontend_organisation_action: at most 200 open business invitation links", async () => {
+    const admin = await h.member("invite-admin");
+    await acceptIdentity(h, admin);
+    const org = await seedOrganisation();
+    await h.seed(`insert into private.organisation_admins(organisation_id,account_id,role) values(${lit(org)},${lit(admin.id)},'owner');
+      insert into private.organisation_invites(organisation_id,purpose,token_hash,invited_by,expires_at)
+      select ${lit(org)},'business',encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex'),${lit(admin.id)},now()+interval '14 days'
+      from generate_series(1,199);`);
+    const invite = () =>
+      h.asMember(
+        admin,
+        `select api.execute_frontend_organisation_action(${lit(org)},null,'invite_business',encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex'))`
+      );
+    await invite();
+    await refused(invite(), "PT429", /too many open invitations/);
   });
 
   test("LIM-F-save_programme_showcase-3: at most 20 showcases per organisation", async () => {
@@ -1607,9 +1666,12 @@ const customerInvoices = (count, year, account) =>
    select ${account ? lit(account) : "gen_random_uuid()"},'VM-${year}-'||lpad(n::text,6,'0'),${year},n,gen_random_uuid(),1,100,100,
      'Fixture invoice',current_date+7,gen_random_uuid(),'Synthetic invoice reason',gen_random_uuid(),'{}'::jsonb,now()-make_interval(secs=>n)
    from generate_series(1,${count}) n;`;
+// A listed organisation has accepted its agreement
+// (20261203200027_sponsors_and_institutions.sql).
 const organisations = (count, listed) =>
-  `insert into private.organisations(slug,name,is_public,programme_status)
-   select 'fixture-'||replace(gen_random_uuid()::text,'-',''),'Fixture Organisation',${listed},${listed ? "'affiliation_only'" : "'invited'"}
+  `insert into private.organisations(slug,name,is_public,programme_status,agreement_version,agreement_accepted_at,agreement_accepted_by)
+   select 'fixture-'||replace(gen_random_uuid()::text,'-',''),'Fixture Organisation',${listed},${listed ? "'affiliation_only'" : "'invited'"},
+     ${listed ? "'institution-agreement-v1',now(),(select id from auth.users order by id limit 1)" : "null,null,null"}
    from generate_series(1,${count});`;
 
 const READ_CAPS = [

@@ -19,6 +19,7 @@ import {
   type BusinessCardGridRow,
 } from "@/components/listings/business-card-grid-item";
 import { SponsorLogo } from "@/components/organisations/sponsor-logo";
+import { OrganisationPostGrid } from "@/components/organisations/organisation-post-grids";
 import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
 import { DEFAULT_COMMERCIAL_SETTINGS } from "@/lib/commercial/settings";
 import { ALL_BUSINESS_CATEGORIES, BUSINESS_CATEGORIES } from "@/lib/constants/categories";
@@ -44,6 +45,7 @@ type Search = {
   city?: string;
   programme?: string;
   sponsored?: string;
+  section?: string;
   page?: string;
 };
 
@@ -135,6 +137,11 @@ export default async function OrganisationPage({
     programme:
       query.programme && /^[0-9a-f-]{36}$/i.test(query.programme) ? query.programme : undefined,
     sponsored: query.sponsored === "1" ? true : undefined,
+    // One section (every section by default): Mzansi Market, Mzansi Business,
+    // Tourism & Events businesses, or events.
+    section: (["market", "business", "tourism_events", "events"] as const).find(
+      (value) => value === query.section
+    ),
   };
   const page = Math.max(1, Math.min(200, Number.parseInt(query.page ?? "1", 10) || 1));
   const filtered = Object.values(filters).some((value) => value !== undefined);
@@ -146,12 +153,37 @@ export default async function OrganisationPage({
   });
   for (const key of ["q", "category", "subcategory", "province", "city"] as const)
     if (filters[key]) directoryParams.set(key, filters[key]);
+  if (filters.section === "business" || filters.section === "tourism_events")
+    directoryParams.set("section", filters.section);
+  const showBusinesses =
+    !filters.section || filters.section === "business" || filters.section === "tourism_events";
   if (filters.sponsored) directoryParams.set("sponsored", "1");
   if (filters.programme) directoryParams.set("programme", filters.programme);
+  const unknownProgramme =
+    filters.programme && !org.programmes?.some((row) => row.id === filters.programme);
   const publicDirectory =
-    filters.programme && !org.programmes?.some((row) => row.id === filters.programme)
+    unknownProgramme || !showBusinesses
       ? { rows: [], total: 0, page, limit: PAGE_SIZE }
       : await readRestoredCollection(foundationServerPublicApi(), "businesses", directoryParams);
+  // The organisation's Market listings and events (first page each), with
+  // the same search and place filters; no category filter applies to them.
+  const otherParams = new URLSearchParams({ org: org.slug, limit: String(PAGE_SIZE) });
+  for (const key of ["q", "province", "city"] as const)
+    if (filters[key]) otherParams.set(key, filters[key]);
+  if (filters.sponsored) otherParams.set("sponsored", "1");
+  if (filters.programme) otherParams.set("programme", filters.programme);
+  const otherRead = (collection: "listings" | "promotions", wanted: boolean) =>
+    unknownProgramme || filters.category || !wanted
+      ? Promise.resolve([])
+      : readRestoredCollection(foundationServerPublicApi(), collection, otherParams)
+          .then(
+            (result) => result.rows as unknown as Array<Record<string, unknown> & { id: string }>
+          )
+          .catch(() => []);
+  const [marketRows, eventRows] = await Promise.all([
+    otherRead("listings", !filters.section || filters.section === "market"),
+    otherRead("promotions", !filters.section || filters.section === "events"),
+  ]);
   const sponsors = await getPublicSponsors();
   const live = liveCount(org);
   const programmes = { data: org.programmes ?? [] };
@@ -341,6 +373,20 @@ export default async function OrganisationPage({
                   <input name="q" type="search" defaultValue={filters.q} className={selectClass} />
                 </label>
                 <label className="text-sm">
+                  Section
+                  <select
+                    name="section"
+                    defaultValue={filters.section ?? ""}
+                    className={selectClass}
+                  >
+                    <option value="">All sections</option>
+                    <option value="market">Mzansi Market</option>
+                    <option value="business">Mzansi Business</option>
+                    <option value="tourism_events">Tourism &amp; Events businesses</option>
+                    <option value="events">Events</option>
+                  </select>
+                </label>
+                <label className="text-sm">
                   Category
                   <select
                     name="category"
@@ -443,7 +489,7 @@ export default async function OrganisationPage({
                 </Link>
               </div>
 
-              {businesses.length === 0 ? (
+              {!showBusinesses ? null : businesses.length === 0 ? (
                 <p className="rounded-xl border p-6 text-sm text-muted-foreground">
                   No supported businesses match these filters.{" "}
                   <Link className="underline" href={`/organisation/${org.slug}`}>
@@ -457,6 +503,22 @@ export default async function OrganisationPage({
                   ))}
                 </div>
               )}
+              {marketRows.length > 0 ? (
+                <section aria-labelledby="org-market" className="space-y-3">
+                  <h3 id="org-market" className="text-base font-semibold">
+                    Mzansi Market
+                  </h3>
+                  <OrganisationPostGrid kind="listings" rows={marketRows} />
+                </section>
+              ) : null}
+              {eventRows.length > 0 ? (
+                <section aria-labelledby="org-events" className="space-y-3">
+                  <h3 id="org-events" className="text-base font-semibold">
+                    Events
+                  </h3>
+                  <OrganisationPostGrid kind="events" rows={eventRows} />
+                </section>
+              ) : null}
               <AnalyticsImpressions
                 items={ids.map((id) => ({ table: "businesses", id }))}
                 type="organisation_directory_appearance"

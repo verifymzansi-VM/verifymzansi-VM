@@ -22,9 +22,17 @@ export interface MemberApplication {
 export interface MemberAffiliation {
   id: string;
   organisation_id: string;
-  business_id: string;
+  /** The post the business applied from; none for an invitation. */
+  business_id: string | null;
   confirmed_at: string;
   organisations: { name: string; slug: string; affiliation_wording: string } | null;
+  /** Since the link is to the business: its status, tag, reason and date. */
+  status?: "active" | "revoked" | "ended";
+  label?: string;
+  member_until?: string | null;
+  revoked_at?: string | null;
+  revoke_reason?: string | null;
+  can_leave?: boolean;
 }
 
 interface SearchResult {
@@ -103,14 +111,17 @@ export function AffiliationRequestPanel({
     };
   }, [query, preselect]);
 
-  const businessName = (id: string) => businesses.find((b) => b.id === id)?.name ?? "Business";
+  const businessName = (id: string | null) =>
+    businesses.find((b) => b.id === id)?.name ?? "Business";
+  const active = affiliations.filter((row) => (row.status ?? "active") === "active");
+  const ended = affiliations.filter((row) => (row.status ?? "active") !== "active");
 
   if (businesses.length === 0) {
     return (
       <section className="rounded-xl border p-5 text-sm">
-        <p>Create a Mzansi Business profile first, then request affiliation for it.</p>
+        <p>Post first (in any section), then send a request from that post.</p>
         <Button asChild className="mt-3 h-11">
-          <Link href="/post/create-business">Create business profile</Link>
+          <Link href="/post/create">Create a post</Link>
         </Button>
       </section>
     );
@@ -118,16 +129,29 @@ export function AffiliationRequestPanel({
 
   return (
     <div className="space-y-6">
-      {affiliations.length > 0 ? (
+      {active.length > 0 ? (
         <section className="space-y-2">
           <h2 className="text-base font-semibold">Confirmed affiliations</h2>
           <ul className="grid gap-3 sm:grid-cols-2">
-            {affiliations.map((row) => (
+            {active.map((row) => (
+              <AffiliationItem key={row.id} row={row} />
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            A tag shows only on your paid posts, in every section.
+          </p>
+        </section>
+      ) : null}
+      {ended.length > 0 ? (
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold">Ended affiliations</h2>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {ended.map((row) => (
               <li key={row.id} className="rounded-xl border p-3 text-sm">
                 <p className="font-medium">{row.organisations?.name}</p>
                 <p className="text-muted-foreground">
-                  {row.organisations?.affiliation_wording} · {businessName(row.business_id)} · since{" "}
-                  {date.format(new Date(row.confirmed_at))}
+                  Ended {row.revoked_at ? date.format(new Date(row.revoked_at)) : ""}
+                  {row.revoke_reason ? ` · Reason: ${row.revoke_reason}` : ""}
                 </p>
               </li>
             ))}
@@ -204,7 +228,7 @@ export function AffiliationRequestPanel({
             <p className="text-sm font-medium">Request to {selected.name}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm">
-                Business
+                Send from post
                 <select
                   value={businessId}
                   onChange={(e) => setBusinessId(e.target.value)}
@@ -290,6 +314,14 @@ export function AffiliationRequestPanel({
             className={message.tone === "error" ? "text-sm text-destructive" : "text-sm text-link"}
           >
             {message.text}
+            {message.tone === "error" && /ID review/.test(message.text) ? (
+              <>
+                {" "}
+                <Link className="underline" href="/verification">
+                  Finish your ID review
+                </Link>
+              </>
+            ) : null}
           </p>
         ) : null}
       </section>
@@ -347,7 +379,7 @@ function ApplicationItem({ app, businessName }: { app: MemberApplication; busine
       {app.status === "declined" ? (
         <p className="text-muted-foreground">
           Your VerifyMzansi account and listings are unaffected.{" "}
-          {app.decision_note ? `Note: ${app.decision_note}` : ""}
+          {app.decision_note ? `Reason: ${app.decision_note}` : ""}
         </p>
       ) : null}
       {app.status === "more_info_required" ? (
@@ -378,6 +410,40 @@ function ApplicationItem({ app, businessName }: { app: MemberApplication; busine
           onClick={() => void run("withdraw")}
         >
           Withdraw request
+        </Button>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
+function AffiliationItem({ row }: { row: MemberAffiliation }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function leave() {
+    setBusy(true);
+    setError(null);
+    const failure = await post({ action: "leave", affiliationId: row.id });
+    setBusy(false);
+    if (failure) setError(failure);
+    else router.refresh();
+  }
+  return (
+    <li className="space-y-2 rounded-xl border p-3 text-sm">
+      <p className="font-medium">{row.organisations?.name}</p>
+      <p className="text-muted-foreground">
+        {row.label ?? row.organisations?.affiliation_wording} · since{" "}
+        {date.format(new Date(row.confirmed_at))}
+        {row.member_until ? ` · member until ${date.format(new Date(row.member_until))}` : ""}
+      </p>
+      {row.can_leave !== false ? (
+        <Button variant="ghost" className="h-11" disabled={busy} onClick={() => void leave()}>
+          Leave
         </Button>
       ) : null}
       {error ? (

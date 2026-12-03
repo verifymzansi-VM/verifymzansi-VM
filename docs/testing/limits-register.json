@@ -1796,13 +1796,13 @@
     {
       "id": "LIM-F-claim_supported_notification_outbox",
       "title": "internal.claim_supported_notification_outbox: supported mail kinds required",
-      "value": "1 to 29",
+      "value": "1 to 34",
       "category": "cap",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/claim_supported_notification_outbox.sql",
           "symbol": "internal.claim_supported_notification_outbox",
-          "contains": "if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 29 or coalesce(array_ndims(p_supported_kinds),0)<>1"
+          "contains": "if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 34 or coalesce(array_ndims(p_supported_kinds),0)<>1"
         }
       ],
       "tests": [
@@ -2364,6 +2364,25 @@
       ]
     },
     {
+      "id": "LIM-F-execute_frontend_organisation_action",
+      "title": "internal.execute_frontend_organisation_action: at most 200 open business invitation links per organisation",
+      "value": ">= 200",
+      "category": "cap",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/execute_frontend_organisation_action.sql",
+          "symbol": "internal.execute_frontend_organisation_action",
+          "contains": "and i.accepted_at is null and i.revoked_at is null and i.expires_at>statement_timestamp())>=200 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-bounds.test.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-F-frontend_privacy_export_data",
       "title": "internal.frontend_privacy_export_data: reads or returns at most 2000 rows",
       "value": "limit 2000",
@@ -2467,7 +2486,7 @@
         {
           "file": "database/foundation/current/functions/internal/get_frontend_affiliation_workspace.sql",
           "symbol": "internal.get_frontend_affiliation_workspace",
-          "contains": "where x.status='active' order by x.confirmed_at desc,x.id limit 1000)a join private.organisations o on o.id=a.organisation_id),'[]'::jsonb),"
+          "contains": "order by x.status<>'active',x.confirmed_at desc,x.id limit 1000)a join private.organisations o on o.id=a.organisation_id"
         }
       ],
       "tests": [
@@ -3535,7 +3554,7 @@
         {
           "file": "database/foundation/current/functions/internal/get_public_frontend_business_affiliations.sql",
           "symbol": "internal.get_public_frontend_business_affiliations",
-          "contains": "order by f.post_id,(s.id is not null) desc,f.confirmed_at,f.id limit 1000)q);"
+          "contains": "order by p.id,(s.id is not null) desc,f.confirmed_at,f.id limit 1000)q);"
         }
       ],
       "tests": [
@@ -3870,6 +3889,25 @@
           "file": "database/foundation/current/functions/internal/identity_disclosure_record.sql",
           "symbol": "internal.identity_disclosure_record",
           "contains": "order by x.created_at desc limit 20) t),'[]'::jsonb))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-reads.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-get_staff_organisation_registrations",
+      "title": "internal.get_staff_organisation_registrations: reads or returns at most 200 rows",
+      "value": "limit 200",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_staff_organisation_registrations.sql",
+          "symbol": "internal.get_staff_organisation_registrations",
+          "contains": "order by x.status<>'submitted',x.created_at desc,x.id limit 200) r);"
         }
       ],
       "tests": [
@@ -4469,6 +4507,25 @@
       ]
     },
     {
+      "id": "LIM-F-org_list_affiliations-2",
+      "title": "internal.org_list_affiliations: at most 50 posts per business in the member list",
+      "value": "limit 50",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/org_list_affiliations.sql",
+          "symbol": "internal.org_list_affiliations",
+          "contains": "and y.status not in('archived','draft') order by y.created_at desc,y.id limit 50) x),'[]'::jsonb))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-reads.test.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-F-org_list_applications",
       "title": "internal.org_list_applications: reads or returns at most 200 rows",
       "value": "limit 200",
@@ -4522,6 +4579,25 @@
         {
           "kind": "behaviour",
           "file": "scripts/limits-sql-packages.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-mark_organisation_invoice_paid",
+      "title": "internal.mark_organisation_invoice_paid: bank reference must be 4 to 60 letters, digits, spaces or . _ : / -",
+      "value": "< 4",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/mark_organisation_invoice_paid.sql",
+          "symbol": "internal.mark_organisation_invoice_paid",
+          "contains": "or length(regexp_replace(reference, '[^A-Za-z0-9]', '', 'g')) < 4 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-bounds.test.mjs"
         }
       ]
     },
@@ -5809,6 +5885,25 @@
         {
           "kind": "declaration",
           "mechanism": "LIM-MECH-PRIVACY-TEXT"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-register_institution",
+      "title": "internal.register_institution: at most 3 registrations in 30 days",
+      "value": ">= 3",
+      "category": "rate",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/register_institution.sql",
+          "symbol": "internal.register_institution",
+          "contains": "and x.created_at>statement_timestamp()-interval '30 days')>=3 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-bounds.test.mjs"
         }
       ]
     },
@@ -10740,14 +10835,14 @@
     },
     {
       "id": "LIM-SQL-search-offset",
-      "title": "Public search: no results beyond position 4,800",
+      "title": "Public search: no results beyond position 4,800 (an organisation's list is not capped)",
       "value": 4800,
       "category": "batch",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/search_posts.sql",
           "symbol": "internal.search_posts",
-          "contains": "or (req->>'offset')::integer > 4800 or req ? 'cursor' then"
+          "contains": "or ((req->>'offset')::integer > 4800 and not req ? 'organisation') or req ? 'cursor' then"
         }
       ],
       "tests": [
@@ -11467,14 +11562,14 @@
     },
     {
       "id": "LIM-T-customer_invoices_total_cents_check",
-      "title": "private.customer_invoices: total_cents > 0 AND total_cents <= 15000000",
-      "value": "<= 15000000",
+      "title": "private.customer_invoices: total_cents > 0 AND at most R150,000, or R250,000 for a sponsor's invoice",
+      "value": "<= 15000000 (<= 25000000 with organisation_id)",
       "category": "money",
       "enforcedAt": [
         {
           "file": "database/foundation/current/tables/private/customer_invoices.sql",
           "symbol": "private.customer_invoices (customer_invoices_total_cents_check)",
-          "contains": "constraint customer_invoices_total_cents_check CHECK (total_cents > 0 AND total_cents <= 15000000)"
+          "contains": "constraint customer_invoices_total_cents_check CHECK (total_cents > 0 AND (total_cents <= 15000000 OR organisation_id IS NOT NULL AND total_cents <= 25000000))"
         }
       ],
       "tests": [
@@ -13423,6 +13518,25 @@
       ]
     },
     {
+      "id": "LIM-T-organisation_registrations_website_check",
+      "title": "private.organisation_registrations: website at most 300 characters, https only",
+      "value": "<= 300",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/organisation_registrations.sql",
+          "symbol": "private.organisation_registrations (organisation_registrations_website_check)",
+          "contains": "constraint organisation_registrations_website_check CHECK (website IS NULL OR char_length(website) <= 300 AND website ~ '^https://[a-z0-9-]+([.][a-z0-9-]+)+(/[^ ]*)?$'::text)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-T-plan_versions_max_photos_check",
       "title": "private.plan_versions: max_photos >= 1 AND max_photos <= 50",
       "value": "<= 50",
@@ -14989,6 +15103,11 @@
       "file": "database/foundation/current/functions/internal/account_closure_credit_lines.sql",
       "contains": "coalesce((select sum(greatest(0, g.gross - 5000)) from (select sum(x.gross_cents) as gross from credit x",
       "reason": "the R50 cancellation fee of the section 14 credit (Terms v6, as refund-amount.tsx), a price, not a limit; the credit never goes below R0"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/decide_organisation_registration.sql",
+      "contains": "if length(base)<3 then base:='institution'; end if;",
+      "reason": "the fallback address of a new institution whose name gives fewer than 3 letters; not a limit on anyone"
     }
   ]
 }

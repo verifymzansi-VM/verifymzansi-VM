@@ -24,9 +24,8 @@ afterEach(() => {
 });
 
 /** Switches that stay off because what they show is not built (the review of
- * launch checklist item 71): the organisation report (item 46) and package
- * teams (item 15). Every other switch is on. */
-const STILL_OFF = new Set(["SHOW_ORGANISATION_REPORT", "SHOW_PACKAGE_TEAMS"]);
+ * launch checklist item 71): package teams (item 15). Every other switch is on. */
+const STILL_OFF = new Set(["SHOW_PACKAGE_TEAMS"]);
 
 describe("launch configuration switches", () => {
   for (const value of [undefined, "0", "", "true", "yes", " 1"])

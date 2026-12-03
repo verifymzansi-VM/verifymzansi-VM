@@ -7,14 +7,18 @@ CREATE OR REPLACE FUNCTION internal.start_sponsorship(p_id uuid)
  SET search_path TO 'pg_catalog'
 AS $function$
 declare s private.organisation_sponsorships; o private.organisations; ends timestamptz; ent uuid; fingerprint text;
+  place_area text;
 begin
   select * into s from private.organisation_sponsorships where id=p_id for update;
   if not found or s.status<>'waitlisted' then return false; end if;
   perform internal.lock_verification_subject(s.owner_id);
   select * into o from private.organisations where id=s.organisation_id;
   ends:=coalesce(o.programme_ends_at,statement_timestamp()+interval '180 days');
-  if not exists(select 1 from private.organisation_affiliations f join private.posts p on p.id=f.post_id
-      where f.id=s.affiliation_id and f.status='active' and p.owner_id=s.owner_id)
+  -- The place is in the section of the post it funds (a guesthouse gets a
+  -- Tourism & Events place).
+  select p.area into place_area from private.posts p where p.id=s.post_id and p.owner_id=s.owner_id;
+  if place_area is null or not exists(select 1 from private.organisation_affiliations f
+      where f.id=s.affiliation_id and f.status='active' and f.account_id=s.owner_id)
     or not exists(select 1 from private.current_account_access u where u.id=s.owner_id)
     or ends<=statement_timestamp() + interval '1 day' then
     update private.organisation_sponsorships set status='revoked',ended_at=statement_timestamp(),
@@ -23,7 +27,7 @@ begin
   end if;
   insert into private.entitlements(owner_id,source,area,sponsorship_id,slot_capacity,activations_per_period,
       activation_period_days,max_photos,max_videos,starts_at,ends_at)
-    values(s.owner_id,'sponsorship','business',s.id,1,10,30,10,1,statement_timestamp(),ends)
+    values(s.owner_id,'sponsorship',place_area,s.id,1,10,30,10,1,statement_timestamp(),ends)
     returning id into ent;
   update private.organisation_sponsorships set status='active',starts_at=statement_timestamp(),ends_at=ends,
     entitlement_id=ent where id=s.id;

@@ -21,14 +21,14 @@ begin
       where a.organisation_id=o.id and lower(u.email)=p_email) then
     raise exception 'already an administrator' using errcode='PT409',detail='admin_exists'; end if;
   update private.organisation_invites set revoked_at=statement_timestamp(),revoked_by=actor
-    where organisation_id=o.id and email=p_email and accepted_at is null and revoked_at is null;
+    where organisation_id=o.id and purpose='admin' and email=p_email and accepted_at is null and revoked_at is null;
   if (select count(*) from private.organisation_admins where organisation_id=o.id)
-    +(select count(*) from private.organisation_invites where organisation_id=o.id and accepted_at is null
-        and revoked_at is null and expires_at>statement_timestamp())>=o.admin_limit then
+    +(select count(*) from private.organisation_invites where organisation_id=o.id and purpose='admin'
+        and accepted_at is null and revoked_at is null and expires_at>statement_timestamp())>=o.admin_limit then
     raise exception 'administrator limit reached' using errcode='PT409',detail='admin_limit'; end if;
   begin
-    insert into private.organisation_invites(organisation_id,email,token_hash,invited_by,expires_at)
-      values(o.id,p_email,p_token_hash,actor,statement_timestamp()+interval '7 days') returning * into inv;
+    insert into private.organisation_invites(organisation_id,purpose,email,token_hash,invited_by,expires_at)
+      values(o.id,'admin',p_email,p_token_hash,actor,statement_timestamp()+interval '7 days') returning * into inv;
   exception when unique_violation then
     raise exception 'invitation details are invalid' using errcode='22023',detail='invite_invalid';
   end;

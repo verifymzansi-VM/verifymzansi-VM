@@ -46,6 +46,19 @@ begin
   if exists (select 1 from private.staff_roles s where s.user_id = r.subject_user_id and s.revoked_at is null) then
     raise exception 'end the staff roles of this account first' using errcode = 'PT409', detail = 'staff_account';
   end if;
+  -- Staff never wait on an organisation: one the person alone owns is
+  -- suspended (its tags go at once) instead of blocking the erasure.
+  with suspended as (
+    update private.organisations o set programme_status = 'suspended', revision = o.revision + 1,
+        updated_at = statement_timestamp()
+      where o.programme_status not in ('ended', 'suspended')
+        and exists(select 1 from private.organisation_admins a where a.organisation_id = o.id
+          and a.account_id = r.subject_user_id and a.role = 'owner')
+        and not exists(select 1 from private.organisation_admins b where b.organisation_id = o.id
+          and b.account_id <> r.subject_user_id and b.role = 'owner')
+      returning o.id)
+  insert into private.organisation_events (organisation_id, actor_id, action, subject_id, reason)
+    select x.id, p_staff, 'organisation_suspended', x.id, 'Its only owner''s account is being erased' from suspended x;
   er := internal.close_account_now(r.subject_user_id, 'staff', p_staff);
   if linked is null then
     insert into private.account_erasure_requests (request_id, user_id, linked_how, linked_by)

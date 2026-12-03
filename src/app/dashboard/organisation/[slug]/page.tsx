@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AlertTriangle, Download } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { DEFAULT_COMMERCIAL_SETTINGS } from "@/lib/commercial/settings";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  AgreementCard,
   ApplicationsReview,
+  InviteBusinessCard,
   MembersManager,
 } from "@/components/organisations/organisation-management";
-import {
-  PerformanceReport,
-  parsePerformanceReport,
-} from "@/components/organisations/performance-report";
-import { SHOW_ORGANISATION_REPORT, SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
+import { PerformanceReport } from "@/components/organisations/performance-report";
+import { SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
+import { readFoundationOrganisationReport } from "@/lib/foundation/organisations";
 
 import {
   FoundationServerSessionError,
@@ -44,14 +44,6 @@ type Summary = {
   daysRemaining: number | null;
 };
 
-function reportWindow(startedAt: string | null) {
-  const now = new Date();
-  return {
-    from: startedAt ?? new Date(now.getTime() - 90 * 86_400_000).toISOString(),
-    to: now.toISOString(),
-  };
-}
-
 async function readNativeDashboard(slug: string) {
   const { api, user } = await readFoundationServerSession().catch((error: unknown) => {
     if (error instanceof FoundationServerSessionError && error.status === 401)
@@ -64,12 +56,12 @@ async function readNativeDashboard(slug: string) {
   if (native.account_id !== user.id || native.slug !== slug)
     throw new Error("Organisation dashboard scope changed");
 
-  const { applications, members, sponsorships } = await readFoundationOrganisationManagementData(
-    api,
-    native.id,
-    native.public_contacts ?? [],
-    { pendingOnly: true }
-  );
+  const [{ applications, members, sponsorships }, report] = await Promise.all([
+    readFoundationOrganisationManagementData(api, native.id, native.public_contacts ?? [], {
+      pendingOnly: true,
+    }),
+    readFoundationOrganisationReport(api, { organisation_id: native.id }),
+  ]);
   const summary: Summary = {
     ...native.applications,
     programmeStatus: native.programme_status,
@@ -95,7 +87,7 @@ async function readNativeDashboard(slug: string) {
     revealContacts: native.public_contacts === undefined,
     canSponsor: native.programme_status === "active_paid",
     settings: DEFAULT_COMMERCIAL_SETTINGS,
-    report: null,
+    report,
   };
 }
 
@@ -117,8 +109,6 @@ export default async function OrganisationDashboardPage({
     settings,
     report,
   } = await readNativeDashboard(slug);
-  const window = reportWindow(org.trial_starts_at);
-  const parsedReport = parsePerformanceReport(report);
   // Alerts start at the earliest configured threshold (default 60/30/14/7 days).
   const alertFrom = Math.max(...settings.founding_organisation.alertDays);
   const showAlert =
@@ -132,7 +122,6 @@ export default async function OrganisationDashboardPage({
   const filled = s.sponsored ?? 0;
   const waiting = s.waitlisted ?? 0;
   const fillPercent = capacity > 0 ? Math.min(100, Math.round((filled / capacity) * 100)) : 0;
-  const reportFrom = window.from.slice(0, 10);
 
   return (
     <div className="min-w-0 space-y-6">
@@ -261,15 +250,20 @@ export default async function OrganisationDashboardPage({
         ))}
       </dl>
 
+      {org.agreement_accepted_at ? null : (
+        <AgreementCard
+          organisationId={org.id}
+          organisationName={org.name}
+          institution={org.programme_status === "affiliation_only"}
+        />
+      )}
+
       <Tabs defaultValue="applications" className="min-w-0">
         <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           <TabsList className="w-max">
             <TabsTrigger value="applications">Applications</TabsTrigger>
             <TabsTrigger value="members">Businesses</TabsTrigger>
-            {/* The report and its CSV downloads are hidden until they work. */}
-            {SHOW_ORGANISATION_REPORT ? (
-              <TabsTrigger value="report">Performance</TabsTrigger>
-            ) : null}
+            <TabsTrigger value="report">Performance</TabsTrigger>
             <TabsTrigger value="profile">Profile &amp; admins</TabsTrigger>
           </TabsList>
         </div>
@@ -278,9 +272,14 @@ export default async function OrganisationDashboardPage({
             organisationId={org.id}
             applications={applications}
             revealContacts={revealContacts}
+            organisationName={org.name}
+            adminCount={admins.length}
           />
         </TabsContent>
-        <TabsContent value="members" className="mt-4">
+        <TabsContent value="members" className="mt-4 space-y-4">
+          {org.agreement_accepted_at ? (
+            <InviteBusinessCard organisationId={org.id} organisationSlug={org.slug} />
+          ) : null}
           <MembersManager
             organisationId={org.id}
             members={members}
@@ -289,29 +288,9 @@ export default async function OrganisationDashboardPage({
             allowFoundingSponsorship={false}
           />
         </TabsContent>
-        {SHOW_ORGANISATION_REPORT ? (
-          <TabsContent value="report" className="mt-4 space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <a
-                className="inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium"
-                href={`/api/organisations/${org.id}/report?from=${reportFrom}`}
-              >
-                <Download aria-hidden="true" className="h-4 w-4" />
-                Download report (CSV)
-              </a>
-              <a
-                className="inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium"
-                href={`/api/organisations/${org.id}/report?days=30`}
-              >
-                <Download aria-hidden="true" className="h-4 w-4" />
-                Last 30 days (CSV)
-              </a>
-            </div>
-            {parsedReport ? (
-              <PerformanceReport organisationName={org.name} report={parsedReport} />
-            ) : null}
-          </TabsContent>
-        ) : null}
+        <TabsContent value="report" className="mt-4">
+          <PerformanceReport organisationId={org.id} report={report} />
+        </TabsContent>
         <TabsContent value="profile" className="mt-4 space-y-3 text-sm">
           <p>
             Public page:{" "}
@@ -322,13 +301,12 @@ export default async function OrganisationDashboardPage({
             ) : (
               "not yet published"
             )}
-            . Badge wording: “{org.affiliation_wording}”.
+            .
           </p>
           <p className="text-muted-foreground">
             Administrators: {admins.length} of {s.adminLimit ?? 0}. VerifyMzansi sends new
-            administrators an email invitation. To change your profile, programme description, logo
-            or wording, contact VerifyMzansi; a logo is shown only once written permission is on
-            record.
+            administrators an email invitation. To change your profile, programme description or
+            logo, contact VerifyMzansi; a logo is shown only once written permission is on record.
           </p>
           <ul className="space-y-1">
             {admins.map((row) => (

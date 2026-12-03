@@ -11,7 +11,7 @@ begin
   if p_post_ids is null or cardinality(p_post_ids) not between 1 and 100 then
     raise exception 'between 1 and 100 post ids required' using errcode='22023'; end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('post_id',s.post_id,'organisation_slug',o.slug,
-      'organisation_name',o.name,'label',o.sponsorship_wording) order by s.post_id,o.name),'[]')
+      'organisation_name',o.name,'label','Supported by') order by s.post_id,o.name),'[]')
     from private.organisation_sponsorships s
     join private.organisations o on o.id=s.organisation_id
     join private.public_eligible_posts e on e.id=s.post_id

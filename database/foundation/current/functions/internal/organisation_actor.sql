@@ -9,11 +9,13 @@ CREATE OR REPLACE FUNCTION internal.organisation_actor(p_org uuid)
 AS $function$
 declare actor uuid:=internal.price_draft_actor();
 begin
+  -- Only an ID-reviewed administrator of the organisation acts for it. Staff
+  -- read organisations through their own commands and never decide for one.
   if exists(select 1 from private.organisation_admins a where a.organisation_id=p_org and a.account_id=actor)
     and internal.current_verified_identity(actor) is not null then
     return actor;
   end if;
-  return internal.staff_actor('organisation:manage');
+  raise exception 'organisation administrator required' using errcode='42501';
 end;
 $function$;
 alter function internal.organisation_actor(uuid) owner to postgres;

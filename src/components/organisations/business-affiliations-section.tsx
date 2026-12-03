@@ -58,11 +58,9 @@ export function BusinessAffiliationsSection({
         </ul>
         {sponsored.length > 0 ? (
           <div className="border-t pt-3">
-            <h3 className="text-sm font-semibold">Sponsorship</h3>
             {sponsored.map((row) => (
               <p key={row.organisation_id} className="text-sm text-muted-foreground">
-                Commercial visibility{" "}
-                {row.sponsorship_label?.replace(/^Supported by/i, "supported by")}
+                {row.organisation_name} pays for this listing. It does not move it up.
               </p>
             ))}
           </div>

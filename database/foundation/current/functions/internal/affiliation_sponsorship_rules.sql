@@ -11,7 +11,8 @@ begin
   perform 1 from private.organisations o where o.id=new.organisation_id for update;
   for s in select id from private.organisation_sponsorships where affiliation_id=new.id
       and status in('active','waitlisted') loop
-    freed:=internal.finish_sponsorship(s.id,'revoked','Affiliation ended',new.revoked_by) or freed;
+    -- The business was removed or left: the place runs out (notice period).
+    freed:=internal.finish_sponsorship(s.id,'ended','Affiliation ended',new.revoked_by) or freed;
   end loop;
   if freed then perform internal.fill_sponsorship_places(new.organisation_id); end if;
   return null;

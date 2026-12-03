@@ -17,6 +17,7 @@ import {
   businessPost,
   heldIdentityCase,
   livePosts,
+  payForPosts,
 } from "./lib/limits-sql-fixtures.mjs";
 
 let h;
@@ -47,9 +48,15 @@ const draftBusinesses = (owner, n, status = "draft") =>
    select ${lit(owner)},'business','business',${CATEGORY},'Fixture business','A synthetic description long enough for every rule.',
      'gp','gp_johannesburg',${lit(status)},now()-make_interval(secs=>i) from generate_series(1,${n}) i;`;
 /** `n` listed organisations, returned by a CTE named `o`. */
+// Listed organisations: listing needs an accepted agreement
+// (20261203200027_sponsors_and_institutions.sql).
 const orgs = (n) =>
-  `o as (insert into private.organisations(slug,name,is_public,programme_status)
-     select 'fixture-'||replace(gen_random_uuid()::text,'-',''),'Fixture Organisation',true,'affiliation_only'
+  `o as (insert into private.organisations(slug,name,is_public,programme_status,agreement_version,agreement_accepted_at,agreement_accepted_by)
+     select 'fixture-'||replace(gen_random_uuid()::text,'-',''),'Fixture Organisation',true,'affiliation_only','institution-agreement-v1',now(),(select id from auth.users order by id limit 1)
+     from generate_series(1,${n}) returning id)`;
+/** `n` accounts (Auth rows only), for links that are one per business. */
+const accounts = (n) =>
+  `a as (insert into auth.users(id,email) select gen_random_uuid(),'fixture-'||gen_random_uuid()||'@example.invalid'
      from generate_series(1,${n}) returning id)`;
 const messages = (checkId, n) =>
   `insert into private.frontend_business_check_messages(check_id,author_role,body,created_at)
@@ -102,8 +109,9 @@ const READ_CAPS = [
     as: "member",
     cap: 100,
     seed: ({ user }, n) =>
-      `with ${orgs(1)} insert into private.organisation_applications(organisation_id,post_id,post_kind,applicant_id,share_representative_name,consented_at,created_at)
-       select o.id,gen_random_uuid(),'business',${lit(user.id)},false,now(),now()-make_interval(secs=>i) from o,generate_series(1,${n}) i;`,
+      // One open request per business and organisation: one organisation each.
+      `with ${orgs(n)} insert into private.organisation_applications(organisation_id,post_id,post_kind,applicant_id,share_representative_name,consented_at)
+       select o.id,gen_random_uuid(),'business',${lit(user.id)},false,now() from o;`,
     sql: () => `select api.get_frontend_affiliation_workspace(null) as r`,
     count: (r) => r.applications.length,
   },
@@ -112,9 +120,9 @@ const READ_CAPS = [
     as: "member",
     cap: 1000,
     setup: async ({ user }) => ({ post: await businessPost(h, user, { status: "draft" }) }),
-    seed: ({ post }, n) =>
-      `with ${orgs(n)} insert into private.organisation_affiliations(organisation_id,post_id,post_kind,status,confirmed_at,confirmed_by)
-       select o.id,${lit(post)},'business','active',now(),gen_random_uuid() from o;`,
+    seed: ({ post, user }, n) =>
+      `with ${orgs(n)} insert into private.organisation_affiliations(organisation_id,post_id,post_kind,account_id,status,confirmed_at,confirmed_by)
+       select o.id,${lit(post)},'business',${lit(user.id)},'active',now(),gen_random_uuid() from o;`,
     sql: () => `select api.get_frontend_affiliation_workspace(null) as r`,
     count: (r) => r.affiliations.length,
   },
@@ -337,10 +345,16 @@ const READ_CAPS = [
     id: "LIM-F-get_public_frontend_business_affiliations-2",
     as: "visitor",
     cap: 1000,
-    setup: async () => ({ post: (await livePosts(h, await h.member("public-badges")))[0] }),
-    seed: ({ post }, n) =>
-      `with ${orgs(n)} insert into private.organisation_affiliations(organisation_id,post_id,post_kind,status,confirmed_at,confirmed_by)
-       select o.id,${lit(post)},'business','active',now(),gen_random_uuid() from o;`,
+    // A tag shows only on a paid post.
+    setup: async () => {
+      const owner = await h.member("public-badges");
+      const post = (await livePosts(h, owner))[0];
+      await payForPosts(h, owner, [post]);
+      return { post, owner };
+    },
+    seed: ({ post, owner }, n) =>
+      `with ${orgs(n)} insert into private.organisation_affiliations(organisation_id,post_id,post_kind,account_id,status,confirmed_at,confirmed_by)
+       select o.id,${lit(post)},'business',${lit(owner.id)},'active',now(),gen_random_uuid() from o;`,
     sql: ({ post }) =>
       `select api.get_public_frontend_business_affiliations(array[${lit(post)}]::uuid[]) as r`,
     count: (r) => r.length,
@@ -458,41 +472,79 @@ const READ_CAPS = [
     [
       "LIM-F-org_list_affiliations",
       500,
+      // One link per business: n accounts.
       (org, owner, n) =>
-        `with p as (insert into private.posts(owner_id,kind,area,category_key,title,province_id,city_id,status)
-             select ${lit(owner)},'business','business',${CATEGORY},'Fixture business','gp','gp_johannesburg','draft' from generate_series(1,${n}) returning id)
-         insert into private.organisation_affiliations(organisation_id,post_id,post_kind,status,confirmed_at,confirmed_by)
-         select ${lit(org)},id,'business','active',now(),gen_random_uuid() from p;`,
+        `with ${accounts(n)} insert into private.organisation_affiliations(organisation_id,account_id,status,confirmed_at,confirmed_by)
+         select ${lit(org)},id,'active',now(),gen_random_uuid() from a;`,
       (org) => `select api.org_list_affiliations(${lit(org)}) as r`,
     ],
     [
       "LIM-F-org_list_applications",
       200,
+      // One open request per business: n applicants with a post each.
       (org, owner, n) =>
-        `with p as (insert into private.posts(owner_id,kind,area,category_key,title,province_id,city_id,status)
-             select ${lit(owner)},'business','business',${CATEGORY},'Fixture business','gp','gp_johannesburg','draft' from generate_series(1,${n}) returning id)
+        `with ${accounts(n)}, p as (insert into private.posts(owner_id,kind,area,category_key,title,province_id,city_id,status)
+             select a.id,'business','business',${CATEGORY},'Fixture business','gp','gp_johannesburg','draft' from a returning id,owner_id)
          insert into private.organisation_applications(organisation_id,post_id,post_kind,applicant_id,share_representative_name,consented_at)
-         select ${lit(org)},id,'business',${lit(owner)},false,now() from p;`,
+         select ${lit(org)},id,'business',owner_id,false,now() from p;`,
       (org) => `select api.org_list_applications(${lit(org)},null) as r`,
     ],
   ].map(([id, cap, seed, sql]) => ({
     id,
-    as: "staff",
+    // Only the organisation's own ID-reviewed administrator reads its lists.
+    as: "member",
     cap,
-    setup: async () => ({ org: randomUUID(), owner: await h.member(`${id}-owner`) }),
-    seed: ({ org, owner }, n) =>
+    setup: async ({ user }) => {
+      await acceptIdentity(h, user);
+      return { org: randomUUID(), owner: await h.member(`${id}-owner`) };
+    },
+    seed: ({ org, owner, user }, n) =>
       `insert into private.organisations(id,slug,name,is_public,programme_status) values(${lit(org)},'fixture-'||replace(${lit(org)},'-',''),'Fixture Organisation',true,'affiliation_only');
+       insert into private.organisation_admins(organisation_id,account_id,role) values(${lit(org)},${lit(user.id)},'owner');
        ${seed(org, owner.id, n)}`,
     sql: ({ org }) => sql(org),
     count: (r) => r.length,
   })),
   {
-    id: "LIM-F-org_list_sponsorships",
+    id: "LIM-F-get_staff_organisation_registrations",
     as: "staff",
+    cap: 200,
+    seed: (_, n) =>
+      `with ${accounts(n)}, c as (insert into private.evidence_cases(subject_id,kind) select id,'registration' from a returning id,subject_id)
+       insert into private.organisation_registrations(applicant_id,name,organisation_type,official_email,letter_case_id,letter_mime,letter_digest)
+       select subject_id,'Fixture Institution','chamber_of_commerce','info@example.org',id,'application/pdf',repeat('a',64) from c;`,
+    sql: () => `select api.get_staff_organisation_registrations() as r`,
+    count: (r) => r.length,
+  },
+  {
+    id: "LIM-F-org_list_affiliations-2",
+    as: "member",
+    cap: 50,
+    // One business's posts in its member list row.
+    setup: async ({ user }) => {
+      await acceptIdentity(h, user);
+      return { org: randomUUID(), owner: await h.member("org-posts-owner") };
+    },
+    seed: ({ org, owner, user }, n) =>
+      `insert into private.organisations(id,slug,name,is_public,programme_status) values(${lit(org)},'fixture-'||replace(${lit(org)},'-',''),'Fixture Organisation',true,'affiliation_only');
+       insert into private.organisation_admins(organisation_id,account_id,role) values(${lit(org)},${lit(user.id)},'owner');
+       insert into private.organisation_affiliations(organisation_id,account_id,status,confirmed_at,confirmed_by)
+         values(${lit(org)},${lit(owner.id)},'active',now(),gen_random_uuid());
+       ${draftBusinesses(owner.id, n, "pending_moderation")}`,
+    sql: ({ org }) => `select api.org_list_affiliations(${lit(org)}) as r`,
+    count: (r) => r[0].posts.length,
+  },
+  {
+    id: "LIM-F-org_list_sponsorships",
+    as: "member",
     cap: 500,
-    setup: async () => ({ org: randomUUID() }),
+    setup: async ({ user }) => {
+      await acceptIdentity(h, user);
+      return { org: randomUUID() };
+    },
     seed: ({ org, user }, n) =>
       `insert into private.organisations(id,slug,name,is_public,programme_status) values(${lit(org)},'fixture-'||replace(${lit(org)},'-',''),'Fixture Organisation',true,'affiliation_only');
+       insert into private.organisation_admins(organisation_id,account_id,role) values(${lit(org)},${lit(user.id)},'owner');
        insert into private.organisation_sponsorships(organisation_id,affiliation_id,post_id,owner_id,sponsor_type,status,requested_by)
        select ${lit(org)},gen_random_uuid(),gen_random_uuid(),${lit(user.id)},'organisation','waitlisted',${lit(user.id)} from generate_series(1,${n});`,
     sql: ({ org }) => `select api.org_list_sponsorships(${lit(org)}) as r`,
@@ -828,19 +880,21 @@ describe("operations health", () => {
 });
 
 describe("public organisation pages", () => {
-  /** A listed organisation with a permitted logo, affiliated with `count` live businesses. */
+  /** A listed organisation with a permitted logo, linked to one business with
+   * `count` live paid posts (a tag shows only on a paid post). */
   async function organisationWith(count, extra = {}) {
     const owner = await h.member("org-businesses");
     const posts = await livePosts(h, owner, count);
+    await payForPosts(h, owner, posts);
     const org = randomUUID();
     const logo = randomUUID();
     await h.seed(`
       insert into private.media_objects(id,owner_id,kind,object_key,declared_bytes,state,sha256,size_bytes,mime)
         values(${lit(logo)},${lit(owner.id)},'image','media/'||${lit(logo)},1024,'ready',repeat('a',64),1024,'image/png');
-      insert into private.organisations(id,slug,name,is_public,programme_status,logo_object_id,logo_permission_at,logo_permission_reference,show_on_strip,show_on_home,logo_permission_by)
-        values(${lit(org)},'fixture-'||replace(${lit(org)},'-',''),'Aa Fixture Organisation',true,'affiliation_only',${lit(logo)},now(),'REF-1',true,true,gen_random_uuid());
-      insert into private.organisation_affiliations(organisation_id,post_id,post_kind,status,confirmed_at,confirmed_by)
-        select ${lit(org)},id,'business','active',now(),gen_random_uuid() from unnest(array[${posts.map(lit).join(",")}]::uuid[]) id;
+      insert into private.organisations(id,slug,name,is_public,programme_status,logo_object_id,logo_permission_at,logo_permission_reference,show_on_strip,show_on_home,logo_permission_by,agreement_version,agreement_accepted_at,agreement_accepted_by)
+        values(${lit(org)},'fixture-'||replace(${lit(org)},'-',''),'Aa Fixture Organisation',true,'affiliation_only',${lit(logo)},now(),'REF-1',true,true,gen_random_uuid(),'institution-agreement-v1',now(),${lit(owner.id)});
+      insert into private.organisation_affiliations(organisation_id,account_id,status,confirmed_at,confirmed_by)
+        values(${lit(org)},${lit(owner.id)},'active',now(),gen_random_uuid());
       ${extra.sql ? extra.sql(org, posts, owner) : ""}`);
     return { org, posts, owner };
   }

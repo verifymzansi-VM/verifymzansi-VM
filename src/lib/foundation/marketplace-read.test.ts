@@ -224,8 +224,10 @@ describe("restored marketplace reads", () => {
       "get_public_frontend_business_seen",
       "get_public_frontend_business_cipc",
     ]);
+    // Both business sections (Mzansi Business and Tourism & Events).
+    expect(rpc.mock.calls[0]![1].p_request).not.toHaveProperty("area");
     expect(rpc.mock.calls[0]![1].p_request).toMatchObject({
-      area: "business",
+      kind: "business",
       organisation: "example-org",
       programme,
       sponsored: true,

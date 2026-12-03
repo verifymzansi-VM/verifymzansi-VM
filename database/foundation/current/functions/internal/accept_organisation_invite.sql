@@ -12,7 +12,8 @@ begin
   if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
     raise exception 'this invitation link is no longer valid' using errcode='PT409',detail='invite_invalid'; end if;
   select * into inv from private.organisation_invites where token_hash=p_token_hash;
-  if not found then
+  -- A business invitation is answered with api.join_organisation_by_invite.
+  if not found or inv.purpose<>'admin' then
     raise exception 'this invitation link is no longer valid' using errcode='PT409',detail='invite_invalid'; end if;
   select * into o from private.organisations where id=inv.organisation_id for update;
   select * into inv from private.organisation_invites where id=inv.id for update;
