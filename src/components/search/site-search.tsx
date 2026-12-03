@@ -469,6 +469,10 @@ export function SiteSearch({
       : "error";
   const activeTab: SearchTab = tabs.some((item) => item.key === tab) ? tab : "all";
   const nothingFound = activeTab === "all" && counts.every((count) => count === 0);
+  // "All" shows one placeholder until every area has answered, then every
+  // section at once, so the page does not jump as each one arrives.
+  const allWaiting =
+    activeTab === "all" && sources.some((source) => (summaries[source.key] ?? null) === null);
 
   // On phones the tabs scroll sideways: keep the open one in view.
   useEffect(() => {
@@ -602,27 +606,43 @@ export function SiteSearch({
           </div>
         ) : query ? (
           <div className="space-y-8 sm:space-y-10">
-            {nothingFound ? <NoResults query={query} hasFilters={hasFilters} /> : null}
-            {sources.map((source) => (
-              <SearchResults
-                key={`${source.key}:${query}:${province}:${city}:${org}`}
-                source={source}
-                query={query}
-                province={province || undefined}
-                city={city || undefined}
-                org={org || undefined}
-                view={viewFor(source.key)}
-                onSummary={handleSummary}
-                onSeeAll={() => selectTab(source.key)}
-              />
-            ))}
-            {pages.length ? (
-              <PageResults
-                pages={pages}
-                view={viewFor("pages")}
-                onSeeAll={() => selectTab("pages")}
-              />
+            {allWaiting ? (
+              <div aria-busy="true" data-testid="search-all-loading">
+                <p role="status" className="sr-only">
+                  Searching…
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {Array.from({ length: PREVIEW_SIZE }).map((_, index) => (
+                    <div key={index} className={PREVIEW_ITEM_CLASS[index]}>
+                      <SearchResultCardSkeleton />
+                    </div>
+                  ))}
+                </div>
+              </div>
             ) : null}
+            {nothingFound ? <NoResults query={query} hasFilters={hasFilters} /> : null}
+            <div hidden={allWaiting} className="space-y-8 sm:space-y-10">
+              {sources.map((source) => (
+                <SearchResults
+                  key={`${source.key}:${query}:${province}:${city}:${org}`}
+                  source={source}
+                  query={query}
+                  province={province || undefined}
+                  city={city || undefined}
+                  org={org || undefined}
+                  view={viewFor(source.key)}
+                  onSummary={handleSummary}
+                  onSeeAll={() => selectTab(source.key)}
+                />
+              ))}
+              {pages.length ? (
+                <PageResults
+                  pages={pages}
+                  view={viewFor("pages")}
+                  onSeeAll={() => selectTab("pages")}
+                />
+              ) : null}
+            </div>
           </div>
         ) : (
           <SearchStart filters={filters} />

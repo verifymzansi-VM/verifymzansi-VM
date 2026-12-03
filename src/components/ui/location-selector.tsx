@@ -141,7 +141,11 @@ export function LocationSelector({
             title="City"
             aria-label={cityLabel}
             aria-invalid={errors?.city ? true : undefined}
-            aria-describedby={errors?.city ? errorId("city") : undefined}
+            aria-describedby={
+              [showTown && `${uid}-city-hint`, errors?.city && errorId("city")]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
             className={cn(SELECT_CLASS, errors?.city && "border-destructive")}
             value={value.city}
             disabled={disabled || !value.province}
@@ -163,6 +167,12 @@ export function LocationSelector({
               </option>
             ))}
           </select>
+          {/* Cities are a fixed list (a verified location is checked against it). */}
+          {showTown && (
+            <p id={`${uid}-city-hint`} className="text-xs text-muted-foreground">
+              Not listed? Pick the nearest city and type your town below.
+            </p>
+          )}
           {errors?.city && (
             <p id={errorId("city")} className="inline-form-error">
               {errors.city}

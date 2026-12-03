@@ -64,4 +64,25 @@ describe("useGlobalMute", () => {
     fireEvent.click(screen.getByText("Turn sound off"));
     expect((screen.getByTestId("video") as HTMLVideoElement).muted).toBe(true);
   });
+  it("never writes the sound setting again when the video already has it", () => {
+    const video = document.createElement("video");
+    video.muted = true;
+    let writes = 0;
+    const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "muted")!;
+    Object.defineProperty(video, "muted", {
+      get: () => own.get!.call(video),
+      set: (value: boolean) => {
+        writes++;
+        own.set!.call(video, value);
+      },
+    });
+    const { rerender } = renderHook(() => useGlobalMute({ current: video }));
+    rerender();
+    rerender();
+    expect(writes).toBe(0);
+    act(() => useVideoMuteStore.getState().toggleMute());
+    expect(video.muted).toBe(false);
+    rerender();
+    expect(writes).toBe(1);
+  });
 });

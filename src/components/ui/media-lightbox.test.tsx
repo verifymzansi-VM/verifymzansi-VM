@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaLightbox } from "./media-lightbox";
 import { useVideoMuteStore } from "@/stores/video-mute-store";
@@ -38,5 +38,48 @@ describe("MediaLightbox video", () => {
     expect(box.className).not.toContain("aspect-video");
     expect(box.style.aspectRatio).toMatch(/^0.5625/);
     expect(box).toContainElement(screen.getByRole("button", { name: /^(Pause|Play)$/ }));
+  });
+
+  it("full screen shows the whole gallery, so its own buttons stay", () => {
+    const request = vi.fn().mockResolvedValue(undefined);
+    const original = HTMLElement.prototype.requestFullscreen;
+    HTMLElement.prototype.requestFullscreen = request;
+    try {
+      render(<MediaLightbox items={items} startIndex={1} isOpen onClose={() => {}} />);
+      const webkit = vi.fn();
+      Object.assign(videoElement(), { webkitEnterFullscreen: webkit });
+      fireEvent.click(screen.getByRole("button", { name: "Fullscreen" }));
+      expect(request).toHaveBeenCalledTimes(1);
+      const target = request.mock.contexts[0] as HTMLElement;
+      expect(target).not.toBe(videoElement());
+      expect(target).toContainElement(videoElement());
+      expect(target).toContainElement(screen.getByRole("button", { name: /sound on/i }));
+      expect(target).toContainElement(screen.getByRole("button", { name: "Previous" }));
+      expect(webkit).not.toHaveBeenCalled();
+      // In full screen the button says it leaves.
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: target });
+      act(() => {
+        document.dispatchEvent(new Event("fullscreenchange"));
+      });
+      expect(screen.getByRole("button", { name: "Exit fullscreen" })).toBeInTheDocument();
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
+    } finally {
+      HTMLElement.prototype.requestFullscreen = original;
+    }
+  });
+
+  it("uses the phone's own video player only where elements cannot go full screen", () => {
+    const original = HTMLElement.prototype.requestFullscreen;
+    // @ts-expect-error -- iPhone Safari has no element full screen.
+    delete HTMLElement.prototype.requestFullscreen;
+    try {
+      render(<MediaLightbox items={items} startIndex={1} isOpen onClose={() => {}} />);
+      const webkit = vi.fn();
+      Object.assign(videoElement(), { webkitEnterFullscreen: webkit });
+      fireEvent.click(screen.getByRole("button", { name: "Fullscreen" }));
+      expect(webkit).toHaveBeenCalledTimes(1);
+    } finally {
+      HTMLElement.prototype.requestFullscreen = original;
+    }
   });
 });

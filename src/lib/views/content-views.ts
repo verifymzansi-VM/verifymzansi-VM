@@ -146,7 +146,9 @@ async function send(batch: Pending[], useBeacon: boolean, again = false): Promis
     // A first visit: the browser has no signed identifier yet. Get one (a
     // Turnstile check) and send the views once more.
     if (payload?.needs_challenge) {
-      if (!again && (await obtainViewerIdentifier())) return send(batch, false, true);
+      // Counting a view never shows the "Verify you are human" box.
+      if (!again && (await obtainViewerIdentifier({ interactive: false })))
+        return send(batch, false, true);
       holdUntilChallengeRetry(batch);
       batch.forEach((pending) => pending.resolve(false));
       return;

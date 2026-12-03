@@ -49,9 +49,37 @@ const date = new Intl.DateTimeFormat("en-ZA", {
   timeZone: "Africa/Johannesburg",
 });
 
+const saDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg" });
+
+/**
+ * Slots with the same plan, section and end day show as one card (25 equal
+ * grants: "3 of 25 slots in use"). Activations are per grant, so a group of
+ * more than one leaves them out (`grants` > 1).
+ */
+function groupEqualSlots(entries: SlotUsageEntry[]) {
+  const groups = new Map<string, SlotUsageEntry & { grants: number }>();
+  for (const entry of entries) {
+    const key = [
+      entry.planName ?? entry.source,
+      entry.source,
+      entry.area,
+      entry.sponsored,
+      entry.autoRenew,
+      saDay.format(new Date(entry.expiresAt)),
+    ].join("|");
+    const group = groups.get(key);
+    if (group) {
+      group.slotCapacity += entry.slotCapacity;
+      group.activeUsage += entry.activeUsage;
+      group.grants += 1;
+    } else groups.set(key, { ...entry, grants: 1 });
+  }
+  return [...groups.values()];
+}
+
 /** Active posting slots: capacity, usage, activations and expiry per plan. */
 export function SlotUsageCard({ entries }: { entries: SlotUsageEntry[] }) {
-  const current = entries.filter((entry) => entry.status === "active");
+  const current = groupEqualSlots(entries.filter((entry) => entry.status === "active"));
   const ended = entries.filter((entry) => entry.status !== "active").slice(0, 3);
 
   if (current.length === 0 && ended.length === 0) return null;
@@ -121,7 +149,7 @@ export function SlotUsageCard({ entries }: { entries: SlotUsageEntry[] }) {
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  {activationLimit !== null ? (
+                  {activationLimit !== null && entry.grants === 1 ? (
                     <p className="mt-2 text-xs text-muted-foreground">
                       {activationsUsed} of {activationLimit} activations used
                       {entry.activationLimitTotal === null

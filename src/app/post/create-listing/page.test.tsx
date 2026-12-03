@@ -1970,21 +1970,21 @@ describe("CreateListingPage", () => {
       const call = screen.getByRole("switch", { name: "Phone call" });
       const whatsapp = screen.getByRole("switch", { name: "WhatsApp" });
       const enquiry = screen.getByRole("switch", { name: "Private enquiry" });
+      // Every form starts with Call, WhatsApp and Message on.
       expect(call).toBeChecked();
-      expect(whatsapp).not.toBeChecked();
+      expect(whatsapp).toBeChecked();
       expect(enquiry).toBeChecked();
       expect(enquiry).toBeDisabled();
       expect(screen.getAllByText(/Your verified number 08• ••• 4567/)).toHaveLength(2);
       // Nothing to type: no phone inputs.
       expect(screen.queryByRole("textbox", { name: /phone|whatsapp/i })).toBeNull();
 
-      fireEvent.click(whatsapp);
       fireEvent.click(call);
       expect(whatsapp).toBeChecked();
       expect(call).not.toBeChecked();
       stepTwo();
       const payload = await submitAndReadPayload();
-      expect(payload.contactMethods).toEqual(["in_app", "whatsapp"]);
+      expect(payload.contactMethods).toEqual(["whatsapp", "in_app"]);
     });
 
     it("sends only the private enquiry when the account has no verified number", async () => {

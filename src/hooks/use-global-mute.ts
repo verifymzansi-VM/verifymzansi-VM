@@ -22,10 +22,12 @@ export function useGlobalMute(videoRef: React.RefObject<HTMLVideoElement | null>
 
   // After every render: the `<video>` may be a new element (a keyed remount,
   // or a video slide shown after a photo), which starts muted from its
-  // hard-coded attribute. Give it the current setting.
+  // hard-coded attribute. Give it the current setting. Write only a change:
+  // Safari can pause a playing video when `muted` is set outside a gesture.
   useEffect(() => {
     const el = videoRef.current;
-    if (el) el.muted = useVideoMuteStore.getState().isMuted;
+    const muted = useVideoMuteStore.getState().isMuted;
+    if (el && el.muted !== muted) el.muted = muted;
   });
 
   useEffect(
@@ -36,7 +38,8 @@ export function useGlobalMute(videoRef: React.RefObject<HTMLVideoElement | null>
       // The element is read at the change, so it is always the current one.
       useVideoMuteStore.subscribe((state, previous) => {
         const el = videoRef.current;
-        if (el && state.isMuted !== previous.isMuted) el.muted = state.isMuted;
+        if (el && state.isMuted !== previous.isMuted && el.muted !== state.isMuted)
+          el.muted = state.isMuted;
       }),
     [videoRef]
   );

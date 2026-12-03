@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { withCsrfHeaders } from "@/lib/utils/csrf";
@@ -92,6 +92,10 @@ async function deleteFromServer(flow: DraftFlow, owner: string): Promise<void> {
  * @param flow       – Which create-post flow ("listing" | "promotion" | "business")
  * @param userId     – Authenticated user id (required to scope the draft key)
  * @param enabled    – Set false while userId is unknown to prevent saving empty drafts
+ *
+ * Pages call `save` on every change; the write waits for a pause in typing,
+ * and only then does `lastSavedAt` (the "Saved" note) change, so a key press
+ * never redraws the page a second time.
  */
 export function usePostDraftAutosave<T>(
   flow: DraftFlow,
@@ -108,9 +112,11 @@ export function usePostDraftAutosave<T>(
 
   /* ---------- save (debounced 800ms to localStorage, 5s to server) ---------- */
 
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const save = useDebouncedCallback((step: number, data: T) => {
     if (!userId || !enabled || !restoreRef.current?.ready) return;
     saveDraft<T>(flow, userId, step, data);
+    setLastSavedAt(Date.now());
   }, 800);
 
   // Server requests run one after another, so a save still on its way can
@@ -168,6 +174,7 @@ export function usePostDraftAutosave<T>(
     save.cancel();
     serverSync.cancel();
     restoreRef.current = null;
+    setLastSavedAt(null);
     clearDraft(flow, userId);
     queueServer(() => deleteFromServer(flow, userId));
   }, [userId, flow, save, serverSync, queueServer]);
@@ -181,5 +188,5 @@ export function usePostDraftAutosave<T>(
     [save, serverSync, userId, flow]
   );
 
-  return { save: saveAll, restore, discard } as const;
+  return { save: saveAll, restore, discard, lastSavedAt, setLastSavedAt } as const;
 }

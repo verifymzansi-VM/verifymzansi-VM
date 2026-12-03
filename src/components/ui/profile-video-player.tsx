@@ -23,6 +23,7 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
 import { useVideoSource } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
+import { phoneVideoFullscreen, toggleFullscreen } from "@/lib/utils/fullscreen";
 
 interface ProfileVideoPlayerProps {
   src: string;
@@ -194,21 +195,8 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
       if (!video) return;
       setFullscreenError(false);
       const target = fullscreenTargetRef?.current ?? containerRef.current;
-      try {
-        if (document.fullscreenElement) {
-          await document.exitFullscreen();
-        } else if (target?.requestFullscreen) {
-          await target.requestFullscreen();
-        } else if (
-          (video as HTMLVideoElement & { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen
-        ) {
-          (
-            video as HTMLVideoElement & { webkitEnterFullscreen?: () => void }
-          ).webkitEnterFullscreen?.();
-        } else setFullscreenError(true);
-      } catch {
+      if (!(await toggleFullscreen(target, () => phoneVideoFullscreen(video))))
         setFullscreenError(true);
-      }
     }, [fullscreenTargetRef]);
 
     const handleVideoError = useCallback(() => {

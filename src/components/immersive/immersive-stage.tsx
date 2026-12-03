@@ -12,19 +12,19 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
 import type { FeedSlide } from "@/lib/feed/types";
 import { cn } from "@/lib/utils";
-import { leaveFullscreen } from "@/lib/utils/fullscreen";
+import { leaveFullscreen, toggleFullscreen, useFullscreenActive } from "@/lib/utils/fullscreen";
 
 /** How long a photo stays before the next photo or video of the same post. */
 const PHOTO_SECONDS = 6;
 const MEDIA_SIZES =
-  "(min-width: 1280px) min(calc(100dvh * 0.5625), calc(100vw - 708px)), min(calc(100dvh * 0.5625), calc(100vw - 456px))";
+  "(min-width: 1280px) min(calc(100dvh * 0.5625), calc(100vw - 820px)), min(calc(100dvh * 0.5625), calc(100vw - 568px))";
 const OPEN_DIALOG = '[role="dialog"]:not([data-state="closed"])';
 
 export type MediaChangeCause = "user" | "auto";
 
-/** Arrows and expand: on mouse-over or keyboard focus; always on touch screens (no hover there). A disabled arrow (first or last item) is never shown: `invisible` wins over the hover opacity. */
+/** Arrows sit just outside the frame (the viewer leaves room for them), so they are always shown; in full screen they sit inside it. A disabled arrow (first or last item) is never shown. */
 const ARROW_CLASS =
-  "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-brand-green-950/70 text-white transition-colors hover:bg-brand-green-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300 disabled:pointer-events-none disabled:invisible opacity-0 group-hover/stage:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100 [:fullscreen_&]:opacity-100";
+  "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-brand-green-950/70 text-white transition-colors hover:bg-brand-green-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300 disabled:pointer-events-none disabled:invisible";
 
 /**
  * The centre frame: one post's media at 9:16. Videos come first, then photos;
@@ -63,6 +63,14 @@ export function ImmersiveStage({
     leaveFullscreen();
     setLightboxOpen(true);
   }, []);
+  // The photo's full-screen button gives the same full screen as the video's
+  // (this frame, our buttons kept). Without element full screen, the gallery.
+  const fullscreen = useFullscreenActive();
+  const togglePhotoFullscreen = useCallback(() => {
+    void toggleFullscreen(frameRef.current).then((ok) => {
+      if (!ok) setLightboxOpen(true);
+    });
+  }, []);
   const canPrevious = index > 0;
   const canNext = index < media.length - 1;
   const goTo = useCallback(
@@ -83,7 +91,11 @@ export function ImmersiveStage({
   const dataSaver = useDataSaver();
   const autoRunning =
     active && autoplay && canNext && !reducedMotion && !dataSaver && !lightboxOpen;
-  const photoTimerRunning = autoRunning && item?.kind === "photo";
+  // A photo waits while the mouse is over the media or an arrow has keyboard
+  // focus; a video still moves on when it ends.
+  const [hovered, setHovered] = useState(false);
+  const [arrowFocused, setArrowFocused] = useState(false);
+  const photoTimerRunning = autoRunning && item?.kind === "photo" && !hovered && !arrowFocused;
   // Restarts the photo countdown (and its progress bar) after the tab was hidden.
   const [runKey, setRunKey] = useState(0);
 
@@ -131,72 +143,87 @@ export function ImmersiveStage({
     <div
       ref={frameRef}
       className="group/stage relative h-full w-full [&:fullscreen]:bg-black"
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setHovered(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") setHovered(false);
+      }}
       {...swipe}
     >
-      {item.kind === "video" ? (
-        active ? (
-          <VideoViewTracker
-            targetId={slide.id}
-            targetType={slide.targetType}
-            surface={`feed:${slide.vertical}`}
-            enabled={analytics}
-            onRecorded={onVideoViewRecorded}
-          >
-            <ProfileVideoPlayer
-              key={item.url}
-              // While autoplay can move on, the video plays once; otherwise it loops.
-              loop={!autoRunning}
-              onEnded={() => {
-                if (autoRunning) goTo(index + 1, "auto");
-              }}
-              src={item.url}
-              poster={item.poster}
-              posterSizes={MEDIA_SIZES}
-              title={slide.title}
-              mediaFit="contain"
-              skipSeconds={10}
-              showErrorState
-              className="bg-black"
-              fullscreenTargetRef={frameRef}
-            />
-          </VideoViewTracker>
+      {/* The media is clipped to the frame; the arrows may sit outside it. */}
+      <div className="absolute inset-0 overflow-hidden">
+        {item.kind === "video" ? (
+          active ? (
+            <VideoViewTracker
+              targetId={slide.id}
+              targetType={slide.targetType}
+              surface={`feed:${slide.vertical}`}
+              enabled={analytics}
+              onRecorded={onVideoViewRecorded}
+            >
+              <ProfileVideoPlayer
+                key={item.url}
+                // While autoplay can move on, the video plays once; otherwise it loops.
+                loop={!autoRunning}
+                onEnded={() => {
+                  if (autoRunning) goTo(index + 1, "auto");
+                }}
+                src={item.url}
+                poster={item.poster}
+                posterSizes={MEDIA_SIZES}
+                title={slide.title}
+                mediaFit="contain"
+                skipSeconds={10}
+                showErrorState
+                className="bg-black"
+                fullscreenTargetRef={frameRef}
+              />
+            </VideoViewTracker>
+          ) : (
+            <div className="absolute inset-0 bg-black">
+              {item.poster ? (
+                <Image
+                  src={item.poster}
+                  alt=""
+                  fill
+                  sizes={MEDIA_SIZES}
+                  className="object-contain"
+                />
+              ) : null}
+              <span className="absolute inset-0 flex items-center justify-center">
+                <Play className="h-12 w-12 fill-white/80 text-white/80" aria-hidden="true" />
+              </span>
+            </div>
+          )
         ) : (
-          <div className="absolute inset-0 bg-black">
-            {item.poster ? (
-              <Image src={item.poster} alt="" fill sizes={MEDIA_SIZES} className="object-contain" />
-            ) : null}
-            <span className="absolute inset-0 flex items-center justify-center">
-              <Play className="h-12 w-12 fill-white/80 text-white/80" aria-hidden="true" />
-            </span>
-          </div>
-        )
-      ) : (
-        <button
-          type="button"
-          onClick={openLightbox}
-          className="absolute inset-0 block overflow-hidden bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-gold-300"
-          aria-label={`Open photo ${index + 1} of ${media.length} full screen`}
-          tabIndex={active ? 0 : -1}
-        >
-          {/* Same photo, blurred, fills the frame behind a photo of another shape. */}
-          <Image
-            src={item.url}
-            alt=""
-            fill
-            sizes="120px"
-            className="scale-110 object-cover opacity-50 blur-2xl"
-            aria-hidden="true"
-          />
-          <Image
-            src={item.url}
-            alt={`${slide.title}, photo ${index + 1}`}
-            fill
-            sizes={MEDIA_SIZES}
-            priority={active}
-            className="object-contain"
-          />
-        </button>
-      )}
+          <button
+            type="button"
+            onClick={openLightbox}
+            className="absolute inset-0 block overflow-hidden bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-gold-300"
+            aria-label={`Open photo ${index + 1} of ${media.length} full screen`}
+            tabIndex={active ? 0 : -1}
+          >
+            {/* Same photo, blurred, fills the frame behind a photo of another shape. */}
+            <Image
+              src={item.url}
+              alt=""
+              fill
+              sizes="120px"
+              className="scale-110 object-cover opacity-50 blur-2xl"
+              aria-hidden="true"
+            />
+            <Image
+              src={item.url}
+              alt={`${slide.title}, photo ${index + 1}`}
+              fill
+              sizes={MEDIA_SIZES}
+              priority={active}
+              className="object-contain"
+            />
+          </button>
+        )}
+      </div>
 
       {photoTimerRunning ? (
         <span
@@ -229,8 +256,10 @@ export function ImmersiveStage({
           <button
             type="button"
             data-carousel-control="true"
-            className={cn(ARROW_CLASS, "left-3")}
+            className={cn(ARROW_CLASS, "-left-14 [:fullscreen_&]:left-3")}
             onClick={() => goTo(index - 1)}
+            onFocus={() => setArrowFocused(true)}
+            onBlur={() => setArrowFocused(false)}
             disabled={!canPrevious}
             aria-label="Previous photo or video"
             tabIndex={active ? 0 : -1}
@@ -240,8 +269,10 @@ export function ImmersiveStage({
           <button
             type="button"
             data-carousel-control="true"
-            className={cn(ARROW_CLASS, "right-3")}
+            className={cn(ARROW_CLASS, "-right-14 [:fullscreen_&]:right-3")}
             onClick={() => goTo(index + 1)}
+            onFocus={() => setArrowFocused(true)}
+            onBlur={() => setArrowFocused(false)}
             disabled={!canNext}
             aria-label="Next photo or video"
             tabIndex={active ? 0 : -1}
@@ -256,9 +287,9 @@ export function ImmersiveStage({
         <button
           type="button"
           data-carousel-control="true"
-          onClick={openLightbox}
+          onClick={togglePhotoFullscreen}
           className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-brand-green-950/70 text-white opacity-0 transition-colors hover:bg-brand-green-950 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300 group-hover/stage:opacity-100 [@media(hover:none)]:opacity-100"
-          aria-label="View full screen"
+          aria-label={fullscreen ? "Leave full screen" : "View full screen"}
           tabIndex={active ? 0 : -1}
         >
           <Maximize2 className="h-4 w-4" aria-hidden="true" />

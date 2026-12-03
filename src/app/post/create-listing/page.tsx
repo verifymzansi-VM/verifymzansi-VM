@@ -335,7 +335,6 @@ function CreateListingForm() {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [submitSucceeded, setSubmitSucceeded] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
-  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
 
   const router = useRouter();
   const {
@@ -359,6 +358,8 @@ function CreateListingForm() {
     save: saveDraft,
     restore: restoreDraft,
     discard: discardDraft,
+    lastSavedAt,
+    setLastSavedAt,
   } = usePostDraftAutosave<MarketDraftData>("listing", user?.id, !isLoading);
   const locationValue: LocationValue = { province, city, town, address };
   const maxPhotos = usePlanMaxPhotos("MZANSI_MARKET");
@@ -721,10 +722,8 @@ function CreateListingForm() {
       templateHold.current = null;
       hold.end();
     }
+    // The hook writes after a pause in typing and then shows "Saved".
     saveDraft(step, data);
-    queueMicrotask(() => {
-      setLastSavedAt(Date.now());
-    });
   }, [
     copyId,
     user?.id,
@@ -1217,7 +1216,6 @@ function CreateListingForm() {
     setVideoCoverFile([]);
     setFieldErrors({});
     setFormError(null);
-    setLastSavedAt(null);
     toast({
       title: "Draft discarded",
       description: "You can start a fresh listing now.",

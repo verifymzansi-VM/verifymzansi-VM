@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_CONTACT_METHODS } from "@/lib/forms/listing-form";
 import { ContactSwitches, type ContactSwitchOption } from "./contact-switches";
 
 /** Call and WhatsApp use the account's verified number; the inbox needs no number. */
@@ -16,8 +17,8 @@ export type ContactValues = { phone: string; whatsapp: string; website: string }
 /**
  * The chosen contact methods. Call and WhatsApp count only with a number to
  * publish (the verified number), and the website counts whenever it is filled
- * in, from the links section. Without a stored choice, Call and WhatsApp
- * start on when there is a number.
+ * in, from the links section. Without a stored choice, the posting forms'
+ * default (Call and WhatsApp when there is a number, and the inbox).
  */
 export function readContactMethods(value: unknown, values: ContactValues): string[] {
   const chosen = Array.isArray(value)
@@ -26,7 +27,7 @@ export function readContactMethods(value: unknown, values: ContactValues): strin
           typeof method === "string" &&
           BUSINESS_CONTACT_SWITCHES.some((option) => option.id === method)
       )
-    : ["call", "whatsapp"];
+    : DEFAULT_CONTACT_METHODS;
   const available = chosen.filter((method) =>
     method in NUMBER_FIELDS
       ? Boolean(values[NUMBER_FIELDS[method as keyof typeof NUMBER_FIELDS]].trim())

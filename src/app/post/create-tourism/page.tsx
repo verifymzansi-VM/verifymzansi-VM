@@ -103,6 +103,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { usePostDraftAutosave } from "@/hooks/use-post-draft-autosave";
 import { validateTourismStep } from "@/lib/forms/tourism-form";
+import { DEFAULT_CONTACT_METHODS } from "@/lib/forms/listing-form";
 import { needsServerCover } from "@/lib/media/video-decode-client";
 import { BUSINESS_TEXT_LIMITS } from "@/lib/validations/business-limits";
 import type { TourismListingType } from "@/types/tourism-details";
@@ -224,7 +225,7 @@ const FIELD_IDS: Record<string, string> = {
   socialTwitter: "socialTwitter",
   socialTiktok: "socialTiktok",
   socialYoutube: "socialYoutube",
-  locationAddress: "locationAddress",
+  locationAddress: "address",
   locationTown: "locationTown",
   logo_url: "tourism-logo",
   images: "tourism-images",
@@ -412,7 +413,6 @@ function CreateTourismContent() {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [submitSucceeded, setSubmitSucceeded] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
-  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
 
   /* ── Shared state ────────────────────────────────────────── */
   const [listingType, setListingType] = useState<TourismListingType>(
@@ -426,7 +426,7 @@ function CreateTourismContent() {
   const [city, setCity] = useState("");
   const [locationTown, setLocationTown] = useState("");
   const [locationAddress, setLocationAddress] = useState("");
-  const [contactMethods, setContactMethods] = useState<string[]>(["call"]);
+  const [contactMethods, setContactMethods] = useState<string[]>(DEFAULT_CONTACT_METHODS);
   const [publishAddress, setPublishAddress] = useState(false);
   const [website, setWebsite] = useState("");
   const [socialFacebook, setSocialFacebook] = useState("");
@@ -539,8 +539,8 @@ function CreateTourismContent() {
     save: saveDraft,
     restore: restoreDraft,
     discard: discardDraft,
+    lastSavedAt,
   } = usePostDraftAutosave<CreateTourismDraft>("tourism", user?.id, !isLoading);
-  const lastAutosaveSignatureRef = useRef<string>("");
   // The draft is applied once; a later re-run of the restore effect does not repeat it.
   const draftAppliedRef = useRef(false);
 
@@ -844,16 +844,9 @@ function CreateTourismContent() {
       businessId,
     };
 
-    // Deferred to a microtask, as Business and Market do (it still runs
-    // before the next paint).
-    queueMicrotask(() => {
-      const autosaveSignature = JSON.stringify({ step, draftData });
-      if (autosaveSignature === lastAutosaveSignatureRef.current) return;
-
-      lastAutosaveSignatureRef.current = autosaveSignature;
-      saveDraft(step, draftData);
-      setLastSavedAt(Date.now());
-    });
+    // The hook writes after a pause in typing and then shows "Saved", so a
+    // key press redraws this form once.
+    saveDraft(step, draftData);
   }, [
     user?.id,
     isLoading,
@@ -1038,7 +1031,8 @@ function CreateTourismContent() {
     }
     if (fieldGroup === "C") {
       const methods: string[] = [];
-      if (joinMethods.includes("meeting_point") || hasAddress) methods.push("visit");
+      if (joinMethods.includes("venue") || joinMethods.includes("meeting_point") || hasAddress)
+        methods.push("visit");
       if (joinMethods.includes("pickup")) methods.push("travel");
       return {
         version: 2,
@@ -1411,11 +1405,9 @@ function CreateTourismContent() {
               ? normalizeUserEnteredUrl(mapDirections)
               : undefined,
           social_links: Object.keys(socialLinks).length > 0 ? socialLinks : undefined,
-          // Attractions give one opening-hours line on step 2 instead.
+          // Stays and attractions have no weekly hours (see weeklyHours).
           operating_hours:
-            fieldGroup !== "E" && Object.keys(operatingHours).length > 0
-              ? operatingHours
-              : undefined,
+            weeklyHours && Object.keys(operatingHours).length > 0 ? operatingHours : undefined,
           category_details: {
             ...categoryDetails,
             ...(fieldGroup === "C" && joinMethods.includes("meeting_point")
@@ -1733,7 +1725,7 @@ function CreateTourismContent() {
     setCity(profile?.location_city ?? "");
     setLocationTown("");
     setLocationAddress("");
-    setContactMethods(["call"]);
+    setContactMethods(DEFAULT_CONTACT_METHODS);
     setPublishAddress(false);
     setWebsite("");
     setSocialFacebook("");
@@ -1750,7 +1742,6 @@ function CreateTourismContent() {
     setFocalPoint({ x: 0.5, y: 0.5 });
     setFieldErrors({});
     setFormError(null);
-    setLastSavedAt(null);
     toast({ title: "Draft discarded", description: "You can start fresh.", variant: "success" });
   }
 
@@ -1832,7 +1823,7 @@ function CreateTourismContent() {
         gallery_photos: photoPreviewUrls,
         social_links: Object.keys(socialLinks).length > 0 ? socialLinks : null,
         operating_hours:
-          fieldGroup !== "E" && Object.keys(operatingHours).length > 0 ? operatingHours : null,
+          weeklyHours && Object.keys(operatingHours).length > 0 ? operatingHours : null,
         services_offered: null,
         payment_methods_accepted: null,
         delivery_options: null,
@@ -1995,6 +1986,9 @@ function CreateTourismContent() {
   /* ── Render ──────────────────────────────────────────────── */
 
   const fieldGroup = TOURISM_SUBCATEGORY_FIELD_GROUPS[subcategory] ?? "";
+  // Stays give check-in and check-out times and attractions one opening-hours
+  // line: neither gets the weekly hours grid.
+  const weeklyHours = fieldGroup !== "A" && fieldGroup !== "E";
 
   if (submitSucceeded) {
     return (
@@ -3602,9 +3596,15 @@ function CreateTourismContent() {
                       }}
                       showTown
                       showAddress
+                      addressRequired={
+                        listingType === "tourism_business" &&
+                        fieldGroup === "C" &&
+                        joinMethods.includes("venue")
+                      }
                       errors={{
                         province: fieldErrors.province,
                         city: fieldErrors.city,
+                        address: fieldErrors.locationAddress,
                       }}
                     />
 
@@ -3645,6 +3645,11 @@ function CreateTourismContent() {
                               "I collect visitors",
                               "For example, from hotels or guest houses in the areas you list.",
                             ],
+                            [
+                              "venue",
+                              "Visitors come to our venue",
+                              "Your address above is where visitors find you.",
+                            ],
                           ] as const
                         ).map(([value, label, hint]) => (
                           <label
@@ -3657,7 +3662,12 @@ function CreateTourismContent() {
                               checked={joinMethods.includes(value)}
                               onChange={() => {
                                 toggleArrayItem(setJoinMethods, value);
-                                clearErrors("joinMethods", "meetingPoint", "pickupAreas");
+                                clearErrors(
+                                  "joinMethods",
+                                  "meetingPoint",
+                                  "pickupAreas",
+                                  "locationAddress"
+                                );
                               }}
                               className="mt-1 rounded border-input accent-brand-green-600"
                             />
@@ -3773,8 +3783,8 @@ function CreateTourismContent() {
                       }
                     />
 
-                    {/* Operating hours (tourism business only; attractions give one line on step 2) */}
-                    {listingType === "tourism_business" && fieldGroup !== "E" && (
+                    {/* Operating hours (tourism business only; not stays or attractions) */}
+                    {listingType === "tourism_business" && weeklyHours && (
                       <div className="space-y-3">
                         <p className="text-sm font-medium">Opening hours</p>
                         {(

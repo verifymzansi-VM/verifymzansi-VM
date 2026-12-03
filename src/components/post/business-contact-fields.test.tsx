@@ -15,9 +15,11 @@ vi.mock("next/link", () => ({
 const verified = { phone: "0821234567", whatsapp: "0821234567", website: "" };
 
 describe("readContactMethods", () => {
-  it("starts Call and WhatsApp on when there is a verified number", () => {
-    expect(readContactMethods(undefined, verified)).toEqual(["call", "whatsapp"]);
-    expect(readContactMethods(undefined, { ...verified, phone: "", whatsapp: "" })).toEqual([]);
+  it("starts Call, WhatsApp and the inbox on; Call and WhatsApp need a verified number", () => {
+    expect(readContactMethods(undefined, verified)).toEqual(["call", "whatsapp", "form"]);
+    expect(readContactMethods(undefined, { ...verified, phone: "", whatsapp: "" })).toEqual([
+      "form",
+    ]);
   });
 
   it("keeps the stored choice, drops numbers it cannot publish and adds a filled website", () => {

@@ -35,4 +35,30 @@ describe("SlotUsageCard", () => {
     render(<SlotUsageCard entries={[{ ...entry, source: "ADMIN_GRANT" }]} />);
     expect(screen.getAllByText(/VerifyMzansi grant/)).toHaveLength(2);
   });
+
+  it("shows 25 equal grants as one card, and grants ending on other days apart", () => {
+    const grants = Array.from({ length: 25 }, (_, n) => ({
+      ...entry,
+      id: `00000000-0000-4000-8000-${String(n + 10).padStart(12, "0")}`,
+      slotCapacity: 1,
+      activeUsage: n < 3 ? 1 : 0,
+      // Same day in South Africa, different times.
+      expiresAt: `2027-02-12T${String(n % 20).padStart(2, "0")}:00:00+02:00`,
+    }));
+    const { unmount } = render(<SlotUsageCard entries={grants} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText(/of 25 slots in use/)).toBeInTheDocument();
+    expect(screen.getByText("3", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByText("until 12 Feb 2027")).toBeInTheDocument();
+    // Activations are counted per grant: not shown for a group.
+    expect(screen.queryByText(/activations used/)).toBeNull();
+    unmount();
+
+    render(
+      <SlotUsageCard
+        entries={[grants[0], { ...grants[1], expiresAt: "2027-02-13T10:00:00+02:00" }]}
+      />
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
 });

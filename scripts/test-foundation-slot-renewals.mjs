@@ -1402,6 +1402,21 @@ try {
       const slot = slotEndingIn(quentin, 10);
       renew(quentin, [slot]);
     });
+    await check("the dashboard counts every kind of post waiting for review", () => {
+      const rosa = verified("rosa");
+      const listing = post(rosa);
+      const business = post(rosa, "business", "business");
+      q(`set session_replication_role = replica;
+        update private.posts set status='pending_moderation' where id in ('${listing}','${business}');
+        set session_replication_role = origin;`);
+      // Another owner's post in review is never counted.
+      const other = post(verified("sipho"), "business", "business");
+      q(`set session_replication_role = replica;
+        update private.posts set status='pending_moderation' where id='${other}';
+        set session_replication_role = origin;`);
+      const counts = json(member(rosa, "select api.get_my_dashboard();")).counts;
+      assert.equal(counts.pending_listings, 2, JSON.stringify(counts));
+    });
   }
 } catch (error) {
   console.error(`FAIL ${current()}`);

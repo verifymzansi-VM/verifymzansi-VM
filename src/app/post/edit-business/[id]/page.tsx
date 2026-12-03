@@ -51,6 +51,7 @@ import {
   BUSINESS_CATEGORIES,
   BUSINESS_TYPE_OPTIONS,
   TOURISM_SUBCATEGORIES,
+  TOURISM_SUBCATEGORY_FIELD_GROUPS,
 } from "@/lib/constants/categories";
 import {
   getCategoryDetailFields,
@@ -226,6 +227,14 @@ export default function EditBusinessPage() {
   const [deliveryOptions, setDeliveryOptions] = useState<string[]>([]);
   const [layoutTemplate, setLayoutTemplate] = useState<LayoutTemplate | null>(null);
   const [listingArea, setListingArea] = useState<MarketplaceArea>("MZANSI_BUSINESS");
+  // Tourism posts get the create form's questions: A = stays, C = tours and experiences.
+  const tourismGroup =
+    listingArea === "PROMOTIONS_EVENTS"
+      ? (TOURISM_SUBCATEGORY_FIELD_GROUPS[subcategory] ?? "")
+      : "";
+  const [joinMethods, setJoinMethods] = useState<string[]>([]);
+  const meetingPoint =
+    typeof categoryDetails.meeting_point === "string" ? categoryDetails.meeting_point : "";
 
   // Media — existing URLs
   const [existingLogo, setExistingLogo] = useState("");
@@ -320,6 +329,14 @@ export default function EditBusinessPage() {
               hasAddress: Boolean(b.location_address),
             }),
         });
+        // How visitors join a tour, read back from what the create form saved.
+        const savedAccess = readCustomerAccess(b.category_details?.customer_access);
+        const savedMeetingPoint = Boolean(b.category_details?.meeting_point);
+        setJoinMethods([
+          ...(savedMeetingPoint ? ["meeting_point"] : []),
+          ...(savedAccess.methods.includes("travel") ? ["pickup"] : []),
+          ...(savedAccess.methods.includes("visit") && !savedMeetingPoint ? ["venue"] : []),
+        ]);
         setProvince(b.location_province || "");
         setCity(b.location_city || "");
         setLocationTown(b.location_town || "");
@@ -418,6 +435,28 @@ export default function EditBusinessPage() {
     },
     [previewVideoThumbnailUrl]
   );
+
+  /** A tour's join choices: the meeting point and visitor access follow them. */
+  function changeJoinMethods(next: string[]) {
+    setJoinMethods(next);
+    clearErrors("joinMethods", "meetingPoint", "customer_access.serviceAreas", "location_address");
+    setCategoryDetails((current) => {
+      const { meeting_point: savedPoint, ...rest } = current;
+      const access = readCustomerAccess(current.customer_access);
+      const methods: typeof access.methods = [];
+      if (next.includes("venue") || next.includes("meeting_point")) methods.push("visit");
+      if (next.includes("pickup")) methods.push("travel");
+      return {
+        ...rest,
+        ...(next.includes("meeting_point") ? { meeting_point: savedPoint ?? "" } : {}),
+        customer_access: {
+          ...access,
+          methods: methods.length ? methods : ["online"],
+          ...(methods.includes("visit") ? { premises: "standalone_shop" } : {}),
+        },
+      };
+    });
+  }
 
   function clearErrors(...keys: string[]) {
     setError(null);
@@ -524,6 +563,16 @@ export default function EditBusinessPage() {
             "Enter the visitor address you want to publish, or turn off public address visibility.";
         if (!description.trim())
           validationErrors.description = "Tell customers about your business.";
+      }
+      if (tourismGroup === "C") {
+        if (joinMethods.length === 0)
+          validationErrors.joinMethods = "Choose at least one way visitors join you.";
+        if (joinMethods.includes("meeting_point") && !meetingPoint.trim())
+          validationErrors.meetingPoint =
+            "Describe where visitors meet you, or deselect the meeting point option.";
+        if (joinMethods.includes("venue") && !locationAddress.trim())
+          validationErrors.location_address =
+            "Add the address where visitors find you, or deselect the venue option.";
       }
       if (existingGalleryPhotos.length + newGalleryFiles.length > maxPhotos) {
         validationErrors.gallery_photos = `You can upload up to ${maxPhotos} profile photos on this plan.`;
@@ -649,7 +698,8 @@ export default function EditBusinessPage() {
           operatingHours.Sat = hasSat ? th : "Closed";
           operatingHours.Sun = hasSun ? th : "Closed";
         }
-      } else {
+      } else if (tourismGroup !== "A") {
+        // Stays give check-in and check-out times instead of weekly hours.
         operatingHours = businessHoursPayload(hours);
       }
 
@@ -895,7 +945,9 @@ export default function EditBusinessPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="description">About your business *</Label>
+                <Label htmlFor="description">
+                  {listingArea === "PROMOTIONS_EVENTS" ? "Description" : "About your business"} *
+                </Label>
                 <Textarea
                   id="description"
                   value={description}
@@ -1006,7 +1058,12 @@ export default function EditBusinessPage() {
                   if (subcats.length === 0) return null;
                   return (
                     <div className="space-y-2">
-                      <Label htmlFor="subcategory">Specific business activity (Optional)</Label>
+                      <Label htmlFor="subcategory">
+                        {listingArea === "PROMOTIONS_EVENTS"
+                          ? "Tourism category"
+                          : "Specific business activity"}{" "}
+                        (Optional)
+                      </Label>
                       <PostSelect
                         id="subcategory"
                         aria-label="Subcategory"
@@ -1262,7 +1319,10 @@ export default function EditBusinessPage() {
                 areaRequired={readCustomerAccess(categoryDetails.customer_access).methods.some(
                   (method) => method !== "online"
                 )}
-                addressRequired={readCustomerAccess(categoryDetails.customer_access).publishAddress}
+                addressRequired={
+                  readCustomerAccess(categoryDetails.customer_access).publishAddress ||
+                  (tourismGroup === "C" && joinMethods.includes("venue"))
+                }
                 errors={{
                   province: fieldErrors.location_province,
                   city: fieldErrors.location_city,
@@ -1270,15 +1330,152 @@ export default function EditBusinessPage() {
                 }}
               />
 
-              <CustomerAccessFields
-                storeNumber={storeNumber}
-                onStoreNumberChange={setStoreNumber}
-                value={readCustomerAccess(categoryDetails.customer_access)}
-                onChange={(access) => {
-                  setCategoryDetails((current) => ({ ...current, customer_access: access }));
-                  setBusinessType(primaryBusinessType(access));
-                }}
-              />
+              {tourismGroup === "C" ? (
+                <fieldset id="tourism-join-methods" className="space-y-3">
+                  <legend className="text-sm font-medium">
+                    How do visitors join your tour or experience? (Required)
+                  </legend>
+                  <p className="text-sm text-muted-foreground">
+                    Choose all that apply. You do not need to publish an office address.
+                  </p>
+                  {(
+                    [
+                      [
+                        "meeting_point",
+                        "At a meeting point",
+                        "For example, outside a museum or at a car park where the tour starts.",
+                      ],
+                      [
+                        "pickup",
+                        "I collect visitors",
+                        "For example, from hotels or guest houses in the areas you list.",
+                      ],
+                      [
+                        "venue",
+                        "Visitors come to our venue",
+                        "Your address above is where visitors find you.",
+                      ],
+                    ] as const
+                  ).map(([value, label, hint]) => (
+                    <label
+                      key={value}
+                      className="flex min-h-11 items-start gap-2 rounded-xl border p-3 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={label}
+                        checked={joinMethods.includes(value)}
+                        onChange={() =>
+                          changeJoinMethods(
+                            joinMethods.includes(value)
+                              ? joinMethods.filter((method) => method !== value)
+                              : [...joinMethods, value]
+                          )
+                        }
+                        className="mt-1 rounded border-input accent-brand-green-600"
+                      />
+                      <span>
+                        <span className="block font-medium">{label}</span>
+                        <span className="text-muted-foreground">{hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                  {fieldErrors.joinMethods && (
+                    <p className="inline-form-error">{fieldErrors.joinMethods}</p>
+                  )}
+                  {joinMethods.includes("meeting_point") && (
+                    <div className="space-y-2">
+                      <Label htmlFor="meetingPoint" required>
+                        Meeting point
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        This is shown publicly so visitors can find you.
+                      </p>
+                      <Input
+                        id="meetingPoint"
+                        value={meetingPoint}
+                        onChange={(e) => {
+                          setCategoryDetails((current) => ({
+                            ...current,
+                            meeting_point: e.target.value,
+                          }));
+                          clearErrors("meetingPoint");
+                        }}
+                        maxLength={200}
+                        placeholder="e.g. Outside the Hector Pieterson Museum, Soweto"
+                        aria-invalid={!!fieldErrors.meetingPoint}
+                      />
+                      {fieldErrors.meetingPoint && (
+                        <p className="inline-form-error">{fieldErrors.meetingPoint}</p>
+                      )}
+                    </div>
+                  )}
+                  {joinMethods.includes("pickup") && (
+                    <div className="space-y-2">
+                      <Label htmlFor="pickupAreas" required>
+                        Pickup areas
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        Separate places with commas, such as Sandton, Rosebank.
+                      </p>
+                      <Input
+                        id="pickupAreas"
+                        value={
+                          readCustomerAccess(categoryDetails.customer_access).serviceAreas ?? ""
+                        }
+                        onChange={(e) => {
+                          setCategoryDetails((current) => ({
+                            ...current,
+                            customer_access: {
+                              ...readCustomerAccess(current.customer_access),
+                              serviceAreas: e.target.value,
+                            },
+                          }));
+                          clearErrors("customer_access.serviceAreas");
+                        }}
+                        maxLength={2000}
+                        aria-invalid={!!fieldErrors["customer_access.serviceAreas"]}
+                      />
+                      {fieldErrors["customer_access.serviceAreas"] && (
+                        <p className="inline-form-error">
+                          {fieldErrors["customer_access.serviceAreas"]}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {readCustomerAccess(categoryDetails.customer_access).methods.includes(
+                    "visit"
+                  ) && (
+                    <label className="flex min-h-11 items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={readCustomerAccess(categoryDetails.customer_access).publishAddress}
+                        onChange={(e) =>
+                          setCategoryDetails((current) => ({
+                            ...current,
+                            customer_access: {
+                              ...readCustomerAccess(current.customer_access),
+                              publishAddress: e.target.checked,
+                            },
+                          }))
+                        }
+                        className="rounded border-input accent-brand-green-600"
+                      />
+                      Show my exact visitor address publicly
+                    </label>
+                  )}
+                </fieldset>
+              ) : (
+                <CustomerAccessFields
+                  storeNumber={storeNumber}
+                  onStoreNumberChange={setStoreNumber}
+                  value={readCustomerAccess(categoryDetails.customer_access)}
+                  onChange={(access) => {
+                    setCategoryDetails((current) => ({ ...current, customer_access: access }));
+                    setBusinessType(primaryBusinessType(access));
+                  }}
+                />
+              )}
 
               <BusinessContactFields
                 methods={contactMethods}
@@ -1328,7 +1525,7 @@ export default function EditBusinessPage() {
                     Your operating hours are derived from the trading days and hours above.
                   </p>
                 </div>
-              ) : (
+              ) : tourismGroup === "A" ? null : (
                 <div className="space-y-3">
                   <p className="text-sm font-medium">Opening hours</p>
                   <BusinessHoursFields value={hours} onChange={setHours} />

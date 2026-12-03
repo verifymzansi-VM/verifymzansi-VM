@@ -26,7 +26,7 @@ begin
       'active_events',count(*) filter(where kind='event' and status='live' and visible_until>statement_timestamp()
         and exists(select 1 from private.event_details e where e.post_id=posts.id and e.ends_at>statement_timestamp())),
       'rejected_listings',count(*) filter(where kind='listing' and status='rejected'),
-      'pending_listings',count(*) filter(where kind='listing' and status='pending_moderation'),
+      'pending_listings',count(*) filter(where status='pending_moderation'),
       'expiring_listings',count(*) filter(where kind='listing' and status='live' and s.shown_until>statement_timestamp()
         and s.shown_until<statement_timestamp()+interval '7 days'),
       'expiring_events',count(*) filter(where kind='event' and status='live' and visible_until>statement_timestamp()
