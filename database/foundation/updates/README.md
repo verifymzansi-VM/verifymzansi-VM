@@ -9790,7 +9790,12 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (update starting 2e86a6f43c63865e672c1f1b); production fingerprint after it
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
-- `20261203200027_sponsors_and_institutions.sql`: pending; apply-first (before
-  its pull request merges)
+- `20261203200027_sponsors_and_institutions.sql`: applied 2026-12-03 22:24
+  UTC; apply-first, owner-approved, Supabase SQL editor (built-in browser);
+  file from raw GitHub at d6a5cd74 with sha256 checked in the page (update
+  starting 503485203499a321eb8ce5ae); preflight before: not applied, every
+  count 0; after: already applied; production fingerprint after it
+  (fingerprint.sql, read-only) matched the full replay (except the known
+  schema grant difference)
 
 <!-- applied-register:end -->
