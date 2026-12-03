@@ -505,17 +505,14 @@ console.log(
   `Identity review consent checks passed: ${checks.length} in ${Math.round((Date.now() - started) / 1000)} s.`
 );
 
-/** api.evidence_upload_target (the website's server, before it stores an
- * owner's evidence file): only the owner's file that waits for its upload,
- * on an open case of a live account. */
 /**
  * The website's ID and selfie upload commands on the replayed schema (moved
  * from an in-memory test that loaded only the November update): the pair is
- * registered once, the staged number is erased, a completed upload keeps its
+ * registered once, the staged number is erased, a file keeps its first content
  * receipt, an expired staged ID no longer counts, and a session that ends
  * during the upload stops it.
  */
-async function uploadPathChecks({ rpc, call, sql, createUser }) {
+async function uploadPathChecks({ rpc, call, sql, sqlFails, createUser }) {
   const staged = async (label) => {
     const who = await createUser(label);
     await call(
@@ -610,14 +607,30 @@ async function uploadPathChecks({ rpc, call, sql, createUser }) {
   const uploads = await call("get_my_frontend_verification_uploads", {}, pair.who);
   assert.deepEqual(uploads.map((u) => u.purpose).sort(), ["id_front", "selfie"]);
   assert.ok(!JSON.stringify(uploads).includes(pair.number.fingerprint), "fingerprint shown");
-  // A completed upload keeps its first content receipt: a different one is
-  // refused and the case version does not move.
-  const caseVersion = () => sql(`select version from private.evidence_cases where id='${caseId}';`);
+  // A file keeps its first content receipt: a different one is refused at
+  // the receipt check, and the file, its receipt and the case do not move.
+  const kept = await staged("uploads-receipt");
+  const artifact = kept.upload.artifact_id;
+  const firstReceipt = "a".repeat(64);
+  sql(
+    `update private.evidence_artifacts set content_sha256='${firstReceipt}' where id='${artifact}';`
+  );
+  const keptCase = sql(`select case_id from private.evidence_artifacts where id='${artifact}';`);
+  const caseVersion = () =>
+    sql(`select version from private.evidence_cases where id='${keptCase}';`);
   const versionBefore = caseVersion();
-  assert.throws(() =>
+  assert.match(
+    sqlFails(
+      `select internal.complete_evidence_upload('${artifact}','${"5".repeat(64)}','${"9".repeat(64)}',128);`,
+      "PT409"
+    ),
+    /content receipt changed/
+  );
+  assert.equal(
     sql(
-      `select internal.complete_evidence_upload('${pair.upload.artifact_id}','${"5".repeat(64)}','${"9".repeat(64)}',128);`
-    )
+      `select content_sha256||'|'||state from private.evidence_artifacts where id='${artifact}';`
+    ),
+    `${firstReceipt}|intent`
   );
   assert.equal(caseVersion(), versionBefore);
 
@@ -650,6 +663,9 @@ async function uploadPathChecks({ rpc, call, sql, createUser }) {
   );
 }
 
+/** api.evidence_upload_target (the website's server, before it stores an
+ * owner's evidence file): only the owner's file that waits for its upload,
+ * on an open case of a live account. */
 async function evidenceUploadTargetChecks({ rpc, call, sql, createUser }) {
   const owner = await createUser("upload-target-owner");
   const other = await createUser("upload-target-other");
