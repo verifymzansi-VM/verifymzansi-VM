@@ -7,7 +7,6 @@ import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
 import { verifyPublicTurnstile } from "@/lib/utils/public-mutation-route";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: () => ({}),
@@ -21,11 +20,6 @@ vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientIp: () => "192.0.2.30",
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired reports table used");
-  }),
 }));
 const id = (n: number) => `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`;
 const rpc = vi.fn(),
@@ -79,7 +73,6 @@ it("uses the native service command with the exact selected reason, represented 
     p_reporter_id: id(2),
     p_reporter_ip_hmac: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
   });
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 it("allows a genuine anonymous reporter but refuses an unavailable authentication check", async () => {
   authenticateCaller.mockRejectedValueOnce(new FoundationSessionError(401));

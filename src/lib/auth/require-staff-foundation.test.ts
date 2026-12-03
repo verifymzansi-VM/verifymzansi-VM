@@ -5,7 +5,6 @@ import {
   readFoundationServerSession,
   FoundationServerSessionError,
 } from "@/lib/foundation/server-session";
-import { createClient } from "@/lib/supabase/server";
 import type { User } from "@supabase/supabase-js";
 import type { FoundationAuthenticatedApi } from "@/lib/foundation/authenticated-api";
 const { redirect } = vi.hoisted(() => ({
@@ -19,7 +18,6 @@ vi.mock("@/lib/foundation/server-session", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   readFoundationServerSession: vi.fn(),
 }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 const id = "00000000-0000-4000-8000-000000000001";
 const user: User = {
   id,
@@ -69,7 +67,6 @@ it("uses the canonical native role and never the retired profile client", async 
     role: "moderator",
     assignedCapabilities: ["queue:view"],
   });
-  expect(createClient).not.toHaveBeenCalled();
 });
 it("does not turn an Auth metadata admin claim into a staff assignment", async () => {
   read.mockResolvedValue(session(null));
@@ -113,5 +110,4 @@ it.each([
 ] as const)("keeps native failure %s separate from a source fallback", async (status, path) => {
   read.mockRejectedValue(new FoundationServerSessionError(status));
   await expect(requireStaff()).rejects.toThrow("redirect:" + path);
-  expect(createClient).not.toHaveBeenCalled();
 });

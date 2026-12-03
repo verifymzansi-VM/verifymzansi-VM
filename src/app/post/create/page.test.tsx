@@ -13,40 +13,31 @@ vi.mock("@/lib/hidden-features", async (importOriginal) => ({
 }));
 vi.mock("@/lib/foundation/post-templates", () => ({ readMyPostTemplates: vi.fn() }));
 
-const {
-  mockReadSession,
-  mockRpc,
-  mockLegacyClient,
-  SessionError,
-  mockFetch,
-  mockRedirect,
-  mockPush,
-} = vi.hoisted(() => {
-  class RedirectError extends Error {
-    digest = "NEXT_REDIRECT";
-    constructor(public url: string) {
-      super(`NEXT_REDIRECT;${url}`);
+const { mockReadSession, mockRpc, SessionError, mockFetch, mockRedirect, mockPush } = vi.hoisted(
+  () => {
+    class RedirectError extends Error {
+      digest = "NEXT_REDIRECT";
+      constructor(public url: string) {
+        super(`NEXT_REDIRECT;${url}`);
+      }
     }
-  }
-  class SessionError extends Error {
-    constructor(readonly status: 401 | 403 | 503) {
-      super("A verified account page session is required");
+    class SessionError extends Error {
+      constructor(readonly status: 401 | 403 | 503) {
+        super("A verified account page session is required");
+      }
     }
+    return {
+      mockReadSession: vi.fn(),
+      mockRpc: vi.fn(),
+      SessionError,
+      mockFetch: vi.fn(),
+      mockPush: vi.fn(),
+      mockRedirect: vi.fn((url: string) => {
+        throw new RedirectError(url);
+      }),
+    };
   }
-  return {
-    mockReadSession: vi.fn(),
-    mockRpc: vi.fn(),
-    mockLegacyClient: vi.fn(() => {
-      throw new Error("old backend client used");
-    }),
-    SessionError,
-    mockFetch: vi.fn(),
-    mockPush: vi.fn(),
-    mockRedirect: vi.fn((url: string) => {
-      throw new RedirectError(url);
-    }),
-  };
-});
+);
 
 /** The signed-in member (the verified session's account). */
 const ACCOUNT_ID = "00000000-0000-4000-8000-0000000000a9";
@@ -105,8 +96,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ createClient: mockLegacyClient }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mockLegacyClient }));
 vi.mock("@/lib/foundation/server-session", () => ({
   readFoundationServerSession: mockReadSession,
   FoundationServerSessionError: SessionError,
@@ -388,7 +377,6 @@ describe("CreatePostPage", () => {
       expect(screen.getByText(note)).toBeInTheDocument();
     }
     expect(mockRpc).toHaveBeenCalledWith("get_my_verification_case", {}, { get: false });
-    expect(mockLegacyClient).not.toHaveBeenCalled();
   });
 
   it("shows the finish-verification note when the verification read fails", async () => {

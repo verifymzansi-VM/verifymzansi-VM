@@ -2,15 +2,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { getStaffDashboard, getStaffNavCounts } from "./staff-dashboard";
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { readStaffHomeSummary } from "@/lib/foundation/staff-home-summary";
 vi.mock("@/lib/foundation/server-session", () => ({ readFoundationServerSession: vi.fn() }));
 vi.mock("@/lib/foundation/staff-home-summary", () => ({ readStaffHomeSummary: vi.fn() }));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend accessed");
-  }),
-}));
 const id = "11111111-1111-4111-8111-111111111111";
 const rpc = vi.fn();
 const overview = {
@@ -77,12 +71,10 @@ it("loads restored staff cards and badges from the verified caller's API", async
     decisions: 7,
   });
   expect(rpc).toHaveBeenCalledWith("get_staff_dashboard", {});
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 it("leaves an absent presentation contract unavailable instead of fabricating empty queues", async () => {
   rpc.mockResolvedValue({ data: { ...overview, restored_queues: undefined }, error: null });
   expect(await getStaffDashboard(id)).toBeNull();
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 it("refuses a caller change before querying and never falls back after a native refusal", async () => {
   expect(await getStaffDashboard("22222222-2222-4222-8222-222222222222")).toBeNull();
@@ -90,5 +82,4 @@ it("refuses a caller change before querying and never falls back after a native 
   rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
   expect(await getStaffDashboard(id)).toBeNull();
   expect(await getStaffNavCounts(id)).toEqual({});
-  expect(createAdminClient).not.toHaveBeenCalled();
 });

@@ -56,12 +56,7 @@ const DESKTOP_ONLY_SPECS = [
   "immersive-viewer.spec.ts",
   "posting-forms.spec.ts",
 ];
-const PHONE_IGNORE = [
-  "visual-regression.spec.ts",
-  "launch-config.spec.ts",
-  "owner-pictures.spec.ts",
-  ...DESKTOP_ONLY_SPECS,
-];
+const PHONE_IGNORE = ["visual-regression.spec.ts", "launch-config.spec.ts", ...DESKTOP_ONLY_SPECS];
 
 // WebKit has no fake camera flags: every WebKit context (the mobile-safari
 // project) gets a test-only camera picture instead (e2e/support/webkit-fake-camera.ts).
@@ -72,10 +67,9 @@ export default defineConfig({
   // The picture checks run only inside the pinned Playwright image
   // (scripts/foundation-visual.mjs, playwright.visual.config.ts).
   // launch-config.spec.ts needs the launch-configuration build and runs only
-  // in playwright.launch-config.config.ts, as does owner-pictures.spec.ts
-  // (pictures for the owner, kept in that lane's artifact). Kept a literal:
+  // in playwright.launch-config.config.ts. Kept a literal:
   // scripts/lib/check-changes.mjs reads it from this file's text.
-  testIgnore: ["visual-regression.spec.ts", "launch-config.spec.ts", "owner-pictures.spec.ts"],
+  testIgnore: ["visual-regression.spec.ts", "launch-config.spec.ts"],
   globalSetup: "./e2e/foundation/global.setup.ts",
   outputDir: "test-results/foundation",
   fullyParallel: false,

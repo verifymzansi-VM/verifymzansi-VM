@@ -16,17 +16,6 @@ vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
 }));
-// The retired backend must never be reached from these routes.
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
-}));
 
 const csrf = "c".repeat(64);
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-111111111111";

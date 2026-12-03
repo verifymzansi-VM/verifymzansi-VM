@@ -22,11 +22,6 @@ vi.mock("@/lib/security/security-events", () => ({
   recordSecurityEvent: vi.fn(),
   securityContext: () => ({}),
 }));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => {
-    throw new Error("retired backend");
-  },
-}));
 
 // Each sweep calls every route; the coverage lane in CI runs several times slower.
 vi.setConfig({ testTimeout: 60_000 });

@@ -8631,10 +8631,12 @@ No challenge, rate-limit or private-table access restriction was relaxed.
 `src/lib/foundation/public-browse-sql.test.ts` executes the actual SQL update on
 isolated embedded PostgreSQL, including repeat application, populated event
 pagination, all six formats, revoked visibility, owner/revision checks and
-denied browser table access. It is supplementary SQL evidence, not a complete
-hosted authentication/provider or recovery rehearsal. Live preflight and role
-checks also passed after application; the security advisor's existing
-leaked-password protection warning remained unchanged.
+denied browser table access (that test was removed later, once newer updates
+replaced these functions; the database behaviour suite covers them). It was
+supplementary SQL evidence, not a complete hosted authentication/provider or
+recovery rehearsal. Live preflight and role checks also passed after
+application; the security advisor's existing leaked-password protection warning
+remained unchanged.
 
 ## Native report suspensions and bans
 

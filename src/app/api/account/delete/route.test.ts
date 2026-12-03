@@ -6,8 +6,6 @@ import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { foundationLatestSignIn } from "@/lib/foundation/sign-in-claims";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import type * as HiddenFeatures from "@/lib/hidden-features";
 
 // Through the real owner route (origin, CSRF, limits, session), with only the
@@ -20,16 +18,6 @@ vi.mock("@/lib/foundation/runtime-connection", () => ({
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "client" }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
-}));
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 // The route is hidden until it works (src/lib/hidden-features.ts); these
 // tests switch it on to keep the code behind the switch checked.
@@ -154,8 +142,6 @@ it("closes the account of a fresh password sign-in and reports the planned dates
     eraseBy: "2026-12-24T10:00:00.000Z",
   });
   expect(rpc).toHaveBeenCalledWith("close_my_account", {}, { get: false });
-  expect(createAdminClient).not.toHaveBeenCalled();
-  expect(createClient).not.toHaveBeenCalled();
 });
 
 it("expires the session cookies once the account is closed, and only then", async () => {

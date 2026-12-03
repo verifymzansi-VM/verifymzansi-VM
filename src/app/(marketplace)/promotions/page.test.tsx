@@ -26,8 +26,7 @@ async function renderPage() {
   render(await ShowroomWithData(showroomProps));
 }
 
-const { mockCreateClient, mockCookies, mockGetOwnerColumn } = vi.hoisted(() => ({
-  mockCreateClient: vi.fn(),
+const { mockCookies, mockGetOwnerColumn } = vi.hoisted(() => ({
   mockCookies: vi.fn(),
   mockGetOwnerColumn: vi.fn(),
 }));
@@ -43,10 +42,6 @@ vi.mock("@/lib/showroom/feed", () => ({
 
 vi.mock("next/headers", () => ({
   cookies: mockCookies,
-}));
-
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: mockCreateClient,
 }));
 
 vi.mock("@/components/showrooms/showroom-card-carousel", () => ({
@@ -80,56 +75,6 @@ vi.mock("@/lib/utils/placeholder-content", () => ({
   },
 }));
 
-function createQueryResult<T>(data: T) {
-  const builder = {
-    select: vi.fn(() => builder),
-    eq: vi.fn(() => builder),
-    or: vi.fn(() => builder),
-    order: vi.fn(() => builder),
-    limit: vi.fn(() => builder),
-    then: (resolve: (value: { data: T }) => unknown) => Promise.resolve(resolve({ data })),
-  };
-
-  return builder;
-}
-
-function createRejectedQueryResult(message = "Query failed") {
-  const builder = {
-    select: vi.fn(() => builder),
-    eq: vi.fn(() => builder),
-    or: vi.fn(() => builder),
-    order: vi.fn(() => builder),
-    limit: vi.fn(() => builder),
-    then: (_resolve: unknown, reject?: (reason: Error) => unknown) =>
-      reject ? Promise.resolve(reject(new Error(message))) : Promise.reject(new Error(message)),
-    catch: (reject: (reason: Error) => unknown) => Promise.resolve(reject(new Error(message))),
-  };
-
-  return builder;
-}
-
-function createSupabaseClient({
-  businesses,
-  promotions,
-}: {
-  businesses: unknown[];
-  promotions: unknown[];
-}) {
-  return {
-    from: (table: string) => {
-      if (table === "businesses") {
-        return createQueryResult(businesses);
-      }
-
-      if (table === "promotions") {
-        return createQueryResult(promotions);
-      }
-
-      throw new Error(`Unexpected table ${table}`);
-    },
-  };
-}
-
 describe("PromotionsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -141,8 +86,6 @@ describe("PromotionsPage", () => {
   });
 
   it("shows tourism businesses and events from the showroom feed", async () => {
-    const supabase = createSupabaseClient({ businesses: [], promotions: [] });
-    mockCreateClient.mockResolvedValue(supabase);
     const items = [
       { id: "event-1", type: "promotion", href: "/tourism-events/event-1", title: "Event" },
       { id: "lodge-1", type: "business", href: "/tourism-events/lodge-1", title: "Lodge" },
@@ -161,13 +104,6 @@ describe("PromotionsPage", () => {
   });
 
   it("passes the tourism-led decorative background into the showroom", async () => {
-    mockCreateClient.mockResolvedValue(
-      createSupabaseClient({
-        businesses: [],
-        promotions: [],
-      })
-    );
-
     await renderPage();
 
     expect(carouselSpy).toHaveBeenCalledWith(
@@ -181,13 +117,6 @@ describe("PromotionsPage", () => {
   });
 
   it("shows no trust strip under the tourism showroom", async () => {
-    mockCreateClient.mockResolvedValue(
-      createSupabaseClient({
-        businesses: [],
-        promotions: [],
-      })
-    );
-
     await renderPage();
 
     expect(screen.queryByText("Phone & ID checked")).not.toBeInTheDocument();
@@ -195,9 +124,6 @@ describe("PromotionsPage", () => {
 
   it("renders the tourism empty state when owner detection and hero queries fail", async () => {
     mockGetOwnerColumn.mockRejectedValue(new Error("Supabase probe failed"));
-    mockCreateClient.mockResolvedValue({
-      from: () => createRejectedQueryResult(),
-    });
 
     await renderPage();
 

@@ -7,7 +7,6 @@ import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { FoundationMediaError, uploadFoundationMedia } from "@/lib/foundation/media-upload";
 import { setFoundationAvatar, FoundationProfileError } from "@/lib/foundation/account-profile";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: () => ({}),
 }));
@@ -24,11 +23,6 @@ vi.mock("@/lib/foundation/account-profile", async (original) => ({
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "fixture-ip" }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 const api = {};
 const service = {};
@@ -84,7 +78,6 @@ it("uploads through the native media journal and links only the owned object at 
   });
   expect(await response.json()).toMatchObject({ success: true, revision: 4 });
   expect(response.headers.get("cache-control")).toContain("no-store");
-  expect(createAdminClient).not.toHaveBeenCalled();
   expect(vi.mocked(checkRateLimit).mock.calls.map(([options]) => options)).toEqual([
     { key: "fixture-ip", action: "profile:avatar", degradedMode: "block" },
     { key: object, action: "profile:avatar", degradedMode: "block" },
@@ -95,7 +88,6 @@ it("keeps the previous avatar intact when a concurrent edit makes the revision s
   const response = await POST(request());
   expect(response.status).toBe(412);
   expect((await response.json()).error).toMatch(/Reload/);
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 it("tells the member when photo uploads are paused for the month, keeping the old avatar", async () => {
   vi.mocked(uploadFoundationMedia).mockRejectedValue(
