@@ -5,6 +5,7 @@ import {
   applyToFoundationOrganisation,
   FoundationOrganisationError,
   input,
+  leaveFoundationOrganisation,
   updateMyFoundationApplication,
 } from "@/lib/foundation/organisations";
 import { readAffiliationWorkspace } from "@/lib/foundation/affiliation-workspace";
@@ -22,6 +23,8 @@ const schema = z.discriminatedUnion("action", [
       shareRepresentativeName: z.boolean().default(false),
     }),
   }),
+  // The business leaves an organisation; the tag goes at once.
+  z.object({ action: z.literal("leave"), affiliationId: z.uuid() }),
   z.object({
     action: z.enum(["respond", "withdraw"]),
     applicationId: z.uuid(),
@@ -35,12 +38,12 @@ export async function GET(request: NextRequest) {
     const { applications, affiliations } = await readAffiliationWorkspace(api);
     return {
       applications,
-      affiliations: affiliations.map((row) => ({ ...row, status: "active" })),
+      affiliations: affiliations.map((row) => ({ ...row, status: row.status ?? "active" })),
     };
   });
 }
 
-/** POST /api/affiliations — request affiliation (with consent), respond, withdraw. */
+/** POST /api/affiliations — request affiliation (with consent), respond, withdraw, leave. */
 export async function POST(request: NextRequest) {
   return handleOrganisationRoute(request, "organisation:apply", true, async (api, body) => {
     const value = input(schema, body);
@@ -53,6 +56,12 @@ export async function POST(request: NextRequest) {
         consent: value.consent.accepted,
         reason: value.reason || undefined,
         member_reference: value.reference || undefined,
+      });
+      return { success: true, data: result.id };
+    }
+    if (value.action === "leave") {
+      const result = await leaveFoundationOrganisation(api, {
+        affiliation_id: value.affiliationId,
       });
       return { success: true, data: result.id };
     }

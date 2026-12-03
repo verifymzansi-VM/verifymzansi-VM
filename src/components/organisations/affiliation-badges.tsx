@@ -48,17 +48,16 @@ function useAffiliations(businessId: string | null | undefined): PublicAffiliati
 }
 
 /**
- * Small, secondary organisation line for a business card. The business stays
+ * Small, secondary organisation line for a post card in any section. The business stays
  * the main subject; VerifyMzansi verification is shown separately.
  */
 export function AffiliationBadge({ businessId }: { businessId: string | null | undefined }) {
   const affiliations = useAffiliations(businessId);
   const first = affiliations[0];
   if (!first) return null;
-  const text =
-    first.sponsored && first.sponsorship_label
-      ? first.sponsorship_label
-      : `${first.label} — ${first.organisation_name}`;
+  // Fixed wording: "Supported by {organisation}", "Member of {organisation}"
+  // or "Part of the {programme} programme".
+  const text = first.sponsored && first.sponsorship_label ? first.sponsorship_label : first.label;
   return (
     <p
       className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] leading-4 text-muted-foreground"

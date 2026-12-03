@@ -281,3 +281,24 @@ export async function livePosts(h, owner, count = 1) {
       select p.id,n.id,${lit(owner.id)},now()-interval '1 hour' from p join n using (r);`);
   return ids;
 }
+
+/**
+ * Moves `posts` of `owner` (from livePosts) onto paid Individual slots (a
+ * complete payment and a retail_paid grant each): an organisation's tag shows
+ * only on a paid or sponsored post (20261203200027_sponsors_and_institutions.sql).
+ */
+export async function payForPosts(h, owner, posts) {
+  const list = `array[${posts.map(lit).join(",")}]::uuid[]`;
+  await h.seed(`
+    with plan as (select id from private.plan_versions where plan_code='individual_30d' order by version desc limit 1),
+      p as (select id as post,row_number() over () r from unnest(${list}) id),
+      pay as (insert into private.payments(owner_id,product_kind,plan_version_id,amount_cents,currency,snapshot,status,fulfillment_status,completed_at,provider)
+          select ${lit(owner.id)},'plan',plan.id,6900,'ZAR',jsonb_build_object('r',p.r),'complete','fulfilled',now(),'invoice' from p,plan
+          returning id,(snapshot->>'r')::integer r),
+      e as (insert into private.entitlements(owner_id,source,payment_id,slot_capacity,max_photos,max_videos,starts_at,ends_at,status)
+          select ${lit(owner.id)},'retail_paid',pay.id,1,10,1,now()-interval '1 day',now()+interval '30 days','active' from pay
+          returning id,payment_id)
+    update private.post_activations a set entitlement_id=e.id
+      from e join pay on pay.id=e.payment_id join p on p.r=pay.r
+      where a.post_id=p.post and a.released_at is null;`);
+}

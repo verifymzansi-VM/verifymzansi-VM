@@ -9,6 +9,9 @@ import {
   decideFoundationApplication,
   hashFoundationInviteToken,
   inviteFoundationOrganisationAdmin,
+  joinFoundationOrganisationByInvite,
+  leaveFoundationOrganisation,
+  readFoundationOrganisationReport,
   readFoundationOrganisationApplications,
   readFoundationPostAffiliations,
   updateFoundationOrganisation,
@@ -187,5 +190,64 @@ describe("foundation organisations adapter", () => {
           reason: "Synthetic",
         })
       ).rejects.toMatchObject({ reason: "invalid" });
+  });
+});
+
+describe("sponsors and institutions adapters", () => {
+  it("joins by a business invitation with consent, sending only the token's hash", async () => {
+    const token = createFoundationInviteToken();
+    const client = api({
+      data: { organisation_slug: "synthetic-chamber", affiliation_id: id },
+      error: null,
+    });
+    await joinFoundationOrganisationByInvite(client, {
+      token,
+      consent: true,
+      member_reference: "CH-1",
+    });
+    expect(client.rpc).toHaveBeenCalledWith("join_organisation_by_invite", {
+      p_token_hash: createHash("sha256").update(token).digest("hex"),
+      p_consent: true,
+      p_member_reference: "CH-1",
+    });
+    await expect(
+      joinFoundationOrganisationByInvite(client, { token, consent: false })
+    ).rejects.toMatchObject({ reason: "invalid" });
+  });
+
+  it("maps a self-approval refusal to its own reason", async () => {
+    const client = api({ data: null, error: { code: "PT403", details: "self_approval" } });
+    await expect(
+      decideFoundationApplication(client, { application_id: id, decision: "approve" })
+    ).rejects.toMatchObject({ reason: "self_approval" });
+  });
+
+  it("leaves an organisation and reads the counts-only report", async () => {
+    const left = api({ data: { id, status: "ended" }, error: null });
+    expect(await leaveFoundationOrganisation(left, { affiliation_id: id })).toEqual({
+      id,
+      status: "ended",
+    });
+    expect(left.rpc).toHaveBeenCalledWith("leave_organisation", { p_affiliation: id });
+    const report = {
+      organisation_name: "Synthetic Chamber",
+      generated_at: "2026-12-02T10:00:00+00:00",
+      live_posts: 1,
+      by_section: { market: 0, business: 1, tourism_events: 0 },
+      by_province: [{ province: "gp", posts: 1 }],
+      businesses: 1,
+      id_reviewed: 1,
+      cipc_registered: 0,
+      places: { capacity: 10, used: 1, waiting: 0 },
+      views: 4,
+      enquiries: 1,
+    };
+    const read = api({ data: report, error: null });
+    expect(await readFoundationOrganisationReport(read, { organisation_id: id })).toEqual(report);
+    // A personal field in the answer is refused.
+    const leaky = api({ data: { ...report, account_id: id }, error: null });
+    await expect(
+      readFoundationOrganisationReport(leaky, { organisation_id: id })
+    ).rejects.toMatchObject({ reason: "unavailable" });
   });
 });

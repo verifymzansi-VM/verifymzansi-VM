@@ -8,8 +8,9 @@ import { createFoundationServiceApi } from "./service-api";
 import { FoundationSessionError } from "./request-api";
 import { foundationNoStore } from "./owner-route";
 import { settleStaffCommand, staffCommandRefusal } from "./staff-command";
-import { putImmutableR2Bytes } from "../services/storage";
+import { getR2ObjectBytes, putImmutableR2Bytes } from "../services/storage";
 import { decryptData, encryptData } from "../utils/encryption";
+import { detectMimeFromMagicBytes } from "../utils/file-validation";
 import { enforceMutationRequest } from "../utils/mutation-guard";
 import { checkRateLimit, getClientRateLimitIdentity } from "../utils/rate-limit";
 import { RequestBodyTooLargeError } from "../utils/request-body";
@@ -24,7 +25,31 @@ export const reservation = z.strictObject({
   owner_id: z.uuid(),
   completed: z.boolean(),
 });
-export const privateBucket = () => process.env.R2_PRIVATE_BUCKET || "verifymzansi-private";
+const privateBucket = () => process.env.R2_PRIVATE_BUCKET || "verifymzansi-private";
+
+// Reads one stored evidence file back for staff: the object must belong to the
+// case, its stored and decrypted bytes must match the recorded hashes, and the
+// decrypted bytes must still be the recorded file type.
+export async function readStoredEvidence(
+  object: {
+    object_key: string;
+    sha256: string;
+    content_sha256: string;
+    size_bytes: number;
+    mime: string;
+  },
+  caseId: string
+) {
+  if (!object.object_key.startsWith(`evidence/${caseId}/`))
+    throw new Error("Evidence target changed");
+  const stored = await getR2ObjectBytes(privateBucket(), object.object_key);
+  if (!stored || stored.bytes.length !== object.size_bytes || sha(stored.bytes) !== object.sha256)
+    throw new Error("Evidence integrity could not be confirmed");
+  const bytes = await decryptData(Buffer.from(stored.bytes));
+  if (sha(bytes) !== object.content_sha256 || detectMimeFromMagicBytes(bytes) !== object.mime)
+    throw new Error("Evidence content changed");
+  return bytes;
+}
 
 type Caller = Awaited<
   ReturnType<ReturnType<typeof createFoundationRouteContext>["authenticateCaller"]>

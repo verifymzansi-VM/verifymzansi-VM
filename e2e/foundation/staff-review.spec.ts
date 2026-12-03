@@ -13,7 +13,6 @@ import {
   takeSelfieForManualReview,
   withSyntheticCamera,
 } from "./support/synthetic-camera";
-import { requireOnlyKnownBreak } from "./support/known-break";
 import { isMultipartForm } from "./support/multipart";
 import { endedWithTest } from "./support/route-teardown";
 import {
@@ -61,13 +60,7 @@ import {
 //   - the operations page is hidden (production's switch values), or, in the
 //     launch-configuration build, shows its panels from the live backend.
 //
-// One step is broken today and is marked test.fail(), pinned to its exact
-// known symptom (characterise, support/known-break.ts); any other outcome
-// turns the run red:
-// - "the per-section review queue lists the waiting post": D3B-02, fixed by
-//   M6.3. The section page reads the retired backend for its content queue.
-// The tests share the members and run in order; a failure skips the rest, so
-// the marked step comes last.
+// The tests share the members and run in order; a failure skips the rest.
 //
 // The email job (runOpsJob) delivers the website's own emails to the copy's
 // mail catcher through its loopback relay, which never reaches a provider.
@@ -385,9 +378,6 @@ test.describe("staff review with an authenticator", () => {
     posts.approved.name = `Reviewed Studio ${ref}`;
     posts.waiting.name = `Waiting Studio ${ref}`;
   });
-
-  // A marked step may fail only through its known break (support/known-break.ts).
-  test.afterEach(({}, testInfo) => requireOnlyKnownBreak(testInfo));
 
   test.afterAll(async () => {
     // Leave no public or waiting post behind: the copy's showroom and staff

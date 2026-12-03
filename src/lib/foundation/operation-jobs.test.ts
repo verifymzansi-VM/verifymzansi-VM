@@ -906,9 +906,9 @@ it("declares and delivers the sold-post notice within the database's kind limit"
   expect(await run()).toMatchObject({ succeeded: 1 });
   const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
   expect(lists.flat()).toEqual(expect.arrayContaining(["post_sold", "post_kept"]));
-  // 29 kinds since the package team invitation (plan B4), each claim within it.
-  expect(new Set(lists.flat()).size).toBe(29);
-  for (const list of lists) expect(list.length).toBeLessThanOrEqual(26);
+  // 34 kinds since the organisation emails (20261203200027), each claim within it.
+  expect(new Set(lists.flat()).size).toBe(34);
+  for (const list of lists) expect(list.length).toBeLessThanOrEqual(31);
   expect(deliver).toHaveBeenCalledExactlyOnceWith(
     "synthetic@example.invalid",
     "post_sold",
@@ -1147,32 +1147,32 @@ describe("a database without the newer kinds", () => {
     refuse("unsupported mail kind");
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    // The newest kinds are dropped first (the package team invitation, the invoice email, the sticker renewal reminder, the
+    // The newest kinds are dropped first (the organisation emails, the package team invitation, the invoice email, the sticker renewal reminder, the
     // staff deadline emails, the free credit reminder, the term-ending notice,
     // the renewal reminder, then the ID-returned notice), then the sold and
     // kept notices.
-    expect(lists.map((l) => l.length)).toEqual([3, 26, 25, 24, 23, 20, 19, 18, 17, 16, 14, 14]);
-    expect(lists[4]).not.toContain("sticker_renewal_reminder");
-    expect(lists[4]).toContain("staff_report");
-    expect(lists[5]).not.toContain("staff_report");
-    expect(lists[5]).toContain("free_credit_reminder");
-    expect(lists[6]).not.toContain("free_credit_reminder");
-    expect(lists[6]).toContain("term_ending_notice");
-    expect(lists[8]).not.toContain("term_ending_notice");
-    expect(lists[7]).toContain("slot_renewal_reminder");
-    expect(lists[8]).not.toContain("slot_renewal_reminder");
-    expect(lists[8]).toContain("verification_returned");
-    expect(lists[9]).not.toContain("verification_returned");
-    expect(lists[9]).toContain("post_sold");
-    expect(lists[10]).not.toContain("post_sold");
-    expect(lists[10]).not.toContain("post_kept");
+    expect(lists.map((l) => l.length)).toEqual([3, 31, 26, 25, 24, 23, 20, 19, 18, 17, 16, 14, 14]);
+    expect(lists[5]).not.toContain("sticker_renewal_reminder");
+    expect(lists[5]).toContain("staff_report");
+    expect(lists[6]).not.toContain("staff_report");
+    expect(lists[6]).toContain("free_credit_reminder");
+    expect(lists[7]).not.toContain("free_credit_reminder");
+    expect(lists[7]).toContain("term_ending_notice");
+    expect(lists[9]).not.toContain("term_ending_notice");
+    expect(lists[8]).toContain("slot_renewal_reminder");
+    expect(lists[9]).not.toContain("slot_renewal_reminder");
+    expect(lists[9]).toContain("verification_returned");
+    expect(lists[10]).not.toContain("verification_returned");
+    expect(lists[10]).toContain("post_sold");
+    expect(lists[11]).not.toContain("post_sold");
+    expect(lists[11]).not.toContain("post_kept");
   });
   it("claims the earlier kinds after a list-length refusal, and keeps using them", async () => {
     refuse("supported mail kinds required");
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
     // The follow-up claim keeps the earlier list instead of asking again.
-    expect(lists.map((l) => l.length)).toEqual([3, 26, 25, 24, 23, 20, 19, 18, 17, 16, 14, 14]);
+    expect(lists.map((l) => l.length)).toEqual([3, 31, 26, 25, 24, 23, 20, 19, 18, 17, 16, 14, 14]);
   });
   it("drops only the invoice email for a database without that update", async () => {
     queue(job({ kind: "sticker_renewal_reminder", subject_id: id }));
@@ -1185,9 +1185,9 @@ describe("a database without the newer kinds", () => {
     );
     await run();
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length).slice(0, 4)).toEqual([3, 26, 25, 24]);
-    expect(lists[3]).toContain("sticker_renewal_reminder");
-    expect(lists[3]).not.toContain("invoice_issued");
+    expect(lists.map((l) => l.length).slice(0, 5)).toEqual([3, 31, 26, 25, 24]);
+    expect(lists[4]).toContain("sticker_renewal_reminder");
+    expect(lists[4]).not.toContain("invoice_issued");
   });
   it("drops only the sticker renewal reminder for a database without that update", async () => {
     queue(job({ kind: "staff_report", subject_id: id }));
@@ -1200,9 +1200,9 @@ describe("a database without the newer kinds", () => {
     );
     await run();
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length).slice(0, 5)).toEqual([3, 26, 25, 24, 23]);
-    expect(lists[4]).toContain("staff_report");
-    expect(lists[4]).not.toContain("sticker_renewal_reminder");
+    expect(lists.map((l) => l.length).slice(0, 6)).toEqual([3, 31, 26, 25, 24, 23]);
+    expect(lists[5]).toContain("staff_report");
+    expect(lists[5]).not.toContain("sticker_renewal_reminder");
   });
   it("drops only the staff deadline emails for a database without that update", async () => {
     queue(job({ kind: "free_credit_reminder", credit_ends_at: "2026-12-01T10:00:00+00:00" }));
@@ -1215,10 +1215,10 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 26, 25, 24, 23, 20, 20]);
-    expect(lists[5]).toContain("free_credit_reminder");
+    expect(lists.map((l) => l.length)).toEqual([3, 31, 26, 25, 24, 23, 20, 20]);
+    expect(lists[6]).toContain("free_credit_reminder");
     for (const kind of ["staff_privacy_request", "staff_appeal", "staff_report"])
-      expect(lists[5]).not.toContain(kind);
+      expect(lists[6]).not.toContain(kind);
   });
   it("drops only the free credit reminder for a database without that update", async () => {
     queue(job({ kind: "slot_renewal_reminder", subject_id: id }));
@@ -1231,9 +1231,9 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 26, 25, 24, 23, 20, 19, 19]);
-    expect(lists[6]).toContain("term_ending_notice");
-    expect(lists[6]).not.toContain("free_credit_reminder");
+    expect(lists.map((l) => l.length)).toEqual([3, 31, 26, 25, 24, 23, 20, 19, 19]);
+    expect(lists[7]).toContain("term_ending_notice");
+    expect(lists[7]).not.toContain("free_credit_reminder");
   });
   it("drops only the term-ending notice for a database without that update", async () => {
     queue(job({ kind: "slot_renewal_reminder", subject_id: id }));
@@ -1246,9 +1246,9 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 26, 25, 24, 23, 20, 19, 18, 18]);
-    expect(lists[8]).toContain("slot_renewal_reminder");
-    expect(lists[7]).not.toContain("term_ending_notice");
+    expect(lists.map((l) => l.length)).toEqual([3, 31, 26, 25, 24, 23, 20, 19, 18, 18]);
+    expect(lists[9]).toContain("slot_renewal_reminder");
+    expect(lists[8]).not.toContain("term_ending_notice");
   });
   it("drops only the renewal reminder for a database without that update", async () => {
     queue(job({ kind: "verification_returned" }));
@@ -1261,9 +1261,9 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 26, 25, 24, 23, 20, 19, 18, 17, 17]);
-    expect(lists[8]).toContain("verification_returned");
-    expect(lists[8]).not.toContain("slot_renewal_reminder");
+    expect(lists.map((l) => l.length)).toEqual([3, 31, 26, 25, 24, 23, 20, 19, 18, 17, 17]);
+    expect(lists[9]).toContain("verification_returned");
+    expect(lists[9]).not.toContain("slot_renewal_reminder");
   });
   it("drops only the ID-returned notice for a database without that update", async () => {
     queue(job({ kind: "post_kept" }));
@@ -1276,9 +1276,9 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 26, 25, 24, 23, 20, 19, 18, 17, 16, 16]);
-    expect(lists[9]).toContain("post_kept");
-    expect(lists[9]).not.toContain("verification_returned");
+    expect(lists.map((l) => l.length)).toEqual([3, 31, 26, 25, 24, 23, 20, 19, 18, 17, 16, 16]);
+    expect(lists[10]).toContain("post_kept");
+    expect(lists[10]).not.toContain("verification_returned");
   });
   it("does not retry the claim after another invalid-parameter refusal", async () => {
     rpc.mockImplementation(async (name) =>
@@ -1787,6 +1787,6 @@ describe("staff deadline emails", () => {
       "sticker_business_id",
     ])
       expect(sql).toContain(`'${field}'`);
-    expect(sql).toContain("cardinality(p_supported_kinds) not between 1 and 29");
+    expect(sql).toContain("cardinality(p_supported_kinds) not between 1 and 34");
   });
 });

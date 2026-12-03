@@ -7,6 +7,8 @@ import {
 import { readRestoredCollection } from "@/lib/foundation/marketplace-read";
 import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import { notFound } from "next/navigation";
+import { BusinessAffiliationsSection } from "@/components/organisations/business-affiliations-section";
+import { readRestoredBusinessAffiliations } from "@/lib/foundation/public-business-affiliations";
 import { ContactActionTracker } from "@/components/analytics/contact-action-tracker";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
@@ -170,6 +172,10 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
     }),
   };
 
+  // Organisation tags (paid posts only), in every section.
+  const affiliations = await Promise.resolve()
+    .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [listing.id]))
+    .catch(() => []);
   const page = (
     <div className="flex min-h-screen flex-col">
       <Header />
@@ -200,6 +206,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
             similarSellers={similarSellers}
             showContactActions={true}
           />
+          <BusinessAffiliationsSection affiliations={affiliations} />
         </div>
       </main>
 

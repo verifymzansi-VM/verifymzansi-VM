@@ -184,6 +184,7 @@ export function PromotionsExplorer() {
       province: normalizeValue(currentSearchParams.get("province")),
       city: normalizeValue(currentSearchParams.get("city")),
       businessId: normalizeValue(currentSearchParams.get("business_id")),
+      organisation: normalizeValue(currentSearchParams.get("org")),
       eventState: normalizeValue(currentSearchParams.get("event_state")) as
         PromotionEventState | undefined,
       subcategory: normalizeValue(currentSearchParams.get("subcategory")),
@@ -204,6 +205,7 @@ export function PromotionsExplorer() {
         province: filters.province,
         city: filters.city,
         business_id: filters.businessId,
+        org: filters.organisation,
         event_state: filters.eventState,
         subcategory: filters.subcategory,
         event_type: filters.eventType,
@@ -237,6 +239,7 @@ export function PromotionsExplorer() {
     filters.province ||
     filters.city ||
     filters.businessId ||
+    filters.organisation ||
     filters.eventState ||
     filters.subcategory ||
     filters.eventType
@@ -349,6 +352,7 @@ export function PromotionsExplorer() {
         if (filters.query) params.set("q", filters.query);
         if (filters.province) params.set("province", filters.province);
         if (filters.city) params.set("city", filters.city);
+        if (filters.organisation) params.set("org", filters.organisation);
         params.set("page", String(filters.page));
         params.set("limit", activeTab === "all" ? String(MIXED_FEED_LIMIT) : "24");
 
@@ -517,6 +521,7 @@ export function PromotionsExplorer() {
     onClearQuery: clearQueryFilter,
     onClearAll: clearAllFilters,
     onBusinessClear: () => updateFilters({ business_id: undefined }),
+    onOrganisationChange: (value: string | undefined) => updateFilters({ org: value }),
   };
 
   // The grid is rendered only when it has results, so aria-controls must never

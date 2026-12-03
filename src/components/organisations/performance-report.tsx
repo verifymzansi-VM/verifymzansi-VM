@@ -1,184 +1,157 @@
-export interface PerformanceReportData {
-  period: { from: string; to: string };
-  participatingBusinesses: number;
-  activeBusinesses: number;
-  sponsoredBusinesses: number;
-  totalListings: number;
-  events: Record<string, number>;
-  profileViews: number;
-  topCategories: Array<{ category: string | null; businesses: number }>;
-  topLocations: Array<{ city: string | null; businesses: number }>;
-  weeklyTrend: Array<{ week: string; views: number; contacts: number }>;
-  /** Traffic VerifyMzansi sent to the sponsor itself (strip, home, index, showcase page). */
-  sponsorVisibility: { impressions: number; clicks: number; pageViews: number };
-}
+"use client";
 
-const METRICS: ReadonlyArray<[string, string]> = [
-  ["impression", "Impressions"],
-  ["search_appearance", "Search appearances"],
-  ["detail_view", "Listing & profile views"],
-  ["whatsapp_click", "WhatsApp clicks"],
-  ["phone_click", "Phone clicks"],
-  ["website_click", "Website clicks"],
-  ["save", "Saves"],
-  ["share", "Shares"],
-  ["showroom_appearance", "Showroom appearances"],
-  ["organisation_directory_appearance", "Directory appearances"],
+import { useState } from "react";
+import { Download } from "lucide-react";
+import type { FoundationOrganisationReport } from "@/lib/foundation/organisations";
+
+const SECTIONS: ReadonlyArray<[keyof FoundationOrganisationReport["by_section"], string]> = [
+  ["market", "Mzansi Market"],
+  ["business", "Mzansi Business"],
+  ["tourism_events", "Tourism & Events"],
 ];
 
 const date = new Intl.DateTimeFormat("en-ZA", {
   dateStyle: "medium",
+  timeStyle: "short",
   timeZone: "Africa/Johannesburg",
 });
 
-export function parsePerformanceReport(raw: unknown): PerformanceReportData | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Partial<PerformanceReportData>;
-  return {
-    period: r.period ?? { from: new Date().toISOString(), to: new Date().toISOString() },
-    participatingBusinesses: r.participatingBusinesses ?? 0,
-    activeBusinesses: r.activeBusinesses ?? 0,
-    sponsoredBusinesses: r.sponsoredBusinesses ?? 0,
-    totalListings: r.totalListings ?? 0,
-    events: r.events ?? {},
-    profileViews: r.profileViews ?? 0,
-    topCategories: r.topCategories ?? [],
-    topLocations: r.topLocations ?? [],
-    weeklyTrend: r.weeklyTrend ?? [],
-    sponsorVisibility: {
-      impressions: Number(r.sponsorVisibility?.impressions ?? 0),
-      clicks: Number(r.sponsorVisibility?.clicks ?? 0),
-      pageViews: Number(r.sponsorVisibility?.pageViews ?? 0),
-    },
-  };
+/** Quote a CSV cell and neutralise spreadsheet formulas (=, +, -, @). */
+function csvCell(value: unknown): string {
+  let text = value === null || value === undefined ? "" : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
 }
 
-/** Partnership Performance Report: aggregate counts only, never viewer identities. */
+/** The report as CSV rows: one measure per row, counts only. */
+function reportCsv(report: FoundationOrganisationReport): string {
+  const rows: unknown[][] = [
+    ["Measure", "Count"],
+    ["Live tagged posts", report.live_posts],
+    ...SECTIONS.map(([key, name]) => [`Live tagged posts: ${name}`, report.by_section[key]]),
+    ...report.by_province.map((row) => [
+      `Live tagged posts: province ${row.province?.toUpperCase() ?? "unknown"}`,
+      row.posts,
+    ]),
+    ["Linked businesses", report.businesses],
+    ["ID reviewed", report.id_reviewed],
+    ["CIPC registered", report.cipc_registered],
+    ["Places", report.places.capacity],
+    ["Places used", report.places.used],
+    ["Places waiting", report.places.waiting],
+    ["Views", report.views],
+    ["Enquiries", report.enquiries],
+  ];
+  return rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+/** Report version 1 (the Performance tab): counts only, no personal data. */
 export function PerformanceReport({
-  organisationName,
+  organisationId,
   report,
 }: {
-  organisationName: string;
-  report: PerformanceReportData;
+  organisationId: string;
+  report: FoundationOrganisationReport;
 }) {
-  const maxWeek = Math.max(1, ...report.weeklyTrend.map((w) => w.views));
+  const [error, setError] = useState<string | null>(null);
+
+  async function download() {
+    setError(null);
+    try {
+      // The latest counts, read again for the file.
+      const res = await fetch(`/api/foundation/organisations/manage/${organisationId}/report`);
+      if (!res.ok) throw new Error("report");
+      const latest = (await res.json()) as FoundationOrganisationReport;
+      const url = URL.createObjectURL(new Blob([reportCsv(latest)], { type: "text/csv" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `report-${latest.generated_at.slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("The report could not be downloaded. Please try again.");
+    }
+  }
+
+  const tiles: ReadonlyArray<[string, number]> = [
+    ["Live tagged posts", report.live_posts],
+    ["Linked businesses", report.businesses],
+    ["ID reviewed", report.id_reviewed],
+    ["CIPC registered", report.cipc_registered],
+    ["Places used", report.places.used],
+    ["Places waiting", report.places.waiting],
+    ["Views", report.views],
+    ["Enquiries", report.enquiries],
+  ];
   return (
     <article
-      className="space-y-5 rounded-xl border bg-card p-4 print:border-0 sm:p-6"
+      className="space-y-5 rounded-xl border bg-card p-4 sm:p-6"
       aria-labelledby="report-title"
     >
-      <header>
-        <p className="text-xs font-semibold text-brand-green">
-          VerifyMzansi Partnership Performance Report
-        </p>
-        <h2 id="report-title" className="font-display text-xl font-semibold">
-          {organisationName}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {date.format(new Date(report.period.from))} – {date.format(new Date(report.period.to))}
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="report-title" className="font-display text-xl font-semibold">
+            {report.organisation_name}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {date.format(new Date(report.generated_at))} SAST
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={download}
+          className="inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium"
+        >
+          <Download aria-hidden="true" className="h-4 w-4" />
+          Download CSV
+        </button>
       </header>
-
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          ["Participating businesses", report.participatingBusinesses],
-          ["Active businesses", report.activeBusinesses],
-          ["Sponsored businesses", report.sponsoredBusinesses],
-          ["Listings & posts", report.totalListings],
-        ].map(([name, value]) => (
-          <div key={String(name)} className="rounded-lg border p-3">
+        {tiles.map(([name, value]) => (
+          <div key={name} className="rounded-lg border p-3">
             <dt className="text-xs text-muted-foreground">{name}</dt>
             <dd className="font-display text-2xl font-semibold tabular-nums">
-              {Number(value).toLocaleString("en-ZA")}
+              {value.toLocaleString("en-ZA")}
             </dd>
           </div>
         ))}
       </dl>
-
-      <section>
-        <h3 className="text-sm font-semibold">Your programme on VerifyMzansi</h3>
-        <dl className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
-          {(
-            [
-              ["Partner logo views (strip, home, index)", report.sponsorVisibility.impressions],
-              ["Clicks to your showcase", report.sponsorVisibility.clicks],
-              ["Showcase page visits", report.sponsorVisibility.pageViews],
-            ] as const
-          ).map(([name, value]) => (
-            <div key={name} className="flex justify-between gap-2 border-b py-1">
-              <dt className="text-muted-foreground">{name}</dt>
-              <dd className="tabular-nums">{value.toLocaleString("en-ZA")}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section>
-        <h3 className="text-sm font-semibold">Discovery and engagement</h3>
-        <dl className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-          {METRICS.map(([key, name]) => (
-            <div key={key} className="flex justify-between gap-2 border-b py-1">
-              <dt className="text-muted-foreground">{name}</dt>
-              <dd className="tabular-nums">{(report.events[key] ?? 0).toLocaleString("en-ZA")}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      {report.weeklyTrend.length > 0 ? (
-        <section>
-          <h3 className="text-sm font-semibold">Weekly views</h3>
-          <ul className="mt-2 space-y-1">
-            {report.weeklyTrend.map((week) => (
-              <li
-                key={week.week}
-                className="grid grid-cols-[6rem_1fr_4rem] items-center gap-2 text-xs"
-              >
-                <span className="text-muted-foreground">{date.format(new Date(week.week))}</span>
-                <span className="h-2 rounded-full bg-muted" aria-hidden="true">
-                  <span
-                    className="block h-2 rounded-full bg-brand-green"
-                    style={{ width: `${(week.views / maxWeek) * 100}%` }}
-                  />
-                </span>
-                <span className="text-right tabular-nums">
-                  {week.views} / {week.contacts} contacts
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
       <div className="grid gap-4 sm:grid-cols-2">
         <section>
-          <h3 className="text-sm font-semibold">Top categories</h3>
-          <ol className="mt-2 space-y-1 text-sm">
-            {report.topCategories.map((row) => (
-              <li key={row.category ?? "none"} className="flex justify-between">
-                <span>{(row.category ?? "Uncategorised").replace(/_/g, " ")}</span>
-                <span className="tabular-nums">{row.businesses}</span>
-              </li>
+          <h3 className="text-sm font-semibold">Live tagged posts by section</h3>
+          <dl className="mt-2 space-y-1 text-sm">
+            {SECTIONS.map(([key, name]) => (
+              <div key={key} className="flex justify-between gap-2 border-b py-1">
+                <dt className="text-muted-foreground">{name}</dt>
+                <dd className="tabular-nums">{report.by_section[key]}</dd>
+              </div>
             ))}
-          </ol>
+          </dl>
         </section>
         <section>
-          <h3 className="text-sm font-semibold">Top locations</h3>
-          <ol className="mt-2 space-y-1 text-sm">
-            {report.topLocations.map((row) => (
-              <li key={row.city ?? "none"} className="flex justify-between">
-                <span>{row.city ?? "Unknown"}</span>
-                <span className="tabular-nums">{row.businesses}</span>
-              </li>
+          <h3 className="text-sm font-semibold">Live tagged posts by province</h3>
+          <dl className="mt-2 space-y-1 text-sm">
+            {report.by_province.map((row) => (
+              <div
+                key={row.province ?? "none"}
+                className="flex justify-between gap-2 border-b py-1"
+              >
+                <dt className="text-muted-foreground">
+                  {row.province?.toUpperCase() ?? "Unknown"}
+                </dt>
+                <dd className="tabular-nums">{row.posts}</dd>
+              </div>
             ))}
-          </ol>
+          </dl>
         </section>
       </div>
       <p className="text-xs text-muted-foreground">
-        Aggregated views and clicks only — not enquiries, sales or bookings. A contact click is not
-        a confirmed enquiry, and visitors who block tracking are not counted. No individual consumer
-        data is included. The founding pilot carries no automatic charge; any continuation requires
-        a new written agreement.
+        Totals only. Views and enquiries are all-time counts of the live posts that show your tag.
       </p>
     </article>
   );

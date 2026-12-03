@@ -1291,7 +1291,7 @@ export async function testOrganisationActions(world) {
         p_expected_revision: org.revision,
         p_patch: {
           is_public: true,
-          programme_status: "founding_trial",
+          programme_status: "active_paid",
           admin_limit: 2,
           sponsored_capacity: 1,
         },
@@ -1306,6 +1306,16 @@ export async function testOrganisationActions(world) {
       admin
     );
     await call("accept_organisation_invite", { p_token_hash: sha(token) }, orgAdmin);
+    await call(
+      "execute_frontend_organisation_action",
+      {
+        p_org: org.id,
+        p_item: null,
+        p_action: "accept_agreement",
+        p_value: "sponsor-agreement-v1",
+      },
+      orgAdmin
+    );
     return org.id;
   };
   const suffix = randomBytes(3).toString("hex");
@@ -1349,13 +1359,15 @@ export async function testOrganisationActions(world) {
       who
     );
   refused(await act(owner, org, application.id, "decide", "approve"), 403, "42501");
+  // Staff never decide for an organisation, whatever their capabilities.
+  refused(await act(admin, org, application.id, "decide", "approve"), 403, "42501");
   refused(await act(orgAdmin, otherOrg, application.id, "decide", "approve"), 404, "PT404");
   const decided = await act(orgAdmin, org, application.id, "decide", "approve");
   assert.equal(decided.status, 200, JSON.stringify(decided.data));
   const affiliation = decided.data.affiliation_id;
   assert.match(affiliation, /^[a-f0-9-]{36}$/);
   refused(
-    await act(orgAdmin, org, affiliation, "sponsor", "organisation", "Synthetic funding request"),
+    await act(orgAdmin, org, affiliation, "sponsor", "founding", "Synthetic funding request"),
     409,
     "PT409"
   );
@@ -1371,8 +1383,8 @@ export async function testOrganisationActions(world) {
     org,
     affiliation,
     "sponsor",
-    "founding",
-    "Synthetic founding request"
+    "organisation",
+    "Synthetic funding request"
   );
   assert.equal(place.status, 200, JSON.stringify(place.data));
   const ended = await act(
@@ -1384,11 +1396,14 @@ export async function testOrganisationActions(world) {
     "Synthetic end request"
   );
   assert.equal(ended.data.status, "ended");
+  // The reason is what the business sees: required, and passed through.
+  refused(await act(orgAdmin, org, affiliation, "revoke", null, "no"), 400, "22023");
   const revoked = await act(
     orgAdmin,
     org,
     affiliation,
     "revoke",
+    null,
     "Synthetic affiliation revocation"
   );
   assert.equal(revoked.status, 200, JSON.stringify(revoked.data));
@@ -1399,6 +1414,11 @@ export async function testOrganisationActions(world) {
   const slug = sql(`select slug from private.organisations where id='${org}';`);
   const workspace = await call("get_frontend_affiliation_workspace", { p_slug: slug }, owner);
   assert.ok(workspace.businesses.some((b) => b.id === business.id));
+  const shown = workspace.affiliations.find((a) => a.id === affiliation);
+  assert.deepEqual(
+    [shown.status, shown.revoke_reason, shown.can_leave],
+    ["revoked", "Synthetic affiliation revocation", false]
+  );
   const directory = await call("get_frontend_staff_organisation_directory", {}, admin);
   assert.ok(JSON.stringify(directory).includes(org));
   refused(await rpc("get_frontend_staff_organisation_directory", {}, owner), 403, "42501");

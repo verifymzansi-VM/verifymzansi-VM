@@ -42,6 +42,7 @@ import {
   previewLostDays,
 } from "@/lib/foundation/lost-days";
 import {
+  decideFrontendStaffRegistration,
   inviteFrontendStaffOrganisationAdmin,
   manageFrontendStaffOrganisation,
   revokeFrontendStaffOrganisationInvite,
@@ -195,6 +196,9 @@ const schema = z.discriminatedUnion("action", [
       "note",
       "set_capacity",
       "upsert_showcase",
+      "record_authority",
+      "issue_invoice",
+      "mark_invoice_paid",
     ]),
     values,
     reason,
@@ -206,6 +210,13 @@ const schema = z.discriminatedUnion("action", [
     reason,
   }),
   z.object({ action: z.literal("organisation.revoke_invite"), inviteId: uuid, reason }),
+  // An institution's own registration: approve or refuse (item 88).
+  z.object({
+    action: z.literal("organisation.registration_decide"),
+    registrationId: uuid,
+    decision: z.enum(["approve", "refuse"]),
+    reason,
+  }),
   // Lost days: the member's running paid terms, then the days added to them.
   lostDaysPreviewInput,
   lostDaysAddInput,
@@ -343,6 +354,8 @@ export async function POST(request: NextRequest) {
         return { success: true, data: await manageFrontendStaffOrganisation(api, body) };
       if (body.action === "organisation.invite_admin")
         return { success: true, data: await inviteFrontendStaffOrganisationAdmin(api, body) };
+      if (body.action === "organisation.registration_decide")
+        return { success: true, data: await decideFrontendStaffRegistration(api, body) };
       if (body.action === "organisation.revoke_invite")
         return {
           success: true,

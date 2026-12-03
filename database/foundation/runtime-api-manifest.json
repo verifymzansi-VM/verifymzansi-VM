@@ -7167,6 +7167,275 @@
         "service_role": true
       },
       "authority": "Service role only (the video copies job), while its copy claim is live: whether a post using the video needs a server-made cover picture (not live, no photo, no edit waiting; the same rule as record_video_cover), so the job makes one only then. Read only; refused unless the claim is live."
+    },
+    {
+      "name": "join_organisation_by_invite",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [
+        {
+          "name": "p_token_hash",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_consent",
+          "sqlType": "boolean",
+          "optional": false
+        },
+        {
+          "name": "p_member_reference",
+          "sqlType": "text",
+          "optional": true
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound: the signed-in member, after their own accepted ID review, answers an organisation's open single-use business invitation (by its token hash) with consent; this links the member's account to that listed, active organisation (the organisation's approval). Refused for the organisation's own administrators or another account of their ID (PT403 self_approval), when already linked, or when the link is used, revoked or older than 14 days. Answers only the organisation's slug and the new link's id."
+    },
+    {
+      "name": "leave_organisation",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [
+        {
+          "name": "p_affiliation",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound: ends the caller's own active link to an organisation (the tag goes at once; a sponsored place runs out to the end of its post's 30 days). Another account's link is not found (PT404)."
+    },
+    {
+      "name": "get_organisation_report",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [
+        {
+          "name": "p_org",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Organisation-administrator-bound (ID-reviewed administrator of that organisation only; staff are refused): counts only, no personal data. Live tagged posts by section and province, linked businesses, how many are ID reviewed and CIPC registered, places (capacity, used, waiting), and all-time views and enquiries of the live tagged posts."
+    },
+    {
+      "name": "issue_organisation_invoice",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [
+        {
+          "name": "p_org",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_places",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_term_days",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_purchase_order",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_reason",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_request_id",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with payments:refund (recent second factor): issues a sponsor's invoice to an organisation (no account) for 10, 25, 50, 100 or 250 places over 90 or 180 days at the catalogue's sponsor_place price (R150 per place per 30 days), against its purchase order, in the shared invoice numbers, up to R250,000; repeating the request returns the same invoice. No personal data beyond the staff DTO."
+    },
+    {
+      "name": "mark_organisation_invoice_paid",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [
+        {
+          "name": "p_invoice",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_bank_reference",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_cleared_on",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_reason",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with payments:confirm_transfer (recent second factor), never the staff member who issued the invoice: marks an issued sponsor invoice paid by bank transfer, keeping the reference, date and marker with an invoice payment that names no account, and switches on the organisation's places and term. Refused for an account invoice, a paid or void invoice, or a suspended or ended organisation."
+    },
+    {
+      "name": "register_institution",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [
+        {
+          "name": "p_name",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_type",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_website",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_official_email",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_letter_digest",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_letter_mime",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound: an ID-reviewed member registers an institution (one waiting at a time, at most 3 in 30 days) and receives the private evidence artifact for its letter on letterhead (uploaded by the website as encrypted evidence). Answers only the registration, case and artifact ids."
+    },
+    {
+      "name": "get_staff_organisation_registrations",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with organisation:manage: registrations waiting and those decided in the last 90 days (name, type, website, official email, the applicant's short public name, dates, status, refusal reason, whether the letter is ready). No account ids, contacts of the applicant or the letter itself."
+    },
+    {
+      "name": "decide_organisation_registration",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [
+        {
+          "name": "p_registration",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_decision",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_reason",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with organisation:manage, never for their own registration: approves (creates a membership-only organisation with the applicant as owner administrator) or refuses (the reason is emailed to the applicant) a waiting registration, with a recorded reason."
+    },
+    {
+      "name": "authorize_registration_letter",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [
+        {
+          "name": "p_registration",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with organisation:manage: names the clean letter of a registration (case, artifact, mime) so the website can open it with the service role. No bytes."
+    },
+    {
+      "name": "registration_letter_object",
+      "updates": ["updates/20261203200027_sponsors_and_institutions.sql"],
+      "arguments": [
+        {
+          "name": "p_registration",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Service role only: the storage key, digests, size and type of a registration's clean letter, for the website's staff letter view after api.authorize_registration_letter."
     }
   ]
 }

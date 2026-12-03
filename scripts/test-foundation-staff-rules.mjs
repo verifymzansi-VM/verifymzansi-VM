@@ -99,6 +99,7 @@ const EXPORT_DATASETS = [
   "organisation_applications",
   "organisation_affiliations",
   "organisation_roles",
+  "institution_registrations",
   "sponsorships",
   "partner_account",
   "partner_commissions",

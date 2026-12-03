@@ -7,10 +7,16 @@ CREATE OR REPLACE FUNCTION internal.public_organisation_directory()
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
+  -- Live tagged posts per organisation, every section, by the tag rule
+  -- (internal.organisation_tag_visible): /sponsors needs this one call.
   with live as (
-    select f.organisation_id,count(distinct f.post_id)::integer n from private.organisation_affiliations f
-    join private.public_eligible_posts e on e.id=f.post_id where f.status='active' group by 1)
-  select coalesce(jsonb_agg(jsonb_build_object('slug',o.slug,'name',o.name,'organisation_type',o.organisation_type,
+    select f.organisation_id,count(distinct p.id)::integer n from private.organisation_affiliations f
+    join private.posts p on p.owner_id=f.account_id
+    join private.public_eligible_posts e on e.id=p.id
+    where f.status='active' and internal.organisation_tag_visible(p.id,f.organisation_id) group by 1)
+  select coalesce(jsonb_agg(jsonb_build_object('id',o.id,'slug',o.slug,'name',o.name,'organisation_type',o.organisation_type,
+      'programmes',coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'name',p.name) order by p.name)
+        from private.organisation_programmes p where p.organisation_id=o.id and p.active),'[]'::jsonb),
       'service_area',o.service_area,'province',o.province_id,'logo_object_key',internal.organisation_logo_key(o),
       'programme_status',o.programme_status,'live_businesses',coalesce(l.n,0),
       'accepting_applications',o.accepting_applications,

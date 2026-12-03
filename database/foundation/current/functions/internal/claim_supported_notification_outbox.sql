@@ -9,10 +9,10 @@ CREATE OR REPLACE FUNCTION internal.claim_supported_notification_outbox(p_suppor
 AS $function$
 declare result jsonb;
 begin
-  -- Each kind once; 29 kinds since the package team invitation (B4).
-  if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 29 or coalesce(array_ndims(p_supported_kinds),0)<>1
+  -- Each kind once; 34 kinds since the organisation emails (checklist items 36, 46 and 88).
+  if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 34 or coalesce(array_ndims(p_supported_kinds),0)<>1
     or (select count(distinct coalesce(k,'')) from unnest(p_supported_kinds) k)<>cardinality(p_supported_kinds) then raise exception 'supported mail kinds required' using errcode='22023';end if;
-  if exists(select 1 from unnest(p_supported_kinds) k where k is null or k not in('payment_completed','payment_reversed','payment_reconciliation_required','trial_started','post_expired','post_expiry_reminder','draft_deletion_warning','post_deleted','verification_phone_confirmed','identity_accepted','enquiry_received','account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update','post_sold','post_kept','verification_returned','slot_renewal_reminder','term_ending_notice','free_credit_reminder','staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite')) then raise exception 'unsupported mail kind' using errcode='22023';end if;
+  if exists(select 1 from unnest(p_supported_kinds) k where k is null or k not in('payment_completed','payment_reversed','payment_reconciliation_required','trial_started','post_expired','post_expiry_reminder','draft_deletion_warning','post_deleted','verification_phone_confirmed','identity_accepted','enquiry_received','account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update','post_sold','post_kept','verification_returned','slot_renewal_reminder','term_ending_notice','free_credit_reminder','staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite','organisation_application_received','organisation_application_decided','organisation_membership_ended','organisation_membership_ending','organisation_registration_decided')) then raise exception 'unsupported mail kind' using errcode='22023';end if;
   if p_limit is null or p_limit not between 1 and 50 then raise exception 'invalid limit' using errcode='22023'; end if;
   with due as (select id from private.outbox_events where kind=any(p_supported_kinds) and processed_at is null
     and delivery_attempts<8 and delivery_after<=statement_timestamp()
@@ -80,11 +80,24 @@ begin
     'sticker_business_id',sc.business_id,
     -- The package team invitation (B4): who invited the member.
     'team_owner_name',case when o.kind='package_team_invite' then coalesce((select internal.profile_public_name(pr.display_name)
-      from private.slot_packages k join private.profiles pr on pr.account_id=k.owner_id where k.id=o.subject_id),'A member') end)
+      from private.slot_packages k join private.profiles pr on pr.account_id=k.owner_id where k.id=o.subject_id),'A member') end,
+    -- The organisation emails: which organisation, the decision and the
+    -- organisation's reason, the "member until" date, and whether a sponsored
+    -- place ended (its post stays live to the end of its 30 days).
+    'organisation_name',coalesce(oa_org.name,of_org.name,rg.name),
+    'organisation_slug',coalesce(oa_org.slug,of_org.slug,rg_org.slug),
+    'organisation_decision',coalesce(oa.status,rg.status),
+    'organisation_reason',case when o.kind='organisation_application_decided' then oa.decision_note
+      when o.kind='organisation_registration_decided' then rg.decision_reason
+      when o.kind='organisation_membership_ended' and o.dedupe_key not like 'organisation_place_ended:%' then ofx.revoke_reason end,
+    'member_until',ofx.member_until,
+    'organisation_place_ended',case when o.kind='organisation_membership_ended' then o.dedupe_key like 'organisation_place_ended:%' end)
     order by o.created_at,o.id),'[]'::jsonb)
     into result from claimed o left join auth.users u on u.id=o.owner_id
     left join private.enquiries e on o.kind='enquiry_received' and e.id=o.subject_id
-    left join private.posts p on o.kind not in('staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite')
+    left join private.posts p on o.kind not in('staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite',
+        'organisation_application_received','organisation_application_decided','organisation_membership_ended',
+        'organisation_membership_ending','organisation_registration_decided')
       and p.id=case when o.kind='enquiry_received' then e.post_id else o.subject_id end
     left join private.entitlements tr on o.kind='trial_started' and tr.id=o.subject_id and tr.source='intro_trial'
       and tr.owner_id=o.owner_id and tr.status='active'
@@ -96,7 +109,15 @@ begin
     left join private.frontend_appeals sa on o.kind='staff_appeal' and sa.id=o.subject_id
     left join private.reports sr on o.kind='staff_report' and sr.id=o.subject_id
     left join private.frontend_business_checks sc on o.kind='sticker_renewal_reminder' and sc.id=o.subject_id
-      and sc.owner_id=o.owner_id and sc.kind in('cipc','seen');
+      and sc.owner_id=o.owner_id and sc.kind in('cipc','seen')
+    left join private.organisation_applications oa on o.kind in('organisation_application_received','organisation_application_decided')
+      and oa.id=o.subject_id
+    left join private.organisations oa_org on oa_org.id=oa.organisation_id
+    left join private.organisation_affiliations ofx on o.kind in('organisation_membership_ended','organisation_membership_ending')
+      and ofx.id=o.subject_id
+    left join private.organisations of_org on of_org.id=ofx.organisation_id
+    left join private.organisation_registrations rg on o.kind='organisation_registration_decided' and rg.id=o.subject_id
+    left join private.organisations rg_org on rg_org.id=rg.organisation_id;
   return result;
 end;
 $function$;

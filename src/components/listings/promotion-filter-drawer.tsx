@@ -33,6 +33,7 @@ function countActivePromotionFilters(filters: PromotionFilterState): number {
   if (filters.province) count++;
   if (filters.city) count++;
   if (filters.eventState) count++;
+  if (filters.organisation) count++;
   return count;
 }
 
@@ -50,6 +51,7 @@ export function PromotionFilterDrawer({
   onEventStateChange,
   onClearQuery,
   onClearAll,
+  onOrganisationChange,
 }: PromotionFilterDrawerProps) {
   const [open, setOpen] = useState(false);
   const activeFilterCount = countActivePromotionFilters(filters);
@@ -186,6 +188,7 @@ export function PromotionFilterDrawer({
           onEventStateChange={onEventStateChange}
           onClearQuery={onClearQuery}
           onClearAll={onClearAll}
+          onOrganisationChange={onOrganisationChange}
           mode="mobile"
           className="border-0 p-0 shadow-none"
         />

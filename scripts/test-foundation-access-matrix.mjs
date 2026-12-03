@@ -69,10 +69,6 @@ const ALLOWED_VIEWS = new Map([
   ["orgAdmin:org_list_applications:businessDraftId", "the application names A's business"],
   // The administrator's own notices of that application link the business.
   ["orgAdmin:list_my_frontend_notices:businessDraftId", "own notice of A's application"],
-  // Staff with organisation:manage act for any organisation and see the same
-  // minimal application list.
-  ["admin:org_list_applications:applicationId", "organisation:manage, same minimal list"],
-  ["admin:org_list_applications:businessDraftId", "organisation:manage, same minimal list"],
   // Every staff role answers the support inbox (support:view), which shows
   // the sender's name, address and message.
   ...["moderator", "governor", "admin"].flatMap((role) =>
@@ -114,32 +110,19 @@ const ALLOWED_CHANGES = new Map([
   ["orgAdmin:org_decide_application:organisation_applications", "decides A's application"],
   ["orgAdmin:org_decide_application:notifications", "A is told of the decision"],
   ["orgAdmin:org_decide_application:organisation_affiliations", "approval affiliates A's business"],
+  ["orgAdmin:org_decide_application:outbox_events", "A is emailed the decision"],
   [
     "orgAdmin:org_decide_application:organisation_events",
     "the decision is logged against A's application",
   ],
-  // Staff holding organisation:manage (recent MFA) decide for any
-  // organisation; the command reaches that check through
-  // internal.organisation_actor, not directly.
-  ...[
-    "organisation_applications",
-    "notifications",
-    "organisation_affiliations",
-    "organisation_events",
-  ].map((table) => [
-    `admin:org_decide_application:${table}`,
-    "organisation:manage via internal.organisation_actor decides A's application",
-  ]),
+  // Staff never decide for an organisation (internal.organisation_actor has
+  // no staff path since 20261203200027_sponsors_and_institutions.sql).
   // Revealing the business contact of A's pending application writes one
   // audit row (who, when, which application) to the organisation's event log
   // (20261118072601_staff_data_minimisation.sql); A's own rows are untouched.
   [
     "orgAdmin:reveal_organisation_applicant_contact:organisation_events",
     "the reveal of A's pending application contact is logged",
-  ],
-  [
-    "admin:reveal_organisation_applicant_contact:organisation_events",
-    "organisation:manage via internal.organisation_actor; the reveal is logged",
   ],
 ]);
 // Staff roles that hold only some of a command's own capabilities yet may
@@ -171,6 +154,22 @@ const STAFF_SESSION_REFUSALS = [
 // staff check. Rewrite the list with --write-exercised after reviewing a
 // change in it.
 const EXERCISED_FILE = "scripts/lib/foundation-access-matrix-exercised.json";
+// Commands only an organisation's own ID-reviewed administrator may run
+// (internal.organisation_actor; staff never act for an organisation since
+// 20261203200027_sponsors_and_institutions.sql): their intended principal is
+// the organisation administrator.
+const ORGANISATION_ADMIN_COMMANDS = new Set([
+  "end_sponsorship",
+  "execute_frontend_organisation_action",
+  "get_organisation_report",
+  "org_decide_application",
+  "org_list_affiliations",
+  "org_list_applications",
+  "org_list_sponsorships",
+  "org_update_affiliation",
+  "reveal_organisation_applicant_contact",
+  "sponsor_business",
+]);
 
 const APPLICATION_SCHEMAS = ["public", "api", "private", "internal"];
 // Owner A's rows, fingerprinted before and after every call ($1 is A's
@@ -321,14 +320,17 @@ const OWNER_TABLES = [
     "notification_id in (select id from private.notifications where account_id=$1)",
   ],
   ["organisation_admins", "account_id=$1"],
+  // Institution registrations (20261203200027_sponsors_and_institutions.sql).
+  ["organisation_registrations", "applicant_id=$1"],
   ["package_invoice_requests", "account_id=$1"],
-  ["organisation_affiliations", ownPosts],
+  // One link per business (20261203200027_sponsors_and_institutions.sql).
+  ["organisation_affiliations", "account_id=$1"],
   // An event's subject is an account, application, affiliation, sponsorship,
   // invitation, programme or logo; match every one that belongs to A.
   [
     "organisation_events",
     "subject_id=$1 or subject_id in (select id from private.organisation_applications where applicant_id=$1" +
-      ` union select id from private.organisation_affiliations where ${ownPosts}` +
+      " union select id from private.organisation_affiliations where account_id=$1" +
       " union select id from private.organisation_sponsorships where owner_id=$1" +
       ` union select id from private.organisation_invites where ${ownEmail}` +
       " union select id from private.media_objects where owner_id=$1)",
@@ -1366,10 +1368,12 @@ try {
         ? "service"
         : fn.anon
           ? "anon"
-          : caps
-            ? (STAFF_ROLES.find((role) => caps.every((cap) => granted[role].includes(cap))) ??
-              "admin")
-            : "owner";
+          : ORGANISATION_ADMIN_COMMANDS.has(fn.name)
+            ? "orgAdmin"
+            : caps
+              ? (STAFF_ROLES.find((role) => caps.every((cap) => granted[role].includes(cap))) ??
+                "admin")
+              : "owner";
       const results = outcomes.get(`${label}:${fn.name}`);
       if (results.some((r) => r.ok)) exercised.push(fn.name);
       assert.ok(
