@@ -25,6 +25,9 @@
 // body for everyone else (identity review has its own suites); it lets a
 // released content hold restore the post as it does for a verified owner.
 import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { buyPackage } from "./lib/foundation-staff-payment-world.mjs";
+import { buildListingPriceDraftCommand } from "../src/lib/domains/listings/price-draft.ts";
 import { replaySteps } from "./lib/foundation-replay.mjs";
 import { createChecks, sqlHelpers, openAreaWorld } from "./lib/foundation-sql-checks.mjs";
 import { applySteps, startLintDatabase } from "./lib/foundation-sql-lint.mjs";
@@ -34,7 +37,75 @@ import {
   testStaffControls,
   testDecisionWithdrawal,
 } from "./lib/foundation-restored-command-checks.mjs";
-import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
+import {
+  createTrustedPostingFixture,
+  publishFixtureBusiness,
+} from "./lib/foundation-trusted-posting-fixture.mjs";
+
+/** The requester's own rows of the datasets whose rows name nobody, so only
+ * their number shows another member's rows (table, owner column). */
+const ANONYMOUS_ROW_DATASETS = {
+  phone_verification: ["private.verification_phone_proofs", "owner_id"],
+  listing_drafts: ["private.listing_price_drafts", "owner_id"],
+  slot_packages: ["private.slot_packages", "owner_id"],
+  entitlements: ["private.entitlements", "owner_id"],
+  communication_choices: ["private.communication_choice_events", "account_id"],
+  posting_terms: ["private.posting_terms_acceptances", "owner_id"],
+  verification_cases: ["private.evidence_cases", "subject_id"],
+  evidence_metadata: ["private.evidence_artifacts", "owner_id"],
+  media_metadata: ["private.media_objects", "owner_id"],
+  locality_verification: ["private.verification_localities", "owner_id"],
+  post_likes: ["private.post_likes", "account_id"],
+};
+
+/** Every dataset of internal.frontend_privacy_export_data, in its order. */
+const EXPORT_DATASETS = [
+  "profile",
+  "account",
+  "listing_drafts",
+  "post_templates",
+  "posts",
+  "post_reviews",
+  "media_metadata",
+  "payments",
+  "invoices",
+  "customer_invoices",
+  "bank_transfers",
+  "entitlements",
+  "house_slot_events",
+  "lost_day_additions",
+  "slot_packages",
+  "package_invoice_requests",
+  "post_activations",
+  "event_submissions",
+  "introductory_trials",
+  "posting_terms",
+  "signup_terms",
+  "communication_choices",
+  "verification_cases",
+  "verification_reviews",
+  "evidence_metadata",
+  "phone_verification",
+  "locality_verification",
+  "locality_changes",
+  "enquiries_sent",
+  "enquiries_received",
+  "post_likes",
+  "post_likes_summary",
+  "notifications",
+  "reports_submitted",
+  "moderation_decisions",
+  "appeals",
+  "organisation_applications",
+  "organisation_affiliations",
+  "organisation_roles",
+  "sponsorships",
+  "partner_account",
+  "partner_commissions",
+  "acquisition",
+  "account_closure",
+  "data_requests",
+];
 
 // md5 of the full production definition of internal.current_verified_identity
 // (body, volatility, security, search_path) after every update.
@@ -1019,6 +1090,19 @@ try {
       testStaffControls(area)
     );
     await check("moved: decision withdrawal", () => testDecisionWithdrawal(area));
+    let access;
+    await check(
+      "privacy: two members with the same kinds of records; one access export",
+      async () => {
+        access = await accessExport(area, { q, json, member, service });
+      }
+    );
+    await check("privacy: the access export holds every dataset and the requester's records", () =>
+      exportHoldsEveryDataset(access)
+    );
+    await check("privacy: the access export holds nothing of another member's", () =>
+      exportHoldsOnlyTheRequester(access)
+    );
   } finally {
     area.close();
   }
@@ -1031,3 +1115,183 @@ try {
 console.log(
   `Foundation staff rule checks passed: ${checks.length} in ${Math.round((Date.now() - started) / 1000)} s.`
 );
+
+/**
+ * An access export (api.export_frontend_privacy_request, launch checklist
+ * item 97): two members with the same kinds of records (each verified, with a
+ * live business, a listing price draft, a paid Multi-listing package and a template, communication choices, a
+ * like and a report on a third member's post, and an access request); the
+ * export of one holds every dataset, each record the member made, and nothing
+ * that names or belongs to the other.
+ */
+async function accessExport(area, kit) {
+  const { rpc, call, sql, createUser, createStaff, fixture, admin } = area;
+  const reviewer = await createStaff("export-reviewer", "governor");
+  await fixture.ready(reviewer);
+  const third = await createUser("export-third");
+  await fixture.ready(third);
+  const theirs = await publishFixtureBusiness({
+    call,
+    sql,
+    owner: third,
+    reviewer,
+    title: "Synthetic export third business",
+  });
+  const member = async (label) => {
+    const who = await createUser(label);
+    who.ready = await fixture.ready(who);
+    who.marker = `export-marker-${label}-${randomUUID().slice(0, 8)}`;
+    who.post = await publishFixtureBusiness({
+      call,
+      sql,
+      owner: who,
+      reviewer,
+      title: `Synthetic ${who.marker}`,
+    });
+    await call(
+      "save_listing_price_draft",
+      buildListingPriceDraftCommand({
+        category: "electronics",
+        expected_revision: 0,
+        form: { mode: "amount", amount: "120", negotiable: true },
+      }),
+      who
+    );
+    // A running Multi-listing package (templates need one): the package
+    // checkout and Ozow's settlement notice, as the website's server applies it.
+    buyPackage(kit, who, 5);
+    who.payment = sql(
+      `select id from private.payments where owner_id='${who.id}' order by created_at desc limit 1;`
+    );
+    await call(
+      "save_my_post_template",
+      { p_name: who.marker, p_data: { category: "electronics" } },
+      who
+    );
+    await call(
+      "save_my_communication_choices",
+      { p_wording: "communication-2026-11", p_marketing_email: true },
+      who
+    );
+    await call(
+      "set_post_like",
+      { p_post_id: theirs.id, p_device: randomUUID(), p_account: who.id, p_liked: true },
+      null,
+      true
+    );
+    await call(
+      "submit_report",
+      {
+        p_post_id: theirs.id,
+        p_category: "scam",
+        p_description: `Synthetic report ${who.marker}`,
+        p_reporter_id: who.id,
+        p_reporter_ip_hmac: createHash("sha256").update(who.marker).digest("base64url"),
+      },
+      null,
+      true
+    );
+    who.request = await call(
+      "record_frontend_privacy_request",
+      {
+        p_account: who.id,
+        p_session: who.session,
+        p_type: "access",
+        p_name: "Fixture Member",
+        p_last_four: "0123",
+        p_details: `Synthetic access request ${who.marker}`,
+      },
+      null,
+      true
+    );
+    return who;
+  };
+  sql(
+    `update private.slot_package_sales set on_sale=true,changed_at=now(),reason='Fixture: switched for the checks';`
+  );
+  const requester = await member("export-requester");
+  const other = await member("export-other");
+
+  const id = requester.request.id;
+  const revision = () =>
+    Number(sql(`select revision from private.privacy_requests where id='${id}';`));
+  const handle = (action) =>
+    call(
+      "process_frontend_privacy_request",
+      { p_case: id, p_revision: revision(), p_action: action },
+      admin
+    );
+  await handle("approve");
+  await handle("verify_identity");
+  const exported = await call(
+    "export_frontend_privacy_request",
+    { p_case: id, p_revision: revision() },
+    admin
+  );
+  assert.equal(exported.request_id, id);
+  // The requester cannot export their own request through the staff command.
+  const refusedForOwn = await rpc(
+    "export_frontend_privacy_request",
+    { p_case: id, p_revision: revision() },
+    requester
+  );
+  assert.equal(refusedForOwn.status, 403);
+  return { exported, requester, other, third, theirs, sql };
+}
+
+function exportHoldsEveryDataset({ exported, requester, theirs }) {
+  const { datasets } = exported;
+  assert.deepEqual(Object.keys(datasets).sort(), [...EXPORT_DATASETS].sort());
+  const has = (dataset, predicate) =>
+    assert.ok(
+      datasets[dataset].some(predicate),
+      `${dataset}: ${JSON.stringify(datasets[dataset])}`
+    );
+  has("account", (row) => row.id === requester.id && row.email === requester.email);
+  has("profile", (row) => row.account_id === requester.id);
+  has("posts", (row) => row.id === requester.post.id && row.title.includes(requester.marker));
+  has("post_reviews", (row) => row.post_id === requester.post.id);
+  has("media_metadata", () => true);
+  has("listing_drafts", (row) => row.category_key === "electronics");
+  has("post_templates", (row) => row.name === requester.marker);
+  has("payments", (row) => row.id === requester.payment);
+  has("slot_packages", () => true);
+  has("entitlements", (row) => row.package_id);
+  has("communication_choices", (row) => row.purpose && row.recorded_at);
+  has("posting_terms", (row) => row.version);
+  has("verification_cases", () => true);
+  has("evidence_metadata", () => true);
+  has("phone_verification", (row) => row.verified_at);
+  has("locality_verification", (row) => row.city_id === "gp_johannesburg");
+  has("post_likes", (row) => row.post_id === theirs.id);
+  assert.equal(datasets.post_likes_summary[0].total, 1);
+  has(
+    "reports_submitted",
+    (row) => row.post_id === theirs.id && row.description.includes(requester.marker)
+  );
+  has("data_requests", (row) => row.id === exported.request_id);
+}
+
+function exportHoldsOnlyTheRequester({ exported, requester, other, third, sql }) {
+  // Exactly the requester's rows where a row names nobody.
+  for (const [dataset, [table, owner]] of Object.entries(ANONYMOUS_ROW_DATASETS)) {
+    const own = Number(sql(`select count(*) from ${table} where ${owner}='${requester.id}';`));
+    assert.ok(own > 0, `${dataset}: the requester has rows`);
+    assert.equal(exported.datasets[dataset].length, own, `${dataset}: only the requester's rows`);
+  }
+  // Not the other member's account, email, phone, posts, records or words.
+  const text = JSON.stringify(exported);
+  for (const value of [
+    other.id,
+    other.email,
+    other.ready.phone,
+    other.post.id,
+    other.marker,
+    other.request.id,
+    other.payment,
+  ])
+    assert.equal(text.includes(value), false, `the export names the other member's ${value}`);
+  // Nor the third member's account (whose post the requester liked and reported).
+  for (const value of [third.id, third.email])
+    assert.equal(text.includes(value), false, `the export names the third member's ${value}`);
+}

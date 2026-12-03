@@ -470,6 +470,12 @@ try {
     await check("moved: identity state, uploads, returned steps, evidence metadata", () =>
       testIdentityReviewCommands(area)
     );
+    await check("evidence: the upload target is the owner's pending file only", () =>
+      evidenceUploadTargetChecks(area)
+    );
+    await check("evidence: staff read a clean file of the current submission only", () =>
+      evidenceReviewObjectChecks(area)
+    );
   } finally {
     area.close();
   }
@@ -482,3 +488,108 @@ try {
 console.log(
   `Identity review consent checks passed: ${checks.length} in ${Math.round((Date.now() - started) / 1000)} s.`
 );
+
+/** api.evidence_upload_target (the website's server, before it stores an
+ * owner's evidence file): only the owner's file that waits for its upload,
+ * on an open case of a live account. */
+async function evidenceUploadTargetChecks({ rpc, call, sql, createUser }) {
+  const owner = await createUser("upload-target-owner");
+  const other = await createUser("upload-target-other");
+  const opened = await call("open_verification_case", {}, owner);
+  const begun = await call(
+    "begin_evidence_upload",
+    { p_case_id: opened.case_id, p_purpose: "id_front" },
+    owner
+  );
+  const target = (who, artifact = begun.artifact_id) =>
+    rpc("evidence_upload_target", { p_owner: who.id, p_artifact: artifact }, null, true);
+  const found = await target(owner);
+  assert.equal(found.status, 200, JSON.stringify(found.data));
+  assert.deepEqual(found.data, {
+    artifact_id: begun.artifact_id,
+    case_id: opened.case_id,
+    object_key: sql(
+      `select object_key from private.evidence_artifacts where id='${begun.artifact_id}';`
+    ),
+    purpose: "id_front",
+  });
+  // Another owner's file, an unknown file, and a call that is not the server's.
+  for (const response of [await target(other), await target(owner, randomUUID())]) {
+    assert.equal(response.status, 403, JSON.stringify(response.data));
+    assert.equal(response.data.code, "42501");
+  }
+  assert.ok(
+    [401, 403].includes(
+      (
+        await rpc(
+          "evidence_upload_target",
+          { p_owner: owner.id, p_artifact: begun.artifact_id },
+          owner
+        )
+      ).status
+    )
+  );
+  // Once uploaded it is no longer a target.
+  await call(
+    "advance_evidence_artifact",
+    {
+      p_artifact_id: begun.artifact_id,
+      p_state: "uploaded",
+      p_sha256: "e".repeat(64),
+      p_size: 128,
+    },
+    null,
+    true
+  );
+  assert.equal((await target(owner)).status, 403);
+  // Nor is the file of a closed case, or of a closed account.
+  const second = await call(
+    "begin_evidence_upload",
+    { p_case_id: opened.case_id, p_purpose: "selfie" },
+    owner
+  );
+  assert.equal((await target(owner, second.artifact_id)).status, 200);
+  sql(`update auth.users set banned_until=now()+interval '1 day' where id='${owner.id}';`);
+  assert.equal((await target(owner, second.artifact_id)).status, 403);
+  sql(`update auth.users set banned_until=null where id='${owner.id}';`);
+  sql(`set session_replication_role=replica;
+    update private.evidence_cases set status='closed' where id='${opened.case_id}';
+    set session_replication_role=origin;`);
+  assert.equal((await target(owner, second.artifact_id)).status, 403);
+}
+
+/** api.evidence_review_object (the website's server, when staff open a file):
+ * only a clean file, kept, of the submission the case is at. */
+async function evidenceReviewObjectChecks({ rpc, sql, createUser, fixture }) {
+  const owner = await createUser("review-object-owner");
+  const other = await createUser("review-object-other");
+  const submitted = await fixture.identity(owner, { review: false });
+  const elsewhere = await fixture.identity(other, { review: false });
+  const [idFile, selfie] = submitted.artifacts;
+  const read = (caseId, artifact, service = true) =>
+    rpc("evidence_review_object", { p_case: caseId, p_artifact: artifact }, null, service);
+  for (const artifact of [idFile, selfie]) {
+    const object = await read(submitted.caseId, artifact);
+    assert.equal(object.status, 200, JSON.stringify(object.data));
+    assert.equal(object.data.artifact_id, artifact);
+    assert.equal(object.data.owner_id, owner.id);
+    assert.ok(object.data.encrypted_number.ciphertext);
+  }
+  // Another case's file, through this case.
+  const crossed = await read(submitted.caseId, elsewhere.artifacts[0]);
+  assert.equal(crossed.status, 409, JSON.stringify(crossed.data));
+  assert.equal(crossed.data.code, "PT409");
+  // Not for a browser.
+  assert.ok([401, 403].includes((await read(submitted.caseId, idFile, false)).status));
+  // A file past its keep date is gone for staff too.
+  sql(`set session_replication_role=replica;
+    update private.evidence_artifacts set retain_until=clock_timestamp()-interval '1 minute' where id='${idFile}';
+    set session_replication_role=origin;`);
+  assert.equal((await read(submitted.caseId, idFile)).data.code, "PT409");
+  assert.equal((await read(submitted.caseId, selfie)).status, 200);
+  // Once the case moves on from the submission, its files are not shown.
+  sql(`set session_replication_role=replica;
+    update private.evidence_cases set version=version+1 where id='${submitted.caseId}';
+    set session_replication_role=origin;`);
+  assert.equal((await read(submitted.caseId, selfie)).data.code, "PT409");
+}

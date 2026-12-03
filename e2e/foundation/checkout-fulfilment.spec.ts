@@ -28,6 +28,7 @@ import {
 import {
   registerUnreviewedMember,
   registerVerifiedMember,
+  submitBusiness,
   reviewStaffIdentity,
   type VerifiedMember,
 } from "./support/verified-member";
@@ -937,6 +938,77 @@ test.describe("checkout to fulfilment", () => {
     expect(
       queryTestCopy(`select count(*) from private.payments where owner_id = '${unreviewed.id}';`)
     ).toBe("0");
+    expect(failures).toEqual([]);
+    expect(outside).toEqual([]);
+    expectNoOutboundSince(mark);
+  });
+
+  test("a banned member cannot pay or send a post for review", async ({ context, page }) => {
+    test.setTimeout(150_000);
+    const mark = readOutboundAttempts().length;
+    const { outside, failures } = await guard(context);
+    const banned = await registerVerifiedMember("banned");
+    // Signed in, on a member page, before the ban, as a member already
+    // using the site would be.
+    await signInBrowser(context, banned);
+    await page.goto("/dashboard");
+    // The posting terms the member's open form holds, read before the ban.
+    const terms = await page.evaluate(() =>
+      fetch("/api/foundation/posting-terms", { cache: "no-store" }).then((response) =>
+        response.json()
+      )
+    );
+    // Trusted local step: an approved account restriction, written as the
+    // staff decision commands leave it (the copy has one staff member who may
+    // approve, and the restriction needs a second), as the database ban
+    // checks do.
+    const [admin, moderator] = ["admin", "moderator"].map((role) =>
+      queryTestCopy(`select id from auth.users where email = '${role}@verifymzansi.test';`)
+    );
+    queryTestCopy(
+      `set session_replication_role = replica;
+      with c as (insert into private.evidence_cases(subject_id, kind, status)
+        values ('${banned.id}', 'restriction', 'decided') returning id)
+      insert into private.decisions(case_id, action, payload, case_version, reviewed_snapshot,
+          proposed_by, proposed_at, approved_by, approved_at, status, scope_kind)
+        select c.id, 'restrict_account', '{}'::jsonb, 1, '[]'::jsonb, '${admin}', now(),
+          '${moderator}', now(), 'approved', 'native' from c;
+      set session_replication_role = origin;`
+    );
+    const pay = await page.evaluate(async (planId) => {
+      const token = document.cookie.match(/(?:^|; )vm_csrf=([a-f0-9]{64})/)?.[1] ?? "";
+      const response = await fetch("/api/billing/create-checkout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "x-csrf-token": token },
+        body: JSON.stringify({
+          planId,
+          slots: 1,
+          expectedTotalCents: 6900,
+          coolingOffConsent: true,
+        }),
+      });
+      return response.status;
+    }, plans.business.id);
+    const post = await submitBusiness(
+      page,
+      "Banned member studio",
+      `banned-studio-${banned.id.slice(0, 8)}`,
+      terms
+    );
+    // The same session is refused by the server.
+    expect(pay).toBe(403);
+    expect(post.status).toBe(403);
+    // The checkout shows the ban, with no way to pay.
+    await page.goto(`/billing/checkout?plan=${plans.business.id}`);
+    await expect(page.getByRole("heading", { name: "Your account has been banned" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Pay .+ securely$/ })).toHaveCount(0);
+    expect(
+      queryTestCopy(
+        `select (select count(*) from private.payments where owner_id = '${banned.id}') || '|' ||
+          (select count(*) from private.posts where owner_id = '${banned.id}' and status <> 'draft');`
+      )
+    ).toBe("0|0");
     expect(failures).toEqual([]);
     expect(outside).toEqual([]);
     expectNoOutboundSince(mark);

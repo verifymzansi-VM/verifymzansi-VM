@@ -38,7 +38,10 @@ import {
   sha,
 } from "./lib/foundation-staff-payment-world.mjs";
 import { testBusinessReviewCommands } from "./lib/foundation-restored-command-checks.mjs";
-import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
+import {
+  createTrustedPostingFixture,
+  publishFixtureBusiness,
+} from "./lib/foundation-trusted-posting-fixture.mjs";
 
 const UPDATE = "20261126210022_business_check_retention.sql";
 const SIGNATURE = "internal.retention_verification(integer)";
@@ -603,7 +606,304 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   );
   try {
     await check("moved: Seen and CIPC business checks", () => testBusinessReviewCommands(area));
+    await cipcLifecycleChecks(area, check);
   } finally {
     area.close();
   }
 });
+
+/**
+ * The CIPC check after its intake (launch checklist item 97), through the
+ * production commands as PostgREST calls them: switching an open director
+ * request to a representative one, a reviewer's decision against the case
+ * version, withdrawing an open check, a renewal or a link to another verified
+ * business, and a revocation by a senior reviewer (decision:approve). Each check starts
+ * its own businesses, so one failing does not hide another.
+ */
+async function cipcLifecycleChecks(area, check) {
+  const { rpc, call, sql, createUser, createStaff, fixture } = area;
+  const verifier = await createStaff("cipc-verifier", "governor");
+  const senior = await createStaff("cipc-senior", "governor");
+  const moderator = await createStaff("cipc-moderator", "moderator");
+  await fixture.ready(verifier);
+  await fixture.ready(senior);
+  const refused = (response, status, code) => {
+    assert.equal(response.status, status, JSON.stringify(response.data));
+    if (code) assert.equal(response.data.code, code);
+  };
+  const updatedAt = (id) =>
+    sql(`select updated_at from private.frontend_business_checks where id='${id}';`);
+  const statusOf = (id) =>
+    sql(`select status from private.frontend_business_checks where id='${id}';`);
+  /** A verified member with a live business of their own. */
+  const owner = async (label) => {
+    const member = await createUser(label);
+    member.ready = await fixture.ready(member);
+    return member;
+  };
+  const business = (member, title) =>
+    publishFixtureBusiness({ call, sql, owner: member, reviewer: verifier, title });
+  const upload = (artifact, digest) =>
+    call(
+      "complete_evidence_upload",
+      {
+        p_artifact: artifact,
+        p_stored_sha256: "a".repeat(64),
+        p_content_sha256: digest,
+        p_size: 128,
+      },
+      null,
+      true
+    );
+  const registration = () => `2021/${String(100000 + Math.floor(Math.random() * 899999))}/07`;
+  const parse = (actor, artifact, member, number) =>
+    call(
+      "record_frontend_cipc_parse",
+      {
+        p_actor: actor.id,
+        p_session: actor.session,
+        p_artifact: artifact,
+        p_summary: {
+          registrationNumber: number,
+          registeredName: "Fixture Lifecycle Company",
+          enterpriseStatus: "In Business",
+          docType: "full_disclosure",
+          registeredOfficeLines: [],
+          registeredOffice: {
+            streetLines: ["1 Private Registry Road"],
+            suburb: null,
+            city: "Johannesburg",
+            province: "Gauteng",
+            postalCode: "2000",
+            cityKnown: true,
+          },
+        },
+        p_directors: [
+          {
+            name: "Fixture Lifecycle Director",
+            role: "Director",
+            fingerprint: sql(
+              `select identity_hmac from private.accepted_identity_facts where id='${member.ready.factId}';`
+            ),
+          },
+        ],
+      },
+      null,
+      true
+    );
+  /** The owner's director request, with their own registration document read. */
+  const startCipc = async (member, post, number = registration()) => {
+    const document = await call(
+      "reserve_frontend_cipc_document",
+      {
+        p_business: post.id,
+        p_number: number,
+        p_route: "director",
+        p_office: false,
+        p_digest: "1".repeat(64),
+      },
+      member
+    );
+    await upload(document.artifact_id, "1".repeat(64));
+    await parse(member, document.artifact_id, member, number);
+    return { id: document.case_id, number };
+  };
+  const claim = (id) => call("claim_evidence_case", { p_case_id: id }, verifier);
+  const decide = (id, lease, action, extra = {}) =>
+    rpc(
+      "decide_frontend_cipc",
+      {
+        p_case: id,
+        p_expected: updatedAt(id),
+        p_action: action,
+        p_generation: lease.claim_generation,
+        p_nonce: lease.claim_nonce,
+        ...extra,
+      },
+      verifier
+    );
+  /** Approves a director request with the official copy (the owner's PDF alone never does). */
+  const approve = async (member, cipc) => {
+    const lease = await claim(cipc.id);
+    const official = await call(
+      "reserve_frontend_cipc_official",
+      {
+        p_case: cipc.id,
+        p_expected: updatedAt(cipc.id),
+        p_generation: lease.claim_generation,
+        p_nonce: lease.claim_nonce,
+        p_digest: "3".repeat(64),
+      },
+      verifier
+    );
+    await upload(official.artifact_id, "3".repeat(64));
+    await parse(verifier, official.artifact_id, member, cipc.number);
+    const approved = await decide(cipc.id, lease, "approve", { p_confirmed: true });
+    assert.equal(approved.status, 200, JSON.stringify(approved.data));
+    assert.equal(approved.data.status, "approved");
+  };
+  const publicCipc = async (post) =>
+    call("get_public_frontend_business_cipc", { p_post_ids: [post.id] }, null);
+
+  await check("CIPC: only the owner switches an open director request, once", async () => {
+    const member = await owner("cipc-switch-owner");
+    const other = await owner("cipc-switch-other");
+    const post = await business(member, "Synthetic switch workshop");
+    const cipc = await startCipc(member, post);
+    const route = () =>
+      sql(`select route from private.frontend_cipc_reviews where check_id='${cipc.id}';`);
+    const body = { p_business: post.id, p_case: cipc.id };
+    refused(await rpc("switch_frontend_cipc_representative", body, other), 404, "PT404");
+    assert.equal(route(), "director");
+    assert.deepEqual(await call("switch_frontend_cipc_representative", body, member), { ok: true });
+    assert.equal(route(), "representative");
+    assert.equal(statusOf(cipc.id), "pending");
+    refused(await rpc("switch_frontend_cipc_representative", body, member), 409, "PT409");
+  });
+
+  await check(
+    "CIPC: a decision needs the current case version; a rejection is recorded",
+    async () => {
+      const member = await owner("cipc-reject-owner");
+      const post = await business(member, "Synthetic rejected workshop");
+      const cipc = await startCipc(member, post);
+      const lease = await claim(cipc.id);
+      const reject = (expected) =>
+        rpc(
+          "decide_frontend_cipc",
+          {
+            p_case: cipc.id,
+            p_expected: expected,
+            p_action: "reject",
+            p_generation: lease.claim_generation,
+            p_nonce: lease.claim_nonce,
+            p_note: "The registration document is not readable",
+            p_reason: "unreadable_document",
+          },
+          verifier
+        );
+      refused(await reject("2020-01-01T00:00:00Z"), 409, "PT409");
+      assert.equal(statusOf(cipc.id), "pending");
+      const rejected = await reject(updatedAt(cipc.id));
+      assert.equal(rejected.status, 200, JSON.stringify(rejected.data));
+      assert.equal(rejected.data.status, "rejected");
+      assert.equal(statusOf(cipc.id), "rejected");
+      assert.deepEqual(await publicCipc(post), []);
+    }
+  );
+
+  await check(
+    "CIPC: the owner withdraws an open check; nobody else, and not a closed one",
+    async () => {
+      const member = await owner("cipc-withdraw-owner");
+      const other = await owner("cipc-withdraw-other");
+      const post = await business(member, "Synthetic withdrawn workshop");
+      const cipc = await startCipc(member, post);
+      const body = { p_business: post.id, p_case: cipc.id };
+      refused(await rpc("withdraw_frontend_business_check", body, other), 404, "PT404");
+      assert.equal(statusOf(cipc.id), "pending");
+      assert.deepEqual(await call("withdraw_frontend_business_check", body, member), { ok: true });
+      assert.equal(statusOf(cipc.id), "withdrawn");
+      assert.equal(
+        sql(`select status from private.evidence_cases where id='${cipc.id}';`),
+        "closed"
+      );
+      refused(await rpc("withdraw_frontend_business_check", body, member), 409, "PT409");
+    }
+  );
+
+  await check(
+    "CIPC: a renewal opens 60 days before expiry; a link needs another verified business",
+    async () => {
+      const member = await owner("cipc-renew-owner");
+      const other = await owner("cipc-renew-other");
+      const post = await business(member, "Synthetic renewed workshop");
+      // A second live business needs a second place (a staff grant, as other checks give one).
+      sql(
+        `insert into private.entitlements(owner_id,source,area,granted_by,slot_capacity,max_photos,max_videos,starts_at,ends_at) values('${member.id}','staff_grant','business','${senior.id}',1,10,1,clock_timestamp()-interval '1 hour',clock_timestamp()+interval '7 days');`
+      );
+      const second = await business(member, "Synthetic linked workshop");
+      const cipc = await startCipc(member, post);
+      await approve(member, cipc);
+      const recheck = (who, body) => rpc("request_frontend_cipc_recheck", body, who);
+      // Not yet: the sticker runs for a year.
+      refused(await recheck(member, { p_business: post.id }), 409, "PT409");
+      refused(await recheck(other, { p_business: post.id }), 404, "PT404");
+      // A link to the business's own sticker, or from the business itself, is refused.
+      refused(await recheck(member, { p_business: post.id, p_source: post.id }), 400, "22023");
+      const link = await recheck(member, { p_business: second.id, p_source: post.id });
+      assert.equal(link.status, 200, JSON.stringify(link.data));
+      assert.equal(link.data.status, "pending");
+      assert.equal(
+        sql(
+          `select x.kind||' '||r.linked_business_id||' '||r.registration_number from private.frontend_business_checks x join private.frontend_cipc_reviews r on r.check_id=x.id where x.id='${link.data.caseId}';`
+        ),
+        `cipc_link ${post.id} ${cipc.number}`
+      );
+      refused(await recheck(member, { p_business: second.id, p_source: post.id }), 409, "PT409");
+      // 30 days before expiry, one renewal of the approved check.
+      sql(
+        `update private.frontend_business_checks set expires_at=clock_timestamp()+interval '30 days' where id='${cipc.id}';`
+      );
+      const renewal = await recheck(member, { p_business: post.id });
+      assert.equal(renewal.status, 200, JSON.stringify(renewal.data));
+      assert.equal(
+        sql(
+          `select x.kind||' '||r.renewal||' '||r.prior_check from private.frontend_business_checks x join private.frontend_cipc_reviews r on r.check_id=x.id where x.id='${renewal.data.caseId}';`
+        ),
+        `cipc true ${cipc.id}`
+      );
+      refused(await recheck(member, { p_business: post.id }), 409, "PT409");
+    }
+  );
+
+  await check(
+    "CIPC: only a senior reviewer (decision:approve) revokes, with a reason, at the current version",
+    async () => {
+      const member = await owner("cipc-revoke-owner");
+      const post = await business(member, "Synthetic revoked workshop");
+      const cipc = await startCipc(member, post);
+      await approve(member, cipc);
+      assert.equal((await publicCipc(post))[0].registration_number, cipc.number);
+      const revoke = (who, extra = {}) =>
+        rpc(
+          "revoke_frontend_cipc",
+          {
+            p_case: cipc.id,
+            p_expected: updatedAt(cipc.id),
+            p_note: "A separate review found the company deregistered",
+            p_reason: "company_deregistered",
+            ...extra,
+          },
+          who
+        );
+      refused(await revoke(member), 403, "42501");
+      refused(await revoke(moderator), 403, "42501");
+      refused(await revoke(senior, { p_reason: "Not A Code" }), 400, "22023");
+      refused(await revoke(senior, { p_expected: "2020-01-01T00:00:00Z" }), 409, "PT409");
+      assert.equal(statusOf(cipc.id), "approved");
+      const revoked = await revoke(senior);
+      assert.equal(revoked.status, 200, JSON.stringify(revoked.data));
+      assert.equal(revoked.data.status, "withdrawn");
+      assert.equal(
+        sql(
+          `select status||' '||(revoked_at is not null)||' '||reason_code from private.frontend_business_checks where id='${cipc.id}';`
+        ),
+        "withdrawn true company_deregistered"
+      );
+      assert.equal(
+        sql(
+          `select count(*) from private.frontend_business_check_messages where check_id='${cipc.id}' and author_id='${senior.id}' and author_role='staff';`
+        ),
+        "1"
+      );
+      assert.deepEqual(await publicCipc(post), []);
+      // Nothing is left to renew: the latest result is the revocation.
+      refused(
+        await rpc("request_frontend_cipc_recheck", { p_business: post.id }, member),
+        409,
+        "PT409"
+      );
+    }
+  );
+}

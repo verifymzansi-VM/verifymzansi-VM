@@ -9,6 +9,7 @@ import { POST as intake } from "./intake/route";
 import { POST as caseAction } from "./case/route";
 import { POST as decide } from "./decide/route";
 import { POST as complete } from "./complete/route";
+import { POST as deletion } from "./deletion/route";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
@@ -316,6 +317,101 @@ describe("POST /api/admin/dsar/complete", () => {
       p_revision: 7,
       p_action: "complete",
     });
+  });
+});
+
+describe("POST /api/admin/dsar/deletion", () => {
+  const refundId = "55555555-5555-4555-8555-555555555555";
+  const at = "2026-12-03T08:00:00Z";
+
+  it("erases: one command with the request and revision, the account's state back", async () => {
+    rpc.mockResolvedValue({
+      data: { request_id: requestId, status: "scheduled", closed_at: at, erase_after: at },
+      error: null,
+    });
+    const response = await deletion(
+      post("deletion", { action: "erase", requestId, revision: 3, confirmation: "ERASE" })
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      erasure: { request_id: requestId, status: "scheduled", closed_at: at, erase_after: at },
+    });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "fulfil_account_deletion",
+      { p_request: requestId, p_revision: 3 },
+      { get: false }
+    );
+    expect(checkRateLimit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "admin:dsar:deletion" })
+    );
+  });
+
+  it("records a closure credit paid by a refund, and one that is not due", async () => {
+    rpc.mockResolvedValue({
+      data: { request_id: requestId, decision: "credited", refund_id: refundId, decided_at: at },
+      error: null,
+    });
+    const credited = await deletion(
+      post("deletion", { action: "credited", requestId, refundId, reason: "Less: plan fee kept" })
+    );
+    expect(credited.status).toBe(200);
+    expect(await credited.json()).toEqual({
+      credit: { request_id: requestId, decision: "credited", refund_id: refundId, decided_at: at },
+    });
+    expect(rpc).toHaveBeenLastCalledWith(
+      "record_account_closure_credit",
+      {
+        p_request: requestId,
+        p_decision: "credited",
+        p_refund_id: refundId,
+        p_reason: "Less: plan fee kept",
+      },
+      { get: false }
+    );
+
+    rpc.mockResolvedValue({
+      data: { request_id: requestId, decision: "none_due", refund_id: null, decided_at: at },
+      error: null,
+    });
+    const none = await deletion(
+      post("deletion", { action: "none_due", requestId, reason: "Nothing was paid" })
+    );
+    expect(none.status).toBe(200);
+    expect(await none.json()).toEqual({
+      credit: { request_id: requestId, decision: "none_due", refund_id: null, decided_at: at },
+    });
+    expect(rpc).toHaveBeenLastCalledWith(
+      "record_account_closure_credit",
+      { p_request: requestId, p_decision: "none_due", p_reason: "Nothing was paid" },
+      { get: false }
+    );
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses an erase without the typed ERASE, and unknown actions, before any command", async () => {
+    for (const bad of [
+      { action: "erase", requestId, revision: 3, confirmation: "erase" },
+      { action: "erase", requestId, revision: 3 },
+      { action: "none_due", requestId },
+      { action: "credited", requestId },
+      { action: "delete", requestId },
+    ]) {
+      const response = await deletion(post("deletion", bad));
+      expect(response.status, JSON.stringify(bad)).toBe(422);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("turns the database's refusal into the staff words", async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: "PT409", message: "", details: "account_erased" },
+    });
+    const response = await deletion(
+      post("deletion", { action: "erase", requestId, revision: 3, confirmation: "ERASE" })
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: "The account was already erased." });
   });
 });
 

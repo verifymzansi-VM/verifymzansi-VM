@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { beforeEach, afterEach, it, expect, vi } from "vitest";
+import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { NextRequest, type NextResponse } from "next/server";
 import { POST } from "./upload/route";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
@@ -10,6 +10,13 @@ import { cleanEvidence, FoundationVerificationError } from "@/lib/foundation/ver
 import { cameraJpegFile } from "@/test/fixtures/camera-jpeg";
 import { issueCaptureToken, sessionChannel } from "@/lib/foundation/capture-token";
 import { refuseWhileAutomaticCheckOpen } from "@/lib/foundation/identity-check";
+import {
+  readIdentityDetails,
+  rpcFailure,
+  storeReservedVerificationUpload,
+} from "@/lib/foundation/restored-verification-upload";
+import { decryptData } from "@/lib/utils/encryption";
+import { validateSaIdChecksum } from "@/lib/utils/sa-id-validation";
 vi.mock("@/lib/foundation/identity-check", () => ({ refuseWhileAutomaticCheckOpen: vi.fn() }));
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
@@ -337,4 +344,146 @@ it("rejects mismatched stored bytes and case conflicts without retrying a native
   );
   rpc.mockResolvedValue({ data: null, error: { code: "PT409" } });
   expect((await POST(request())).status).toBe(409);
+});
+
+// The module's own steps (src/lib/foundation/restored-verification-upload.ts),
+// beyond what the route above reaches.
+describe("the ID upload module", () => {
+  const service = () =>
+    ({ rpc: serviceRpc }) as unknown as Parameters<
+      typeof storeReservedVerificationUpload
+    >[0]["service"];
+  const store = (extra: Partial<Parameters<typeof storeReservedVerificationUpload>[0]> = {}) =>
+    storeReservedVerificationUpload({
+      service: service(),
+      ownerId: owner,
+      requestId: receipt,
+      purpose: purpose(),
+      artifactId: artifact,
+      bytes: Buffer.from("clean-fixture"),
+      identity: selfie ? undefined : readIdentity(),
+      ...extra,
+    });
+  const readIdentity = () => {
+    const details = readIdentityDetails(owner, "8001015009087", "Fixture", "Owner");
+    if ("error" in details) throw new Error(details.error);
+    return details.identity;
+  };
+
+  it("maps each database refusal to its status and words", () => {
+    for (const [code, status] of [
+      ["42501", 403],
+      ["PT409", 409],
+      ["22023", 400],
+      ["XX000", 503],
+      [undefined, 503],
+    ] as const) {
+      let thrown: unknown;
+      try {
+        rpcFailure({ code });
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown, String(code)).toBeInstanceOf(FoundationVerificationError);
+      expect((thrown as FoundationVerificationError).status, String(code)).toBe(status);
+      expect((thrown as Error).message).toBe(
+        code === "PT409"
+          ? "Your verification changed. Refresh the page before continuing."
+          : "We couldn't confirm your photo. Refresh your verification status, then take it again."
+      );
+    }
+  });
+
+  it("reads the ID number and names, and refuses what the ID check would", () => {
+    const read = readIdentityDetails(owner, "8001015009087", "  Fixture ", "Owner");
+    expect(read).toMatchObject({ firstName: "Fixture", lastName: "Owner" });
+    expect(JSON.stringify(read)).not.toContain("8001015009087");
+    expect(readIdentityDetails(owner, "8001015009088", "Fixture", "Owner")).toEqual({
+      error: "Check the 13-digit South African ID number",
+    });
+    expect(readIdentityDetails(owner, 8001015009087, "Fixture", "Owner")).toEqual({
+      error: "Check the 13-digit South African ID number",
+    });
+    // A valid ID number of someone born ten years ago.
+    const born = String((new Date().getFullYear() - 10) % 100).padStart(2, "0") + "0101500908";
+    const child = [...Array(10).keys()].map((d) => born + d).find(validateSaIdChecksum)!;
+    expect(readIdentityDetails(owner, child, "Fixture", "Owner")).toEqual({
+      error: "You must be at least 18 years old to register",
+    });
+    for (const [first, last] of [
+      ["Fixture1", "Owner"],
+      ["Fixture", ""],
+      ["Fixture", "x".repeat(401)],
+    ])
+      expect(readIdentityDetails(owner, "8001015009087", first, last)).toEqual({
+        error: "Enter the legal names on your ID document",
+      });
+  });
+
+  it("stores an ID photo once: encrypted, read back, then completed with the receipt", async () => {
+    const identity = readIdentity();
+    expect(await store({ identity })).toBe(true);
+    expect(putImmutableR2Bytes).toHaveBeenCalledOnce();
+    expect(serviceRpc).toHaveBeenLastCalledWith(
+      "complete_frontend_verification_upload",
+      expect.objectContaining({ p_owner: owner, p_request: receipt, p_identity: identity })
+    );
+  });
+
+  it("refuses an ID photo without its receipt, before storing anything", async () => {
+    await expect(store({ identity: undefined })).rejects.toThrow(
+      "ID upload without an identity receipt"
+    );
+    expect(putImmutableR2Bytes).not.toHaveBeenCalled();
+  });
+
+  it("refuses a target that is not this upload's, before storing anything", async () => {
+    await expect(store({ artifactId: caseId })).rejects.toThrow("Upload target changed");
+    await expect(store({ purpose: "selfie" })).rejects.toThrow("Upload target changed");
+    completed = true;
+    await expect(store({ artifactId: caseId })).rejects.toThrow("Upload receipt changed");
+    expect(await store()).toBe(true);
+    expect(putImmutableR2Bytes).not.toHaveBeenCalled();
+  });
+
+  it("stops at a refused lookup or completion, with the refusal's status", async () => {
+    serviceRpc.mockResolvedValueOnce({ data: null, error: { code: "42501" } });
+    await expect(store()).rejects.toMatchObject({ status: 403 });
+    expect(putImmutableR2Bytes).not.toHaveBeenCalled();
+    const lookup = serviceRpc.getMockImplementation()!;
+    serviceRpc.mockImplementation(async (name: string, args: unknown) =>
+      name === "complete_frontend_verification_upload"
+        ? { data: null, error: { code: "PT409" } }
+        : lookup(name, args)
+    );
+    await expect(store()).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("does not complete a photo whose stored copy does not read back", async () => {
+    vi.mocked(decryptData).mockResolvedValueOnce(Buffer.from("something-else"));
+    await expect(store()).rejects.toThrow("Stored evidence does not match request");
+    expect(serviceRpc).not.toHaveBeenCalledWith(
+      "complete_frontend_verification_upload",
+      expect.anything()
+    );
+  });
+
+  it("a blocked selfie stores nothing; an allowed one carries the server's risk score", async () => {
+    selfie = true;
+    const lookup = serviceRpc.getMockImplementation()!;
+    serviceRpc.mockImplementation(async (name: string, args: unknown) =>
+      name === "assess_identity_upload"
+        ? { data: { blocked: true, risk_score: 90 }, error: null }
+        : lookup(name, args)
+    );
+    expect(await store()).toBe(false);
+    expect(putImmutableR2Bytes).not.toHaveBeenCalled();
+    serviceRpc.mockImplementation(lookup);
+    expect(await store()).toBe(true);
+    expect(serviceRpc).toHaveBeenLastCalledWith(
+      "complete_frontend_verification_upload",
+      expect.objectContaining({ p_risk_score: 10 })
+    );
+    expect(serviceRpc.mock.lastCall?.[1]).not.toHaveProperty("p_identity");
+  });
 });

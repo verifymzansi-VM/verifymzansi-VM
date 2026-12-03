@@ -310,6 +310,7 @@ try {
     await check("moved: publication readiness", () => testPublicationVerificationReadiness(area));
     await check("moved: listing and price drafts", () => testListingDraftCommands(area));
     await check("moved: free event fair use", () => testEventFairUse(area));
+    await check("form autosave: one draft per flow, the owner's only", () => formDraftChecks(area));
   } finally {
     area.close();
   }
@@ -321,4 +322,92 @@ try {
   throw error;
 } finally {
   database.stop();
+}
+
+/** api.frontend_form_draft (the creation wizards' autosave, launch checklist
+ * item 97): one draft per member and flow for 14 days; nobody else reads it;
+ * a page opened by another account cannot save over it; closing the account
+ * removes it. */
+async function formDraftChecks({ rpc, call, sql, createUser }) {
+  const owner = await createUser("form-draft-owner");
+  const other = await createUser("form-draft-other");
+  const draft = (who, body) => rpc("frontend_form_draft", body, who);
+  const read = async (who, flow = "business") =>
+    (await call("frontend_form_draft", { p_flow: flow, p_action: "read" }, who)).draft;
+  const save = (who, step, data, extra = {}) =>
+    call(
+      "frontend_form_draft",
+      { p_flow: "business", p_action: "save", p_step: step, p_data: data, ...extra },
+      who
+    );
+
+  assert.equal(await read(owner), null);
+  assert.deepEqual(await save(owner, 1, { name: "Synthetic draft" }), { ok: true });
+  assert.deepEqual(await save(owner, 2, { name: "Synthetic draft, step two" }), { ok: true });
+  const saved = await read(owner);
+  assert.deepEqual([saved.step, saved.data], [2, { name: "Synthetic draft, step two" }]);
+  assert.equal(await read(owner, "listing"), null, "one draft per flow");
+  assert.equal(await read(other), null, "another member never reads it");
+  assert.equal(
+    sql(
+      `select count(*)||' '||bool_and(expires_at between saved_at+interval '14 days'-interval '1 second' and saved_at+interval '14 days') from private.frontend_form_drafts where owner_id='${owner.id}';`
+    ),
+    "1 true"
+  );
+
+  // A page another account opened cannot save, read or discard as this one.
+  for (const action of ["save", "read", "discard"]) {
+    const refused = await draft(owner, {
+      p_flow: "business",
+      p_action: action,
+      p_step: 3,
+      p_data: { name: "From another account's page" },
+      p_expected_account: other.id,
+    });
+    assert.equal(refused.status, 403, `${action}: ${JSON.stringify(refused.data)}`);
+    assert.equal(refused.data.code, "42501");
+  }
+  assert.equal((await read(owner)).step, 2);
+  assert.deepEqual(
+    await save(owner, 3, { name: "Same account" }, { p_expected_account: owner.id }),
+    {
+      ok: true,
+    }
+  );
+
+  // Unknown flows and actions, a missing step and data that is not an object
+  // or is too large are refused.
+  for (const body of [
+    { p_flow: "event", p_action: "read" },
+    { p_flow: "business", p_action: "publish" },
+    { p_flow: "business", p_action: "save", p_data: { a: 1 } },
+    { p_flow: "business", p_action: "save", p_step: -1, p_data: { a: 1 } },
+    { p_flow: "business", p_action: "save", p_step: 1, p_data: ["not", "an", "object"] },
+    { p_flow: "business", p_action: "save", p_step: 1, p_data: { big: "x".repeat(66000) } },
+  ]) {
+    const refused = await draft(owner, body);
+    assert.equal(refused.status, 400, JSON.stringify(body).slice(0, 120));
+    assert.equal(refused.data.code, "22023");
+  }
+  assert.equal((await read(owner)).step, 3);
+  assert.equal((await draft(null, { p_flow: "business", p_action: "read" })).status, 401);
+
+  // An expired draft reads as none; discard removes it.
+  sql(`update private.frontend_form_drafts set saved_at=saved_at-interval '15 days',
+    expires_at=expires_at-interval '15 days' where owner_id='${owner.id}';`);
+  assert.equal(await read(owner), null);
+  await save(owner, 1, { name: "Fresh" });
+  assert.deepEqual(
+    await call("frontend_form_draft", { p_flow: "business", p_action: "discard" }, owner),
+    { ok: true }
+  );
+  assert.equal(await read(owner), null);
+
+  // Closing the account removes its drafts.
+  await save(owner, 1, { name: "Before closing" });
+  await call("close_my_account", {}, owner);
+  assert.equal(
+    sql(`select count(*) from private.frontend_form_drafts where owner_id='${owner.id}';`),
+    "0"
+  );
 }
