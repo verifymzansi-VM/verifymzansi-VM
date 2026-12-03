@@ -376,20 +376,122 @@ export async function testIdentityReviewCommands(world) {
     { p_request: selfieRequest, p_purpose: "selfie", p_digest: "3".repeat(64) },
     returned
   );
-  await call(
-    "complete_frontend_verification_upload",
-    {
-      p_owner: returned.id,
-      p_request: selfieRequest,
-      p_stored_sha256: "3".repeat(64),
-      p_content_sha256: "4".repeat(64),
-      p_size: 128,
-      p_risk_score: 0,
-    },
-    null,
-    true
-  );
+  const completeSelfie = () =>
+    call(
+      "complete_frontend_verification_upload",
+      {
+        p_owner: returned.id,
+        p_request: selfieRequest,
+        p_stored_sha256: "3".repeat(64),
+        p_content_sha256: "4".repeat(64),
+        p_size: 128,
+        p_risk_score: 0,
+      },
+      null,
+      true
+    );
+  await completeSelfie();
   const caseId = context.case_id;
+  // A repeated completion registers the pair once, and the staged ID's
+  // fingerprint and encrypted number are erased once the pair is registered.
+  await completeSelfie();
+  assert.equal(
+    sql(
+      `select count(*) from private.verification_identity_submissions where case_id='${caseId}';`
+    ),
+    "1"
+  );
+  assert.equal(
+    sql(
+      `select fingerprint is null and encrypted_number is null from private.frontend_verification_uploads where owner_id='${returned.id}' and request_id='${idRequest}';`
+    ),
+    "t"
+  );
+  // A completed upload keeps its first content receipt: a different one is
+  // refused and the case version does not move.
+  const caseVersion = () => sql(`select version from private.evidence_cases where id='${caseId}';`);
+  const versionBefore = caseVersion();
+  assert.throws(() =>
+    sql(
+      `select internal.complete_evidence_upload('${reserved.artifact_id}','${"1".repeat(64)}','${"9".repeat(64)}',128);`
+    )
+  );
+  assert.equal(caseVersion(), versionBefore);
+  record("restored-verification-upload-pair-once-number-erased-receipt-kept");
+
+  // A staged ID photo that has expired no longer counts: the selfie is
+  // refused and the member's upload list is empty.
+  const staged = async (label) => {
+    const who = await createUser(label);
+    await call(
+      "save_my_legal_name",
+      {
+        p_expected_revision: (await call("get_my_profile", {}, who)).revision,
+        p_first_name: "Staged",
+        p_last_name: "Member",
+      },
+      who
+    );
+    const request = randomUUID();
+    const upload = await call(
+      "reserve_frontend_verification_upload",
+      {
+        p_request: request,
+        p_purpose: "id_front",
+        p_digest: "5".repeat(64),
+        p_first_name: "Staged",
+        p_last_name: "Member",
+        p_consent_version: "identity-review-consent-v1",
+      },
+      who
+    );
+    const number = processIdentityNumber(who.id, validId(), {
+      identityMatchKey: randomBytes(32).toString("hex"),
+      numberEncryptionKey: randomBytes(32).toString("hex"),
+      identityKeyId: "identity-match-v1",
+      encryptionKeyId: "identity-number-v1",
+    });
+    const complete = () =>
+      rpc(
+        "complete_frontend_verification_upload",
+        {
+          p_owner: who.id,
+          p_request: request,
+          p_stored_sha256: "5".repeat(64),
+          p_content_sha256: "6".repeat(64),
+          p_size: 128,
+          p_identity: { fingerprint: number.fingerprint, encrypted_number: number.encryptedNumber },
+        },
+        null,
+        true
+      );
+    return { who, upload, complete };
+  };
+  const late = await staged("identity-commands-late");
+  assert.equal((await late.complete()).status, 200);
+  sql(
+    `update private.frontend_verification_uploads set created_at=now()-interval '2 days',expires_at=now()-interval '1 day' where owner_id='${late.who.id}';`
+  );
+  refused(
+    await rpc(
+      "reserve_frontend_verification_upload",
+      { p_request: randomUUID(), p_purpose: "selfie", p_digest: "7".repeat(64) },
+      late.who
+    ),
+    409,
+    "PT409"
+  );
+  assert.deepEqual(await call("get_my_frontend_verification_uploads", {}, late.who), []);
+  // A session that ends while the ID photo is being stored stops the
+  // completion, and the evidence stays unfinished.
+  const ended = await staged("identity-commands-ended");
+  sql(`delete from auth.sessions where id='${ended.who.session}';`);
+  refused(await ended.complete(), 403, "42501");
+  assert.equal(
+    sql(`select state from private.evidence_artifacts where id='${ended.upload.artifact_id}';`),
+    "intent"
+  );
+  record("restored-verification-upload-expired-stage-and-ended-session-refused");
   const submission = sql(
     `select submission_id from private.verification_current_submissions where case_id='${caseId}';`
   );
@@ -522,6 +624,7 @@ export async function testIdentityReviewCommands(world) {
   // The member's own receipts, the reviewer's context and the two approvals.
   const uploads = await call("get_my_frontend_verification_uploads", {}, returned);
   assert.deepEqual(uploads.map((u) => u.purpose).sort(), ["id_front", "selfie"]);
+  assert.ok(!JSON.stringify(uploads).includes(identity.fingerprint), "fingerprint shown");
   const pair = json(
     `select to_jsonb(s) from private.verification_identity_submissions s
       join private.verification_current_submissions v on v.submission_id=s.id where v.case_id='${caseId}';`

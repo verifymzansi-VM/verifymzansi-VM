@@ -77,11 +77,11 @@ and notify sellers; they are not live chat. Existing account
 deletion/DSAR/reporting routes require native integration and verification, not
 a compliance assumption.
 
-Existing translations are src/lib/i18n/messages/en.json, af.json and zu.json.
-Their interpolation uses single-brace parameters such as {name}; preserve that
-when adapting messages. Branding follows docs/DESIGN-SYSTEM.md: media-first
-content, semantic colours, logo unchanged, account-check badge beside the poster
-on detail screens rather than a guarantee of safety.
+The website has no translation files to reuse (its unused Zulu and Afrikaans
+strings were removed in December 2026); the app writes its own. Branding follows
+docs/DESIGN-SYSTEM.md: media-first content, semantic colours, logo unchanged,
+account-check badge beside the poster on detail screens rather than a guarantee
+of safety.
 
 The website has a manifest, production service worker and offline page. Verify
 actual installation/workflows; do not claim offline payment or KYC.
@@ -246,8 +246,8 @@ them. Do not blindly force website React/React Native versions into Expo; scope
 package resolution and peer dependencies correctly.
 
 Use TanStack Query for fetch state; FlashList for large feeds; expo-image and
-expo-video for media; react-hook-form and Zod for forms; i18next with existing
-message interpolation preserved; Expo SecureStore; Expo WebBrowser/AuthSession;
+expo-video for media; react-hook-form and Zod for forms; i18next for the app's
+own translations; Expo SecureStore; Expo WebBrowser/AuthSession;
 react-native-webview for the bounded security challenge;
 expo-apple-authentication; Expo Notifications; NetInfo; and Sentry React Native.
 Use native StyleSheet/components with an exported semantic-token object derived
@@ -533,12 +533,12 @@ invalid IDs, expired code and wrong-host links. Permit only recognized in-app
 routes and safe external protocols/hosts; no arbitrary notification URL
 execution.
 
-Reuse all three translation bundles through the shared package, add a mobile
-namespace and configure single-brace interpolation compatibility. English is
-fallback; tests enforce missing-key parity and prevent raw key display. Human
-review of new isiZulu/Afrikaans copy is a release dependency if fluent reviewers
-are unavailable. Preserve brand assets and create required icon/splash/store
-image sizes from the existing artwork; do not silently redesign the logo.
+Write the app's own English, Afrikaans and isiZulu bundles (the website has none
+to reuse). English is fallback; tests enforce missing-key parity and prevent raw
+key display. Human review of new isiZulu/Afrikaans copy is a release dependency
+if fluent reviewers are unavailable. Preserve brand assets and create required
+icon/splash/store image sizes from the existing artwork; do not silently
+redesign the logo.
 
 ## 10. Build order and evidence gates
 

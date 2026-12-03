@@ -358,6 +358,10 @@ try {
       count(`private.notification_dismissals where notification_id='${id}'`);
     assert.equal(dismissed(first), 1);
     assert.equal(dismissed(foreign), 0);
+    // The bell no longer lists the dismissed notice and still lists the other.
+    const listed = bell(mine).items.map((n) => n.id);
+    assert.ok(!listed.includes(first), "dismissed notice still listed");
+    assert.ok(listed.includes(second), "undismissed notice missing");
     assert.equal(
       q(`select read_at is null from private.notifications where id='${foreign}';`),
       "t"
