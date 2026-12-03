@@ -537,7 +537,9 @@ export async function readFoundationPayment(
   const data = await command(api, "get_my_payment", { p_payment_id: z.uuid().parse(paymentId) });
   return data === null ? null : foundationPaymentSchema.parse(data);
 }
-async function readFoundationServicePayment(
+/** Server-side read by payment id or Ozow merchant reference; not owner-scoped,
+ * so a caller acting for a member must check `owner_id` itself. */
+export async function readFoundationServicePayment(
   service: FoundationServiceApi,
   selector: { id?: string; reference?: string }
 ) {
