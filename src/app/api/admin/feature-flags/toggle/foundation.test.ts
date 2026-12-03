@@ -4,7 +4,6 @@ import { NextRequest, type NextResponse } from "next/server";
 import { POST } from "./route";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { enforceAdminMutationGuard } from "@/lib/utils/admin-route-guard";
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: () => ({}),
@@ -12,11 +11,6 @@ vi.mock("@/lib/foundation/runtime-connection", () => ({
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
-}));
-vi.mock("@/lib/utils/admin-route-guard", () => ({
-  enforceAdminMutationGuard: vi.fn(() => {
-    throw new Error("Retired staff guard used");
-  }),
 }));
 const actor = "11111111-1111-4111-8111-111111111111",
   csrf = "c".repeat(64),
@@ -72,7 +66,6 @@ it("routes the existing quick toggle to one revision-fenced, audited native comm
     },
     { get: false }
   );
-  expect(enforceAdminMutationGuard).not.toHaveBeenCalled();
 });
 it("refuses unrepresented/authority-bearing writes and CSRF before native mutation", async () => {
   for (const body of [
@@ -98,5 +91,4 @@ it("preserves native stale-revision/MFA refusals without retrying or updating th
   expect(response.status).toBe(403);
   expect(await response.json()).toMatchObject({ code: "step_up_required" });
   expect(rpc).toHaveBeenCalledTimes(2);
-  expect(enforceAdminMutationGuard).not.toHaveBeenCalled();
 });

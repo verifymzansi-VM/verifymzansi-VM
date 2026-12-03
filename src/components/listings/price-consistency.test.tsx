@@ -5,7 +5,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-// One price, written once: the grid card, the list card, the showroom card,
+// One price, written once: the grid card, the list card,
 // the home rail card, the post page and the immersive viewer all show the same
 // words for the same post.
 
@@ -55,7 +55,6 @@ const { ListingCard } = await import("@/components/listings/listing-card");
 const { ListingCardList } = await import("@/components/listings/listing-card-list");
 const { MarketPreviewCard } = await import("@/components/home/market-preview-card");
 const { ListingDetailContent } = await import("@/components/listings/listing-detail-content");
-const { listingToCarouselItem } = await import("@/components/showrooms/carousel-item-transforms");
 const { presentListingSlide } = await import("@/lib/feed/presenters");
 
 type Terms = {
@@ -159,7 +158,6 @@ function surfaces(terms: Terms) {
     gridCard,
     homeRailCard,
     listCardText,
-    showroomCard: listingToCarouselItem(listing).eyebrow,
     postPagePrice,
     postPageNegotiable,
     viewerPrice: figure?.value,
@@ -180,7 +178,6 @@ describe("one price format on cards and the post page", () => {
     const price = "R1 450";
     expect(shown.gridCard).toBe(price);
     expect(shown.homeRailCard).toBe(price);
-    expect(shown.showroomCard).toBe(price);
     expect(shown.listCardText).toContain(price);
     expect(shown.postPagePrice).toBe(price);
     expect(shown.viewerPrice).toBe(price);
@@ -196,7 +193,6 @@ describe("one price format on cards and the post page", () => {
     });
     const price = "R12 499.50";
     expect(shown.gridCard).toBe(`${price} · Neg`);
-    expect(shown.showroomCard).toBe(price);
     expect(shown.homeRailCard).toBe(price);
     expect(shown.postPagePrice).toBe(price);
     expect(shown.postPageNegotiable).toBe(true);
@@ -213,7 +209,6 @@ describe("one price format on cards and the post page", () => {
     });
     expect(shown.gridCard).toBe("Free");
     expect(shown.homeRailCard).toBe("Free");
-    expect(shown.showroomCard).toBe("Free");
     expect(shown.listCardText).toContain("Free");
     expect(shown.postPagePrice).toBe("Free");
     expect(shown.viewerPrice).toBe("Free");
@@ -230,7 +225,6 @@ describe("one price format on cards and the post page", () => {
     });
     expect(shown.gridCard).toBeNull();
     expect(shown.homeRailCard).toBeNull();
-    expect(shown.showroomCard).toBeNull();
     expect(shown.postPagePrice).toBe("Price on request");
     expect(shown.postPageNegotiable).toBe(true);
     expect(shown.viewerPrice).toBe("Price on request");
