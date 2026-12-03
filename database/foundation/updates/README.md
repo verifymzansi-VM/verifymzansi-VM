@@ -83,6 +83,64 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Sponsors and institutions, 3 December 2026
+
+`20261203200027_sponsors_and_institutions.sql` is pending (see the applied
+register). Columns on five tables, one new table
+(`private.organisation_registrations`), ten new API commands and 36 replaced
+function bodies; nothing removed or renamed (expand only). The old tag wording
+columns and the `affiliate` type stay, unread, for a later contract step.
+
+- **Organisations decide alone.** `internal.organisation_actor` no longer lets
+  staff with `organisation:manage` act for an organisation; staff keep their own
+  reads, suspension and bans.
+- **No self-approval.** Deciding on your own business, or one of another account
+  with your accepted ID review, is refused (PT403 `self_approval`); a decline
+  needs a reason; approving needs the applicant's accepted ID review.
+- **Invitations.** The invitation preview says `purpose` and `for_you` (the
+  server compares the invited email; the page sees only the masked address). A
+  business invitation link (single use, 14 days) is answered with
+  `api.join_organisation_by_invite`.
+- **One link per business, every section.** Links are to the account
+  (`organisation_affiliations.account_id`, backfilled); requests come from
+  listings, businesses and events after the member's ID review (PT412).
+- **The tag rule.** `internal.organisation_tag_visible`: the owner's active link
+  before its "member until" day, the organisation listed, and the post funded by
+  the member's own paid place or that organisation's sponsored place. Fixed
+  wording ("Member of", "Part of the ... programme", "Supported by").
+- **Notice period.** An ended sponsored place stops tagging at once; its post
+  stays live to the end of its current 30 days, then the sweep releases it. A
+  suspended programme still ends places at once.
+- **Members.** `api.leave_organisation`; "member until" dates with an email 14
+  days before; the workspace shows each link's reason.
+- **Agreement and authority.** An organisation is listed only after it accepts
+  its agreement; staff record the authority check; no new founding pilot.
+- **Sole owner.** Closing the account of an organisation's only owner is refused
+  (PT409 `sole_organisation_owner`); a staff-ordered erasure suspends that
+  organisation instead.
+- **Report.** `api.get_organisation_report`: counts only.
+- **Sponsor invoices.** `api.issue_organisation_invoice` (10 to 250 places, 90
+  or 180 days, optional purchase order) and `api.mark_organisation_invoice_paid`
+  (bank transfer; not by the person who issued it), which records the payment
+  and makes the sponsorship active. Organisation invoices may total up to
+  R250,000; account invoices keep R150,000. Plan row `sponsor_place`.
+- **Institution registration.** `api.register_institution` (a verified member,
+  with a letter on letterhead kept as private evidence; at most 3 in 30 days),
+  `api.get_staff_organisation_registrations`,
+  `api.decide_organisation_registration` (approve creates the organisation with
+  the applicant as owner; refuse needs a reason) and the staff letter read.
+- **Emails.** Five outbox kinds for organisation requests, decisions,
+  memberships and registrations.
+
+Apply-first, only when the preflight counts no organisation, link, request or
+invitation (the live website's strict readers then never see the new fields);
+otherwise apply straight after the website release. Read-only preflight:
+`../preflight/20261203200027_sponsors_and_institutions.check.sql` (expect one
+summary row reading "update not applied" and every count 0); rollback:
+`../rollback/20261203200027_sponsors_and_institutions.down.sql` (revert the
+website first). Behaviour tests: `scripts/test-foundation-organisations.mjs` and
+`scripts/test-foundation-access-matrix.mjs`.
+
 ## Dashboard counts every post in review, 3 December 2026
 
 `20261203080612_dashboard_counts_every_post_in_review.sql` is pending (see the
@@ -9732,5 +9790,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (update starting 2e86a6f43c63865e672c1f1b); production fingerprint after it
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
+- `20261203200027_sponsors_and_institutions.sql`: pending; apply-first (before
+  its pull request merges)
 
 <!-- applied-register:end -->

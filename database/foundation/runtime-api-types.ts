@@ -794,12 +794,56 @@ export type FoundationRuntimeAuthenticatedDatabase = {
       };
       import_my_listing_drafts: { Args: { p_requests: string[] }; Returns: Json };
       get_staff_packages: { Args: Record<never, never>; Returns: Json };
+      join_organisation_by_invite: {
+        Args: { p_token_hash: string; p_consent: boolean; p_member_reference?: string };
+        Returns: Json;
+      };
+      leave_organisation: { Args: { p_affiliation: string }; Returns: Json };
+      get_organisation_report: { Args: { p_org: string }; Returns: Json };
+      issue_organisation_invoice: {
+        Args: {
+          p_org: string;
+          p_places: number;
+          p_term_days: number;
+          p_purchase_order: string;
+          p_reason: string;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
+      mark_organisation_invoice_paid: {
+        Args: {
+          p_invoice: string;
+          p_bank_reference: string;
+          p_cleared_on: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      register_institution: {
+        Args: {
+          p_name: string;
+          p_type: string;
+          p_website: string;
+          p_official_email: string;
+          p_letter_digest: string;
+          p_letter_mime: string;
+        };
+        Returns: Json;
+      };
+      get_staff_organisation_registrations: { Args: Record<never, never>; Returns: Json };
+      decide_organisation_registration: {
+        Args: { p_registration: string; p_decision: string; p_reason: string };
+        Returns: Json;
+      };
+      authorize_registration_letter: { Args: { p_registration: string }; Returns: Json };
     };
   };
 };
 export type FoundationRuntimeServiceDatabase = {
   api: Omit<FoundationServiceDatabase["api"], "Functions"> & {
     Functions: FoundationServiceDatabase["api"]["Functions"] & {
+      registration_letter_object: { Args: { p_registration: string }; Returns: Json };
       purge_frontend_form_drafts: { Args: { p_limit: number }; Returns: number };
       expire_stale_checkouts: { Args: { p_limit: number }; Returns: number };
       record_payment_problem: {

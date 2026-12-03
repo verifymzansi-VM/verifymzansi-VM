@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createFoundationServiceApi } from "./service-api";
 import {
   key,
-  privateBucket,
+  readStoredEvidence,
   protectBusinessEvidenceRoute,
   reservation,
   sha,
@@ -12,8 +12,6 @@ import {
 } from "./business-evidence-route";
 import { readMyBusinessChecks, visitPhotoReceipt } from "./business-seen";
 import { FoundationStaffCommandError, settleStaffCommand } from "./staff-command";
-import { getR2ObjectBytes } from "../services/storage";
-import { decryptData } from "../utils/encryption";
 import { readBoundedRequestFormData } from "../utils/request-body";
 import { detectMimeFromMagicBytes } from "../utils/file-validation";
 import { evidenceViewResponse } from "../services/evidence-serving";
@@ -123,14 +121,7 @@ export function readSeenEvidenceFile(incoming: NextRequest, id: string) {
         mime: evidenceMime,
       })
     );
-    if (!object.object_key.startsWith(`evidence/${before.case_id}/`))
-      throw new Error("Evidence target changed");
-    const stored = await getR2ObjectBytes(privateBucket(), object.object_key);
-    if (!stored || stored.bytes.length !== object.size_bytes || sha(stored.bytes) !== object.sha256)
-      throw new Error("Evidence integrity could not be confirmed");
-    const bytes = await decryptData(Buffer.from(stored.bytes));
-    if (sha(bytes) !== object.content_sha256 || detectMimeFromMagicBytes(bytes) !== object.mime)
-      throw new Error("Evidence content changed");
+    const bytes = await readStoredEvidence(object, before.case_id);
     const after = await authorize(true);
     if (before.case_id !== after.case_id || before.version !== after.version)
       throw new FoundationStaffCommandError(

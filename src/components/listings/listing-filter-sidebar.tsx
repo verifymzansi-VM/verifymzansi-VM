@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SponsorFilterSelect } from "@/components/listings/sponsor-filter-select";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { CATEGORIES } from "@/lib/constants/categories";
 import { getProvinceNames, getCitiesForProvince } from "@/lib/constants/sa-provinces";
@@ -48,6 +49,7 @@ export function ListingFilterSidebar() {
     filters.priceMax ||
     filters.condition ||
     filters.query ||
+    filters.organisation ||
     Object.values(filters.attributes).some(
       (v) => v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0)
     );
@@ -137,6 +139,14 @@ export function ListingFilterSidebar() {
             ))}
         </select>
       </fieldset>
+
+      {/* ── Business Sponsor (never changes the order) ── */}
+      <SponsorFilterSelect
+        id="market-sidebar-organisation"
+        value={filters.organisation}
+        onChange={(value) => setFilter("organisation", value)}
+        className="h-10 w-full rounded-xl border border-input bg-muted px-3 py-2 text-xs text-foreground ring-offset-background transition-colors hover:border-brand-green/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      />
 
       {/* ── Dynamic Category Attributes ────────────── */}
       <ListingAttributeFilters

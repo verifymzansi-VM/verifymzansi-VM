@@ -106,7 +106,7 @@ export async function buildAccessOwnerWorld({
     {
       p_id: org.id,
       p_expected_revision: org.revision,
-      p_patch: { is_public: true, programme_status: "founding_trial", admin_limit: 2 },
+      p_patch: { is_public: true, programme_status: "active_paid", admin_limit: 2 },
       p_reason: reason,
     },
     admin
@@ -124,6 +124,12 @@ export async function buildAccessOwnerWorld({
     admin
   );
   await call("accept_organisation_invite", { p_token_hash: tokenHash }, orgAdmin);
+  // Listed only once its administrator accepts the agreement.
+  await call(
+    "execute_frontend_organisation_action",
+    { p_org: org.id, p_item: null, p_action: "accept_agreement", p_value: "sponsor-agreement-v1" },
+    orgAdmin
+  );
   const application = await call("apply_to_organisation", {
     p_org: org.id,
     p_post_id: business.id,

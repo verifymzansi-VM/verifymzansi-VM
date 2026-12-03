@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SponsorFilterSelect } from "@/components/listings/sponsor-filter-select";
 import { Search, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { FilterEdgeTab } from "./filter-edge-tab";
@@ -29,6 +30,7 @@ function countActiveFilters(
     | "category"
     | "province"
     | "city"
+    | "organisation"
     | "priceMin"
     | "priceMax"
     | "condition"
@@ -40,6 +42,7 @@ function countActiveFilters(
   if (filters.category) count++;
   if (filters.province) count++;
   if (filters.city) count++;
+  if (filters.organisation) count++;
   if (filters.priceMin !== undefined) count++;
   if (filters.priceMax !== undefined) count++;
   if (filters.condition) count++;
@@ -279,6 +282,13 @@ export function ListingFilterDrawer() {
                 ))}
             </select>
           </div>
+
+          <SponsorFilterSelect
+            id="drawer-market-organisation"
+            value={draftFilters.organisation}
+            onChange={(value) => updateDraftFilter("organisation", value)}
+            className={selectClass}
+          />
 
           <div className="space-y-1.5">
             <Label className="text-sm font-medium">Price (R)</Label>

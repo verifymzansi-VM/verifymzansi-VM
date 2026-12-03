@@ -163,6 +163,14 @@ const platformNotices = {
     "You were added to a package team",
     "A member added you to their package team. Accept or decline it on My slots.",
   ],
+  // Organisation emails (update 20261203200027_sponsors_and_institutions.sql);
+  // always worded with the organisation's name, which the claim supplies:
+  // without it nothing is sent. Wording awaiting the owner's approval.
+  organisation_application_received: ["A business asked to join your organisation", null],
+  organisation_application_decided: ["Your request to an organisation was answered", null],
+  organisation_membership_ended: ["Your organisation tag has ended", null],
+  organisation_membership_ending: ["Your organisation membership ends soon", null],
+  organisation_registration_decided: ["Your institution registration was reviewed", null],
 } as const;
 export type PlatformNoticeKind = keyof typeof platformNotices;
 /** The renewal reminder's second paragraph (awaiting the owner's approval). */
@@ -234,6 +242,14 @@ export type PostLifecycleDetails = {
   stickerBusinessId?: string | null;
   /** package_team_invite: the name of the owner who invited the member. */
   teamOwnerName?: string | null;
+  /** The organisation emails: which organisation, the decision, the
+   * organisation's reason, the "member until" date and whether a sponsored
+   * place ended (its post stays live to the end of its 30 days). */
+  organisationName?: string | null;
+  organisationDecision?: string | null;
+  organisationReason?: string | null;
+  memberUntil?: string | null;
+  placeEnded?: boolean | null;
   /** invoice_issued: the invoice and its payment link. */
   invoice?: InvoiceEmail;
 };
@@ -278,6 +294,33 @@ function postLifecycleIntro(kind: PlatformNoticeKind, details?: PostLifecycleDet
           ? "Your Multi-listing package"
           : "Your paid plan";
     return `${what} ends on ${ends} (South African time). Nothing renews automatically and you will not be charged again.`;
+  }
+  if (kind.startsWith("organisation_")) {
+    const name = details?.organisationName;
+    if (!name) return null;
+    const reason = details?.organisationReason
+      ? ` Their reason: ${details.organisationReason}`
+      : "";
+    if (kind === "organisation_application_received")
+      return `A business asked to join ${name}. We reviewed its owner's ID. Approve, refuse or ask for more information in your organisation console.`;
+    if (kind === "organisation_application_decided")
+      return details?.organisationDecision === "approved"
+        ? `${name} confirmed your business. Its tag shows on your paid posts.`
+        : details?.organisationDecision === "declined"
+          ? `${name} did not confirm your business.${reason} There is no appeal to VerifyMzansi about an organisation's choice.`
+          : `${name} asked for more information about your business. Answer on your Affiliations page.`;
+    if (kind === "organisation_registration_decided")
+      return details?.organisationDecision === "approved"
+        ? `${name} is approved. Sign in and accept its agreement in your organisation console; its page is listed after that.`
+        : `We did not approve ${name}.${reason}`;
+    if (kind === "organisation_membership_ending") {
+      const until = details?.memberUntil;
+      if (!until) return null;
+      return `Your membership of ${name} ends on ${until}, and its tag goes from your posts that day. Ask ${name} to extend it if it should continue.`;
+    }
+    return details?.placeEnded
+      ? `The place ${name} paid for has ended, so its tag has gone. Your post stays live to the end of its current 30 days; after that it needs its own slot.`
+      : `Your link to ${name} has ended, so its tag has gone from your posts.${reason}`;
   }
   if (kind === "free_credit_reminder") {
     const ends = deletionTime(details?.creditEndsAt);
@@ -377,21 +420,25 @@ export async function sendPlatformNotice(
             ? "/billing"
             : kind === "enquiry_received"
               ? "/dashboard/leads"
-              : kind === "identity_accepted" ||
-                  kind === "verification_phone_confirmed" ||
-                  kind === "verification_returned"
-                ? "/verification"
-                : renewal
-                  ? renewPath
-                  : termEnding
-                    ? termSlot
-                      ? "/dashboard/slots"
-                      : "/billing"
-                    : creditEnding
-                      ? "/dashboard/slots"
-                      : stickerRenewal
-                        ? stickerPath
-                        : "/dashboard";
+              : kind === "organisation_application_received"
+                ? "/dashboard/affiliations"
+                : kind.startsWith("organisation_")
+                  ? "/dashboard/affiliations"
+                  : kind === "identity_accepted" ||
+                      kind === "verification_phone_confirmed" ||
+                      kind === "verification_returned"
+                    ? "/verification"
+                    : renewal
+                      ? renewPath
+                      : termEnding
+                        ? termSlot
+                          ? "/dashboard/slots"
+                          : "/billing"
+                        : creditEnding
+                          ? "/dashboard/slots"
+                          : stickerRenewal
+                            ? stickerPath
+                            : "/dashboard";
   const body =
     kind === "account_warning"
       ? noticeReason!

@@ -35,10 +35,10 @@ begin
   end if;
   if (new.id, new.invoice_number, new.invoice_year, new.sequence_number, new.account_id, new.plan_version_id,
       new.slots, new.unit_price_cents, new.total_cents, new.description, new.issued_at, new.due_on, new.issued_by,
-      new.issue_reason, new.request_id, new.seller)
+      new.issue_reason, new.request_id, new.seller, new.organisation_id, new.purchase_order)
     is distinct from (old.id, old.invoice_number, old.invoice_year, old.sequence_number, old.account_id,
       old.plan_version_id, old.slots, old.unit_price_cents, old.total_cents, old.description, old.issued_at,
-      old.due_on, old.issued_by, old.issue_reason, old.request_id, old.seller)
+      old.due_on, old.issued_by, old.issue_reason, old.request_id, old.seller, old.organisation_id, old.purchase_order)
     or old.status <> 'issued'
     or (old.cooling_off_consent_at is not null
       and (new.cooling_off_consent_at, new.cooling_off_consent_version)
@@ -55,6 +55,18 @@ begin
   end if;
   if new.status = 'paid' then
     select * into pay from private.payments p where p.id = new.payment_id;
+    -- A sponsor's invoice (20261203200027_sponsors_and_institutions.sql) is
+    -- paid by bank transfer only, marked paid by staff: an invoice payment
+    -- with no account, of the invoice's amount.
+    if new.organisation_id is not null then
+      if not found or pay.status <> 'complete' or pay.provider <> 'invoice' or pay.owner_id is not null
+          or pay.amount_cents <> new.total_cents or new.paid_at is distinct from pay.completed_at
+          or pay.snapshot->>'customer_invoice_id' is distinct from new.id::text
+          or new.voided_by is not null or new.voided_at is not null or new.void_reason is not null then
+        raise exception 'a paid sponsor invoice names its bank transfer payment of that amount' using errcode='23514';
+      end if;
+      return new;
+    end if;
     if not found or pay.status <> 'complete' or pay.owner_id <> new.account_id
         or pay.amount_cents <> new.total_cents or new.paid_at is distinct from pay.completed_at
         or not ((pay.provider = 'ozow' and exists(select 1 from private.customer_invoice_payments l

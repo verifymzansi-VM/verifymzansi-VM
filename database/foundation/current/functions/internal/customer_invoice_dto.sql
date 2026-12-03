@@ -34,6 +34,14 @@ AS $function$
       'package_ends_at', (select max(e.ends_at) from private.entitlements e
         where e.package_id = r.package_id and e.status = 'active'))
     from private.package_invoice_requests r where r.invoice_id = i.id and r.kind = 'add'), '{}'::jsonb)
+  -- A sponsor's invoice (20261203200027_sponsors_and_institutions.sql): the
+  -- organisation, its purchase order and who marked it paid.
+  || case when i.organisation_id is null then '{}'::jsonb else jsonb_build_object(
+    'organisation_id', i.organisation_id,
+    'organisation_name', (select o.name from private.organisations o where o.id = i.organisation_id),
+    'purchase_order', i.purchase_order,
+    'marked_paid_by', (select internal.profile_public_name(f.display_name) from private.payments p
+      join private.profiles f on f.account_id = (p.snapshot->>'marked_by')::uuid where p.id = i.payment_id)) end
   || case when p_staff is null then '{}'::jsonb else jsonb_build_object('account_id', i.account_id,
     'customer_email', (select u.email from auth.users u where u.id = i.account_id),
     'customer_name', internal.profile_public_name((select f.display_name from private.profiles f where f.account_id = i.account_id)),

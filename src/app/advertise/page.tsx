@@ -36,7 +36,6 @@ import {
 } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import {
-  SPONSOR_PROGRAMME_ADMINS,
   SPONSOR_PROGRAMME_PRICES,
   formatPlanPrice,
   PACKAGES_ON_SALE,
@@ -231,10 +230,10 @@ const PACKAGES: readonly PackageDetail[] = [
   {
     id: "programmes",
     icon: Landmark,
-    name: "Business Sponsor",
+    name: "Business Sponsors",
     eyebrow: "For organisations",
-    title: "Become a Business Sponsor",
-    lede: "For chambers, municipalities, enterprise-development programmes and companies that support local businesses and need to show where the support went.",
+    title: "Business Sponsors",
+    lede: "Pay R150 per place per 30 days to give the businesses you choose a live post. Terms of 90 or 180 days, from 10 places.",
     who: "Chambers, municipalities, development programmes and companies that support local businesses.",
     audience: [
       "Chambers of commerce and business associations",
@@ -243,16 +242,13 @@ const PACKAGES: readonly PackageDetail[] = [
       "Companies and funders backing local businesses",
     ],
     includes: [
-      "A branded programme showcase, searchable by category and area",
-      "A “Supported by” label on each business, used only with written brand permission",
-      "A place in the Business Sponsors strip and home page section",
-      `Up to ${SPONSOR_PROGRAMME_ADMINS} named administrators who approve which businesses join`,
-      "An activity summary every 30 days and a term-end report",
-      "One remote onboarding session and one review meeting per 30 days",
+      "Chambers and associations list their members for free; each business pays for its own posts.",
+      "You decide who shows your tag. We review every person's ID before a request reaches you.",
+      "A report of totals in your console: live posts, places used, views and enquiries.",
     ],
     notIncluded:
       "Not included: site visits, on-site verification, professional filming, travel or any promise of views, enquiries, sales or B-BBEE recognition.",
-    cta: { href: PROPOSAL_HREF, label: "Request a sponsor proposal" },
+    cta: { href: PROPOSAL_HREF, label: "Become a Business Sponsor" },
   },
 ];
 
@@ -367,6 +363,11 @@ function PackageSection({
             <Button asChild variant="outline" className="h-11 rounded-full">
               <Link href={pkg.cta.href}>{pkg.cta.label}</Link>
             </Button>
+            {pkg.id === "programmes" ? (
+              <Button asChild variant="outline" className="h-11 rounded-full">
+                <Link href="/organisations/register">Register your institution</Link>
+              </Button>
+            ) : null}
             {pkg.id === "individual" && pkg.pricesHref ? (
               <Button asChild variant="outline" className="h-11 rounded-full">
                 <Link href={pkg.pricesHref}>{pkg.pricesLabel}</Link>
@@ -418,7 +419,7 @@ const FAQ = [
         },
         {
           q: "Can sponsors claim B-BBEE or ESD points?",
-          a: "Recognition is assessed by your own B-BBEE verification agency. We provide programme records and reports, but we cannot promise points.",
+          a: "Recognition is assessed by your own B-BBEE verification agency. We provide your console's report of totals, but we cannot promise points.",
         },
       ]
     : []),
@@ -766,7 +767,7 @@ export default async function AdvertisePage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="flex items-center gap-2 font-semibold">
                     <BarChart3 aria-hidden="true" className="h-5 w-5 text-link" />
-                    30-day activity summary
+                    Report of totals
                   </p>
                   <span className="rounded-full bg-muted px-2.5 py-1 text-[13px] font-bold text-foreground">
                     Example — not real results

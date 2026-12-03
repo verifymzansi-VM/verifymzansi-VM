@@ -18,11 +18,12 @@ begin
       join private.organisations o on o.id=a.organisation_id join private.posts p on p.id=a.post_id),'[]'),
     'affiliations',coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'organisation_name',o.name,
         'organisation_slug',o.slug,'post_id',f.post_id,'post_title',p.title,
-        'label',internal.affiliation_label(f.affiliation_type,o.affiliation_wording),'confirmed_at',f.confirmed_at)
+        'label',internal.affiliation_label(f.affiliation_type,o.name,pr.name),'confirmed_at',f.confirmed_at)
         order by f.confirmed_at desc)
-      from private.organisation_affiliations f join private.posts p on p.id=f.post_id
+      from private.organisation_affiliations f left join private.posts p on p.id=f.post_id
       join private.organisations o on o.id=f.organisation_id
-      where p.owner_id=actor and f.status='active'),'[]'),
+      left join private.organisation_programmes pr on pr.id=f.programme_id
+      where f.account_id=actor and f.status='active'),'[]'),
     'administers',coalesce((select jsonb_agg(jsonb_build_object('organisation_id',o.id,'organisation_name',o.name,
         'organisation_slug',o.slug,'role',x.role) order by o.name)
       from private.organisation_admins x join private.organisations o on o.id=x.organisation_id

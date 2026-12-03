@@ -39,6 +39,9 @@ const log = createLogger("HomePublicPosts");
 export const restoredOrganisationDirectory = cache(async () => {
   const api = foundationServerPublicApi();
   const entries = await readFoundationOrganisationDirectory(api);
+  // One read: the directory carries each organisation's id and programmes.
+  if (entries.every((entry) => entry.id && entry.programmes))
+    return entries.map((entry) => ({ ...entry, id: entry.id!, programmes: entry.programmes! }));
   const rows = [];
   for (let offset = 0; offset < entries.length; offset += 8) {
     const batch = await Promise.all(

@@ -88,6 +88,14 @@ function refusalOf(error: { code?: string | null; details?: string | null }) {
       error: "This account no longer exists.",
       reason: "account_unavailable",
     });
+  // The only owner of an organisation that has not ended (internal.close_my_account).
+  if (error.code === "PT409" && hasDatabaseReason(error, "sole_organisation_owner"))
+    return new AccountClosureRefusal({
+      status: 409,
+      error:
+        "You are the only owner of an organisation. Make another administrator its owner first, or ask staff to end the organisation, then delete your account.",
+      reason: "sole_organisation_owner",
+    });
   if (typeof error.code !== "string" || !ANSWERED_CODE.test(error.code)) return outcomeUnknown();
   // Any other answered error rolled the whole closure back, including sign-in
   // that could not be blocked or a session that could not be ended (55000,

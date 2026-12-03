@@ -17,7 +17,7 @@ create table private.evidence_cases (
   constraint evidence_cases_claim_generation_check CHECK (claim_generation >= 0),
   constraint evidence_cases_claimed_by_fkey FOREIGN KEY (claimed_by) REFERENCES auth.users(id) ON DELETE RESTRICT,
   constraint evidence_cases_id_subject_id_key UNIQUE (id, subject_id),
-  constraint evidence_cases_kind_check CHECK (kind = ANY (ARRAY['kyc'::text, 'business'::text, 'restriction'::text])),
+  constraint evidence_cases_kind_check CHECK (kind = ANY (ARRAY['kyc'::text, 'business'::text, 'restriction'::text, 'registration'::text])),
   constraint evidence_cases_pkey PRIMARY KEY (id),
   constraint evidence_cases_status_check CHECK (status = ANY (ARRAY['open'::text, 'decided'::text, 'closed'::text])),
   constraint evidence_cases_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES auth.users(id) ON DELETE RESTRICT,

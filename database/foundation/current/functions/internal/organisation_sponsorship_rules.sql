@@ -12,7 +12,9 @@ begin
   if new.programme_status is distinct from old.programme_status then
     for s in select id from private.organisation_sponsorships where organisation_id=new.id
         and status in('active','waitlisted') and sponsor_type is distinct from kind order by created_at,id loop
-      perform internal.finish_sponsorship(s.id,'ended','Programme status changed',null);
+      -- A suspended programme ends its places at once; otherwise they run out.
+      perform internal.finish_sponsorship(s.id,case when new.programme_status='suspended' then 'revoked' else 'ended' end,
+        'Programme status changed',null);
     end loop;
   end if;
   perform internal.fill_sponsorship_places(new.id);

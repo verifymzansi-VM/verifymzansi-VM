@@ -53,13 +53,13 @@ export interface AdminOrganisation {
   accepting_applications: boolean;
   trial_starts_at: string | null;
   trial_ends_at: string | null;
-  affiliation_wording: string;
-  sponsorship_wording: string;
   sponsored_capacity: number;
   admin_limit: number;
   show_on_strip: boolean;
   show_on_home: boolean;
   display_order: number;
+  /** The organisation's sponsor invoices (unpaid ones can be marked paid). */
+  invoices?: Array<{ id: string; invoice_number: string; status: string }>;
 }
 
 const input = "mt-1 block w-full rounded-md border border-input bg-muted p-2 text-foreground";
@@ -190,26 +190,6 @@ function ProfileFields({ org }: { org?: AdminOrganisation }) {
             Logo URL (hosted on VerifyMzansi media; permission must be recorded separately)
             <input name="logoUrl" type="url" defaultValue={org.logo_url ?? ""} className={input} />
           </label>
-          <label className="text-sm">
-            Affiliation wording (badge)
-            <input
-              name="affiliationWording"
-              minLength={3}
-              maxLength={60}
-              defaultValue={org.affiliation_wording}
-              className={input}
-            />
-          </label>
-          <label className="text-sm">
-            Sponsorship wording
-            <input
-              name="sponsorshipWording"
-              minLength={3}
-              maxLength={60}
-              defaultValue={org.sponsorship_wording}
-              className={input}
-            />
-          </label>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -297,8 +277,6 @@ function profileValues(form: Record<string, string>, existing: boolean) {
   };
   if (existing) {
     values.logoUrl = form.logoUrl;
-    values.affiliationWording = form.affiliationWording;
-    values.sponsorshipWording = form.sponsorshipWording;
     values.isPublic = form.isPublic === "on";
     values.acceptingApplications = form.acceptingApplications === "on";
     values.showOnStrip = form.showOnStrip === "on";
@@ -316,7 +294,7 @@ export function OrganisationCreateForm() {
   return (
     <AdminCard
       title="Invite an organisation"
-      description="Creates a private profile in the Invited state. Activate the founding pilot once the written agreement and logo permission are in place."
+      description="Creates a private profile in the Invited state. Record the authority check and logo permission; the organisation's page is listed once its administrator accepts the agreement."
     >
       <form
         className="space-y-3"
@@ -374,14 +352,15 @@ export function OrganisationProfileForm({ org }: { org: AdminOrganisation }) {
 }
 
 const OPERATIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "activate_trial", label: "Activate founding pilot (90 days, no platform fee)" },
   { value: "set_capacity", label: "Change sponsored cohort size" },
   { value: "approve_logo", label: "Record written logo permission" },
   { value: "revoke_logo", label: "Withdraw logo permission" },
   { value: "convert_paid", label: "Convert to paid institutional contract" },
-  { value: "end_trial", label: "End founding pilot (affiliations kept)" },
   { value: "suspend", label: "Suspend organisation" },
   { value: "reinstate", label: "Reinstate organisation" },
+  { value: "record_authority", label: "Record the authority check" },
+  { value: "issue_invoice", label: "Record invoice (sponsored places)" },
+  { value: "mark_invoice_paid", label: "Mark an invoice paid" },
   { value: "add_admin", label: "Add organisation administrator" },
   { value: "remove_admin", label: "Remove organisation administrator" },
   { value: "add_programme", label: "Add programme" },
@@ -392,14 +371,11 @@ const OPERATIONS: ReadonlyArray<{ value: string; label: string }> = [
 export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
   const { run, busy, message } = useCommercialAction();
   const [operation, setOperation] = useState(OPERATIONS[0]!.value);
+  // One per invoice form: a repeated submission returns the first invoice.
+  const [invoiceRequestId, setInvoiceRequestId] = useState(() => crypto.randomUUID());
 
   function values(form: Record<string, string>): Record<string, unknown> {
     switch (operation) {
-      case "activate_trial":
-        return {
-          durationDays: optionalInt(form.durationDays),
-          ownSlots: optionalInt(form.ownSlots),
-        };
       case "set_capacity":
         return { sponsoredCapacity: optionalInt(form.sponsoredCapacity) };
       case "approve_logo":
@@ -412,7 +388,6 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
           adminLimit: optionalInt(form.adminLimit),
           notes: form.notes || undefined,
         };
-      case "end_trial":
       case "reinstate":
         return { status: form.status || "affiliation_only" };
       case "add_admin":
@@ -421,7 +396,21 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
       case "add_programme":
         return { slug: form.slug, name: form.name, description: form.description };
       case "note":
+      case "record_authority":
         return { note: form.note };
+      case "issue_invoice":
+        return {
+          places: optionalInt(form.places),
+          termDays: optionalInt(form.termDays),
+          purchaseOrder: form.purchaseOrder,
+          requestId: invoiceRequestId,
+        };
+      case "mark_invoice_paid":
+        return {
+          invoiceId: form.invoiceId,
+          bankReference: form.bankReference,
+          clearedOn: form.clearedOn,
+        };
       case "upsert_showcase":
         return {
           title: form.title,
@@ -459,7 +448,10 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
               reason: form.reason,
             },
             "Organisation updated"
-          );
+          ).then((data) => {
+            if (data !== null && operation === "issue_invoice")
+              setInvoiceRequestId(crypto.randomUUID());
+          });
         }}
       >
         <label className="block text-sm">
@@ -477,37 +469,6 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
           </select>
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          {operation === "activate_trial" ? (
-            <>
-              <label className="text-sm">
-                Duration (days)
-                <input
-                  name="durationDays"
-                  type="number"
-                  min={7}
-                  defaultValue={180}
-                  className={input}
-                />
-              </label>
-              <label className="text-sm">
-                Organisation&apos;s own posting slots
-                <input
-                  name="ownSlots"
-                  type="number"
-                  min={0}
-                  max={1000}
-                  defaultValue={10}
-                  className={input}
-                />
-              </label>
-            </>
-          ) : null}
-          {operation === "activate_trial" ? (
-            <p className="text-xs text-muted-foreground">
-              Extensions are offered from Admin › Trials and apply only after the programme owner
-              accepts.
-            </p>
-          ) : null}
           {operation === "set_capacity" || operation === "convert_paid" ? (
             <label className="text-sm">
               Sponsored businesses
@@ -556,15 +517,12 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
               </p>
             </>
           ) : null}
-          {operation === "end_trial" || operation === "reinstate" ? (
+          {operation === "reinstate" ? (
             <label className="text-sm">
               New status
               <select name="status" defaultValue="affiliation_only" className={input}>
                 <option value="affiliation_only">Affiliation only</option>
                 <option value="ended">Ended</option>
-                {operation === "reinstate" ? (
-                  <option value="founding_trial">Founding pilot</option>
-                ) : null}
                 {operation === "reinstate" ? (
                   <option value="active_paid">Active (paid)</option>
                 ) : null}
@@ -592,6 +550,85 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
                 <textarea name="description" rows={2} className={input} />
               </label>
             </>
+          ) : null}
+          {operation === "issue_invoice" ? (
+            <>
+              <label className="text-sm">
+                Places
+                <select name="places" defaultValue="10" className={input}>
+                  {[10, 25, 50, 100, 250].map((n) => (
+                    <option key={n} value={n}>
+                      {n} places
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                Term
+                <select name="termDays" defaultValue="90" className={input}>
+                  <option value="90">90 days</option>
+                  <option value="180">180 days</option>
+                </select>
+              </label>
+              <label className="text-sm sm:col-span-2">
+                Purchase order number
+                <input
+                  name="purchaseOrder"
+                  required
+                  minLength={2}
+                  maxLength={60}
+                  className={input}
+                />
+              </label>
+              <p className="text-xs text-muted-foreground sm:col-span-2">
+                R150 per place per 30 days. Paid by bank transfer only; another staff member marks
+                it paid.
+              </p>
+            </>
+          ) : null}
+          {operation === "mark_invoice_paid" ? (
+            <>
+              <label className="text-sm sm:col-span-2">
+                Invoice
+                <select name="invoiceId" required className={input}>
+                  {(org.invoices ?? [])
+                    .filter((row) => row.status === "issued")
+                    .map((row) => (
+                      <option key={row.id} value={row.id}>
+                        {row.invoice_number}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                Bank reference
+                <input
+                  name="bankReference"
+                  required
+                  minLength={4}
+                  maxLength={60}
+                  className={input}
+                />
+              </label>
+              <label className="text-sm">
+                Date the money cleared
+                <input name="clearedOn" type="date" required className={input} />
+              </label>
+            </>
+          ) : null}
+          {operation === "record_authority" ? (
+            <label className="text-sm sm:col-span-2">
+              How the signer&apos;s authority was checked (letter on letterhead, switchboard call,
+              date and who checked)
+              <textarea
+                name="note"
+                required
+                rows={3}
+                minLength={5}
+                maxLength={500}
+                className={input}
+              />
+            </label>
           ) : null}
           {operation === "note" ? (
             <label className="text-sm sm:col-span-2">

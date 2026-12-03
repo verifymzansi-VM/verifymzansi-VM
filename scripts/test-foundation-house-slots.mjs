@@ -74,6 +74,9 @@ const EXPORT_LATER = [
   "b0d8e2600a63b8e5b298ee180f488c05",
   // 20261125161326_change_verified_place.sql (the locality_changes dataset)
   "0ddcef84e7abeef43fa2509a31d6a298",
+  // 20261203200027_sponsors_and_institutions.sql (links by account, and the
+  // institution registrations dataset)
+  "6f3ddf9c21b43378c4026790522dee7d",
 ];
 /** The grant after later reviewed updates. */
 const GRANT_LATER = [

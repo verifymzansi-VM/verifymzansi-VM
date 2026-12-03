@@ -66,6 +66,7 @@ export class FoundationOrganisationError extends Error {
       | "conflict"
       | "forbidden"
       | "verification_required"
+      | "self_approval"
       | "invite_invalid"
       | "limited"
       | "unavailable"
@@ -86,6 +87,7 @@ const reasons = new Map<FoundationErrorReason, FoundationOrganisationError["reas
       "acquisition_invalid",
       "partner_invalid",
       "commission_invalid",
+      "agreement_invalid",
     ] satisfies FoundationErrorReason[]
   ).map((detail) => [detail, "invalid"] as const),
   ...(
@@ -127,14 +129,17 @@ const reasons = new Map<FoundationErrorReason, FoundationOrganisationError["reas
       "partner_code_taken",
       "partner_account_unavailable",
       "commission_state",
+      "sole_organisation_owner",
     ] satisfies FoundationErrorReason[]
   ).map((detail) => [detail, "conflict"] as const),
   ["invite_invalid", "invite_invalid"],
   ["invite_email_mismatch", "forbidden"],
   ["self_sponsorship", "forbidden"],
+  ["self_approval", "self_approval"],
   ["self_partner", "forbidden"],
   ["verification_required", "verification_required"],
   ["application_limit", "limited"],
+  ["invite_limit", "limited"],
 ]);
 type OrganisationRpc = PromiseLike<{
   data: unknown;
@@ -165,6 +170,10 @@ export function input<T>(schema: z.ZodType<T>, value: unknown): T {
 // ── Public ──────────────────────────────────────────────────────────────
 
 const directoryEntry = z.strictObject({
+  // The id and active programmes, so one read serves /sponsors and the
+  // request form (20261203200027_sponsors_and_institutions.sql).
+  id: z.uuid().optional(),
+  programmes: z.array(z.strictObject({ id: z.uuid(), name: z.string() })).optional(),
   slug,
   name: z.string(),
   organisation_type: organisationType,
@@ -199,6 +208,14 @@ const publicOrganisation = z
     accepting_applications: z.boolean(),
     affiliation_wording: z.string(),
     live_businesses: z.number().int().min(0),
+    // Live tagged posts per section (20261203200027_sponsors_and_institutions.sql).
+    live_by_section: z
+      .strictObject({
+        market: z.number().int().min(0),
+        business: z.number().int().min(0),
+        tourism_events: z.number().int().min(0),
+      })
+      .optional(),
     programmes: z.array(
       z.strictObject({ id: z.uuid(), slug, name: z.string(), description: z.string().nullable() })
     ),
@@ -260,9 +277,14 @@ export async function previewFoundationOrganisationInvite(
     z
       .strictObject({
         organisation_name: z.string(),
-        email: z.string(),
+        // Masked; none for a business invitation.
+        email: z.string().nullable(),
         expires_at: instant,
         status: z.enum(["open", "used", "revoked", "expired", "inactive"]),
+        // An administrator or a business invitation, and whether the signed-in
+        // caller's confirmed email is the invited one (compared by the server).
+        purpose: z.enum(["admin", "business"]).optional(),
+        for_you: z.boolean().optional(),
       })
       .nullable()
   );
@@ -275,6 +297,36 @@ export async function acceptFoundationOrganisationInvite(
   return settle(
     api.rpc("accept_organisation_invite", { p_token_hash: await hashFoundationInviteToken(token) }),
     z.strictObject({ organisation_slug: slug, role: z.enum(["owner", "admin"]) })
+  );
+}
+/** A business answers an organisation's invitation link: its consent and the
+ * organisation's approval in one step (after the member's own ID review). */
+export async function joinFoundationOrganisationByInvite(
+  api: FoundationAuthenticatedApi,
+  value: unknown
+) {
+  const v = input(
+    inviteToken.extend({
+      consent: z.literal(true),
+      member_reference: text(1, 120, false).optional(),
+    }),
+    value
+  );
+  return settle(
+    api.rpc("join_organisation_by_invite", {
+      p_token_hash: await hashFoundationInviteToken(v.token),
+      p_consent: true,
+      ...(v.member_reference === undefined ? {} : { p_member_reference: v.member_reference }),
+    }),
+    z.strictObject({ organisation_slug: slug, affiliation_id: z.uuid() })
+  );
+}
+/** The business leaves an organisation (the tag goes at once). */
+export async function leaveFoundationOrganisation(api: FoundationAuthenticatedApi, value: unknown) {
+  const { affiliation_id } = input(z.strictObject({ affiliation_id: z.uuid() }), value);
+  return settle(
+    api.rpc("leave_organisation", { p_affiliation: affiliation_id.toLowerCase() }),
+    z.strictObject({ id: z.uuid(), status: z.literal("ended") })
   );
 }
 
@@ -358,7 +410,8 @@ const links = z.strictObject({
       id: z.uuid(),
       organisation_name: z.string(),
       organisation_slug: slug,
-      post_id: z.uuid(),
+      // The post the business applied from; none for an invitation.
+      post_id: z.uuid().nullable(),
       post_title: z.string().nullable(),
       label: z.string(),
       confirmed_at: instant,
@@ -438,15 +491,30 @@ export async function decideFoundationApplication(api: FoundationAuthenticatedAp
 
 const affiliationItem = z.strictObject({
   id: z.uuid(),
-  post_id: z.uuid(),
+  // The post the business applied from (none for an invitation); the link is
+  // to the business, and `posts` are its posts with whether the tag shows.
+  post_id: z.uuid().nullable(),
   business_name: z.string().nullable(),
-  category: key,
+  category: key.nullable(),
   province: key.nullable(),
   city: key.nullable(),
   live: z.boolean(),
   affiliation_type: z.enum(["participant", "member", "affiliate"]),
   programme_name: z.string().nullable(),
   confirmed_at: instant,
+  member_until: z.iso.date().nullable().optional(),
+  posts: z
+    .array(
+      z.strictObject({
+        post_id: z.uuid(),
+        title: z.string().nullable(),
+        area: z.enum(["market", "business", "tourism_events"]),
+        status: z.string(),
+        badge_showing: z.boolean(),
+      })
+    )
+    .max(50)
+    .optional(),
 });
 export async function readFoundationOrganisationAffiliations(
   api: FoundationAuthenticatedApi,
@@ -468,7 +536,12 @@ const affiliationUpdate = z.discriminatedUnion("action", [
   z.strictObject({
     affiliation_id: z.uuid(),
     action: z.literal("set_type"),
-    affiliation_type: z.enum(["participant", "member", "affiliate"]),
+    affiliation_type: z.enum(["participant", "member"]),
+  }),
+  z.strictObject({
+    affiliation_id: z.uuid(),
+    action: z.literal("set_member_until"),
+    member_until: z.iso.date().nullable(),
   }),
 ]);
 export async function updateFoundationAffiliation(api: FoundationAuthenticatedApi, value: unknown) {
@@ -477,13 +550,46 @@ export async function updateFoundationAffiliation(api: FoundationAuthenticatedAp
     api.rpc("org_update_affiliation", {
       p_affiliation: v.affiliation_id.toLowerCase(),
       p_action: v.action,
-      p_value: v.action === "revoke" ? v.reason : v.affiliation_type,
+      p_value:
+        v.action === "revoke"
+          ? v.reason
+          : v.action === "set_type"
+            ? v.affiliation_type
+            : // No "member until" date clears it (SQL null).
+              (v.member_until as string),
     }),
     z.strictObject({
       id: z.uuid(),
       status: z.enum(["active", "revoked", "ended"]),
       affiliation_type: z.enum(["participant", "member", "affiliate"]),
     })
+  );
+}
+
+const count = z.number().int().min(0);
+const report = z.strictObject({
+  organisation_name: z.string(),
+  generated_at: instant,
+  live_posts: count,
+  by_section: z.strictObject({ market: count, business: count, tourism_events: count }),
+  by_province: z.array(z.strictObject({ province: key.nullable(), posts: count })).max(20),
+  businesses: count,
+  id_reviewed: count,
+  cipc_registered: count,
+  places: z.strictObject({ capacity: count, used: count, waiting: count }),
+  views: count,
+  enquiries: count,
+});
+export type FoundationOrganisationReport = z.infer<typeof report>;
+/** Report version 1 for the organisation's administrators: counts only. */
+export async function readFoundationOrganisationReport(
+  api: FoundationAuthenticatedApi,
+  value: unknown
+) {
+  const { organisation_id } = input(z.strictObject({ organisation_id: z.uuid() }), value);
+  return settle(
+    api.rpc("get_organisation_report", { p_org: organisation_id.toLowerCase() }),
+    report
   );
 }
 
@@ -575,6 +681,9 @@ const patch = z
     display_order: z.number().int().min(0).max(100000),
     programme_starts_at: instant.nullable(),
     programme_ends_at: instant.nullable(),
+    // Who checked that the signer speaks for the organisation, when and how
+    // (a letter on letterhead and a call to its switchboard); null clears it.
+    authority_check_note: text(5, 500, true).nullable(),
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0);

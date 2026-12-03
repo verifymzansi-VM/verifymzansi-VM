@@ -33,7 +33,8 @@ export interface OrganisationApplicationRow {
 
 export interface OrganisationMemberRow {
   affiliation_id: string;
-  business_id: string;
+  /** The post the business applied from; none for an invitation. */
+  business_id: string | null;
   business_name: string;
   category: string | null;
   city: string | null;
@@ -45,19 +46,38 @@ export interface OrganisationMemberRow {
   sponsor_type: string | null;
   sponsorship_ends_at: string | null;
   affiliation_type?: string | null;
+  /** The badge ends on this day (YYYY-MM-DD), if set. */
+  member_until?: string | null;
+  /** The business's posts, and whether each shows the organisation's tag. */
+  posts?: Array<{
+    post_id: string;
+    title: string | null;
+    area: "market" | "business" | "tourism_events";
+    status: string;
+    badge_showing: boolean;
+  }>;
 }
 
+// The fixed tag wording: "Part of the {programme} programme" or "Member of".
 const AFFILIATION_TYPES: ReadonlyArray<[string, string]> = [
-  ["participant", "Programme Participant"],
-  ["member", "Member"],
-  ["affiliate", "Affiliated with"],
+  ["participant", "Part of the programme"],
+  ["member", "Member of"],
 ];
+
+const POST_PATHS = {
+  market: "/listing/",
+  business: "/mzansi-business/",
+  tourism_events: "/tourism-events/",
+} as const;
 
 // Deterministic SA date (Intl output differs between server and browser → hydration errors).
 const date = { format: (value: Date) => formatSaLongDate(value) };
 const label = (value: string | null) => (value ? value.replace(/_/g, " ") : "—");
 
-function useOrganisationAction(organisationId: string) {
+function useOrganisationAction(
+  organisationId: string,
+  refusalMessage?: (reason: string | undefined) => string | null
+) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +92,7 @@ function useOrganisationAction(organisationId: string) {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body.error ?? "The change could not be applied.");
+        setError(refusalMessage?.(body.reason) ?? body.error ?? "The change could not be applied.");
         return false;
       }
       router.refresh();
@@ -135,13 +155,23 @@ export function ApplicationsReview({
   organisationId,
   applications,
   revealContacts = false,
+  organisationName,
+  adminCount = 2,
 }: {
   organisationId: string;
   applications: OrganisationApplicationRow[];
   /** Pending applicants' contacts are shown one at a time on request. */
   revealContacts?: boolean;
+  organisationName?: string;
+  adminCount?: number;
 }) {
-  const { act, busy, error } = useOrganisationAction(organisationId);
+  // No one decides on their own business (the database refuses it).
+  const { act, busy, error } = useOrganisationAction(organisationId, (reason) =>
+    reason === "self_approval"
+      ? `Ask another admin of ${organisationName ?? "your organisation"} to decide.` +
+        (adminCount < 2 ? " Add a second admin first." : "")
+      : null
+  );
   const contact = useApplicantContact(organisationId);
   const [filter, setFilter] = useState("submitted");
   const visible = applications.filter((row) => filter === "all" || row.status === filter);
@@ -331,13 +361,16 @@ export function ApplicationsReview({
                     className="h-11 text-destructive"
                     disabled={busy !== null}
                     onClick={() => {
-                      const note = window.prompt("Optional note for the applicant") ?? undefined;
-                      void act(`d-${row.id}`, {
-                        action: "decide",
-                        applicationId: row.id,
-                        decision: "decline",
-                        note: note?.trim() || undefined,
-                      });
+                      const note = askReason(
+                        "Reason for declining (at least 5 characters; the business sees it)"
+                      );
+                      if (note)
+                        void act(`d-${row.id}`, {
+                          action: "decide",
+                          applicationId: row.id,
+                          decision: "decline",
+                          note,
+                        });
                     }}
                   >
                     Decline
@@ -417,27 +450,55 @@ export function MembersManager({
           {visible.map((m) => (
             <li key={m.affiliation_id} className="space-y-2 rounded-xl border p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/mzansi-business/${m.business_id}`}
-                  className="font-semibold underline-offset-4 hover:underline"
-                >
-                  {m.business_name}
-                </Link>
+                <p className="font-semibold">{m.business_name}</p>
                 {m.sponsorship_status === "active" ? (
-                  <Badge>
-                    {m.sponsor_type === "ORGANISATION" ? "Sponsored" : "Founding cohort"}
-                  </Badge>
+                  <Badge>Supported place</Badge>
                 ) : m.sponsorship_status === "waitlisted" ? (
                   <Badge variant="secondary">Waiting list</Badge>
                 ) : null}
               </div>
               <p className="text-xs text-muted-foreground">
-                {label(m.category)} · {m.city ?? "—"} · listing {label(m.business_status)} ·
-                confirmed {date.format(new Date(m.confirmed_at))}
+                {m.city ?? "—"} · confirmed {date.format(new Date(m.confirmed_at))}
                 {m.sponsorship_ends_at
-                  ? ` · sponsored until ${date.format(new Date(m.sponsorship_ends_at))}`
+                  ? ` · supported place until ${date.format(new Date(m.sponsorship_ends_at))}`
                   : ""}
               </p>
+              {m.posts && m.posts.length > 0 ? (
+                <ul className="space-y-1 text-xs" aria-label={`Posts of ${m.business_name}`}>
+                  {m.posts.map((post) => (
+                    <li key={post.post_id} className="flex flex-wrap justify-between gap-2">
+                      <Link
+                        className="underline-offset-4 hover:underline"
+                        href={POST_PATHS[post.area] + post.post_id}
+                      >
+                        {post.title ?? "Post"}
+                      </Link>
+                      <span className="text-muted-foreground">
+                        {post.badge_showing ? "Badge showing" : "Hidden: not on a paid plan"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <label className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Member until</span>
+                <input
+                  type="date"
+                  aria-label={`Member until for ${m.business_name}`}
+                  className="h-10 rounded-md border border-input bg-muted px-2 text-sm text-foreground"
+                  defaultValue={m.member_until ?? ""}
+                  disabled={busy !== null}
+                  onBlur={(event) => {
+                    const next = event.target.value || null;
+                    if (next !== (m.member_until ?? null))
+                      void act(`u-${m.affiliation_id}`, {
+                        action: "set_member_until",
+                        affiliationId: m.affiliation_id,
+                        memberUntil: next,
+                      });
+                  }}
+                />
+              </label>
               <label className="flex items-center gap-2 text-xs">
                 <span className="text-muted-foreground">Relationship</span>
                 <select
@@ -533,7 +594,7 @@ export function MembersManager({
                   disabled={busy !== null}
                   onClick={() => {
                     const reason = askReason(
-                      "Reason for revoking this affiliation (the business keeps its VerifyMzansi account)"
+                      "Reason for removing this business (at least 5 characters; the business sees it)"
                     );
                     if (reason)
                       void act(`r-${m.affiliation_id}`, {
@@ -543,7 +604,7 @@ export function MembersManager({
                       });
                   }}
                 >
-                  Revoke affiliation
+                  Remove
                 </Button>
               </div>
             </li>
@@ -551,5 +612,157 @@ export function MembersManager({
         </ul>
       )}
     </div>
+  );
+}
+
+/** The agreement card: the organisation's page is not listed until an
+ * administrator accepts its agreement (one click, with an optional typed name). */
+export function AgreementCard({
+  organisationId,
+  organisationName,
+  institution,
+}: {
+  organisationId: string;
+  organisationName: string;
+  /** A membership body (no places): the institution agreement. */
+  institution: boolean;
+}) {
+  const { act, busy, error } = useOrganisationAction(organisationId);
+  const [name, setName] = useState("");
+  const terms = institution
+    ? [
+        "We confirm members truthfully.",
+        "We keep our member list up to date.",
+        "VerifyMzansi may show our logo with our tag.",
+        "VerifyMzansi may suspend our page for false confirmations.",
+      ]
+    : [
+        "We choose which businesses show our tag; VerifyMzansi reviews each person's ID first.",
+        "We pay for the places on our invoice; nothing renews automatically.",
+        "VerifyMzansi may show our logo with our tag.",
+        "VerifyMzansi may suspend our page for abuse of the programme.",
+      ];
+  return (
+    <section className="space-y-3 rounded-xl border p-4 text-sm" aria-labelledby="agreement-title">
+      <h2 id="agreement-title" className="font-semibold">
+        {organisationName} agreement
+      </h2>
+      <ul className="list-disc space-y-1 pl-5">
+        {terms.map((term) => (
+          <li key={term}>{term}</li>
+        ))}
+      </ul>
+      <label className="block space-y-1">
+        <span className="text-muted-foreground">Your name (optional)</span>
+        <input
+          className="h-11 w-full rounded-md border bg-background px-3"
+          maxLength={160}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      <Button
+        className="h-11"
+        disabled={busy !== null}
+        onClick={() =>
+          void act("agreement", {
+            action: "accept_agreement",
+            agreementVersion: institution ? "institution-agreement-v1" : "sponsor-agreement-v1",
+            ...(name.trim().length >= 2 ? { signedName: name.trim() } : {}),
+          })
+        }
+      >
+        I accept
+      </Button>
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** "Invite a business": a single-use link for 14 days, copied by the
+ * administrator; the token is shown once and only its hash is stored. */
+export function InviteBusinessCard({
+  organisationId,
+  organisationSlug,
+}: {
+  organisationId: string;
+  organisationSlug: string;
+}) {
+  const [link, setLink] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function invite() {
+    setBusy(true);
+    setError(null);
+    setCopied(false);
+    try {
+      const res = await fetch(`/api/organisations/${organisationId}/manage`, {
+        method: "POST",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ action: "invite_business" }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body.error ?? "The link could not be made.");
+        return;
+      }
+      setLink(new URL(body.data.link, window.location.origin).toString());
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="space-y-3 rounded-xl border p-4 text-sm" aria-labelledby="invite-title">
+      <h2 id="invite-title" className="font-semibold">
+        Invite a business
+      </h2>
+      <p className="text-muted-foreground">
+        Each link works once, for 14 days. The business signs in, agrees to share its business name,
+        posts and their status with you, and joins.
+      </p>
+      {link ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            readOnly
+            aria-label="Invitation link"
+            className="h-11 min-w-0 flex-1 rounded-md border bg-muted px-3 text-xs"
+            value={link}
+          />
+          <Button
+            variant="outline"
+            className="h-11"
+            onClick={() =>
+              void navigator.clipboard.writeText(link).then(
+                () => setCopied(true),
+                () => setError("Copy the link by hand.")
+              )
+            }
+          >
+            {copied ? "Copied" : "Copy link"}
+          </Button>
+        </div>
+      ) : null}
+      <Button className="h-11" disabled={busy} onClick={() => void invite()}>
+        {link ? "Make another link" : "Invite a business"}
+      </Button>
+      <p>
+        <Link className="underline" href={`/organisation/${organisationSlug}`}>
+          Find our members
+        </Link>{" "}
+        <span className="text-muted-foreground">(your public page, to send out)</span>
+      </p>
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </section>
   );
 }

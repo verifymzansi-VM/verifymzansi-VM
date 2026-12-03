@@ -58,6 +58,15 @@ begin
   delete from private.frontend_business_checks b where b.owner_id = p_user;
   delete from private.organisation_admins a where a.account_id = p_user;
   delete from private.organisation_applications a where a.applicant_id = p_user;
+  -- 20261203200027: the member's organisation links (their sponsored places
+  -- go with them) and institution registrations. A registration's letter
+  -- case closes; the letter file and the case follow the verification
+  -- retention.
+  delete from private.organisation_affiliations f where f.account_id = p_user;
+  update private.evidence_cases c set status = 'closed', claimed_by = null, claim_expires_at = null,
+      claim_nonce = null, version = least(c.version::bigint+1,2147483647)::integer
+    where c.subject_id = p_user and c.kind = 'registration' and c.status = 'open';
+  delete from private.organisation_registrations r where r.applicant_id = p_user;
   delete from private.entitlement_members m where m.member_id = p_user or m.added_by = p_user
     or m.entitlement_id in (select e.id from private.entitlements e where e.owner_id = p_user);
   delete from private.frontend_post_commands c where c.owner_id = p_user;

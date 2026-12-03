@@ -2,23 +2,17 @@
   "$comment": "Ratchet for pnpm check:legacy-surface (roadmap M0.11). Every value may only go down. Lower it with `pnpm check:legacy-surface --update` after removing old-backend code; raising any value needs a reviewed reason. legacyClientImporters is also the frozen import list read by .dependency-cruiser.cjs.",
   "counts": {
     "backendSwitches": 0,
-    "legacyClientImports": 2,
-    "retiredCommandNames": 7,
-    "retiredCommandCalls": 7,
-    "retiredTableReads": 1
+    "legacyClientImports": 0,
+    "retiredCommandNames": 4,
+    "retiredCommandCalls": 4,
+    "retiredTableReads": 0
   },
-  "legacyClientImporters": [
-    "src/app/api/organisations/[id]/report/route.ts",
-    "src/app/organisation-invite/page.tsx"
-  ],
+  "legacyClientImporters": [],
   "retiredCommandNames": [
     "intro_trial_offer",
-    "is_organisation_admin",
     "media_storage_used",
-    "org_list_members",
-    "organisation_performance_report",
     "release_intro_trial",
     "reserve_intro_trial"
   ],
-  "retiredTableNames": ["organisations"]
+  "retiredTableNames": []
 }

@@ -28,7 +28,7 @@ create table private.organisation_applications (
   constraint organisation_applications_organisation_id_fkey FOREIGN KEY (organisation_id) REFERENCES private.organisations(id) ON DELETE CASCADE,
   constraint organisation_applications_pkey PRIMARY KEY (id),
   constraint organisation_applications_post_id_post_kind_fkey FOREIGN KEY (post_id, post_kind) REFERENCES private.posts(id, kind) ON DELETE CASCADE,
-  constraint organisation_applications_post_kind_check CHECK (post_kind = 'business'::text),
+  constraint organisation_applications_post_kind_check CHECK (post_kind = ANY (ARRAY['listing'::text, 'business'::text, 'event'::text])),
   constraint organisation_applications_programme_id_organisation_id_fkey FOREIGN KEY (programme_id, organisation_id) REFERENCES private.organisation_programmes(id, organisation_id),
   constraint organisation_applications_reason_check CHECK (reason IS NULL OR internal.plain_text_valid(reason, 2, 1000, true)),
   constraint organisation_applications_status_check CHECK (status = ANY (ARRAY['submitted'::text, 'more_info_required'::text, 'approved'::text, 'declined'::text, 'withdrawn'::text]))
@@ -36,7 +36,7 @@ create table private.organisation_applications (
 alter table private.organisation_applications owner to postgres;
 alter table private.organisation_applications enable row level security;
 CREATE INDEX organisation_applications_applicant_idx ON private.organisation_applications USING btree (applicant_id, created_at);
-CREATE UNIQUE INDEX organisation_applications_open_idx ON private.organisation_applications USING btree (organisation_id, post_id) WHERE (status = ANY (ARRAY['submitted'::text, 'more_info_required'::text]));
+CREATE UNIQUE INDEX organisation_applications_open_applicant_idx ON private.organisation_applications USING btree (organisation_id, applicant_id) WHERE (status = ANY (ARRAY['submitted'::text, 'more_info_required'::text]));
 CREATE INDEX organisation_applications_org_idx ON private.organisation_applications USING btree (organisation_id, created_at DESC, id DESC);
 CREATE INDEX organisation_applications_post_idx ON private.organisation_applications USING btree (post_id);
 revoke all on private.organisation_applications from public;

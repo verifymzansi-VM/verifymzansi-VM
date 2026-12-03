@@ -19,7 +19,7 @@ begin
       where a.organisation_id=o.id),'[]'),
     'open_invites',coalesce((select jsonb_agg(jsonb_build_object('id',i.id,'email',internal.mask_email(i.email),
       'expires_at',i.expires_at) order by i.created_at) from private.organisation_invites i
-      where i.organisation_id=o.id and i.accepted_at is null and i.revoked_at is null
+      where i.organisation_id=o.id and i.purpose='admin' and i.accepted_at is null and i.revoked_at is null
         and i.expires_at>statement_timestamp()),'[]'),
     'programmes',coalesce((select jsonb_agg(jsonb_build_object('id',pr.id,'slug',pr.slug,'name',pr.name,
       'active',pr.active) order by pr.name) from private.organisation_programmes pr where pr.organisation_id=o.id),'[]'),
@@ -27,6 +27,12 @@ begin
       where f.organisation_id=o.id and f.status='active'),
     'open_applications',(select count(*) from private.organisation_applications a
       where a.organisation_id=o.id and a.status in('submitted','more_info_required')),
+    -- Its sponsor invoices (20261203200027_sponsors_and_institutions.sql).
+    'invoices',coalesce((select jsonb_agg(jsonb_build_object('id',i.id,'invoice_number',i.invoice_number,
+      'status',i.status,'places',i.slots,'term_days',(select v.duration_days*i.unit_price_cents/v.price_cents
+        from private.plan_versions v where v.id=i.plan_version_id),'total_cents',i.total_cents,
+      'purchase_order',i.purchase_order,'issued_at',i.issued_at,'due_on',i.due_on,'paid_at',i.paid_at)
+      order by i.issued_at desc) from private.customer_invoices i where i.organisation_id=o.id),'[]'),
     'notes',coalesce((select jsonb_agg(jsonb_build_object('id',n.id,'note',n.note,'created_at',n.created_at)
       order by n.created_at desc) from (select * from private.organisation_notes n where n.organisation_id=o.id
       order by n.created_at desc limit 50) n),'[]'));

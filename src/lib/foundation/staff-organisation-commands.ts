@@ -42,8 +42,6 @@ const profile = z.strictObject({
   publicEmail: optionalText(254),
   publicPhone,
   logoUrl: optionalText(400),
-  affiliationWording: z.string().trim().min(3).max(60).optional(),
-  sponsorshipWording: z.string().trim().min(3).max(60).optional(),
   isPublic: z.boolean().optional(),
   acceptingApplications: z.boolean().optional(),
   showOnStrip: z.boolean().optional(),
@@ -97,8 +95,6 @@ export async function saveFrontendStaffOrganisation(
           website: v.website,
           public_email: v.publicEmail,
           public_phone: v.publicPhone,
-          affiliation_wording: v.affiliationWording,
-          sponsorship_wording: v.sponsorshipWording,
           is_public: v.isPublic,
           accepting_applications: v.acceptingApplications,
           show_on_strip: v.showOnStrip,
@@ -283,6 +279,79 @@ export async function manageFrontendStaffOrganisation(
         z.strictObject({ id: z.uuid(), slug: z.literal(value.slug), active: z.boolean() })
       );
     }
+    case "record_authority": {
+      // Who checked that the signer speaks for the organisation, when and
+      // how (a letter on letterhead and a call to its switchboard).
+      if (!command.revision)
+        throw new FoundationStaffCommandError(
+          409,
+          "Reload the organisation before recording the check."
+        );
+      const note = text(5, 500, true).parse(command.values.note);
+      return settleStaffCommand(
+        api.rpc(
+          "update_organisation",
+          {
+            p_id: id,
+            p_expected_revision: command.revision,
+            p_patch: { authority_check_note: note },
+            p_reason: reason,
+          },
+          { get: false }
+        ),
+        z.strictObject({ id: z.literal(id), slug, revision: z.number().int().min(2) })
+      );
+    }
+    case "issue_invoice": {
+      // A sponsor's invoice: places for 90 or 180 days against the
+      // organisation's purchase order (bank transfer only).
+      const v = z
+        .strictObject({
+          places: z.union([10, 25, 50, 100, 250].map((n) => z.literal(n))),
+          termDays: z.union([z.literal(90), z.literal(180)]),
+          purchaseOrder: text(2, 60, false),
+          requestId: z.uuid(),
+        })
+        .parse(command.values);
+      return settleStaffCommand(
+        api.rpc(
+          "issue_organisation_invoice",
+          {
+            p_org: id,
+            p_places: v.places,
+            p_term_days: v.termDays,
+            p_purchase_order: v.purchaseOrder,
+            p_reason: reason,
+            p_request_id: v.requestId,
+          },
+          { get: false }
+        ),
+        z.looseObject({ invoice_id: z.uuid(), invoice_number: z.string() })
+      );
+    }
+    case "mark_invoice_paid": {
+      // Another staff member marks it paid once the bank transfer cleared.
+      const v = z
+        .strictObject({
+          invoiceId: z.uuid(),
+          bankReference: z.string().trim().min(4).max(60),
+          clearedOn: z.iso.date(),
+        })
+        .parse(command.values);
+      return settleStaffCommand(
+        api.rpc(
+          "mark_organisation_invoice_paid",
+          {
+            p_invoice: v.invoiceId,
+            p_bank_reference: v.bankReference,
+            p_cleared_on: v.clearedOn,
+            p_reason: reason,
+          },
+          { get: false }
+        ),
+        z.looseObject({ invoice_id: z.literal(v.invoiceId), status: z.literal("paid") })
+      );
+    }
     case "upsert_showcase":
       return saveShowcase(api, id, reason, command.values);
     default:
@@ -370,4 +439,27 @@ async function saveShowcase(
     city: cities[0]?.id,
     reason,
   });
+}
+
+/** Staff approve or refuse an institution's own registration (item 88). */
+export async function decideFrontendStaffRegistration(
+  api: FoundationAuthenticatedApi,
+  value: { registrationId: string; decision: "approve" | "refuse"; reason: string }
+) {
+  return settleStaffCommand(
+    api.rpc(
+      "decide_organisation_registration",
+      {
+        p_registration: z.uuid().parse(value.registrationId),
+        p_decision: value.decision,
+        p_reason: staffReason.parse(value.reason),
+      },
+      { get: false }
+    ),
+    z.strictObject({
+      id: z.literal(value.registrationId),
+      status: z.enum(["approved", "refused"]),
+      organisation_id: z.uuid().nullable(),
+    })
+  );
 }

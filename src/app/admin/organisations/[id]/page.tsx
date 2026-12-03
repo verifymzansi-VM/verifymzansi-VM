@@ -7,19 +7,10 @@ import {
   ShowcaseToggle,
   type AdminOrganisation,
 } from "@/components/admin/commercial/organisation-forms";
-import {
-  ApplicationsReview,
-  MembersManager,
-} from "@/components/organisations/organisation-management";
-import {
-  PerformanceReport,
-  parsePerformanceReport,
-} from "@/components/organisations/performance-report";
 import { OrganisationInvitesCard } from "@/components/admin/commercial/organisation-invites";
 
 import { z } from "zod";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
-import { readFoundationOrganisationManagementData } from "@/lib/foundation/organisation-management-data";
 import { foundationMediaUrl } from "@/lib/foundation/public-media-url";
 import { readRestoredStaffAudit } from "@/lib/foundation/restored-staff-audit";
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
@@ -41,12 +32,10 @@ async function readNativeDetail(id: string) {
     const { api, user } = await readFoundationServerSession();
     const org = await readFrontendStaffOrganisationDetail(api, id);
     if (!org) notFound();
-    const [management, showcases, audit] = await Promise.all([
-      // An applicant's contact only while the application is pending: inline
-      // before 20261119065758_privacy_tightening_2, then on request (logged).
-      readFoundationOrganisationManagementData(api, id, org.public_contacts ?? [], {
-        pendingOnly: true,
-      }),
+    // Staff read the organisation through their own commands; its requests,
+    // members and places are the organisation's own to decide
+    // (20261203200027_sponsors_and_institutions.sql).
+    const [showcases, audit] = await Promise.all([
       readFoundationStaffShowcases(api, { organisation_id: id }),
       readRestoredStaffAudit(api, user.id, { page: 1, type: "organisation", target: id }),
     ]);
@@ -68,8 +57,6 @@ async function readNativeDetail(id: string) {
         programme_status: org.programme_status,
         is_public: org.is_public,
         accepting_applications: org.accepting_applications,
-        affiliation_wording: org.affiliation_wording,
-        sponsorship_wording: org.sponsorship_wording,
         sponsored_capacity: org.sponsored_capacity,
         admin_limit: org.admin_limit,
         show_on_strip: org.show_on_strip,
@@ -79,9 +66,14 @@ async function readNativeDetail(id: string) {
         trial_ends_at: org.programme_ends_at,
         province: org.province_id,
         logo_url: org.logo_permission_at ? foundationMediaUrl(org.logo_object_key) : null,
+        invoices: org.invoices ?? [],
       } satisfies AdminOrganisation,
-      applications: management.applications,
-      members: management.members,
+      counts: { affiliated: org.active_affiliations, open: org.open_applications },
+      authority: {
+        checkedAt: org.authority_checked_at ?? null,
+        note: org.authority_check_note ?? null,
+      },
+      agreementAcceptedAt: org.agreement_accepted_at ?? null,
       admins: org.admins.map((row) => ({ ...row, user_id: row.account_id })),
       notes: org.notes.slice(0, 20),
       programmes: org.programmes,
@@ -91,9 +83,7 @@ async function readNativeDetail(id: string) {
         actor_label: row.actor_name ?? "Account",
         created_at: row.occurred_at,
       })),
-      report: null,
       openInvites: org.open_invites,
-      revealContacts: org.public_contacts === undefined,
     };
   } catch (error) {
     if (error instanceof FoundationStaffCommandError && error.mfaRequired)
@@ -112,18 +102,16 @@ export default async function OrganisationAdminDetailPage({
   if (!z.uuid().safeParse(id).success) notFound();
   const {
     org,
-    applications,
-    members,
+    counts,
+    authority,
+    agreementAcceptedAt,
     admins,
     notes,
     programmes,
     showcases,
     audit,
-    report,
     openInvites,
-    revealContacts,
   } = await readNativeDetail(id);
-  const parsedReport = parsePerformanceReport(report);
   const seatsLeft = Math.max(0, org.admin_limit - admins.length - openInvites.length);
 
   return (
@@ -208,29 +196,31 @@ export default async function OrganisationAdminDetailPage({
         </section>
       </div>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Affiliation applications</h2>
-        <ApplicationsReview
-          organisationId={org.id}
-          applications={applications}
-          revealContacts={revealContacts}
-        />
+      <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+        <h2 className="text-base font-semibold">Members and agreement</h2>
+        <p>
+          {counts.affiliated} linked businesses · {counts.open} open requests. The organisation
+          decides its requests, members and places itself.
+        </p>
+        <p>
+          Agreement:{" "}
+          {agreementAcceptedAt
+            ? `accepted ${date.format(new Date(agreementAcceptedAt))}`
+            : "not accepted yet (the page is not listed)"}
+        </p>
+        <p>
+          Invoices:{" "}
+          {(org.invoices ?? []).length === 0
+            ? "none"
+            : (org.invoices ?? []).map((row) => `${row.invoice_number} (${row.status})`).join(", ")}
+        </p>
+        <p>
+          Authority checked:{" "}
+          {authority.checkedAt
+            ? `${date.format(new Date(authority.checkedAt))} · ${authority.note ?? ""}`
+            : "not yet"}
+        </p>
       </section>
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Affiliated and sponsored businesses</h2>
-        <MembersManager
-          organisationId={org.id}
-          members={members}
-          sponsoredCapacity={org.sponsored_capacity}
-          canSponsor={["founding_trial", "active_paid"].includes(org.programme_status)}
-          allowFoundingSponsorship={org.programme_status === "founding_trial"}
-        />
-      </section>
-
-      {parsedReport ? (
-        <PerformanceReport organisationName={org.name} report={parsedReport} />
-      ) : null}
 
       <OrganisationProfileForm org={org} />
 

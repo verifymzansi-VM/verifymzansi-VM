@@ -4,6 +4,7 @@ import { memo } from "react";
 import { formatSaShortDate, formatZARShort, saCalendarDaysBetween } from "@/lib/utils/format";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { PosterCardShell } from "@/components/listings/poster-card-shell";
+import { AffiliationBadge } from "@/components/organisations/affiliation-badges";
 import { useAutoScrollRailItemState } from "@/components/home/auto-scroll-rail";
 import { getStoredPromotionTypePresentation } from "@/lib/promotions/type-presentation";
 import type { TrustLevel, PromotionType } from "@/types/enums";
@@ -173,6 +174,7 @@ export const PromotionCard = memo(function PromotionCard({
       disableNativeDrag={disableNativeDrag}
       immersive={immersive}
       feedPlaybackActive={isActive && !isRailDragging}
+      affiliation={<AffiliationBadge businessId={id} />}
     />
   );
 });

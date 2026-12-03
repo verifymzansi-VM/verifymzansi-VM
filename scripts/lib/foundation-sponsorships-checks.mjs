@@ -15,6 +15,7 @@ import {
   saveFoundationProgrammeShowcase,
 } from "../../src/lib/foundation/organisation-sponsorships.ts";
 import { attachFixtureCover, publishFixturePost } from "./foundation-trusted-posting-fixture.mjs";
+import { grantPaidPlaces } from "./foundation-organisations-checks.mjs";
 
 // Synthetic local proof of sponsored places, the waiting list, the
 // entitlement each place owns, and programme showcases.
@@ -29,7 +30,8 @@ export async function testSponsorships(world) {
   const ownerB = await createUser("spon-owner-b");
   const ownerC = await createUser("spon-owner-c");
   const other = await createUser("spon-other");
-  for (const user of [orgAdmin, ownerA, ownerB, ownerC]) await fixture.ready(user);
+  const ownerD = await createUser("spon-owner-d");
+  for (const user of [orgAdmin, ownerA, ownerB, ownerC, ownerD]) await fixture.ready(user);
   const typed = (user) => world.api(user);
   const publicApi = world.api(null);
   const call = async (name, body, user, service = false) => {
@@ -82,7 +84,7 @@ export async function testSponsorships(world) {
   };
   await patchOrg({
     is_public: true,
-    programme_status: "founding_trial",
+    programme_status: "active_paid",
     sponsored_capacity: 1,
     province_id: "gp",
   });
@@ -107,14 +109,27 @@ export async function testSponsorships(world) {
     200
   );
   await acceptFoundationOrganisationInvite(typed(orgAdmin), { token: plain });
+  // Listed (and open to requests) once its administrator accepts the agreement.
+  await call(
+    "execute_frontend_organisation_action",
+    { p_org: org, p_item: null, p_action: "accept_agreement", p_value: "sponsor-agreement-v1" },
+    orgAdmin
+  );
 
-  const business = async (owner, title) => {
+  const business = async (
+    owner,
+    title,
+    area = "business",
+    category = "automotive_services",
+    activity = undefined
+  ) => {
     let post = await call(
       "create_core_draft",
       {
         p_kind: "business",
-        p_area: "business",
-        p_category_key: "automotive_services",
+        p_area: area,
+        p_category_key: category,
+        ...(activity ? { p_activity_key: activity } : {}),
         p_detail: {},
       },
       owner
@@ -187,7 +202,7 @@ export async function testSponsorships(world) {
   assert.equal(shortReason.data.details, "reason_required");
   const placeA = await sponsor(affiliationA);
   assert.equal(placeA.status, "active");
-  assert.equal(placeA.sponsor_type, "founding");
+  assert.equal(placeA.sponsor_type, "organisation");
   assert.equal(entitlementOf(placeA.id), "sponsorship:business:1:active");
   await assert.rejects(sponsor(affiliationA), refusedWith("conflict"));
   const placeB = await sponsor(affiliationB);
@@ -280,18 +295,47 @@ export async function testSponsorships(world) {
     reason: "Pilot place reassigned (synthetic).",
   });
   assert.equal(ended.status, "ended");
-  assert.equal(entitlementOf(placeA.id), "sponsorship:business:1:revoked");
-  assert.equal(
+  // Notice period: the tag goes at once, the post stays live to the end of
+  // its current 30 days, and the business is emailed.
+  const postState = () =>
     one(
       "select p.status||':'||d.is_visible from private.posts p join private.post_search_documents d on d.post_id=p.id where p.id='" +
         postA.id +
         "';"
-    ),
-    "expired:false"
-  );
-  assert.equal(await call("get_public_post", { p_id: postA.id }, null), null);
+    );
+  assert.equal(entitlementOf(placeA.id), "sponsorship:business:1:active");
+  assert.equal(postState(), "live:true");
+  assert.notEqual(await call("get_public_post", { p_id: postA.id }, null), null);
   assert.deepEqual(await readFoundationPostSponsorships(publicApi, { post_ids: [postA.id] }), []);
+  assert.equal(
+    one(
+      "select (e.ends_at<=statement_timestamp()+interval '30 days')::text from private.entitlements e join private.organisation_sponsorships s on s.entitlement_id=e.id where s.id='" +
+        placeA.id +
+        "';"
+    ),
+    "true"
+  );
   assert.equal(notifications(ownerA, "organisation_sponsorship_ended"), "1");
+  assert.equal(
+    one(
+      "select count(*) from private.outbox_events where owner_id='" +
+        ownerA.id +
+        "' and kind='organisation_membership_ended' and dedupe_key='organisation_place_ended:" +
+        placeA.id +
+        "';"
+    ),
+    "1"
+  );
+  // After those days the sweep releases the place.
+  sql(
+    "update private.entitlements set starts_at=statement_timestamp()-interval '2 hours',ends_at=statement_timestamp()-interval '1 second' where id=(select entitlement_id from private.organisation_sponsorships where id='" +
+      placeA.id +
+      "');"
+  );
+  assert.ok((await call("sweep_sponsorships", { p_limit: 50 }, null, true)).released >= 1);
+  assert.equal(entitlementOf(placeA.id), "sponsorship:business:1:revoked");
+  assert.equal(postState(), "expired:false");
+  assert.equal(await call("get_public_post", { p_id: postA.id }, null), null);
   await assert.rejects(
     changeFoundationSponsorship(typed(orgAdmin), {
       action: "end",
@@ -311,23 +355,26 @@ export async function testSponsorships(world) {
         placeB.id +
         "';"
     ),
-    "revoked:Affiliation ended"
+    "ended:Affiliation ended"
   );
+  // No post used the place, so nothing runs out.
   assert.equal(entitlementOf(placeB.id), "sponsorship:business:1:revoked");
-  record("sponsorship-end-and-affiliation-revoke-revoke-entitlement-and-unpublish");
+  record("sponsorship-end-runs-out-then-releases-and-affiliation-revoke-ends-the-place");
 
   stage("sponsorships programme status, sweep and deletion");
-  const founding = await sponsor(affiliationA);
-  assert.equal(founding.sponsor_type, "founding");
-  await patchOrg({ programme_status: "active_paid" });
+  const earlier = await sponsor(affiliationA);
+  assert.equal(earlier.sponsor_type, "organisation");
+  // A programme that stops paying for places ends them.
+  await patchOrg({ programme_status: "affiliation_only" });
   assert.equal(
     one(
       "select status||':'||end_reason from private.organisation_sponsorships where id='" +
-        founding.id +
+        earlier.id +
         "';"
     ),
     "ended:Programme status changed"
   );
+  await patchOrg({ programme_status: "active_paid" });
   const paid = await sponsor(affiliationA);
   assert.deepEqual([paid.status, paid.sponsor_type], ["active", "organisation"]);
   sql(
@@ -373,22 +420,34 @@ export async function testSponsorships(world) {
   );
   assert.equal(inactive.status, 409);
   assert.equal(inactive.data.details, "programme_inactive");
-  await patchOrg({ programme_status: "founding_trial" });
+  await patchOrg({ programme_status: "active_paid", sponsored_capacity: 5 });
   record("sponsorship-type-follows-programme-sweep-ends-due-places-and-history-immutable");
 
-  stage("showcases staff configuration");
-  // Synthetic capability setup so one owner can publish three businesses.
-  sql(
-    "insert into private.entitlements(owner_id,source,area,granted_by,slot_capacity,max_photos,max_videos,starts_at,ends_at) values('" +
-      ownerC.id +
-      "','staff_grant','business','" +
-      reviewer.id +
-      "',3,10,1,clock_timestamp()-interval '1 hour',clock_timestamp()+interval '7 days');"
+  stage("sponsorships a place follows its post's section");
+  // A Tourism & Events business needs its activity.
+  const tourismActivity = one(
+    "select key from private.category_activities where category_key='tourism_hospitality' order by key limit 1;"
   );
+  const guesthouse = await business(
+    ownerD,
+    "Synthetic Guesthouse",
+    "tourism_events",
+    "tourism_hospitality",
+    tourismActivity
+  );
+  const tourismPlace = await sponsor(await affiliate(ownerD, guesthouse));
+  assert.equal(entitlementOf(tourismPlace.id), "sponsorship:tourism_events:1:active");
+  record("sponsorship-place-in-the-section-of-the-post-it-funds");
+
+  stage("showcases staff configuration");
+  // Synthetic paid places so one owner can publish three businesses (a tag,
+  // and so a showcase card, shows only on a paid or sponsored post).
+  grantPaidPlaces(sql, ownerC.id, "business", 3);
   const cards = [];
   for (const title of ["Synthetic Bakery", "Synthetic Florist", "Synthetic Printer"]) {
     const post = await business(ownerC, title);
-    await affiliate(ownerC, post);
+    // One link per business: the first post's request links all three.
+    if (cards.length === 0) await affiliate(ownerC, post);
     cards.push(await publish(ownerC, post));
   }
   const window = {

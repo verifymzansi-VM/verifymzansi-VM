@@ -82,7 +82,8 @@ begin
 
   if req ? 'offset' then
     if jsonb_typeof(req->'offset') <> 'number' or (req->>'offset') !~ '^[0-9]{1,6}$'
-      or (req->>'offset')::integer > 4800 or req ? 'cursor' then
+      -- 100 pages; an organisation's list is small, so its pages are not capped.
+      or ((req->>'offset')::integer > 4800 and not req ? 'organisation') or req ? 'cursor' then
       raise exception 'invalid page offset' using errcode='22023';
     end if;
     v_offset := (req->>'offset')::integer;
@@ -286,11 +287,17 @@ begin
       and (v_make is null or exists(select 1 from private.listing_details ld
         where ld.post_id=d.post_id and lower(ld.attributes->>'make')=lower(v_make)))
       and (v_kind is null or d.kind=v_kind)
-      and (not v_org_filter or exists(select 1 from private.organisation_affiliations af
-        where af.organisation_id=v_org and af.post_id=d.post_id and af.status='active'
-          and (v_programme is null or af.programme_id=v_programme)))
-      and (not v_sponsored or exists(select 1 from private.organisation_sponsorships sp
-        where sp.organisation_id=v_org and sp.post_id=d.post_id and sp.status='active'
+      -- The organisation's tagged posts in every section: the owner's link
+      -- and internal.organisation_tag_visible (the same rule as the tag).
+      and (not v_org_filter or (exists(select 1 from private.organisation_affiliations af
+        join private.posts op on op.owner_id=af.account_id
+        where af.organisation_id=v_org and op.id=d.post_id and af.status='active'
+          and (v_programme is null or af.programme_id=v_programme))
+        and internal.organisation_tag_visible(d.post_id,v_org)))
+      and (not v_sponsored or exists(select 1 from private.post_activations sa
+        join private.entitlements se on se.id=sa.entitlement_id and se.source='sponsorship'
+        join private.organisation_sponsorships sp on sp.id=se.sponsorship_id
+        where sa.post_id=d.post_id and sa.released_at is null and sp.organisation_id=v_org and sp.status='active'
           and sp.starts_at<=statement_timestamp() and sp.ends_at>statement_timestamp()))
       and (v_business_type is null or (d.kind='business' and b.business_type=v_business_type))
       and (v_event_state is null or (d.kind='event' and (
