@@ -9726,7 +9726,11 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   applied, live copy claims 0, converted 0, withheld videos 0, unrecorded moves
   0; production fingerprint after it (fingerprint.sql, read-only) matched the
   full replay (except the known schema grant difference)
-- `20261203080612_dashboard_counts_every_post_in_review.sql`: pending;
-  apply-first (before its pull request merges)
+- `20261203080612_dashboard_counts_every_post_in_review.sql`: applied 2026-12-03
+  16:33 UTC; apply-first, owner-approved, Supabase SQL editor (built-in
+  browser); file from raw GitHub at 90566b98 with sha256 checked in the page
+  (update starting 2e86a6f43c63865e672c1f1b); production fingerprint after it
+  (fingerprint.sql, read-only) matched the full replay (except the known schema
+  grant difference)
 
 <!-- applied-register:end -->
