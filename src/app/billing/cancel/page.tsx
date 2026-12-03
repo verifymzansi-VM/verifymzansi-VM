@@ -68,10 +68,11 @@ function getCopy(status: PaymentStatusView): {
 export default async function BillingCancelPage({
   searchParams,
 }: {
-  searchParams: Promise<{ payment?: string }>;
+  searchParams: Promise<{ payment?: string; TransactionReference?: string }>;
 }) {
-  const { payment } = await searchParams;
-  const status = await resolveCurrentUserPaymentStatus(payment);
+  // Ozow's cancel return names the payment by its merchant reference only.
+  const { payment, TransactionReference } = await searchParams;
+  const status = await resolveCurrentUserPaymentStatus(payment, TransactionReference);
   const copy = getCopy(status);
 
   return (
