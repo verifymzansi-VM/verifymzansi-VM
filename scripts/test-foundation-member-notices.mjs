@@ -10,7 +10,8 @@
 // one) into the throwaway, network-less Postgres 17 container of the SQL lint
 // gate. The script runs the update's read-only preflight, checks its refusals,
 // applies it, proves apply -> rollback -> apply returns the same fingerprints,
-// then checks the notices through the bell's own read as the member. A mobile
+// then checks the notices through the bell's own read as the member, and
+// dismissing notices on the fully replayed schema. A mobile
 // number is confirmed through the production service commands; the other
 // events are queued as the commands that own them queue them. Any later updates
 // are applied at the end.
@@ -334,6 +335,55 @@ try {
       assert.equal(notices(keeper, "identity_accepted").length, 1);
     });
   }
+  // Dismissing notices (api.dismiss_my_notifications), on the fully replayed
+  // schema. Moved from an in-memory test that loaded only the October update.
+  await check("a member dismisses only their own notices, once, and others cannot call it", () => {
+    const mine = syntheticMember("notice-dismiss-mine");
+    const theirs = syntheticMember("notice-dismiss-theirs");
+    const add = (person) =>
+      q(`insert into private.notifications(account_id,kind,subject_id)
+          values('${person.id}','identity_accepted',gen_random_uuid()) returning id;`);
+    const [first, second] = [add(mine), add(mine)];
+    const foreign = add(theirs);
+    const dismiss = (person, ids) =>
+      json(
+        member(
+          person,
+          `select api.dismiss_my_notifications(${ids ? `array[${ids.map((i) => `'${i}'`).join(",")}]::uuid[]` : ""});`
+        )
+      );
+    // Another member's notice in the list is ignored, not dismissed.
+    assert.deepEqual(dismiss(mine, [first, foreign]), { dismissed: 1, unread_count: 1 });
+    const dismissed = (id) => count(`private.notification_dismissals where notification_id='${id}'`);
+    assert.equal(dismissed(first), 1);
+    assert.equal(dismissed(foreign), 0);
+    assert.equal(q(`select read_at is null from private.notifications where id='${foreign}';`), "t");
+    // Clearing all is repeatable: the second call dismisses nothing.
+    assert.deepEqual(dismiss(mine), { dismissed: 1, unread_count: 0 });
+    assert.deepEqual(dismiss(mine), { dismissed: 0, unread_count: 0 });
+    assert.equal(dismissed(second), 1);
+    // A deleted notice takes its dismissal record with it.
+    q(`delete from private.notifications where id='${second}';`);
+    assert.equal(dismissed(second), 0);
+    // Malformed lists, an ended session and the other API roles are refused.
+    fails(member(mine, "select api.dismiss_my_notifications(array[]::uuid[]);"), "22023");
+    fails(member(mine, "select api.dismiss_my_notifications(array[null]::uuid[]);"), "22023");
+    fails(
+      member({ ...mine, session: crypto.randomUUID() }, "select api.dismiss_my_notifications();"),
+      "42501"
+    );
+    for (const role of ["anon", "service_role"])
+      assert.equal(
+        q(`select has_function_privilege('${role}','api.dismiss_my_notifications(uuid[])','execute');`),
+        "f",
+        role
+      );
+    assert.equal(
+      q(`select has_table_privilege('authenticated','private.notification_dismissals','select');`),
+      "f"
+    );
+  });
+
   // Area checks on the fully replayed schema, through the production API as
   // PostgREST calls it (scripts/lib/foundation-sql-checks.mjs openAreaWorld).
   const area = await openAreaWorld(
