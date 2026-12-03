@@ -26,8 +26,7 @@ async function renderPage() {
   render(await ShowroomWithData(showroomProps));
 }
 
-const { mockCreateClient, mockCookies } = vi.hoisted(() => ({
-  mockCreateClient: vi.fn(),
+const { mockCookies } = vi.hoisted(() => ({
   mockCookies: vi.fn(),
 }));
 
@@ -37,10 +36,6 @@ const { carouselSpy } = vi.hoisted(() => ({
 
 vi.mock("next/headers", () => ({
   cookies: mockCookies,
-}));
-
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: mockCreateClient,
 }));
 
 vi.mock("@/components/showrooms/showroom-card-carousel", () => ({
@@ -85,26 +80,11 @@ vi.mock("@/lib/utils/placeholder-content", () => ({
   isPlaceholderMarketplaceContent: () => false,
 }));
 
-function createBusinessesQuery(data: unknown[]) {
-  const builder = {
-    select: vi.fn(() => builder),
-    eq: vi.fn(() => builder),
-    order: vi.fn(() => builder),
-    limit: vi.fn(() => builder),
-    then: (resolve: (value: { data: unknown[] }) => unknown) => Promise.resolve(resolve({ data })),
-  };
-
-  return builder;
-}
-
 describe("MzansiBusinessPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockCookies.mockResolvedValue({
       get: vi.fn().mockReturnValue(undefined),
-    });
-    mockCreateClient.mockResolvedValue({
-      from: vi.fn(() => createBusinessesQuery([])),
     });
   });
 

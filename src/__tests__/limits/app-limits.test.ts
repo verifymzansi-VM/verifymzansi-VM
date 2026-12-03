@@ -7,7 +7,6 @@ import {
   lastFoundationFailure,
 } from "@/lib/foundation/call-failures";
 import { readVideoBlobSeconds } from "@/lib/media/video-length";
-import { cacheable, clearCache, getCacheStats } from "@/lib/services/cache";
 import { decryptData } from "@/lib/utils/encryption";
 import { scanForMalware } from "@/lib/utils/malware-scan";
 import { checkLocalRateLimit } from "@/lib/utils/rate-limit";
@@ -37,7 +36,6 @@ function pdf(inflatedBytes: number[]) {
 
 afterEach(() => {
   vi.useRealTimers();
-  clearCache();
 });
 
 describe("limits register: website limits", () => {
@@ -68,14 +66,6 @@ describe("limits register: website limits", () => {
       /exceeds maximum size: 104857601 bytes \(max 104857600\)/
     );
     await expect(decryptData(Buffer.alloc(100 * MB))).rejects.not.toThrow(/exceeds maximum size/);
-  });
-
-  it("LIM-APP-memory-cache-entries: the in-memory cache keeps at most 500 entries", async () => {
-    for (let n = 0; n < 501; n += 1) await cacheable(`limits-${n}`, async () => n, 60);
-    const { size, keys } = getCacheStats();
-    expect(size).toBe(500);
-    expect(keys).not.toContain("limits-0");
-    expect(keys).toContain("limits-500");
   });
 
   it("LIM-APP-error-body-read: error replies over 8 KB are not read for a reason code", async () => {

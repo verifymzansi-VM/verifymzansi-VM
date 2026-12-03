@@ -6,12 +6,6 @@ import { POST as login } from "./login/route";
 import { POST as resend } from "./resend-confirmation/route";
 import { isPwnedPassword } from "@/lib/security/pwned-passwords";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw Error("Legacy database accessed");
-  }),
-}));
 vi.mock("@/lib/security/pwned-passwords", () => ({
   isPwnedPassword: vi.fn(),
   PWNED_PASSWORD_ERROR: "breached",
@@ -81,7 +75,6 @@ afterEach(() => {
 it("maps the preserved registration form and forwards the CAPTCHA only to native Auth", async () => {
   const response = await register(request("register", body));
   expect(response.status).toBe(200);
-  expect(createAdminClient).not.toHaveBeenCalled();
   expect(fetcher).toHaveBeenCalledTimes(1);
   const [url, init] = fetcher.mock.calls[0];
   expect(String(url)).toContain("/auth/v1/signup");
@@ -126,7 +119,6 @@ it("keeps native sign-in protection active on the preserved login URL", async ()
     ).status
   ).toBe(503);
   expect(fetcher).not.toHaveBeenCalled();
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 
 it("preserves the selected login form's confirmation recovery prompt", async () => {
@@ -170,7 +162,6 @@ it("resends through native CAPTCHA once and persists the matching confirmation v
   });
   expect(response.headers.get("set-cookie")).toContain("code-verifier");
   expect(response.headers.get("cache-control")).toContain("no-store");
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 
 it("refuses confirmation resend when shared protection is degraded or CSRF is absent", async () => {
@@ -201,6 +192,5 @@ it.each(["email_exists", "user_already_exists", "email_not_found", "user_not_fou
     expect(await response.json()).toMatchObject({ success: true });
     expect(response.headers.get("set-cookie")).toContain("code-verifier");
     expect(response.headers.get("set-cookie")).not.toContain("Max-Age=0");
-    expect(createAdminClient).not.toHaveBeenCalled();
   }
 );

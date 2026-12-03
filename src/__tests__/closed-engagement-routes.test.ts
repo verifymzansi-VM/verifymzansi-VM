@@ -10,10 +10,6 @@ import { NextRequest } from "next/server";
 // off they too answer 204 without reading the request.
 const { databaseClient } = vi.hoisted(() => ({ databaseClient: vi.fn() }));
 
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: databaseClient,
-}));
-vi.mock("@/lib/supabase/server", () => ({ createClient: databaseClient }));
 vi.mock("@/lib/foundation/restored-browser-client", () => ({
   getRestoredFoundationBrowserClient: databaseClient,
 }));

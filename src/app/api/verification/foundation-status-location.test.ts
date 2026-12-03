@@ -6,7 +6,6 @@ import { POST } from "./location/manual/route";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { readFoundationAccountContext } from "@/lib/foundation/account-context";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: () => ({}),
@@ -18,11 +17,6 @@ vi.mock("@/lib/foundation/account-context", async (original) => ({
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 const owner = "11111111-1111-4111-8111-111111111111",
   at = "2026-11-04T00:00:00Z",
@@ -145,7 +139,6 @@ it("reports canonical facts without granting verification from metadata or inven
     overallStatus: "incomplete",
     steps: [],
   });
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 it("maps the preserved location form to canonical IDs and reports self-declared assurance", async () => {
   const response = await POST(request({ province: "Gauteng", city: "Johannesburg" }));

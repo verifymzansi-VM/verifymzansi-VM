@@ -15,6 +15,13 @@ vi.mock("@/hooks/use-auth", () => ({ useAuth: () => auth }));
 import { PrelaunchBanner } from "./prelaunch-banner";
 import { VIEWER_CHECK_EVENT } from "@/lib/engagement";
 
+/** Runs past the pop-up's opening delay (300 ms) without waiting in real time. */
+function passPopUpDelay() {
+  act(() => {
+    vi.advanceTimersByTime(1_000);
+  });
+}
+
 describe("PrelaunchBanner", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
@@ -24,13 +31,15 @@ describe("PrelaunchBanner", () => {
 
   it("never shows to a signed-in member", async () => {
     auth.isAuthenticated = true;
+    vi.useFakeTimers();
     render(<PrelaunchBanner />);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    passPopUpDelay();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
   });
 
   it("opens as a pop-up telling visitors the site launches soon", async () => {
@@ -46,8 +55,9 @@ describe("PrelaunchBanner", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     cleanup();
+    vi.useFakeTimers();
     render(<PrelaunchBanner />);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    passPopUpDelay();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -65,8 +75,9 @@ describe("PrelaunchBanner", () => {
 
   it("stays out of the full-screen video viewer", async () => {
     mockUsePathname.mockReturnValue("/video-mode");
+    vi.useFakeTimers();
     render(<PrelaunchBanner />);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    passPopUpDelay();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -74,8 +85,9 @@ describe("PrelaunchBanner", () => {
     "stays off the task page %s",
     async (path) => {
       mockUsePathname.mockReturnValue(path);
+      vi.useFakeTimers();
       render(<PrelaunchBanner />);
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      passPopUpDelay();
       expect(screen.queryByRole("dialog")).toBeNull();
     }
   );

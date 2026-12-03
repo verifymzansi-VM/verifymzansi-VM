@@ -9,12 +9,8 @@ import { POST as requestRecovery } from "../recovery/request/route";
 import { readRecoveryBinding } from "@/lib/foundation/recovery-binding";
 import { handleFoundationGoogleOAuth } from "./google-oauth";
 import { googleLandingPath, googleRefusalPath, handleFoundationConfirmation } from "./confirmation";
-import { createClient as legacyClient } from "@/lib/supabase/server";
-import { createAdminClient as legacyAdmin } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/security/pwned-passwords", () => ({
   isPwnedPassword: async () => false,
   PWNED_PASSWORD_ERROR: "Known breached password",
@@ -251,8 +247,6 @@ it("completes Google PKCE in the target project and preserves a safe return path
   expect(response.headers.get("location")).toBe("https://verifymzansi.com/dashboard/profile");
   expect(response.cookies.get(baseCookie)?.secure).toBe(true);
   expect(response.cookies.get("vm_password_recovery")).toBeUndefined();
-  expect(legacyClient).not.toHaveBeenCalled();
-  expect(legacyAdmin).not.toHaveBeenCalled();
 });
 
 it("does not redirect Google sign-in to an external return URL", async () => {
@@ -309,8 +303,6 @@ it("a client recovery selector cannot turn a signup code into password-recovery 
       .getAll()
       .filter((item) => item.name === baseCookie || item.name.startsWith(baseCookie + "."))
   ).toEqual([]);
-  expect(legacyClient).not.toHaveBeenCalled();
-  expect(legacyAdmin).not.toHaveBeenCalled();
 });
 
 it("confirms the selected signup PKCE flow and verifies the new account without any source-profile access", async () => {
@@ -334,8 +326,6 @@ it("confirms the selected signup PKCE flow and verifies the new account without 
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(response.cookies.get(baseCookie)?.secure).toBe(true);
   expect(response.cookies.get("vm_password_recovery")).toBeUndefined();
-  expect(legacyClient).not.toHaveBeenCalled();
-  expect(legacyAdmin).not.toHaveBeenCalled();
 });
 it("keeps concurrent confirmation flows separate even when the legacy verifier slot belongs to the newer flow", async () => {
   const jar = new Map([["vm_csrf", csrf]]);
@@ -403,7 +393,6 @@ it.each(["missing-flow", "duplicate-code", "token-hash"])(
     const response = await GET(new NextRequest(url));
     expect(response.headers.get("location")).toContain("auth_callback_failed");
     expect(fetcher).not.toHaveBeenCalled();
-    expect(legacyClient).not.toHaveBeenCalled();
   }
 );
 it.each([
@@ -492,7 +481,6 @@ it("remembers which verified recovery session a reset link opened, in this brows
     marker,
   });
   expect(response.cookies.get("vm_password_recovery")).toBeUndefined();
-  expect(legacyClient).not.toHaveBeenCalled();
 });
 
 it("gives every opened link its own page address and binding", async () => {
@@ -591,8 +579,6 @@ it("an email change selector never turns a sign-up or recovery code into a sessi
     new NextRequest(link(recovery, "&recovery=1"), { headers: headers(jar) })
   );
   expect(opened.cookies.get(BINDING)).toBeDefined();
-  expect(legacyClient).not.toHaveBeenCalled();
-  expect(legacyAdmin).not.toHaveBeenCalled();
 });
 
 it("sends a brand-new Google account to the phone step, keeping where it was going", async () => {

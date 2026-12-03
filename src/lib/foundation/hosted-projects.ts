@@ -21,8 +21,3 @@ export function browserHostedProjectRef(hostname: string): string {
     ? STAGING_PROJECT_REF
     : PRODUCTION_PROJECT_REF;
 }
-
-export const HOSTED_SUPABASE_HOSTS: readonly string[] = [
-  `${PRODUCTION_PROJECT_REF}.supabase.co`,
-  `${STAGING_PROJECT_REF}.supabase.co`,
-];

@@ -81,8 +81,7 @@ still depend on browser conversion for MOV.
 All three creation pages prewarm `video-fast-upload.ts`, which calls
 `compress-before-upload.ts` and `video-compressor.ts`. Category helpers also
 supply the validated server upload fallback. Editing uses those shared upload
-helpers. The separate `use-media-upload.ts` hook calls the same compressor with
-its own timeout/proxy orchestration.
+helpers.
 
 1. Select an MP4, WebM or MOV, at most 50 MiB per file.
 2. Read browser video metadata and optionally run single-thread FFmpeg WASM,

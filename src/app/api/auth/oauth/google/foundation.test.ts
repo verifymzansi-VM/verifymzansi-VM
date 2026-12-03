@@ -3,15 +3,9 @@ import { expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import { POST } from "./route";
 import { handleFoundationGoogleOAuth } from "@/app/api/foundation/auth/_lib/google-oauth";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/app/api/foundation/auth/_lib/google-oauth", () => ({
   handleFoundationGoogleOAuth: vi.fn(),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 
 it("hands Google sign-in to the foundation handler", async () => {
@@ -22,5 +16,4 @@ it("hands Google sign-in to the foundation handler", async () => {
   });
   expect(await POST(request)).toBe(answer);
   expect(handleFoundationGoogleOAuth).toHaveBeenCalledExactlyOnceWith(request);
-  expect(createAdminClient).not.toHaveBeenCalled();
 });

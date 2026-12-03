@@ -29,11 +29,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-const mockCreateClient = vi.fn();
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: () => mockCreateClient(),
-}));
-
 const mockIsFeatureEnabled = vi.fn();
 vi.mock("@/lib/services/feature-flags", () => ({
   isFeatureEnabled: (...args: unknown[]) => mockIsFeatureEnabled(...args),
@@ -67,14 +62,6 @@ describe("Feature-flag gating: Evidence Desk", () => {
   beforeEach(() => {
     staffGuard.reset();
     vi.clearAllMocks();
-    mockCreateClient.mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: "admin-1", app_metadata: { role: "admin" }, is_anonymous: false } },
-          error: null,
-        }),
-      },
-    });
   });
 
   describe("Evidence Desk page", () => {

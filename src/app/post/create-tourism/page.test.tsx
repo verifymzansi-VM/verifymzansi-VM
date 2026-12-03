@@ -306,10 +306,6 @@ vi.mock("@/lib/utils/media-metadata", () => ({
   readMediaDimensions: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("@/lib/post-drafts/defaults", () => ({
-  getDefaultEventDates: vi.fn().mockReturnValue({ startDate: "", endDate: "" }),
-}));
-
 /** Tick the posting-terms checkbox shown on the review step before submitting. */
 function acceptPostingTerms() {
   fireEvent.click(

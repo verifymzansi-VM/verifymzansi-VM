@@ -5,7 +5,6 @@ import { NextRequest, type NextResponse } from "next/server";
 import { POST } from "./route";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { checkRateLimit, checkSensitiveActionRateLimit } from "@/lib/utils/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: () => ({}),
@@ -14,11 +13,6 @@ vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   checkSensitiveActionRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 const staff = "11111111-1111-4111-8111-111111111111",
   requestId = "22222222-2222-4222-8222-222222222222",
@@ -92,7 +86,6 @@ it("downloads an export holding every dataset the database returns through one n
     { get: false }
   );
   expect(checkSensitiveActionRateLimit).toHaveBeenCalledWith(staff, "admin:dsar:export");
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 /** The route's FOUNDATION_EXPORT_DATASET_COUNT: the live database's datasets. */
 const liveCount = 42;

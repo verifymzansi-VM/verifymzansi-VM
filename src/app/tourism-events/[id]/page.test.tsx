@@ -14,9 +14,6 @@ const { mockNotFound, readings } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }),
-}));
 vi.mock("@/lib/foundation/marketplace-server", () => ({
   restoredBusinessDetail: readings.businessDetail,
   restoredEventDetail: readings.eventDetail,

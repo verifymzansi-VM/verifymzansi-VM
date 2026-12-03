@@ -1541,11 +1541,14 @@ describe("VerificationPage", () => {
       try {
         render(<VerificationPage />);
         expect(await screen.findByText(/The ID check couldn't open on this page/i)).toBeTruthy();
-        // Effects have run by now (the loop guard lives in one).
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        // Effects have run by now (the loop guard lives in one); let any
+        // timer it might set run too, without waiting in real time.
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        await act(() => vi.advanceTimersByTimeAsync(100));
         expect(replace).not.toHaveBeenCalled();
         expect(screen.queryByRole("button", { name: /Start ID check/i })).not.toBeInTheDocument();
       } finally {
+        vi.useRealTimers();
         Object.defineProperty(window, "location", { configurable: true, value: realLocation });
         entries.mockRestore();
       }
