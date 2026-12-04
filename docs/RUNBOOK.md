@@ -23,6 +23,7 @@
 - [Deployment & Rollback](#deployment--rollback)
 - [Database Backups](#database-backups)
 - [Monitoring and Alerts](#monitoring-and-alerts)
+- [Service Targets](#service-targets)
 - [Sentry Bug Finding](#sentry-bug-finding)
 - [KYC Provider Management](#kyc-provider-management)
 - [Incident Response](#incident-response)
@@ -1218,9 +1219,17 @@ fails, so the failure alert fires.
 ## Monitoring and Alerts
 
 The goal is that a broken site or a stopped timed job reaches a person within
-minutes. The code side is in place; the accounts, phone numbers and URLs that
-turn it into alerts are owner steps, listed below. Nothing here is configured
-until the owner does those steps.
+minutes. Two free outside services do this, each for one job:
+
+- **Better Stack** (uptime monitor) opens the website and the public health
+  check every 3 minutes and emails when either fails.
+- **Healthchecks.io** (heartbeat monitor) expects a ping from each of the five
+  timed jobs and emails when the pings stop.
+
+Both email two alert contacts: the owner and a second trusted person. Alerts are
+email only; no one is on call at night. The code side is in place; the accounts
+and the secrets that turn it into alerts are owner steps, listed below. Nothing
+here alerts anyone until the owner does those steps.
 
 ### What the code does
 
@@ -1253,12 +1262,21 @@ until the owner does those steps.
   delayed or paused, so this is a backstop rather than the main alert.
 - **Timed Workers** (`verifymzansi-ops-jobs` every minute,
   `verifymzansi-payment-cleanup` every 10 minutes,
-  `verifymzansi-retention-cleanup` every 5 minutes): when the app cannot finish
-  a run, the scheduled handler fails, so Cloudflare records the run as failed in
-  the Worker's logs instead of logging an error and reporting success. After a
-  successful scheduled run each Worker pings its own optional heartbeat URL.
-  Authenticated manual runs do not ping, so a heartbeat means the schedule
-  itself is firing.
+  `verifymzansi-retention-cleanup` every 5 minutes, `verifymzansi-video-copies`
+  every 5 minutes): when the app cannot finish a run, the scheduled handler
+  fails, so Cloudflare records the run as failed in the Worker's logs instead of
+  logging an error and reporting success. After a successful scheduled run each
+  Worker pings its own optional heartbeat URL. Authenticated manual runs do not
+  ping, so a heartbeat means the schedule itself is firing. The video copies
+  heartbeat proves only that its schedule fires and the app answers its claim
+  and finish calls. A run fails only when the app cannot claim or finish a
+  video; a copier outage (the container does not start, FFmpeg is broken, the
+  app cannot store a copy) still ends the claim and still pings. Videos left
+  waiting show only in the hourly app log line
+  `ALERT posted videos without copies` (`alert: video_copies_behind`), which
+  emails nobody: check the app Worker's logs for it. A tooling test
+  (`scripts/worker-heartbeat-guard.test.mjs`) fails when a `wrangler*.toml` with
+  cron triggers has a Worker that sends no heartbeat.
 - **Database backup** pings its optional heartbeat URL only after the encrypted
   backup is uploaded and its size checked.
 - A heartbeat is a plain HTTPS GET with no credentials and a short timeout. An
@@ -1439,38 +1457,50 @@ update `20261112080000_payment_problem_alerts.sql`; see
 
 ### Owner steps (not done in code)
 
-1. **External uptime monitor on the authenticated site monitor.** In a
-   monitoring service that can send a request header and keep it secret, add a
-   check of `GET https://verifymzansi-site-monitor.verifymzansi.workers.dev/`
-   with the header `Authorization: Bearer <SITE_MONITOR_API_KEY value>`. Alert
-   when the answer is not HTTP 200 or the JSON `status` is not `ok`, after two
-   failed checks in a row, checking every 1 to 5 minutes. The key only runs the
-   fixed anonymous smoke checks; if it is ever rotated, update the GitHub
-   secret, the Worker secret `MONITOR_API_KEY` and this monitor together. In the
-   same service add a plain check of `https://verifymzansi.com/` that alerts
-   when the page does not load, so the public edge is watched from outside
-   GitHub too.
-2. **One heartbeat check per timed job** in a heartbeat ("dead man's switch")
-   monitor that accepts an HTTPS GET. Store each URL only as a secret, never in
-   a `wrangler.*.toml` `[vars]` block or in the repository:
+1. **Uptime monitor (Better Stack, free plan).** Create two monitors, each
+   alerting when the URL becomes unavailable, checking every 3 minutes with a
+   3-minute confirmation period (so one short blip wakes no one):
+   - `Website`: `https://verifymzansi.com/`
+   - `Health check`: `https://verifymzansi.com/api/health?deep=1`. It needs no
+     key: it answers 200 (`ok`) when the site and database are ready and 503
+     (`degraded`) when not.
 
-   | Job               | Secret name                       | Where it is set                                           | Runs every | Suggested grace |
-   | ----------------- | --------------------------------- | --------------------------------------------------------- | ---------- | --------------- |
-   | Operations jobs   | `HEARTBEAT_URL_OPS_JOBS`          | Worker secret, `--config wrangler.ops-jobs.toml`          | 1 minute   | 5 minutes       |
-   | Payment check     | `HEARTBEAT_URL_PAYMENT_CLEANUP`   | Worker secret, `--config wrangler.payment-cleanup.toml`   | 10 minutes | 30 minutes      |
-   | Retention cleanup | `HEARTBEAT_URL_RETENTION_CLEANUP` | Worker secret, `--config wrangler.retention-cleanup.toml` | 5 minutes  | 20 minutes      |
-   | Database backup   | `HEARTBEAT_URL_DATABASE_BACKUP`   | GitHub repository secret                                  | daily      | 6 hours         |
+   The authenticated site monitor Worker (`verifymzansi-site-monitor`) stays for
+   Synthetic Monitoring but needs no outside check, so its key is never typed
+   into an outside service. If Cloudflare's bot protection blocks the monitor
+   (it shows the site down while it works in a browser), propose a narrow rule
+   letting only the monitor through; the owner approves that change on its own.
 
-   Set a Worker secret with
+2. **Heartbeat monitor (Healthchecks.io, free plan).** One check per timed job,
+   with a "Simple" schedule. Each check's ping URL is stored only as a secret,
+   never in a `wrangler*.toml` `[vars]` block, the repository or a chat:
+
+   | Job               | Secret name                       | Where it is set                                           | Runs every  | Grace      |
+   | ----------------- | --------------------------------- | --------------------------------------------------------- | ----------- | ---------- |
+   | Operations jobs   | `HEARTBEAT_URL_OPS_JOBS`          | Worker secret, `--config wrangler.ops-jobs.toml`          | 1 minute    | 5 minutes  |
+   | Payment check     | `HEARTBEAT_URL_PAYMENT_CLEANUP`   | Worker secret, `--config wrangler.payment-cleanup.toml`   | 10 minutes  | 30 minutes |
+   | Retention cleanup | `HEARTBEAT_URL_RETENTION_CLEANUP` | Worker secret, `--config wrangler.retention-cleanup.toml` | 5 minutes   | 20 minutes |
+   | Video copies      | `HEARTBEAT_URL_VIDEO_COPIES`      | Worker secret, `--config wrangler.video-copies.toml`      | 5 minutes   | 20 minutes |
+   | Database backup   | `HEARTBEAT_URL_DATABASE_BACKUP`   | GitHub repository secret                                  | twice a day | 6 hours    |
+
+   Set a Worker secret in the Cloudflare dashboard (Workers & Pages, the Worker,
+   Settings, Variables and Secrets, type Secret) or with
    `pnpm exec wrangler secret put HEARTBEAT_URL_OPS_JOBS --config wrangler.ops-jobs.toml`
    (and likewise for the others). GitHub starts scheduled runs late, recently by
    three to four hours, hence the long backup grace. Deploys keep Worker secrets
    that are not in the deploy's secrets file. The Worker code that reads these
-   must already be deployed; until a URL is set no heartbeat is sent.
+   must already be deployed; until a URL is set no heartbeat is sent, and a
+   check that has never been pinged stays "new" and never alerts.
 
-3. **A second person.** Add a second person's phone (app push or SMS) to both
-   monitors' alert contacts, so one unavailable person does not mean no
-   response. GitHub's failed-run email reaches only one account.
+3. **Two alert contacts.** Add the second person's email to both services
+   (Healthchecks.io: an Email integration with "down" and "up" ticked, which
+   they confirm; Better Stack: a team invite, with email alerts on in their
+   profile). Then test both: Healthchecks.io's "Test!" button on each email
+   integration, and a temporary Better Stack monitor of a page that does not
+   exist, deleted once both people received its "down" email. The second contact
+   gets only "site down" and "job stopped" alerts, not payment alerts or GitHub
+   alerts. GitHub's failed-run email reaches only one account. Names and
+   addresses of alert contacts are never written in this repository.
 4. **Error reporting.** Sentry event delivery needs `NEXT_PUBLIC_SENTRY_DSN`
    (see [Sentry Bug Finding](#sentry-bug-finding)); it is a separate owner step.
 5. **Payment alert addresses.** Set the app Worker secret `PAYMENT_ALERT_EMAILS`
@@ -1491,14 +1521,28 @@ update `20261112080000_payment_problem_alerts.sql`; see
 
 ### When an alert arrives
 
-- **Site monitor down:** follow [Service Down](#service-down). The JSON answer
-  lists which smoke check failed.
-- **Heartbeat missing:** open the Worker in the Cloudflare dashboard (Workers &
-  Pages, the Worker, Logs) and look for failed scheduled runs and their error
-  message (`App job returned HTTP <status>`, `App job request failed` or
-  `Invalid job configuration`). Then check the app Worker's logs for the
-  matching route. For the backup, open the failed Database Backup run in GitHub
-  Actions.
+Every alert below goes to both alert contacts by email. Whoever sees it first
+replies to the other ("I have it") so the work is not done twice.
+
+- **Website or Health check down (Better Stack):** the site did not load, or the
+  health check answered 503 (`degraded`: the app is up but a readiness check
+  failed: the database or its schema, file storage (R2), the shared rate
+  limiter, the audit check, or a required setting or provider key) for 3
+  minutes. Open both URLs in a browser. If they work there, the monitor may be
+  blocked by Cloudflare's bot protection (see owner step 1). Otherwise follow
+  [Service Down](#service-down). The "up" email says when it recovered.
+- **Heartbeat missing (Healthchecks.io), "job stopped":** a timed job did not
+  report a successful run within its grace time (owner step 2 names the job and
+  its Worker). It failed, hung or stopped being scheduled. Open the Worker in
+  the Cloudflare dashboard (Workers & Pages, the Worker, Logs) and look for
+  failed scheduled runs and their error message
+  (`App job returned HTTP <status>`, `App job request failed` or
+  `Invalid job configuration`; for video copies
+  `App claim answered HTTP <status>` or `App finish answered HTTP <status>`).
+  Then check the app Worker's logs for the matching route. No failed runs at all
+  means the cron trigger stopped: check the Worker's Triggers tab. For the
+  backup, open the failed Database Backup run in GitHub Actions. The "up" email
+  says when pings came back.
 - **Lost-email alert:** check the email provider's status page and sending
   limits, then the stuck emails on the staff operations page (or the read-only
   query under "Where lost emails stay"). Those emails are not retried
@@ -1547,6 +1591,26 @@ update `20261112080000_payment_problem_alerts.sql`; see
   (`update private.cost_allowances set free_quantity=<n> where metric='sms_codes_day';`
   in the SQL editor, or a reviewed update); it takes effect on the next request.
   Acknowledge the alarm afterwards.
+
+---
+
+## Service Targets
+
+What we aim for, and what we size the free plans and limits against. These are
+internal targets, not promises to members; this section changes no wording on
+the website.
+
+- **Post review:** a submitted post is reviewed within 2 business days. Business
+  days are Monday to Friday, not counting South African public holidays.
+- **Uptime:** best effort, with no guarantee. Alerts reach two people by email
+  within minutes (see [Monitoring and Alerts](#monitoring-and-alerts)); no one
+  is on call at night, so a night-time outage is handled in the morning.
+- **Planning figure:** 30 sign-ups a day. It is what free plans, sending limits
+  and daily caps are checked against, not a promise or a forecast.
+- **Promises members already see** (unchanged by this section): the reply times
+  on the Contact page, and on the Advertise page the rule for a site down for
+  more than 24 hours in a row (lost days are added first; a partial refund if
+  still asked for).
 
 ---
 
