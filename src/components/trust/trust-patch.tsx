@@ -12,9 +12,10 @@ export type TrustPatchSize = "sm" | "md" | "lg";
 const PIXELS: Record<TrustPatchSize, number> = { sm: 22, md: 32, lg: 64 };
 
 /**
- * The patch artwork: blue shield (ID), copper hexagon (CIPC), green rosette
- * with a gold rim (Seen). Each carries its own fill so it reads on light,
- * dark and video. Decorative: the caller supplies the accessible name.
+ * The patch artwork (owner's Option A, 4 Dec 2026): navy and gold shield
+ * (ID), bronze seal (CIPC), green and gold seal (Seen). Transparent images
+ * that read on light, dark and video. Decorative: the caller supplies the
+ * accessible name.
  */
 export function TrustPatchArt({
   kind,
@@ -25,107 +26,20 @@ export function TrustPatchArt({
   size?: TrustPatchSize;
   className?: string;
 }) {
-  // Gradient ids must be unique per instance; useId may contain characters
-  // that are awkward inside url(#…), so keep letters, digits, _ and - only.
-  const gradient = `tp${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const px = PIXELS[size];
-  // The stitched inner line turns to noise at 22 px.
-  const stitched = size !== "sm";
-
   return (
-    <svg
-      viewBox="0 0 100 100"
+    // A fixed 192 px file shown at 22, 32 or 64 px; next/image adds nothing here.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/images/patches/${kind}.webp`}
       width={px}
       height={px}
+      alt=""
       aria-hidden="true"
-      focusable="false"
-      className={cn("shrink-0", className)}
-    >
-      {kind === "id" ? (
-        <>
-          <defs>
-            <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#3B6CF0" />
-              <stop offset="1" stopColor="#1638A8" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M50 4 L88 18 V48 C88 72 71 88 50 96 C29 88 12 72 12 48 V18 Z"
-            fill={`url(#${gradient})`}
-          />
-          {stitched ? (
-            <path
-              d="M50 11 L81 23 V48 C81 68 67 81 50 88 C33 81 19 68 19 48 V23 Z"
-              fill="none"
-              stroke="#DCE6FF"
-              strokeWidth="2"
-              strokeDasharray="4 3"
-            />
-          ) : null}
-          <rect x="30" y="36" width="40" height="28" rx="4" fill="#fff" />
-          <circle cx="41" cy="48" r="5" fill="#1D4ED8" />
-          <path d="M33 59c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="#1D4ED8" />
-          <rect x="53" y="44" width="12" height="3" rx="1.5" fill="#1D4ED8" />
-          <rect x="53" y="51" width="9" height="3" rx="1.5" fill="#1D4ED8" />
-        </>
-      ) : kind === "cipc" ? (
-        <>
-          <defs>
-            <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#C8642A" />
-              <stop offset="1" stopColor="#83300D" />
-            </linearGradient>
-          </defs>
-          <path d="M50 4 L90 27 V73 L50 96 L10 73 V27 Z" fill={`url(#${gradient})`} />
-          {stitched ? (
-            <path
-              d="M50 12 L83 31 V69 L50 88 L17 69 V31 Z"
-              fill="none"
-              stroke="#FCE3D2"
-              strokeWidth="2"
-              strokeDasharray="4 3"
-            />
-          ) : null}
-          <path d="M32 66 V40 L50 31 L68 40 V66 Z" fill="#fff" />
-          <rect x="38" y="44" width="6" height="6" fill="#9A3412" />
-          <rect x="56" y="44" width="6" height="6" fill="#9A3412" />
-          <rect x="38" y="54" width="6" height="6" fill="#9A3412" />
-          <rect x="56" y="54" width="6" height="6" fill="#9A3412" />
-          <rect x="47" y="56" width="6" height="10" fill="#9A3412" />
-        </>
-      ) : (
-        <>
-          <defs>
-            <radialGradient id={gradient} cx=".5" cy=".4" r=".7">
-              <stop offset="0" stopColor="#14664D" />
-              <stop offset="1" stopColor="#062A20" />
-            </radialGradient>
-          </defs>
-          <path
-            d="M50 3l7 6 9-2 4 8 9 2 0 9 7 6-4 8 4 8-7 6 0 9-9 2-4 8-9-2-7 6-7-6-9 2-4-8-9-2 0-9-7-6 4-8-4-8 7-6 0-9 9-2 4-8 9 2z"
-            fill="#D9A53A"
-          />
-          <circle cx="50" cy="50" r="37" fill={`url(#${gradient})`} />
-          {stitched ? (
-            <circle
-              cx="50"
-              cy="50"
-              r="31"
-              fill="none"
-              stroke="#E3B341"
-              strokeWidth="2"
-              strokeDasharray="4 3"
-            />
-          ) : null}
-          <path
-            d="M24 50c7-11 16-16 26-16s19 5 26 16c-7 11-16 16-26 16s-19-5-26-16z"
-            fill="#E3B341"
-          />
-          <circle cx="50" cy="50" r="9" fill="#0B3D2E" />
-          <circle cx="53" cy="47" r="3" fill="#F3E3BF" />
-        </>
-      )}
-    </svg>
+      draggable={false}
+      decoding="async"
+      className={cn("shrink-0 select-none object-contain", className)}
+    />
   );
 }
 
