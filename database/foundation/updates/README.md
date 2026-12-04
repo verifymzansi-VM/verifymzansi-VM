@@ -9931,7 +9931,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   already applied); posting-v7 published; accounts that accepted posting-v7: 0";
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
-- `20261204101513_partner_programme.sql`: pending; apply-first (before its pull
-  request merges)
+- `20261204101513_partner_programme.sql`: applied 2026-12-04 18:45 UTC;
+  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor (Claude
+  in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in the page
+  (update 0100028b5cb6c430810ebffe05a4cff2128347068eff845f81e7c4bc53e597a1);
+  preflight before: "partner programme: update not applied; partners: 0, active
+  partners: 0, commissions: 0, referred accounts: 0"; after: all 9 reviewed
+  function bodies match the update and private.partner_payouts exists, partners
+  still 0; production fingerprint after it (fingerprint.sql, read-only) matched
+  the full replay (except the known schema grant difference)
 
 <!-- applied-register:end -->
