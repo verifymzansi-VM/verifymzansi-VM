@@ -386,7 +386,7 @@ secret. Ozow's dashboard has no webhook page, so the refund notice webhook is
 made through the API.
 
 1. The setup script exists only on the pull request's branch
-   (`claude/ozow-refunds-switch-on`) until it is merged, so check that branch
+   (`claude/ozow-refunds-switch-on-2`) until it is merged, so check that branch
    out first and run `pnpm install`. In your own terminal, signed in to
    Wrangler, run `node scripts/setup-ozow-refund-webhook.mjs --dry-run` to see
    the existing webhooks, then `node scripts/setup-ozow-refund-webhook.mjs`. It
