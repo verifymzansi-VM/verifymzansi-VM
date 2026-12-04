@@ -5,9 +5,13 @@ import type { FoundationServiceApi } from "./service-api";
 import type { OzowRefundClient } from "../payments/ozow-refunds";
 
 vi.mock("server-only", () => ({}));
-vi.mock("../utils/logger", () => ({
-  createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+const logged = vi.hoisted(() => ({
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
 }));
+vi.mock("../utils/logger", () => ({ createLogger: () => logged }));
 vi.mock("@/lib/config/env", () => ({ env: vi.fn(() => "") }));
 
 const {
@@ -263,6 +267,37 @@ describe("the 10-minute job", () => {
       p_event: { refund_id: REFUND, status: "Complete", source: "refund_check" },
     });
     expect(client.create).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed step with this module's reason and Ozow's status, and nothing more for other errors", async () => {
+    const check = {
+      request_id: REQUEST,
+      ozow_refund_id: REFUND,
+      transaction_id: TX,
+      amount_cents: 6900,
+      sent_at: null,
+    };
+    const run = async (error: Error) => {
+      logged.error.mockClear();
+      answer({ list_ozow_refund_sends_due: [], claim_ozow_refund_checks: [check] });
+      client.get.mockRejectedValue(error);
+      await expect(runOzowRefundJobs(service, client)).resolves.toMatchObject({ failures: 1 });
+      return logged.error.mock.calls.find(([message]) => message === "Ozow refund job step failed");
+    };
+    expect(await run(new OzowRefundUnavailableError("Ozow refund lookup failed", 403))).toEqual([
+      "Ozow refund job step failed",
+      {
+        step: "check",
+        requestId: REQUEST,
+        error: "OzowRefundUnavailableError",
+        reason: "Ozow refund lookup failed",
+        status: 403,
+      },
+    ]);
+    expect(await run(new Error("anything"))).toEqual([
+      "Ozow refund job step failed",
+      { step: "check", requestId: REQUEST, error: "Error" },
+    ]);
   });
 
   it("reports a refund Ozow does not have, and a lost send with nothing that fits", async () => {

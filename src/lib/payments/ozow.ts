@@ -409,10 +409,10 @@ async function fetchOzowAccessToken(
   // refused by every endpoint that needs it with 403, so say which is missing.
   const granted = toSafeString(payload.scope);
   if (granted) {
-    const grantedScopes = new Set(normalizeScope(granted).split(" "));
+    const grantedScopes = new Set(granted.split(/[\s,]+/).filter(Boolean));
     const missing = normalizedScope.split(" ").filter((part) => !grantedScopes.has(part));
     if (missing.length > 0) {
-      log.error("Ozow token lacks a requested scope", {
+      log.warn("Ozow token lacks a requested scope", {
         missing: missing.join(" "),
         granted: [...grantedScopes].join(" ").slice(0, 200),
         ozowEnv,

@@ -186,12 +186,18 @@ const errorText = (value: unknown, max: number) =>
 async function logRefusal(operation: string, response: Response, correlationId: string) {
   let body: Record<string, unknown> | null = null;
   try {
+    // A body larger than any Ozow error is not read at all.
+    if (Number(response.headers.get("Content-Length") ?? 0) > ERROR_BODY_LIMIT)
+      throw new Error("error body too large to log");
     const text = (await response.text()).slice(0, ERROR_BODY_LIMIT);
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
       body = parsed as Record<string, unknown>;
   } catch {
-    // An empty or unreadable body: the status is still logged.
+    // An empty, unreadable or oversized body: the status is still logged.
+    await response.body?.cancel().catch(() => {
+      // Already read or closed.
+    });
   }
   const meta =
     body?.meta && typeof body.meta === "object" && !Array.isArray(body.meta)
@@ -200,10 +206,14 @@ async function logRefusal(operation: string, response: Response, correlationId: 
   log.warn("Ozow refused a refund call", {
     operation,
     status: response.status,
-    code: errorText(body?.code, 60),
+    // Not "code": the logger hides fields of that name (verification codes).
+    ozowErrorCode: errorText(body?.code, 60),
     title: errorText(body?.title, 120),
     detail: errorText(body?.detail, 300),
-    correlationId: errorText(meta?.correlationId, 80) ?? correlationId,
+    correlationId:
+      errorText(meta?.correlationId, 80) ??
+      errorText(response.headers.get("X-Correlation-ID"), 80) ??
+      correlationId,
   });
 }
 
@@ -290,8 +300,9 @@ export function createOzowRefundClient({
 
   /**
    * One request with a fresh token after a 401; never follows a redirect.
-   * Each call carries its own Correlation-Id, which Ozow echoes in an error so
-   * the log can be matched with Ozow support.
+   * Each call carries its own correlation id, which Ozow echoes in an error so
+   * the log can be matched with Ozow support. Ozow's error guide names the
+   * header Correlation-Id and its API spec X-Correlation-ID: both are sent.
    */
   async function send(
     url: URL,
@@ -307,6 +318,7 @@ export function createOzowRefundClient({
             Authorization: `Bearer ${await token(force)}`,
             Accept: "application/json",
             "Correlation-Id": correlationId,
+            "X-Correlation-ID": correlationId,
             ...(init.body ? { "Content-Type": "application/json" } : {}),
             ...(init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}),
           },
