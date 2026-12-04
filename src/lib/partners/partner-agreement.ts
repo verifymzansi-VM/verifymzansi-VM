@@ -18,7 +18,7 @@ export const PARTNER_LINK_DAYS = 7;
 
 export const PARTNER_AGREEMENT_POINTS = [
   "We pay you 20% of what each business you referred pays us for its own slots and packages, excluding VAT, on payments made in the 12 months after that business's first payment.",
-  "No commission on free posts, Business Sponsor or government contracts, your own purchases, purchases by any account using your ID, or refunded payments. A part refund cancels that payment's commission.",
+  "No commission on free posts, Business Sponsor or government contracts, your own purchases, purchases by any account using your ID, or refunded payments. A part refund cancels that payment's commission; a refund of one slot cancels that slot's commission.",
   "Each commission waits 30 days. We pay approved commission once a month by EFT into a bank account in your name (or your company's), once it reaches R100; less carries over to the next month. Commission on a payment with a refund in progress waits for the next payout. We pay while your partnership is switched on and your ID review is current. A refund after we paid you comes off your next payout; if the partnership ends before that is earned back, we write it off.",
   'Say that you earn a commission whenever you recommend us (for example "#ad" or "I earn a commission").',
   "Never give any part of your commission to a buyer as a discount or gift.",

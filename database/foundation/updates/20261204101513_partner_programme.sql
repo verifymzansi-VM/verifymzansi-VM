@@ -59,9 +59,9 @@ begin
       ('internal.frontend_privacy_export_data(uuid)', '6f3ddf9c21b43378c4026790522dee7d', '4da498a9fcd5112b164f1f1b2f0f59a0'),
       ('internal.get_frontend_partner_admin()', '0cb0d98d06162be7a9d34fe902127f4f', 'c0bb98a27742f30a00f9d4975544e5d2'),
       ('internal.my_partner_dashboard()', '5b8673477522e4e9360bf3f7de7e43ff', '5fc6096e202cc6dc55f831e1de68f8b2'),
-      ('internal.partner_commission_guard()', 'a856ad39d36572068cf94647e3611eb1', '702f8c10a88c73afb5bd3f86ce5aedfa'),
+      ('internal.partner_commission_guard()', 'a856ad39d36572068cf94647e3611eb1', '1e7fe035c70b2e324d0a9bcd31d386d4'),
       ('internal.payment_delivery_commission(uuid)', '173b97b47147f69d097daba72def56d9', '3703e545a484a08b9f5565938c84dc43'),
-      ('internal.payment_partner_commission()', 'e99f071fae090328566a61186843c6e2', '1939f756b4dcd078ff3e7b994c88cf14'),
+      ('internal.payment_partner_commission()', 'e99f071fae090328566a61186843c6e2', '1f900ae402e64b02ee4975bb13bf430f'),
       ('internal.retention_commerce(integer)', '755823787c716f14012a64aad254134d', '271dd861aa8041d505ce9e5ebc55c6f0'),
       ('internal.staff_decide_commission(uuid,text,text,text)', '32779667cba3e8278505ab58acd19522', 'd028148a971cf61e525cb1b95254ddee'),
       ('internal.staff_save_partner(uuid,text,text,integer,text)', '84211230f68fc91ae0bc3e5545b64ede', 'a98783433580f31a5d2b51c918317a4b')
@@ -209,7 +209,7 @@ declare c record;
 begin
   if new.status in('refunded','chargeback') then
     for c in select x.id,p.account_id from private.partner_commissions x join private.partners p on p.id=x.partner_id
-        where x.payment_id=new.id and x.status<>'reversed' for update of x loop
+        where x.payment_id=new.id and x.status<>'reversed' order by x.id for update of x loop
       update private.partner_commissions set status='reversed',reversed_at=statement_timestamp(),
         reversal_reason='Payment '||new.status where id=c.id;
       perform internal.notify_account(c.account_id,'partner_commission_reversed',c.id,null,null);
@@ -257,6 +257,7 @@ begin
     or (old.paid_at is not null and (new.paid_at,new.paid_by,new.paid_reference,new.payout_id)
       is distinct from (old.paid_at,old.paid_by,old.paid_reference,old.payout_id))
     or (old.paid_at is null and new.payout_id is not null and new.status<>'paid')
+    or (old.paid_at is null and new.paid_at is not null and new.status<>'paid')
     or new.recovered_payout_id is not null then
     raise exception 'commission history is immutable' using errcode='23514'; end if;
   return new;
@@ -409,8 +410,8 @@ begin
   actor:=internal.staff_actor('partner:manage');
   select * into x from private.partner_payouts y where y.paid_by=actor and y.request_id=p_request_id;
   repeated:=found;
-  if repeated and x.partner_id<>p.id then
-    raise exception 'this payout request was used for another partner' using errcode='PT409',detail='payout_changed'; end if;
+  if repeated and (x.partner_id<>p.id or x.amount_cents<>p_expected_cents) then
+    raise exception 'this payout request was used for another payout' using errcode='PT409',detail='payout_changed'; end if;
   if not repeated then
     perform internal.assert_staff_payment_actor(actor,p.account_id);
     if exists(select 1 from private.account_acquisitions a where a.partner_id=p.id

@@ -1693,6 +1693,11 @@ Monthly, on the first working days of the month (partner agreement
 Only partners who are switched on and whose ID review is current can be paid. A
 staff member a partner referred cannot record that partner's payout.
 
+A suspended or closed partner is not paid. Before suspending a partner, record a
+final payout of what is due. When a partner's account is closed, reverse any
+commission still left on it (**Reverse**, with the reason): an open commission
+otherwise blocks erasing that account.
+
 ## Incident Response
 
 ### Service Down

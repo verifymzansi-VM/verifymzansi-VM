@@ -108,7 +108,12 @@ export function PartnersPanel({
         requestId: payoutIdFor(partner.id),
         reason,
       },
-      `Payout recorded. Now make the EFT for exactly ${amount}.`
+      // The recorded payout's own amount: a repeated request returns the
+      // first payout, which is what the EFT must match.
+      (data) =>
+        `Payout recorded. Now make the EFT for exactly ${formatPlanPrice(
+          Number((data as { amount_cents: number | string }).amount_cents)
+        )}.`
     );
     if (recorded) payoutIds.current.delete(partner.id);
   }
@@ -261,7 +266,7 @@ export function PartnersPanel({
                     Approve
                   </Button>
                 ) : null}
-                {c.status === "PENDING" || c.status === "APPROVED" ? (
+                {c.status === "PENDING" || c.status === "APPROVED" || c.status === "PAID" ? (
                   <Button
                     size="sm"
                     variant="ghost"

@@ -18,9 +18,9 @@ begin
       ('internal.frontend_privacy_export_data(uuid)', '6f3ddf9c21b43378c4026790522dee7d', '4da498a9fcd5112b164f1f1b2f0f59a0'),
       ('internal.get_frontend_partner_admin()', '0cb0d98d06162be7a9d34fe902127f4f', 'c0bb98a27742f30a00f9d4975544e5d2'),
       ('internal.my_partner_dashboard()', '5b8673477522e4e9360bf3f7de7e43ff', '5fc6096e202cc6dc55f831e1de68f8b2'),
-      ('internal.partner_commission_guard()', 'a856ad39d36572068cf94647e3611eb1', '702f8c10a88c73afb5bd3f86ce5aedfa'),
+      ('internal.partner_commission_guard()', 'a856ad39d36572068cf94647e3611eb1', '1e7fe035c70b2e324d0a9bcd31d386d4'),
       ('internal.payment_delivery_commission(uuid)', '173b97b47147f69d097daba72def56d9', '3703e545a484a08b9f5565938c84dc43'),
-      ('internal.payment_partner_commission()', 'e99f071fae090328566a61186843c6e2', '1939f756b4dcd078ff3e7b994c88cf14'),
+      ('internal.payment_partner_commission()', 'e99f071fae090328566a61186843c6e2', '1f900ae402e64b02ee4975bb13bf430f'),
       ('internal.retention_commerce(integer)', '755823787c716f14012a64aad254134d', '271dd861aa8041d505ce9e5ebc55c6f0'),
       ('internal.staff_decide_commission(uuid,text,text,text)', '32779667cba3e8278505ab58acd19522', 'd028148a971cf61e525cb1b95254ddee'),
       ('internal.staff_save_partner(uuid,text,text,integer,text)', '84211230f68fc91ae0bc3e5545b64ede', 'a98783433580f31a5d2b51c918317a4b')

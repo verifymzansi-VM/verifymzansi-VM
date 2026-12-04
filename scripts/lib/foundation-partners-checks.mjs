@@ -454,6 +454,11 @@ export async function testPartners(world) {
   );
   const again = await payout(payoutBody);
   assert.deepEqual([again.id, again.repeated], [paid.id, true]);
+  // The same request with another amount is a different payout: refused.
+  await assert.rejects(
+    payout({ ...payoutBody, expected_cents: firstCents + 100 }),
+    staffRefused(/amount due changed/)
+  );
   await refused(
     "staff_record_partner_payout",
     {
@@ -588,6 +593,13 @@ export async function testPartners(world) {
       "' and status='awaiting_approval';"
   );
   assert.equal((await adminRow()).due_cents, String(net));
+  // Only a payout marks a commission paid.
+  sqlFails(
+    "update private.partner_commissions set paid_at=now() where payment_id='" +
+      second.payment_id +
+      "' and status='approved';",
+    "23514"
+  );
   await commercial.refresh();
   const netted = await payout({
     ...payoutBody,

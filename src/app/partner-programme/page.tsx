@@ -82,9 +82,9 @@ export default function PartnerProgrammePage() {
           <Section id="linked" title="4. How a business is linked to you">
             <p>
               You have a link, a code and a QR code on your partner page. A link counts if the
-              business signs up within {PARTNER_LINK_DAYS} days of opening it. If they forgot, they
-              type your code in the box on their dashboard within {PARTNER_LINK_DAYS} days of
-              signing up and before their first payment.
+              business opened it before signing up. If they forgot, they type your code in the box
+              on their dashboard, which shows for {PARTNER_LINK_DAYS} days after they sign up and
+              until their first payment.
             </p>
             <p>
               One partner per business, for good. A partner link counts over an ordinary earlier

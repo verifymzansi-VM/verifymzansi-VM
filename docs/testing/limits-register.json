@@ -9590,6 +9590,62 @@
       ]
     },
     {
+      "id": "LIM-RL-partner-code",
+      "title": "Shared rate limit for \"partner:code\"",
+      "value": "5 per minute, 20 per day",
+      "category": "rate",
+      "action": "partner:code",
+      "tiers": [
+        {
+          "limit": 5,
+          "ttl": 60
+        },
+        {
+          "limit": 20,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"partner:code\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-partner-agreement",
+      "title": "Shared rate limit for \"partner:agreement\"",
+      "value": "10 per hour",
+      "category": "rate",
+      "action": "partner:agreement",
+      "tiers": [
+        {
+          "limit": 10,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"partner:agreement\": [{ limit: 10, ttl: 3600 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-profile-avatar",
       "title": "Shared rate limit for \"profile:avatar\"",
       "value": "5 per minute",

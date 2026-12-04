@@ -10,7 +10,7 @@ declare c record;
 begin
   if new.status in('refunded','chargeback') then
     for c in select x.id,p.account_id from private.partner_commissions x join private.partners p on p.id=x.partner_id
-        where x.payment_id=new.id and x.status<>'reversed' for update of x loop
+        where x.payment_id=new.id and x.status<>'reversed' order by x.id for update of x loop
       update private.partner_commissions set status='reversed',reversed_at=statement_timestamp(),
         reversal_reason='Payment '||new.status where id=c.id;
       perform internal.notify_account(c.account_id,'partner_commission_reversed',c.id,null,null);

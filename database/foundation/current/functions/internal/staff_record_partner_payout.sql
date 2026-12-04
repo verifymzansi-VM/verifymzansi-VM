@@ -20,8 +20,8 @@ begin
   actor:=internal.staff_actor('partner:manage');
   select * into x from private.partner_payouts y where y.paid_by=actor and y.request_id=p_request_id;
   repeated:=found;
-  if repeated and x.partner_id<>p.id then
-    raise exception 'this payout request was used for another partner' using errcode='PT409',detail='payout_changed'; end if;
+  if repeated and (x.partner_id<>p.id or x.amount_cents<>p_expected_cents) then
+    raise exception 'this payout request was used for another payout' using errcode='PT409',detail='payout_changed'; end if;
   if not repeated then
     perform internal.assert_staff_payment_actor(actor,p.account_id);
     if exists(select 1 from private.account_acquisitions a where a.partner_id=p.id

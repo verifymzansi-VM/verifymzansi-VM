@@ -34,6 +34,7 @@ begin
     or (old.paid_at is not null and (new.paid_at,new.paid_by,new.paid_reference,new.payout_id)
       is distinct from (old.paid_at,old.paid_by,old.paid_reference,old.payout_id))
     or (old.paid_at is null and new.payout_id is not null and new.status<>'paid')
+    or (old.paid_at is null and new.paid_at is not null and new.status<>'paid')
     or new.recovered_payout_id is not null then
     raise exception 'commission history is immutable' using errcode='23514'; end if;
   return new;
