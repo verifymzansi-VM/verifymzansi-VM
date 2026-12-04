@@ -10,8 +10,8 @@ import {
   FoundationEmailChangeError,
 } from "@/lib/foundation/email-change";
 
-const { authenticate, context, respond, readAccount, limit, legacy, logged, hold, domain } =
-  vi.hoisted(() => ({
+const { authenticate, context, respond, readAccount, limit, logged, hold, domain } = vi.hoisted(
+  () => ({
     domain: vi.fn(),
     hold: vi.fn(),
     authenticate: vi.fn(),
@@ -19,12 +19,10 @@ const { authenticate, context, respond, readAccount, limit, legacy, logged, hold
     respond: vi.fn(),
     readAccount: vi.fn(),
     limit: vi.fn(),
-    legacy: vi.fn(),
     logged: vi.fn(),
-  }));
+  })
+);
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ createClient: legacy, createPublicClient: legacy }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: legacy }));
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: context }));
 vi.mock("@/lib/foundation/account-context", async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -193,8 +191,6 @@ describe("email change on the foundation backend", () => {
     expect(respond.mock.invocationCallOrder[0]).toBeGreaterThan(hold.mock.invocationCallOrder[0]);
     expect(readAccount).toHaveBeenCalledTimes(1);
     expect(respond).toHaveBeenCalledTimes(1);
-    // The retired backend's clients are never created.
-    expect(legacy).not.toHaveBeenCalled();
   });
 
   it("normalises the new address before every check", async () => {

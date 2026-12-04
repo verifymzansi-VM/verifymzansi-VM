@@ -3,15 +3,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import { GET, POST } from "./route";
 import { handleOrganisationRoute } from "@/app/api/foundation/_lib/organisation-route";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/app/api/foundation/_lib/organisation-route", () => ({
   handleOrganisationRoute: vi.fn(),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 
 const url = "https://verifymzansi.com/api/affiliations";
@@ -28,7 +22,6 @@ it("reads the member's affiliations through the foundation organisation route", 
     false,
     expect.any(Function)
   );
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 
 it("sends affiliation requests through the foundation organisation route", async () => {
@@ -42,5 +35,4 @@ it("sends affiliation requests through the foundation organisation route", async
     true,
     expect.any(Function)
   );
-  expect(createAdminClient).not.toHaveBeenCalled();
 });

@@ -15,7 +15,7 @@ import {
  * policy (authenticator app, re-verified every 12 hours, 15 minutes for
  * sensitive actions). These helpers all run checkStaffApiMfa/evaluateStaffMfa.
  */
-const MFA_GUARDS = /\b(requireStaff|checkStaffApiMfa|enforceAdminMutationGuard|evaluateStaffMfa)\(/;
+const MFA_GUARDS = /\b(requireStaff|checkStaffApiMfa|evaluateStaffMfa)\(/;
 const STAFF_AUTHORITY = /\b(verify[A-Za-z]*FromDb|readStaffAccessFromDb)\(/;
 // The modules that define the role lookups and the MFA guards themselves.
 const DEFINITIONS = new Set(["src/lib/auth/admin-access.ts"]);
@@ -39,12 +39,7 @@ const ROUTE_FILE = /\/route\.(ts|tsx|js|mjs)$/;
  * the session first), and a legacy auth.getUser(). Static text only.
  */
 const SESSION_METHOD_CALL = /\.authenticate(?:Caller)?\(|\.auth\.getUser\(/;
-const STAFF_GUARD_NAMES = [
-  "requireStaff",
-  "checkStaffApiMfa",
-  "enforceAdminMutationGuard",
-  "evaluateStaffMfa",
-];
+const STAFF_GUARD_NAMES = ["requireStaff", "checkStaffApiMfa", "evaluateStaffMfa"];
 /**
  * Shared route helpers that count as a session entry point. Each one's own
  * body must call a session primitive (checked below), so a route may reach

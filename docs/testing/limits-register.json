@@ -949,25 +949,6 @@
       ]
     },
     {
-      "id": "LIM-APP-memory-cache-entries",
-      "title": "In-memory cache: at most 500 entries",
-      "value": 500,
-      "unit": "bytes",
-      "category": "size",
-      "enforcedAt": [
-        {
-          "file": "src/lib/services/cache.ts",
-          "contains": "const MAX_CACHE_SIZE = 500;"
-        }
-      ],
-      "tests": [
-        {
-          "kind": "behaviour",
-          "file": "src/__tests__/limits/app-limits.test.ts"
-        }
-      ]
-    },
-    {
       "id": "LIM-APP-offload-card-body",
       "title": "Offload worker: share-card requests at most 8 KB",
       "value": 8192,
@@ -15074,11 +15055,6 @@
       "reason": "number of preview results shown, not an enforced limit"
     },
     {
-      "file": "src/hooks/use-media-upload.ts",
-      "contains": "const SMALL_PHOTO_BYTES = 256 * 1024;",
-      "reason": "photos under this size skip re-compression; a quality threshold, not a limit"
-    },
-    {
       "file": "src/lib/media/video-length.ts",
       "contains": "const WEBM_HEAD_BYTES = 1024 * 1024;",
       "reason": "how much of a WebM file is read to find its length; parsing window"
@@ -15087,11 +15063,6 @@
       "file": "src/lib/payments/ozow-refunds.ts",
       "contains": "const PAGE_SIZE = 50;",
       "reason": "page size used to read the payment provider's refund list"
-    },
-    {
-      "file": "src/lib/utils/blurhash.ts",
-      "contains": "const ENCODE_SIZE = 32;",
-      "reason": "image size used to compute a blur placeholder"
     },
     {
       "file": "database/foundation/current/functions/internal/vat_sales_position.sql",

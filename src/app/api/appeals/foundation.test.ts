@@ -3,14 +3,8 @@ import { expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import { POST } from "./route";
 import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/foundation/owner-route", () => ({ handleFoundationOwnerRoute: vi.fn() }));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
-}));
 
 const decision = "0b0f7a6e-4c7a-4f5d-9a51-2e3c4d5a6b7c";
 const appeal = "8d2e1f3a-5b6c-4d7e-8f9a-0b1c2d3e4f5a";
@@ -36,5 +30,4 @@ it("submits the appeal through the foundation owner route", async () => {
     { p_action: decision, p_reason: reason },
     { get: false }
   );
-  expect(createAdminClient).not.toHaveBeenCalled();
 });

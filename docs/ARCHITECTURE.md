@@ -47,8 +47,8 @@ Postgres data, RLS, and migrations.
   business and tourism/events content flows.
 - `src/app/post/*`: user-facing create/edit pages.
 - `src/lib/validations/*`: Zod schemas for all major mutation inputs.
-- `src/lib/services/entitlements.ts`, `src/lib/billing/free-posts.ts`: plan
-  limits and free-post accounting.
+- `src/lib/billing/free-posts.ts`: free-post accounting (plan limits are read
+  from the database).
 
 ## KYC And Trust Flow
 

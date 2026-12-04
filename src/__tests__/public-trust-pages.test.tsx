@@ -23,11 +23,6 @@ vi.mock("@/components/layout/page-header", () => ({
     </div>
   ),
 }));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => {
-    throw new Error("No database in unit tests");
-  },
-}));
 // The VAT status comes from the database setting (api.get_vat_registration).
 vi.mock("@/lib/foundation/vat-registration", () => ({
   readVatStatusWording: vi.fn(async () => "not registered for VAT"),

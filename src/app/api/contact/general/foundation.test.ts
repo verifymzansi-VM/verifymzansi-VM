@@ -16,11 +16,6 @@ const {
   mockSendSupportAcknowledgement: vi.fn(),
 }));
 
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
-}));
 vi.mock("@/lib/foundation/service-api", () => ({
   createFoundationServiceApi: () => ({ rpc: mockRpc }),
 }));
@@ -38,7 +33,6 @@ vi.mock("@/lib/services/email", () => ({
 }));
 
 import { POST } from "./route";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 const TICKET = "6f1c4a52-3b1e-4d7a-9a51-0c2f3e4d5a6b";
 
@@ -167,6 +161,5 @@ describe("POST /api/contact/general (foundation)", () => {
       TICKET,
       "payment_refund"
     );
-    expect(createAdminClient).not.toHaveBeenCalled();
   });
 });

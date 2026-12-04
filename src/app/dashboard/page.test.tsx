@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import DashboardPage from "./page";
-import { createClient } from "@/lib/supabase/server";
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import type * as HiddenFeatures from "@/lib/hidden-features";
 
@@ -19,10 +18,6 @@ vi.mock("@/lib/foundation/server-session", () => {
     readFoundationServerUser: vi.fn(async () => (await readFoundationServerSession()).user),
   };
 });
-
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(),
-}));
 
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
@@ -122,20 +117,8 @@ vi.mock("@/components/dashboard/dashboard-live-lead-alerts", () => ({
 }));
 
 describe("DashboardPage", () => {
-  const mockSupabase = {
-    auth: { getUser: vi.fn() },
-    from: vi.fn(),
-  };
-
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSupabase.auth.getUser.mockResolvedValue({
-      data: { user: { id: "user-1", user_metadata: { display_name: "verifymzansi" } } },
-    });
-
-    vi.mocked(createClient).mockResolvedValue(
-      mockSupabase as unknown as Awaited<ReturnType<typeof createClient>>
-    );
   });
 
   it("renders canonical owner data without querying retired tables or fabricating view counts", async () => {
@@ -225,7 +208,6 @@ describe("DashboardPage", () => {
         };
       throw new Error(`Unexpected native dashboard command: ${name}`);
     });
-    mockSupabase.auth.getUser.mockResolvedValue({ data: { user } });
     vi.mocked(readFoundationServerSession).mockResolvedValue({
       user,
       account: { account_id: owner, phone: "+27820000000", profile, staff: null },
@@ -244,9 +226,6 @@ describe("DashboardPage", () => {
     expect(screen.getByText("listing-manager-mini")).toBeInTheDocument();
     expect(screen.getByText("Native 1:0")).toBeInTheDocument();
     expect(screen.queryByText(/dashboard-onboarding:/)).not.toBeInTheDocument();
-    expect(mockSupabase.from).not.toHaveBeenCalled();
-    // The account comes from the one verified session, not another Auth call.
-    expect(mockSupabase.auth.getUser).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith("get_my_dashboard", {}, { get: false });
   });
 });

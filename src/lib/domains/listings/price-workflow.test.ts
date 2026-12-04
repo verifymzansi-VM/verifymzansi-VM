@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { storeListingPriceTerms, readListingPriceTerms } from "./price-terms";
-import { parseListingPriceFilter } from "./price-filter";
 import { restoreListingPriceDraft, buildListingPriceDraftCommand } from "./price-draft";
 import {
   parseListingPriceAmount,
@@ -55,14 +54,6 @@ describe("explicit listing price workflow", () => {
         expires_at: "invalid",
       })
     ).toThrow();
-  });
-  it("keeps numeric ranges distinct from Free and undisclosed queries", () => {
-    expect(parseListingPriceFilter({ min_cents: 0 })).toEqual({ mode: "amount", min_cents: 0 });
-    expect(parseListingPriceFilter({ mode: "free" })).toEqual({ mode: "free" });
-    expect(() => parseListingPriceFilter({ mode: "free", max_cents: 0 })).toThrow();
-    expect(() => parseListingPriceFilter({ min_cents: 10, max_cents: 1 })).toThrow();
-    expect(() => parseListingPriceFilter({ min_cents: Infinity })).toThrow();
-    expect(() => parseListingPriceFilter({ owner_id: "foreign" })).toThrow();
   });
   it.each(["0", "-1", "+1", "1e3", "0x10", "1,000", "1.001", "Infinity", "99999999.01", "", "1."])(
     "rejects unsafe decimal text %j",

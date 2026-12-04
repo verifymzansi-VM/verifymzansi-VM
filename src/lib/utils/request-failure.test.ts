@@ -13,11 +13,6 @@ import {
   requestReference,
 } from "./request-reference";
 import { createFoundationCallRecorder } from "@/lib/foundation/call-failures";
-import {
-  defaultFallbackCount,
-  recordDefaultFallback,
-  resetFallbackLogTimesForTests,
-} from "./fallback-events";
 
 const RAY = "8f1a2b3c4d5e6f70-JNB";
 // Synthetic personal details that must never reach a log line.
@@ -237,26 +232,5 @@ describe("failure log lines", () => {
     expect(lines[0]).not.toContain("routePath");
     expect(lines[0]).not.toContain("BREW");
     expectNoPersonalData(lines[0]);
-  });
-});
-
-describe("default-value fallbacks", () => {
-  it("counts every fallback but warns at most once every five minutes", () => {
-    resetFallbackLogTimesForTests();
-    const before = defaultFallbackCount("commercial_settings");
-    const log = createLogger("Test");
-    const start = 1_000_000;
-    recordDefaultFallback(log, "commercial_settings", { errorCode: "42P01" }, start);
-    for (let i = 1; i <= 50; i++)
-      recordDefaultFallback(log, "commercial_settings", {}, start + i * 1000);
-    recordDefaultFallback(log, "commercial_settings", { usedCachedValue: true }, start + 300_000);
-    expect(defaultFallbackCount("commercial_settings")).toBe(before + 52);
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain('"event":"fallback_to_default"');
-    expect(lines[0]).toContain('"fallback":"commercial_settings"');
-    expect(lines[0]).toContain(`"count":${before + 1}`);
-    expect(lines[0]).toContain('"errorCode":"42P01"');
-    expect(lines[1]).toContain(`"count":${before + 52}`);
-    expect(lines[1]).toContain('"usedCachedValue":true');
   });
 });

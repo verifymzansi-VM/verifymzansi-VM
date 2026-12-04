@@ -1,14 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Metadata } from "next";
-
-// The pages are imported only for their metadata export.
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(),
-  tryCreateAdminClient: vi.fn(),
-}));
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 /**
  * Each public page names its own address as canonical (resolved against the

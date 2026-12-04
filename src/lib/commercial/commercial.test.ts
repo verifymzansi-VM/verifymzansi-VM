@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 import { DEFAULT_COMMERCIAL_SETTINGS, resolveCommercialSettings } from "./settings";
 import { buildCommercialCatalog } from "./plans";

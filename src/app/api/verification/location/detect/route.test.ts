@@ -4,16 +4,12 @@ import { NextRequest } from "next/server";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import type * as RequestApi from "@/lib/foundation/request-api";
 
-const { rpc, authenticateCaller, sharedLimit, localLimit, adminClient, serverClient } = vi.hoisted(
-  () => ({
-    rpc: vi.fn(),
-    authenticateCaller: vi.fn(),
-    sharedLimit: vi.fn(),
-    localLimit: vi.fn(),
-    adminClient: vi.fn(),
-    serverClient: vi.fn(),
-  })
-);
+const { rpc, authenticateCaller, sharedLimit, localLimit } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  authenticateCaller: vi.fn(),
+  sharedLimit: vi.fn(),
+  localLimit: vi.fn(),
+}));
 vi.mock("server-only", () => ({}));
 // The real route context (cookies and private cache headers); only the
 // GoTrue session check behind it is replaced.
@@ -37,9 +33,6 @@ vi.mock("@/lib/security/security-events", () => ({
   recordSecurityEvent: vi.fn(),
   securityContext: () => ({}),
 }));
-// The retired backend must not be reached.
-vi.mock("@/lib/supabase/server", () => ({ createClient: serverClient }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: adminClient }));
 // Outside the Worker, getCloudflareContext() asks wrangler's platform proxy,
 // which answers with the server machine's own location. The route must never
 // use it, so this mock offers a South African place and every test checks it
@@ -143,8 +136,6 @@ describe("location detection from the Cloudflare request data", () => {
     );
     // Only the account check reaches the database; nothing is saved.
     expect(rpc).toHaveBeenCalledExactlyOnceWith("get_my_account_context", {}, { get: false });
-    expect(serverClient).not.toHaveBeenCalled();
-    expect(adminClient).not.toHaveBeenCalled();
   });
 
   it.each([

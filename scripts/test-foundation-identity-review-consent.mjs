@@ -34,6 +34,19 @@ import { applySteps } from "./lib/foundation-sql-lint.mjs";
 import { testTrustedIdentity } from "./lib/foundation-identity-checks.mjs";
 import { testIdentityReviewCommands } from "./lib/foundation-restored-command-checks.mjs";
 import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fixture.mjs";
+import { processIdentityNumber } from "../src/lib/domains/verification/identity-processing.ts";
+import { validateSaIdChecksum } from "../src/lib/utils/sa-id-validation.ts";
+
+// A synthetic South African ID number with a valid check digit (its own
+// range, so it never matches another check's member).
+let idSequence = 7000;
+const validId = () => {
+  for (;;) {
+    const prefix = "800101" + String(idSequence++).padStart(4, "0") + "08";
+    for (let digit = 0; digit < 10; digit++)
+      if (validateSaIdChecksum(prefix + digit)) return prefix + digit;
+  }
+};
 
 const UPDATE = "20261130180549_identity_review_consent.sql";
 const PREFLIGHT = readFileSync(
@@ -473,6 +486,9 @@ try {
     await check("evidence: the upload target is the owner's pending file only", () =>
       evidenceUploadTargetChecks(area)
     );
+    await check("uploads: the pair is registered once, its staged number erased", () =>
+      uploadPathChecks(area)
+    );
     await check("evidence: staff read a clean file of the current submission only", () =>
       evidenceReviewObjectChecks(area)
     );
@@ -488,6 +504,164 @@ try {
 console.log(
   `Identity review consent checks passed: ${checks.length} in ${Math.round((Date.now() - started) / 1000)} s.`
 );
+
+/**
+ * The website's ID and selfie upload commands on the replayed schema (moved
+ * from an in-memory test that loaded only the November update): the pair is
+ * registered once, the staged number is erased, a file keeps its first content
+ * receipt, an expired staged ID no longer counts, and a session that ends
+ * during the upload stops it.
+ */
+async function uploadPathChecks({ rpc, call, sql, sqlFails, createUser }) {
+  const staged = async (label) => {
+    const who = await createUser(label);
+    await call(
+      "save_my_legal_name",
+      {
+        p_expected_revision: (await call("get_my_profile", {}, who)).revision,
+        p_first_name: "Staged",
+        p_last_name: "Member",
+      },
+      who
+    );
+    const request = randomUUID();
+    const upload = await call(
+      "reserve_frontend_verification_upload",
+      {
+        p_request: request,
+        p_purpose: "id_front",
+        p_digest: "5".repeat(64),
+        p_first_name: "Staged",
+        p_last_name: "Member",
+        p_consent_version: VERSION,
+      },
+      who
+    );
+    const number = processIdentityNumber(who.id, validId(), {
+      identityMatchKey: randomBytes(32).toString("hex"),
+      numberEncryptionKey: randomBytes(32).toString("hex"),
+      identityKeyId: "identity-match-v1",
+      encryptionKeyId: "identity-number-v1",
+    });
+    const complete = () =>
+      rpc(
+        "complete_frontend_verification_upload",
+        {
+          p_owner: who.id,
+          p_request: request,
+          p_stored_sha256: "5".repeat(64),
+          p_content_sha256: "6".repeat(64),
+          p_size: 128,
+          p_identity: { fingerprint: number.fingerprint, encrypted_number: number.encryptedNumber },
+        },
+        null,
+        true
+      );
+    return { who, request, upload, number, complete };
+  };
+  const refused = (response, status, code) => {
+    assert.equal(response.status, status, JSON.stringify(response.data));
+    assert.equal(response.data.code, code);
+  };
+
+  // The pair: ID, then the selfie, whose completion is repeated.
+  const pair = await staged("uploads-pair");
+  assert.equal((await pair.complete()).status, 200);
+  const caseId = sql(
+    `select case_id from private.frontend_verification_uploads where owner_id='${pair.who.id}' and request_id='${pair.request}';`
+  );
+  const selfieRequest = randomUUID();
+  await call(
+    "reserve_frontend_verification_upload",
+    { p_request: selfieRequest, p_purpose: "selfie", p_digest: "7".repeat(64) },
+    pair.who
+  );
+  const completeSelfie = () =>
+    call(
+      "complete_frontend_verification_upload",
+      {
+        p_owner: pair.who.id,
+        p_request: selfieRequest,
+        p_stored_sha256: "7".repeat(64),
+        p_content_sha256: "8".repeat(64),
+        p_size: 128,
+        p_risk_score: 0,
+      },
+      null,
+      true
+    );
+  await completeSelfie();
+  await completeSelfie();
+  assert.equal(
+    sql(
+      `select count(*) from private.verification_identity_submissions where case_id='${caseId}';`
+    ),
+    "1"
+  );
+  assert.equal(
+    sql(
+      `select fingerprint is null and encrypted_number is null from private.frontend_verification_uploads where owner_id='${pair.who.id}' and request_id='${pair.request}';`
+    ),
+    "t"
+  );
+  const uploads = await call("get_my_frontend_verification_uploads", {}, pair.who);
+  assert.deepEqual(uploads.map((u) => u.purpose).sort(), ["id_front", "selfie"]);
+  assert.ok(!JSON.stringify(uploads).includes(pair.number.fingerprint), "fingerprint shown");
+  // A file keeps its first content receipt: a different one is refused at
+  // the receipt check, and the file, its receipt and the case do not move.
+  const kept = await staged("uploads-receipt");
+  const artifact = kept.upload.artifact_id;
+  const firstReceipt = "a".repeat(64);
+  sql(
+    `update private.evidence_artifacts set content_sha256='${firstReceipt}' where id='${artifact}';`
+  );
+  const keptCase = sql(`select case_id from private.evidence_artifacts where id='${artifact}';`);
+  const caseVersion = () =>
+    sql(`select version from private.evidence_cases where id='${keptCase}';`);
+  const versionBefore = caseVersion();
+  assert.match(
+    sqlFails(
+      `select internal.complete_evidence_upload('${artifact}','${"5".repeat(64)}','${"9".repeat(64)}',128);`,
+      "PT409"
+    ),
+    /content receipt changed/
+  );
+  assert.equal(
+    sql(
+      `select content_sha256||'|'||state from private.evidence_artifacts where id='${artifact}';`
+    ),
+    `${firstReceipt}|intent`
+  );
+  assert.equal(caseVersion(), versionBefore);
+
+  // An expired staged ID no longer counts: the selfie is refused and the
+  // member's upload list is empty.
+  const late = await staged("uploads-late");
+  assert.equal((await late.complete()).status, 200);
+  sql(
+    `update private.frontend_verification_uploads set created_at=now()-interval '2 days',expires_at=now()-interval '1 day' where owner_id='${late.who.id}';`
+  );
+  refused(
+    await rpc(
+      "reserve_frontend_verification_upload",
+      { p_request: randomUUID(), p_purpose: "selfie", p_digest: "7".repeat(64) },
+      late.who
+    ),
+    409,
+    "PT409"
+  );
+  assert.deepEqual(await call("get_my_frontend_verification_uploads", {}, late.who), []);
+
+  // A session that ends while the ID photo is stored stops the completion,
+  // and the evidence stays unfinished.
+  const ended = await staged("uploads-ended");
+  sql(`delete from auth.sessions where id='${ended.who.session}';`);
+  refused(await ended.complete(), 403, "42501");
+  assert.equal(
+    sql(`select state from private.evidence_artifacts where id='${ended.upload.artifact_id}';`),
+    "intent"
+  );
+}
 
 /** api.evidence_upload_target (the website's server, before it stores an
  * owner's evidence file): only the owner's file that waits for its upload,
