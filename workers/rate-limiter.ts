@@ -201,6 +201,8 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   // ── Profile ──────────────────────────────────────────
   "profile:update": [{ limit: 10, ttl: 60 }],
   "profile:avatar": [{ limit: 5, ttl: 60 }],
+  // The signed-in owner's own photo, shown in the top bar on every page.
+  "profile:avatar:read": [{ limit: 120, ttl: 60 }],
 
   // ── Verification ─────────────────────────────────────
   "verification:upload": [{ limit: 10, ttl: 60 }],

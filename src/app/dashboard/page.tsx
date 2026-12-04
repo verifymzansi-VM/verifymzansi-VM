@@ -229,7 +229,7 @@ export default async function DashboardPage({
             </Avatar>
           </Link>
           <div className="min-w-0">
-            <h1 className="font-display text-[1.75rem] font-bold leading-tight tracking-tight text-white sm:text-[2.25rem]">
+            <h1 className="break-words font-display text-[1.75rem] font-bold leading-tight tracking-tight text-white sm:text-[2.25rem]">
               Hi, <span className="gold-shine text-brand-gold-300">{firstName}</span>
             </h1>
             {isVerified ? (

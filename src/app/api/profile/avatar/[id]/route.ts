@@ -21,7 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     context = createFoundationRouteContext(readFoundationRuntimeConnection(), request);
     const limit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
-      action: "inbox:read",
+      action: "profile:avatar:read",
       degradedMode: "block",
     });
     if (limit.limited || limit.degraded) return context.respond(unavailable());
@@ -32,7 +32,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const avatar = resolved.find((m) => m.object_id === id && m.kind === "image");
     const url = avatar && foundationMediaUrl(avatar.object_key);
     if (!url) return context.respond(unavailable());
-    return context.respond(NextResponse.redirect(url, 302));
+    const response = await context.respond(NextResponse.redirect(url, 302));
+    // The id changes whenever the photo changes, so the browser may keep this
+    // redirect briefly (never a shared cache). Not when it refreshes the session.
+    if (!response.headers.has("set-cookie")) {
+      response.headers.set("Cache-Control", "private, max-age=300");
+      response.headers.delete("Expires");
+      response.headers.delete("Pragma");
+    }
+    return response;
   } catch {
     return context ? context.respond(unavailable()) : unavailable();
   }

@@ -19,6 +19,7 @@ import {
   Trash2,
   Lock,
   AlertCircle,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +65,7 @@ import {
 } from "@/lib/account/account-closure";
 import { SHOW_ACCOUNT_DELETION } from "@/lib/hidden-features";
 import type { AccountVerificationStatus } from "@/types/enums";
+import { useAuthStore } from "@/stores/auth-store";
 
 type TabValue = "profile" | "security" | "account";
 
@@ -105,6 +107,8 @@ export default function ProfilePage() {
     null
   );
   const [displayName, setDisplayName] = useState("");
+  // The header card shows the saved name, not what is being typed.
+  const [savedDisplayName, setSavedDisplayName] = useState("");
   const [legalFirstName, setLegalFirstName] = useState("");
   const [legalLastName, setLegalLastName] = useState("");
   const [bio, setBio] = useState("");
@@ -239,6 +243,7 @@ export default function ProfilePage() {
         if (profile) {
           setProfileRevision(typeof profile.revision === "number" ? profile.revision : null);
           setDisplayName(profile.display_name || "");
+          setSavedDisplayName(profile.display_name || "");
           setLegalFirstName(profile.legal_first_name || "");
           setLegalLastName(profile.legal_last_name || "");
           setBio(profile.bio || "");
@@ -313,6 +318,9 @@ export default function ProfilePage() {
       }
 
       setAvatarUrl(data.avatarUrl + "?v=" + Date.now());
+      // The top bar and phone menu read the photo from the shared auth store.
+      const { profile: storedProfile, setProfile } = useAuthStore.getState();
+      if (storedProfile) setProfile({ ...storedProfile, avatar_url: data.avatarUrl });
       if (typeof data.revision === "number") setProfileRevision(data.revision);
       toast({ title: "Avatar updated!", variant: "success" });
     } catch {
@@ -400,6 +408,7 @@ export default function ProfilePage() {
         setPhone(sanitizeSaPhoneInput(data.profile.phone));
       }
       if (typeof data.profile?.revision === "number") setProfileRevision(data.profile.revision);
+      if (!isNameLocked) setSavedDisplayName(data.profile?.display_name ?? displayName.trim());
 
       toast({ title: "Profile updated!", variant: "success" });
     } catch {
@@ -733,7 +742,7 @@ export default function ProfilePage() {
           />
           <div className="min-w-0">
             <p className="truncate font-display text-lg font-semibold leading-tight">
-              {displayName || "Member"}
+              {savedDisplayName || "Member"}
             </p>
             <div className="mt-1.5">
               {verificationStatus === "verified" || verificationStatus === "pending_review" ? (
@@ -741,9 +750,10 @@ export default function ProfilePage() {
               ) : (
                 <Link
                   href="/verification"
-                  className="inline-flex rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="-my-2 inline-flex min-h-11 items-center gap-0.5 rounded-full text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   {getVerificationBadge()}
+                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
                   <span className="sr-only">: continue verification</span>
                 </Link>
               )}
