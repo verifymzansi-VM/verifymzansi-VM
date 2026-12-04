@@ -9934,7 +9934,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
 - `20261204101513_partner_programme.sql`: applied 2026-12-04 18:45 UTC;
   apply-first, owner-approved, before PR #482 merged; Supabase SQL editor (Claude
   in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in the page
-  (update 0100028b5cb6c430810ebffe05a4cff2128347068eff845f81e7c4bc53e597a1);
+  (update 0100028b5cb6c430810ebffe);
   preflight before: "partner programme: update not applied; partners: 0, active
   partners: 0, commissions: 0, referred accounts: 0"; after: all 9 reviewed
   function bodies match the update and private.partner_payouts exists, partners
