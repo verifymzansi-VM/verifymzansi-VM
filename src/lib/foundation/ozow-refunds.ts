@@ -609,6 +609,11 @@ export async function runOzowRefundJobs(
       step,
       requestId: id,
       error: error instanceof Error ? error.name : "unknown",
+      // This module's own fixed wording and Ozow's status, never a payer's
+      // details: enough to tell a refused key from a list Ozow cut short.
+      ...(error instanceof OzowRefundUnavailableError
+        ? { reason: error.message, status: error.status }
+        : {}),
     });
   };
   try {

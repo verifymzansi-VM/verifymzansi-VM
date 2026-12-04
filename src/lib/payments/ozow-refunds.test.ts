@@ -6,9 +6,13 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 const envMap: Record<string, string> = { OZOW_ENV: "staging" };
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/config/env", () => ({ env: vi.fn((key: string) => envMap[key] ?? "") }));
-vi.mock("@/lib/utils/logger", () => ({
-  createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+const logged = vi.hoisted(() => ({
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
 }));
+vi.mock("@/lib/utils/logger", () => ({ createLogger: () => logged }));
 
 const TX = "497f6eca-6276-4993-bfeb-53cbbbba6f08";
 const REFUND = "b1fa5055-19c5-41ab-86dd-15272d103455";
@@ -193,6 +197,80 @@ describe("sending a refund", () => {
       outcome: "refused",
       failureReason: "ozow_auth",
     });
+  });
+
+  it("logs why Ozow refused, with the Correlation-Id it sent, and never the payer", async () => {
+    logged.warn.mockClear();
+    const fetcher = fakeFetch(
+      json(
+        {
+          id: "c47a2e08-9b31-4f6d-85a0-7e2c1d9f3b56",
+          code: "Forbidden",
+          title: "Forbidden",
+          detail: "The token does not carry the refunds scope.",
+          meta: { correlationId: "ozow-corr-1" },
+        },
+        403
+      )
+    );
+    const { createOzowRefundClient } = await load();
+    expect(await createOzowRefundClient({ environment }).create(send)).toEqual({
+      outcome: "refused",
+      failureReason: "ozow_auth",
+      status: 403,
+    });
+    const headers = (sent(fetcher)[0]![1] as RequestInit).headers as Record<string, string>;
+    expect(headers["Correlation-Id"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(logged.warn).toHaveBeenCalledWith("Ozow refused a refund call", {
+      operation: "create",
+      status: 403,
+      code: "Forbidden",
+      title: "Forbidden",
+      detail: "The token does not carry the refunds scope.",
+      correlationId: "ozow-corr-1",
+    });
+  });
+
+  it("logs a refusal with no readable body by status and its own Correlation-Id", async () => {
+    logged.warn.mockClear();
+    const fetcher = fakeFetch(new Response("<html>denied</html>", { status: 403 }));
+    const { createOzowRefundClient } = await load();
+    await createOzowRefundClient({ environment }).create(send);
+    const headers = (sent(fetcher)[0]![1] as RequestInit).headers as Record<string, string>;
+    expect(logged.warn).toHaveBeenCalledWith("Ozow refused a refund call", {
+      operation: "create",
+      status: 403,
+      code: undefined,
+      title: undefined,
+      detail: undefined,
+      correlationId: headers["Correlation-Id"],
+    });
+  });
+
+  it("says which scope Ozow left out of the token, and says nothing when all were granted", async () => {
+    const run = async (grantedScope: string) => {
+      logged.error.mockClear();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) =>
+          String(input).endsWith("/v1/token")
+            ? json({ access_token: "synthetic-token", expires_in: 3600, scope: grantedScope })
+            : json({ title: "Forbidden" }, 403)
+        )
+      );
+      const { createOzowRefundClient } = await load();
+      await createOzowRefundClient({ environment }).create(send);
+      return logged.error.mock.calls.filter(
+        ([message]) => message === "Ozow token lacks a requested scope"
+      );
+    };
+    expect(await run("webhooks")).toEqual([
+      [
+        "Ozow token lacks a requested scope",
+        expect.objectContaining({ missing: "refunds", granted: "webhooks" }),
+      ],
+    ]);
+    expect(await run("refunds webhooks")).toEqual([]);
   });
 
   it("treats a conflict or an answer it cannot match as unknown, never as refused", async () => {
