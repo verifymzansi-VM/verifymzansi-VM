@@ -1260,13 +1260,25 @@ async function accessExport(area, kit) {
   const reviewer = await createStaff("export-reviewer", "governor");
   await fixture.ready(reviewer);
   const third = await createUser("export-third");
-  await fixture.ready(third);
+  third.ready = await fixture.ready(third);
+  third.name = `Thandi Third ${randomUUID().slice(0, 8)}`;
   const theirs = await publishFixtureBusiness({
     call,
     sql,
     owner: third,
     reviewer,
     title: "Synthetic export third business",
+  });
+  // A fourth member's business: the requester likes it too, so the two
+  // export members have different like totals.
+  const fourth = await createUser("export-fourth");
+  await fixture.ready(fourth);
+  const fourths = await publishFixtureBusiness({
+    call,
+    sql,
+    owner: fourth,
+    reviewer,
+    title: "Synthetic export fourth business",
   });
   const member = async (label) => {
     const who = await createUser(label);
@@ -1342,11 +1354,26 @@ async function accessExport(area, kit) {
   );
   const requester = await member("export-requester");
   const other = await member("export-other");
+  await call(
+    "set_post_like",
+    { p_post_id: fourths.id, p_device: randomUUID(), p_account: requester.id, p_liked: true },
+    null,
+    true
+  );
   // Every other dataset: the same kinds of rows for both members.
   const moderator = await createStaff("export-moderator", "moderator");
   await fixture.ready(moderator);
   const world = { call, sql, admin, moderator, third, theirs, org: exportOrganisation(sql) };
   for (const who of [requester, other]) await seedEveryDataset(world, who);
+  // Each member earns a partner commission on the OTHER member's payment, so
+  // the partner and the payer differ: an export that picked commissions by
+  // payer would show the second member's commission.
+  for (const [partner, payer] of [
+    [requester, other],
+    [other, requester],
+  ])
+    sql(`insert into private.partner_commissions(partner_id,payment_id,referred_account_id,base_cents,rate_bps,amount_cents,eligible_at)
+      select p.id,'${payer.payment}','${payer.id}',6900,1000,690,now() from private.partners p where p.account_id='${partner.id}';`);
 
   const id = requester.request.id;
   const revision = () =>
@@ -1374,7 +1401,7 @@ async function accessExport(area, kit) {
     requester
   );
   assert.equal(refusedForOwn.status, 403);
-  return { exported, requester, other, third, theirs, sql, expected };
+  return { exported, requester, other, third, fourth, theirs, sql, expected, admin, moderator };
 }
 
 /** An organisation both export members apply to, are linked to and help run. */
@@ -1473,10 +1500,11 @@ async function seedEveryDataset({ call, sql, admin, moderator, third, theirs, or
       where subject_id='${who.id}' order by created_at,id limit 1;
     insert into private.verification_locality_changes(owner_id,from_province_id,from_city_id,to_province_id,to_city_id)
       values('${who.id}','kzn','kzn_durban','gp','gp_johannesburg');
-    insert into private.enquiries(request_id,post_id,owner_id,sender_account_id,buyer_email,email_confirmed,message,created_at,retain_until)
-      values('${randomUUID()}','${theirs.id}','${third.id}','${who.id}','sender-${tag}@example.invalid',true,
+    insert into private.enquiries(request_id,post_id,owner_id,sender_account_id,buyer_name,buyer_email,buyer_phone,
+        email_confirmed,message,created_at,retain_until)
+      values('${randomUUID()}','${theirs.id}','${third.id}','${who.id}',null,'sender-${tag}@example.invalid',null,true,
         'Synthetic export enquiry sent',statement_timestamp(),statement_timestamp()+interval '12 months'),
-        ('${randomUUID()}','${who.post.id}','${who.id}','${third.id}','third-${tag}@example.invalid',true,
+        ('${randomUUID()}','${who.post.id}','${who.id}','${third.id}','${third.name}','${third.email}','${third.ready.phone}',true,
         'Synthetic export enquiry received',statement_timestamp(),statement_timestamp()+interval '12 months');
     with application as (
       insert into private.organisation_applications(organisation_id,post_id,applicant_id,share_representative_name,consented_at)
@@ -1491,14 +1519,11 @@ async function seedEveryDataset({ call, sql, admin, moderator, third, theirs, or
     insert into private.organisation_registrations(applicant_id,name,organisation_type,official_email,letter_mime,letter_digest)
       values('${who.id}','Synthetic export chamber ${tag}','chamber_of_commerce','chamber-${tag}@example.invalid',
         'application/pdf','${createHash("sha256").update(tag).digest("hex")}');
-    with partner as (
-      insert into private.partners(account_id,code,created_by)
-        values('${who.id}','EXP${tag
-          .replace(/[^0-9a-f]/g, "")
-          .toUpperCase()
-          .slice(0, 8)}','${admin.id}') returning id)
-    insert into private.partner_commissions(partner_id,payment_id,base_cents,rate_bps,amount_cents,eligible_at)
-      select id,'${who.payment}',6900,1000,690,now() from partner;
+    insert into private.partners(account_id,code,created_by)
+      values('${who.id}','EXP${tag
+        .replace(/[^0-9a-f]/g, "")
+        .toUpperCase()
+        .slice(0, 8)}','${admin.id}');
     insert into private.account_acquisitions(account_id,source,first_touch_at)
       values('${who.id}','direct',now()-interval '1 day')
       on conflict (account_id) do nothing;
@@ -1540,7 +1565,7 @@ function exportHoldsEveryDataset({ exported, requester, theirs }) {
   has("phone_verification", (row) => row.verified_at);
   has("locality_verification", (row) => row.city_id === "gp_johannesburg");
   has("post_likes", (row) => row.post_id === theirs.id);
-  assert.equal(datasets.post_likes_summary[0].total, 1);
+  assert.equal(datasets.post_likes_summary[0].total, 2);
   has(
     "reports_submitted",
     (row) => row.post_id === theirs.id && row.description.includes(requester.marker)
@@ -1551,15 +1576,12 @@ function exportHoldsEveryDataset({ exported, requester, theirs }) {
 /** The keys (DATASET_ROWS) of one account's rows of every dataset, as
  * to_jsonb writes each value, read from the tables. */
 function datasetKeys(sql, account) {
-  const keys = {};
-  for (const [dataset, { rows, key }] of Object.entries(DATASET_ROWS)) {
+  const parts = Object.entries(DATASET_ROWS).map(([dataset, { rows, key }]) => {
     const value = key.map((column) => `coalesce(to_jsonb(x.${column})#>>'{}','')`).join(",");
-    keys[dataset] = JSON.parse(
-      sql(
-        `select coalesce(jsonb_agg(concat_ws('|',${value})),'[]') from ${rows.replaceAll("$1", `'${account}'`)};`
-      )
-    ).sort();
-  }
+    return `'${dataset}',(select coalesce(jsonb_agg(concat_ws('|',${value})),'[]') from ${rows.replaceAll("$1", `'${account}'`)})`;
+  });
+  const keys = JSON.parse(sql(`select jsonb_build_object(${parts.join(",")});`));
+  for (const dataset of Object.keys(keys)) keys[dataset].sort();
   return keys;
 }
 
@@ -1570,7 +1592,15 @@ function exportedKeys(rows, key) {
     .sort();
 }
 
-function exportHoldsOnlyTheRequester({ exported, other, third, expected }) {
+function exportHoldsOnlyTheRequester({
+  exported,
+  other,
+  third,
+  fourth,
+  expected,
+  admin,
+  moderator,
+}) {
   assert.deepEqual(Object.keys(DATASET_ROWS).sort(), [...EXPORT_DATASETS].sort());
   for (const [dataset, { key, summary }] of Object.entries(DATASET_ROWS)) {
     const own = expected.requester[dataset];
@@ -1601,7 +1631,21 @@ function exportHoldsOnlyTheRequester({ exported, other, third, expected }) {
     other.payment,
   ])
     assert.equal(text.includes(value), false, `the export names the other member's ${value}`);
-  // Nor the third member's account (whose post the requester liked and reported).
-  for (const value of [third.id, third.email])
-    assert.equal(text.includes(value), false, `the export names the third member's ${value}`);
+  // Nor the third and fourth members' accounts (whose posts the requester
+  // liked and reported), nor the third member's contact details from the
+  // enquiry they sent, nor the staff who handled the member's records.
+  for (const value of [
+    third.id,
+    third.email,
+    third.name,
+    third.ready.phone,
+    fourth.id,
+    fourth.email,
+    admin.id,
+    moderator.id,
+  ])
+    assert.equal(text.includes(value), false, `the export names ${value}`);
+  // A received enquiry keeps only its message: never the sender's details.
+  for (const row of exported.datasets.enquiries_received)
+    assert.deepEqual(Object.keys(row).sort(), ["created_at", "id", "message", "post_id", "status"]);
 }
