@@ -1267,10 +1267,14 @@ here alerts anyone until the owner does those steps.
   fails, so Cloudflare records the run as failed in the Worker's logs instead of
   logging an error and reporting success. After a successful scheduled run each
   Worker pings its own optional heartbeat URL. Authenticated manual runs do not
-  ping, so a heartbeat means the schedule itself is firing. A video that could
-  not be copied does not fail the video copies run (it is tried again later and
-  the hourly health alert reports waiting videos); a run fails only when the app
-  cannot claim or finish a video. A tooling test
+  ping, so a heartbeat means the schedule itself is firing. The video copies
+  heartbeat proves only that its schedule fires and the app answers its claim
+  and finish calls. A run fails only when the app cannot claim or finish a
+  video; a copier outage (the container does not start, FFmpeg is broken, the
+  app cannot store a copy) still ends the claim and still pings. Videos left
+  waiting show only in the hourly app log line
+  `ALERT posted videos without copies` (`alert: video_copies_behind`), which
+  emails nobody: check the app Worker's logs for it. A tooling test
   (`scripts/worker-heartbeat-guard.test.mjs`) fails when a `wrangler*.toml` with
   cron triggers has a Worker that sends no heartbeat.
 - **Database backup** pings its optional heartbeat URL only after the encrypted
@@ -1471,13 +1475,13 @@ update `20261112080000_payment_problem_alerts.sql`; see
    with a "Simple" schedule. Each check's ping URL is stored only as a secret,
    never in a `wrangler*.toml` `[vars]` block, the repository or a chat:
 
-   | Job               | Secret name                       | Where it is set                                           | Runs every | Grace      |
-   | ----------------- | --------------------------------- | --------------------------------------------------------- | ---------- | ---------- |
-   | Operations jobs   | `HEARTBEAT_URL_OPS_JOBS`          | Worker secret, `--config wrangler.ops-jobs.toml`          | 1 minute   | 5 minutes  |
-   | Payment check     | `HEARTBEAT_URL_PAYMENT_CLEANUP`   | Worker secret, `--config wrangler.payment-cleanup.toml`   | 10 minutes | 30 minutes |
-   | Retention cleanup | `HEARTBEAT_URL_RETENTION_CLEANUP` | Worker secret, `--config wrangler.retention-cleanup.toml` | 5 minutes  | 20 minutes |
-   | Video copies      | `HEARTBEAT_URL_VIDEO_COPIES`      | Worker secret, `--config wrangler.video-copies.toml`      | 5 minutes  | 20 minutes |
-   | Database backup   | `HEARTBEAT_URL_DATABASE_BACKUP`   | GitHub repository secret                                  | daily      | 6 hours    |
+   | Job               | Secret name                       | Where it is set                                           | Runs every  | Grace      |
+   | ----------------- | --------------------------------- | --------------------------------------------------------- | ----------- | ---------- |
+   | Operations jobs   | `HEARTBEAT_URL_OPS_JOBS`          | Worker secret, `--config wrangler.ops-jobs.toml`          | 1 minute    | 5 minutes  |
+   | Payment check     | `HEARTBEAT_URL_PAYMENT_CLEANUP`   | Worker secret, `--config wrangler.payment-cleanup.toml`   | 10 minutes  | 30 minutes |
+   | Retention cleanup | `HEARTBEAT_URL_RETENTION_CLEANUP` | Worker secret, `--config wrangler.retention-cleanup.toml` | 5 minutes   | 20 minutes |
+   | Video copies      | `HEARTBEAT_URL_VIDEO_COPIES`      | Worker secret, `--config wrangler.video-copies.toml`      | 5 minutes   | 20 minutes |
+   | Database backup   | `HEARTBEAT_URL_DATABASE_BACKUP`   | GitHub repository secret                                  | twice a day | 6 hours    |
 
    Set a Worker secret in the Cloudflare dashboard (Workers & Pages, the Worker,
    Settings, Variables and Secrets, type Secret) or with
@@ -1521,11 +1525,12 @@ Every alert below goes to both alert contacts by email. Whoever sees it first
 replies to the other ("I have it") so the work is not done twice.
 
 - **Website or Health check down (Better Stack):** the site did not load, or the
-  health check answered 503 (`degraded`: the app is up but the database or a
-  required setting is not ready) for 3 minutes. Open both URLs in a browser. If
-  they work there, the monitor may be blocked by Cloudflare's bot protection
-  (see owner step 1). Otherwise follow [Service Down](#service-down). The "up"
-  email says when it recovered.
+  health check answered 503 (`degraded`: the app is up but a readiness check
+  failed: the database or its schema, file storage (R2), the shared rate
+  limiter, the audit check, or a required setting or provider key) for 3
+  minutes. Open both URLs in a browser. If they work there, the monitor may be
+  blocked by Cloudflare's bot protection (see owner step 1). Otherwise follow
+  [Service Down](#service-down). The "up" email says when it recovered.
 - **Heartbeat missing (Healthchecks.io), "job stopped":** a timed job did not
   report a successful run within its grace time (owner step 2 names the job and
   its Worker). It failed, hung or stopped being scheduled. Open the Worker in

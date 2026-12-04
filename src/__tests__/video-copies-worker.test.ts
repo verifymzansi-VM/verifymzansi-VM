@@ -13,6 +13,7 @@ let storeAnswer: Answer;
 let containerAnswer: (mode: string) => Response;
 let movesAnswer: () => Response;
 let coverAnswer: () => Response;
+let finishAnswer: () => Response;
 const app = vi.fn(async (url: string, init: RequestInit = {}) => {
   const method = init.method ?? "GET";
   if (method === "POST") {
@@ -20,6 +21,7 @@ const app = vi.fn(async (url: string, init: RequestInit = {}) => {
     if (body.action === "claim") return Response.json({ jobs });
     if (body.action === "moves") return movesAnswer();
     if (body.action === "cover") return coverAnswer();
+    if (body.action === "finish") return finishAnswer();
     return Response.json({ result: "recorded" });
   }
   if (method === "PUT") return storeAnswer(init);
@@ -52,6 +54,7 @@ beforeEach(() => {
   containerAnswer = () => mp4();
   movesAnswer = () => Response.json({ moved: 0 });
   coverAnswer = () => Response.json({ needed: false });
+  finishAnswer = () => Response.json({ result: "recorded" });
 });
 /** The modes the container was asked for, in order. */
 const modes = () => copier.fetch.mock.calls.map(([url]) => new URL(url).searchParams.get("mode"));
@@ -181,10 +184,48 @@ describe("video copies heartbeat", () => {
     expect(ping).not.toHaveBeenCalled();
   });
 
+  it("sends no heartbeat when the app cannot finish the claim", async () => {
+    const ping = vi.fn().mockResolvedValue(new Response("OK"));
+    vi.stubGlobal("fetch", ping);
+    finishAnswer = () => new Response("", { status: 503 });
+    await expect(runWith("*/5 * * * *")).rejects.toThrow("App finish answered HTTP 503");
+    expect(ping).not.toHaveBeenCalled();
+  });
+
+  // The heartbeat proves only that the schedule fires and the app answers the
+  // claim and finish (docs/RUNBOOK.md): a copy that is busy or failed still pings.
+  it.each([
+    ["busy", () => new Response("Container unavailable", { status: 503 })],
+    ["failed", () => new Response("Conversion failed", { status: 422 })],
+  ])("still pings after a %s copy", async (outcome, answer) => {
+    const ping = vi.fn().mockResolvedValue(new Response("OK"));
+    vi.stubGlobal("fetch", ping);
+    containerAnswer = answer;
+    await runWith("*/5 * * * *");
+    expect(finished().outcome).toBe(outcome);
+    expect(ping).toHaveBeenCalledOnce();
+  });
+
   it("sends no heartbeat for a manual run", async () => {
     const ping = vi.fn().mockResolvedValue(new Response("OK"));
     vi.stubGlobal("fetch", ping);
     await runWith("manual");
+    expect(finished().outcome).toBe("done");
+    expect(ping).not.toHaveBeenCalled();
+  });
+
+  it("sends no heartbeat for an authenticated manual trigger", async () => {
+    const ping = vi.fn().mockResolvedValue(new Response("OK"));
+    vi.stubGlobal("fetch", ping);
+    const answer = await worker.fetch!(
+      new Request("https://video-copies.invalid/", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.VIDEO_COPIES_SECRET}` },
+      }),
+      { ...env, HEARTBEAT_URL_VIDEO_COPIES: heartbeatUrl },
+      {} as never
+    );
+    expect(answer.status).toBe(200);
     expect(finished().outcome).toBe("done");
     expect(ping).not.toHaveBeenCalled();
   });
