@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLaunchHealthSnapshot } from "./launch-health";
-import { verifyFoundationGateway } from "@/lib/foundation/gateway-readiness";
+import {
+  verifyFoundationGateway,
+  verifyFoundationGatewayThrottled,
+} from "@/lib/foundation/gateway-readiness";
 
-vi.mock("@/lib/foundation/gateway-readiness", () => ({ verifyFoundationGateway: vi.fn() }));
+vi.mock("@/lib/foundation/gateway-readiness", () => ({
+  verifyFoundationGateway: vi.fn(),
+  verifyFoundationGatewayThrottled: vi.fn(),
+}));
 
 const VALID_PRODUCTION_ENV = {
   NODE_ENV: "production",
@@ -50,7 +56,7 @@ describe("getLaunchHealthSnapshot", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stubLaunchEnv(VALID_PRODUCTION_ENV);
-    vi.mocked(verifyFoundationGateway).mockResolvedValue({ serviceOpenapi: {} });
+    vi.mocked(verifyFoundationGatewayThrottled).mockResolvedValue({ serviceOpenapi: {} });
     // Default: the rate limiter worker accepts the shared secret.
     vi.stubGlobal(
       "fetch",
@@ -66,7 +72,10 @@ describe("getLaunchHealthSnapshot", () => {
   it("uses foundation gateway readiness and requires the foundation settings", async () => {
     vi.stubEnv("FOUNDATION_PHONE_OTP_KEY", "");
     const snapshot = await getLaunchHealthSnapshot();
-    expect(verifyFoundationGateway).toHaveBeenCalledOnce();
+    expect(verifyFoundationGatewayThrottled).toHaveBeenCalledOnce();
+    // The deep health check must use the throttled OpenAPI check, never the
+    // uncached release check that introspects the database on every call.
+    expect(verifyFoundationGateway).not.toHaveBeenCalled();
     expect(snapshot.checks.supabase.status).toBe("ok");
     expect(snapshot.checks.schema.status).toBe("ok");
     expect(snapshot.checks.criticalEnv.status).toBe("degraded");
@@ -74,7 +83,9 @@ describe("getLaunchHealthSnapshot", () => {
   });
 
   it("fails foundation readiness without revealing the provider error", async () => {
-    vi.mocked(verifyFoundationGateway).mockRejectedValue(new Error("private-provider-detail"));
+    vi.mocked(verifyFoundationGatewayThrottled).mockRejectedValue(
+      new Error("private-provider-detail")
+    );
     const snapshot = await getLaunchHealthSnapshot();
     expect(snapshot.checks.supabase.status).toBe("degraded");
     expect(snapshot.checks.schema.status).toBe("degraded");
@@ -210,7 +221,7 @@ describe("getLaunchHealthSnapshot", () => {
     expect(snapshot.mode).toBe("e2e");
     expect(snapshot.checks.supabase.status).toBe("skipped");
     expect(snapshot.checks.schema.status).toBe("skipped");
-    expect(verifyFoundationGateway).not.toHaveBeenCalled();
+    expect(verifyFoundationGatewayThrottled).not.toHaveBeenCalled();
     expect(snapshot.checks.r2.status).toBe("skipped");
     expect(snapshot.checks.ozow.status).toBe("skipped");
     expect(snapshot.checks.rateLimiter.status).toBe("skipped");

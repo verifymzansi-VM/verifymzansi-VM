@@ -4,7 +4,7 @@ import {
 } from "@/lib/config/launch-validation";
 import { checkCriticalEnvVars } from "@/lib/config/env";
 import { createLogger } from "@/lib/utils/logger";
-import { verifyFoundationGateway } from "@/lib/foundation/gateway-readiness";
+import { verifyFoundationGatewayThrottled } from "@/lib/foundation/gateway-readiness";
 
 const logger = createLogger("Health");
 
@@ -364,7 +364,7 @@ export async function getLaunchHealthSnapshot(): Promise<LaunchHealthSnapshot> {
         { status: "skipped", detail: "Schema probe is only enforced in production mode" },
       ];
     try {
-      await verifyFoundationGateway(process.env);
+      await verifyFoundationGatewayThrottled(process.env);
       return [
         { status: "ok", detail: "Foundation public read and service credential verified" },
         { status: "ok", detail: "Foundation function-only API and schema isolation verified" },
