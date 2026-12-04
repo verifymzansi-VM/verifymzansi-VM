@@ -216,7 +216,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 973. Payment page after a cancel at Ozow (the group 973 part of 1 row elsewhere) | awaiting owner | /billing/cancel, after a buyer cancels on Ozow's payment page: the page shows the payment's real status (for example 'Checkout expired' or 'Payment not completed') instead of 'Payment not found'. |
 | 974. Sponsors and institutions (plan B5) (and the group 974 part of 17 rows elsewhere) | approved by plan, 2 Dec 2026 (B5) | Invitation page with Accept from the server's answer and a business Join form; organisation console: agreement, Invite a business, member list with badge state and Member until, reasons, Performance tab; Affiliations: any section, Leave, reasons; tag line on Market and Tourism & Events cards and pages; Section filter on the organisation page; staff organisation page without wording or founding fields; /sponsors and /advertise wording. |
 | 975. Item 98 clean-up: nothing changes on screen (and the group 975 part of 21 rows elsewhere) | approved by owner 2026-12-03 | Nothing on screen: unused frontend code and its tests are removed, tests that guarded nothing lose those mocks, and tests that waited in real time use fake timers. |
-| 976. Terms posting-v7: the institution badge (item 88, plan B5) (no file rows: Terms text outside the checked scope) | approved by plan, 2 Dec 2026 (B5) | The Terms page says what the 'Member of' an institution badge means and what an institution sees, and that a programme suspended for abuse ends its sponsored places at once; repeated package and enforcement sentences and the old 'standard placement' line are trimmed. Members tick the posting terms again before their next post or edit (the same tick as today). |
+| 976. Terms posting-v7: the institution badge (item 88, plan B5) (no file rows: Terms text outside the checked scope) | approved by plan, 2 Dec 2026 (B5) | The Terms page says what the 'Member of' an institution badge means and what an organisation (an institution or a sponsor) sees, and that a programme suspended for abuse ends its sponsored places at once; repeated package and enforcement sentences and the old 'standard placement' line are trimmed. Members tick the posting terms again before their next post or edit (the same tick as today). |
 
 Questions for the owner:
 
@@ -5873,11 +5873,13 @@ What visitors see on `/terms`:
 - 'What our checks mean': a new line 'Member of an institution (optional, paid
   posts only)': the institution confirmed the membership, VerifyMzansi checks
   the person's ID, not the membership, and the badge shows only on a post in a
-  paid slot or package or in a sponsored place, never on a free post; and a new
-  paragraph on what an institution sees with the business's consent (business
-  name, category and location, posts and their status, whether its badge shows;
-  the verified legal name only if shared; never the ID document, selfie or
-  verification records).
+  paid slot or package or in that organisation's own sponsored place, never on
+  a free post; and a new paragraph on what an organisation (an institution or a
+  sponsor) sees with the business's consent (business name, category and
+  location, whether the ID was reviewed, the application's reason, member number
+  and replies, posts and their status, whether its badge shows, and total views
+  and enquiries in its report; the verified legal name only if shared; never the
+  ID document, selfie or verification records).
 - 'Slots & prices': a programme we suspend, for example for abuse, ends its
   sponsored places at once, cancels places still waiting, and hides the posts
   in its places; the repeated 'Paid visibility starts only after the payment is

@@ -6,8 +6,9 @@
 -- pinned below and in src/lib/legal/terms-documents/catalogue.json) is
 -- posting-v6 plus: what the "Member of" an institution badge means (the
 -- institution confirmed the membership; VerifyMzansi checks the person's ID,
--- not the membership; paid posts and sponsored places only); what an
--- institution sees, with the business's consent; and that a programme we
+-- not the membership; paid posts and that organisation's own sponsored
+-- places only); what an organisation (an institution or a sponsor) sees,
+-- with the business's consent; and that a programme we
 -- suspend (for example for abuse) ends its sponsored places at once, as
 -- internal.organisation_sponsorship_rules and internal.finish_sponsorship do
 -- (the places are revoked, their posts hidden as expired). It also states each
@@ -44,7 +45,7 @@ begin
       coalesce(current_version,'missing') using errcode='55000';
   end if;
   select v.document_hash into v7_hash from private.posting_terms_versions v where v.version='posting-v7';
-  if v7_hash is not null and v7_hash<>'C9SY4mujcncDiROepsgyn57AFFHnPjlXHotQKp0g6bQ' then
+  if v7_hash is not null and v7_hash<>'LSR8LKX3bez0ozupjL1O6x3PJqULYSjl3KoIj3BJ7PY' then
     raise exception 'posting-v7 is already published with a different document' using errcode='55000';
   end if;
   if to_regprocedure('internal.organisation_tag_visible(uuid,uuid)') is null then
@@ -53,14 +54,14 @@ begin
   end if;
 end$$;
 
-insert into private.posting_terms_versions(version,document_hash) values('posting-v7','C9SY4mujcncDiROepsgyn57AFFHnPjlXHotQKp0g6bQ')
+insert into private.posting_terms_versions(version,document_hash) values('posting-v7','LSR8LKX3bez0ozupjL1O6x3PJqULYSjl3KoIj3BJ7PY')
   on conflict(version) do nothing;
 
 update private.posting_terms_current set version='posting-v7' where singleton and version<>'posting-v7';
 
 do $$begin
   if not exists(select 1 from private.posting_terms_versions v
-      where v.version='posting-v7' and v.document_hash='C9SY4mujcncDiROepsgyn57AFFHnPjlXHotQKp0g6bQ') then
+      where v.version='posting-v7' and v.document_hash='LSR8LKX3bez0ozupjL1O6x3PJqULYSjl3KoIj3BJ7PY') then
     raise exception 'posting-v7 was not published';
   end if;
   if (select c.version from private.posting_terms_current c where c.singleton) is distinct from 'posting-v7' then

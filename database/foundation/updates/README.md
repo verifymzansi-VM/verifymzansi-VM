@@ -88,16 +88,19 @@ preflight then reports the database ahead, and a forward fix is preferred.
 `20261203225627_posting_terms_v7.sql` (launch checklist item 88, plan B5)
 publishes posting terms `posting-v7`
 (`src/lib/legal/terms-documents/posting-v7.json`, canonical hash
-`C9SY4mujcncDiROepsgyn57AFFHnPjlXHotQKp0g6bQ`, also in `catalogue.json`) and
+`LSR8LKX3bez0ozupjL1O6x3PJqULYSjl3KoIj3BJ7PY`, also in `catalogue.json`) and
 makes it current, in one transaction. posting-v7 is posting-v6 plus:
 
 - under "What our checks mean", what the "Member of" an institution badge means:
   the institution confirmed the membership, and VerifyMzansi checks the person's
   ID, not the membership; it shows only on a post in a paid slot or package, or
-  in a sponsored place (as `internal.organisation_tag_visible` decides), never
-  on a free post; and what an institution sees with the business's consent
-  (business name, category and location, posts and their status, whether its
-  badge shows; the verified legal name only if shared);
+  in that organisation's own sponsored place (as
+  `internal.organisation_tag_visible` decides), never on a free post; and what
+  an organisation (an institution or a sponsor) sees with the business's consent
+  (business name, category and location, whether the ID was reviewed, the
+  application's reason, member number and replies, posts and their status,
+  whether its badge shows, and total views and enquiries in its report; the
+  verified legal name only if shared);
 - under "Slots & prices", that a programme we suspend (for example for abuse)
   ends its sponsored places at once, cancels places still waiting, and hides the
   posts in its places as expired. This is what
@@ -131,9 +134,11 @@ applied):
 2. apply this update.
 
 Preflight: `../preflight/20261203225627_posting_terms_v7.check.sql`. It should
-read "current posting-v6 (update not applied); posting-v7 not published" before,
-and "current posting-v7 (update already applied); posting-v7 published" after.
-Open `/terms`: "What our checks mean" shows the "Member of an institution" line.
+read "current posting-v6 (update not applied); posting-v7 not published;
+accounts that accepted posting-v7: 0" before, and "current posting-v7 (update
+already applied); posting-v7 published; accounts that accepted posting-v7: N"
+after (N members have accepted it so far). Open `/terms`: "What our checks mean"
+shows the "Member of an institution" line.
 
 **Rollback.** `../rollback/20261203225627_posting_terms_v7.down.sql` makes
 posting-v6 current again. The posting-v7 row and acceptances of it stay as

@@ -15,7 +15,7 @@ const text = v7.sections.flatMap((entry) => entry.content).join("\n");
 describe("posting-v7", () => {
   it("is the site's one set of Terms, with its pinned hash", () => {
     expect(manifest.active_version).toBe("posting-v7");
-    expect(v7.document_hash).toBe("C9SY4mujcncDiROepsgyn57AFFHnPjlXHotQKp0g6bQ");
+    expect(v7.document_hash).toBe("LSR8LKX3bez0ozupjL1O6x3PJqULYSjl3KoIj3BJ7PY");
     expect(text).not.toMatch(/version/i);
   });
 
@@ -58,8 +58,9 @@ describe("posting-v7", () => {
       "• Member of an institution (optional, paid posts only)",
       "confirmed to us that the business is its member",
       "VerifyMzansi checks the person's ID, not the membership",
-      "only on a post in a slot or package you paid for, or in a sponsored place, never on a free post",
-      "you consent to it seeing your business name, category and location, your posts and their status",
+      "only on a post in a slot or package you paid for, or in that organisation's own sponsored place, never on a free post",
+      "an organisation (an institution or a sponsor), you consent to its administrators seeing your business name, category and location; whether your ID has been reviewed; the reason, member number and replies you give in your application; your posts and their status",
+      "total views and enquiries across the posts that show its badge",
       "your verified legal name only if you choose to share it",
       "It never sees your ID document, selfie or verification records",
     ])

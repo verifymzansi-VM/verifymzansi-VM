@@ -5,8 +5,11 @@
 -- the transaction read only, so Postgres refuses any write. The result is one
 -- "summary" row, then one row per problem. Apply the update only when the
 -- summary is the only row and reads "current posting-v6 (update not applied);
--- posting-v7 not published", and only after the website release that contains
--- posting-v7 is deployed.
+-- posting-v7 not published; accounts that accepted posting-v7: 0", and only
+-- after the website release that contains posting-v7 is deployed. After the
+-- update it reads "current posting-v7 (update already applied); posting-v7
+-- published; accounts that accepted posting-v7: N", N being how many members
+-- have accepted it so far.
 do $$begin
   set transaction read only;
 end$$;
@@ -20,7 +23,7 @@ select 'summary' as kind,
     || case t.current_version when 'posting-v6' then ' (update not applied)'
          when 'posting-v7' then ' (update already applied)' else ' (unexpected)' end
     || '; posting-v7 ' || case when t.v7_hash is null then 'not published'
-         when t.v7_hash = 'C9SY4mujcncDiROepsgyn57AFFHnPjlXHotQKp0g6bQ' then 'published' else 'published with another document' end
+         when t.v7_hash = 'LSR8LKX3bez0ozupjL1O6x3PJqULYSjl3KoIj3BJ7PY' then 'published' else 'published with another document' end
     || '; accounts that accepted posting-v7: ' || (select count(*) from private.posting_terms_acceptances a where a.version = 'posting-v7')
     as detail
 from t
@@ -29,7 +32,7 @@ select 'problem', 'current posting terms are ' || coalesce(t.current_version, 'm
 from t where t.current_version is null or t.current_version not in ('posting-v6', 'posting-v7')
 union all
 select 'problem', 'posting-v7 is published with another document'
-from t where t.v7_hash is not null and t.v7_hash <> 'C9SY4mujcncDiROepsgyn57AFFHnPjlXHotQKp0g6bQ'
+from t where t.v7_hash is not null and t.v7_hash <> 'LSR8LKX3bez0ozupjL1O6x3PJqULYSjl3KoIj3BJ7PY'
 union all
 select 'problem', 'the sponsors and institutions update is not applied (apply 20261203200027_sponsors_and_institutions.sql first)'
 from t where not t.institutions_applied;
