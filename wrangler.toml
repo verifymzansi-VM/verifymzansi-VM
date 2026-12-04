@@ -74,10 +74,12 @@ FOUNDATION_REGISTRATION_INVITE_ONLY = "true"
 FOUNDATION_AUTH_CALLBACK_ENABLED = "true"
 FOUNDATION_RECOVERY_ENABLED = "true"
 FOUNDATION_PHONE_VERIFICATION_ENABLED = "true"
-# Staff refunds sent to Ozow through its API stay off until the owner has set
-# the Ozow refund key (OZOW_REFUND_CLIENT_ID/_SECRET, refunds scope) and the
-# refund webhook secret. Only "true" turns them on (src/lib/payments/ozow-refunds.ts).
-OZOW_API_REFUNDS_ENABLED = "false"
+# Staff refunds go to Ozow through its API. Only "true" turns them on, and only
+# while the Ozow refund key (OZOW_REFUND_CLIENT_ID/_SECRET, refunds scope) is set
+# (src/lib/payments/ozow-refunds.ts); refund notices also need
+# OZOW_REFUND_WEBHOOK_SECRET (scripts/setup-ozow-refund-webhook.mjs). Kept equal
+# to [env.production.vars] below: both blocks are the same production Worker.
+OZOW_API_REFUNDS_ENABLED = "true"
 NEXT_PUBLIC_TURNSTILE_SITE_KEY = "0x4AAAAAACmVXwJ4jmJSu6fX"
 # Not image resizing: the zone has no Cloudflare Image Resizing and nothing
 # resizes images on the fly (src/lib/image-loader.ts). "true" only makes the
@@ -207,10 +209,10 @@ service = "verifymzansi-offload"
 #   pnpm wrangler secret put DIDIT_API_KEY         # create/read/delete sessions only
 #   pnpm wrangler secret put DIDIT_WEBHOOK_SECRET  # the status.updated webhook's secret
 #   pnpm wrangler secret put DIDIT_WORKFLOW_ID     # the published workflow's id
-#   # Only when turning on API refunds (OZOW_API_REFUNDS_ENABLED); never in code:
+#   # Staff refunds through Ozow (OZOW_API_REFUNDS_ENABLED); never in code:
 #   pnpm wrangler secret put OZOW_REFUND_CLIENT_ID      # Ozow API key with the refunds scope
 #   pnpm wrangler secret put OZOW_REFUND_CLIENT_SECRET
-#   pnpm wrangler secret put OZOW_REFUND_WEBHOOK_SECRET  # the refund.complete webhook's whsec_ secret
+#   # OZOW_REFUND_WEBHOOK_SECRET: set by scripts/setup-ozow-refund-webhook.mjs
 #   # Customer invoices (src/lib/billing/invoice-settings.ts); never in code.
 #   # Unset, the invoice leaves the seller's address or the bank transfer out:
 #   pnpm wrangler secret put INVOICE_SELLER_ADDRESS        # one line, commas between parts
@@ -311,7 +313,8 @@ FOUNDATION_REGISTRATION_INVITE_ONLY = "true"
 FOUNDATION_AUTH_CALLBACK_ENABLED = "true"
 FOUNDATION_RECOVERY_ENABLED = "true"
 FOUNDATION_PHONE_VERIFICATION_ENABLED = "true"
-OZOW_API_REFUNDS_ENABLED = "false"
+# Staff refunds through Ozow's API: on (see the top-level comment).
+OZOW_API_REFUNDS_ENABLED = "true"
 NEXT_PUBLIC_TURNSTILE_SITE_KEY = "0x4AAAAAACmVXwJ4jmJSu6fX"
 NEXT_PUBLIC_CF_IMAGE_RESIZING = "true"
 OTP_RATE_LIMITER_URL = "https://verifymzansi-rate-limiter.verifymzansi.workers.dev"
