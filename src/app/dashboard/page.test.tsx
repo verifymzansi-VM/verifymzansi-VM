@@ -215,6 +215,13 @@ describe("DashboardPage", () => {
     } as unknown as Awaited<ReturnType<typeof readFoundationServerSession>>);
     render(await DashboardPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText("Canonical", { exact: false })).toBeInTheDocument();
+    // Item 87: the banner photo (initials without one) opens the profile; no welcome line.
+    expect(screen.getByRole("link", { name: "My profile" })).toHaveAttribute(
+      "href",
+      "/dashboard/profile"
+    );
+    expect(screen.getByText("CM")).toBeInTheDocument();
+    expect(screen.queryByText("Welcome to your dashboard.")).not.toBeInTheDocument();
     expect(screen.getByText("stats:2:3:9")).toBeInTheDocument();
     expect(screen.getByText("listing-manager-mini")).toBeInTheDocument();
     expect(screen.getByText("Native 1:0")).toBeInTheDocument();

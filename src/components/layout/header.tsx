@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -102,6 +102,8 @@ function HeaderInner({
   const isAuthenticated = isAuthProp ?? signedInShell;
   const finalDisplayName = displayNameProp || auth.user?.displayName || "";
   const email = auth.user?.email || "";
+  // The photo link comes with the profile the shared auth store already reads.
+  const avatarUrl = auth.profile?.avatar_url ?? null;
   const initials = finalDisplayName
     ? finalDisplayName
         .split(" ")
@@ -270,6 +272,7 @@ function HeaderInner({
                     aria-label="Account menu"
                   >
                     <Avatar className="h-9 w-9 cursor-pointer border-2 border-brand-gold">
+                      {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
                       <AvatarFallback className="bg-brand-gold text-amber-950 text-xs font-bold">
                         {initials}
                       </AvatarFallback>
@@ -416,6 +419,7 @@ function HeaderInner({
                 {/* Mobile user info */}
                 <div className="flex items-center gap-3 px-1 py-2">
                   <Avatar className="h-9 w-9 border-2 border-brand-gold">
+                    {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
                     <AvatarFallback className="bg-brand-gold text-amber-950 text-xs font-bold">
                       {initials}
                     </AvatarFallback>

@@ -37,14 +37,32 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.unstubAllEnvs());
-it("redirects the current owner's avatar ID to its actual independent public key without caching the private lookup", async () => {
+it("redirects the current owner's avatar ID to its actual independent public key, cached briefly in the browser only", async () => {
   const response = await GET(new NextRequest(`https://verifymzansi.com/api/profile/avatar/${id}`), {
     params: Promise.resolve({ id }),
   });
   expect(response.status).toBe(302);
   expect(response.headers.get("location")).toBe(`https://media.verifymzansi.com/${key}`);
-  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(response.headers.get("cache-control")).toBe("private, max-age=300");
   expect(rpc).toHaveBeenCalledWith("resolve_my_frontend_media", { p_ids: [id] }, { get: false });
+  expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toMatchObject({
+    action: "profile:avatar:read",
+  });
+});
+it("does not cache the redirect when it refreshes the session cookie", async () => {
+  vi.mocked(createFoundationRouteContext).mockReturnValue({
+    authenticate: async () => ({ rpc }),
+    respond: async (res: NextResponse) => {
+      res.cookies.set("sb-session", "fresh");
+      res.headers.set("Cache-Control", "private, no-store");
+      return res;
+    },
+  } as unknown as ReturnType<typeof createFoundationRouteContext>);
+  const response = await GET(new NextRequest(`https://verifymzansi.com/api/profile/avatar/${id}`), {
+    params: Promise.resolve({ id }),
+  });
+  expect(response.status).toBe(302);
+  expect(response.headers.get("cache-control")).toContain("no-store");
 });
 it("does not resolve another avatar or reveal a key without an authenticated owner session", async () => {
   expect(

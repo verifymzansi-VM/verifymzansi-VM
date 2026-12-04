@@ -309,11 +309,8 @@ test.describe("checkout to fulfilment", () => {
     const mark = readOutboundAttempts().length;
     const { outside, failures, reply } = await guard(context);
     await signInBrowser(context, member);
-    const shortcut = page
-      .getByRole("region", { name: "Shortcuts" })
-      .getByRole("link", { name: /Plans and billing/ });
     await page.goto("/dashboard");
-    await expect(shortcut).toContainText("No paid plan yet");
+    expect((await allowance(page, "MZANSI_BUSINESS")).body).toMatchObject({ hasPaidPlan: false });
 
     planPayment = await checkoutToMockPage(page, reply, plans.business);
     await page.getByRole("button", { name: "Pay with the test bank" }).click();
@@ -347,9 +344,8 @@ test.describe("checkout to fulfilment", () => {
     });
     expect(entitlementsOf(planPayment.id)).toEqual(["retail_paid|any|active|1|30|1"]);
 
-    // The plan is active for the member: dashboard shortcut and posting allowance.
+    // The plan is active for the member: posting allowance.
     await page.goto("/dashboard");
-    await expect(shortcut).toContainText(plans.business.label);
     expect(await allowance(page, "MZANSI_BUSINESS")).toMatchObject({
       status: 200,
       body: { capacity: 1, used: 0, hasPaidPlan: true, sources: ["retail_paid"] },

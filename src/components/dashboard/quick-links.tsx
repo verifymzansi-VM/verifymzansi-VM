@@ -1,22 +1,17 @@
 import Link from "next/link";
-import { Building2, CreditCard, TreePalm, UserRound, ChevronRight } from "lucide-react";
+import { Building2, TreePalm, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface QuickLink {
   label: string;
   href: string;
   icon: React.ElementType;
-  subtitle?: string;
   toneClassName: string;
 }
 
-interface QuickLinksProps {
-  /** Current plan tier label (e.g. "Growth plan") shown under the billing link */
-  planLabel?: string;
-}
-
-/** Secondary shortcuts beside the overview (new post and my posts live in the page header). */
-export function QuickLinks({ planLabel }: QuickLinksProps) {
+/** Secondary shortcuts beside the overview (new post and my posts live in the page header;
+ * plans and profile live in the side menu). */
+export function QuickLinks() {
   const links: QuickLink[] = [
     {
       label: "Add your business",
@@ -29,19 +24,6 @@ export function QuickLinks({ planLabel }: QuickLinksProps) {
       href: "/post/create-tourism",
       icon: TreePalm,
       toneClassName: "area-tourism-tile",
-    },
-    {
-      label: "Plans and billing",
-      subtitle: planLabel ?? "No paid plan yet",
-      href: "/billing",
-      icon: CreditCard,
-      toneClassName: "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/15",
-    },
-    {
-      label: "Profile and settings",
-      href: "/dashboard/profile",
-      icon: UserRound,
-      toneClassName: "bg-muted text-foreground",
     },
   ];
 
@@ -76,11 +58,6 @@ export function QuickLinks({ planLabel }: QuickLinksProps) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-foreground">{link.label}</span>
-                  {link.subtitle ? (
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {link.subtitle}
-                    </span>
-                  ) : null}
                 </span>
                 <ChevronRight
                   aria-hidden="true"

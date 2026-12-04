@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ProfilePage from "./page";
 import { useAuthStore } from "@/stores/auth-store";
 import { useNotificationStore } from "@/stores/notification-store";
+import { summarizeVerification } from "@/lib/account/verification-summary";
+import type { AccountProfile } from "@/types/database";
 import type * as HiddenFeatures from "@/lib/hidden-features";
 
 // "Delete account" is hidden until it works (src/lib/hidden-features.ts); the
@@ -310,6 +312,60 @@ describe("ProfilePage", () => {
 
     expect(screen.queryByText("Legal first name")).not.toBeInTheDocument();
     expect(screen.queryByText("Legal surname")).not.toBeInTheDocument();
+  });
+
+  it("shows the photo and the one verification badge in the header card, not again on the Account tab (item 87)", async () => {
+    window.location.hash = "#account";
+    try {
+      render(<ProfilePage />);
+      await waitFor(() => {
+        expect(screen.getByRole("heading", { name: "My profile" })).toBeInTheDocument();
+      });
+      expect(screen.getByRole("button", { name: "Change profile photo" })).toBeInTheDocument();
+      // A verified member's badge is the only verification mark, with no next step to link to.
+      expect(screen.getByText("Verified")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: /continue verification/i })
+      ).not.toBeInTheDocument();
+      // The Account tab no longer repeats the verification row.
+      expect(screen.queryByText("Verification")).not.toBeInTheDocument();
+      expect(screen.queryByText("Your details, security and account.")).not.toBeInTheDocument();
+    } finally {
+      window.location.hash = "";
+    }
+  });
+
+  it("links the verification badge to the next step while one is left (item 87)", async () => {
+    vi.mocked(summarizeVerification).mockReturnValueOnce({
+      accountVerificationStatus: "incomplete",
+    } as ReturnType<typeof summarizeVerification>);
+    render(<ProfilePage />);
+    const link = await screen.findByRole("link", { name: /continue verification/i });
+    expect(link).toHaveAttribute("href", "/verification");
+    expect(within(link).getByText("Not verified")).toBeInTheDocument();
+  });
+
+  it("puts a new photo in the shared auth store so the top bar shows it at once (item 87)", async () => {
+    useAuthStore.getState().setProfile({
+      display_name: "Sipho Mokoena",
+      avatar_url: null,
+    } as unknown as AccountProfile);
+    vi.mocked(global.fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ avatarUrl: "/api/profile/avatar/new-photo", revision: 4 }),
+    } as Response);
+    try {
+      render(<ProfilePage />);
+      await screen.findByText("Legal first name");
+      fireEvent.change(screen.getByLabelText("Upload avatar image"), {
+        target: { files: [new File(["png"], "me.png", { type: "image/png" })] },
+      });
+      await waitFor(() =>
+        expect(useAuthStore.getState().profile?.avatar_url).toBe("/api/profile/avatar/new-photo")
+      );
+    } finally {
+      useAuthStore.getState().setProfile(null);
+    }
   });
 
   it("while account deletion is hidden, offers a data request instead of Delete", async () => {

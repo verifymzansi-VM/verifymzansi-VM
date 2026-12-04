@@ -9517,6 +9517,32 @@
       ]
     },
     {
+      "id": "LIM-RL-profile-avatar-read",
+      "title": "Shared rate limit for \"profile:avatar:read\"",
+      "value": "120 per minute",
+      "category": "rate",
+      "action": "profile:avatar:read",
+      "tiers": [
+        {
+          "limit": 120,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"profile:avatar:read\": [{ limit: 120, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-profile-update",
       "title": "Shared rate limit for \"profile:update\"",
       "value": "10 per minute",
