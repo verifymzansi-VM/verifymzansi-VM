@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   OPENAPI_CHECK_INTERVAL_MS,
+  OPENAPI_IN_FLIGHT_LIMIT_MS,
   OPENAPI_RETRY_INTERVAL_MS,
   resetFoundationGatewayCache,
   verifyFoundationGateway,
@@ -113,7 +114,7 @@ describe("hosted foundation readiness", () => {
   });
 });
 
-const rootCalls = (fetcher: ReturnType<typeof gateway>) =>
+const rootCalls = (fetcher: { mock: { calls: [RequestInfo | URL, RequestInit?][] } }) =>
   fetcher.mock.calls.filter(([input]) => new URL(String(input)).pathname === "/rest/v1/").length;
 
 describe("throttled foundation readiness for the deep health check", () => {
@@ -221,6 +222,73 @@ describe("throttled foundation readiness for the deep health check", () => {
     ]);
     expect(rootCalls(fetcher)).toBe(1);
     expect(fetcher).toHaveBeenCalledTimes(1 + 3 * 5);
+  });
+
+  it("shares one rejected OpenAPI fetch between concurrent callers", async () => {
+    const fetcher = gateway((url) =>
+      url.pathname === "/rest/v1/"
+        ? Response.json({ ...spec, paths: { ...spec.paths, "/profiles": {} } })
+        : undefined
+    );
+    const results = await Promise.allSettled([
+      verifyFoundationGatewayThrottled(environment, fetcher),
+      verifyFoundationGatewayThrottled(environment, fetcher),
+      verifyFoundationGatewayThrottled(environment, fetcher),
+    ]);
+    for (const result of results) {
+      expect(result.status).toBe("rejected");
+      expect(String((result as PromiseRejectedResult).reason)).toContain("functions only");
+    }
+    expect(rootCalls(fetcher)).toBe(1);
+  });
+
+  it("gives the OpenAPI root request its own deadline", async () => {
+    const fetcher = gateway();
+    await verifyFoundationGatewayThrottled(environment, fetcher);
+    const root = fetcher.mock.calls.find(
+      ([input]) => new URL(String(input)).pathname === "/rest/v1/"
+    );
+    expect(root?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("drops an OpenAPI fetch that never settles and retries under the failure rule", async () => {
+    let hang = true;
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (hang && new URL(String(input)).pathname === "/rest/v1/")
+        return new Promise<Response>(() => {});
+      return gateway()(input, init);
+    });
+    // The first caller's request ends without the fetch ever settling.
+    void verifyFoundationGatewayThrottled(environment, fetcher).catch(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+    hang = false;
+    vi.advanceTimersByTime(OPENAPI_IN_FLIGHT_LIMIT_MS);
+    // Abandoned: reported as failed, not waited on, and not fetched again yet.
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).rejects.toThrow(
+      "credential check failed"
+    );
+    expect(rootCalls(fetcher)).toBe(1);
+    vi.advanceTimersByTime(OPENAPI_RETRY_INTERVAL_MS - OPENAPI_IN_FLIGHT_LIMIT_MS);
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).resolves.toEqual({
+      serviceOpenapi: spec,
+    });
+    expect(rootCalls(fetcher)).toBe(2);
+  });
+
+  it("starts a fresh cache when the project URL changes", async () => {
+    const stagingUrl = "https://vgplszqfcmdskwseoyam.supabase.co";
+    const staging = {
+      ...environment,
+      ENVIRONMENT: "staging",
+      FOUNDATION_SUPABASE_URL: stagingUrl,
+      FOUNDATION_PROJECT_REF: "vgplszqfcmdskwseoyam",
+      NEXT_PUBLIC_SUPABASE_URL: stagingUrl,
+    };
+    const fetcher = gateway();
+    await verifyFoundationGatewayThrottled(environment, fetcher);
+    await verifyFoundationGatewayThrottled(staging, fetcher);
+    await verifyFoundationGatewayThrottled(staging, fetcher);
+    expect(rootCalls(fetcher)).toBe(2);
   });
 
   it("leaves the release check uncached: it fetches the OpenAPI root every time", async () => {

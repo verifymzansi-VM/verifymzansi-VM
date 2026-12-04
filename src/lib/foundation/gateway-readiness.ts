@@ -10,8 +10,14 @@ function gatewayRequester(
   fetcher: typeof fetch
 ) {
   const connection = verifyFoundationDeploymentConnection(environment);
-  const request = async (path: string, key: string, schema: string): Promise<GatewayResult> => {
+  const request = async (
+    path: string,
+    key: string,
+    schema: string,
+    signal?: AbortSignal
+  ): Promise<GatewayResult> => {
     const response = await fetcher(`${connection.url}/rest/v1/${path}`, {
+      ...(signal ? { signal } : {}),
       headers: {
         apikey: key,
         Accept: path ? "application/json" : "application/openapi+json",
@@ -88,14 +94,23 @@ export async function verifyFoundationGateway(
 
 /** A good OpenAPI root check is reused for this long. */
 export const OPENAPI_CHECK_INTERVAL_MS = 15 * 60 * 1000;
-/** A failed OpenAPI root check is retried no sooner than this. */
-export const OPENAPI_RETRY_INTERVAL_MS = 60 * 1000;
+/** A failed OpenAPI root check is retried no sooner than this. Shorter than
+ * the deploy gate's retry window, so one transient error cannot fail it. */
+export const OPENAPI_RETRY_INTERVAL_MS = 30 * 1000;
+/** Deadline for the OpenAPI root request itself, under the health route's own
+ * 5 s answer deadline. */
+const OPENAPI_REQUEST_TIMEOUT_MS = 4 * 1000;
+/** An in-flight root check older than this is treated as failed. On Workers a
+ * request that ends first cancels the fetch and its timer, so the shared
+ * promise may never settle. */
+export const OPENAPI_IN_FLIGHT_LIMIT_MS = 20 * 1000;
 
+type InFlight = { promise: Promise<unknown>; startedAt: number };
 type OpenapiState = {
   url: string;
   good?: { body: unknown; checkedAt: number };
   failure?: { error: unknown; failedAt: number };
-  inFlight?: Promise<unknown>;
+  inFlight?: InFlight;
 };
 let openapiState: OpenapiState | undefined;
 
@@ -110,27 +125,41 @@ function throttledOpenapi(url: string, run: () => Promise<unknown>): Promise<unk
   const now = Date.now();
   if (state.good && now - state.good.checkedAt < OPENAPI_CHECK_INTERVAL_MS)
     return Promise.resolve(state.good.body);
-  if (state.inFlight) return state.inFlight;
+  if (state.inFlight) {
+    if (now - state.inFlight.startedAt < OPENAPI_IN_FLIGHT_LIMIT_MS) return state.inFlight.promise;
+    // Abandoned: drop it and count it as a failure from when it started.
+    state.good = undefined;
+    state.failure = {
+      error: new Error("Foundation service API exposure or credential check failed"),
+      failedAt: state.inFlight.startedAt,
+    };
+    state.inFlight = undefined;
+  }
   if (state.failure && now - state.failure.failedAt < OPENAPI_RETRY_INTERVAL_MS)
     return Promise.reject(state.failure.error);
-  const inFlight = run().then(
+  const entry: InFlight = { promise: Promise.resolve(), startedAt: now };
+  // A settlement that arrives after the entry was dropped changes nothing.
+  const current = () => state.inFlight === entry;
+  entry.promise = run().then(
     (body) => {
-      state.good = { body, checkedAt: Date.now() };
-      state.failure = undefined;
+      if (current()) {
+        state.good = { body, checkedAt: Date.now() };
+        state.failure = undefined;
+        state.inFlight = undefined;
+      }
       return body;
     },
     (error: unknown) => {
-      state.good = undefined;
-      state.failure = { error, failedAt: Date.now() };
+      if (current()) {
+        state.good = undefined;
+        state.failure = { error, failedAt: Date.now() };
+        state.inFlight = undefined;
+      }
       throw error;
     }
   );
-  state.inFlight = inFlight;
-  const clear = () => {
-    if (state.inFlight === inFlight) state.inFlight = undefined;
-  };
-  inFlight.then(clear, clear);
-  return inFlight;
+  state.inFlight = entry;
+  return entry.promise;
 }
 
 /** The same checks as verifyFoundationGateway, for the deep health check. The
@@ -138,7 +167,9 @@ function throttledOpenapi(url: string, run: () => Promise<unknown>): Promise<unk
  * costly, so it runs at most once per OPENAPI_CHECK_INTERVAL_MS and its last
  * good body is reused. A failure is never cached as good: it is retried no
  * sooner than OPENAPI_RETRY_INTERVAL_MS, and until then the last failure is
- * reported. Concurrent callers share one in-flight root request. The public
+ * reported. Concurrent callers share one in-flight root request, which has its
+ * own OPENAPI_REQUEST_TIMEOUT_MS deadline and is treated as failed once older
+ * than OPENAPI_IN_FLIGHT_LIMIT_MS. The public
  * read and the hidden-schema probes run on every call. */
 export async function verifyFoundationGatewayThrottled(
   environment: Readonly<Record<string, string | undefined>>,
@@ -146,7 +177,9 @@ export async function verifyFoundationGatewayThrottled(
 ) {
   const { connection, request, secret } = gatewayRequester(environment, fetcher);
   const openapi = throttledOpenapi(connection.url, async () =>
-    assertServiceOpenapi(await request("", secret, "api"))
+    assertServiceOpenapi(
+      await request("", secret, "api", AbortSignal.timeout(OPENAPI_REQUEST_TIMEOUT_MS))
+    )
   );
   const [publicRead, service, ...hidden] = await Promise.all([
     request("rpc/get_current_posting_terms", connection.publishableKey, "api"),
