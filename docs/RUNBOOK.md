@@ -15,6 +15,7 @@
 - [Secret Rotation](#secret-rotation)
   - [Ozow Webhook Secret (Svix)](#ozow-webhook-secret-svix)
   - [Ozow Webhook Subscription Setup](#ozow-webhook-subscription-setup)
+  - [Switching on Ozow refunds](#switching-on-ozow-refunds)
 - [Cloudflare MCP](#cloudflare-mcp)
 - [Feature Flags](#feature-flags)
 - [Supabase Access Boundaries](#supabase-access-boundaries)
@@ -374,6 +375,33 @@ To register or update the VerifyMzansi webhook endpoint with Ozow:
    - [ ] Payment fulfillment completes (status transitions to `completed`)
    - [ ] Audit log entry is written for the webhook event
    - [ ] Amount and currency match validation passes
+
+#### Switching on Ozow refunds
+
+Staff refunds go to Ozow through its One API
+(`src/lib/payments/ozow-refunds.ts`) once `OZOW_API_REFUNDS_ENABLED` is `"true"`
+(production, in `wrangler.toml`) and the refund key
+(`OZOW_REFUND_CLIENT_ID`/`_SECRET`, scopes `refunds` and `webhooks`) is a Worker
+secret. Ozow's dashboard has no webhook page, so the refund notice webhook is
+made through the API.
+
+1. In your own terminal, signed in to Wrangler, run
+   `node scripts/setup-ozow-refund-webhook.mjs --dry-run` to see the existing
+   webhooks, then `node scripts/setup-ozow-refund-webhook.mjs`. It asks for the
+   refund client ID and secret (hidden), creates the `refund.complete` webhook
+   for `https://verifymzansi.com/api/webhooks/ozow/refunds` unless one exists,
+   and stores its signing secret as `OZOW_REFUND_WEBHOOK_SECRET` without showing
+   it. It prints the webhook id; re-running it is safe.
+2. Then merge the pull request that sets the switch to `"true"`; the deploy
+   turns refunds on. Without step 1 refund notices are refused (503).
+
+Before each refund, remember Ozow's rules:
+
+- Refunds are paid from a self-funded Ozow float: it must hold the refund
+  amount, or Ozow fails the refund.
+- Ozow's minimum refund is R10, and a payment can be refunded within 14 days.
+- Ozow charges R3 per refund.
+- Every refund needs a second staff member to approve it before it is sent.
 
 ### KYC Provider Webhook Secret
 
