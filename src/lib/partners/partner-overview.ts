@@ -20,6 +20,14 @@ export interface PartnerDashboard {
     eligibleAt: string;
     manual: boolean;
   }>;
+  /** When the partner accepted the partner agreement; null until they do. */
+  agreementAcceptedAt: string | null;
+  /** Approved commission less any clawback: what the next payout holds (below zero while a clawback is larger). */
+  dueCents: number;
+  /** Paid commission reversed since, taken off the next payout. */
+  clawbackCents: number;
+  /** The latest payouts (at most 12), newest first. */
+  payouts: Array<{ id: string; createdAt: string; reference: string; amountCents: number }>;
 }
 
 /** The most commission rows the partner summary returns (newest first). */
@@ -48,9 +56,9 @@ export function earnedThisMonth(recent: PartnerDashboard["recent"], now: Date) {
   return { cents, complete };
 }
 
-/** Approved commission not yet paid: what the next payout holds. */
-export function nextPayoutCents(totals: PartnerDashboard["totals"]) {
-  return totals.APPROVED ?? 0;
+/** What the next payout holds: approved commission less any clawback, never below zero. */
+export function nextPayoutCents(partner: Pick<PartnerDashboard, "dueCents">) {
+  return Math.max(partner.dueCents, 0);
 }
 
 /** The partner's referral link, as today's page shows it. */

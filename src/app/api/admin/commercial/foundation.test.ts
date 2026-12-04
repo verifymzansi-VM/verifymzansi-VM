@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import { POST } from "./route";
 import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
-import { decideRestoredCommission, saveRestoredPartner } from "@/lib/foundation/partners";
+import {
+  decideRestoredCommission,
+  recordRestoredPartnerPayout,
+  saveRestoredPartner,
+} from "@/lib/foundation/partners";
 import {
   inviteFrontendStaffOrganisationAdmin,
   manageFrontendStaffOrganisation,
@@ -16,8 +20,8 @@ vi.mock("@/lib/foundation/owner-route", async (original) => ({
   handleFoundationOwnerRoute: vi.fn(),
 }));
 vi.mock("@/lib/foundation/partners", () => ({
-  PARTNER_MAX_RATE_BPS: 2000,
   decideRestoredCommission: vi.fn(),
+  recordRestoredPartnerPayout: vi.fn(),
   saveRestoredPartner: vi.fn(),
 }));
 vi.mock("@/lib/foundation/staff-organisation-commands", () => ({
@@ -51,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   for (const helper of [
     decideRestoredCommission,
+    recordRestoredPartnerPayout,
     saveRestoredPartner,
     inviteFrontendStaffOrganisationAdmin,
     manageFrontendStaffOrganisation,
@@ -84,35 +89,48 @@ describe("POST /api/admin/commercial on foundation", () => {
     expect(revokeFrontendStaffOrganisationInvite).toHaveBeenCalledWith(api, id, reason);
   });
 
-  it("saves partners and decides commissions", async () => {
+  it("saves partners, decides commissions and records payouts", async () => {
     const run = await command();
     await run(api, {
       action: "partner.manage",
       userId: id,
-      operation: "rate",
-      values: { commissionBps: 250, notes: "  " },
+      operation: "activate",
+      values: { notes: "  " },
       reason,
     });
     expect(saveRestoredPartner).toHaveBeenCalledExactlyOnceWith(api, {
       account_id: id,
-      action: "set_rate",
+      action: "activate",
       reason,
       code: undefined,
-      commission_bps: 250,
       note: undefined,
     });
     await run(api, {
       action: "commission.manage",
       commissionId: id,
-      operation: "mark_paid",
-      values: { reference: "EFT-1" },
+      operation: "reverse",
+      values: {},
       reason,
     });
     expect(decideRestoredCommission).toHaveBeenCalledExactlyOnceWith(api, {
       commission_id: id,
-      action: "mark_paid",
+      action: "reverse",
       reason,
-      reference: "EFT-1",
+    });
+    await run(api, {
+      action: "partner.payout",
+      partnerId: id,
+      expectedCents: 12_000,
+      reference: "EFT 2026-12 THANDO",
+      requestId: id,
+      reason,
+    });
+    expect(recordRestoredPartnerPayout).toHaveBeenCalledExactlyOnceWith(api, {
+      partner_id: id,
+      expected_cents: 12_000,
+      reference: "EFT 2026-12 THANDO",
+      reason,
+      request_id: id,
     });
     await expect(
       run(api, {
@@ -125,18 +143,31 @@ describe("POST /api/admin/commercial on foundation", () => {
     ).rejects.toMatchObject({ status: 422 });
   });
 
-  it("refuses a partner rate above 20% before calling the database", async () => {
+  it("refuses a partner rate, marking one commission paid and a payout under R100", async () => {
     const run = await command();
-    await expect(
-      run(api, {
+    for (const body of [
+      { action: "partner.manage", userId: id, operation: "rate", values: {}, reason },
+      {
         action: "partner.manage",
         userId: id,
-        operation: "rate",
-        values: { commissionBps: 2001 },
+        operation: "create",
+        values: { commissionBps: 1000 },
         reason,
-      })
-    ).rejects.toThrow();
+      },
+      { action: "commission.manage", commissionId: id, operation: "mark_paid", values: {}, reason },
+      {
+        action: "partner.payout",
+        partnerId: id,
+        expectedCents: 9_999,
+        reference: "EFT 1",
+        requestId: id,
+        reason,
+      },
+    ])
+      await expect(run(api, body)).rejects.toMatchObject({ name: "ZodError" });
     expect(saveRestoredPartner).not.toHaveBeenCalled();
+    expect(decideRestoredCommission).not.toHaveBeenCalled();
+    expect(recordRestoredPartnerPayout).not.toHaveBeenCalled();
   });
 
   it("refuses the retired trial, programme and settings actions, and invalid input", async () => {

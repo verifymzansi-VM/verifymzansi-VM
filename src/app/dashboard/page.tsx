@@ -24,6 +24,7 @@ import {
   type MiniListingPost,
 } from "@/components/dashboard/listing-manager-mini";
 import { QuickLinks } from "@/components/dashboard/quick-links";
+import { PartnerCodeBox } from "@/components/dashboard/partner-code-box";
 import { DashboardLiveLeadAlerts } from "@/components/dashboard/dashboard-live-lead-alerts";
 import { RecentLeads, type RecentLead } from "@/components/dashboard/recent-leads";
 import { VerificationStatusCard } from "@/components/dashboard/verification-status-card";
@@ -324,6 +325,9 @@ export default async function DashboardPage({
 
         <aside aria-label="More for your account" className="min-w-0 space-y-6">
           <IntroductoryTrialCard foundationClaim={foundationDashboard.introTrial} />
+          <Suspense fallback={null}>
+            <PartnerCodeBox />
+          </Suspense>
           <QuickLinks />
         </aside>
       </div>

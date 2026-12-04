@@ -178,6 +178,10 @@ const DATASET_ROWS = {
     rows: "private.partner_commissions x join private.partners p on p.id=x.partner_id where p.account_id=$1",
     key: ["id"],
   },
+  partner_payouts: {
+    rows: "private.partner_payouts x join private.partners p on p.id=x.partner_id where p.account_id=$1",
+    key: ["id"],
+  },
   acquisition: {
     rows: "private.account_acquisitions x where x.account_id=$1",
     key: ["first_touch_at", "recorded_at"],
@@ -231,6 +235,7 @@ const EXPORT_DATASETS = [
   "sponsorships",
   "partner_account",
   "partner_commissions",
+  "partner_payouts",
   "acquisition",
   "account_closure",
   "data_requests",
@@ -1374,6 +1379,11 @@ async function accessExport(area, kit) {
   ])
     sql(`insert into private.partner_commissions(partner_id,payment_id,referred_account_id,base_cents,rate_bps,amount_cents,eligible_at)
       select p.id,'${payer.payment}','${payer.id}',6900,1000,690,now() from private.partners p where p.account_id='${partner.id}';`);
+  // And one recorded payout each.
+  for (const partner of [requester, other])
+    sql(`insert into private.partner_payouts(partner_id,amount_cents,commission_cents,clawback_cents,reference,reason,paid_by,request_id)
+      select p.id,10000,10000,0,'EFT export payout','Synthetic export payout','${admin.id}',gen_random_uuid()
+      from private.partners p where p.account_id='${partner.id}';`);
 
   const id = requester.request.id;
   const revision = () =>

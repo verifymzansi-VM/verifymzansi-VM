@@ -23,9 +23,11 @@ async function readNativePartners(actorId: string) {
       user_id: p.account_id,
       code: p.code,
       status: p.status,
-      commission_bps: p.commission_bps,
       displayName: p.display_name,
       referrals: p.referrals,
+      agreementAcceptedAt: p.agreement_accepted_at,
+      agreementSignedName: p.agreement_signed_name,
+      dueCents: Number(p.due_cents),
     }));
     const commissionRows: AdminCommission[] = data.commissions.map((c) => ({
       id: c.id,
@@ -40,7 +42,7 @@ async function readNativePartners(actorId: string) {
       created_at: c.created_at,
       paymentStatus: c.payment_status,
     }));
-    return { rows, commissionRows, defaultRateBps: data.default_rate_bps };
+    return { rows, commissionRows };
   } catch (error) {
     if (error instanceof FoundationStaffCommandError && error.mfaRequired)
       redirect(staffVerifyHref("/staff/two-step", "/admin/partners"));
@@ -50,7 +52,7 @@ async function readNativePartners(actorId: string) {
 
 export default async function PartnersAdminPage() {
   const { user } = await requireStaff("partners:manage");
-  const { rows, commissionRows, defaultRateBps } = await readNativePartners(user.id);
+  const { rows, commissionRows } = await readNativePartners(user.id);
   return (
     <div className="space-y-6">
       <PageHeader
@@ -61,8 +63,6 @@ export default async function PartnersAdminPage() {
       <PartnersPanel
         partners={rows}
         commissions={commissionRows}
-        defaultRateBps={defaultRateBps}
-        nativeRetailOnly
         appUrl={process.env.NEXT_PUBLIC_APP_URL || "https://verifymzansi.com"}
       />
     </div>

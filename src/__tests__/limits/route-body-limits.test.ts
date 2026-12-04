@@ -36,6 +36,7 @@ import { POST as recoveryRequest } from "@/app/api/foundation/auth/recovery/requ
 import { POST as foundationContact } from "@/app/api/foundation/contact/route";
 import { POST as foundationEnquiries } from "@/app/api/foundation/enquiries/route";
 import { POST as invitePreview } from "@/app/api/foundation/organisations/invites/preview/route";
+import { POST as partnerCode } from "@/app/api/foundation/partner/code/route";
 import { POST as postingTerms } from "@/app/api/foundation/posting-terms/route";
 import { POST as foundationReports } from "@/app/api/foundation/reports/route";
 import { POST as verificationReview } from "@/app/api/foundation/verification/review/route";
@@ -251,6 +252,7 @@ const ROUTES: Array<[string, number, Route]> = [
   ["LIM-APP-foundation-enquiries", 8192, foundationEnquiries],
   ["LIM-APP-foundation-evidence-route", 4096, (r) => handleFoundationEvidenceRead(r)],
   ["LIM-APP-foundation-organisations-invites-preview", 1024, invitePreview],
+  ["LIM-APP-foundation-partner-code", 1024, partnerCode],
   ["LIM-APP-foundation-posting-terms", 4096, postingTerms],
   [
     "LIM-APP-foundation-privacy-requests",

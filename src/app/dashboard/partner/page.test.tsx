@@ -1,17 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PartnerDashboardPage from "./page";
 
-const { readFoundationPartnerDashboard, switches } = vi.hoisted(() => ({
+const { readFoundationPartnerDashboard } = vi.hoisted(() => ({
   readFoundationPartnerDashboard: vi.fn(),
-  switches: { SHOW_PARTNER_PAGE: false },
 }));
 
-vi.mock("@/lib/hidden-features", () => ({
-  get SHOW_PARTNER_PAGE() {
-    return switches.SHOW_PARTNER_PAGE;
-  },
-}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/foundation/server-session", () => ({
   readFoundationServerSession: vi.fn(async () => ({ api: { rpc: vi.fn() } })),
 }));
@@ -36,64 +31,69 @@ const SUMMARY = {
       paid_at: null,
     },
   ],
+  agreement_version: "partner-agreement-v1",
+  agreement_accepted_at: "2026-11-01T08:00:00.000Z",
+  due_cents: "4500",
+  clawback_cents: "0",
+  payouts: [
+    {
+      id: "8b0b6c8e-4f5c-4bb5-9a59-2b0a7d6f0002",
+      created_at: "2026-11-05T08:00:00.000Z",
+      reference: "EFT VM-PART-0001",
+      amount_cents: "30000",
+    },
+  ],
 };
 
 async function renderPage() {
   return render(await PartnerDashboardPage());
 }
 
-function headings(level: number) {
-  return screen.getAllByRole("heading", { level }).map((h) => h.textContent);
-}
-
 beforeEach(() => {
-  switches.SHOW_PARTNER_PAGE = false;
   readFoundationPartnerDashboard.mockReset();
   readFoundationPartnerDashboard.mockResolvedValue(SUMMARY);
 });
 
-describe("partner page with the switch off (today's page)", () => {
-  it("shows today's sections and figures, and nothing from the redesign", async () => {
+describe("partner page", () => {
+  it("shows the partner's sections, figures and payouts from the partner summary", async () => {
     await renderPage();
-    expect(headings(2)).toEqual(["Your referral link", "Recent commission"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Share",
+      "Progress",
+      "Money",
+      "Help",
+      "Payouts",
+      "Recent commission",
+    ]);
     expect(screen.getByText("https://verifymzansi.com/?ref=THANDO1")).toBeInTheDocument();
-    const terms = screen.getAllByRole("term").map((t) => t.textContent);
-    expect(terms).toEqual(["Referred accounts", "Paying referrals", "Pending", "Approved / paid"]);
-    expect(screen.getByText("R345")).toBeInTheDocument();
-    for (const text of [/Earned this month/, /Next payout/, /WhatsApp/, /QR code/, /Partner rules/])
-      expect(screen.queryByText(text)).not.toBeInTheDocument();
+    expect(screen.getByText(/EFT VM-PART-0001/)).toBeInTheDocument();
+    expect(screen.getByText("Paid monthly from R100.")).toBeInTheDocument();
   });
 
-  it("is the same for someone who is not a partner, whichever way the switch is set", async () => {
+  it("asks a partner who has not accepted the agreement to accept it", async () => {
+    readFoundationPartnerDashboard.mockResolvedValue({
+      ...SUMMARY,
+      status: "pending",
+      agreement_version: null,
+      agreement_accepted_at: null,
+    });
+    await renderPage();
+    expect(screen.getByRole("heading", { name: "Partner agreement" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I accept" })).toBeInTheDocument();
+  });
+
+  it("tells someone who is not a partner where to read more and ask", async () => {
     readFoundationPartnerDashboard.mockResolvedValue(null);
-    const off = (await renderPage()).container.innerHTML;
-    expect(screen.getByText(/You are not a VerifyMzansi partner yet/)).toBeInTheDocument();
-    document.body.innerHTML = "";
-    switches.SHOW_PARTNER_PAGE = true;
-    expect((await renderPage()).container.innerHTML).toBe(off);
-  });
-});
-
-describe("partner page with the switch on", () => {
-  beforeEach(() => {
-    switches.SHOW_PARTNER_PAGE = true;
-  });
-
-  it("shows the redesigned sections from the partner summary", async () => {
     await renderPage();
-    expect(headings(2)).toEqual(["Share", "Progress", "Money", "Help", "Recent commission"]);
-    const band = screen.getByRole("region", { name: "This month" });
-    expect(within(band).getByText("Earned this month").nextSibling).toHaveTextContent("R120");
-    expect(within(band).getByText("Next payout").nextSibling).toHaveTextContent("R45");
-    expect(screen.getByText("https://verifymzansi.com/?ref=THANDO1")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Share on WhatsApp" })).toHaveAttribute(
+    expect(screen.getByText(/You are not a VerifyMzansi partner yet/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Partner guide" })).toHaveAttribute(
       "href",
-      "https://wa.me/?text=https%3A%2F%2Fverifymzansi.com%2F%3Fref%3DTHANDO1"
+      "/partner-programme"
     );
-    expect(screen.getByRole("link", { name: "Download QR code" })).toHaveAttribute(
-      "download",
-      "verifymzansi-partner-THANDO1.png"
-    );
-    expect(screen.getByText("Eligible", { exact: false })).toBeInTheDocument();
+  });
+
+  it("shows no customer names", async () => {
+    await renderPage();
+    expect(screen.queryByRole("heading", { name: "Customers" })).not.toBeInTheDocument();
   });
 });

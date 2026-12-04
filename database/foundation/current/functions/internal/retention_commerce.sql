@@ -10,7 +10,7 @@ AS $function$
 declare provider_events integer; invoices integer; addon_windows integer; partner_events integer;
   commissions integer; acquisitions integer; sponsorships integer; trial_claims integer; activations integer;
   entitlements integer; payments integer; customer_invoices integer; bank_transfers integer; slot_packages integer;
-  package_invoice_requests integer;
+  package_invoice_requests integer; payouts integer;
 begin
   -- Package invoice requests (20261119025106) declined or withdrawn: five tax
   -- years after they closed, as declined bank transfers. An issued one goes
@@ -55,6 +55,13 @@ begin
       and not exists(select 1 from private.partner_events e where e.commission_id=c.id)
     order by c.created_at limit p_limit for update skip locked);
   get diagnostics commissions=row_count;
+  -- Partner payouts (20261204101513_partner_programme.sql): on the same
+  -- tax-year rule, once no kept commission names them.
+  delete from private.partner_payouts where id in(select y.id from private.partner_payouts y
+    where internal.retention_tax_year_due(y.created_at)
+      and not exists(select 1 from private.partner_commissions c where c.payout_id=y.id or c.recovered_payout_id=y.id)
+    order by y.created_at limit p_limit for update skip locked);
+  get diagnostics payouts=row_count;
   delete from private.account_acquisitions where account_id in(select a.account_id from private.account_acquisitions a
     where internal.retention_tax_year_due(a.recorded_at) order by a.recorded_at limit p_limit);
   get diagnostics acquisitions=row_count;
@@ -107,7 +114,7 @@ begin
     'sponsorships',sponsorships,'post_trial_claims',trial_claims,'post_activations',activations,
     'entitlements',entitlements,'payments',payments,'customer_invoices',customer_invoices,
     'bank_transfers',bank_transfers,'slot_packages',slot_packages,
-    'package_invoice_requests',package_invoice_requests);
+    'package_invoice_requests',package_invoice_requests,'partner_payouts',payouts);
 end;
 $function$;
 alter function internal.retention_commerce(integer) owner to postgres;

@@ -867,6 +867,9 @@ try {
 
   const later = steps.slice(index + 1);
   if (later.length) {
+    // 20261204101513_partner_programme.sql refuses to start while a partner
+    // is active without the partner agreement; these synthetic ones never had it.
+    q("update private.partners set status='suspended' where status='active';");
     applySteps(database, later);
     await check("later updates keep the staff payment commands", () => {
       assert.equal(typeof list(admin).needs_attention, "number");

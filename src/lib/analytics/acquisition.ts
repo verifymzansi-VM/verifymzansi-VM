@@ -75,3 +75,19 @@ export function parseAcquisitionCookie(value: string | undefined | null): Acquis
     return null;
   }
 }
+
+/**
+ * The cookie to write for a new touch, or null to keep the current one. The
+ * first touch wins, except that a partner link opened later adds its partner
+ * code to an earlier touch that has none (the earlier touch's other details,
+ * such as an organisation, stay).
+ */
+export function nextAcquisitionTouch(
+  current: AcquisitionTouch | null,
+  touch: AcquisitionTouch | null
+): AcquisitionTouch | null {
+  if (!touch) return null;
+  if (!current) return touch;
+  if (current.partnerCode || !touch.partnerCode) return null;
+  return { ...current, partnerCode: touch.partnerCode };
+}

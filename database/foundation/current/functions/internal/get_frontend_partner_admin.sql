@@ -13,8 +13,11 @@ begin
     'partners',coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc,x.id desc) from (
       select p.id,p.account_id,p.code,p.status,p.commission_bps,p.created_at,
         internal.profile_public_name(pr.display_name) as display_name,
-        (select count(*) from private.account_acquisitions a where a.partner_id=p.id) referrals
-      from private.partners p left join private.profiles pr on pr.account_id=p.account_id order by p.created_at desc,p.id desc limit 500)x),'[]'::jsonb),
+        (select count(*) from private.account_acquisitions a where a.partner_id=p.id) referrals,
+        p.agreement_accepted_at,p.agreement_signed_name,
+        ((d.due->>'payable_cents')::bigint-(d.due->>'clawback_cents')::bigint)::text due_cents
+      from private.partners p left join private.profiles pr on pr.account_id=p.account_id
+      cross join lateral (select internal.partner_due(p.id) due) d order by p.created_at desc,p.id desc limit 500)x),'[]'::jsonb),
     'commissions',coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc,x.id desc) from (
       select c.id,c.partner_id,p.code partner_code,c.base_cents::text,c.amount_cents::text,c.rate_bps,c.status,c.eligible_at,c.created_at,pay.status payment_status
       from private.partner_commissions c join private.partners p on p.id=c.partner_id

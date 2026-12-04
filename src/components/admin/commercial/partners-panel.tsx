@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPlanPrice } from "@/lib/constants/pricing";
+import { PARTNER_MIN_PAYOUT_CENTS, PARTNER_RATE_BPS } from "@/lib/partners/partner-agreement";
 import type { StaffRefundsLeft } from "@/lib/foundation/staff-payments";
 import type { RefundRoom } from "./refund-amount";
 import {
@@ -34,9 +35,14 @@ export interface AdminPartner {
   user_id: string;
   code: string;
   status: string;
-  commission_bps: number | null;
   displayName: string | null;
   referrals: number;
+  /** When and under what name the partner accepted the partner agreement. */
+  agreementAcceptedAt: string | null;
+  agreementSignedName: string | null;
+  /** Approved commission less refunds to take back; below zero while a
+   * clawback is larger than what is approved. */
+  dueCents: number;
 }
 
 export interface AdminCommission {
@@ -67,27 +73,54 @@ function askReason(): string | null {
 export function PartnersPanel({
   partners,
   commissions,
-  defaultRateBps,
   appUrl,
-  nativeRetailOnly = false,
 }: {
   partners: AdminPartner[];
   commissions: AdminCommission[];
-  defaultRateBps: number;
   appUrl: string;
-  nativeRetailOnly?: boolean;
 }) {
   const create = useCommercialAction();
   const rowAction = useCommercialAction();
+  // One request id per partner's payout, kept until it is recorded: trying
+  // again after a lost answer returns the first payout instead of a second.
+  const payoutIds = useRef(new Map<string, string>());
+  const payoutIdFor = (partnerId: string) => {
+    const known = payoutIds.current.get(partnerId);
+    if (known) return known;
+    const fresh = crypto.randomUUID();
+    payoutIds.current.set(partnerId, fresh);
+    return fresh;
+  };
+  async function recordPayout(partner: AdminPartner) {
+    const amount = formatPlanPrice(partner.dueCents);
+    const reference = (
+      window.prompt(`Bank transfer reference for ${amount} to ${partner.code}`) ?? ""
+    ).trim();
+    if (reference.length < 3) return;
+    const reason = askReason();
+    if (!reason) return;
+    const recorded = await rowAction.run(
+      {
+        action: "partner.payout",
+        partnerId: partner.id,
+        expectedCents: partner.dueCents,
+        reference,
+        requestId: payoutIdFor(partner.id),
+        reason,
+      },
+      `Payout recorded. Now make the EFT for exactly ${amount}.`
+    );
+    if (recorded) payoutIds.current.delete(partner.id);
+  }
 
   return (
     <div className="space-y-6">
       <AdminCard
         title="Add a partner / agent"
-        description={`Default commission is ${defaultRateBps / 100}% of collected retail revenue. No commission on free trials, events, programmes, self-referrals, refunds or chargebacks.${nativeRetailOnly ? "" : " Institutional payments always need manual approval."}`}
+        description={`Every partner earns ${PARTNER_RATE_BPS / 100}% of what the businesses they referred pay for their own slots and packages, excluding VAT, for 12 months after each business's first payment. No commission on free posts, Business Sponsor or government contracts, own purchases or refunded payments. The partner accepts the partner agreement on their partner page before you activate them.`}
       >
         <form
-          className="grid gap-3 sm:grid-cols-4 sm:items-end"
+          className="grid gap-3 sm:grid-cols-3 sm:items-end"
           onSubmit={(event) => {
             event.preventDefault();
             const form = readForm(event.currentTarget);
@@ -98,7 +131,6 @@ export function PartnersPanel({
                 operation: "create",
                 values: {
                   code: form.code.toUpperCase(),
-                  commissionBps: form.rate ? Math.round(Number(form.rate) * 100) : null,
                   notes: form.notes || undefined,
                 },
                 reason: form.reason,
@@ -115,15 +147,11 @@ export function PartnersPanel({
             Referral code
             <input name="code" required pattern="[A-Za-z0-9]{4,16}" className={input} />
           </label>
-          <label className="text-sm">
-            Custom rate % (optional, up to 20%)
-            <input name="rate" type="number" min={0} max={20} step="0.5" className={input} />
-          </label>
-          <label className="text-sm sm:col-span-4">
+          <label className="text-sm sm:col-span-3">
             Notes
             <input name="notes" maxLength={1000} className={input} />
           </label>
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <ReasonField />
           </div>
           <SubmitButton busy={create.busy}>Create partner</SubmitButton>
@@ -144,28 +172,49 @@ export function PartnersPanel({
                 </Badge>
               </div>
               <p className="break-all text-xs text-muted-foreground">
-                {appUrl}/?ref={partner.code} · {partner.referrals} referred accounts ·{" "}
-                {(partner.commission_bps ?? defaultRateBps) / 100}% commission
+                {appUrl}/?ref={partner.code} · {partner.referrals} referred accounts
               </p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-10"
-                disabled={rowAction.busy}
-                onClick={() => {
-                  const reason = askReason();
-                  if (reason)
-                    void rowAction.run({
-                      action: "partner.manage",
-                      userId: partner.user_id,
-                      operation: partner.status === "active" ? "suspend" : "activate",
-                      values: {},
-                      reason,
-                    });
-                }}
-              >
-                {partner.status === "active" ? "Suspend" : "Activate"}
-              </Button>
+              <p className="text-xs text-muted-foreground">
+                {partner.agreementAcceptedAt
+                  ? `Agreement accepted ${date.format(new Date(partner.agreementAcceptedAt))} by ${partner.agreementSignedName ?? "the partner"}`
+                  : "Agreement not accepted yet"}
+              </p>
+              <p className="text-sm">
+                {partner.dueCents < 0
+                  ? `Refunds to take back: ${formatPlanPrice(-partner.dueCents)}`
+                  : `Due now: ${formatPlanPrice(partner.dueCents)}`}
+              </p>
+              <span className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-10"
+                  disabled={rowAction.busy}
+                  onClick={() => {
+                    const reason = askReason();
+                    if (reason)
+                      void rowAction.run({
+                        action: "partner.manage",
+                        userId: partner.user_id,
+                        operation: partner.status === "active" ? "suspend" : "activate",
+                        values: {},
+                        reason,
+                      });
+                  }}
+                >
+                  {partner.status === "active" ? "Suspend" : "Activate"}
+                </Button>
+                {partner.dueCents >= PARTNER_MIN_PAYOUT_CENTS ? (
+                  <Button
+                    size="sm"
+                    className="h-10"
+                    disabled={rowAction.busy}
+                    onClick={() => void recordPayout(partner)}
+                  >
+                    Record payout
+                  </Button>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>
@@ -173,7 +222,7 @@ export function PartnersPanel({
 
       <AdminCard
         title="Commissions"
-        description="Pending commissions are approved automatically after the pending period if the payment is still collected, unless manual approval is required."
+        description="Each commission waits 30 days and is then approved automatically if the payment is still collected. Approved commission is paid by a monthly payout from R100 (see each partner above)."
       >
         <ul className="space-y-2">
           {commissions.map((c) => (
@@ -212,28 +261,7 @@ export function PartnersPanel({
                     Approve
                   </Button>
                 ) : null}
-                {c.status === "APPROVED" ? (
-                  <Button
-                    size="sm"
-                    className="h-10"
-                    disabled={rowAction.busy}
-                    onClick={() => {
-                      const reference = window.prompt("Payout reference") ?? "";
-                      const reason = askReason();
-                      if (reason)
-                        void rowAction.run({
-                          action: "commission.manage",
-                          commissionId: c.id,
-                          operation: "mark_paid",
-                          values: { reference },
-                          reason,
-                        });
-                    }}
-                  >
-                    Mark paid
-                  </Button>
-                ) : null}
-                {c.status !== "REVERSED" ? (
+                {c.status === "PENDING" || c.status === "APPROVED" ? (
                   <Button
                     size="sm"
                     variant="ghost"

@@ -32,6 +32,11 @@ begin
   elsif p_action='activate' then
     if internal.current_verified_identity(p_account) is null then
       raise exception 'verified identity required' using errcode='PT409',detail='verification_required'; end if;
+    -- The partner accepts the partner agreement on their own page first
+    -- (20261204101513_partner_programme.sql).
+    if p.agreement_accepted_at is null then
+      raise exception 'the partner has not accepted the partner agreement' using errcode='PT409',
+        detail='partner_agreement_required'; end if;
     update private.partners set status='active',revision=revision+1,updated_at=statement_timestamp()
       where id=p.id returning * into p;
   elsif p_action='suspend' then

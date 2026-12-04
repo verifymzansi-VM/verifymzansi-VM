@@ -794,6 +794,22 @@ export type FoundationRuntimeAuthenticatedDatabase = {
       };
       import_my_listing_drafts: { Args: { p_requests: string[] }; Returns: Json };
       get_staff_packages: { Args: Record<never, never>; Returns: Json };
+      accept_partner_agreement: {
+        Args: { p_version: string; p_signed_name: string };
+        Returns: Json;
+      };
+      my_partner_code_box: { Args: Record<never, never>; Returns: Json };
+      enter_partner_code: { Args: { p_code: string }; Returns: Json };
+      staff_record_partner_payout: {
+        Args: {
+          p_partner: string;
+          p_expected_cents: number;
+          p_reference: string;
+          p_reason: string;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
       join_organisation_by_invite: {
         Args: { p_token_hash: string; p_consent: boolean; p_member_reference?: string };
         Returns: Json;
