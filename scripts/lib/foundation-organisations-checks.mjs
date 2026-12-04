@@ -1246,16 +1246,29 @@ export async function testStaffOrganisationCommands(world) {
   for (const [who, status] of await outsiders()) refused(await create(slugA, base, who), status);
   // A bad address, a key outside the allowlist, or a visibility switch on a
   // new organisation (it stays private until reviewed).
-  for (const [slug, patch] of [
+  const privateUntilReviewed = "new organisations are private until reviewed";
+  for (const [slug, patch, message] of [
     ["Bad Slug", base],
     [slugA, { ...base, admin_limit: 50 }],
     [slugA, { ...base, programme_status: "active_paid" }],
-    [slugA, { ...base, is_public: true }],
-    [slugA, { ...base, show_on_home: true }],
+    [slugA, { ...base, is_public: true }, privateUntilReviewed],
+    [slugA, { ...base, show_on_home: true }, privateUntilReviewed],
   ]) {
     await admin.refresh();
-    refused(await create(slug, patch), 400, "organisation_invalid");
+    const response = await create(slug, patch);
+    refused(response, 400, "organisation_invalid");
+    if (message) assert.equal(response.data.message, message);
   }
+  // A creation that fails after its first step (the organisation row is
+  // inserted, then the profile is refused) leaves nothing behind.
+  const halfMade = "synthetic-staff-half-" + suffix();
+  const allEvents = () => sql("select count(*) from private.organisation_events;");
+  const eventsBefore = allEvents();
+  await admin.refresh();
+  const halfResponse = await create(halfMade, { ...base, website: "not-a-url" });
+  assert.equal(sql(`select count(*) from private.organisations where slug='${halfMade}';`), "0");
+  assert.equal(allEvents(), eventsBefore);
+  refused(halfResponse, 400, "organisation_invalid");
   await admin.refresh();
   refused(await create(slugA, base, admin.token, "no"), 400, "reason_required");
   // An id needs its expected revision.
@@ -1292,6 +1305,9 @@ export async function testStaffOrganisationCommands(world) {
       organisation_type: "other",
     })
   );
+  // A new organisation cannot take an address already used.
+  await admin.refresh();
+  refused(await create(other.slug, base), 409, "organisation_slug_taken");
   const save = (who, id, expected, slug, patch) =>
     rpc(
       "save_frontend_organisation_profile",
@@ -1341,6 +1357,18 @@ export async function testStaffOrganisationCommands(world) {
     `${renamed}|Synthetic Staff Chamber|Synthetic edited description.|false|3|3`
   );
   assert.equal(events(made.id, "organisation_updated"), "2");
+  // Once it exists, staff may publish it at the current revision.
+  await admin.refresh();
+  assert.deepEqual(ok(await save(admin.token, made.id, 3, renamed, { is_public: true })), {
+    id: made.id,
+    slug: renamed,
+    revision: 4,
+  });
+  assert.equal(
+    orgRow(made.id),
+    `${renamed}|Synthetic Staff Chamber|Synthetic edited description.|true|3|4`
+  );
+  assert.equal(events(made.id, "organisation_updated"), "3");
   record(
     "organisation-profile-save-staff-only-allowlisted-private-new-revision-fenced-slug-unique"
   );
@@ -1398,6 +1426,18 @@ export async function testStaffOrganisationCommands(world) {
   await admin.refresh();
   refused(await revoke(admin.token, randomUUID()), 404, "invite_unavailable");
   assert.equal(events(made.id, "admin_invite_revoked"), "1");
+  // An expired, unanswered invitation may still be revoked.
+  const expired = await invite(member);
+  sql(
+    `update private.organisation_invites set expires_at=statement_timestamp()-interval '1 minute' where id='${expired.id}';`
+  );
+  await admin.refresh();
+  assert.deepEqual(ok(await revoke(admin.token, expired.id)), {
+    invite_id: expired.id,
+    revoked: true,
+  });
+  assert.equal(inviteRow(expired.id), `false|true|${admin.id}`);
+  assert.equal(events(made.id, "admin_invite_revoked"), "2");
   record("organisation-invite-revoke-staff-only-open-invitations-once-with-a-reason");
 
   stage("staff_list_programme_showcases: staff only, that organisation's showcases only");
@@ -1423,8 +1463,28 @@ export async function testStaffOrganisationCommands(world) {
   const first = await showcase(made.id, "Synthetic first showcase", 10);
   const elsewhere = await showcase(other.id, "Synthetic other showcase", 1);
   const list = async (org) => ok(await asAdmin("staff_list_programme_showcases", { p_org: org }));
+  const listed = await list(made.id);
+  // Exactly the keys the website's strict reader takes
+  // (src/lib/foundation/staff-directory.ts readFoundationStaffShowcases).
+  for (const row of listed)
+    assert.deepEqual(Object.keys(row).sort(), [
+      "city",
+      "display_order",
+      "enabled",
+      "ends_at",
+      "id",
+      "max_cards",
+      "placement",
+      "programme_id",
+      "province",
+      "revision",
+      "sponsored_only",
+      "starts_at",
+      "title",
+      "updated_at",
+    ]);
   assert.deepEqual(
-    (await list(made.id)).map((s) => [s.id, s.title, s.placement, s.enabled, s.revision]),
+    listed.map((s) => [s.id, s.title, s.placement, s.enabled, s.revision]),
     [
       [first, "Synthetic first showcase", "business", false, 1],
       [second, "Synthetic second showcase", "business", false, 1],
