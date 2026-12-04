@@ -1241,31 +1241,28 @@ export async function testStaffOrganisationCommands(world) {
   const slugA = "synthetic-staff-a-" + suffix();
   const create = (slug, patch, who = admin.token, why = reason) =>
     rpc("save_frontend_organisation_profile", { p_slug: slug, p_patch: patch, p_reason: why }, who);
-  for (const [who, status] of await outsiders())
-    refused(await create(slugA, { name: "Synthetic Outsider Chamber" }, who), status);
+  // A complete new profile: each refusal below differs from it in one rule.
+  const base = { name: "Synthetic Chamber", organisation_type: "other" };
+  for (const [who, status] of await outsiders()) refused(await create(slugA, base, who), status);
   // A bad address, a key outside the allowlist, or a visibility switch on a
   // new organisation (it stays private until reviewed).
   for (const [slug, patch] of [
-    ["Bad Slug", { name: "Synthetic Chamber" }],
-    [slugA, { name: "Synthetic Chamber", admin_limit: 50 }],
-    [slugA, { name: "Synthetic Chamber", programme_status: "active" }],
-    [slugA, { name: "Synthetic Chamber", is_public: true }],
-    [slugA, { name: "Synthetic Chamber", show_on_home: true }],
+    ["Bad Slug", base],
+    [slugA, { ...base, admin_limit: 50 }],
+    [slugA, { ...base, programme_status: "active_paid" }],
+    [slugA, { ...base, is_public: true }],
+    [slugA, { ...base, show_on_home: true }],
   ]) {
     await admin.refresh();
     refused(await create(slug, patch), 400, "organisation_invalid");
   }
   await admin.refresh();
-  refused(
-    await create(slugA, { name: "Synthetic Chamber" }, admin.token, "no"),
-    400,
-    "reason_required"
-  );
+  refused(await create(slugA, base, admin.token, "no"), 400, "reason_required");
   // An id needs its expected revision.
   refused(
     await asAdmin("save_frontend_organisation_profile", {
       p_slug: slugA,
-      p_patch: { name: "Synthetic Chamber" },
+      p_patch: base,
       p_reason: reason,
       p_id: randomUUID(),
     }),
@@ -1290,7 +1287,10 @@ export async function testStaffOrganisationCommands(world) {
   assert.equal(events(made.id, "organisation_updated"), "1");
   await admin.refresh();
   const other = ok(
-    await create("synthetic-staff-b-" + suffix(), { name: "Synthetic Other Chamber" })
+    await create("synthetic-staff-b-" + suffix(), {
+      name: "Synthetic Other Chamber",
+      organisation_type: "other",
+    })
   );
   const save = (who, id, expected, slug, patch) =>
     rpc(
