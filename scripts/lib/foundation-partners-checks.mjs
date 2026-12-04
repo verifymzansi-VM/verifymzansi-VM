@@ -30,6 +30,7 @@ export async function testPartners(world) {
   const buyer = await createUser("partner-buyer");
   const late = await createUser("partner-late");
   const boxUser = await createUser("partner-box");
+  const twin = await createUser("partner-twin");
   await fixture.ready(partnerUser);
   const typed = (user) => world.api(user);
   const call = async (name, body, user, service = false) => {
@@ -271,7 +272,7 @@ export async function testPartners(world) {
     const found = catalogue.find((p) => p.code === planCode);
     return { id: found.id, amount: Number(found.price_cents) };
   };
-  const pay = async (user, planCode, slots) => {
+  const pay = async (user, planCode, slots, beforeSettlement = () => {}) => {
     const plan = planOf(planCode);
     const payment = await call(
       "start_slot_checkout",
@@ -283,6 +284,7 @@ export async function testPartners(world) {
       },
       user
     );
+    beforeSettlement(payment.payment_id);
     const prefix = "partner-" + randomBytes(4).toString("hex");
     await call(
       "attach_provider_request",
@@ -546,6 +548,46 @@ export async function testPartners(world) {
   const net = secondCents - firstCents;
   assert.ok(net >= 10000, "synthetic netting needs at least R100 due");
   assert.equal((await adminRow()).due_cents, String(net));
+  // A payment with a refund waiting for approval stays out of the payout
+  // until the refund is closed. Synthetic rows (written as the database
+  // owner, checks on, triggers off): the refund flows are proved elsewhere.
+  const refundSql = (statement) =>
+    sql(
+      "set session_replication_role=replica; " + statement + " set session_replication_role=origin;"
+    );
+  refundSql(
+    "insert into private.payment_refund_requests(payment_id,account_id,kind,reason_code,reason,ozow_reference,amount_cents,recorded_before_cents,needs_approval,status,requested_by) values('" +
+      second.payment_id +
+      "','" +
+      boxUser.id +
+      "','refunded','billing_error','Synthetic refund awaiting approval','SYN-REFUND-" +
+      randomBytes(4).toString("hex") +
+      "',200000,0,true,'awaiting_approval','" +
+      commercial.id +
+      "');"
+  );
+  assert.equal((await adminRow()).due_cents, String(-firstCents));
+  await refused(
+    "staff_record_partner_payout",
+    {
+      p_partner: partner.id,
+      p_expected_cents: net,
+      p_reference: "EFT synthetic 0004",
+      p_reason: "Synthetic monthly partner payout",
+      p_request_id: randomUUID(),
+    },
+    await staffToken(),
+    409,
+    "payout_changed"
+  );
+  refundSql(
+    "update private.payment_refund_requests set status='declined',declined_at=now(),declined_by='" +
+      commercial.id +
+      "',decline_reason='Synthetic refund declined' where payment_id='" +
+      second.payment_id +
+      "' and status='awaiting_approval';"
+  );
+  assert.equal((await adminRow()).due_cents, String(net));
   await commercial.refresh();
   const netted = await payout({
     ...payoutBody,
@@ -578,7 +620,42 @@ export async function testPartners(world) {
     ),
     "2"
   );
-  record("partner-refund-clawback-nets-against-the-next-payout");
+  record("partner-refund-clawback-nets-and-a-refund-in-progress-waits-for-the-next-payout");
+
+  // No commission on a payment by an account sharing the partner's ID, or on
+  // a Business Sponsor payment (snapshot organisation_id).
+  stage("partners same identity and sponsor exclusions");
+  assert.deepEqual(await enterFoundationPartnerCode(typed(twin), { code }), {
+    partner_code: code,
+    linked: true,
+  });
+  await fixture.ready(twin);
+  // Synthetic: an earlier, ended ID review of the twin account with the
+  // partner's own ID (the same person's second account).
+  sql(
+    "set session_replication_role=replica; insert into private.accepted_identity_facts(owner_id,submission_id,identity_hmac,reviewed_by,revoked_at) select '" +
+      twin.id +
+      "',gen_random_uuid(),identity_hmac,'" +
+      commercial.id +
+      "',now() from private.accepted_identity_facts where owner_id='" +
+      partnerUser.id +
+      "' and revoked_at is null; set session_replication_role=origin;"
+  );
+  assert.equal(
+    sql("select internal.same_identity('" + partnerUser.id + "','" + twin.id + "');"),
+    "t"
+  );
+  const twinPayment = await pay(twin, "individual_30d", 1);
+  assert.equal(commissionsOf(twinPayment.payment_id).length, 0);
+  const sponsored = await pay(boxUser, "individual_30d", 1, (paymentId) =>
+    sql(
+      "alter table private.payments disable trigger user; update private.payments set snapshot=snapshot||jsonb_build_object('organisation_id',gen_random_uuid()) where id='" +
+        paymentId +
+        "'; alter table private.payments enable trigger user;"
+    )
+  );
+  assert.equal(commissionsOf(sponsored.payment_id).length, 0);
+  record("partner-no-commission-on-same-identity-or-sponsor-payments");
 
   // LIM-F-payment_delivery_commission: only payments in the 12 months after
   // the member's first payment earn commission.
