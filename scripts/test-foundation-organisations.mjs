@@ -29,7 +29,10 @@
 //   (scripts/lib/foundation-partners-checks.mjs);
 // - an organisation administrator's scoped actions: deciding a request,
 //   sponsoring and ending a place, revoking an affiliation
-//   (scripts/lib/foundation-restored-command-checks.mjs).
+//   (scripts/lib/foundation-restored-command-checks.mjs);
+// - the staff workspace's profile save, invitation revocation and showcase
+//   list, for organisation:manage only
+//   (scripts/lib/foundation-organisations-checks.mjs).
 //
 //   node --import tsx scripts/test-foundation-organisations.mjs
 //
@@ -41,6 +44,7 @@ import { createTrustedPostingFixture } from "./lib/foundation-trusted-posting-fi
 import {
   testOrganisationInvoicesAndRegistrations,
   testOrganisations,
+  testStaffOrganisationCommands,
 } from "./lib/foundation-organisations-checks.mjs";
 import { testSponsorships } from "./lib/foundation-sponsorships-checks.mjs";
 import { testPartners } from "./lib/foundation-partners-checks.mjs";
@@ -60,6 +64,7 @@ try {
   await testPartners(world);
   await testOrganisationActions(world);
   await testOrganisationInvoicesAndRegistrations(world);
+  await testStaffOrganisationCommands(world);
   console.log(
     `All ${checks.passed.length} organisation checks passed in ${Math.round((Date.now() - started) / 1000)} s.`
   );
