@@ -272,9 +272,7 @@ function HeaderInner({
                     aria-label="Account menu"
                   >
                     <Avatar className="h-9 w-9 cursor-pointer border-2 border-brand-gold">
-                      {avatarUrl ? (
-                        <AvatarImage src={avatarUrl} alt="" className="object-cover" />
-                      ) : null}
+                      {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
                       <AvatarFallback className="bg-brand-gold text-amber-950 text-xs font-bold">
                         {initials}
                       </AvatarFallback>
@@ -421,9 +419,7 @@ function HeaderInner({
                 {/* Mobile user info */}
                 <div className="flex items-center gap-3 px-1 py-2">
                   <Avatar className="h-9 w-9 border-2 border-brand-gold">
-                    {avatarUrl ? (
-                      <AvatarImage src={avatarUrl} alt="" className="object-cover" />
-                    ) : null}
+                    {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
                     <AvatarFallback className="bg-brand-gold text-amber-950 text-xs font-bold">
                       {initials}
                     </AvatarFallback>

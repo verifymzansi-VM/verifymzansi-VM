@@ -715,7 +715,7 @@ export default function ProfilePage() {
             aria-label="Change profile photo"
           >
             <Avatar className="h-20 w-20 border-2 border-brand-gold">
-              {avatarUrl ? <AvatarImage src={avatarUrl} alt="" className="object-cover" /> : null}
+              {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
               <AvatarFallback className="bg-brand-gold text-brand-gold-950 text-lg font-bold">
                 {initials}
               </AvatarFallback>

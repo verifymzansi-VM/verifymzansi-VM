@@ -222,7 +222,7 @@ export default async function DashboardPage({
             className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
           >
             <Avatar className="h-14 w-14 border-2 border-brand-gold sm:h-16 sm:w-16">
-              {avatarUrl ? <AvatarImage src={avatarUrl} alt="" className="object-cover" /> : null}
+              {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
               <AvatarFallback className="bg-brand-gold text-base font-bold text-brand-gold-950">
                 {initials}
               </AvatarFallback>
