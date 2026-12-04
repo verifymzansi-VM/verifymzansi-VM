@@ -9874,7 +9874,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   503485203499a321eb8ce5ae); preflight before: not applied, every count 0;
   after: already applied; production fingerprint after it (fingerprint.sql,
   read-only) matched the full replay (except the known schema grant difference)
-- `20261203225627_posting_terms_v7.sql`: pending; website-first (apply straight
-  after its pull request merges and deploys)
+- `20261203225627_posting_terms_v7.sql`: applied 2026-12-04 02:50 UTC;
+  website-first, owner-approved, after PR #475 deployed (b92d6747, health 200);
+  Supabase SQL editor (built-in browser); file from raw GitHub at b92d6747 with
+  sha256 checked in the page (update d2adbc65fc8ca87b007e9a98); preflight
+  before: "current posting-v6 (update not applied); posting-v7 not published;
+  accounts that accepted posting-v7: 0"; after: "current posting-v7 (update
+  already applied); posting-v7 published; accounts that accepted posting-v7: 0";
+  production fingerprint after it (fingerprint.sql, read-only) matched the full
+  replay (except the known schema grant difference)
 
 <!-- applied-register:end -->
