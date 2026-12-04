@@ -81,9 +81,11 @@ describe("BusinessStickers", () => {
 describe("TrustPatch", () => {
   it("draws the artwork at the requested size", () => {
     const { container } = render(<TrustPatch kind="seen" size="lg" interactive={false} />);
-    const svg = container.querySelector("svg");
-    expect(svg).toHaveAttribute("width", "64");
-    expect(svg).toHaveAttribute("aria-hidden", "true");
+    const art = container.querySelector("img");
+    expect(art).toHaveAttribute("src", "/images/patches/seen.webp");
+    expect(art).toHaveAttribute("width", "64");
+    expect(art).toHaveAttribute("alt", "");
+    expect(art).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText("Seen by VerifyMzansi")).toBeInTheDocument();
   });
 });
