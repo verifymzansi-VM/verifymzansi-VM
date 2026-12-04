@@ -1,10 +1,14 @@
 import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 import { input, instant, settle, slug, staffReason, text } from "./organisations";
-import { settleStaffCommand } from "./staff-command";
+import { FoundationStaffCommandError, settleStaffCommand } from "./staff-command";
 import { parseAcquisitionCookie } from "../analytics/acquisition";
+import { hasDatabaseReason, type FoundationErrorReason } from "./error-reasons";
+import { PARTNER_AGREEMENT_VERSION } from "../partners/partner-agreement";
 
 const cents = z.string().regex(/^[0-9]{1,15}$/);
+/** An amount due: approved commission less a clawback, so it can be below zero. */
+const signedCents = z.string().regex(/^-?[0-9]{1,15}$/);
 const commissionStatus = z.enum(["pending", "approved", "paid", "reversed"]);
 const utmKey = z.enum(["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"]);
 
@@ -122,26 +126,105 @@ export async function readFoundationPartnerDashboard(api: FoundationAuthenticate
             })
           )
           .max(50),
+        agreement_version: z.literal(PARTNER_AGREEMENT_VERSION).nullable(),
+        agreement_accepted_at: instant.nullable(),
+        due_cents: signedCents,
+        clawback_cents: cents,
+        payouts: z
+          .array(
+            z.strictObject({
+              id: z.uuid(),
+              created_at: instant,
+              reference: z.string().min(3).max(120),
+              amount_cents: cents,
+            })
+          )
+          .max(12),
       })
       .nullable()
   );
 }
 
-// ── Staff (partner:manage, recent second factor) ────────────────────────
+/** The partner accepts the partner agreement by typing their full name. */
+export async function acceptFoundationPartnerAgreement(
+  api: FoundationAuthenticatedApi,
+  value: unknown
+) {
+  const v = input(
+    z.strictObject({
+      version: z.literal(PARTNER_AGREEMENT_VERSION),
+      signed_name: text(2, 160, false),
+    }),
+    value
+  );
+  return settle(
+    api.rpc("accept_partner_agreement", { p_version: v.version, p_signed_name: v.signed_name }),
+    z.strictObject({
+      agreement_version: z.literal(PARTNER_AGREEMENT_VERSION),
+      agreement_accepted_at: instant,
+    })
+  );
+}
 
-/** The highest partner rate staff may set: 20% (owner decision, 18 November
- * 2026; the database refuses more from 20261119065758_privacy_tightening_2).
- * Reads still accept up to 50% for rates recorded before it. */
-export const PARTNER_MAX_RATE_BPS = 2000;
+/** Whether the member may still type a partner's code: within 7 days of
+ * sign-up, before their first payment, while no partner is linked. */
+export async function readFoundationPartnerCodeBox(api: FoundationAuthenticatedApi) {
+  return settle(api.rpc("my_partner_code_box"), z.strictObject({ open: z.boolean() }));
+}
+
+/** Why a partner code was not accepted, in words the member can act on. */
+export class PartnerCodeError extends Error {
+  constructor(
+    readonly reason: "unknown" | "closed" | "own" | "invalid",
+    message: string
+  ) {
+    super(message);
+    this.name = "PartnerCodeError";
+  }
+}
+
+/** Links the member to the partner whose code they typed. */
+export async function enterFoundationPartnerCode(api: FoundationAuthenticatedApi, value: unknown) {
+  const parsed = z
+    .strictObject({
+      code: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9]{4,16}$/),
+    })
+    .safeParse(value);
+  if (!parsed.success)
+    throw new PartnerCodeError("invalid", "A partner code is 4 to 16 letters and numbers.");
+  const { data, error } = await api.rpc("enter_partner_code", { p_code: parsed.data.code });
+  if (hasDatabaseReason(error, "partner_code_unknown"))
+    throw new PartnerCodeError(
+      "unknown",
+      "We could not find that partner code. Check it with your partner."
+    );
+  if (hasDatabaseReason(error, "partner_code_own"))
+    throw new PartnerCodeError("own", "Your own partner code does not count.");
+  if (hasDatabaseReason(error, "partner_code_closed"))
+    throw new PartnerCodeError(
+      "closed",
+      "A partner code can be added only within 7 days of signing up, before your first payment, and once."
+    );
+  if (hasDatabaseReason(error, "partner_code_invalid"))
+    throw new PartnerCodeError("invalid", "A partner code is 4 to 16 letters and numbers.");
+  return settle(
+    Promise.resolve({ data, error }),
+    z.strictObject({ partner_code: z.string().regex(/^[A-Z0-9]{4,16}$/), linked: z.literal(true) })
+  );
+}
+
+// ── Staff (partner:manage, recent second factor) ────────────────────────
 
 const partnerChange = z.strictObject({
   account_id: z.uuid(),
-  action: z.enum(["create", "activate", "suspend", "set_rate"]),
+  action: z.enum(["create", "activate", "suspend"]),
   code: z
     .string()
     .regex(/^[A-Z0-9]{4,16}$/)
     .optional(),
-  commission_bps: z.number().int().min(0).max(PARTNER_MAX_RATE_BPS).optional(),
   reason: staffReason,
 });
 const partnerResult = z.strictObject({
@@ -151,9 +234,39 @@ const partnerResult = z.strictObject({
   commission_bps: z.number().int().nullable(),
   revision: z.number().int().min(1),
 });
+// Staff refusals of the partner commands, in words (20261204101513_partner_programme.sql).
+const PARTNER_STAFF_REFUSALS: Array<[FoundationErrorReason, string]> = [
+  [
+    "partner_agreement_required",
+    "The partner has not accepted the partner agreement yet. They accept it on their partner page first.",
+  ],
+  ["verification_required", "The partner needs an accepted ID review first."],
+  ["payout_changed", "The amount due changed. Reload the page and check it before recording."],
+  ["payout_below_minimum", "A payout is at least R100. Less carries over to next month."],
+  [
+    "partner_not_payable",
+    "This partner cannot be paid now: they are not switched on, or their ID review is not current.",
+  ],
+  ["staff_review_required", "You need an accepted ID review of your own to record a payout."],
+  ["staff_same_identity", "A different staff member must record this payout."],
+  ["staff_referred_customer", "A different staff member must pay the partner who referred you."],
+];
+async function partnerStaffCommand<T>(
+  request: PromiseLike<{
+    data: unknown;
+    error: { code?: string; message?: string; details?: string } | null;
+  }>,
+  schema: z.ZodType<T>
+) {
+  const result = await request;
+  const known = PARTNER_STAFF_REFUSALS.find(([reason]) => hasDatabaseReason(result.error, reason));
+  if (known) throw new FoundationStaffCommandError(409, known[1]);
+  return settleStaffCommand(Promise.resolve(result), schema);
+}
+
 export function saveRestoredPartner(api: FoundationAuthenticatedApi, value: unknown) {
   const v = partnerChange.extend({ note: text(1, 1000, true).optional() }).parse(value);
-  return settleStaffCommand(
+  return partnerStaffCommand(
     api.rpc(
       "save_frontend_partner",
       {
@@ -161,7 +274,6 @@ export function saveRestoredPartner(api: FoundationAuthenticatedApi, value: unkn
         p_action: v.action,
         p_reason: v.reason,
         ...(v.code === undefined ? {} : { p_code: v.code }),
-        ...(v.commission_bps === undefined ? {} : { p_rate: v.commission_bps }),
         ...(v.note === undefined ? {} : { p_note: v.note }),
       },
       { get: false }
@@ -177,28 +289,22 @@ export async function saveFoundationPartner(api: FoundationAuthenticatedApi, val
       p_action: v.action,
       p_reason: v.reason,
       ...(v.code === undefined ? {} : { p_code: v.code }),
-      ...(v.commission_bps === undefined ? {} : { p_commission_bps: v.commission_bps }),
     }),
     partnerResult
   );
 }
 
-const commissionDecision = z.discriminatedUnion("action", [
-  z.strictObject({ commission_id: z.uuid(), action: z.literal("approve"), reason: staffReason }),
-  z.strictObject({
-    commission_id: z.uuid(),
-    action: z.literal("mark_paid"),
-    reference: text(3, 120, false),
-    reason: staffReason,
-  }),
-  z.strictObject({ commission_id: z.uuid(), action: z.literal("reverse"), reason: staffReason }),
-]);
+// Commissions are paid only by a payout (recordRestoredPartnerPayout).
+const commissionDecision = z.strictObject({
+  commission_id: z.uuid(),
+  action: z.enum(["approve", "reverse"]),
+  reason: staffReason,
+});
 function commissionRpc(api: FoundationAuthenticatedApi, v: z.infer<typeof commissionDecision>) {
   return api.rpc("staff_decide_commission", {
     p_commission: v.commission_id.toLowerCase(),
     p_action: v.action,
     p_reason: v.reason,
-    ...(v.action === "mark_paid" ? { p_reference: v.reference } : {}),
   });
 }
 export async function decideFoundationCommission(api: FoundationAuthenticatedApi, value: unknown) {
@@ -210,7 +316,7 @@ export async function decideFoundationCommission(api: FoundationAuthenticatedApi
 
 export function decideRestoredCommission(api: FoundationAuthenticatedApi, value: unknown) {
   const v = commissionDecision.parse(value);
-  const expected = { approve: "approved", mark_paid: "paid", reverse: "reversed" } as const;
+  const expected = { approve: "approved", reverse: "reversed" } as const;
   return settleStaffCommand(
     commissionRpc(api, v),
     z.strictObject({ id: z.literal(v.commission_id), status: z.literal(expected[v.action]) })
@@ -235,6 +341,9 @@ export function readRestoredPartnerAdmin(api: FoundationAuthenticatedApi, actorI
             created_at: instant,
             display_name: z.string().max(120).nullable(),
             referrals: z.number().int().nonnegative(),
+            agreement_accepted_at: instant.nullable(),
+            agreement_signed_name: z.string().max(160).nullable(),
+            due_cents: signedCents,
           })
         )
         .max(500),
@@ -262,6 +371,44 @@ export function readRestoredPartnerAdmin(api: FoundationAuthenticatedApi, actorI
           })
         )
         .max(200),
+    })
+  );
+}
+
+/** One bank transfer to a partner, recorded before it is made: it pays every
+ * approved commission and takes off every clawback, for exactly the amount
+ * staff saw (`expected_cents`). The same request id returns the same payout. */
+export function recordRestoredPartnerPayout(api: FoundationAuthenticatedApi, value: unknown) {
+  const v = z
+    .strictObject({
+      partner_id: z.uuid(),
+      expected_cents: z.number().int().min(10_000).max(Number.MAX_SAFE_INTEGER),
+      reference: text(3, 120, false),
+      reason: staffReason,
+      request_id: z.uuid(),
+    })
+    .parse(value);
+  return partnerStaffCommand(
+    api.rpc(
+      "staff_record_partner_payout",
+      {
+        p_partner: v.partner_id.toLowerCase(),
+        p_expected_cents: v.expected_cents,
+        p_reference: v.reference,
+        p_reason: v.reason,
+        p_request_id: v.request_id.toLowerCase(),
+      },
+      { get: false }
+    ),
+    z.strictObject({
+      id: z.uuid(),
+      partner_id: z.literal(v.partner_id.toLowerCase()),
+      amount_cents: cents,
+      commission_cents: cents,
+      clawback_cents: cents,
+      reference: z.string(),
+      created_at: instant,
+      repeated: z.boolean(),
     })
   );
 }

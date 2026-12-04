@@ -77,6 +77,8 @@ const EXPORT_LATER = [
   // 20261203200027_sponsors_and_institutions.sql (links by account, and the
   // institution registrations dataset)
   "6f3ddf9c21b43378c4026790522dee7d",
+  // 20261204101513_partner_programme.sql (the partner_payouts dataset)
+  "4da498a9fcd5112b164f1f1b2f0f59a0",
 ];
 /** The grant after later reviewed updates. */
 const GRANT_LATER = [

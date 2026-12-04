@@ -7436,6 +7436,101 @@
         "service_role": true
       },
       "authority": "Service role only: the storage key, digests, size and type of a registration's clean letter, for the website's staff letter view after api.authorize_registration_letter."
+    },
+    {
+      "name": "accept_partner_agreement",
+      "updates": ["updates/20261204101513_partner_programme.sql"],
+      "arguments": [
+        {
+          "name": "p_version",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_signed_name",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound: the signed-in partner accepts partner-agreement-v1 (the only version) for their own partner record with their typed full name (2 to 160 characters); accepting it again changes nothing. Refused when the caller is not a partner. Answers the accepted version and time."
+    },
+    {
+      "name": "my_partner_code_box",
+      "updates": ["updates/20261204101513_partner_programme.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "s",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound, read only: whether the signed-in member may still type a partner's code (within 7 days of sign-up, before their first completed payment, while no partner is linked). Answers one boolean."
+    },
+    {
+      "name": "enter_partner_code",
+      "updates": ["updates/20261204101513_partner_programme.sql"],
+      "arguments": [
+        {
+          "name": "p_code",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Caller-bound: links the signed-in member to the active partner whose code they typed, while the code box is open (api.my_partner_code_box); it may replace a record naming no partner. Refused for an unknown or inactive code and for the member's own code or one of an account sharing their accepted ID review. Answers the partner's code (public) only."
+    },
+    {
+      "name": "staff_record_partner_payout",
+      "updates": ["updates/20261204101513_partner_programme.sql"],
+      "arguments": [
+        {
+          "name": "p_partner",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_expected_cents",
+          "sqlType": "bigint",
+          "optional": false
+        },
+        {
+          "name": "p_reference",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_reason",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_request_id",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with partner:manage, a recent second factor and their own accepted ID review, never the partner, an account the partner referred or anyone sharing an accepted ID review with either: records one bank transfer to an active partner with a current ID review before it is made, paying every approved commission whose payment has no refund waiting and taking off every unrecovered clawback, once, only when the total equals the expected amount and is at least R100. The same request id returns the same payout."
     }
   ]
 }

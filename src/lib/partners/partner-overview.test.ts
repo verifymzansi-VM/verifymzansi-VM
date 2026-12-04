@@ -57,9 +57,9 @@ describe("earnedThisMonth", () => {
 });
 
 describe("nextPayoutCents", () => {
-  it("holds approved commission only", () => {
-    expect(nextPayoutCents({ PENDING: 100, APPROVED: 250, PAID: 900, REVERSED: 50 })).toBe(250);
-    expect(nextPayoutCents({ PENDING: 100 })).toBe(0);
+  it("holds approved commission less any clawback, never below zero", () => {
+    expect(nextPayoutCents({ dueCents: 250 })).toBe(250);
+    expect(nextPayoutCents({ dueCents: -400 })).toBe(0);
   });
 });
 

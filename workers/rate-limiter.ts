@@ -375,6 +375,11 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 20, ttl: 3600 },
   ],
   "partner:attribution": [{ limit: 10, ttl: 3600 }],
+  "partner:code": [
+    { limit: 5, ttl: 60 },
+    { limit: 20, ttl: 86400 },
+  ],
+  "partner:agreement": [{ limit: 10, ttl: 3600 }],
 
   // ── Listings ─────────────────────────────────────────
   // NOTE: the app sends these with UNDERSCORES (src/lib/foundation/

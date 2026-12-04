@@ -227,7 +227,7 @@ it("binds showcases to the path and accepts all four reviewed placements", async
   ).toBe(400);
 });
 
-it("records partner changes and external payout references without trusting actor fields", async () => {
+it("records partner changes and commission decisions without trusting actor fields", async () => {
   rpc.mockResolvedValueOnce({
     data: { id, code: "TEST123", status: "pending", commission_bps: null, revision: 1 },
     error: null,
@@ -244,7 +244,20 @@ it("records partner changes and external payout references without trusting acto
       )
     ).status
   ).toBe(200);
-  rpc.mockResolvedValueOnce({ data: { id, status: "paid" }, error: null });
+  rpc.mockResolvedValueOnce({ data: { id, status: "approved" }, error: null });
+  expect(
+    (
+      await decideCommission(
+        request("commissions", "POST", {
+          commission_id: id,
+          action: "approve",
+          reason: "Commission hold checked",
+        })
+      )
+    ).status
+  ).toBe(200);
+  expect(rpc.mock.calls.at(-1)?.[1]).not.toHaveProperty("p_actor");
+  // Commission is paid only by a recorded partner payout.
   expect(
     (
       await decideCommission(
@@ -252,18 +265,6 @@ it("records partner changes and external payout references without trusting acto
           commission_id: id,
           action: "mark_paid",
           reference: "BANK-001",
-          reason: "External transfer checked",
-        })
-      )
-    ).status
-  ).toBe(200);
-  expect(rpc.mock.calls.at(-1)?.[1]).not.toHaveProperty("p_actor");
-  expect(
-    (
-      await decideCommission(
-        request("commissions", "POST", {
-          commission_id: id,
-          action: "mark_paid",
           reason: "External transfer checked",
         })
       )

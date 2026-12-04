@@ -204,6 +204,14 @@ const PUBLIC_ROUTE_TARGETS: RouteTarget[] = [
     bodyIncludes: ["Start free.", "Then one simple price."],
   },
   {
+    name: "partner-programme-desktop",
+    path: "/partner-programme",
+    scope: "public",
+    readySelectors: ["main", 'h1:has-text("Partner guide")'],
+    titleIncludes: ["Partner guide"],
+    bodyIncludes: ["The partner agreement", "partner-agreement-v1"],
+  },
+  {
     name: "contact-desktop",
     path: "/contact",
     scope: "public",

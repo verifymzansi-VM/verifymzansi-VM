@@ -87,14 +87,6 @@ export const SHOW_SPONSOR_OFFER: boolean = true;
 export const SHOW_PACKAGE_TEAMS: boolean = false;
 
 /**
- * The redesigned partner page (/dashboard/partner, frontend ledger group 80):
- * this month's earnings and next payout on the green band, sharing (link,
- * code, WhatsApp, QR download), progress, money and help. The partner
- * agreement is not signed yet. If switched off, partners see the earlier page.
- */
-export const SHOW_PARTNER_PAGE: boolean = true;
-
-/**
  * The storefront of a Multi-listing package (business tools plan section 1,
  * item 17b): "All stock" on the package owner's checked business page, and on
  * each listing in it the business's name and "See all N cars". Reads the live

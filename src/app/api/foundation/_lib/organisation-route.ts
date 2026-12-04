@@ -41,6 +41,7 @@ export function handleOrganisationRoute<T>(
     | "organisation:manage"
     | "organisation:invite"
     | "partner:attribution"
+    | "partner:agreement"
     | "contact:reveal",
   mutate: boolean,
   command: (api: FoundationAuthenticatedApi, input: unknown) => Promise<T>,

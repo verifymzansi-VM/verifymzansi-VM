@@ -26,6 +26,7 @@
 - [Service Targets](#service-targets)
 - [Sentry Bug Finding](#sentry-bug-finding)
 - [KYC Provider Management](#kyc-provider-management)
+- [Partner Payouts](#partner-payouts)
 - [Incident Response](#incident-response)
 
 ---
@@ -1665,6 +1666,37 @@ AND updated_at > NOW() - INTERVAL '7 days';
 ```
 
 ---
+
+## Partner Payouts
+
+Monthly, on the first working days of the month (partner agreement
+`partner-agreement-v1`, database update `20261204101513_partner_programme.sql`).
+
+1. Open **Admin → Partners & Commission**. Each partner shows the agreement
+   (date and typed name) and **Due now**: approved commission less refunds to
+   take back. Commission whose payment has a refund waiting or being sent stays
+   for next month.
+2. For each partner with **Record payout** (R100 or more due): check the bank
+   confirmation letter the partner emailed us (the account is in the partner's
+   or their company's name). Click **Record payout**, enter the EFT reference
+   you will use and a reason. Recording first freezes the amount and the
+   commissions it pays; if the amount changed since the page loaded, it is
+   refused: reload and check.
+3. Then make the EFT for **exactly** the amount recorded, with that reference.
+   Bank details are never stored on the website.
+4. Less than R100 carries over. A refund after a payout is taken off the next
+   payout; a clawback a partner who left never earns back is written off.
+5. A payment from a government or public-sector buyer earns no commission:
+   reverse its commission by hand (**Reverse** on the commission, with the
+   reason) during its 30-day hold.
+
+Only partners who are switched on and whose ID review is current can be paid. A
+staff member a partner referred cannot record that partner's payout.
+
+A suspended or closed partner is not paid. Before suspending a partner, record a
+final payout of what is due. When a partner's account is closed, reverse any
+commission still left on it (**Reverse**, with the reason): an open commission
+otherwise blocks erasing that account.
 
 ## Incident Response
 

@@ -14,6 +14,7 @@ import {
   whatsAppShareUrl,
   type PartnerDashboard,
 } from "@/lib/partners/partner-overview";
+import { PartnerAgreementCard } from "./partner-agreement-card";
 
 const date = new Intl.DateTimeFormat("en-ZA", {
   dateStyle: "medium",
@@ -26,7 +27,7 @@ const STATUS_TEXT: Record<string, string> = {
   REVERSED: "Reversed",
 };
 
-/** The redesigned partner page (SHOW_PARTNER_PAGE; frontend ledger group 80). */
+/** The partner page (frontend ledger groups 80 and 979). */
 export function PartnerOverview({
   partner,
   appUrl,
@@ -39,6 +40,7 @@ export function PartnerOverview({
   const link = partnerReferralLink(appUrl, partner.code);
   const earned = earnedThisMonth(partner.recent, now);
   const qrHref = qrCodePngDataUrl(link);
+  const rate = `${partner.rateBps / 100}%`;
 
   return (
     <div className="min-w-0 space-y-6">
@@ -47,6 +49,13 @@ export function PartnerOverview({
         description="Earn commission when businesses you introduce pay for VerifyMzansi plans."
         breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Partner" }]}
       />
+
+      {partner.agreementAcceptedAt ? null : <PartnerAgreementCard />}
+      {partner.status === "active" ? null : (
+        <p className="text-sm text-muted-foreground">
+          You earn nothing until you accept the partner agreement and we switch your partnership on.
+        </p>
+      )}
 
       <BrandSurface as="section" aria-label="This month" className="rounded-3xl px-5 py-6 sm:px-8">
         <dl className="relative grid grid-cols-2 gap-4">
@@ -65,9 +74,9 @@ export function PartnerOverview({
           <div className="min-w-0">
             <dt className="text-sm text-white/70">Next payout</dt>
             <dd className="font-display text-2xl font-bold tabular-nums text-brand-gold-300 sm:text-4xl">
-              {formatPlanPrice(nextPayoutCents(partner.totals))}
+              {formatPlanPrice(nextPayoutCents(partner))}
             </dd>
-            <dd className="mt-1 text-xs text-white/60">Approved commission only.</dd>
+            <dd className="mt-1 text-xs text-white/60">Paid monthly from R100.</dd>
           </div>
         </dl>
       </BrandSurface>
@@ -134,11 +143,17 @@ export function PartnerOverview({
                 ["Pending", formatPlanPrice(partner.totals.PENDING ?? 0)],
                 ["Approved", formatPlanPrice(partner.totals.APPROVED ?? 0)],
                 ["Paid", formatPlanPrice(partner.totals.PAID ?? 0)],
+                ...(partner.clawbackCents > 0
+                  ? ([
+                      ["Taken off your next payout", formatPlanPrice(partner.clawbackCents)],
+                    ] as Array<[string, string]>)
+                  : []),
               ]}
             />
             <p className="text-sm text-muted-foreground">
-              You earn a share of each qualifying payment. Commission is pending for a waiting
-              period, then approved if the payment stands.
+              You earn {rate} of what each business you refer pays for its own slots and packages,
+              excluding VAT, for 12 months from its first payment. Each commission waits 30 days,
+              then is approved if the payment stands.
             </p>
           </CardContent>
         </Card>
@@ -151,6 +166,11 @@ export function PartnerOverview({
           </CardHeader>
           <CardContent>
             <ul className="space-y-2 text-sm">
+              <li>
+                <Link className="underline" href="/partner-programme">
+                  Partner guide
+                </Link>
+              </li>
               <li>
                 <Link className="underline" href="/terms#partners">
                   Partner rules
@@ -166,18 +186,46 @@ export function PartnerOverview({
         </Card>
       </div>
 
+      <Payouts payouts={partner.payouts} />
+
       <RecentCommission recent={partner.recent} />
 
       <p className="text-xs text-muted-foreground">
-        No commission is paid on free trials, free events, invitation-only programmes,
-        organisation-sponsored accounts, your own purchases, refunds or chargebacks.
+        No commission on free posts, Business Sponsor or government contracts, your own purchases,
+        purchases by any account using your ID, or refunded payments.
       </p>
     </div>
   );
 }
 
+/** The latest payouts: date, bank reference and amount. */
+function Payouts({ payouts }: { payouts: PartnerDashboard["payouts"] }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-base font-semibold">Payouts</h2>
+      {payouts.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No payouts yet.</p>
+      ) : (
+        <ul className="space-y-2">
+          {payouts.map((payout) => (
+            <li
+              key={payout.id}
+              className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
+            >
+              <span className="font-semibold">{formatPlanPrice(payout.amountCents)}</span>
+              <span className="text-muted-foreground">
+                {date.format(new Date(payout.createdAt))} · {payout.reference}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Each commission's amount, the payment it was earned on and its stage (today's list). */
-export function RecentCommission({ recent }: { recent: PartnerDashboard["recent"] }) {
+function RecentCommission({ recent }: { recent: PartnerDashboard["recent"] }) {
   return (
     <section className="space-y-2">
       <h2 className="text-base font-semibold">Recent commission</h2>

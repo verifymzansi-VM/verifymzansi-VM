@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAcquisitionTouch, parseAcquisitionCookie } from "./acquisition";
+import { buildAcquisitionTouch, nextAcquisitionTouch, parseAcquisitionCookie } from "./acquisition";
 
 const now = new Date("2026-09-25T10:00:00Z");
 
@@ -33,5 +33,22 @@ describe("acquisition touch", () => {
     const touch = buildAcquisitionTouch("?org=city-of-xyz", "/", "", now);
     expect(parseAcquisitionCookie(encodeURIComponent(JSON.stringify(touch)))).toEqual(touch);
     expect(parseAcquisitionCookie("not json")).toBeNull();
+  });
+
+  it("keeps the first touch but adds a later partner link's code to one without", () => {
+    const organic = buildAcquisitionTouch("?org=city-of-xyz", "/", "https://www.google.com/", now);
+    const partner = buildAcquisitionTouch("?ref=thando1", "/", "", now);
+    expect(nextAcquisitionTouch(null, partner)).toEqual(partner);
+    expect(nextAcquisitionTouch(organic, partner)).toEqual({
+      ...organic,
+      partnerCode: "THANDO1",
+    });
+    expect(
+      nextAcquisitionTouch(partner, buildAcquisitionTouch("?ref=other22", "/", "", now))
+    ).toBeNull();
+    expect(
+      nextAcquisitionTouch(organic, buildAcquisitionTouch("?utm_source=x", "/", "", now))
+    ).toBeNull();
+    expect(nextAcquisitionTouch(organic, null)).toBeNull();
   });
 });

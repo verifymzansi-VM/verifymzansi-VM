@@ -459,6 +459,17 @@ const READ_CAPS = [
     count: (r) => r.recent.length,
   },
   {
+    id: "LIM-F-my_partner_dashboard-2",
+    as: "member",
+    cap: 12,
+    seed: ({ user }, n) =>
+      `with p as (insert into private.partners(account_id,code,created_by) values(${lit(user.id)},upper(substr(md5(gen_random_uuid()::text),1,12)),gen_random_uuid()) returning id)
+       insert into private.partner_payouts(partner_id,amount_cents,commission_cents,clawback_cents,reference,reason,paid_by,request_id)
+       select p.id,10000,10000,0,'EFT '||g,'Monthly payout',gen_random_uuid(),gen_random_uuid() from p,generate_series(1,${n}) g;`,
+    sql: () => `select api.my_partner_dashboard() as r`,
+    count: (r) => r.payouts.length,
+  },
+  {
     id: "LIM-F-my_sponsorships",
     as: "member",
     cap: 100,

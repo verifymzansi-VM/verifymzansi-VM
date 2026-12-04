@@ -5,7 +5,7 @@ import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
 import { FoundationStaffCommandError, staffCommandRefusal } from "@/lib/foundation/staff-command";
 import {
   decideRestoredCommission,
-  PARTNER_MAX_RATE_BPS,
+  recordRestoredPartnerPayout,
   saveRestoredPartner,
 } from "@/lib/foundation/partners";
 import { assertStaffRefundApprovable } from "@/lib/foundation/ozow-refunds";
@@ -145,29 +145,34 @@ const schema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("partner.manage"),
     userId: uuid,
-    operation: z.enum(["create", "suspend", "activate", "rate"]),
+    operation: z.enum(["create", "suspend", "activate"]),
     values: z
       .object({
         code: z
           .string()
           .regex(/^[A-Za-z0-9]{4,16}$/)
           .optional(),
-        commissionBps: z.number().int().min(0).max(PARTNER_MAX_RATE_BPS).nullable().optional(),
         notes: z.string().max(1000).optional(),
       })
       .strict(),
     reason,
   }),
+  // Commissions are approved or reversed one by one, and paid only by a payout.
   z.object({
     action: z.literal("commission.manage"),
     commissionId: uuid,
-    operation: z.enum(["approve", "mark_paid", "reverse"]),
-    values: z
-      .object({
-        amountCents: z.number().int().min(0).optional(),
-        reference: z.string().max(120).optional(),
-      })
-      .strict(),
+    operation: z.enum(["approve", "reverse"]),
+    values: z.object({ amountCents: z.number().int().min(0).optional() }).strict(),
+    reason,
+  }),
+  // One bank transfer to a partner, recorded before it is made, for exactly
+  // the amount due the page showed (api.staff_record_partner_payout).
+  z.object({
+    action: z.literal("partner.payout"),
+    partnerId: uuid,
+    expectedCents: z.number().int().min(10_000).max(Number.MAX_SAFE_INTEGER),
+    reference: z.string().trim().min(3).max(120),
+    requestId: uuid,
     reason,
   }),
   z.object({
@@ -364,10 +369,9 @@ export async function POST(request: NextRequest) {
       if (body.action === "partner.manage") {
         const data = await saveRestoredPartner(api, {
           account_id: body.userId,
-          action: body.operation === "rate" ? "set_rate" : body.operation,
+          action: body.operation,
           reason: body.reason,
           code: body.values.code,
-          commission_bps: body.values.commissionBps ?? undefined,
           note: body.values.notes?.trim() || undefined,
         });
         return { success: true, data };
@@ -382,7 +386,16 @@ export async function POST(request: NextRequest) {
           commission_id: body.commissionId,
           action: body.operation,
           reason: body.reason,
-          ...(body.operation === "mark_paid" ? { reference: body.values.reference } : {}),
+        });
+        return { success: true, data };
+      }
+      if (body.action === "partner.payout") {
+        const data = await recordRestoredPartnerPayout(api, {
+          partner_id: body.partnerId,
+          expected_cents: body.expectedCents,
+          reference: body.reference,
+          reason: body.reason,
+          request_id: body.requestId,
         });
         return { success: true, data };
       }

@@ -83,6 +83,54 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Partner programme, 4 December 2026
+
+`20261204101513_partner_programme.sql` is pending (see the applied register).
+Columns on `private.partners` and `private.partner_commissions`, one new table
+(`private.partner_payouts`), four new API commands and 9 replaced function
+bodies; nothing removed or renamed (expand only).
+
+- **The partner agreement.** The partner accepts `partner-agreement-v1` on their
+  own page with their typed full name (`api.accept_partner_agreement`). Staff
+  can switch a partner on only after that (PT409 `partner_agreement_required`),
+  and a check keeps the agreement of every active partner on record.
+- **One commission rule.** `internal.payment_delivery_commission`, used by the
+  payment trigger, staff activation and bank transfer confirmation: 20% for
+  everyone (the stored rate is no longer read) of each amount excluding VAT, per
+  slot; never for a sponsor invoice payment, the partner's own account or any
+  account sharing their accepted ID review, or a payment made 12 months or more
+  after the member's first payment (refunded ones count).
+- **Payouts.** `api.staff_record_partner_payout` records one bank transfer
+  before it is made: it pays every approved commission whose payment has no
+  refund waiting and takes off every paid commission reversed since (a
+  clawback), once, for exactly the amount the page showed. At least R100; the
+  partner must be active with a current ID review; never by the partner, someone
+  they referred or anyone sharing an ID review with them; the same request id
+  returns the same payout. `staff_decide_commission` no longer marks one
+  commission paid (PT409 `use_partner_payout`).
+- **The code box.** `api.my_partner_code_box` and `api.enter_partner_code`: a
+  member links a partner's code within 7 days of sign-up, before their first
+  payment, while no partner is linked; it may replace a record naming no
+  partner.
+- **Reads.** The partner's page gains the agreement, the amount due, the
+  clawback and the last 12 payouts; the staff list gains each partner's
+  agreement and amount due. The privacy export adds the agreement and the
+  partner's payouts; retention deletes a payout on the tax-year rule once no
+  commission names it.
+
+Apply-first, only when the preflight counts no partner (the live website's
+strict readers of the partner page and the staff list then never see the new
+fields). No partner is switched on until the reworded Terms sentence about the
+"how you found us" record is live. Read-only preflight:
+`../preflight/20261204101513_partner_programme.check.sql` (expect one summary
+row reading "update not applied" and every count 0); rollback:
+`../rollback/20261204101513_partner_programme.down.sql` (before any partner
+exists, revert the website first; once one exists, run the rollback first, then
+revert the website; it refuses while any payout is recorded). Behaviour tests:
+`scripts/test-foundation-organisations.mjs`
+(`scripts/lib/foundation-partners-checks.mjs`) and
+`scripts/test-foundation-access-matrix.mjs`.
+
 ## Posting terms posting-v7: the institution badge, 3 December 2026
 
 `20261203225627_posting_terms_v7.sql` (launch checklist item 88, plan B5)
@@ -9883,5 +9931,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   already applied); posting-v7 published; accounts that accepted posting-v7: 0";
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
+- `20261204101513_partner_programme.sql`: pending; apply-first (before its pull
+  request merges)
 
 <!-- applied-register:end -->

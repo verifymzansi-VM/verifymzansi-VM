@@ -1,7 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PartnerDashboard } from "@/lib/partners/partner-overview";
+import { PARTNER_AGREEMENT_POINTS } from "@/lib/partners/partner-agreement";
 import { PartnerOverview } from "./partner-overview";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const NOW = new Date("2026-11-21T08:00:00.000Z");
 
@@ -42,6 +45,17 @@ function partner(overrides: Partial<PartnerDashboard> = {}): PartnerDashboard {
         manual: false,
       },
     ],
+    agreementAcceptedAt: "2026-11-01T08:00:00.000Z",
+    dueCents: 4500,
+    clawbackCents: 0,
+    payouts: [
+      {
+        id: "p1",
+        createdAt: "2026-11-05T08:00:00.000Z",
+        reference: "EFT VM-PART-0001",
+        amountCents: 30000,
+      },
+    ],
     ...overrides,
   };
 }
@@ -75,15 +89,59 @@ describe("PartnerOverview", () => {
     expect(within(band).getByText("From your latest 50 commissions.")).toBeVisible();
   });
 
-  it("states no commission rate or waiting period in numbers (owner decides them before sign-up opens)", () => {
+  it("states the rate, the 12 months, the 30-day wait and the R100 payout floor", () => {
     const { container } = render(
       <PartnerOverview partner={partner()} appUrl="https://verifymzansi.com" now={NOW} />
     );
     const text = container.textContent ?? "";
-    expect(text).toContain("You earn a share of each qualifying payment.");
-    expect(text).toContain("Commission is pending for a waiting period, then approved");
-    expect(text).not.toMatch(/\d+(\.\d+)?\s*%/);
-    expect(text).not.toMatch(/\d+[- ]days?\b/i);
+    expect(text).toContain("You earn 20% of what each business you refer pays");
+    expect(text).toContain("for 12 months from its first payment");
+    expect(text).toContain("Each commission waits 30 days");
+    expect(text).toContain("Paid monthly from R100.");
+  });
+
+  it("shows the agreement until the partner accepts it, and says nothing is earned before", () => {
+    render(
+      <PartnerOverview
+        partner={partner({ agreementAcceptedAt: null, status: "pending" })}
+        appUrl="https://verifymzansi.com"
+        now={NOW}
+      />
+    );
+    expect(screen.getByRole("heading", { name: "Partner agreement" })).toBeVisible();
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(
+      expect.arrayContaining([...PARTNER_AGREEMENT_POINTS])
+    );
+    expect(screen.getByRole("textbox", { name: "Your full name" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "I accept" })).toBeDisabled();
+    expect(screen.getByText(/You earn nothing until you accept/)).toBeVisible();
+  });
+
+  it("hides the agreement once accepted", () => {
+    render(<PartnerOverview partner={partner()} appUrl="https://verifymzansi.com" now={NOW} />);
+    expect(screen.queryByRole("heading", { name: "Partner agreement" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/You earn nothing until/)).not.toBeInTheDocument();
+  });
+
+  it("shows a refund to take back, and no negative next payout", () => {
+    render(
+      <PartnerOverview
+        partner={partner({ dueCents: -2000, clawbackCents: 6500 })}
+        appUrl="https://verifymzansi.com"
+        now={NOW}
+      />
+    );
+    const band = screen.getByRole("region", { name: "This month" });
+    expect(figure(band, "Next payout")).toBe("R0");
+    expect(figure(document.body, "Taken off your next payout")).toBe("R65");
+  });
+
+  it("lists payouts with their date, bank reference and amount", () => {
+    render(<PartnerOverview partner={partner()} appUrl="https://verifymzansi.com" now={NOW} />);
+    const list = screen.getByRole("heading", { name: "Payouts" }).nextSibling as HTMLElement;
+    expect(within(list).getByRole("listitem").textContent).toMatch(
+      /^R300.*5 Nov 2026 · EFT VM-PART-0001$/
+    );
   });
 
   it("shows progress counts and money by stage", () => {
@@ -104,7 +162,7 @@ describe("PartnerOverview", () => {
     expect(link).toHaveAttribute("download", "verifymzansi-partner-THANDO1.png");
   });
 
-  it("links to the partner rules and contact, and shows no booklet or statements", () => {
+  it("links to the partner guide, the partner rules and contact", () => {
     render(<PartnerOverview partner={partner()} appUrl="https://verifymzansi.com" now={NOW} />);
     expect(screen.getByRole("link", { name: "Partner rules" })).toHaveAttribute(
       "href",
@@ -114,7 +172,10 @@ describe("PartnerOverview", () => {
       "href",
       "/contact?topic=general_support"
     );
-    expect(screen.queryByText(/booklet|statement/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Partner guide" })).toHaveAttribute(
+      "href",
+      "/partner-programme"
+    );
   });
 
   it("keeps today's recent commission list: each payment's amount and its commission", () => {

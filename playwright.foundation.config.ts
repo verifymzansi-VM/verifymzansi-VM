@@ -47,6 +47,7 @@ const DESKTOP_ONLY_SPECS = [
   "institution-registration.spec.ts",
   "member-post-publish.spec.ts",
   "organisation-invite.spec.ts",
+  "partner-programme.spec.ts",
   "sign-in.spec.ts",
   "staff-bank-transfer.spec.ts",
   "staff-lost-days.spec.ts",

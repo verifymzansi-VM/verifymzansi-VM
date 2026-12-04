@@ -10,6 +10,10 @@ AS $function$
 declare actor uuid:=internal.staff_actor('partner:manage'); c private.partner_commissions; owner uuid;
 begin
   perform internal.organisation_reason(p_reason);
+  -- Commissions are paid only by a payout (api.staff_record_partner_payout),
+  -- which takes the bank reference.
+  if p_action='mark_paid' or p_reference is not null then
+    raise exception 'record a partner payout instead' using errcode='PT409',detail='use_partner_payout'; end if;
   select * into c from private.partner_commissions x where x.id=p_commission for update;
   if not found then raise exception 'commission not found' using errcode='PT404',detail='commission_unavailable'; end if;
   actor:=internal.staff_actor('partner:manage');
@@ -23,13 +27,6 @@ begin
     update private.partner_commissions set status='approved',approved_at=statement_timestamp(),approved_by=actor
       where id=c.id returning * into c;
     perform internal.notify_account(owner,'partner_commission_approved',c.id,null,null);
-  elsif p_action='mark_paid' then
-    if c.status<>'approved' then
-      raise exception 'commission is not approved' using errcode='PT409',detail='commission_state'; end if;
-    if p_reference is null or not internal.plain_text_valid(p_reference,3,120,false) then
-      raise exception 'payout reference required' using errcode='22023',detail='commission_invalid'; end if;
-    update private.partner_commissions set status='paid',paid_at=statement_timestamp(),paid_by=actor,
-      paid_reference=p_reference where id=c.id returning * into c;
   elsif p_action='reverse' then
     if c.status='reversed' then
       raise exception 'commission already reversed' using errcode='PT409',detail='commission_state'; end if;

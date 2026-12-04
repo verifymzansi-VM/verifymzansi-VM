@@ -346,6 +346,7 @@ const OWNER_TABLES = [
   ["member_invitation_events", `${ownEmail} or actor_id=$1`],
   ["signup_mode_events", "changed_by=$1"],
   ["partner_events", "partner_id in (select id from private.partners where account_id=$1)"],
+  ["partner_payouts", "partner_id in (select id from private.partners where account_id=$1)"],
   ["payment_activations", ownPayments],
   ["payment_lines", ownPayments],
   ["payment_problems", ownPayments],

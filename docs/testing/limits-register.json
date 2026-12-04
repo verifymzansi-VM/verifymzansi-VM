@@ -2,6 +2,105 @@
   "about": "Every limit the system enforces, where it is enforced and the test that proves it. Checked by scripts/check-limits-register.mjs (CI job foundation-replay); see docs/testing/limits-register.md.",
   "limits": [
     {
+      "id": "LIM-APP-foundation-partner-code",
+      "title": "Request body cap for /api/foundation/partner/code",
+      "value": 1024,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/app/api/foundation/partner/code/route.ts",
+          "contains": "maxBytes: 1024"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/__tests__/limits/route-body-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-my_partner_dashboard-2",
+      "title": "internal.my_partner_dashboard: returns at most the latest 12 payouts",
+      "value": "limit 12",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/my_partner_dashboard.sql",
+          "symbol": "internal.my_partner_dashboard",
+          "contains": "order by z.created_at desc,z.id desc limit 12) y));"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-reads.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-staff_record_partner_payout",
+      "title": "A partner payout is at least R100 (less carries over)",
+      "value": "10000 cents",
+      "category": "money",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/staff_record_partner_payout.sql",
+          "symbol": "internal.staff_record_partner_payout",
+          "contains": "if paid_cents-claw_cents<10000 then"
+        },
+        {
+          "file": "database/foundation/current/tables/private/partner_payouts.sql",
+          "contains": "constraint partner_payouts_amount_check CHECK (amount_cents >= 10000 AND clawback_cents >= 0 AND amount_cents = (commission_cents - clawback_cents))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/lib/foundation-partners-checks.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-payment_delivery_commission",
+      "title": "Commission only on payments within 12 months of the member's first payment",
+      "value": "12 months",
+      "category": "range",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/payment_delivery_commission.sql",
+          "symbol": "internal.payment_delivery_commission",
+          "contains": "if pay.completed_at >= first_paid + interval '12 months' then return 0; end if;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/lib/foundation-partners-checks.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-my_partner_code_box",
+      "title": "The partner code box is open for 7 days after sign-up",
+      "value": "7 days",
+      "category": "expiry",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/my_partner_code_box.sql",
+          "symbol": "internal.my_partner_code_box",
+          "contains": "u.created_at>statement_timestamp()-interval '7 days'"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/lib/foundation-partners-checks.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-APP-account-delete",
       "title": "Request body cap for /api/account/delete",
       "value": 1024,
@@ -2676,7 +2775,7 @@
         {
           "file": "database/foundation/current/functions/internal/get_frontend_partner_admin.sql",
           "symbol": "internal.get_frontend_partner_admin",
-          "contains": "from private.partners p left join private.profiles pr on pr.account_id=p.account_id order by p.created_at desc,p.id desc limit 500)x),'[]'::jsonb),"
+          "contains": "cross join lateral (select internal.partner_due(p.id) due) d order by p.created_at desc,p.id desc limit 500)x),'[]'::jsonb),"
         }
       ],
       "tests": [
@@ -4439,7 +4538,7 @@
         {
           "file": "database/foundation/current/functions/internal/my_partner_dashboard.sql",
           "symbol": "internal.my_partner_dashboard",
-          "contains": "order by x.created_at desc,x.id desc limit 50) c));"
+          "contains": "order by x.created_at desc,x.id desc limit 50) c),"
         }
       ],
       "tests": [
@@ -9481,6 +9580,62 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"partner:attribution\": [{ limit: 10, ttl: 3600 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-partner-code",
+      "title": "Shared rate limit for \"partner:code\"",
+      "value": "5 per minute, 20 per day",
+      "category": "rate",
+      "action": "partner:code",
+      "tiers": [
+        {
+          "limit": 5,
+          "ttl": 60
+        },
+        {
+          "limit": 20,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"partner:code\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-partner-agreement",
+      "title": "Shared rate limit for \"partner:agreement\"",
+      "value": "10 per hour",
+      "category": "rate",
+      "action": "partner:agreement",
+      "tiers": [
+        {
+          "limit": 10,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"partner:agreement\": [{ limit: 10, ttl: 3600 }],"
         }
       ],
       "tests": [
