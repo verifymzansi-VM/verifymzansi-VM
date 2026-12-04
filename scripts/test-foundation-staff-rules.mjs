@@ -42,20 +42,148 @@ import {
   publishFixtureBusiness,
 } from "./lib/foundation-trusted-posting-fixture.mjs";
 
-/** The requester's own rows of the datasets whose rows name nobody, so only
- * their number shows another member's rows (table, owner column). */
-const ANONYMOUS_ROW_DATASETS = {
-  phone_verification: ["private.verification_phone_proofs", "owner_id"],
-  listing_drafts: ["private.listing_price_drafts", "owner_id"],
-  slot_packages: ["private.slot_packages", "owner_id"],
-  entitlements: ["private.entitlements", "owner_id"],
-  communication_choices: ["private.communication_choice_events", "account_id"],
-  posting_terms: ["private.posting_terms_acceptances", "owner_id"],
-  verification_cases: ["private.evidence_cases", "subject_id"],
-  evidence_metadata: ["private.evidence_artifacts", "owner_id"],
-  media_metadata: ["private.media_objects", "owner_id"],
-  locality_verification: ["private.verification_localities", "owner_id"],
-  post_likes: ["private.post_likes", "account_id"],
+/**
+ * Whose rows each dataset of internal.frontend_privacy_export_data holds,
+ * written out again from the tables (not read from the export): `rows` is a
+ * FROM clause with `$1` for the account, `key` the exported columns that tell
+ * one row from another. The access-export checks compare every dataset's keys
+ * with the requester's rows exactly, and look for none of a second member's
+ * rows in the same tables.
+ */
+const DATASET_ROWS = {
+  profile: { rows: "private.profiles x where x.account_id=$1", key: ["account_id"] },
+  account: { rows: "auth.users x where x.id=$1 and x.deleted_at is null", key: ["id"] },
+  listing_drafts: {
+    rows: "private.listing_price_drafts x where x.owner_id=$1",
+    key: ["expires_at"],
+  },
+  post_templates: { rows: "private.post_templates x where x.owner_id=$1", key: ["id"] },
+  posts: { rows: "private.posts x where x.owner_id=$1", key: ["id"] },
+  post_reviews: {
+    rows: "private.moderation_log x join private.posts p on p.id=x.post_id where p.owner_id=$1",
+    key: ["post_id", "decided_at"],
+  },
+  media_metadata: { rows: "private.media_objects x where x.owner_id=$1", key: ["id"] },
+  payments: { rows: "private.payments x where x.owner_id=$1", key: ["id"] },
+  invoices: {
+    rows: "private.invoices x join private.payments p on p.id=x.payment_id where p.owner_id=$1",
+    key: ["id"],
+  },
+  customer_invoices: {
+    rows: "private.customer_invoices x where x.account_id=$1",
+    key: ["invoice_number"],
+  },
+  bank_transfers: { rows: "private.invoice_transfers x where x.account_id=$1", key: ["id"] },
+  entitlements: { rows: "private.entitlements x where x.owner_id=$1", key: ["id"] },
+  house_slot_events: {
+    rows: "private.house_slot_events x join private.entitlements e on e.id=x.entitlement_id where e.owner_id=$1",
+    key: ["entitlement_id", "recorded_at"],
+  },
+  lost_day_additions: {
+    rows: "private.lost_day_additions x join private.entitlements e on e.id=x.entitlement_id where e.owner_id=$1",
+    key: ["entitlement_id", "created_at"],
+  },
+  slot_packages: { rows: "private.slot_packages x where x.owner_id=$1", key: ["id"] },
+  package_invoice_requests: {
+    rows: "private.package_invoice_requests x where x.account_id=$1",
+    key: ["id"],
+  },
+  post_activations: {
+    rows: "private.post_activations x where x.owner_id=$1",
+    key: ["post_id", "activated_at"],
+  },
+  event_submissions: {
+    rows: "private.event_submissions x where x.owner_id=$1",
+    key: ["post_id", "submitted_at"],
+  },
+  introductory_trials: {
+    rows: "private.post_trial_claims x where x.owner_id=$1",
+    key: ["post_id"],
+  },
+  posting_terms: {
+    rows: "private.posting_terms_acceptances x where x.owner_id=$1",
+    key: ["version", "accepted_at"],
+  },
+  signup_terms: {
+    rows: "private.signup_terms_acceptances x where x.account_id=$1",
+    key: ["version", "accepted_at"],
+  },
+  communication_choices: {
+    rows: "private.communication_choice_events x where x.account_id=$1",
+    key: ["purpose", "recorded_at"],
+  },
+  verification_cases: { rows: "private.evidence_cases x where x.subject_id=$1", key: ["id"] },
+  verification_reviews: {
+    rows: "private.verification_return_requests x join private.evidence_cases c on c.id=x.case_id where c.subject_id=$1",
+    key: ["case_id", "created_at"],
+  },
+  evidence_metadata: { rows: "private.evidence_artifacts x where x.owner_id=$1", key: ["id"] },
+  phone_verification: {
+    rows: "private.verification_phone_proofs x where x.owner_id=$1",
+    key: ["phone", "verified_at"],
+  },
+  locality_verification: {
+    rows: "private.verification_localities x where x.owner_id=$1",
+    key: ["city_id", "confirmed_at"],
+  },
+  locality_changes: {
+    rows: "private.verification_locality_changes x where x.owner_id=$1",
+    key: ["to_city_id", "changed_at"],
+  },
+  enquiries_sent: { rows: "private.enquiries x where x.sender_account_id=$1", key: ["id"] },
+  // Enquiries other people sent about the requester's posts, with their
+  // words: the dataset means to include them (rows whose owner_id is the
+  // requester). The fixture's enquiries come from a third member, not from
+  // the second member, so the second member's words never appear.
+  enquiries_received: { rows: "private.enquiries x where x.owner_id=$1", key: ["id"] },
+  // Likes and reports name the third member's post they are about, by id only.
+  post_likes: {
+    rows: "private.post_likes x where x.account_id=$1",
+    key: ["post_id", "created_at"],
+  },
+  // One summary row: its total is the requester's like count.
+  post_likes_summary: {
+    rows: "(select count(*) total from private.post_likes l where l.account_id=$1) x",
+    key: ["total"],
+    summary: true,
+  },
+  notifications: { rows: "private.notifications x where x.account_id=$1", key: ["id"] },
+  reports_submitted: { rows: "private.reports x where x.reporter_id=$1", key: ["id"] },
+  moderation_decisions: {
+    rows: "private.frontend_appealable_actions x where x.account_id=$1",
+    key: ["id"],
+  },
+  appeals: { rows: "private.frontend_appeals x where x.appellant_id=$1", key: ["id"] },
+  // The organisation datasets name the organisation (both export members
+  // joined the same one): its id is not another member's data.
+  organisation_applications: {
+    rows: "private.organisation_applications x where x.applicant_id=$1",
+    key: ["id"],
+  },
+  organisation_affiliations: {
+    rows: "private.organisation_affiliations x where x.account_id=$1",
+    key: ["id"],
+  },
+  organisation_roles: {
+    rows: "private.organisation_admins x where x.account_id=$1",
+    key: ["organisation_id", "created_at"],
+  },
+  institution_registrations: {
+    rows: "private.organisation_registrations x where x.applicant_id=$1",
+    key: ["id"],
+  },
+  sponsorships: { rows: "private.organisation_sponsorships x where x.owner_id=$1", key: ["id"] },
+  partner_account: { rows: "private.partners x where x.account_id=$1", key: ["id"] },
+  partner_commissions: {
+    rows: "private.partner_commissions x join private.partners p on p.id=x.partner_id where p.account_id=$1",
+    key: ["id"],
+  },
+  acquisition: {
+    rows: "private.account_acquisitions x where x.account_id=$1",
+    key: ["first_touch_at", "recorded_at"],
+  },
+  account_closure: { rows: "private.account_closures x where x.user_id=$1", key: ["closed_at"] },
+  data_requests: { rows: "private.privacy_requests x where x.subject_user_id=$1", key: ["id"] },
 };
 
 /** Every dataset of internal.frontend_privacy_export_data, in its order. */
@@ -1120,23 +1248,37 @@ console.log(
 /**
  * An access export (api.export_frontend_privacy_request, launch checklist
  * item 97): two members with the same kinds of records (each verified, with a
- * live business, a listing price draft, a paid Multi-listing package and a template, communication choices, a
- * like and a report on a third member's post, and an access request); the
- * export of one holds every dataset, each record the member made, and nothing
- * that names or belongs to the other.
+ * live business, a listing price draft, a paid Multi-listing package and a
+ * template, communication choices, a like and a report on a third member's
+ * post, an access request, and rows in every other dataset from
+ * seedEveryDataset); the export of one holds every dataset, exactly the
+ * member's own rows in each (DATASET_ROWS), and nothing that names or belongs
+ * to the other.
  */
 async function accessExport(area, kit) {
   const { rpc, call, sql, createUser, createStaff, fixture, admin } = area;
   const reviewer = await createStaff("export-reviewer", "governor");
   await fixture.ready(reviewer);
   const third = await createUser("export-third");
-  await fixture.ready(third);
+  third.ready = await fixture.ready(third);
+  third.name = `Thandi Third ${randomUUID().slice(0, 8)}`;
   const theirs = await publishFixtureBusiness({
     call,
     sql,
     owner: third,
     reviewer,
     title: "Synthetic export third business",
+  });
+  // A fourth member's business: the requester likes it too, so the two
+  // export members have different like totals.
+  const fourth = await createUser("export-fourth");
+  await fixture.ready(fourth);
+  const fourths = await publishFixtureBusiness({
+    call,
+    sql,
+    owner: fourth,
+    reviewer,
+    title: "Synthetic export fourth business",
   });
   const member = async (label) => {
     const who = await createUser(label);
@@ -1212,6 +1354,26 @@ async function accessExport(area, kit) {
   );
   const requester = await member("export-requester");
   const other = await member("export-other");
+  await call(
+    "set_post_like",
+    { p_post_id: fourths.id, p_device: randomUUID(), p_account: requester.id, p_liked: true },
+    null,
+    true
+  );
+  // Every other dataset: the same kinds of rows for both members.
+  const moderator = await createStaff("export-moderator", "moderator");
+  await fixture.ready(moderator);
+  const world = { call, sql, admin, moderator, third, theirs, org: exportOrganisation(sql) };
+  for (const who of [requester, other]) await seedEveryDataset(world, who);
+  // Each member earns a partner commission on the OTHER member's payment, so
+  // the partner and the payer differ: an export that picked commissions by
+  // payer would show the second member's commission.
+  for (const [partner, payer] of [
+    [requester, other],
+    [other, requester],
+  ])
+    sql(`insert into private.partner_commissions(partner_id,payment_id,referred_account_id,base_cents,rate_bps,amount_cents,eligible_at)
+      select p.id,'${payer.payment}','${payer.id}',6900,1000,690,now() from private.partners p where p.account_id='${partner.id}';`);
 
   const id = requester.request.id;
   const revision = () =>
@@ -1224,6 +1386,8 @@ async function accessExport(area, kit) {
     );
   await handle("approve");
   await handle("verify_identity");
+  // Read before the export, which adds the requester's bell notice.
+  const expected = { requester: datasetKeys(sql, requester.id), other: datasetKeys(sql, other.id) };
   const exported = await call(
     "export_frontend_privacy_request",
     { p_case: id, p_revision: revision() },
@@ -1237,7 +1401,143 @@ async function accessExport(area, kit) {
     requester
   );
   assert.equal(refusedForOwn.status, 403);
-  return { exported, requester, other, third, theirs, sql };
+  return { exported, requester, other, third, fourth, theirs, sql, expected, admin, moderator };
+}
+
+/** An organisation both export members apply to, are linked to and help run. */
+function exportOrganisation(sql) {
+  const slug = `export-org-${randomUUID().slice(0, 8)}`;
+  return sql(
+    `insert into private.organisations(slug,name) values('${slug}','Synthetic export organisation') returning id;`
+  );
+}
+
+/**
+ * Rows of the datasets the shared fixture leaves empty, the same kinds for
+ * each export member, written as the database owner (a warning and its appeal
+ * go through the production commands). Enquiries in both directions are with
+ * the third member, never between the two export members.
+ */
+async function seedEveryDataset({ call, sql, admin, moderator, third, theirs, org }, who) {
+  const tag = randomUUID().slice(0, 8);
+  const entitlement = sql(
+    `select id from private.entitlements where owner_id='${who.id}' order by created_at,id limit 1;`
+  );
+  const plan = sql(`select id from private.plan_versions order by id limit 1;`);
+  const year = "extract(year from internal.customer_invoice_day(statement_timestamp()))::integer";
+  // A warning on the member's business (reported by the third member) and
+  // the member's appeal against it: a moderation decision, an appeal and a
+  // bell notice.
+  const report = await call(
+    "submit_frontend_report",
+    {
+      p_post_id: who.post.id,
+      p_kind: "business",
+      p_reason: "spam",
+      p_description: "A synthetic report description",
+      p_reporter_ip_hmac: createHash("sha256").update(`export-${tag}`).digest("base64url"),
+      p_reporter_id: third.id,
+    },
+    null,
+    true
+  );
+  const lease = await call("claim_queue_item", { p_subject: "report", p_id: report.id }, moderator);
+  await call(
+    "execute_frontend_report_action_v2",
+    {
+      p_report: report.id,
+      p_expected_revision: Number(
+        sql(`select revision from private.reports where id='${report.id}';`)
+      ),
+      p_claim_generation: lease.claim_generation,
+      p_claim_nonce: lease.claim_nonce,
+      p_action: "warn",
+      p_reason: "Synthetic account warning",
+      p_duration_days: null,
+      p_emergency: false,
+      p_expected_post_revision: null,
+    },
+    moderator
+  );
+  const receipt = sql(
+    `select id from private.frontend_report_action_receipts where report_id='${report.id}' and action='warn';`
+  );
+  await call(
+    "submit_my_frontend_appeal",
+    { p_action: receipt, p_reason: "Synthetic appeal against the warning on my business" },
+    who
+  );
+  // One transaction: the invoice counter is checked at commit.
+  sql(`begin;
+    insert into private.invoices(payment_id,invoice_number,amount_ex_vat_cents,vat_cents,total_cents,description)
+      select '${who.payment}','EXPORT-${tag}',6000,900,6900,'Synthetic export invoice'
+      where not exists(select 1 from private.invoices where payment_id='${who.payment}');
+    insert into private.customer_invoice_numbers(invoice_year,last_number) values(${year},1)
+      on conflict (invoice_year) do update set last_number=private.customer_invoice_numbers.last_number+1;
+    insert into private.customer_invoices(invoice_number,invoice_year,sequence_number,account_id,plan_version_id,slots,
+        unit_price_cents,total_cents,description,due_on,issued_by,issue_reason,request_id,seller)
+      select 'VM-'||n.invoice_year||'-'||lpad(n.last_number::text,6,'0'),n.invoice_year,n.last_number,
+        '${who.id}','${plan}',1,6900,6900,'Synthetic export invoice',current_date+7,'${admin.id}',
+        'Synthetic export fixture','${randomUUID()}','{}'
+      from private.customer_invoice_numbers n where n.invoice_year=${year};
+    insert into private.invoice_transfers(account_id,plan_version_id,slots,amount_received_cents,bank_reference,cleared_on,
+        cooling_off_waiver_confirmed,reason,recorded_by)
+      values('${who.id}','${plan}',1,6900,'EXPORT ${tag}',current_date,true,'Synthetic export fixture','${admin.id}');
+    insert into private.house_slot_events(entitlement_id,action,ends_at,approved_by,reason)
+      values('${entitlement}','granted',now()+interval '30 days','${admin.id}','Synthetic export fixture');
+    insert into private.lost_day_additions(request_id,entitlement_id,actor_id,days,starts_before,starts_after,ends_before,ends_after,reason)
+      values('${randomUUID()}','${entitlement}','${admin.id}',1,now(),now(),now(),now()+interval '1 day','Synthetic export fixture');
+    insert into private.package_invoice_requests(account_id,member_request_id,plan_version_id,term_days,slots,unit_price_cents,
+        total_cents,consent_at,consent_version)
+      values('${who.id}','${randomUUID()}','${plan}',30,5,6900,34500,now(),'invoice-cooling-off-v1');
+    insert into private.event_submissions(owner_id,post_id) values('${who.id}',gen_random_uuid());
+    insert into private.post_trial_claims(post_id,owner_id,trial_entitlement_id)
+      values('${who.post.id}','${who.id}','${entitlement}') on conflict (post_id) do nothing;
+    insert into private.signup_terms_acceptances(account_id,version,document_hash,method)
+      select '${who.id}',version,document_hash,'email_form' from private.posting_terms_versions order by version desc limit 1;
+    insert into private.verification_return_requests(case_id,case_version,reason,reviewer_id)
+      select id,1,'Synthetic export fixture','${admin.id}' from private.evidence_cases
+      where subject_id='${who.id}' order by created_at,id limit 1;
+    insert into private.verification_locality_changes(owner_id,from_province_id,from_city_id,to_province_id,to_city_id)
+      values('${who.id}','kzn','kzn_durban','gp','gp_johannesburg');
+    insert into private.enquiries(request_id,post_id,owner_id,sender_account_id,buyer_name,buyer_email,buyer_phone,
+        email_confirmed,message,created_at,retain_until)
+      values('${randomUUID()}','${theirs.id}','${third.id}','${who.id}',null,'sender-${tag}@example.invalid',null,true,
+        'Synthetic export enquiry sent',statement_timestamp(),statement_timestamp()+interval '12 months'),
+        ('${randomUUID()}','${who.post.id}','${who.id}','${third.id}','${third.name}','${third.email}','${third.ready.phone}',true,
+        'Synthetic export enquiry received',statement_timestamp(),statement_timestamp()+interval '12 months');
+    with application as (
+      insert into private.organisation_applications(organisation_id,post_id,applicant_id,share_representative_name,consented_at)
+        values('${org}','${who.post.id}','${who.id}',false,now()) returning id)
+    , affiliation as (
+      insert into private.organisation_affiliations(organisation_id,post_id,post_kind,application_id,confirmed_by,account_id)
+        select '${org}','${who.post.id}','business',id,'${admin.id}','${who.id}' from application returning id)
+    insert into private.organisation_sponsorships(organisation_id,affiliation_id,post_id,owner_id,sponsor_type,requested_by)
+      select '${org}',id,'${who.post.id}','${who.id}','organisation','${admin.id}' from affiliation;
+    insert into private.organisation_admins(organisation_id,account_id,role,added_by)
+      values('${org}','${who.id}','admin','${admin.id}');
+    insert into private.organisation_registrations(applicant_id,name,organisation_type,official_email,letter_mime,letter_digest)
+      values('${who.id}','Synthetic export chamber ${tag}','chamber_of_commerce','chamber-${tag}@example.invalid',
+        'application/pdf','${createHash("sha256").update(tag).digest("hex")}');
+    insert into private.partners(account_id,code,created_by)
+      values('${who.id}','EXP${tag
+        .replace(/[^0-9a-f]/g, "")
+        .toUpperCase()
+        .slice(0, 8)}','${admin.id}');
+    insert into private.account_acquisitions(account_id,source,first_touch_at)
+      values('${who.id}','direct',now()-interval '1 day')
+      on conflict (account_id) do nothing;
+    commit;`);
+  // A closure record. Closing clears the member's templates (trigger
+  // post_templates_account_closed); the fixture puts them back so the one
+  // export holds both datasets.
+  sql(`begin;
+    create temp table kept_templates on commit drop as
+      select * from private.post_templates where owner_id='${who.id}';
+    insert into private.account_closures(user_id,closed_at,evidence_delete_after)
+      values('${who.id}',statement_timestamp(),statement_timestamp()+interval '90 days');
+    insert into private.post_templates select * from kept_templates;
+    commit;`);
 }
 
 function exportHoldsEveryDataset({ exported, requester, theirs }) {
@@ -1265,7 +1565,7 @@ function exportHoldsEveryDataset({ exported, requester, theirs }) {
   has("phone_verification", (row) => row.verified_at);
   has("locality_verification", (row) => row.city_id === "gp_johannesburg");
   has("post_likes", (row) => row.post_id === theirs.id);
-  assert.equal(datasets.post_likes_summary[0].total, 1);
+  assert.equal(datasets.post_likes_summary[0].total, 2);
   has(
     "reports_submitted",
     (row) => row.post_id === theirs.id && row.description.includes(requester.marker)
@@ -1273,12 +1573,51 @@ function exportHoldsEveryDataset({ exported, requester, theirs }) {
   has("data_requests", (row) => row.id === exported.request_id);
 }
 
-function exportHoldsOnlyTheRequester({ exported, requester, other, third, sql }) {
-  // Exactly the requester's rows where a row names nobody.
-  for (const [dataset, [table, owner]] of Object.entries(ANONYMOUS_ROW_DATASETS)) {
-    const own = Number(sql(`select count(*) from ${table} where ${owner}='${requester.id}';`));
-    assert.ok(own > 0, `${dataset}: the requester has rows`);
-    assert.equal(exported.datasets[dataset].length, own, `${dataset}: only the requester's rows`);
+/** The keys (DATASET_ROWS) of one account's rows of every dataset, as
+ * to_jsonb writes each value, read from the tables. */
+function datasetKeys(sql, account) {
+  const parts = Object.entries(DATASET_ROWS).map(([dataset, { rows, key }]) => {
+    const value = key.map((column) => `coalesce(to_jsonb(x.${column})#>>'{}','')`).join(",");
+    return `'${dataset}',(select coalesce(jsonb_agg(concat_ws('|',${value})),'[]') from ${rows.replaceAll("$1", `'${account}'`)})`;
+  });
+  const keys = JSON.parse(sql(`select jsonb_build_object(${parts.join(",")});`));
+  for (const dataset of Object.keys(keys)) keys[dataset].sort();
+  return keys;
+}
+
+/** The keys of the exported rows of one dataset. */
+function exportedKeys(rows, key) {
+  return rows
+    .map((row) => key.map((column) => (row[column] == null ? "" : String(row[column]))).join("|"))
+    .sort();
+}
+
+function exportHoldsOnlyTheRequester({
+  exported,
+  other,
+  third,
+  fourth,
+  expected,
+  admin,
+  moderator,
+}) {
+  assert.deepEqual(Object.keys(DATASET_ROWS).sort(), [...EXPORT_DATASETS].sort());
+  for (const [dataset, { key, summary }] of Object.entries(DATASET_ROWS)) {
+    const own = expected.requester[dataset];
+    const theirs = expected.other[dataset];
+    const found = exportedKeys(exported.datasets[dataset], key);
+    // Both members have rows in the dataset's tables, so a missing owner
+    // filter would show the second member's rows.
+    if (summary) {
+      assert.ok(Number(own[0]) > 0 && Number(theirs[0]) > 0, `${dataset}: both members have rows`);
+    } else {
+      assert.ok(own.length > 0, `${dataset}: the requester has rows`);
+      assert.ok(theirs.length > 0, `${dataset}: the second member has rows`);
+      for (const row of found)
+        assert.equal(theirs.includes(row), false, `${dataset}: the second member's row ${row}`);
+    }
+    // Exactly the requester's rows: every one of them and nothing else.
+    assert.deepEqual(found, own, `${dataset}: exactly the requester's rows`);
   }
   // Not the other member's account, email, phone, posts, records or words.
   const text = JSON.stringify(exported);
@@ -1292,7 +1631,21 @@ function exportHoldsOnlyTheRequester({ exported, requester, other, third, sql })
     other.payment,
   ])
     assert.equal(text.includes(value), false, `the export names the other member's ${value}`);
-  // Nor the third member's account (whose post the requester liked and reported).
-  for (const value of [third.id, third.email])
-    assert.equal(text.includes(value), false, `the export names the third member's ${value}`);
+  // Nor the third and fourth members' accounts (whose posts the requester
+  // liked and reported), nor the third member's contact details from the
+  // enquiry they sent, nor the staff who handled the member's records.
+  for (const value of [
+    third.id,
+    third.email,
+    third.name,
+    third.ready.phone,
+    fourth.id,
+    fourth.email,
+    admin.id,
+    moderator.id,
+  ])
+    assert.equal(text.includes(value), false, `the export names ${value}`);
+  // A received enquiry keeps only its message: never the sender's details.
+  for (const row of exported.datasets.enquiries_received)
+    assert.deepEqual(Object.keys(row).sort(), ["created_at", "id", "message", "post_id", "status"]);
 }
