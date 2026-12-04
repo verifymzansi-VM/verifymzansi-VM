@@ -1186,3 +1186,258 @@ export async function testOrganisationInvoicesAndRegistrations(world) {
   assert.equal(leavingCases(), "0");
   record("organisations-erasure-and-retention-remove-links-registrations-and-letter-cases");
 }
+
+/**
+ * The three staff organisation commands the restored staff workspace calls
+ * (launch checklist item 97), as PostgREST calls them: saving an organisation
+ * profile (save_frontend_organisation_profile), revoking an administrator
+ * invitation (revoke_organisation_invite) and listing an organisation's
+ * programme showcases (staff_list_programme_showcases). Only staff with
+ * organisation:manage (an admin) run them; a governor, a verified member,
+ * the admin's own session before its authenticator code and anyone signed
+ * out are refused, and a refusal changes nothing.
+ */
+export async function testStaffOrganisationCommands(world) {
+  const { createUser, rpc, sql, record, stage } = world;
+  const admin = world.admin;
+  const member = await createUser("org-staff-member");
+  const invitedA = await createUser("org-staff-invited-a");
+  const invitedB = await createUser("org-staff-invited-b");
+  for (const who of [member, invitedA, invitedB]) await world.fixture.ready(who);
+  const reason = "Synthetic staff organisation check";
+  const asAdmin = async (name, body) => {
+    await admin.refresh();
+    return rpc(name, body, admin.token);
+  };
+  const ok = (response) => {
+    assert.equal(response.status, 200, JSON.stringify(response.data));
+    return response.data;
+  };
+  const refused = (response, status, detail) => {
+    assert.equal(response.status, status, JSON.stringify(response.data));
+    if (detail) assert.equal(response.data.details, detail);
+  };
+  /** Each caller without organisation:manage, with the status it is refused with. */
+  const outsiders = async () => {
+    await world.reviewer.refresh();
+    return [
+      [world.reviewer.token, 403],
+      [member.token, 403],
+      [admin.aal1, 403],
+      [null, 401],
+    ];
+  };
+  const suffix = () => randomBytes(3).toString("hex");
+  const orgRow = (id) =>
+    sql(
+      `select slug||'|'||name||'|'||coalesce(description,'')||'|'||is_public||'|'||admin_limit||'|'||revision from private.organisations where id='${id}';`
+    );
+  const events = (org, action) =>
+    sql(
+      `select count(*) from private.organisation_events where organisation_id='${org}' and action='${action}';`
+    );
+
+  stage("save_frontend_organisation_profile: staff only, allowlisted, private on creation");
+  const slugA = "synthetic-staff-a-" + suffix();
+  const create = (slug, patch, who = admin.token, why = reason) =>
+    rpc("save_frontend_organisation_profile", { p_slug: slug, p_patch: patch, p_reason: why }, who);
+  for (const [who, status] of await outsiders())
+    refused(await create(slugA, { name: "Synthetic Outsider Chamber" }, who), status);
+  // A bad address, a key outside the allowlist, or a visibility switch on a
+  // new organisation (it stays private until reviewed).
+  for (const [slug, patch] of [
+    ["Bad Slug", { name: "Synthetic Chamber" }],
+    [slugA, { name: "Synthetic Chamber", admin_limit: 50 }],
+    [slugA, { name: "Synthetic Chamber", programme_status: "active" }],
+    [slugA, { name: "Synthetic Chamber", is_public: true }],
+    [slugA, { name: "Synthetic Chamber", show_on_home: true }],
+  ]) {
+    await admin.refresh();
+    refused(await create(slug, patch), 400, "organisation_invalid");
+  }
+  await admin.refresh();
+  refused(
+    await create(slugA, { name: "Synthetic Chamber" }, admin.token, "no"),
+    400,
+    "reason_required"
+  );
+  // An id needs its expected revision.
+  refused(
+    await asAdmin("save_frontend_organisation_profile", {
+      p_slug: slugA,
+      p_patch: { name: "Synthetic Chamber" },
+      p_reason: reason,
+      p_id: randomUUID(),
+    }),
+    400,
+    "organisation_invalid"
+  );
+  assert.equal(sql(`select count(*) from private.organisations where slug='${slugA}';`), "0");
+  await admin.refresh();
+  const made = ok(
+    await create(slugA, {
+      name: "Synthetic Staff Chamber",
+      organisation_type: "chamber_of_commerce",
+      description: "Synthetic chamber for staff checks.",
+    })
+  );
+  assert.deepEqual(made, { id: made.id, slug: slugA, revision: 2 });
+  assert.equal(
+    orgRow(made.id),
+    `${slugA}|Synthetic Staff Chamber|Synthetic chamber for staff checks.|false|3|2`
+  );
+  assert.equal(events(made.id, "organisation_created"), "1");
+  assert.equal(events(made.id, "organisation_updated"), "1");
+  await admin.refresh();
+  const other = ok(
+    await create("synthetic-staff-b-" + suffix(), { name: "Synthetic Other Chamber" })
+  );
+  const save = (who, id, expected, slug, patch) =>
+    rpc(
+      "save_frontend_organisation_profile",
+      { p_slug: slug, p_patch: patch, p_reason: reason, p_id: id, p_expected: expected },
+      who
+    );
+  const before = orgRow(made.id);
+  for (const [who, status] of await outsiders())
+    refused(await save(who, made.id, 2, slugA, { description: "Outsider edit." }), status);
+  await admin.refresh();
+  refused(
+    await save(admin.token, made.id, 1, slugA, { description: "Stale edit." }),
+    409,
+    "organisation_changed"
+  );
+  await admin.refresh();
+  refused(
+    await save(admin.token, made.id, 2, slugA, { description: "Limit edit.", admin_limit: 50 }),
+    400,
+    "organisation_invalid"
+  );
+  await admin.refresh();
+  refused(
+    await save(admin.token, made.id, 2, other.slug, { description: "Taken address." }),
+    409,
+    "organisation_slug_taken"
+  );
+  await admin.refresh();
+  refused(
+    await save(admin.token, randomUUID(), 1, slugA, { description: "Nobody." }),
+    404,
+    "organisation_unavailable"
+  );
+  assert.equal(orgRow(made.id), before);
+  const renamed = slugA + "-new";
+  await admin.refresh();
+  assert.deepEqual(
+    ok(
+      await save(admin.token, made.id, 2, renamed, {
+        description: "Synthetic edited description.",
+      })
+    ),
+    { id: made.id, slug: renamed, revision: 3 }
+  );
+  assert.equal(
+    orgRow(made.id),
+    `${renamed}|Synthetic Staff Chamber|Synthetic edited description.|false|3|3`
+  );
+  assert.equal(events(made.id, "organisation_updated"), "2");
+  record(
+    "organisation-profile-save-staff-only-allowlisted-private-new-revision-fenced-slug-unique"
+  );
+
+  stage("revoke_organisation_invite: staff only, an open invitation, once, with a reason");
+  const tokenHash = () => createHash("sha256").update(randomBytes(32)).digest("hex");
+  const invite = async (user) => {
+    const hashed = tokenHash();
+    const result = ok(
+      await asAdmin("invite_organisation_admin", {
+        p_org: made.id,
+        p_email: user.email,
+        p_token_hash: hashed,
+        p_reason: reason,
+      })
+    );
+    return { id: result.invite_id, hashed };
+  };
+  const inviteRow = (id) =>
+    sql(
+      `select (accepted_at is not null)::text||'|'||(revoked_at is not null)::text||'|'||coalesce(revoked_by::text,'') from private.organisation_invites where id='${id}';`
+    );
+  const revoke = (who, id, why = reason) =>
+    rpc("revoke_organisation_invite", { p_invite: id, p_reason: why }, who);
+  const open = await invite(invitedA);
+  for (const [who, status] of await outsiders()) refused(await revoke(who, open.id), status);
+  await admin.refresh();
+  refused(await revoke(admin.token, open.id, "no"), 400, "reason_required");
+  assert.equal(inviteRow(open.id), "false|false|");
+  assert.equal(events(made.id, "admin_invite_revoked"), "0");
+  await admin.refresh();
+  assert.deepEqual(ok(await revoke(admin.token, open.id)), { invite_id: open.id, revoked: true });
+  assert.equal(inviteRow(open.id), `false|true|${admin.id}`);
+  assert.equal(events(made.id, "admin_invite_revoked"), "1");
+  // A revoked link no longer admits its invited member.
+  refused(
+    await rpc("accept_organisation_invite", { p_token_hash: open.hashed }, invitedA.token),
+    409,
+    "invite_invalid"
+  );
+  await admin.refresh();
+  refused(await revoke(admin.token, open.id), 404, "invite_unavailable");
+  // An accepted invitation is not revoked: the administrator stays.
+  const taken = await invite(invitedB);
+  ok(await rpc("accept_organisation_invite", { p_token_hash: taken.hashed }, invitedB.token));
+  await admin.refresh();
+  refused(await revoke(admin.token, taken.id), 404, "invite_unavailable");
+  assert.equal(inviteRow(taken.id), "true|false|");
+  assert.equal(
+    sql(
+      `select count(*) from private.organisation_admins where organisation_id='${made.id}' and account_id='${invitedB.id}';`
+    ),
+    "1"
+  );
+  await admin.refresh();
+  refused(await revoke(admin.token, randomUUID()), 404, "invite_unavailable");
+  assert.equal(events(made.id, "admin_invite_revoked"), "1");
+  record("organisation-invite-revoke-staff-only-open-invitations-once-with-a-reason");
+
+  stage("staff_list_programme_showcases: staff only, that organisation's showcases only");
+  const window = {
+    p_starts_at: new Date(Date.now() - 60000).toISOString(),
+    p_ends_at: new Date(Date.now() + 30 * 86400000).toISOString(),
+  };
+  const showcase = async (org, title, order) =>
+    ok(
+      await asAdmin("save_programme_showcase", {
+        p_org: org,
+        p_title: title,
+        p_placement: "business",
+        p_enabled: false,
+        ...window,
+        p_max_cards: 3,
+        p_display_order: order,
+        p_sponsored_only: false,
+        p_reason: reason,
+      })
+    ).id;
+  const second = await showcase(made.id, "Synthetic second showcase", 20);
+  const first = await showcase(made.id, "Synthetic first showcase", 10);
+  const elsewhere = await showcase(other.id, "Synthetic other showcase", 1);
+  const list = async (org) => ok(await asAdmin("staff_list_programme_showcases", { p_org: org }));
+  assert.deepEqual(
+    (await list(made.id)).map((s) => [s.id, s.title, s.placement, s.enabled, s.revision]),
+    [
+      [first, "Synthetic first showcase", "business", false, 1],
+      [second, "Synthetic second showcase", "business", false, 1],
+    ]
+  );
+  assert.deepEqual(
+    (await list(other.id)).map((s) => s.id),
+    [elsewhere]
+  );
+  assert.deepEqual(await list(randomUUID()), []);
+  for (const [who, status] of await outsiders())
+    refused(await rpc("staff_list_programme_showcases", { p_org: made.id }, who), status);
+  // The organisation's own administrator is not staff.
+  refused(await rpc("staff_list_programme_showcases", { p_org: made.id }, invitedB.token), 403);
+  record("programme-showcases-staff-list-staff-only-one-organisation-in-display-order");
+}
