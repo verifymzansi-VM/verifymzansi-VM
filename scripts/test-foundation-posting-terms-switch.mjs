@@ -278,9 +278,10 @@ try {
     applySteps(database, later);
     await check("later updates keep posting-v4 current until a newer version's switch", () => {
       // 20261117082021_switch_posting_terms_v5.sql makes posting-v5 current,
-      // and 20261123225900_posting_terms_v6.sql posting-v6.
+      // 20261123225900_posting_terms_v6.sql posting-v6 and
+      // 20261203225627_posting_terms_v7.sql posting-v7.
       const terms = currentTerms();
-      if (terms.version === "posting-v5" || terms.version === "posting-v6")
+      if (["posting-v5", "posting-v6", "posting-v7"].includes(terms.version))
         assert.equal(terms.document_hash, CATALOGUE.versions[terms.version]);
       else assert.deepEqual(terms, V4);
     });

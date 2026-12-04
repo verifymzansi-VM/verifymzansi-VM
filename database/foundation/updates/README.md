@@ -83,6 +83,82 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Posting terms posting-v7: the institution badge, 3 December 2026
+
+`20261203225627_posting_terms_v7.sql` (launch checklist item 88, plan B5)
+publishes posting terms `posting-v7`
+(`src/lib/legal/terms-documents/posting-v7.json`, canonical hash
+`LSR8LKX3bez0ozupjL1O6x3PJqULYSjl3KoIj3BJ7PY`, also in `catalogue.json`) and
+makes it current, in one transaction. posting-v7 is posting-v6 plus:
+
+- under "What our checks mean", what the "Member of" an institution badge means:
+  the institution confirmed the membership, and VerifyMzansi checks the person's
+  ID, not the membership; it shows only on a post in a paid slot or package, or
+  in that organisation's own sponsored place (as
+  `internal.organisation_tag_visible` decides), never on a free post; and what
+  an organisation (an institution or a sponsor) sees with the business's consent
+  (business name, category and location, whether the ID was reviewed, the
+  application's reason, member number and replies, posts and their status,
+  whether its badge shows, and total views and enquiries in its report; the
+  verified legal name only if shared);
+- under "Slots & prices", that a programme we suspend (for example for abuse)
+  ends its sponsored places at once, cancels places still waiting, and hides the
+  posts in its places as expired. This is what
+  `internal.organisation_sponsorship_rules` does when `programme_status` becomes
+  `suspended`: it calls `internal.finish_sponsorship` with `revoked`, which
+  releases the place at once (no run-out to the end of the post's current 30
+  days, which only an `ended` place gets); the post's 3-day deletion clock then
+  starts like any expired post's;
+- each package and enforcement rule stated once (the package price, fair-use
+  counting, "never charge you automatically", the posts when a package ends and
+  the notice period for a breach were repeated), and the old "standard
+  placement" line about free posts is gone.
+
+It changes only `private.posting_terms_versions` (one new row) and
+`private.posting_terms_current`: no function, table, grant, plan, price or
+acceptance, so the fingerprint does not change. It refuses (55000) unless
+posting-v6 (or posting-v7) is current, posting-v7 is absent or has the hash
+above, and `20261203200027_sponsors_and_institutions.sql` (which posting-v7
+describes) is applied. Every member then accepts posting-v7 once before their
+next submission or edit, and new payments record posting-v7 with their
+cooling-off consent. Run again, it changes nothing.
+
+**Order: website-first**, as posting-v6 was. Apply it straight **after** the
+website release that contains `posting-v7.json` is deployed. That release serves
+posting-v6 or posting-v7, whichever is current. The earlier website knows no
+posting-v7 and would refuse the current terms, so no post could be submitted or
+edited. The full order (`20261203200027_sponsors_and_institutions.sql` already
+applied):
+
+1. merge, which deploys;
+2. apply this update.
+
+Preflight: `../preflight/20261203225627_posting_terms_v7.check.sql`. It should
+read "current posting-v6 (update not applied); posting-v7 not published;
+accounts that accepted posting-v7: 0" before, and "current posting-v7 (update
+already applied); posting-v7 published; accounts that accepted posting-v7: N"
+after (N members have accepted it so far). Open `/terms`: "What our checks mean"
+shows the "Member of an institution" line.
+
+**Rollback.** `../rollback/20261203225627_posting_terms_v7.down.sql` makes
+posting-v6 current again. The posting-v7 row and acceptances of it stay as
+history (published terms are immutable). The website release can stay deployed.
+
+**Never revert the website alone while posting-v7 is current.** The earlier
+website does not know posting-v7, so nobody could post or edit. Roll back this
+update first, then revert the website.
+
+**Tests.** `scripts/test-foundation-posting-terms-v7.mjs` (in
+`pnpm db:foundation:lifecycle-test`) proves on the throwaway database: the
+preflight is read only and reports each state; the update refuses a different
+posting-v7 document, a current version other than posting-v6 and a database
+without the sponsors and institutions update; it publishes and switches without
+changing the schema; members accept posting-v7 once (a posting-v6 acceptance
+does not carry over); a new payment records posting-v7; the rollback, a refused
+second rollback and two re-applies. `src/lib/legal/posting-v7.test.ts` checks
+the new wording and that every other posting-v6 paragraph is kept or trimmed as
+listed.
+
 ## Sponsors and institutions, 3 December 2026
 
 `20261203200027_sponsors_and_institutions.sql` is pending (see the applied
@@ -9792,12 +9868,13 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (update starting 2e86a6f43c63865e672c1f1b); production fingerprint after it
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
-- `20261203200027_sponsors_and_institutions.sql`: applied 2026-12-03 22:24
-  UTC; apply-first, owner-approved, Supabase SQL editor (built-in browser);
-  file from raw GitHub at d6a5cd74 with sha256 checked in the page (update
-  starting 503485203499a321eb8ce5ae); preflight before: not applied, every
-  count 0; after: already applied; production fingerprint after it
-  (fingerprint.sql, read-only) matched the full replay (except the known
-  schema grant difference)
+- `20261203200027_sponsors_and_institutions.sql`: applied 2026-12-03 22:24 UTC;
+  apply-first, owner-approved, Supabase SQL editor (built-in browser); file from
+  raw GitHub at d6a5cd74 with sha256 checked in the page (update starting
+  503485203499a321eb8ce5ae); preflight before: not applied, every count 0;
+  after: already applied; production fingerprint after it (fingerprint.sql,
+  read-only) matched the full replay (except the known schema grant difference)
+- `20261203225627_posting_terms_v7.sql`: pending; website-first (apply straight
+  after its pull request merges and deploys)
 
 <!-- applied-register:end -->

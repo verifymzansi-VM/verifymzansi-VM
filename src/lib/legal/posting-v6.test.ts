@@ -48,7 +48,6 @@ describe("the active Terms state the site's package prices", () => {
     for (const rule of [
       `one purchase of ${PACKAGE_MIN_SLOTS} to ${PACKAGE_MAX_SLOTS} slots for one term of ${list(PACKAGE_TERMS.map(String))} days`,
       `The price is ${rand(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} per slot for each 30 days: ${list(perTerm)}.`,
-      `Package slots cost ${rand(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} each for 30 days, and Individual slots ${rand(individual30.priceCents)}.`,
       `at most ${PACKAGE_POSTS_PER_SLOT_PER_30_DAYS} posts going live for each of its slots in any 30 days, counted across the whole package`,
       `each added slot costs ${rand(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} × days left ÷ 30, rounded to the cent`,
       `up to ${PACKAGE_MAX_SLOTS} slots in all`,
@@ -66,18 +65,17 @@ describe("the active Terms state the site's package prices", () => {
     );
     expect([...features]).toEqual(["10/1"]);
     expect(packages).toContain("with up to 10 photos and 1 video per post");
-    // No other amount appears among the package rules.
+    // No other amount appears among the package rules (posting-v7 states the
+    // Individual slot price once, under Slots & prices).
     expect(rands(packages)).toEqual(
-      [
-        ...new Set([
-          ...PACKAGE_TERMS.map((days) => rand(packageTotalCents(1, days))),
-          rand(individual30.priceCents),
-        ]),
-      ].sort()
+      [...new Set(PACKAGE_TERMS.map((days) => rand(packageTotalCents(1, days))))].sort()
     );
-    // The worked example under Slots & prices.
+    // The worked example and the Individual slot price under Slots & prices.
     expect(section("payments")).toContain(
       `a package of 25 slots for 90 days costs 25 × 3 × ${rand(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} = ${rand(packageTotalCents(25, 90))}`
+    );
+    expect(section("payments")).toContain(
+      `Individual slots cost ${rand(individual30.priceCents)} per slot for each 30 days`
     );
     // Above 100 slots, by invoice at the same price.
     const paying = section("paying");
@@ -127,8 +125,9 @@ describe("posting-v6", () => {
   const v6 = getPublishedPostingTerms("posting-v6")!;
   const text = v6.sections.flatMap((entry) => entry.content).join("\n");
 
-  it("is the site's one set of Terms, with its pinned hash", () => {
-    expect(manifest.active_version).toBe("posting-v6");
+  it("is published with its pinned hash", () => {
+    // posting-v7 (item 88) replaces it as the active version.
+    expect(Object.hasOwn(manifest.versions, "posting-v6")).toBe(true);
     expect(v6.document_hash).toBe("8N4U5nl2ACRgTqQ2MgpeLbk3wxrDrhiqLRy-PIIBcDw");
     expect(text).not.toMatch(/version/i);
   });
