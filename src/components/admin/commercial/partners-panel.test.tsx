@@ -45,9 +45,14 @@ describe("staff partners panel", () => {
       "prompt",
       vi.fn().mockReturnValueOnce("EFT VM-PART-0001").mockReturnValueOnce("Monthly partner payout")
     );
+    // The message names the amount the database recorded (a repeated request
+    // returns the first payout), not the amount on the page.
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: "x", amount_cents: 12000 } }), { status: 200 })
+    );
     renderPanel([PARTNER]);
     fireEvent.click(screen.getByRole("button", { name: "Record payout" }));
-    expect(await screen.findByText(/Now make the EFT for exactly R150/)).toBeVisible();
+    expect(await screen.findByText(/Now make the EFT for exactly R120/)).toBeVisible();
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
     expect(body).toMatchObject({
       action: "partner.payout",

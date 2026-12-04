@@ -18,7 +18,7 @@ export async function PartnerCodeBox() {
   try {
     const { api, user } = await readFoundationServerSession();
     // Past the window the box never opens: skip the database call.
-    if (pastCodeWindow((user as { created_at?: unknown }).created_at)) return null;
+    if (pastCodeWindow((user as { created_at?: unknown } | undefined)?.created_at)) return null;
     if (!(await readFoundationPartnerCodeBox(api)).open) return null;
   } catch {
     return null;

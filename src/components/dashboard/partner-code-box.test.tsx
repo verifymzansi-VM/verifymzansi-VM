@@ -3,16 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PartnerCodeBox } from "./partner-code-box";
 import { PartnerCodeForm } from "./partner-code-form";
 
-const { readFoundationPartnerCodeBox } = vi.hoisted(() => ({
+const { readFoundationPartnerCodeBox, session } = vi.hoisted(() => ({
   readFoundationPartnerCodeBox: vi.fn(),
+  session: { createdAt: "" },
 }));
 vi.mock("@/lib/foundation/server-session", () => ({
-  readFoundationServerSession: vi.fn(async () => ({ api: { rpc: vi.fn() } })),
+  readFoundationServerSession: vi.fn(async () => ({
+    api: { rpc: vi.fn() },
+    user: { id: "8b0b6c8e-4f5c-4bb5-9a59-2b0a7d6f0003", created_at: session.createdAt },
+  })),
 }));
 vi.mock("@/lib/foundation/partners", () => ({ readFoundationPartnerCodeBox }));
 
 const fetchMock = vi.fn();
 beforeEach(() => {
+  session.createdAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
   readFoundationPartnerCodeBox.mockReset();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
@@ -28,6 +33,13 @@ describe("partner code box on the dashboard", () => {
     expect(await PartnerCodeBox()).toBeNull();
     readFoundationPartnerCodeBox.mockRejectedValue(new Error("down"));
     expect(await PartnerCodeBox()).toBeNull();
+  });
+
+  it("skips the database once the account is older than 7 days", async () => {
+    session.createdAt = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    readFoundationPartnerCodeBox.mockResolvedValue({ open: true });
+    expect(await PartnerCodeBox()).toBeNull();
+    expect(readFoundationPartnerCodeBox).not.toHaveBeenCalled();
   });
 
   it("links the typed code and says which partner it was", async () => {
