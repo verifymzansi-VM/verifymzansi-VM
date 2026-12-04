@@ -1,6 +1,12 @@
 /** @vitest-environment node */
-import { describe, expect, it, vi } from "vitest";
-import { verifyFoundationGateway } from "./gateway-readiness";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  OPENAPI_CHECK_INTERVAL_MS,
+  OPENAPI_RETRY_INTERVAL_MS,
+  resetFoundationGatewayCache,
+  verifyFoundationGateway,
+  verifyFoundationGatewayThrottled,
+} from "./gateway-readiness";
 
 const environment = {
   FOUNDATION_SUPABASE_URL: "https://gntzjtuncsyefujajmjy.supabase.co",
@@ -104,5 +110,124 @@ describe("hosted foundation readiness", () => {
       expect(String(error)).not.toContain(environment.FOUNDATION_SUPABASE_SECRET_KEY);
       expect(String(error)).toContain("credential check failed");
     }
+  });
+});
+
+const rootCalls = (fetcher: ReturnType<typeof gateway>) =>
+  fetcher.mock.calls.filter(([input]) => new URL(String(input)).pathname === "/rest/v1/").length;
+
+describe("throttled foundation readiness for the deep health check", () => {
+  beforeEach(() => {
+    resetFoundationGatewayCache();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-04T08:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    resetFoundationGatewayCache();
+  });
+
+  it("does not fetch the OpenAPI root again within 15 minutes, but still runs the cheap checks", async () => {
+    const fetcher = gateway();
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).resolves.toEqual({
+      serviceOpenapi: spec,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(6);
+    vi.advanceTimersByTime(OPENAPI_CHECK_INTERVAL_MS - 1);
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).resolves.toEqual({
+      serviceOpenapi: spec,
+    });
+    expect(rootCalls(fetcher)).toBe(1);
+    expect(fetcher).toHaveBeenCalledTimes(11);
+  });
+
+  it("fetches the OpenAPI root again after 15 minutes", async () => {
+    const fetcher = gateway();
+    await verifyFoundationGatewayThrottled(environment, fetcher);
+    vi.advanceTimersByTime(OPENAPI_CHECK_INTERVAL_MS);
+    await verifyFoundationGatewayThrottled(environment, fetcher);
+    expect(rootCalls(fetcher)).toBe(2);
+  });
+
+  it("still fails the cheap checks on every call while the OpenAPI result is cached", async () => {
+    let hiddenOpen = false;
+    const fetcher = gateway((_url, init) =>
+      hiddenOpen && new Headers(init.headers).get("Accept-Profile") === "public"
+        ? Response.json([], { status: 200 })
+        : undefined
+    );
+    await verifyFoundationGatewayThrottled(environment, fetcher);
+    hiddenOpen = true;
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).rejects.toThrow(
+      "Only the foundation API schema"
+    );
+    expect(rootCalls(fetcher)).toBe(1);
+  });
+
+  it("retries a failed OpenAPI check after 60 seconds but not before, reporting the last failure meanwhile", async () => {
+    let broken = true;
+    const fetcher = gateway((url) =>
+      broken && url.pathname === "/rest/v1/"
+        ? Response.json({ ...spec, paths: { ...spec.paths, "/profiles": {} } })
+        : undefined
+    );
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).rejects.toThrow(
+      "functions only"
+    );
+    broken = false;
+    vi.advanceTimersByTime(OPENAPI_RETRY_INTERVAL_MS - 1);
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).rejects.toThrow(
+      "functions only"
+    );
+    expect(rootCalls(fetcher)).toBe(1);
+    vi.advanceTimersByTime(1);
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).resolves.toEqual({
+      serviceOpenapi: spec,
+    });
+    expect(rootCalls(fetcher)).toBe(2);
+  });
+
+  it("does not keep a stale good result once a later OpenAPI check fails", async () => {
+    let broken = false;
+    const fetcher = gateway((url) =>
+      broken && url.pathname === "/rest/v1/"
+        ? Response.json({ message: "unavailable" }, { status: 503 })
+        : undefined
+    );
+    await verifyFoundationGatewayThrottled(environment, fetcher);
+    broken = true;
+    vi.advanceTimersByTime(OPENAPI_CHECK_INTERVAL_MS);
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).rejects.toThrow(
+      "credential check failed"
+    );
+    vi.advanceTimersByTime(OPENAPI_RETRY_INTERVAL_MS - 1);
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).rejects.toThrow(
+      "credential check failed"
+    );
+    expect(rootCalls(fetcher)).toBe(2);
+  });
+
+  it("shares one in-flight OpenAPI fetch between concurrent callers", async () => {
+    const fetcher = gateway();
+    const results = await Promise.all([
+      verifyFoundationGatewayThrottled(environment, fetcher),
+      verifyFoundationGatewayThrottled(environment, fetcher),
+      verifyFoundationGatewayThrottled(environment, fetcher),
+    ]);
+    expect(results).toEqual([
+      { serviceOpenapi: spec },
+      { serviceOpenapi: spec },
+      { serviceOpenapi: spec },
+    ]);
+    expect(rootCalls(fetcher)).toBe(1);
+    expect(fetcher).toHaveBeenCalledTimes(1 + 3 * 5);
+  });
+
+  it("leaves the release check uncached: it fetches the OpenAPI root every time", async () => {
+    const fetcher = gateway();
+    await verifyFoundationGatewayThrottled(environment, fetcher);
+    await verifyFoundationGateway(environment, fetcher);
+    await verifyFoundationGateway(environment, fetcher);
+    expect(rootCalls(fetcher)).toBe(3);
   });
 });
