@@ -12,21 +12,12 @@ import {
 // business card's data comes from the live database's public reads, never from
 // the old backend's businesses table.
 
-const { legacyFrom, captured } = vi.hoisted(() => ({
-  legacyFrom: vi.fn(() => {
-    throw new Error("old backend table read in foundation mode");
-  }),
+const { captured } = vi.hoisted(() => ({
   captured: { linkedBusiness: undefined as unknown },
 }));
 
-vi.mock("@/lib/supabase/server", () => ({ createClient: legacyFrom }));
 vi.mock("@/lib/foundation/server-session", () => ({
   readFoundationServerSession: vi.fn(),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  tryCreateAdminClient: vi.fn(() => {
-    throw new Error("old admin client in foundation mode");
-  }),
 }));
 vi.mock("@/lib/foundation/marketplace-server", () => ({
   restoredEventDetail: vi.fn(),
@@ -114,7 +105,6 @@ describe("event page host business (foundation backend)", () => {
       seen_verified_at: null,
       seen_method: null,
     });
-    expect(legacyFrom).not.toHaveBeenCalled();
     // A public page reads no session, old or new.
     expect(readFoundationServerSession).not.toHaveBeenCalled();
   });
@@ -125,7 +115,6 @@ describe("event page host business (foundation backend)", () => {
     render(await PromotionDetailPageContent({ id: eventId }));
     expect(screen.getByText("Fixture Night Market")).toBeInTheDocument();
     expect(screen.getByText("No host card")).toBeInTheDocument();
-    expect(legacyFrom).not.toHaveBeenCalled();
   });
 
   it("asks for no host business when the event names none", async () => {
@@ -133,6 +122,5 @@ describe("event page host business (foundation backend)", () => {
     render(await PromotionDetailPageContent({ id: eventId }));
     expect(screen.getByText("No host card")).toBeInTheDocument();
     expect(restoredEventHostBusiness).not.toHaveBeenCalled();
-    expect(legacyFrom).not.toHaveBeenCalled();
   });
 });

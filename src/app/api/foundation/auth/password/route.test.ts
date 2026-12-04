@@ -6,20 +6,16 @@ import { POST as compatibilityPOST } from "@/app/api/auth/change-password/route"
 import { CSRF_HEADER_NAME } from "@/lib/utils/csrf";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { FoundationPasswordUpdateError } from "@/lib/foundation/password-update";
-const { authenticate, context, readAccount, limit, breach, update, notice, legacy } = vi.hoisted(
-  () => ({
-    authenticate: vi.fn(),
-    context: vi.fn(),
-    readAccount: vi.fn(),
-    limit: vi.fn(),
-    breach: vi.fn(),
-    update: vi.fn(),
-    notice: vi.fn(),
-    legacy: vi.fn(),
-  })
-);
+const { authenticate, context, readAccount, limit, breach, update, notice } = vi.hoisted(() => ({
+  authenticate: vi.fn(),
+  context: vi.fn(),
+  readAccount: vi.fn(),
+  limit: vi.fn(),
+  breach: vi.fn(),
+  update: vi.fn(),
+  notice: vi.fn(),
+}));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ createClient: legacy, createPublicClient: legacy }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: () => ({}),
 }));
@@ -261,5 +257,4 @@ it("does not repeat a committed update when its security notification is unavail
 it("routes the older password URL to the same native handler without legacy sign-in", async () => {
   expect((await compatibilityPOST(request())).status).toBe(200);
   expect(update).toHaveBeenCalledTimes(1);
-  expect(legacy).not.toHaveBeenCalled();
 });

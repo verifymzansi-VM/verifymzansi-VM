@@ -361,6 +361,3 @@ export const listingSchema = z
       });
     }
   });
-
-/** Inferred input type for {@link listingSchema}. */
-export type ListingInput = z.infer<typeof listingSchema>;

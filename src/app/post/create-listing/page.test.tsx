@@ -1478,6 +1478,8 @@ describe("CreateListingPage", () => {
       const restore = serveTemplate(PHONE);
       seedDraft();
       window.history.replaceState(null, "", `/post/create-listing?template=${TEMPLATE_ID}`);
+      // Past the 800 ms autosave delay without waiting in real time.
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
       try {
         render(<CreateListingPage />);
         await waitFor(() => {
@@ -1490,7 +1492,7 @@ describe("CreateListingPage", () => {
           expect.objectContaining({ title: 'Started from "Used phone"', duration: Infinity })
         );
         // A reload in this window would restore the old draft: nothing is saved over it.
-        await new Promise((resolve) => setTimeout(resolve, 1200));
+        await act(() => vi.advanceTimersByTimeAsync(1200));
         expect(localStorage.getItem(draftKey)).toContain("Saved iPhone 15");
         expect(dismiss).not.toHaveBeenCalled();
         // The first edit ends the offer and is saved.
@@ -1502,6 +1504,7 @@ describe("CreateListingPage", () => {
           timeout: 3000,
         });
       } finally {
+        vi.useRealTimers();
         restore();
       }
     });
@@ -1566,6 +1569,8 @@ describe("CreateListingPage", () => {
       const restore = serveTemplate(PHONE);
       seedDraft();
       window.history.replaceState(null, "", `/post/create-listing?template=${TEMPLATE_ID}`);
+      // Past the 800 ms autosave delay without waiting in real time.
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
       try {
         render(<CreateListingPage />);
         await waitFor(() => {
@@ -1573,10 +1578,11 @@ describe("CreateListingPage", () => {
             "Template wording for phones."
           );
         });
-        await new Promise((resolve) => setTimeout(resolve, 1200));
+        await act(() => vi.advanceTimersByTimeAsync(1200));
         expect(dismiss).not.toHaveBeenCalled();
         expect(localStorage.getItem(draftKey)).toContain("Saved iPhone 15");
       } finally {
+        vi.useRealTimers();
         restore();
       }
     });
@@ -2038,23 +2044,23 @@ describe("CreateListingPage", () => {
 
     it("keeps links in the saved draft", async () => {
       useAuthMock.mockReturnValue({ user: { id: "links-user" }, profile: null, isLoading: false });
-      render(<CreateListingPage />);
-      await termsLoaded();
-      // Autosave starts once the (empty) saved draft has been read.
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      });
-      stepOne();
-      fireEvent.change(screen.getByLabelText(/^Instagram/), {
-        target: { value: "https://instagram.com/shop" },
-      });
-      await waitFor(
-        () => {
-          const saved = JSON.parse(localStorage.getItem("vm-draft:listing:links-user") ?? "{}");
-          expect(saved.data?.links?.socialInstagram).toBe("https://instagram.com/shop");
-        },
-        { timeout: 4000 }
-      );
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        render(<CreateListingPage />);
+        await termsLoaded();
+        // Autosave starts once the (empty) saved draft has been read.
+        await act(() => vi.advanceTimersByTimeAsync(50));
+        stepOne();
+        fireEvent.change(screen.getByLabelText(/^Instagram/), {
+          target: { value: "https://instagram.com/shop" },
+        });
+        // Past the 800 ms autosave delay without waiting in real time.
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+        const saved = JSON.parse(localStorage.getItem("vm-draft:listing:links-user") ?? "{}");
+        expect(saved.data?.links?.socialInstagram).toBe("https://instagram.com/shop");
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("shows the media limits next to the upload buttons", () => {

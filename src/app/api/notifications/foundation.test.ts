@@ -5,7 +5,6 @@ import { GET, PATCH, DELETE } from "./route";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { readFoundationAccountContext } from "@/lib/foundation/account-context";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { createClient } from "@/lib/supabase/server";
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: () => ({}),
@@ -17,11 +16,6 @@ vi.mock("@/lib/foundation/account-context", async (original) => ({
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
-}));
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 const owner = "11111111-1111-4111-8111-111111111111",
   id = "aaaaaaaa-aaaa-4aaa-8aaa-111111111111",
@@ -86,7 +80,6 @@ it("maps native events into the existing bell contract without source table acce
     unreadCount: 1,
     notifications: [{ id, title: "New enquiry", href: "/dashboard/leads", read: false }],
   });
-  expect(createClient).not.toHaveBeenCalled();
 });
 it("marks one or all owned notifications using the native command", async () => {
   expect((await PATCH(request("PATCH", { id }))).status).toBe(200);

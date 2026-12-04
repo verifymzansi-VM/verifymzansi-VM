@@ -77,7 +77,7 @@ export async function readStaffAccessFromDb(
 }
 
 /** Whether staff access includes a capability, by the database's assignment. */
-export function staffAccessHasCapability(access: StaffAccess, capability: Capability): boolean {
+function staffAccessHasCapability(access: StaffAccess, capability: Capability): boolean {
   return access.capabilities.includes(nativeCapabilityFor(capability));
 }
 

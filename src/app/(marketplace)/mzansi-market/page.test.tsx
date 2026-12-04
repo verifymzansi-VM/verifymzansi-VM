@@ -26,17 +26,9 @@ async function renderPage() {
   render(await ShowroomWithData(showroomProps));
 }
 
-const { mockCreateClient } = vi.hoisted(() => ({
-  mockCreateClient: vi.fn(),
-}));
-
 const { carouselSpy, pageHeaderSpy } = vi.hoisted(() => ({
   carouselSpy: vi.fn(),
   pageHeaderSpy: vi.fn(),
-}));
-
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: mockCreateClient,
 }));
 
 vi.mock("@/components/showrooms/showroom-card-carousel", () => ({
@@ -85,24 +77,9 @@ vi.mock("@/lib/utils/request-context", () => ({
   readCookieValue: vi.fn().mockReturnValue(undefined),
 }));
 
-function createListingsQuery(data: unknown[]) {
-  const builder = {
-    select: vi.fn(() => builder),
-    eq: vi.fn(() => builder),
-    order: vi.fn(() => builder),
-    limit: vi.fn(() => builder),
-    then: (resolve: (value: { data: unknown[] }) => unknown) => Promise.resolve(resolve({ data })),
-  };
-
-  return builder;
-}
-
 describe("MzansiMarketPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockCreateClient.mockResolvedValue({
-      from: vi.fn(() => createListingsQuery([])),
-    });
   });
 
   it("passes the market decorative background into the showroom", async () => {

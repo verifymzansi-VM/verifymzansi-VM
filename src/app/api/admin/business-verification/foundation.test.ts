@@ -14,7 +14,6 @@ import { handleNativeCipcStaffAction } from "@/lib/foundation/cipc-commands";
 import { attachNativeOfficialCipc } from "@/lib/foundation/cipc-document-route";
 import { readSeenEvidenceFile, uploadSeenPhoto } from "@/lib/foundation/seen-media-route";
 import { currentBusinessClaim, readStaffSeenCase } from "@/lib/foundation/business-seen";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/foundation/owner-route", async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -29,11 +28,6 @@ vi.mock("@/lib/foundation/seen-media-route", () => ({
 vi.mock("@/lib/foundation/business-seen", () => ({
   currentBusinessClaim: vi.fn(),
   readStaffSeenCase: vi.fn(),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 
 type OwnerRouteOptions = Parameters<typeof handleFoundationOwnerRoute>[0];
@@ -81,7 +75,6 @@ describe("staff business-verification routes on foundation", () => {
     );
     expect(await file(read, { params: Promise.resolve({ fileId: id }) })).toBe(answer);
     expect(readSeenEvidenceFile).toHaveBeenCalledExactlyOnceWith(read, id);
-    expect(createAdminClient).not.toHaveBeenCalled();
   });
 
   it("sends office and representative corrections as strict staff actions", async () => {

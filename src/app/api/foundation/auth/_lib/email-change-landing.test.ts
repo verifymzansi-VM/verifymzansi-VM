@@ -2,12 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "@/app/(auth)/auth/callback/route";
-import { createClient as legacyClient } from "@/lib/supabase/server";
-import { createAdminClient as legacyAdmin } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "landing-client" }),
@@ -61,8 +57,6 @@ async function open(url: string) {
   expect(response.headers.get("set-cookie")).toBeNull();
   expect(fetcher).not.toHaveBeenCalled();
   expect(checkRateLimit).not.toHaveBeenCalled();
-  expect(legacyClient).not.toHaveBeenCalled();
-  expect(legacyAdmin).not.toHaveBeenCalled();
   return response.headers.get("location");
 }
 

@@ -11,7 +11,7 @@
  *   foundation route context's authenticate() or authenticateCaller(),
  *   handleFoundationOwnerRoute, handleFoundationBillingRoute,
  *   protectBusinessEvidenceRoute, requireStaff, checkStaffApiMfa,
- *   enforceAdminMutationGuard, evaluateStaffMfa, or a legacy auth.getUser()),
+ *   evaluateStaffMfa, or a legacy auth.getUser()),
  *   or call an imported function whose own definition does.
  *   Comments are ignored, and a definition ends at the next top-level
  *   declaration. Only one import hop is followed (plus helpers defined in that

@@ -5,16 +5,10 @@ import { NextResponse, type NextRequest } from "next/server";
 const { mockOwnerRoute } = vi.hoisted(() => ({ mockOwnerRoute: vi.fn() }));
 
 vi.mock("@/lib/foundation/owner-route", () => ({ handleFoundationOwnerRoute: mockOwnerRoute }));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
-}));
 vi.mock("@/lib/utils/mutation-origin", () => ({ enforceSameOriginMutation: vi.fn(() => null) }));
 vi.mock("@/lib/utils/csrf", () => ({ enforceCsrfToken: vi.fn(() => null) }));
 
 import { DELETE, GET, PUT } from "./route";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 function createGETRequest(flow?: string): NextRequest {
   const url = new URL("http://localhost:3000/api/drafts");
@@ -77,7 +71,6 @@ describe("GET /api/drafts", () => {
       { get: false }
     );
     expect(result).toEqual({ draft: null });
-    expect(createAdminClient).not.toHaveBeenCalled();
   });
 });
 
@@ -123,7 +116,6 @@ describe("PUT /api/drafts", () => {
       { get: false }
     );
     expect(result).toEqual({ ok: true });
-    expect(createAdminClient).not.toHaveBeenCalled();
   });
 });
 
@@ -142,6 +134,5 @@ describe("DELETE /api/drafts", () => {
       { p_flow: "business", p_action: "discard" },
       { get: false }
     );
-    expect(createAdminClient).not.toHaveBeenCalled();
   });
 });

@@ -13,15 +13,13 @@ const UNAVAILABLE = {
   error: "Password setup is temporarily unavailable",
   reference: expect.stringMatching(/^[0-9a-f]{16}$/),
 };
-const { authenticate, context, readAccount, limit, legacy } = vi.hoisted(() => ({
+const { authenticate, context, readAccount, limit } = vi.hoisted(() => ({
   authenticate: vi.fn(),
   context: vi.fn(),
   readAccount: vi.fn(),
   limit: vi.fn(),
-  legacy: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ createClient: legacy, createPublicClient: legacy }));
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: context }));
 vi.mock("@/lib/foundation/account-context", async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -188,7 +186,6 @@ describe("password setup for a member without a password", () => {
     ]);
     expect(fetcher.mock.invocationCallOrder[0]).toBeLessThan(limit.mock.invocationCallOrder[3]);
     expect(readAccount).toHaveBeenCalledTimes(1);
-    expect(legacy).not.toHaveBeenCalled();
   });
 
   it("is not blocked by a used-up forgot-password budget for the address", async () => {
@@ -269,7 +266,6 @@ describe("password setup for a member without a password", () => {
     const response = await compatibilityPOST(request());
     expect(response.status).toBe(200);
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(legacy).not.toHaveBeenCalled();
   });
 
   it.each([

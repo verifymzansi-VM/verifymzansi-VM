@@ -16,8 +16,8 @@ Legend for "Authorised by":
   role changes on their next request.
 - **DB**: the role re-read through `verifyStaffActorRoleFromDb` /
   `verifyCapabilityFromDb` (the Auth Admin API).
-- **Guard**: `enforceAdminMutationGuard`, which does same-origin, CSRF, a DB
-  role check and a rate limit.
+- **Guard**: the foundation staff route context, which does same-origin, CSRF, a
+  DB role check and a rate limit.
 
 ## Status after Phase 1 (staff role authority)
 
@@ -26,8 +26,7 @@ Legend for "Authorised by":
   `staff_roles` on every request and enforces staff two-step verification.
 - **API routes.** Every `/api/admin/*` route re-checks the role against
   `staff_roles` and enforces two-step verification. The check lives in
-  `enforceAdminMutationGuard` or `checkStaffApiMfa`. These actions need a code
-  entered in the last 15 minutes:
+  `checkStaffApiMfa`. These actions need a code entered in the last 15 minutes:
   - role changes
   - high-risk KYC overrides
   - DSAR exports

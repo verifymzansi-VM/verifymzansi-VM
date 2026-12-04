@@ -14,9 +14,6 @@ const {
   readStaffModerationQueue: vi.fn(),
 }));
 
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({}),
-}));
 vi.mock("@/lib/foundation/server-session", () => ({ readFoundationServerSession }));
 vi.mock("@/lib/foundation/staff-moderation-queue", () => ({ readStaffModerationQueue }));
 vi.mock("@/lib/foundation/staff-verification-server", () => ({

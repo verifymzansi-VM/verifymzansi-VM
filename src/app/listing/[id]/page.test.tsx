@@ -2,21 +2,15 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ListingDetailPage from "./page";
 
-const { mockGetUser, mockNotFound, listingDetail, publicDetail, readCollection } = vi.hoisted(
-  () => ({
-    mockGetUser: vi.fn(),
-    mockNotFound: vi.fn(() => {
-      throw new Error("notFound");
-    }),
-    listingDetail: vi.fn(),
-    publicDetail: vi.fn(),
-    readCollection: vi.fn(),
-  })
-);
-
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: mockGetUser } }),
+const { mockNotFound, listingDetail, publicDetail, readCollection } = vi.hoisted(() => ({
+  mockNotFound: vi.fn(() => {
+    throw new Error("notFound");
+  }),
+  listingDetail: vi.fn(),
+  publicDetail: vi.fn(),
+  readCollection: vi.fn(),
 }));
+
 vi.mock("@/lib/foundation/marketplace-server", () => ({
   restoredListingDetail: listingDetail,
   restoredPublicDetail: publicDetail,
@@ -61,7 +55,6 @@ vi.mock("@/components/listings/listing-detail-content", () => ({
 describe("ListingDetailPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
   });
 
   it("renders the listing detail content with seller and similar listing context", async () => {

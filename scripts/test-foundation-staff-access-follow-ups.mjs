@@ -52,7 +52,7 @@ const assertSummary = (detail, pattern, waiting, withApp) => {
 const SETUP = { update: UPDATE, label: "staffaccess", title: "Staff access follow-ups" };
 await runTwoAdminUpdateCheck(SETUP, async (run) => {
   const { database, check, kit, world } = run;
-  const { q, json, fails, service, staff, preflight } = kit;
+  const { q, json, fails, member, service, staff, preflight } = kit;
   // How many admin capabilities internal.staff_actor grants `who`'s session
   // with an authenticator app check at `totpAt` (Unix seconds).
   q(`create function vmtest.admin_capabilities_passing() returns integer language plpgsql
@@ -212,6 +212,12 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     invite(person);
     assert.equal(role(person), "member");
     assert.equal(claimedBy(person), "unclaimed");
+    // The account context only hints at the setup: no access, no capabilities.
+    assert.deepEqual(json(member(person, "select api.get_my_account_context()->'staff';")), {
+      role: "admin",
+      can_access: false,
+      assigned_capabilities: [],
+    });
     q(`update auth.mfa_factors set status='verified' where user_id='${person.id}';`);
     assert.equal(role(person), "admin");
     const later = world.user("staffaccess-later-app");

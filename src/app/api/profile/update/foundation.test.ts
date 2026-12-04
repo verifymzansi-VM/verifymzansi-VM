@@ -5,7 +5,6 @@ import { POST } from "./route";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { readFoundationAccountContext } from "@/lib/foundation/account-context";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: () => ({}),
@@ -17,11 +16,6 @@ vi.mock("@/lib/foundation/account-context", async (original) => ({
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 vi.mock("@/lib/security/security-events", () => ({
   recordSecurityEvent: vi.fn(),
@@ -100,7 +94,6 @@ it("adapts the preserved form to one revision-fenced native command", async () =
     success: true,
     profile: { phone: account.phone, revision: 2 },
   });
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 it("reports a stale profile without mislabelling it as a phone-number conflict", async () => {
   rpc.mockResolvedValue({ data: null, error: { code: "PT409", details: "profile_changed" } });

@@ -16,7 +16,6 @@ const SPEC_DIR = "e2e/foundation";
 const OTHER_CONFIG = {
   "visual-regression.spec.ts": "playwright.visual.config.ts",
   "launch-config.spec.ts": "playwright.launch-config.config.ts",
-  "owner-pictures.spec.ts": "playwright.launch-config.config.ts",
 };
 
 /** Specs that open no browser (only `request` or none): they run once. */

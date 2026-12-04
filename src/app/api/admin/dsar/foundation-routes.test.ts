@@ -13,7 +13,6 @@ import { POST as deletion } from "./deletion/route";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
@@ -23,11 +22,6 @@ vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   checkSensitiveActionRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 vi.mock("@/lib/services/email", () => ({
   sendDsarRejectedEmail: vi.fn(() => {
@@ -111,7 +105,6 @@ describe("POST /api/admin/dsar/intake", () => {
     expect(checkRateLimit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "admin:dsar:intake", degradedMode: "block" })
     );
-    expect(createAdminClient).not.toHaveBeenCalled();
   });
 
   it("leaves the received time to the database when none is given", async () => {
@@ -171,7 +164,6 @@ describe("POST /api/admin/dsar/case", () => {
       },
       { get: false }
     );
-    expect(createAdminClient).not.toHaveBeenCalled();
   });
 
   it("assigns and unassigns without sending an assignee for unassign", async () => {
@@ -273,7 +265,6 @@ describe("POST /api/admin/dsar/decide", () => {
     expect(
       (await decide(post("decide", { requestId, revision: 2, decision: "reject" }))).status
     ).toBe(200);
-    expect(createAdminClient).not.toHaveBeenCalled();
   });
 
   it("refuses a decision the restored page does not offer", async () => {

@@ -171,12 +171,6 @@ export function unauthorizedResponse(message = "Unauthorized"): NextResponse {
   return NextResponse.json({ error: message }, { status: 401 });
 }
 
-export function forbiddenResponse(message = "Forbidden", reason?: string): NextResponse {
-  const body: Record<string, string> = { error: message };
-  if (reason) body.reason = reason;
-  return NextResponse.json(body, { status: 403 });
-}
-
 export function badRequestResponse(message = "Bad request", details?: string): NextResponse {
   const body: Record<string, string> = { error: message };
   if (details) body.details = details;
