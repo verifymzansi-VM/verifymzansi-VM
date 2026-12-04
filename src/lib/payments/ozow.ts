@@ -404,6 +404,23 @@ async function fetchOzowAccessToken(
     });
   }
 
+  // Ozow may grant fewer scopes than asked for, and then names the ones it
+  // granted (OAuth's `scope`). A token without the scope a call needs is
+  // refused by every endpoint that needs it with 403, so say which is missing.
+  const granted = toSafeString(payload.scope);
+  if (granted) {
+    const grantedScopes = new Set(granted.split(/[\s,]+/).filter(Boolean));
+    const missing = normalizedScope.split(" ").filter((part) => !grantedScopes.has(part));
+    if (missing.length > 0) {
+      log.warn("Ozow token lacks a requested scope", {
+        missing: missing.join(" "),
+        granted: [...grantedScopes].join(" ").slice(0, 200),
+        ozowEnv,
+        baseUrlHost,
+      });
+    }
+  }
+
   // Evict expired entries and cap size to prevent unbounded growth
   if (cachedTokens.size >= MAX_CACHED_TOKENS) {
     const now = Date.now();

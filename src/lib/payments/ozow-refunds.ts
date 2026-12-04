@@ -171,10 +171,49 @@ export function readOzowRefund(raw: unknown): OzowRefundFact | null {
   };
 }
 
-/** Drops an unread error body; the status alone decides what happens. */
-async function drain(response: Response) {
-  await response.body?.cancel().catch(() => {
-    // Only drains the unread body; the status above decides the result.
+/** The most of an error body read for the log; Ozow's errors are small. */
+const ERROR_BODY_LIMIT = 4_096;
+const errorText = (value: unknown, max: number) =>
+  typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
+
+/**
+ * Logs why Ozow said no, then drops the body; the status alone decides what
+ * happens. Ozow's error object (`code`, `title`, `detail`, and the
+ * `meta.correlationId` to quote to Ozow support) names the check that failed,
+ * such as a token without the scope the call needs. It carries Ozow's ids and
+ * fixed wording, never the payer's details, and is cut short.
+ */
+async function logRefusal(operation: string, response: Response, correlationId: string) {
+  let body: Record<string, unknown> | null = null;
+  try {
+    // A body larger than any Ozow error is not read at all.
+    if (Number(response.headers.get("Content-Length") ?? 0) > ERROR_BODY_LIMIT)
+      throw new Error("error body too large to log");
+    const text = (await response.text()).slice(0, ERROR_BODY_LIMIT);
+    const parsed: unknown = JSON.parse(text);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+      body = parsed as Record<string, unknown>;
+  } catch {
+    // An empty, unreadable or oversized body: the status is still logged.
+    await response.body?.cancel().catch(() => {
+      // Already read or closed.
+    });
+  }
+  const meta =
+    body?.meta && typeof body.meta === "object" && !Array.isArray(body.meta)
+      ? (body.meta as Record<string, unknown>)
+      : null;
+  log.warn("Ozow refused a refund call", {
+    operation,
+    status: response.status,
+    // Not "code": the logger hides fields of that name (verification codes).
+    ozowErrorCode: errorText(body?.code, 60),
+    title: errorText(body?.title, 120),
+    detail: errorText(body?.detail, 300),
+    correlationId:
+      errorText(meta?.correlationId, 80) ??
+      errorText(response.headers.get("X-Correlation-ID"), 80) ??
+      correlationId,
   });
 }
 
@@ -259,10 +298,16 @@ export function createOzowRefundClient({
   };
   const token = (force: boolean) => getOzowAccessToken(REFUND_SCOPE, force, credentials);
 
-  /** One request with a fresh token after a 401; never follows a redirect. */
+  /**
+   * One request with a fresh token after a 401; never follows a redirect.
+   * Each call carries its own correlation id, which Ozow echoes in an error so
+   * the log can be matched with Ozow support. Ozow's error guide names the
+   * header Correlation-Id and its API spec X-Correlation-ID: both are sent.
+   */
   async function send(
     url: URL,
-    init: { method: "GET" | "POST"; body?: string; idempotencyKey?: string }
+    init: { method: "GET" | "POST"; body?: string; idempotencyKey?: string },
+    correlationId: string = crypto.randomUUID()
   ): Promise<Response> {
     const once = async (force: boolean) =>
       fetchWithoutRedirects(
@@ -272,6 +317,8 @@ export function createOzowRefundClient({
           headers: {
             Authorization: `Bearer ${await token(force)}`,
             Accept: "application/json",
+            "Correlation-Id": correlationId,
+            "X-Correlation-ID": correlationId,
             ...(init.body ? { "Content-Type": "application/json" } : {}),
             ...(init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}),
           },
@@ -321,13 +368,14 @@ export function createOzowRefundClient({
       // database then decides whether the record is sent again with the same
       // Idempotency-Key, so a refusal is only ever the answer to a request
       // that is the first one Ozow saw for this key.
+      const correlationId = crypto.randomUUID();
       let response: Response;
       try {
-        response = await send(url, {
-          method: "POST",
-          body,
-          idempotencyKey: input.idempotencyKey,
-        });
+        response = await send(
+          url,
+          { method: "POST", body, idempotencyKey: input.idempotencyKey },
+          correlationId
+        );
       } catch {
         return { outcome: "unknown", status: null };
       }
@@ -344,7 +392,7 @@ export function createOzowRefundClient({
         log.error("Ozow refund answer could not be read", { status: response.status });
         return { outcome: "unknown", status: response.status };
       }
-      await drain(response);
+      await logRefusal("create", response, correlationId);
       if (response.status === 401 || response.status === 403)
         return { outcome: "refused", failureReason: "ozow_auth", status: response.status };
       if ([400, 404, 405, 415, 422].includes(response.status))
@@ -356,6 +404,7 @@ export function createOzowRefundClient({
       const { baseUrl } = ready();
       const tx = uuid.safeParse(transactionId);
       if (!tx.success) throw new OzowRefundUnavailableError("Invalid Ozow transaction id");
+      const correlationId = crypto.randomUUID();
       let response: Response;
       try {
         response = await send(
@@ -363,13 +412,14 @@ export function createOzowRefundClient({
             baseUrl,
             `/v1/transactions/${encodeURIComponent(tx.data)}/refunds?limit=${PAGE_SIZE}&offset=0`
           ),
-          { method: "GET" }
+          { method: "GET" },
+          correlationId
         );
       } catch {
         throw new OzowRefundUnavailableError("Ozow refund lookup failed");
       }
       if (!response.ok) {
-        await drain(response);
+        await logRefusal("transaction_refunds", response, correlationId);
         throw new OzowRefundUnavailableError("Ozow refund lookup failed", response.status);
       }
       const data: unknown = await response.json().catch(() => null);
@@ -413,20 +463,25 @@ export function createOzowRefundClient({
       const { baseUrl } = ready();
       const id = uuid.safeParse(refundId);
       if (!id.success) throw new OzowRefundUnavailableError("Invalid Ozow refund id");
+      const correlationId = crypto.randomUUID();
       let response: Response;
       try {
-        response = await send(apiUrl(baseUrl, `/v1/refunds/${encodeURIComponent(id.data)}`), {
-          method: "GET",
-        });
+        response = await send(
+          apiUrl(baseUrl, `/v1/refunds/${encodeURIComponent(id.data)}`),
+          { method: "GET" },
+          correlationId
+        );
       } catch {
         throw new OzowRefundUnavailableError("Ozow refund lookup failed");
       }
       if (response.status === 404) {
-        await drain(response);
+        await response.body?.cancel().catch(() => {
+          // A 404 is an answer ("no such refund"), not a refusal to log.
+        });
         throw new OzowRefundNotFoundError();
       }
       if (!response.ok) {
-        await drain(response);
+        await logRefusal("get", response, correlationId);
         throw new OzowRefundUnavailableError("Ozow refund lookup failed", response.status);
       }
       const fact = readOzowRefund(await response.json().catch(() => null));
@@ -454,14 +509,19 @@ export function createOzowRefundClient({
       for (let page = 0; page < LIST_PAGE_LIMIT; page++) {
         const offset = page * PAGE_SIZE;
         query.set("offset", String(offset));
+        const correlationId = crypto.randomUUID();
         let response: Response;
         try {
-          response = await send(apiUrl(baseUrl, `/v1/refunds?${query}`), { method: "GET" });
+          response = await send(
+            apiUrl(baseUrl, `/v1/refunds?${query}`),
+            { method: "GET" },
+            correlationId
+          );
         } catch {
           throw new OzowRefundUnavailableError("Ozow refund list failed");
         }
         if (!response.ok) {
-          await drain(response);
+          await logRefusal("list", response, correlationId);
           throw new OzowRefundUnavailableError("Ozow refund list failed", response.status);
         }
         const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
