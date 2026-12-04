@@ -29,9 +29,11 @@
 //
 // This Worker holds only its own job credential (VIDEO_COPIES_SECRET), which
 // the app accepts on the video copies routes only: no database or storage
-// credentials. The container has no internet access; the Worker streams each
-// file into it from the app.
+// credentials, plus its optional heartbeat URL (HEARTBEAT_URL_VIDEO_COPIES,
+// pinged after each successful scheduled run). The container has no internet
+// access; the Worker streams each file into it from the app.
 import { runAuthorizedWorkerTrigger } from "./manual-trigger";
+import { sendHeartbeat } from "./heartbeat";
 import type { ScheduledWorker } from "./handler-types";
 
 declare interface ContainerControl {
@@ -58,6 +60,7 @@ type Env = {
   APP_URL: string;
   VIDEO_COPIES_SECRET: string;
   VIDEO_COPIER: CopierNamespace;
+  HEARTBEAT_URL_VIDEO_COPIES?: string;
 };
 
 const PORT = 8080;
@@ -322,7 +325,12 @@ async function run(env: Env, scheduledTime: number) {
 
 const worker: ScheduledWorker<Env> = {
   async scheduled(event, env) {
+    // Throws when the app cannot claim or finish, so Cloudflare marks the run
+    // failed and no heartbeat is sent. Manual runs do not count as the
+    // schedule firing.
     await run(env, event.scheduledTime);
+    if (event.cron !== "manual")
+      await sendHeartbeat("video-copies", env.HEARTBEAT_URL_VIDEO_COPIES);
   },
   async fetch(request, env, ctx) {
     if (request.method === "POST")

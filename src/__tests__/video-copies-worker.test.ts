@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { VideoCopier } from "../../workers/video-copies";
 
 const objectId = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -144,6 +144,63 @@ describe("video copies Worker", () => {
   it("does not ask about a cover for a video that is not converted", async () => {
     await run();
     expect(actions()).not.toContain("cover");
+  });
+});
+
+describe("video copies heartbeat", () => {
+  const heartbeatUrl = "https://heartbeat.example.invalid/ping/synthetic-heartbeat-token";
+  const runWith = (cron: string) =>
+    worker.scheduled!(
+      { cron, scheduledTime },
+      { ...env, HEARTBEAT_URL_VIDEO_COPIES: heartbeatUrl },
+      {} as never
+    );
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("pings its heartbeat after a successful scheduled run, without credentials", async () => {
+    const ping = vi.fn().mockResolvedValue(new Response("OK"));
+    vi.stubGlobal("fetch", ping);
+    await run();
+    expect(ping).not.toHaveBeenCalled();
+    await runWith("*/5 * * * *");
+    expect(ping).toHaveBeenCalledExactlyOnceWith(
+      heartbeatUrl,
+      expect.objectContaining({ method: "GET", redirect: "manual" })
+    );
+    const init = ping.mock.calls[0]![1] as RequestInit;
+    expect(init.headers).toBeUndefined();
+    expect(app.mock.invocationCallOrder.at(-1)).toBeLessThan(ping.mock.invocationCallOrder[0]!);
+  });
+
+  it("sends no heartbeat when the run fails", async () => {
+    const ping = vi.fn().mockResolvedValue(new Response("OK"));
+    vi.stubGlobal("fetch", ping);
+    app.mockImplementationOnce(async () => movesAnswer());
+    app.mockImplementationOnce(async () => new Response("", { status: 503 }));
+    await expect(runWith("*/5 * * * *")).rejects.toThrow("App claim answered HTTP 503");
+    expect(ping).not.toHaveBeenCalled();
+  });
+
+  it("sends no heartbeat for a manual run", async () => {
+    const ping = vi.fn().mockResolvedValue(new Response("OK"));
+    vi.stubGlobal("fetch", ping);
+    await runWith("manual");
+    expect(finished().outcome).toBe("done");
+    expect(ping).not.toHaveBeenCalled();
+  });
+
+  it("a broken heartbeat never fails the run or logs its URL", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError(`fetch failed for ${heartbeatUrl}`)))
+    );
+    await expect(runWith("*/5 * * * *")).resolves.toBeUndefined();
+    const logged = JSON.stringify([warn.mock.calls, vi.mocked(console.error).mock.calls]);
+    expect(warn).toHaveBeenCalled();
+    expect(logged).not.toContain("synthetic-heartbeat-token");
+    expect(logged).not.toContain("heartbeat.example.invalid");
+    warn.mockRestore();
   });
 });
 
