@@ -217,6 +217,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 974. Sponsors and institutions (plan B5) (and the group 974 part of 17 rows elsewhere) | approved by plan, 2 Dec 2026 (B5) | Invitation page with Accept from the server's answer and a business Join form; organisation console: agreement, Invite a business, member list with badge state and Member until, reasons, Performance tab; Affiliations: any section, Leave, reasons; tag line on Market and Tourism & Events cards and pages; Section filter on the organisation page; staff organisation page without wording or founding fields; /sponsors and /advertise wording. |
 | 975. Item 98 clean-up: nothing changes on screen (and the group 975 part of 21 rows elsewhere) | approved by owner 2026-12-03 | Nothing on screen: unused frontend code and its tests are removed, tests that guarded nothing lose those mocks, and tests that waited in real time use fake timers. |
 | 976. Option A patch artwork (and the group 976 part of 3 rows elsewhere) | approved by owner 2026-12-04 ('Yes, put them live') | The three patches show the owner's Option A badges wherever patches appear: a navy and gold shield with ribbons (ID reviewed), a bronze seal with ribbons (CIPC registered) and a green and gold seal with a VerifyMzansi banner (Seen by VerifyMzansi); the small ID reviewed chip shows the same shield. Same sizes, names, tap explanation and places. |
+| 978. Terms posting-v7: the institution badge (item 88, plan B5) (no file rows: Terms text outside the checked scope) | approved by plan, 2 Dec 2026 (B5) | The Terms page says what the 'Member of' an institution badge means and what an organisation (an institution or a sponsor) sees, and that a programme suspended for abuse ends its sponsored places at once; repeated package and enforcement sentences and the old 'standard placement' line are trimmed. Members tick the posting terms again before their next post or edit (the same tick as today). |
 
 Questions for the owner:
 
@@ -5876,6 +5877,48 @@ Decision: approved by owner 2026-12-04 ('Yes, put them live').
 | `public/images/patches/id.webp` | visual | Group 976: the ID reviewed patch artwork (Option A). | The ID reviewed patch wherever it shows. | keep | approved by owner 2026-12-04 | 2026-12-04 | 3acb83d7bd8e |
 | `public/images/patches/cipc.webp` | visual | Group 976: the CIPC registered patch artwork (Option A). | The CIPC registered patch wherever it shows. | keep | approved by owner 2026-12-04 | 2026-12-04 | 6cc9d315c055 |
 | `public/images/patches/seen.webp` | visual | Group 976: the Seen by VerifyMzansi patch artwork (Option A). | The Seen by VerifyMzansi patch wherever it shows. | keep | approved by owner 2026-12-04 | 2026-12-04 | b98c6e5b133e |
+
+### 978. Terms posting-v7: the institution badge (item 88, plan B5)
+
+Launch checklist item 88, plan B5 of 2 December 2026 (question 4, Terms
+version 7, approved in words). The Terms page (`/terms`) reads the current
+Terms from the database, so its text changes when database update
+`20261203225627_posting_terms_v7.sql` (pending, website-first) makes posting-v7
+current. The text is outside the checked scope
+(`src/lib/legal/terms-documents/posting-v7.json`; `src/lib/legal/terms-text.ts`
+shows it when the database cannot be read). The page's layout, navigation and
+sections are unchanged.
+
+What visitors see on `/terms`:
+
+- 'What our checks mean': a new line 'Member of an institution (optional, paid
+  posts only)': the institution confirmed the membership, VerifyMzansi checks
+  the person's ID, not the membership, and the badge shows only on a post in a
+  paid slot or package or in that organisation's own sponsored place, never on
+  a free post; and a new paragraph on what an organisation (an institution or a
+  sponsor) sees with the business's consent (business name, category and
+  location, whether the ID was reviewed, the application's reason, member number
+  and replies, posts and their status, whether its badge shows, and total views
+  and enquiries in its report; the verified legal name only if shared; never the
+  ID document, selfie or verification records).
+- 'Slots & prices': a programme we suspend, for example for abuse, ends its
+  sponsored places at once, cancels places still waiting, and hides the posts
+  in its places; the repeated 'Paid visibility starts only after the payment is
+  confirmed.' is gone.
+- 'Multi-listing packages': the package price, the fair-use counting rule,
+  'we never charge you automatically' and the 3-day reactivation rule are no
+  longer repeated (each stays stated once elsewhere).
+- 'Prohibited content': the notice period for a breach is stated once, under
+  'Refunds & cancelling'.
+- 'Free first post & visibility': 'A free post has standard placement only,
+  with no automatic charge or free renewal.' becomes 'A free post does not
+  renew.'
+
+The posting tick on the create forms is unchanged. After the switch every
+member ticks it once more before their next submission or edit, as after
+posting-v6.
+
+Decision: approved by plan, 2 Dec 2026 (B5).
 
 <!-- frontend-ledger:end -->
 
