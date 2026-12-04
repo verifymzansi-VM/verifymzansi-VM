@@ -216,6 +216,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 973. Payment page after a cancel at Ozow (the group 973 part of 1 row elsewhere) | awaiting owner | /billing/cancel, after a buyer cancels on Ozow's payment page: the page shows the payment's real status (for example 'Checkout expired' or 'Payment not completed') instead of 'Payment not found'. |
 | 974. Sponsors and institutions (plan B5) (and the group 974 part of 17 rows elsewhere) | approved by plan, 2 Dec 2026 (B5) | Invitation page with Accept from the server's answer and a business Join form; organisation console: agreement, Invite a business, member list with badge state and Member until, reasons, Performance tab; Affiliations: any section, Leave, reasons; tag line on Market and Tourism & Events cards and pages; Section filter on the organisation page; staff organisation page without wording or founding fields; /sponsors and /advertise wording. |
 | 975. Item 98 clean-up: nothing changes on screen (and the group 975 part of 21 rows elsewhere) | approved by owner 2026-12-03 | Nothing on screen: unused frontend code and its tests are removed, tests that guarded nothing lose those mocks, and tests that waited in real time use fake timers. |
+| 976. Option A patch artwork (and the group 976 part of 3 rows elsewhere) | approved by owner 2026-12-04 ('Yes, put them live') | The three patches show the owner's Option A badges wherever patches appear: a navy and gold shield with ribbons (ID reviewed), a bronze seal with ribbons (CIPC registered) and a green and gold seal with a VerifyMzansi banner (Seen by VerifyMzansi); the small ID reviewed chip shows the same shield. Same sizes, names, tap explanation and places. |
 
 Questions for the owner:
 
@@ -5427,11 +5428,11 @@ site, and the compact header below 1280 px).
 | `tailwind.config.ts` | visual | Group 961: adds the link and meaning colours; primary-coloured text uses the link token so green text turns mint in dark mode while green fills stay green. Contrast fixes: adds the ID fill colour (meaning-id-fill) for the ID tick shield. | Dark mode: green text and links are mint instead of gold | keep | approved by owner 2026-11-30; group 961 contrast fixes (review of #431) approved by owner 2026-12-02 | 2026-11-30 | 64c32bbff92d |
 | `src/components/ui/input.tsx` | visual | Group 961: same raised background as the text area, darker hover edge, placeholder in the helper-text colour (was 70% see-through and below 4.5:1). | Every text field: light grey fill with a darker edge; placeholder text easier to read | keep | approved by owner 2026-11-30 | 2026-11-30 | c57d63cbb532 |
 | `src/components/ui/textarea.tsx` | visual | Group 961: same raised background as the input, darker hover edge, readable placeholder. | Every text area: same fill and edge as text fields; placeholder text easier to read | keep | approved by owner 2026-11-30 | 2026-11-30 | 7bebb88fa122 |
-| `src/components/trust/trust-patch.tsx` | visual | Group 961: new shared patch component (artwork for the three patches in sizes 22, 32 and 64 px, and the tap explanation) for the business stickers and later pages. | The new patch shapes and their tap explanation wherever patches show | keep | approved by owner 2026-11-30 | 2026-11-30 | 129d6e6e613e |
+| `src/components/trust/trust-patch.tsx` | visual | Group 961: new shared patch component (artwork for the three patches in sizes 22, 32 and 64 px, and the tap explanation) for the business stickers and later pages. Group 976: the artwork is the owner's Option A badges, shown as images from public/images/patches instead of drawn shapes. | The new patch shapes and their tap explanation wherever patches show Group 976: The three patches show the Option A badges (shield, bronze seal, green seal) at the same sizes. | keep | approved by owner 2026-11-30; group 976 part approved by owner 2026-12-04 | 2026-12-04 | 7f814c530737 |
 | `src/components/trust/trust-patch-copy.ts` | helper | Group 961: the patch names and one-line meanings, shared by the patch explanation and the home page intro. | Nothing (same words as before) | keep | approved by owner 2026-11-30 | 2026-11-30 | d24028ad13c5 |
-| `src/components/trust/trust-badge.tsx` | visual | Group 961: the person "ID reviewed" chip uses the blue ID patch shield and the ID colour, matching the business patches. Contrast fixes: the icon choice reads the tier's icon name ('IdPatch' for ID reviewed and Pro); the unused crown icon is gone. | ID reviewed chips on Trust & Safety, the ID check, post pages and the header show a blue shield instead of the gold logo shield | keep | approved by owner 2026-11-30; group 961 contrast fixes (review of #431) approved by owner 2026-12-02 | 2026-11-30 | db6021c2945a |
+| `src/components/trust/trust-badge.tsx` | visual | Group 961: the person "ID reviewed" chip uses the blue ID patch shield and the ID colour, matching the business patches. Contrast fixes: the icon choice reads the tier's icon name ('IdPatch' for ID reviewed and Pro); the unused crown icon is gone. Group 976: the chip shows the Option A ID shield; comment no longer says blue. | ID reviewed chips on Trust & Safety, the ID check, post pages and the header show a blue shield instead of the gold logo shield Group 976: The ID reviewed chip shows the Option A shield. | keep | approved by owner 2026-11-30; group 961 contrast fixes (review of #431) approved by owner 2026-12-02; group 976 part approved by owner 2026-12-04 | 2026-12-04 | 025cc18f80fc |
 | `src/components/trust/verified-tick.tsx` | visual | Group 961: the small ID tick beside names is the ID patch blue instead of green. Contrast fixes: the shield fill comes from the ID fill token (#1D4ED8 light, #3B6CF0 dark: 3.3:1 or more on charcoal page, card and muted); on the deep green brand band it gets a thin white rim. | Blue tick beside verified names Dark mode: a brighter blue tick (#3B6CF0). On the dashboard's green welcome band the tick has a thin white edge. | keep | approved by owner 2026-11-30; group 961 contrast fixes (review of #431) approved by owner 2026-12-02 | 2026-11-30 | b9b5a6b56953 |
-| `src/components/trust/business-stickers.test.tsx` | test | Group 961: tests the patch buttons, their names, the explanation opening and closing (Escape, tap outside), the larger names and the card version without buttons. | Nothing (not part of a page) | keep | approved by owner 2026-11-30 | 2026-11-30 | cf2d1f231592 |
+| `src/components/trust/business-stickers.test.tsx` | test | Group 961: tests the patch buttons, their names, the explanation opening and closing (Escape, tap outside), the larger names and the card version without buttons. Group 976: the size test checks the patch image instead of the drawn shape. | Nothing (not part of a page) Group 976: Nothing (not part of a page) | keep | approved by owner 2026-11-30; group 976 part approved by owner 2026-12-04 | 2026-12-04 | 6271e1763b89 |
 | `src/app/(auth)/forgot-password/page.tsx` | visual | Group 961: Green accent text and links use the link colour (dark-mode gold workaround removed). | The /forgot-password page: green links and accent text stay green in light mode and are mint in dark mode (were gold). | keep | approved by owner 2026-11-30 | 2026-11-30 | ad5c7b5f6923 |
 | `src/app/(marketplace)/loading.tsx` | visual | Group 961: Old warm-grey borders and fills use the shared border and muted tokens. | The home loading placeholder: edges and grey fills match the rest of the site. | keep | approved by owner 2026-11-30 | 2026-11-30 | 1081b6163583 |
 | `src/app/(marketplace)/mzansi-business/[id]/loading.tsx` | visual | Group 961: Old warm-grey borders and fills use the shared border and muted tokens. | The /mzansi-business/[id] loading placeholder: edges and grey fills match the rest of the site. | keep | approved by owner 2026-11-30 | 2026-11-30 | 27ce8ac2f37b |
@@ -5855,6 +5856,26 @@ screen.
 Also the group 975 part of 21 rows elsewhere.
 
 Decision: approved by owner 2026-12-03.
+
+### 976. Option A patch artwork
+
+The owner chose "Option A" for the three patch badges on 4 December 2026 and
+asked for exactly those badges, colours unchanged ("Yes, put them live"). The
+badges are cut from the owner's picture with a clean transparent edge and
+served as 192 px images; the shapes drawn in code are removed.
+
+- Everywhere a patch shows (cards, post and business pages, Video mode, the
+  dashboard's Your patches, the help page, Trust & Safety, the home page, and
+  the small "ID reviewed" chip beside a member's name): the Option A artwork.
+  Sizes, names, the tap explanation and the places they show are unchanged.
+
+Decision: approved by owner 2026-12-04 ('Yes, put them live').
+
+| File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `public/images/patches/id.webp` | visual | Group 976: the ID reviewed patch artwork (Option A). | The ID reviewed patch wherever it shows. | keep | approved by owner 2026-12-04 | 2026-12-04 | 3acb83d7bd8e |
+| `public/images/patches/cipc.webp` | visual | Group 976: the CIPC registered patch artwork (Option A). | The CIPC registered patch wherever it shows. | keep | approved by owner 2026-12-04 | 2026-12-04 | 6cc9d315c055 |
+| `public/images/patches/seen.webp` | visual | Group 976: the Seen by VerifyMzansi patch artwork (Option A). | The Seen by VerifyMzansi patch wherever it shows. | keep | approved by owner 2026-12-04 | 2026-12-04 | b98c6e5b133e |
 
 <!-- frontend-ledger:end -->
 

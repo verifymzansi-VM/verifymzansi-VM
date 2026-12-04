@@ -45,7 +45,7 @@ export function TrustBadge({ level, showLabel = true, size = "md", className }: 
       role={showLabel ? undefined : "img"}
       aria-label={showLabel ? undefined : tier.label}
     >
-      {/* ID reviewed (and Pro) show the same blue shield as the ID patch. */}
+      {/* ID reviewed (and Pro) show the same shield as the ID patch. */}
       {IconComponent ? (
         <IconComponent className={cn("shrink-0", iconSizes[size])} aria-hidden="true" />
       ) : (
