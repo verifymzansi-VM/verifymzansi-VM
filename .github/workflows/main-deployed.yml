@@ -55,7 +55,7 @@ jobs:
           for run in $(gh api "repos/${GH_REPO}/actions/workflows/deploy.yml/runs?branch=main&status=completed&per_page=30" \
               --jq '.workflow_runs[] | select(.conclusion != "cancelled") | "\(.id):\(.head_sha)"'); do
             deployed=$(gh api "repos/${GH_REPO}/actions/runs/${run%%:*}/jobs?filter=latest&per_page=100" \
-              --jq '[.jobs[] | select(.name == "deploy") | select(any(.steps[]?; .name == "Deploy to Cloudflare" and .conclusion == "success") and any(.steps[]?; .name == "Roll back every Worker" and .conclusion == "skipped"))] | length')
+              --jq '[.jobs[] | select(.name == "deploy") | select(any(.steps[]?; .name == "Deploy to Cloudflare" and .conclusion == "success") and all(.steps[]?; .name != "Roll back every Worker" or .conclusion == "skipped"))] | length')
             if [ "$deployed" -gt 0 ]; then
               live="${run#*:}"
               break

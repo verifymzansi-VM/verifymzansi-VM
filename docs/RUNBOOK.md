@@ -1205,16 +1205,22 @@ lost the app asks support, as the two-step page says.
 
 1. The member emails the support address. Reply from the support mailbox, never
    to another address they name.
-2. The owner checks it is the account holder before changing anything: the
-   request comes from the account's own email address, and the member confirms
-   details only the holder knows (for example the verified phone number's last
-   digits, or the name on their ID review). If in doubt, stop and ask for more.
+2. The owner checks it is the account holder before changing anything. The
+   request must come from the account's own email address, and that alone is not
+   enough: phone numbers and names on these accounts are public. On a short
+   video call the member shows the ID document, and the owner compares the face
+   and the ID details with the account's stored ID review. If anything does not
+   match, stop and refuse. Staff accounts never use this route: the owner resets
+   a staff member's app only after speaking to them directly.
 3. The owner removes the factor in the Supabase dashboard (London project):
    Authentication → Users → the user → remove the MFA factor (the authenticator
    app). Nothing else on the account changes.
 4. The member signs in again. An account that must have an app is sent to set
    one up straight away; the member scans the new code.
-5. Record the request: date, account id, how identity was checked, who removed
+5. Email the account's own address from the support mailbox to say the
+   authenticator app was removed and to contact support at once if they did not
+   ask for it.
+6. Record the request: date, account id, how identity was checked, who removed
    the factor. Keep it with the support request in the support mailbox.
 
 ### Worker Deployment
