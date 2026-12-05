@@ -49,7 +49,7 @@ describe("the internal social media kit (public/social)", () => {
   });
 
   it("links posts at their public addresses", () => {
-    expect(kit).not.toMatch(/verifymzansi\.com\/post\//);
+    expect(kit).not.toContain("verifymzansi.com/post/");
     expect(kit).toContain("https://verifymzansi.com/listing/[id]?utm_source=facebook");
     expect(kit).toContain("<code>/mzansi-business/[id]</code>");
     expect(kit).toContain("<code>/tourism-events/[id]</code>");
