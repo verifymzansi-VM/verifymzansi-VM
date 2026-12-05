@@ -81,6 +81,15 @@ describe("OfficialSocialLinks", () => {
     }
   });
 
+  it("shows an optional line between the heading and the accounts", () => {
+    render(
+      <OfficialSocialLinks links={OFFICIAL_SOCIAL_LINK_DEFAULTS} description="A short line." />
+    );
+    const line = screen.getByText("A short line.");
+    expect(line.tagName).toBe("P");
+    expect(screen.getByRole("heading", { name: "Follow us" }).nextElementSibling).toBe(line);
+  });
+
   it("renders nothing when no link is configured", () => {
     const { container } = render(<OfficialSocialLinks links={{}} />);
     expect(container).toBeEmptyDOMElement();

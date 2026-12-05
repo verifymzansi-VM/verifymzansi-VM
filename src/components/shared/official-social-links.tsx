@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { SocialBrandIcon } from "@/components/icons/social-brand-icons";
 import { getOfficialSocialLinks, type OfficialSocialLinkConfig } from "@/lib/official-social-links";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,8 @@ interface OfficialSocialLinksProps {
   variant?: "block" | "row";
   /** The heading level that fits the surrounding page outline. */
   headingLevel?: 2 | 3;
+  /** `block` only: a short line between the heading and the accounts. */
+  description?: ReactNode;
   className?: string;
   titleClassName?: string;
 }
@@ -45,6 +48,7 @@ export function OfficialSocialLinks({
   tone = "light",
   headingLevel = 2,
   variant = "block",
+  description,
   className,
   titleClassName,
 }: OfficialSocialLinksProps) {
@@ -88,6 +92,16 @@ export function OfficialSocialLinks({
   return (
     <div className={className}>
       <Heading className={titleClassName ?? TITLE_CLASS[tone]}>{title}</Heading>
+      {description ? (
+        <p
+          className={cn(
+            "mt-1 text-sm leading-6",
+            tone === "dark" ? "text-white/75" : "text-muted-foreground"
+          )}
+        >
+          {description}
+        </p>
+      ) : null}
       {/* The width cap sits on a wrapper: on the grid itself it would make
           auto-fit size two tracks for min-content and widen narrow columns. */}
       <div className="mt-2 max-w-[22rem]">
