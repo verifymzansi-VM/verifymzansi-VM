@@ -702,17 +702,3 @@ export function usePlanEntitlements(area: MarketplaceArea): PlanEntitlementInfo 
 export function usePlanMaxPhotos(area: MarketplaceArea): number {
   return usePlanEntitlements(area).maxPhotos;
 }
-
-/* ─────────────────────────────────────────────────────────────
-   Hook: usePlanVideoAllowed
-   ───────────────────────────────────────────────────────────── */
-export function usePlanVideoAllowed(area: MarketplaceArea): boolean {
-  return usePlanEntitlements(area).videoAllowed;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Hook: usePlanMaxVideos
-   ───────────────────────────────────────────────────────────── */
-export function usePlanMaxVideos(area: MarketplaceArea): number {
-  return usePlanEntitlements(area).maxVideos;
-}

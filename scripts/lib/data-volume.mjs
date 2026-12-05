@@ -4,7 +4,7 @@
 // tooling test (scripts/data-volume.test.mjs) runs in milliseconds.
 import { readFileSync } from "node:fs";
 
-export const BUDGETS_FILE = "docs/testing/journey-budgets.json";
+const BUDGETS_FILE = "docs/testing/journey-budgets.json";
 const DAYS_PER_MONTH = 365 / 12;
 
 export function loadBudgets(file = BUDGETS_FILE) {
@@ -61,7 +61,7 @@ export function budgetProblems(data) {
 }
 
 /** Visitors and posts a day on `day` (from launch), straight lines between stages, times the multiplier. */
-export function ratesOnDay(figures, day) {
+function ratesOnDay(figures, day) {
   const month = day / DAYS_PER_MONTH;
   const stages = figures.stages;
   let i = stages.findIndex((stage) => stage.month >= month);

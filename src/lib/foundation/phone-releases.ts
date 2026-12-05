@@ -9,8 +9,6 @@ import {
 import { FoundationStaffCommandError } from "./staff-command";
 import { RELEASE_REASON } from "@/lib/admin/phone-release-reason";
 
-export { RELEASE_REASON };
-
 /**
  * Releasing one phone number a ban blocks (database update
  * 20261125213005_release_one_phone_number.sql). One staff member asks, a
