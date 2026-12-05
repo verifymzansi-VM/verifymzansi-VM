@@ -1,0 +1,411 @@
+{
+  "generated": "Generated from the replay of database/foundation by `pnpm db:foundation:snapshot`. Do not edit.",
+  "planVersions": [
+    {
+      "code": "individual_180d",
+      "version": 1,
+      "priceCents": 41400,
+      "durationDays": 180,
+      "slotCapacity": 1
+    },
+    {
+      "code": "individual_30d",
+      "version": 1,
+      "priceCents": 6900,
+      "durationDays": 30,
+      "slotCapacity": 1
+    },
+    {
+      "code": "individual_90d",
+      "version": 1,
+      "priceCents": 20700,
+      "durationDays": 90,
+      "slotCapacity": 1
+    },
+    {
+      "code": "slot_package_180d",
+      "version": 1,
+      "priceCents": 60000,
+      "durationDays": 180,
+      "slotCapacity": 1
+    },
+    {
+      "code": "slot_package_30d",
+      "version": 1,
+      "priceCents": 10000,
+      "durationDays": 30,
+      "slotCapacity": 1
+    },
+    {
+      "code": "slot_package_90d",
+      "version": 1,
+      "priceCents": 30000,
+      "durationDays": 90,
+      "slotCapacity": 1
+    },
+    {
+      "code": "sponsor_place",
+      "version": 1,
+      "priceCents": 15000,
+      "durationDays": 30,
+      "slotCapacity": 1
+    }
+  ],
+  "staffCapabilities": [
+    {
+      "role": "admin",
+      "capability": "account:contain",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "account:restore",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "appeal:decide",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "audit:view",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "case:claim",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
+      "capability": "content:hide",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "content:restore",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "cost:acknowledge",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "cost:view",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
+      "capability": "decision:approve",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "decision:propose",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "decision:withdraw",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "dsar:manage",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "event:flag_duplicate",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "evidence:fraud_hold",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "evidence:view",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "feature_flag:toggle",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "free_credit:give",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "free_credit:view",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
+      "capability": "identity:disclose",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "identity_check:configure",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "legal_hold:manage",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "member:invite",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
+      "capability": "organisation:manage",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "partner:manage",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "payments:confirm_transfer",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "payments:refund",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "payments:view",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
+      "capability": "post:moderate",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "queue:claim",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
+      "capability": "queue:reassign",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "queue:view",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
+      "capability": "report:resolve",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "role:manage",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "role:review",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "slots:raise_limit",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "support:update",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
+      "capability": "support:view",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
+      "capability": "verification:decide_routine",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "account:contain",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "account:restore",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "appeal:decide",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "audit:view",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "case:claim",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "governor",
+      "capability": "content:hide",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "content:restore",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "decision:approve",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "decision:propose",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "decision:withdraw",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "dsar:manage",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "evidence:fraud_hold",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "evidence:view",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "identity:disclose",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "legal_hold:manage",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "post:moderate",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "queue:claim",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "governor",
+      "capability": "queue:reassign",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "queue:view",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "governor",
+      "capability": "report:resolve",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "role:review",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "support:view",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "governor",
+      "capability": "verification:decide_routine",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "moderator",
+      "capability": "case:claim",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "moderator",
+      "capability": "evidence:view",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "moderator",
+      "capability": "post:moderate",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "moderator",
+      "capability": "queue:claim",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "moderator",
+      "capability": "queue:view",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "moderator",
+      "capability": "report:resolve",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "moderator",
+      "capability": "support:update",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "moderator",
+      "capability": "support:view",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "moderator",
+      "capability": "verification:decide_routine",
+      "requiresRecentMfa": true
+    }
+  ]
+}
