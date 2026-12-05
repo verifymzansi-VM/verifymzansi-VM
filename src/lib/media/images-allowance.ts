@@ -1,5 +1,6 @@
 import "server-only";
 
+import { scheduleBackgroundTask } from "../utils/background-task";
 import { createLogger } from "../utils/logger";
 
 /**
@@ -30,6 +31,9 @@ import { createLogger } from "../utils/logger";
 
 export const IMAGES_FREE_MONTHLY_TRANSFORMATIONS = 5000;
 export const PHOTO_COPY_BUDGET = Math.floor(IMAGES_FREE_MONTHLY_TRANSFORMATIONS * 0.6);
+/** The free-plan cost alert's threshold (owner decision Q6,
+ * ../monitoring/cost-alerts.ts); below it no alert code is loaded. */
+export const PHOTOS_MONTHLY_ALERT_AT = 4000;
 
 const KEY_PREFIX = "images-transformations:";
 /** Long enough to outlive its month, short enough to clean itself up. */
@@ -58,8 +62,9 @@ function parseCount(raw: string | null): number {
   return Number.isSafeInteger(count) && count >= 0 ? count : IMAGES_FREE_MONTHLY_TRANSFORMATIONS;
 }
 
-/** null: not on Workers. undefined: on Workers without the KV binding. */
-async function counterStore(): Promise<CounterStore | null | undefined> {
+/** null: not on Workers. undefined: on Workers without the KV binding.
+ * Also holds the free-plan cost alerts' memory (../monitoring/cost-alerts.ts). */
+export async function counterStore(): Promise<CounterStore | null | undefined> {
   let environment: Record<string, unknown>;
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
@@ -114,8 +119,16 @@ export async function openImagesAllowance(now = new Date()): Promise<ImagesAllow
     try {
       // Re-read just before writing; KV is eventually consistent, so the count
       // stays approximate (see above).
-      const latest = parseCount(await store.get(key));
-      await store.put(key, String(next(latest)), { expirationTtl: COUNTER_TTL_SECONDS });
+      const count = next(parseCount(await store.get(key)));
+      await store.put(key, String(count), { expirationTtl: COUNTER_TTL_SECONDS });
+      // The 4,000 alert (owner decision Q6), once a month, after the response.
+      if (count >= PHOTOS_MONTHLY_ALERT_AT)
+        scheduleBackgroundTask(
+          import("../monitoring/cost-alerts").then((alerts) =>
+            alerts.notePhotoTransformations(count, now)
+          ),
+          "photo cost alert"
+        );
     } catch (error) {
       log.warn(what, failure(error));
     }

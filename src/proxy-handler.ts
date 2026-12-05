@@ -8,7 +8,7 @@ import { isPlaywrightTestMode } from "@/lib/supabase/playwright-mode";
 import { createLogger } from "@/lib/utils/logger";
 import { addReferenceTiming } from "@/lib/utils/request-reference";
 import { logRequestFailure } from "@/lib/utils/request-failure";
-import { checkLocalRateLimit, getClientIp } from "@/lib/utils/rate-limit";
+import { checkPublicReadLimit } from "@/lib/utils/rate-limit";
 import { detailPageKeyIsMalformed, matchDetailPage } from "@/lib/routing/detail-pages";
 import {
   dropIncomingFoundationPageSession,
@@ -223,8 +223,8 @@ export async function routeRequest(request: NextRequest): Promise<NextResponse> 
     (MARKETPLACE_BROWSE_PREFIXES.some((p) => pathname.startsWith(p)) ||
       (isDocumentRequest(request) && DOCUMENT_BROWSE_PREFIXES.some((p) => pathname.startsWith(p))))
   ) {
-    const ip = getClientIp(request);
-    const { limited, retryAfter } = checkLocalRateLimit(ip, "marketplace:browse", 60);
+    // 60 a minute per browser, 600 per shared (mobile network) address.
+    const { limited, retryAfter } = checkPublicReadLimit(request, "marketplace:browse", 60);
     if (limited) {
       return new NextResponse("Too Many Requests", {
         status: 429,

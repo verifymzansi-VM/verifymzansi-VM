@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Use vi.hoisted to ensure mockSend is available in the mock factory
-const { mockSend } = vi.hoisted(() => ({
+const { mockSend, noteEmailsSentToday } = vi.hoisted(() => ({
   mockSend: vi.fn(),
+  noteEmailsSentToday: vi.fn(async () => true),
 }));
+vi.mock("@/lib/monitoring/cost-alerts", () => ({ noteEmailsSentToday }));
 
 vi.mock("resend", () => {
   class MockResend {
@@ -33,6 +35,44 @@ import {
 } from "./email";
 
 describe("email service", () => {
+  it("hands the provider's count of today's sends to the 80 cost alert", async () => {
+    noteEmailsSentToday.mockClear();
+    mockSend.mockResolvedValueOnce({
+      data: { id: "m-79" },
+      error: null,
+      headers: { "x-resend-daily-quota": "79" },
+    });
+    await sendStaffOperationsEmail({
+      to: ["ops@example.invalid"],
+      idempotencyKey: "quota/79",
+      subject: "s",
+      title: "t",
+      intro: "i",
+      sections: [],
+      closing: "c",
+      reason: "r",
+      tone: "info",
+    });
+    await vi.dynamicImportSettled();
+    expect(noteEmailsSentToday).not.toHaveBeenCalled();
+    mockSend.mockResolvedValueOnce({
+      data: { id: "m-80" },
+      error: null,
+      headers: { "x-resend-daily-quota": "80" },
+    });
+    await sendStaffOperationsEmail({
+      to: ["ops@example.invalid"],
+      idempotencyKey: "quota/80",
+      subject: "s",
+      title: "t",
+      intro: "i",
+      sections: [],
+      closing: "c",
+      reason: "r",
+      tone: "info",
+    });
+    await vi.waitFor(() => expect(noteEmailsSentToday).toHaveBeenCalledWith(80));
+  });
   it("sends the full escaped account-warning reason with the durable event key", async () => {
     const reason = "Review <script>not executable</script> & keep the complete explanation.";
     await sendPlatformNotice(

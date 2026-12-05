@@ -27,6 +27,7 @@ const { mockCheckLocalRateLimit } = vi.hoisted(() => ({
 
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkLocalRateLimit: mockCheckLocalRateLimit,
+  checkPublicReadLimit: mockCheckLocalRateLimit,
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
 }));
 

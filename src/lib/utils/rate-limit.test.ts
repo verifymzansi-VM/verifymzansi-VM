@@ -1,5 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import {
+  checkLocalRateLimit,
+  checkPublicReadLimit,
   checkRateLimit,
   checkSensitiveActionRateLimit,
   getClientIp,
@@ -357,6 +359,47 @@ describe("rate-limit", () => {
       expect(first.limited).toBe(false);
       expect(second.limited).toBe(true);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("checkPublicReadLimit (visitors sharing a mobile address)", () => {
+    const visit = (ip: string, browser: string) =>
+      new Request("https://verifymzansi.com/mzansi-market", {
+        headers: { "cf-connecting-ip": ip, "user-agent": browser },
+      });
+
+    it("gives each browser on a shared address its own read allowance", () => {
+      const ip = "102.66.0.1";
+      // 9 phones behind one carrier address each read 60 times a minute: the
+      // old per-address limit (60) would have refused all but the first phone.
+      for (let phone = 0; phone < 9; phone++)
+        for (let read = 0; read < 60; read++)
+          expect(checkPublicReadLimit(visit(ip, `phone-${phone}`), "test:read", 60).limited).toBe(
+            false
+          );
+      // One browser past its own 60 is refused; the others go on.
+      expect(checkPublicReadLimit(visit(ip, "phone-0"), "test:read", 60).limited).toBe(true);
+      expect(checkPublicReadLimit(visit(ip, "phone-9"), "test:read", 60).limited).toBe(false);
+    });
+
+    it("caps the whole address at 10 browsers' allowance, so new headers cannot lift a scraper", () => {
+      const ip = "102.66.0.2";
+      for (let read = 0; read < 600; read++)
+        expect(checkPublicReadLimit(visit(ip, `fake-${read}`), "test:cap", 60).limited).toBe(false);
+      const refused = checkPublicReadLimit(visit(ip, "fake-new"), "test:cap", 60);
+      expect(refused.limited).toBe(true);
+      expect(refused.retryAfter).toBeGreaterThan(0);
+      // Another address is unaffected.
+      expect(checkPublicReadLimit(visit("102.66.0.3", "fake-new"), "test:cap", 60).limited).toBe(
+        false
+      );
+    });
+
+    it("leaves write limits per address: a new browser on the same address is still refused", () => {
+      const ip = "102.66.0.4";
+      for (let write = 0; write < 5; write++)
+        expect(checkLocalRateLimit(ip, "test:write", 5).limited).toBe(false);
+      expect(checkLocalRateLimit(ip, "test:write", 5).limited).toBe(true);
     });
   });
 

@@ -5,7 +5,9 @@ const cloudflare = vi.hoisted(() => ({
   inWorker: false,
   env: {} as Record<string, unknown>,
 }));
+const costAlerts = vi.hoisted(() => ({ notePhotoTransformations: vi.fn(async () => true) }));
 vi.mock("server-only", () => ({}));
+vi.mock("../monitoring/cost-alerts", () => costAlerts);
 vi.mock("@opennextjs/cloudflare", () => ({
   getCloudflareContext: async () => {
     if (!cloudflare.inWorker) throw new Error("not in a Worker");
@@ -36,6 +38,7 @@ function kv(initial: Record<string, string> = {}) {
 }
 
 beforeEach(() => {
+  costAlerts.notePhotoTransformations.mockClear();
   cloudflare.inWorker = true;
   cloudflare.env = {};
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -138,5 +141,21 @@ describe("Images allowance count", () => {
     expect(await allowance.allowsCopies(PHOTO_COPY_BUDGET * 2)).toBe(true);
     allowance.add(1);
     await expect(allowance.save()).resolves.toBeUndefined();
+  });
+
+  it("hands the saved count to the 4,000 cost alert, and loads nothing below it", async () => {
+    const store = kv({ [key]: "3998" });
+    cloudflare.env.OTP_RATE_LIMITS = store;
+    const first = await openImagesAllowance(now);
+    first.add(1);
+    await first.save();
+    await vi.dynamicImportSettled();
+    expect(costAlerts.notePhotoTransformations).not.toHaveBeenCalled();
+    const second = await openImagesAllowance(now);
+    second.add(1);
+    await second.save();
+    await vi.waitFor(() =>
+      expect(costAlerts.notePhotoTransformations).toHaveBeenCalledWith(4000, now)
+    );
   });
 });

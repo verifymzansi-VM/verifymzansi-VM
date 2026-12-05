@@ -106,6 +106,27 @@ export async function generateBusinessDetailMetadata(
   });
 }
 
+/** The public business page's reads that need only its id: organisation
+ * tags, and the storefront with its first page of stock (item 17b; null while
+ * SHOW_BUSINESS_STOREFRONT is off, a read fails or it has no live listings). */
+function businessSideReads(id: string) {
+  const affiliations = Promise.resolve()
+    .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [id]))
+    .catch(() => []);
+  const storefront = restoredStorefront(id).then(async (summary) => ({
+    storefront: summary,
+    // A storefront with no live listings yet shows nothing: the page is as before.
+    stock: summary?.listings
+      ? await restoredStorefrontFirstPage(summary, STOREFRONT_PAGE_SIZE)
+      : null,
+  }));
+  storefront.catch(() => {
+    // Only marks it handled: the page awaits it and meets any error there; if
+    // notFound() leaves it unread, the failure has nothing left to affect.
+  });
+  return [affiliations, storefront] as const;
+}
+
 export async function BusinessDetailPageContent({
   id,
   section = "business",
@@ -117,6 +138,10 @@ export async function BusinessDetailPageContent({
   redirectTourism?: boolean;
   notFoundOnMissing?: boolean;
 }) {
+  // On a business address the reads that need only the id start with the post
+  // read (the proxy has already answered 404 for a missing post). A tourism
+  // address may name an event, so it reads them after the business is found.
+  const early = section === "business" ? businessSideReads(id) : null;
   const detail = await restoredBusinessDetail(id);
 
   if (!detail) {
@@ -146,16 +171,9 @@ export async function BusinessDetailPageContent({
     ? computeTrustLevel(readAccountVerificationStatus(ownerProfile))
     : null;
   const breadcrumbs = getBreadcrumbs(isOwnerPreview, business.business_name, resolvedSection);
-  const [affiliations, storefront] = isOwnerPreview
-    ? [[], null]
-    : await Promise.all([
-        readRestoredBusinessAffiliations(foundationServerPublicApi(), [business.id]).catch(
-          () => []
-        ),
-        // A checked business with a running Multi-listing package shows its stock
-        // (item 17b; null while SHOW_BUSINESS_STOREFRONT is off or a read fails).
-        restoredStorefront(business.id),
-      ]);
+  const [affiliations, { storefront, stock }] = isOwnerPreview
+    ? [[], { storefront: null, stock: null }]
+    : await Promise.all(early ?? businessSideReads(business.id));
   const promotionsWithLikes = promotions.map((promotion) => ({
     ...promotion,
     view_count: null,
@@ -163,10 +181,6 @@ export async function BusinessDetailPageContent({
     viewer_has_liked: false,
   }));
   const businessViewCount = business.view_count ?? 0;
-  // A storefront with no live listings yet shows nothing: the page is as before.
-  const stock = storefront?.listings
-    ? await restoredStorefrontFirstPage(storefront, STOREFRONT_PAGE_SIZE)
-    : null;
   const shownStorefront = storefront && stock?.cards.length ? { summary: storefront, stock } : null;
   // Owner previews of drafts keep the classic page with its preview banner; so
   // does a business with a storefront, whose stock the viewer cannot show.

@@ -1516,6 +1516,26 @@ update `20261112080000_payment_problem_alerts.sql`; see
   limit 50;
   ```
 
+### Free-plan cost alerts
+
+`src/lib/monitoring/cost-alerts.ts` (owner decision Q6). One email to the
+support address, one `ALERT` log line and one Sentry warning:
+
+- **80 emails sent today** (Resend free plan: 100 a day). The count is the
+  `x-resend-daily-quota` header Resend returns with every send on the free plan,
+  so it is seen on the site's next send. No token is needed. On a paid Resend
+  plan the header is not sent and this alert stays silent.
+- **4,000 photo transformations this month** (Cloudflare Images free plan:
+  5,000). The count is the approximate monthly counter in KV
+  (`images-transformations:YYYY-MM`, `src/lib/media/images-allowance.ts`).
+
+Each alert fires once per day or month: remembered per server copy, in KV
+(`cost-alert/emails/YYYY-MM-DD`, `cost-alert/photos/YYYY-MM`, 40 days) and as
+the email's idempotency key. When one arrives: emails past 100 fail until the
+allowance resets (sign-in links and receipts included), so hold any bulk sending
+and consider the Resend Pro plan; past 5,000 photo transformations new photo
+uploads fail with `images_allowance_exhausted` until the 1st (UTC).
+
 ### Owner steps (not done in code)
 
 1. **Uptime monitor (Better Stack, free plan).** Create two monitors, each

@@ -219,6 +219,29 @@ export function getClientRateLimitKey(request: Request): string {
   return getClientRateLimitIdentity(request).key;
 }
 
+/** A shared address's ceiling on a public read: this many visitors' allowances. */
+export const SHARED_ADDRESS_READ_FACTOR = 10;
+
+/**
+ * Per-minute limit of a public read (pages, cards, images), fair to visitors
+ * who share one address: mobile networks put many phones behind one IP. Each
+ * browser on the address (address plus browser fingerprint) gets `perVisitor`;
+ * the address as a whole gets SHARED_ADDRESS_READ_FACTOR times that, so new
+ * browser headers cannot lift a scraper past that ceiling. Per server copy,
+ * like checkLocalRateLimit. Reads only: writes keep their per-address limits.
+ */
+export function checkPublicReadLimit(
+  request: Request,
+  action: string,
+  perVisitor: number
+): { limited: boolean; retryAfter?: number } {
+  const address = getClientRateLimitKey(request);
+  const browser = buildClientFingerprint(request) ?? "fp:none";
+  const visitor = checkLocalRateLimit(`${address}|${browser}`, action, perVisitor);
+  if (visitor.limited) return visitor;
+  return checkLocalRateLimit(address, `${action}:address`, perVisitor * SHARED_ADDRESS_READ_FACTOR);
+}
+
 /**
  * Check the external rate-limiter worker.
  *
