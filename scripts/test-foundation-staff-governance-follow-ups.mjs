@@ -155,7 +155,8 @@ await runTwoAdminUpdateCheck(
         ),
         "1"
       );
-      // At most 6 tries: a reminder skipped on its 7th attempt stays skipped.
+      // At most 6 tries: a reminder skipped on its 7th attempt stays skipped
+      // (LIM-F-queue_free_credit_reminders-attempts).
       replica(`update private.outbox_events set processed_at=now(),delivery_error='skipped',delivery_attempts=7
       where id='${skipped.id}';`);
       sweep();
@@ -204,7 +205,9 @@ await runTwoAdminUpdateCheck(
         giveBack(first.claim);
         assert.equal(claim().claim, first.claim);
         giveBack(first.claim);
-        // Three tries: not offered again, and it holds nothing back.
+        // Three tries: not offered again, and it holds nothing back
+        // (LIM-F-claim_lost_email_alert-3). The stale privacy notice whose
+        // address changed is lost too (LIM-F-claim_lost_email_alert-2).
         assert.equal(claim().claim, null);
         const health = json(staff(admin, "select api.get_staff_operations_health();"));
         assert.deepEqual(health.emails.items[0], {

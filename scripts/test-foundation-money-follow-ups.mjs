@@ -489,6 +489,7 @@ await runTwoAdminUpdateCheck(
       );
     });
 
+    // LIM-F-get_staff_packages: 200 packages, those with a problem first.
     await check("291: a package with a problem is listed even when 200 newer ones exist", () => {
       const filler = world.user("money-pkg-filler");
       const old = randomUUID();
