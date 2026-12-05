@@ -177,6 +177,26 @@ describe("HomePage", () => {
     );
   });
 
+  it("lists the four official social media accounts as the organisation's sameAs", async () => {
+    for (const key of ["FACEBOOK", "INSTAGRAM", "TIKTOK", "YOUTUBE"]) {
+      vi.stubEnv(`NEXT_PUBLIC_VERIFYMZANSI_${key}_URL`, "");
+    }
+    const ui = await HomePage();
+    const { container } = render(ui);
+
+    const jsonLd = JSON.parse(
+      container.querySelector('script[type="application/ld+json"]')?.textContent ?? "{}"
+    ) as { "@graph"?: Array<{ "@type"?: string; sameAs?: string[] }> };
+    const organisation = jsonLd["@graph"]?.find((entry) => entry["@type"] === "Organization");
+
+    expect(organisation?.sameAs).toEqual([
+      "https://www.facebook.com/profile.php?id=61578385445302",
+      "https://www.instagram.com/verify.mzansi/",
+      "https://www.tiktok.com/@verifymzansi",
+      "https://www.youtube.com/@verifymzansi",
+    ]);
+  });
+
   it("links the post-for-free actions to the expected pages", async () => {
     const ui = await HomePage();
     render(ui);

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildAcquisitionTouch, nextAcquisitionTouch, parseAcquisitionCookie } from "./acquisition";
+import {
+  buildAcquisitionTouch,
+  isYouTubeHost,
+  nextAcquisitionTouch,
+  parseAcquisitionCookie,
+} from "./acquisition";
 
 const now = new Date("2026-09-25T10:00:00Z");
 
@@ -29,9 +34,19 @@ describe("acquisition touch", () => {
       "https://www.youtube.com/",
       "https://m.youtube.com/watch?v=abc",
       "https://youtu.be/abc",
+      "android-app://com.google.android.youtube/",
     ]) {
       expect(buildAcquisitionTouch("", "/", referrer, now)).toMatchObject({ source: "SOCIAL" });
     }
+  });
+
+  it("does not count look-alike YouTube hosts as social", () => {
+    for (const referrer of ["https://youtube.evil.org/", "https://notyoutube.example/"]) {
+      expect(buildAcquisitionTouch("", "/", referrer, now)).toBeNull();
+    }
+    expect(isYouTubeHost("www.youtube.com")).toBe(true);
+    expect(isYouTubeHost("youtube.com.evil.org")).toBe(false);
+    expect(isYouTubeHost("myyoutu.be")).toBe(false);
   });
 
   it("ignores direct visits and malformed codes", () => {

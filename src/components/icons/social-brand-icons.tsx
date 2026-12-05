@@ -78,9 +78,10 @@ function TikTokBrandIcon(props: BrandIconProps) {
   return (
     <BrandIconBase {...props}>
       <rect width="24" height="24" rx="5.5" fill="#000000" />
-      <g transform="translate(3.74 4.36) scale(0.65)">
-        <path fill="#25F4EE" d={TIKTOK_NOTE} transform="translate(-0.9 -0.9)" />
-        <path fill="#FE2C55" d={TIKTOK_NOTE} transform="translate(0.9 0.9)" />
+      {/* The note is about 13.6 x 15.6 of the 24 square, centred. */}
+      <g transform="translate(1.84 2.6) scale(0.8)">
+        <path fill="#25F4EE" d={TIKTOK_NOTE} transform="translate(-0.75 -0.75)" />
+        <path fill="#FE2C55" d={TIKTOK_NOTE} transform="translate(0.75 0.75)" />
         <path fill="#FFFFFF" d={TIKTOK_NOTE} />
       </g>
     </BrandIconBase>

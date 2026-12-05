@@ -3,6 +3,8 @@
  * and flushed in small batches with sendBeacon. Aggregates only — the server
  * stores a hashed viewer key and never exposes it to organisations.
  */
+import { isYouTubeHost } from "@/lib/analytics/acquisition";
+
 export const COMMERCIAL_EVENT_TYPES = [
   "impression",
   "detail_view",
@@ -47,9 +49,13 @@ export function trafficSourceFor(referrer: string, ownHost: string): string | un
   try {
     const host = new URL(referrer).hostname;
     if (host === ownHost) return "internal";
-    if (/google|bing|duckduckgo|yahoo/.test(host)) return "search";
-    if (/facebook|instagram|tiktok|youtube|youtu\.be|twitter|x\.com|linkedin|whatsapp/.test(host))
+    // Social first: the YouTube Android app's referrer host contains "google".
+    if (
+      /facebook|instagram|tiktok|twitter|x\.com|linkedin|whatsapp/.test(host) ||
+      isYouTubeHost(host)
+    )
       return "social";
+    if (/google|bing|duckduckgo|yahoo/.test(host)) return "search";
     return "referral";
   } catch {
     return undefined;

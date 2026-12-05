@@ -8,6 +8,13 @@ describe("post view traffic source", () => {
     expect(trafficSourceFor("https://www.youtube.com/", OWN_HOST)).toBe("social");
     expect(trafficSourceFor("https://m.youtube.com/watch?v=abc", OWN_HOST)).toBe("social");
     expect(trafficSourceFor("https://youtu.be/abc", OWN_HOST)).toBe("social");
+    // The Android app's referrer host contains "google" but is not a search engine.
+    expect(trafficSourceFor("android-app://com.google.android.youtube/", OWN_HOST)).toBe("social");
+  });
+
+  it("does not count look-alike YouTube hosts as social", () => {
+    expect(trafficSourceFor("https://youtube.evil.org/", OWN_HOST)).toBe("referral");
+    expect(trafficSourceFor("https://notyoutube.example/", OWN_HOST)).toBe("referral");
   });
 
   it("keeps the other sources as they were", () => {

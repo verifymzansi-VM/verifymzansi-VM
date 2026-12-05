@@ -17,14 +17,20 @@ const CODE = /^[A-Za-z0-9]{4,16}$/;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"] as const;
 
+const YOUTUBE_WEB_HOST = /(^|\.)(youtube\.com|youtu\.be)$/;
+
+/** YouTube's websites, or its Android app (referrer android-app://com.google.android.youtube). */
+export function isYouTubeHost(host: string): boolean {
+  return YOUTUBE_WEB_HOST.test(host) || host === "com.google.android.youtube";
+}
+
 function sourceFor(medium: string | undefined, referrerHost: string | undefined) {
   if (medium && /cpc|paid|ads?|display/i.test(medium)) return "PAID_CAMPAIGN" as const;
   if (medium && /social/i.test(medium)) return "SOCIAL" as const;
   if (
     referrerHost &&
-    /facebook|instagram|tiktok|youtube|youtu\.be|twitter|x\.com|linkedin|whatsapp/.test(
-      referrerHost
-    )
+    (/facebook|instagram|tiktok|twitter|x\.com|linkedin|whatsapp/.test(referrerHost) ||
+      isYouTubeHost(referrerHost))
   )
     return "SOCIAL" as const;
   if (referrerHost && /google|bing|duckduckgo|yahoo/.test(referrerHost)) return "ORGANIC" as const;

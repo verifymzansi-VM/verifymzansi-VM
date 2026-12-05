@@ -117,6 +117,21 @@ describe("public runtime config", () => {
     });
   });
 
+  it("uses the built-in account when a page attribute holds a malformed URL", () => {
+    clearSocialEnv();
+    document.body.innerHTML = `
+      <div
+        id="${PUBLIC_RUNTIME_CONFIG_ELEMENT_ID}"
+        data-social-facebook-url="not a url"
+        data-social-instagram-url="http://www.instagram.com/other/"
+        data-social-tiktok-url="javascript:alert(1)"
+        data-social-youtube-url="   "
+      ></div>
+    `;
+
+    expect(getPublicRuntimeConfig().officialSocialLinks).toEqual(OFFICIAL_SOCIAL_LINK_DEFAULTS);
+  });
+
   it("prefers compiled env values when they are available", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://env.example.com");
     document.body.innerHTML = `

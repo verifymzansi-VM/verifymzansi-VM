@@ -48,25 +48,29 @@ export function OfficialSocialLinks({
   return (
     <div className={className}>
       <Heading className={titleClassName ?? TITLE_CLASS[tone]}>{title}</Heading>
-      <ul className="mt-2 grid max-w-[22rem] grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6">
-        {socialLinks.map((link) => (
-          <li key={link.key} className="min-w-0">
-            <a
-              href={link.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                "inline-flex min-h-11 max-w-full items-center gap-2.5 rounded-md py-1 text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2",
-                LINK_CLASS[tone]
-              )}
-            >
-              <SocialBrandIcon platform={link.key} className="h-6 w-6 shrink-0" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{link.handle}</span>{" "}
-              <span className="sr-only">{`on ${link.label} (opens in a new tab)`}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {/* The width cap sits on a wrapper: on the grid itself it would make
+          auto-fit size two tracks for min-content and widen narrow columns. */}
+      <div className="mt-2 max-w-[22rem]">
+        <ul className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6">
+          {socialLinks.map((link) => (
+            <li key={link.key} className="min-w-0">
+              <a
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  "inline-flex min-h-11 max-w-full items-center gap-2.5 rounded-md py-1 text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2",
+                  LINK_CLASS[tone]
+                )}
+              >
+                <SocialBrandIcon platform={link.key} className="h-6 w-6 shrink-0" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{link.handle}</span>{" "}
+                <span className="sr-only">{`on ${link.label} (opens in a new tab)`}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
