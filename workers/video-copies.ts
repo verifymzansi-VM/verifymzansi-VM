@@ -27,7 +27,13 @@
 // a 2-minute 4K conversion up to 10 minutes; at the Containers rates (about
 // $0.000036 a second for 1 vCPU, 6 GiB and 12 GB of disk) that is under
 // $0.01 and about $0.02, and an instance busy all month (a backlog that never
-// empties, one job at a time) is at most about $95 before the included usage.
+// empties, one job at a time) would be about $95 before the included usage.
+// The monthly budget below stops that: the copier counts each job's running
+// time (the job's own time plus the 2 minutes the instance stays up after it)
+// in its own storage, and once this month's count reaches about $20 no video
+// is claimed until the next month (uploads are not affected; videos wait
+// un-copied, and converted ones wait in review) and one
+// `ALERT video copies budget reached` line is logged that month.
 // The hourly health alert says when videos wait.
 //
 // This Worker holds only its own job credential (VIDEO_COPIES_SECRET), which
@@ -47,8 +53,13 @@ declare interface ContainerControl {
   };
   setInactivityTimeout(durationMs: number): Promise<void>;
 }
+declare interface CopierStorage {
+  get<T>(key: string): Promise<T | undefined>;
+  put<T>(key: string, value: T): Promise<void>;
+}
 declare interface CopierState {
   container?: ContainerControl;
+  storage?: CopierStorage;
 }
 declare interface CopierStub {
   fetch(input: string | Request, init?: RequestInit): Promise<Response>;
@@ -70,6 +81,16 @@ const PORT = 8080;
 /** An instance stops this long after its last job (the container's sleepAfter). */
 const IDLE_STOP_MS = 2 * 60_000;
 const APP_PATH = "/api/internal/video-copies";
+/** The owner's monthly budget for the container, in US dollars. */
+const MONTHLY_BUDGET_USD = 20;
+/** Containers rate while a standard-2 instance runs (1 vCPU, 6 GiB, 12 GB disk), before included usage. */
+const CONTAINER_USD_PER_SECOND = 0.000036;
+/** About 154 hours of running time a month. */
+const BUDGET_SECONDS = Math.floor(MONTHLY_BUDGET_USD / CONTAINER_USD_PER_SECOND);
+
+/** This month's counted running time (UTC months) and whether its alert was logged. */
+type Usage = { month: string; seconds: number; alerted: boolean };
+const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 type Job = {
   objectId: string;
@@ -110,8 +131,48 @@ export class VideoCopier {
     throw new Error("Container did not start");
   }
 
+  /** This month's usage (a new month starts at zero). */
+  private async usage(storage: CopierStorage): Promise<Usage> {
+    const month = thisMonth();
+    const saved = await storage.get<Usage>("usage");
+    return saved?.month === month ? saved : { month, seconds: 0, alerted: false };
+  }
+
+  /**
+   * GET /budget: whether this month's running time is still inside the
+   * budget; the first refusal of a month logs the alert. POST /usage
+   * {seconds}: adds a job's running time. Never starts the container.
+   */
+  private async budget(request: Request, storage: CopierStorage): Promise<Response> {
+    const usage = await this.usage(storage);
+    if (request.method === "POST") {
+      const { seconds } = (await request.json()) as { seconds?: unknown };
+      if (typeof seconds !== "number" || !(seconds > 0))
+        return new Response("Bad request", { status: 400 });
+      usage.seconds += seconds;
+      await storage.put("usage", usage);
+      return Response.json(usage);
+    }
+    const open = usage.seconds < BUDGET_SECONDS;
+    if (!open && !usage.alerted) {
+      console.error("ALERT video copies budget reached", {
+        alert: "video_copies_budget",
+        month: usage.month,
+        seconds: Math.round(usage.seconds),
+        estimatedUsd: Math.round(usage.seconds * CONTAINER_USD_PER_SECOND * 100) / 100,
+        budgetUsd: MONTHLY_BUDGET_USD,
+      });
+      usage.alerted = true;
+      await storage.put("usage", usage);
+    }
+    return Response.json({ open, seconds: usage.seconds });
+  }
+
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    const storage = this.state.storage;
+    if (storage && (url.pathname === "/budget" || url.pathname === "/usage"))
+      return this.budget(request, storage);
     if (url.pathname !== "/convert" || request.method !== "POST")
       return new Response("Not found", { status: 404 });
     try {
@@ -322,13 +383,42 @@ async function moveWithheld(env: Env) {
   }
 }
 
+/** Whether this month's container time is inside the budget (the copier logs the alert). */
+async function budgetOpen(copier: CopierStub): Promise<boolean> {
+  const answer = await copier.fetch("http://copier/budget");
+  if (!answer.ok) {
+    await answer.body?.cancel();
+    throw new Error(`Copier budget answered HTTP ${answer.status}`);
+  }
+  return ((await answer.json()) as { open?: unknown }).open === true;
+}
+
+/** Counts a job's running time: its own, plus the time the instance stays up after it. */
+async function recordUsage(copier: CopierStub, startedAt: number) {
+  const seconds = Math.ceil((Date.now() - startedAt) / 1000) + IDLE_STOP_MS / 1000;
+  try {
+    const answer = await copier.fetch("http://copier/usage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seconds }),
+    });
+    await answer.body?.cancel();
+    if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+  } catch (error) {
+    console.error("Video copies usage not recorded", { seconds, error: String(error) });
+  }
+}
+
 /**
  * One video per run, so a run stays inside its time limit. The database
  * answers no job while another video's claim is live: it is the only lock.
+ * No video is claimed once this month's budget is used up.
  */
 async function run(env: Env, scheduledTime: number) {
   await checkHealth(env, scheduledTime);
   await moveWithheld(env);
+  const copier = env.VIDEO_COPIER.getByName("copier-0");
+  if (!(await budgetOpen(copier))) return;
   const claimed = await appRequest(env, APP_PATH, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -339,7 +429,13 @@ async function run(env: Env, scheduledTime: number) {
     throw new Error(`App claim answered HTTP ${claimed.status}`);
   }
   const { jobs } = (await claimed.json()) as { jobs: Job[] };
-  if (jobs[0]) await copyVideo(env, env.VIDEO_COPIER.getByName("copier-0"), jobs[0]);
+  if (!jobs[0]) return;
+  const startedAt = Date.now();
+  try {
+    await copyVideo(env, copier, jobs[0]);
+  } finally {
+    await recordUsage(copier, startedAt);
+  }
 }
 
 const worker: ScheduledWorker<Env> = {

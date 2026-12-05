@@ -12,7 +12,8 @@
 // light: short side 540 (never enlarged), H.264 Main ~900 kbps (at most
 //        1.2 Mbps), AAC 96 kbps, at most 30 fps, faststart.
 // hd:    within 1920x1080 (never enlarged), H.264 High, CRF 23 capped at
-//        3 Mbps with a 750 kbit buffer, AAC 128 kbps, at most 30 fps,
+//        3 Mbps (or the source's own average, at least 600 kbps, when lower:
+//        hdMaxrateKbps) with a 750 kbit buffer, AAC 128 kbps, at most 30 fps,
 //        faststart: inside the keep rule (src/lib/media/video-rule.ts),
 //        2 minutes under 50 MB, and even a 1-second clip stays under the
 //        rule's 4 Mbps average (3 Mbps + 750 kbit + audio; checked by
@@ -34,6 +35,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { pathToFileURL } from "node:url";
 
 const PORT = 8080;
 const MAX_INPUT_BYTES = 52_428_800;
@@ -122,6 +124,35 @@ function probeVideo(input) {
   };
 }
 
+/** The source's length in seconds (0 when it cannot be read). */
+function probeSeconds(input) {
+  const probe = spawnSync(
+    "ffprobe",
+    ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", input],
+    { encoding: "utf8", timeout: 30_000 }
+  );
+  return Number.parseFloat(probe.stdout ?? "") || 0;
+}
+
+/**
+ * The HD conversion's video cap in kbit/s: 3 Mbps, but never above the
+ * source's own average (size x 8 / length) and at least 600 kbps, so a small,
+ * efficiently coded original (an iPhone HEVC clip) does not come out several
+ * times bigger (finding 268). The phone's conversions follow the same rule
+ * (convertedVideoBitrate, src/lib/media/compress-before-upload.ts).
+ */
+export function hdMaxrateKbps(sizeBytes, seconds) {
+  if (!(sizeBytes > 0) || !(seconds > 0)) return 3000;
+  return Math.round(Math.min(3000, Math.max(600, (sizeBytes * 8) / seconds / 1000)));
+}
+
+/** A mode's encoder settings; HD's cap follows its source (hdMaxrateKbps). */
+function encoderSettings(mode, input, sizeBytes) {
+  if (mode !== "hd") return MODES[mode];
+  const cap = `${hdMaxrateKbps(sizeBytes, probeSeconds(input))}k`;
+  return MODES.hd.map((value, at) => (MODES.hd[at - 1] === "-maxrate" ? cap : value));
+}
+
 /** The filters and colour tags for a mode: tone-mapped last when the source is HDR. */
 function videoFilters(mode, input) {
   if (!canToneMap) return ["-vf", SCALE[mode]];
@@ -204,7 +235,15 @@ async function convert(request, response, url) {
         await ffmpeg([...COMMON, "-i", input, ...MODES.clean, output], FFMPEG_TIMEOUT_MS.clean);
       else
         await ffmpeg(
-          [...COMMON, "-i", input, ...videoFilters(mode, input), ...MODES[mode], ...OUTPUT, output],
+          [
+            ...COMMON,
+            "-i",
+            input,
+            ...videoFilters(mode, input),
+            ...encoderSettings(mode, input, declared),
+            ...OUTPUT,
+            output,
+          ],
           FFMPEG_TIMEOUT_MS[mode]
         );
     } catch (error) {
@@ -226,7 +265,7 @@ async function convert(request, response, url) {
   }
 }
 
-createServer((request, response) => {
+const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://container");
   if (request.method === "GET" && url.pathname === "/health") return answer(response, 200, "ok");
   if (request.method !== "POST" || url.pathname !== "/convert")
@@ -242,4 +281,6 @@ createServer((request, response) => {
     .finally(() => {
       busy = false;
     });
-}).listen(PORT);
+});
+// Listens only as the container's program (`node server.mjs`), not when a test imports it.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) server.listen(PORT);

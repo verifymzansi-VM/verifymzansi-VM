@@ -27,8 +27,14 @@ const app = vi.fn(async (url: string, init: RequestInit = {}) => {
   if (method === "PUT") return storeAnswer(init);
   return new Response("video-bytes", { headers: { "X-Video-Size": "11" } });
 });
+let budgetAnswer: () => Response;
 const copier = {
-  fetch: vi.fn(async (url: string) => containerAnswer(new URL(url).searchParams.get("mode")!)),
+  fetch: vi.fn(async (url: string, _init?: RequestInit) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === "/budget") return budgetAnswer();
+    if (pathname === "/usage") return Response.json({ recorded: true });
+    return containerAnswer(searchParams.get("mode")!);
+  }),
 };
 const env = {
   APP: { fetch: app },
@@ -57,9 +63,13 @@ beforeEach(() => {
   movesAnswer = () => Response.json({ moved: 0 });
   coverAnswer = () => Response.json({ needed: false });
   finishAnswer = () => Response.json({ result: "recorded" });
+  budgetAnswer = () => Response.json({ open: true, seconds: 0 });
 });
+/** The copier calls that ran the container. */
+const conversions = () =>
+  copier.fetch.mock.calls.filter(([url]) => new URL(url).pathname === "/convert");
 /** The modes the container was asked for, in order. */
-const modes = () => copier.fetch.mock.calls.map(([url]) => new URL(url).searchParams.get("mode"));
+const modes = () => conversions().map(([url]) => new URL(url).searchParams.get("mode"));
 /** The actions of the app's POST calls, in order. */
 const actions = () =>
   app.mock.calls
@@ -71,8 +81,7 @@ describe("video copies Worker", () => {
     jobs = [];
     await run();
     expect(actions()).toEqual(["moves", "claim"]);
-    expect(env.VIDEO_COPIER.getByName).not.toHaveBeenCalled();
-    expect(copier.fetch).not.toHaveBeenCalled();
+    expect(conversions()).toEqual([]);
   });
 
   it("moves taken-down videos before the claim; a failed move still lets the copies run", async () => {
@@ -306,5 +315,83 @@ describe("VideoCopier", () => {
       new Request("http://copier/reserve", { method: "POST" })
     );
     expect(answer.status).toBe(404);
+  });
+});
+
+describe("video copies monthly budget", () => {
+  /** The copier's own storage (its Durable Object storage). */
+  function storage() {
+    const saved = new Map<string, unknown>();
+    return {
+      saved,
+      get: vi.fn(async (key: string) => saved.get(key)),
+      put: vi.fn(async (key: string, value: unknown) => void saved.set(key, value)),
+    };
+  }
+  const ask = (copier: VideoCopier) => copier.fetch(new Request("http://copier/budget"));
+  const add = (copier: VideoCopier, seconds: number) =>
+    copier.fetch(
+      new Request("http://copier/usage", { method: "POST", body: JSON.stringify({ seconds }) })
+    );
+  afterEach(() => vi.useRealTimers());
+
+  it("counts each job's running time plus the 2 minutes the instance stays up", async () => {
+    await run();
+    const usage = copier.fetch.mock.calls.find(([url]) => new URL(url).pathname === "/usage");
+    const { seconds } = JSON.parse(String(usage?.[1]?.body)) as { seconds: number };
+    expect(seconds).toBeGreaterThanOrEqual(120);
+    expect(seconds).toBeLessThan(130);
+    // Asked before the claim; counted after the finish.
+    const order = copier.fetch.mock.calls.map(([url]) => new URL(url).pathname);
+    expect(order[0]).toBe("/budget");
+    expect(order.at(-1)).toBe("/usage");
+  });
+
+  it("still counts a job whose finish failed", async () => {
+    finishAnswer = () => new Response("", { status: 503 });
+    await expect(run()).rejects.toThrow("App finish answered HTTP 503");
+    expect(copier.fetch.mock.calls.at(-1)?.[0]).toBe("http://copier/usage");
+  });
+
+  it("claims nothing and starts no container once the budget is used up", async () => {
+    budgetAnswer = () => Response.json({ open: false, seconds: 600_000 });
+    await run();
+    expect(actions()).toEqual(["moves"]);
+    expect(conversions()).toEqual([]);
+  });
+
+  it("fails the run (no heartbeat) when the copier cannot say", async () => {
+    budgetAnswer = () => new Response("", { status: 500 });
+    await expect(run()).rejects.toThrow("Copier budget answered HTTP 500");
+    expect(actions()).toEqual(["moves"]);
+  });
+
+  it("closes at about $20 of running time, alerts once that month, and opens next month", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2026, 11, 5, 12));
+    const store = storage();
+    const copier = new VideoCopier({ storage: store } as never);
+    expect(await (await ask(copier)).json()).toEqual({ open: true, seconds: 0 });
+    // $20 at $0.000036 a second: 555,555 seconds (about 154 hours).
+    await add(copier, 555_554);
+    expect(await (await ask(copier)).json()).toMatchObject({ open: true });
+    await add(copier, 1);
+    expect(await (await ask(copier)).json()).toMatchObject({ open: false });
+    expect(await (await ask(copier)).json()).toMatchObject({ open: false });
+    const alerts = vi
+      .mocked(console.error)
+      .mock.calls.filter(([line]) => line === "ALERT video copies budget reached");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]![1]).toMatchObject({ month: "2026-12", budgetUsd: 20, estimatedUsd: 20 });
+    vi.setSystemTime(Date.UTC(2027, 0, 1, 0, 1));
+    expect(await (await ask(copier)).json()).toEqual({ open: true, seconds: 0 });
+  });
+
+  it("refuses a usage call without seconds and never starts the container for budget calls", async () => {
+    const container = { running: false, start: vi.fn() };
+    const copier = new VideoCopier({ storage: storage(), container } as never);
+    expect((await add(copier, 0)).status).toBe(400);
+    expect((await ask(copier)).status).toBe(200);
+    expect(container.start).not.toHaveBeenCalled();
   });
 });

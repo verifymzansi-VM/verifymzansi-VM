@@ -1399,7 +1399,15 @@ here alerts anyone until the owner does those steps.
   app cannot store a copy) still ends the claim and still pings. Videos left
   waiting show only in the hourly app log line
   `ALERT posted videos without copies` (`alert: video_copies_behind`), which
-  emails nobody: check the app Worker's logs for it. A tooling test
+  emails nobody: check the app Worker's logs for it. The video copies Worker
+  also keeps a monthly container budget (about $20: each job's running time plus
+  the 2 minutes the instance stays up, at $0.000036 a second, counted in the
+  copier's own storage). Once it is reached no video is claimed until the next
+  UTC month (uploads still work; videos wait un-copied and converted ones wait
+  in review) and the Worker's log shows one `ALERT video copies budget reached`
+  (`alert: video_copies_budget`) that month. The budget is a constant in
+  `workers/video-copies.ts`; Cloudflare's own usage notification (Billing,
+  Notifications) is the backstop. A tooling test
   (`scripts/worker-heartbeat-guard.test.mjs`) fails when a `wrangler*.toml` with
   cron triggers has a Worker that sends no heartbeat.
 - **Database backup** pings its optional heartbeat URL only after the encrypted
