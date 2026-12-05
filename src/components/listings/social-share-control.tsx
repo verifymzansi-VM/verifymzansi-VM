@@ -159,7 +159,7 @@ export function SocialShareLine({ postId, title }: { postId: string; title: stri
   };
 
   return (
-    <div className="border-t border-border/60 pt-3 text-sm">
+    <div data-social-share-line className="border-t border-border/60 pt-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-muted-foreground">
           Shared on social:{" "}

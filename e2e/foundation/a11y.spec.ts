@@ -38,10 +38,14 @@ const darkModePages = publicPages.filter((page) =>
   ["homepage", "mzansi-market", "mzansi-business", "tourism-events"].includes(page.name)
 );
 
-async function expectNoSeriousViolations(page: Page, name: string): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-    .analyze();
+async function expectNoSeriousViolations(
+  page: Page,
+  name: string,
+  include?: string
+): Promise<void> {
+  let builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]);
+  if (include) builder = builder.include(include);
+  const results = await builder.analyze();
 
   for (const v of results.violations) {
     console.warn(`${name}: [${v.impact}] ${v.id}: ${v.description} (${v.nodes.length} instances)`);
@@ -239,6 +243,7 @@ test.describe("social media sharing question", () => {
     const question = page.getByRole("group", { name: "Share this post on our social media?" });
     await expect(question).toBeVisible();
     await expect(question.getByRole("radio")).toHaveCount(2);
-    await expectNoSeriousViolations(page, "My posts sharing control");
+    // Only the sharing control: the rest of My posts is not part of this change.
+    await expectNoSeriousViolations(page, "My posts sharing control", "[data-social-share-line]");
   });
 });
