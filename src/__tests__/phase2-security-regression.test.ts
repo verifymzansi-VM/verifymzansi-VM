@@ -233,6 +233,17 @@ describe("Phase 2 security regression suite", () => {
       expect(mediaSrc).not.toContain("storage.googleapis.com");
     });
 
+    it("allows preview fixture images in explicit Playwright e2e mode but never when ENVIRONMENT=production", () => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("VERIFYMZANSI_RUNTIME_MODE", "e2e");
+      vi.stubEnv("PLAYWRIGHT_TEST_MODE", "1");
+      vi.stubEnv("ENVIRONMENT", "");
+      expect(buildCsp("e2enonce123")).toContain("https://images.unsplash.com");
+
+      vi.stubEnv("ENVIRONMENT", "production");
+      expect(buildCsp("prodnonce123")).not.toContain("images.unsplash.com");
+    });
+
     it("sets Cross-Origin-Opener-Policy in applySecurityHeaders", () => {
       const response = NextResponse.next();
       applySecurityHeaders(response, "default-src 'self'");

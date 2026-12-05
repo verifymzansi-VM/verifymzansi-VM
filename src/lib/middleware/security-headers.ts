@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ensureCsrfCookie, CSRF_HEADER_NAME } from "@/lib/utils/csrf";
 import { env } from "@/lib/config/env";
 import { IDENTITY_CHECK_FRAME_ORIGIN } from "@/lib/verification/identity-check-frame";
+import { isPlaywrightTestMode } from "@/lib/supabase/playwright-mode";
 
 // -- Nonce & CSP helpers -----------------------------------------------------
 
@@ -81,7 +82,9 @@ export function buildCsp(
     process.env.NODE_ENV !== "production" || process.env.ENVIRONMENT === "staging";
   const stagingMediaHost = isNonProdOrStaging ? " https://media-staging.verifymzansi.com" : "";
   const devPreviewImgHost =
-    process.env.NODE_ENV !== "production" ? " https://images.unsplash.com" : "";
+    process.env.NODE_ENV !== "production" || isPlaywrightTestMode()
+      ? " https://images.unsplash.com"
+      : "";
   const directives = [
     "default-src 'self'",
     "base-uri 'none'",
