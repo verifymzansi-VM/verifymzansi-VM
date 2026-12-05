@@ -7,6 +7,13 @@ interface OfficialSocialLinksProps {
   title?: string;
   /** `dark` on the dark-green footer, `light` on a normal card. */
   tone?: "dark" | "light";
+  /**
+   * `block` (the default): a "Follow us" heading, then logo and account name
+   * for each account. `row`: a short line, then a compact row for the
+   * dark-green "launching soon" pop-up: logos only under 390 px wide, logos and
+   * account names from 390 px wide. `tone` does not apply to `row`.
+   */
+  variant?: "block" | "row";
   /** The heading level that fits the surrounding page outline. */
   headingLevel?: 2 | 3;
   className?: string;
@@ -23,6 +30,9 @@ const LINK_CLASS = {
   light: "text-foreground hover:text-link focus-visible:ring-ring",
 } as const;
 
+const ROW_LINK_CLASS =
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md text-sm font-semibold text-white/85 transition-colors duration-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white min-[390px]:justify-start";
+
 /**
  * "Follow us": each official account as the platform's own logo and our
  * account name. Two accounts per row where there is room, one per row in a
@@ -34,6 +44,7 @@ export function OfficialSocialLinks({
   title = "Follow us",
   tone = "light",
   headingLevel = 2,
+  variant = "block",
   className,
   titleClassName,
 }: OfficialSocialLinksProps) {
@@ -41,6 +52,35 @@ export function OfficialSocialLinks({
 
   if (socialLinks.length === 0) {
     return null;
+  }
+
+  if (variant === "row") {
+    return (
+      <div className={className}>
+        <p className={titleClassName ?? "text-sm text-white/75"}>{title}</p>
+        {/* Four logos in one row on the narrowest phones (names do not fit
+            beside each other under 390 px); two accounts per row with their names from 390 px. */}
+        <ul className="mx-auto mt-2 grid w-fit grid-cols-4 gap-x-3 min-[390px]:grid-cols-[auto_auto] min-[390px]:gap-x-5">
+          {socialLinks.map((link) => (
+            <li key={link.key}>
+              <a
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${link.handle} on ${link.label} (opens in a new tab)`}
+                className={ROW_LINK_CLASS}
+              >
+                <SocialBrandIcon
+                  platform={link.key}
+                  className="h-7 w-7 shrink-0 min-[390px]:h-6 min-[390px]:w-6"
+                />
+                <span className="hidden min-[390px]:inline">{link.handle}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
   }
 
   const Heading = headingLevel === 3 ? "h3" : "h2";

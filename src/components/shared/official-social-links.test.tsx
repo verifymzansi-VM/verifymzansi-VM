@@ -51,6 +51,36 @@ describe("OfficialSocialLinks", () => {
     }
   });
 
+  it("has a compact row for the pop-up: a line, then logo links named by aria-label", () => {
+    render(
+      <OfficialSocialLinks
+        links={OFFICIAL_SOCIAL_LINK_DEFAULTS}
+        variant="row"
+        title="Follow us for launch news and updates"
+      />
+    );
+
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByText("Follow us for launch news and updates").tagName).toBe("P");
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
+      "VerifyMzansi on Facebook (opens in a new tab)",
+      "@verify.mzansi on Instagram (opens in a new tab)",
+      "@verifymzansi on TikTok (opens in a new tab)",
+      "@VerifyMzansi on YouTube (opens in a new tab)",
+    ]);
+    for (const link of links) {
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      expect(link.className).toMatch(/\bmin-h-11\b/);
+      expect(link.className).toMatch(/\bmin-w-11\b/);
+      expect(link.className).toMatch(/focus-visible:ring-white/);
+      expect(link.className).not.toMatch(/\bbg-/);
+      // Logo only on the narrowest phones; the account name shows from 390 px wide.
+      expect(link.querySelector("span")).toHaveClass("hidden", "min-[390px]:inline");
+    }
+  });
+
   it("renders nothing when no link is configured", () => {
     const { container } = render(<OfficialSocialLinks links={{}} />);
     expect(container).toBeEmptyDOMElement();
