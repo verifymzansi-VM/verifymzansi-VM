@@ -8,7 +8,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { replaySteps } from "./foundation-replay.mjs";
 import { controlNativeSqlChild } from "./foundation-native-sql-barrier.mjs";
-import { applySteps, startLintDatabase } from "./foundation-sql-lint.mjs";
+import { applySteps, spawnPsqlSession, startLintDatabase } from "./foundation-sql-lint.mjs";
 
 /** The part of an area check module (openAreaWorld's `stage`) that is
  * running, so a failure names it, not only the module's check. */
@@ -427,13 +427,7 @@ export function assertDriftRefused(
 /** A long-lived psql session in the lint container `name`; exec(sql) resolves
  * with the statement's output. One statement at a time per session. */
 function openPsqlSession(name) {
-  const child = spawn(
-    "docker",
-    ["exec", "-i", name, "psql", "-X", "-q", "-A", "-t", "-U", "postgres", "-d", "postgres"],
-    { windowsHide: true }
-  );
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
+  const child = spawnPsqlSession(name);
   let out = "";
   let err = "";
   let waiting = null;

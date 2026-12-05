@@ -396,14 +396,17 @@ export function twoAdmins(world, label) {
  * twoAdmins), and awaits `body` with { database, check, current, kit, world,
  * admin, admin2 }. On a failure it prints "FAIL <check>" and rethrows; the
  * container is always stopped. On success it prints "<title> checks passed: n
- * in s s.".
+ * in s s.". With `companions: false` (an update without preflight and rollback
+ * companion files) `kit` is the replay (`step`, `steps`) and sqlHelpers only.
  */
-export async function runTwoAdminUpdateCheck({ update, label, title }, body) {
+export async function runTwoAdminUpdateCheck({ update, label, title, companions = true }, body) {
   const started = Date.now();
   const { check, current, passed } = createChecks();
   const database = await startLintDatabase({ log: (line) => console.log(line) });
   try {
-    const kit = updateCheckKit(database, update, current);
+    const kit = companions
+      ? updateCheckKit(database, update, current)
+      : { ...applyStepsBefore(database, update), ...sqlHelpers(database, current) };
     const world = createPaymentWorld(kit);
     await body({ database, check, current, kit, world, ...twoAdmins(world, label) });
   } catch (error) {

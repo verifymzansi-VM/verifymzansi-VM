@@ -5,21 +5,14 @@
 // close). Statements go through one long-lived psql session inside the
 // container; a query's time is psql's own \timing (the server round trip on
 // the container's socket), so the Docker pipe is not counted. Local only.
-import { spawn } from "node:child_process";
-import { applySteps, startLintDatabase } from "./foundation-sql-lint.mjs";
+import { applySteps, spawnPsqlSession, startLintDatabase } from "./foundation-sql-lint.mjs";
 import { replaySteps } from "./foundation-replay.mjs";
 
 const lit = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
 /** One psql session in container `name`; run(sql) resolves { out, err }. */
 function psqlSession(name) {
-  const child = spawn(
-    "docker",
-    ["exec", "-i", name, "psql", "-X", "-q", "-A", "-t", "-U", "postgres", "-d", "postgres"],
-    { windowsHide: true }
-  );
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
+  const child = spawnPsqlSession(name);
   let out = "";
   let err = "";
   let waiting = null;
