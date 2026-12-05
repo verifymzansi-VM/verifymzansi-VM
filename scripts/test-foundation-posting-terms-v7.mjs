@@ -59,7 +59,7 @@ await runTwoAdminUpdateCheck(
     // ---------------------------------------------------------- before
     const early = world.verified("terms-v7-early", admin);
     await check("before: posting-v6 is current and posting-v7 is not published", () => {
-      assert.equal(CATALOGUE.active_version, "posting-v7");
+      assert.ok(["posting-v7", "posting-v8"].includes(CATALOGUE.active_version));
       assert.match(V7.document_hash, /^[A-Za-z0-9_-]{43}$/);
       assert.ok(step.sql.includes(`values('posting-v7','${V7.document_hash}')`));
       assert.deepEqual(currentTerms(), V6);

@@ -92,5 +92,8 @@ export function usePostTransport() {
     receipt.current = crypto.randomUUID();
   }, []);
   const needsTerms = terms !== null && terms.accepted_at === null;
-  return { fields, captureRevision, needsTerms, acceptTerms, renewRequest };
+  /** The loaded posting terms version (null while loading); the forms ask the
+   * social media sharing question when it offers sharing. */
+  const version = terms?.version ?? null;
+  return { fields, captureRevision, needsTerms, acceptTerms, renewRequest, version };
 }

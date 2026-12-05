@@ -63,10 +63,14 @@ begin
       from private.event_submissions where owner_id=$1 order by submitted_at,id$q$),
     ('introductory_trials',$q$select post_id,trial_entitlement_id,claimed_at,converted_at
       from private.post_trial_claims where owner_id=$1 order by claimed_at,post_id$q$),
+    ('intro_trial_requests',$q$select post_id,requested_at from private.intro_trial_requests where owner_id=$1
+      order by requested_at,post_id$q$),
     ('posting_terms',$q$select version,document_hash,accepted_at from private.posting_terms_acceptances where owner_id=$1 order by accepted_at,version$q$),
     ('signup_terms',$q$select version,document_hash,method,accepted_at from private.signup_terms_acceptances where account_id=$1$q$),
     ('communication_choices',$q$select purpose,granted,wording_version,recorded_at from private.communication_choice_events
       where account_id=$1 order by recorded_at,id$q$),
+    ('social_share_choices',$q$select post_id,granted,wording_version,terms_version,source,recorded_at
+      from private.post_social_share_events where account_id=$1 order by recorded_at,id$q$),
     ('verification_cases',$q$select id,kind,status,created_at from private.evidence_cases where subject_id=$1 order by created_at,id$q$),
     ('verification_reviews',$q$select r.case_id,r.reason,r.decision,r.created_at from private.verification_return_requests r join private.evidence_cases c on c.id=r.case_id
       where c.subject_id=$1 order by r.created_at,r.id$q$),
