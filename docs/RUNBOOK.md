@@ -1197,6 +1197,26 @@ Owner steps (the agent never changes live settings):
    time-box (90 days) and inactivity timeout (30 days); the agent then updates
    the expected file in a small pull request.
 
+### Lost authenticator app (second sign-in step)
+
+Some accounts must enter an authenticator code after the password (two-step
+sign-in, `/account/two-step`). There is no self-service reset: a member who has
+lost the app asks support, as the two-step page says.
+
+1. The member emails the support address. Reply from the support mailbox, never
+   to another address they name.
+2. The owner checks it is the account holder before changing anything: the
+   request comes from the account's own email address, and the member confirms
+   details only the holder knows (for example the verified phone number's last
+   digits, or the name on their ID review). If in doubt, stop and ask for more.
+3. The owner removes the factor in the Supabase dashboard (London project):
+   Authentication → Users → the user → remove the MFA factor (the authenticator
+   app). Nothing else on the account changes.
+4. The member signs in again. An account that must have an app is sent to set
+   one up straight away; the member scans the new code.
+5. Record the request: date, account id, how identity was checked, who removed
+   the factor. Keep it with the support request in the support mailbox.
+
 ### Worker Deployment
 
 Application deployment uses the provisioned-runtime preflight for the existing

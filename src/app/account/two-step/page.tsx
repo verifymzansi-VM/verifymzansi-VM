@@ -7,6 +7,7 @@ import { FoundationSessionError, readFoundationRequestCaller } from "@/lib/found
 import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
 import { memberTwoStepHref } from "@/lib/foundation/auth-navigation";
 import { sanitizeReturnUrl } from "@/lib/utils/navigation";
+import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
 
 export const metadata = {
   title: "Two-step sign-in",
@@ -80,6 +81,19 @@ export default async function MemberTwoStepPage({
         </div>
 
         <TwoStepClient next={next} />
+
+        {enrolled && (
+          <p className="text-sm text-muted-foreground">
+            Lost your authenticator app? Email{" "}
+            <a
+              href={`mailto:${SUPPORT_CONTACT_EMAIL}`}
+              className="rounded-sm font-medium text-link underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {SUPPORT_CONTACT_EMAIL}
+            </a>{" "}
+            and we will help you get back in.
+          </p>
+        )}
 
         {!enrolled && !required && (
           <Link href={next} className="inline-block text-sm underline">

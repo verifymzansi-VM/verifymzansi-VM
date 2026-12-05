@@ -6215,7 +6215,9 @@ organisation administrator or a business with a live sticker must set one up
   app ('Your account needs an authenticator app.', no 'Not now' link). Opened
   from Profile it says 'Ask for a code from an authenticator app when you sign
   in.' with a 'Not now' link back. After the code it returns to the page asked
-  for.
+  for. With the code box, one line under it: 'Lost your authenticator app?
+  Email <support address> and we will help you get back in.' (the site's
+  existing support address, as a mail link).
 - Profile > Account: the 'Two-step sign-in' row (Set up, or On since and Turn
   off with a code); rows elsewhere.
 - Not built: the 'Required for your account' label, and hiding Turn off for
@@ -6235,8 +6237,8 @@ section 53.4).
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `src/app/account/two-step/page.tsx` | visual | Group 989: the member two-step page; reads only the Auth user (the account read is the one refused). | New page /account/two-step, 'Two-step sign-in' (logo, heading, one line, the staff setup or code screen; 'Not now' only when optional). | keep | awaiting owner | 2026-12-05 | 79d710d35fc0 |
-| `src/app/account/two-step/page.test.tsx` | test | Group 989: the three lines, no 'Not now' when required or for the code, the return path, sign-in redirect. | Nothing (test). | keep | awaiting owner | 2026-12-05 | 91b620245839 |
+| `src/app/account/two-step/page.tsx` | visual | Group 989: the member two-step page; reads only the Auth user (the account read is the one refused). With the code box, a support line for a member who lost the app (recovery is done by support, RUNBOOK). | New page /account/two-step, 'Two-step sign-in' (logo, heading, one line, the staff setup or code screen; 'Not now' only when optional). With the code box: 'Lost your authenticator app? Email <support address> and we will help you get back in.' | keep | awaiting owner | 2026-12-05 | fbdf71c1447b |
+| `src/app/account/two-step/page.test.tsx` | test | Group 989: the three lines, no 'Not now' when required or for the code, the lost-app support line only with the code box, the return path, sign-in redirect. | Nothing (test). | keep | awaiting owner | 2026-12-05 | 09bdd177f5f1 |
 | `src/components/auth/two-step-client.tsx` | rewiring | Group 989: moved from src/app/staff/two-step/two-step-client.tsx and shared by both two-step pages; the name the authenticator app shows is a prop ('VerifyMzansi' for members, 'VerifyMzansi staff' for staff); the code field id is neutral. | Same screen as the staff two-step page. | keep | awaiting owner | 2026-12-05 | 04f5706508c4 |
 
 <!-- frontend-ledger:end -->
