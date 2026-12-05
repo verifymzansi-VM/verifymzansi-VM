@@ -248,7 +248,9 @@ Production is the `verifymzansi` Cloudflare Worker on `verifymzansi.com` (see
   - Workers and release: `INTERNAL_JOBS_SECRET`, `OPS_JOBS_SECRET`,
     `HEALTH_DIAGNOSTIC_TOKEN`, `RATE_LIMITER_API_KEY`, `CLOUDFLARE_API_TOKEN`,
     `DEPLOY_HEALTHCHECK_URL`, `VIDEO_COPIES_SECRET` (the video copies job's own
-    key; the website accepts it on the video copies routes only)
+    key; the website accepts it on the video copies routes only),
+    `SUPABASE_ACCESS_TOKEN` (optional; read only by the sign-in settings check,
+    "Live sign-in settings check")
 
   <!-- /secrets:production -->
 
@@ -302,8 +304,8 @@ secrets cannot be read back; moving one means entering it again.
 1. Go to Supabase Dashboard → Settings → API
 2. Rotate the `service_role` key
 3. Set the new secret key as `FOUNDATION_SUPABASE_SECRET_KEY` in the GitHub
-   `production` environment. The next deploy installs it on the Worker under
-   both `SUPABASE_SERVICE_ROLE_KEY` and `FOUNDATION_SUPABASE_SECRET_KEY`.
+   `production` environment. The next deploy installs it on the Worker as
+   `FOUNDATION_SUPABASE_SECRET_KEY`.
 4. Redeploy the application
 5. Verify `/api/health` returns 200
 
@@ -1033,14 +1035,49 @@ custom domain `media-staging.verifymzansi.com` to `verifymzansi-public-staging`.
 
 ### Rollback on Failure
 
-The Deploy workflow does **not** roll back automatically. Rolling back only the
-main Worker left production half old and half new twice in October 2026, once on
-a build made for the retired backend. When any production step fails or the run
-is cancelled after the deploy has started (helper Worker deploys, the health
-check), the step "Stop for manual rollback" fails the run with the error "Manual
-rollback needed". The site keeps whatever versions are live until a person acts.
-A run that timed out or lost its runner after "Deploy authenticated service
-monitor" started needs the same procedure, even without that message.
+The Deploy workflow rolls **every** Worker back automatically
+(`scripts/release-rollback.mjs`). In October 2026 rolling back only the main
+Worker, to a guessed version, left production half old and half new; so the
+release now records the exact versions first and restores all of them:
+
+1. **Record.** "Record live versions" runs just before the first production
+   change and writes the active version of all 7 Workers the release deploys
+   (site monitor, offload, website, rate limiter, retention clean-up, payment
+   clean-up, operations jobs). If any version cannot be read, the step fails and
+   nothing deploys.
+2. **Roll back.** When any later step fails or the run is cancelled (a Worker
+   deploy, the health check), "Roll back every Worker" runs
+   `wrangler rollback <recorded version>` for each Worker whose live version
+   changed, the last deployed first, confirms each one, and re-runs the health
+   check. It writes a table (Worker, version after the failed release, version
+   restored, result) to the run summary.
+3. **Tell a person.** The step always fails, so the run stays red and the
+   failure alert (`failure-alert.yml`) opens or comments on the owner's GitHub
+   issue, which is emailed. "Release rolled back" means every changed Worker is
+   back on its earlier version; "Partial rollback" names each Worker it could
+   not roll back (Cloudflare refused, the change did not take effect, or older
+   secret values were brought back): follow "Manual rollback (all Workers)"
+   below for those. "Still unhealthy after rollback" means the cause may not be
+   the code.
+
+**Database updates are never undone** by a rollback, automatic or manual. Each
+update only adds pieces (AGENTS.md, "Database changes"), so the earlier code
+works with the database the failed release left behind ("database ahead"). The
+video copies Worker deploys after the health check and never fails a release, so
+it is not part of the automatic rollback; roll it back by hand if needed.
+
+After a rollback: revert the bad pull request on GitHub, and re-run Deploy only
+after the revert's CI on `main` is green. A run that timed out or lost its
+runner after "Record live versions" started may not have rolled back: follow the
+manual procedure.
+
+**Staging rehearsal (owner, once staging is configured).** The staging job has
+the same record and rollback steps for its three Workers. After the staging
+secrets are set, run Actions → Deploy → Run workflow with environment `staging`
+and **rehearse_rollback** ticked: the run fails on purpose after the staging
+deploy, rolls staging back, and the failure alert arrives. Check the summary
+table, then tick "rehearsed on staging" on the launch checklist. This rehearsal
+has not been run yet, because there is no staging copy.
 
 ### Manual rollback (all Workers)
 
@@ -1054,15 +1091,16 @@ commands in Git Bash, or use the PowerShell equivalents noted).
    newer Deploy run: if one already fixed forward, do not roll back to an older
    release. Re-enable the workflow only after step 6.
 1. **Pick the last good release and its version IDs.** Actions → Deploy: the
-   newest successful run before the failed one. A run whose only failed step is
-   "Recheck live project security settings" deployed its code completely: it
-   counts as good here (that step reports a dashboard setting to fix, not a bad
-   release). Its log prints one `Current Version ID:` line per Worker; those IDs
-   are the targets. For the main Worker, the target version's message is
-   `verified-main-deployment` (inactive `inactive-main-candidate` uploads carry
-   the same commit tag and are never a target). `wrangler versions list` shows
-   only the 10 newest versions; use the Cloudflare dashboard (Worker →
-   Deployments) for older ones.
+   newest successful run before the failed one. A run whose only failed steps
+   are "Recheck live project security settings" or "Recheck live sign-in
+   settings" deployed its code completely: it counts as good here (those steps
+   report a dashboard setting to fix, not a bad release). Its log prints one
+   `Current Version ID:` line per Worker; those IDs are the targets (the failed
+   run's "Record live versions" log and rollback table list them too). For the
+   main Worker, the target version's message is `verified-main-deployment`
+   (inactive `inactive-main-candidate` uploads carry the same commit tag and are
+   never a target). `wrangler versions list` shows only the 10 newest versions;
+   use the Cloudflare dashboard (Worker → Deployments) for older ones.
 2. **Check it is a foundation build.**
    `git show <sha>:wrangler.toml | grep NEXT_PUBLIC_DATA_BACKEND` (PowerShell:
    `git show <sha>:wrangler.toml | Select-String NEXT_PUBLIC_DATA_BACKEND`) must
@@ -1094,12 +1132,64 @@ commands in Git Bash, or use the PowerShell equivalents noted).
    | retention clean-up       | `pnpm exec wrangler deployments list --config wrangler.retention-cleanup.toml` | `pnpm exec wrangler rollback <version-id> --config wrangler.retention-cleanup.toml --message "Manual rollback to <sha>"` |
    | payment clean-up         | `pnpm exec wrangler deployments list --config wrangler.payment-cleanup.toml`   | `pnpm exec wrangler rollback <version-id> --config wrangler.payment-cleanup.toml --message "Manual rollback to <sha>"`   |
    | operations jobs          | `pnpm exec wrangler deployments list --config wrangler.ops-jobs.toml`          | `pnpm exec wrangler rollback <version-id> --config wrangler.ops-jobs.toml --message "Manual rollback to <sha>"`          |
+   | offload                  | `pnpm exec wrangler deployments list --config wrangler.offload.toml --env=""`  | `pnpm exec wrangler rollback <version-id> --config wrangler.offload.toml --env="" --message "Manual rollback to <sha>"`  |
+   | video copies             | `pnpm exec wrangler deployments list --config wrangler.video-copies.toml`      | `pnpm exec wrangler rollback <version-id> --config wrangler.video-copies.toml --message "Manual rollback to <sha>"`      |
 
 6. **Confirm and clean up.** `deployments list` shows every target version;
    `/api/health` answers `ok`; the site monitor is green. Revert the bad pull
    request on GitHub. When the revert's CI on `main` is green, re-enable the
    Deploy workflow and run it by hand (Actions → Deploy → Run workflow) so
    production matches `main` again.
+
+### Live sign-in settings check
+
+The hosted project's sign-in settings are recorded in
+`supabase/auth-settings.expected.json` (Supabase Management API field names;
+`supabase/config.toml` is only the local CLI's configuration). After every
+production deploy, the Deploy step "Recheck live sign-in settings"
+(`pnpm auth:settings:check`, `scripts/check-auth-settings.ts`) reads the live
+values with one read-only Management API request and compares them:
+
+- **Not checked** (a warning, the release passes) while the production secret
+  `SUPABASE_ACCESS_TOKEN` is missing.
+- **A setting differs**: the step fails and names each setting with its expected
+  value; live values are never printed. The code is not rolled back (the step
+  runs after the rollback step). Change the setting in the Supabase dashboard,
+  or, if the change was intended, change the expected file in a pull request.
+- **Not in the live answer**: the field name in the expected file is wrong;
+  correct the name in a pull request.
+
+Not checked on purpose: `disable_signup` (it changes at launch) and every
+secret. Leaked-password protection (`password_hibp_enabled`) stays expected
+`false` until the project moves to Supabase Pro, where it becomes available; the
+website's own leaked-password check covers sign-ups meanwhile. Session limits
+(`sessions_timebox`, `sessions_inactivity_timeout`) are `0` on the Free plan,
+where the website's own clean-up ends sessions.
+
+Owner steps (the agent never changes live settings):
+
+1. In the Supabase dashboard (London project), make the settings match the
+   expected file: Authentication → Sign In / Providers: minimum password length
+   12, confirm email on, secure email change on, secure password change on,
+   require current password when updating on; Authentication → Emails → SMTP
+   settings: host `smtp.resend.com`, port 465, user `resend`, sender
+   `noreply@verifymzansi.com` / `VerifyMzansi`, minimum interval 60 seconds;
+   Authentication → Rate Limits: emails sent 30 an hour (100 on a paid Resend
+   plan; tell the agent which); Authentication → URL Configuration: site URL
+   `https://verifymzansi.com`, redirect URL
+   `https://verifymzansi.com/auth/callback**`; Authentication → Attack
+   Protection: CAPTCHA on with Turnstile. Also switch on the Auth audit log copy
+   in the database.
+2. Supabase → Account → Access Tokens → create a token named
+   `verifymzansi-release-check`. GitHub → Settings → Environments → `production`
+   → add the secret `SUPABASE_ACCESS_TOKEN` with that token. (A Supabase access
+   token could also change settings; this check only reads.)
+3. Run Deploy once (or wait for the next release) and read the step summary of
+   "Recheck live sign-in settings". Send the agent the names of any settings
+   that differ or are not in the live answer, never their values.
+4. On Supabase Pro: switch on leaked-password protection and set the session
+   time-box (90 days) and inactivity timeout (30 days); the agent then updates
+   the expected file in a small pull request.
 
 ### Worker Deployment
 
@@ -1335,7 +1425,15 @@ here alerts anyone until the owner does those steps.
   app cannot store a copy) still ends the claim and still pings. Videos left
   waiting show only in the hourly app log line
   `ALERT posted videos without copies` (`alert: video_copies_behind`), which
-  emails nobody: check the app Worker's logs for it. A tooling test
+  emails nobody: check the app Worker's logs for it. The video copies Worker
+  also keeps a monthly container budget (about $20: each job's running time plus
+  the 2 minutes the instance stays up, at $0.000036 a second, counted in the
+  copier's own storage). Once it is reached no video is claimed until the next
+  UTC month (uploads still work; videos wait un-copied and converted ones wait
+  in review) and the Worker's log shows one `ALERT video copies budget reached`
+  (`alert: video_copies_budget`) that month. The budget is a constant in
+  `workers/video-copies.ts`; Cloudflare's own usage notification (Billing,
+  Notifications) is the backstop. A tooling test
   (`scripts/worker-heartbeat-guard.test.mjs`) fails when a `wrangler*.toml` with
   cron triggers has a Worker that sends no heartbeat.
 - **Database backup** pings its optional heartbeat URL only after the encrypted

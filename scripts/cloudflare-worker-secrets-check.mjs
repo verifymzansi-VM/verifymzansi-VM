@@ -25,7 +25,6 @@ const targetEnv = envArg ? envArg.slice("--env=".length) : "";
 const workerName = workerArg ? workerArg.slice("--name=".length) : undefined;
 
 const requiredSecrets = [
-  "SUPABASE_SERVICE_ROLE_KEY",
   "FOUNDATION_SUPABASE_SECRET_KEY",
   "FOUNDATION_PHONE_OTP_KEY",
   "RESEND_API_KEY",

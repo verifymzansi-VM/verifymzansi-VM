@@ -16,7 +16,6 @@ const environment = {
   NEXT_PUBLIC_SUPABASE_URL: "https://gntzjtuncsyefujajmjy.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_synthetic_readiness",
   FOUNDATION_SUPABASE_SECRET_KEY: "sb_secret_synthetic_readiness_credential",
-  SUPABASE_SERVICE_ROLE_KEY: "sb_secret_synthetic_readiness_credential",
 };
 const spec = { swagger: "2.0", paths: { "/": {}, "/rpc/run_retention": {} }, definitions: {} };
 const terms = {

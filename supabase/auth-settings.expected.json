@@ -1,0 +1,42 @@
+{
+  "_about": "The hosted London project's sign-in settings, as Supabase's Management API names them (GET /v1/projects/{ref}/config/auth). scripts/check-auth-settings.ts compares the live values with these after every production deploy. supabase/config.toml is local CLI configuration, not this record. Change a value here only in the same pull request that records the dashboard change (docs/RUNBOOK.md, 'Live sign-in settings check'). Never list a secret (SMTP password, CAPTCHA secret, hook secrets): the check refuses such names.",
+  "project_ref": "gntzjtuncsyefujajmjy",
+  "settings": {
+    "password_min_length": 12,
+    "password_required_characters": "",
+    "password_hibp_enabled": false,
+    "mailer_autoconfirm": false,
+    "mailer_secure_email_change_enabled": true,
+    "security_update_password_require_reauthentication": true,
+    "security_update_password_require_current_password": true,
+    "mailer_otp_exp": 3600,
+    "jwt_exp": 3600,
+    "refresh_token_rotation_enabled": true,
+    "security_refresh_token_reuse_interval": 10,
+    "site_url": "https://verifymzansi.com",
+    "uri_allow_list": "https://verifymzansi.com/auth/callback**",
+    "security_captcha_enabled": true,
+    "security_captcha_provider": "turnstile",
+    "external_anonymous_users_enabled": false,
+    "hook_before_user_created_enabled": true,
+    "mfa_totp_enroll_enabled": true,
+    "mfa_totp_verify_enabled": true,
+    "smtp_host": "smtp.resend.com",
+    "smtp_port": 465,
+    "smtp_user": "resend",
+    "smtp_admin_email": "noreply@verifymzansi.com",
+    "smtp_sender_name": "VerifyMzansi",
+    "smtp_max_frequency": 60,
+    "rate_limit_email_sent": 30,
+    "sessions_timebox": 0,
+    "sessions_inactivity_timeout": 0
+  },
+  "notes": {
+    "password_hibp_enabled": "Off on the Free plan, where Supabase does not offer it; the website's own leaked-password check (src/lib/security/pwned-passwords.ts) covers sign-ups meanwhile. Set true when the project moves to Pro.",
+    "security_update_password_require_current_password": "Name not yet confirmed against the live answer: if the first checked release reports it as not in the live answer, correct the name here.",
+    "rate_limit_email_sent": "30 an hour matches Resend's free plan; 100 on a paid plan.",
+    "sessions_timebox": "0 (no limit) on the Free plan, where the website's own clean-up ends sessions; 2160 hours (90 days) on Pro.",
+    "sessions_inactivity_timeout": "0 (no limit) on the Free plan; 720 hours (30 days) on Pro.",
+    "disable_signup": "Not checked: it changes at launch."
+  }
+}

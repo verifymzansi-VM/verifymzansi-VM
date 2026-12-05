@@ -324,9 +324,9 @@ export async function storeVideoCover(
 }
 
 /**
- * A video removed while it was copied: deletes its copies and, for a
- * conversion job, the file at its own address too (this job may have stored
- * the converted file there; its original is private); purges them (media
+ * A video removed while it was copied: deletes its copies and, for an `hd`
+ * job, the file at its own address too (this job may have stored the
+ * converted or cleaned file there); purges them (media
  * clean-up deletes the rest with the video).
  */
 async function removeCopies(objectKey: string, converted: boolean, environment: NodeJS.ProcessEnv) {
@@ -338,10 +338,11 @@ async function removeCopies(objectKey: string, converted: boolean, environment: 
 /**
  * Ends a claim: 'done' records the copies stored; 'busy' (try later) gives
  * the attempt back (at most 12 times a video, then it counts as failed);
- * 'failed' frees the video for a later run. `hd` says the job converts the
- * video: its converted file replaced the original at the video's key, so the
- * database records no separate converted file, and once recorded the held
- * original is deleted from the private bucket. When the video was removed
+ * 'failed' frees the video for a later run. `hd` says the job may have
+ * stored a file at the video's key (a converted file, or the cleaned copy of
+ * a kept upload, without the phone's metadata), so the database records no
+ * separate converted file, and once recorded a held original is deleted from
+ * the private bucket. When the video was removed
  * meanwhile, its copies (and, for a conversion, the file at its own address)
  * are deleted and purged by the key the database answers. A failed attempt
  * deletes nothing: a later one replaces what it stored, and media clean-up

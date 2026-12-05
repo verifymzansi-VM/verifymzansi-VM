@@ -74,35 +74,6 @@ describe("createTimeoutFetch", () => {
   });
 });
 
-describe("createAdminClient", () => {
-  beforeEach(() => {
-    vi.resetModules();
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-  });
-
-  it("sends every request with a timeout abort signal", async () => {
-    const fetchMock = vi.fn(
-      async (_input: RequestInfo | URL, _init?: RequestInit) =>
-        new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } })
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    const { createAdminClient } = await import("./admin");
-    await createAdminClient().from("audit_logs").select("id").limit(1);
-
-    expect(fetchMock).toHaveBeenCalled();
-    for (const [, init] of fetchMock.mock.calls) {
-      expect(init?.signal).toBeInstanceOf(AbortSignal);
-    }
-  });
-});
-
 vi.mock("@/lib/utils/request-context", () => ({
   getOptionalCookieStore: async () => ({ get: () => undefined, set: () => undefined }),
   readCookieValue: () => undefined,

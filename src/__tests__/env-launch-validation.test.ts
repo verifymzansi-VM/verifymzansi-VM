@@ -18,7 +18,7 @@ const validProductionEnv: Record<string, string> = {
   NODE_ENV: "production",
   NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key-value-that-is-long-enough",
-  SUPABASE_SERVICE_ROLE_KEY: "service-role-key-that-is-long-enough", // secret-scan: allow deterministic fixture
+  FOUNDATION_SUPABASE_SECRET_KEY: "service-role-key-that-is-long-enough", // secret-scan: allow deterministic fixture
   NEXT_PUBLIC_APP_URL: "https://verifymzansi.com",
   AFRICASTALKING_API_KEY: "africas-talking-api-key",
   AFRICASTALKING_USERNAME: "verifymzansi",

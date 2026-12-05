@@ -73,12 +73,6 @@ vi.mock("@/lib/utils/rate-limit", async (original) => ({
   checkRateLimit: async () => ({ limited: false }),
   checkSensitiveActionRateLimit: async () => ({ limited: false }),
 }));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => {
-    work.commands.push("retired-admin");
-    throw new Error("retired backend");
-  },
-}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
     work.commands.push("retired-server");

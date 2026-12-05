@@ -4,6 +4,7 @@
  * each of them again (api.start_package_checkout); these only decide what the
  * page offers and the total it shows.
  */
+import { factPriceCents } from "@/lib/constants/facts";
 
 /** Packages start at 5 slots; 1 to 4 are Individual slots. */
 export const PACKAGE_MIN_SLOTS = 5;
@@ -12,8 +13,8 @@ export const PACKAGE_MAX_ONLINE_SLOTS = 100;
 
 /** The most slots one business can hold for now (staff review capacity). */
 export const PACKAGE_MAX_SLOTS = 250;
-/** R100 per slot per 30 days. */
-export const PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS = 10_000;
+/** R100 per slot per 30 days (facts.json slot_package_30d). */
+export const PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS = factPriceCents("slot_package_30d");
 /** The package terms, 30 days preselected (refund policy rule 10). */
 export const PACKAGE_TERMS = [30, 90, 180] as const;
 export type PackageTerm = (typeof PACKAGE_TERMS)[number];

@@ -150,7 +150,6 @@ async function main() {
             const secretNames = mainApp
               ? [
                   "FOUNDATION_SUPABASE_SECRET_KEY",
-                  "SUPABASE_SERVICE_ROLE_KEY",
                   "FOUNDATION_PHONE_OTP_KEY",
                   "INTERNAL_JOBS_SECRET",
                 ]

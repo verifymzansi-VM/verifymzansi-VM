@@ -97,8 +97,8 @@ database (needs Docker; see "Browser tests" below).
 Docker Compose runs the app from the checked-out project directory with hot
 reload and loads its runtime settings from `.env.local`. Set
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and
-`SUPABASE_SERVICE_ROLE_KEY` there to the Supabase project you want this app to
-use, then start the app from the repository root:
+`FOUNDATION_SUPABASE_SECRET_KEY` there to the Supabase project you want this app
+to use, then start the app from the repository root:
 
 ```bash
 docker compose up --build

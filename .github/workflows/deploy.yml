@@ -17,6 +17,11 @@ on:
         options:
           - production
           - staging
+      rehearse_rollback:
+        description: "Staging only: fail on purpose after the staging deploy, to rehearse the automatic rollback (docs/RUNBOOK.md, 'Rollback on Failure')"
+        required: false
+        default: false
+        type: boolean
 
 # Read-only by default; jobs that need more ask for it themselves.
 permissions:
@@ -246,8 +251,16 @@ jobs:
         id: staging-build
         env:
           # The build only checks that a server key exists; it is not bundled.
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_FOUNDATION_SUPABASE_SECRET_KEY }}
+          FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.STAGING_FOUNDATION_SUPABASE_SECRET_KEY }}
         run: pnpm run build:cloudflare
+      # The same record and rollback as production (docs/RUNBOOK.md, "Rollback
+      # on Failure"), for the three staging Workers.
+      - name: Record live staging versions
+        id: staging-record
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/release-rollback.mjs record --target=staging
       - name: Deploy staging Offload Worker
         id: staging-offload
         env:
@@ -275,6 +288,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/check-staging-deployed-version.mjs
+      # The one rollback rehearsal: a manual staging-only run with
+      # rehearse_rollback ticked fails here, after the deploy, so the rollback
+      # step below returns staging to its earlier versions and the run's
+      # failure alert reaches the owner.
+      - name: Fail on purpose to rehearse the rollback
+        if: github.event_name == 'workflow_dispatch' && inputs.environment == 'staging' && inputs.rehearse_rollback
+        run: |
+          echo "::error title=Rollback rehearsal::This staging run fails on purpose to rehearse the automatic rollback."
+          exit 1
       # The home page, not /api/health: health reports "degraded" (503) on
       # staging by design, because the production launch checks expect live
       # payment settings that staging deliberately does not have.
@@ -309,6 +331,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
           path: test-results/staging
+      - name: Roll back every staging Worker
+        id: staging-rollback
+        if: (failure() || cancelled()) && steps.staging-offload.outcome != 'skipped'
+        timeout-minutes: 10
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/release-rollback.mjs restore --target=staging
       - name: Remove temporary deployment credentials
         if: always()
         run: |
@@ -443,7 +473,6 @@ jobs:
           FOUNDATION_PROJECT_REF: ${{ secrets.FOUNDATION_PROJECT_REF }}
           FOUNDATION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_PUBLISHABLE_KEY }}
           FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
         run: pnpm run preflight:foundation -- --provisioned-runtime
       - name: Match public build settings to production bindings
         id: public-settings
@@ -461,7 +490,7 @@ jobs:
       - name: Validate production launch env
         id: validate-launch-env
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
+          FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
           FOUNDATION_PHONE_OTP_KEY: ${{ secrets.FOUNDATION_PHONE_OTP_KEY }}
           AFRICASTALKING_API_KEY: ${{ secrets.AFRICASTALKING_API_KEY }}
           AFRICASTALKING_USERNAME: ${{ secrets.AFRICASTALKING_USERNAME }}
@@ -534,7 +563,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
           FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
           FOUNDATION_PHONE_OTP_KEY: ${{ secrets.FOUNDATION_PHONE_OTP_KEY }}
           INTERNAL_JOBS_SECRET: ${{ secrets.INTERNAL_JOBS_SECRET }}
@@ -548,10 +576,26 @@ jobs:
           node scripts/prepare-cloudflare-candidate-secrets.mjs --include-workers
           pnpm run cloudflare:secrets:check -- --env=production "--pending-secrets-file=$RUNNER_TEMP/cloudflare-candidate-secrets.json"
 
+      # The build and checks above take several minutes: CI is read again, so
+      # a re-run that failed, was cancelled or is still running meanwhile
+      # stops the release before anything changes.
       - name: Recheck main immediately before production changes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git fetch --no-tags origin main
           test "$(git rev-parse origin/main)" = "$DEPLOY_TARGET_SHA"
+          pnpm exec tsx scripts/check-deployment-ci.ts
+
+      # Before the first production change: the live version of every Worker
+      # deployed below, so a failed release can return all of them. Fails
+      # (and nothing deploys) when any version cannot be read.
+      - name: Record live versions
+        id: record-versions
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/release-rollback.mjs record --target=production
 
       - name: Deploy authenticated service monitor
         id: deploy-monitor
@@ -641,21 +685,29 @@ jobs:
           FOUNDATION_PROJECT_REF: ${{ secrets.FOUNDATION_PROJECT_REF }}
           FOUNDATION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_PUBLISHABLE_KEY }}
           FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
         run: |
           echo "Waiting for deployment to propagate..."
           sleep 30
           pnpm exec tsx scripts/check-deployment-health.ts
           pnpm run backend:verify:live
 
-      # No automatic rollback: rolling back only the main Worker left production
-      # half old and half new, and could pick a build for the retired backend.
-      # Stop loudly instead; a person follows the runbook's all-Worker rollback.
-      - name: Stop for manual rollback
+      # A failed or cancelled release returns every Worker deployed above to the
+      # version recorded before it (never only the main one: that left
+      # production half old and half new in October), re-checks health and
+      # always fails, so the failure alert reaches a person. Database updates
+      # are not undone. A Worker it cannot roll back is named with "Partial
+      # rollback": a person follows docs/RUNBOOK.md, "Manual rollback (all
+      # Workers)". The concurrency group keeps a second deploy from racing it.
+      - name: Roll back every Worker
+        id: rollback
         if: (failure() || cancelled()) && steps.deploy-monitor.outcome != 'skipped'
-        run: |
-          echo "::error title=Manual rollback needed::A production change failed or was cancelled after the deploy started. Nothing was rolled back automatically. Follow docs/RUNBOOK.md, section 'Manual rollback (all Workers)', to return every Worker to the last good release."
-          exit 1
+        timeout-minutes: 15
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_HEALTHCHECK_URL: ${{ secrets.DEPLOY_HEALTHCHECK_URL }}
+          SITE_MONITOR_API_KEY: ${{ secrets.SITE_MONITOR_API_KEY }}
+        run: node scripts/release-rollback.mjs restore --target=production
 
       # Re-reads the live project's own security settings after every deploy,
       # with the publishable key only (the key every browser already has): the
@@ -664,7 +716,7 @@ jobs:
       # addresses by itself or allow anonymous sign-ins. A dashboard change to any
       # of these fails this run (and, for an automatic deploy, opens the failure
       # alert); the site keeps running. Fix the setting in the dashboard; no
-      # rollback is needed (docs/RUNBOOK.md). It runs after the rollback stop on
+      # rollback is needed (docs/RUNBOOK.md). It runs after the rollback step on
       # purpose, so a settings failure never asks for a code rollback, and before
       # the browser install, so a failed install cannot skip it. A network error
       # is retried and then reported as inconclusive, never as exposure.
@@ -675,6 +727,22 @@ jobs:
           FOUNDATION_SUPABASE_URL: ${{ secrets.FOUNDATION_SUPABASE_URL }}
           FOUNDATION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_PUBLISHABLE_KEY }}
         run: node scripts/check-foundation-hosted-exposure.mjs --stage=cutover
+
+      # Compares the live sign-in settings with supabase/auth-settings.expected.json
+      # through the Supabase Management API (one GET; it changes nothing). It
+      # needs the production secret SUPABASE_ACCESS_TOKEN; until the owner adds
+      # it, the step reports "not checked" and passes. A difference fails this
+      # run, naming each setting (never a live value); fix it in the dashboard,
+      # no rollback (docs/RUNBOOK.md, "Live sign-in settings check"). Like the
+      # step above it runs after the rollback step, and also when the step above
+      # fails, so both settings reports appear together.
+      - name: Recheck live sign-in settings
+        id: auth-settings
+        if: ${{ !cancelled() && steps.security-settings.outcome != 'skipped' }}
+        timeout-minutes: 3
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: pnpm auth:settings:check
 
       - name: Install Chromium for post-deploy verification
         uses: ./.github/actions/install-browsers
