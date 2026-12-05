@@ -39,13 +39,14 @@ export class FoundationPasswordAuthError extends Error {
  * to Siteverify. Enable the route only after native CAPTCHA is configured on
  * the approved target. This adapter does not attest that provider setting.
  * Cookie writes must be staged by the caller and committed only on success.
+ * Returns the signed-in account id (for the security log), never a token.
  */
 export async function signInFoundationPassword(
   input: unknown,
   credentials: unknown,
   cookies: Required<Pick<CookieMethodsServer, "getAll" | "setAll">>,
   fetcher: typeof fetch = createTimeoutFetch()
-): Promise<void> {
+): Promise<string> {
   const config = parseFoundationConnection(input);
   const parsed = credentialsSchema.safeParse(credentials);
   if (!parsed.success) throw new FoundationPasswordAuthError(400);
@@ -67,16 +68,19 @@ export async function signInFoundationPassword(
       throw new FoundationPasswordAuthError(
         error.status === 429 ? 429 : [400, 401, 403, 422].includes(error.status ?? 0) ? 401 : 503
       );
+    const user = data.user;
     if (
       !data.session ||
-      !z.uuid().safeParse(data.user?.id).success ||
-      data.user?.is_anonymous ||
-      !data.user?.email_confirmed_at
+      !user ||
+      !z.uuid().safeParse(user.id).success ||
+      user.is_anonymous ||
+      !user.email_confirmed_at
     )
       throw new FoundationPasswordAuthError(503);
     // Never return tokens, provider diagnostics or user_metadata to the route.
     // Subsequent protected commands still verify the session through GoTrue
     // and enforce the live account/session/MFA checks in the database.
+    return user.id;
   } catch (error) {
     if (error instanceof FoundationPasswordAuthError) throw error;
     throw new FoundationPasswordAuthError(503);

@@ -798,6 +798,32 @@ erasure has run.
 | `dsar.request`        | DSAR submitted                      |
 | `payment.complete`    | Payment processed                   |
 
+### Security log
+
+Kept outside the database, as GitHub keeps its security log
+(`src/lib/security/security-events.ts`).
+
+- **What:** each sign-in by password, Google or email link
+  (`auth.sign_in.succeeded`, `auth.sign_in.failed`, `auth.sign_in.blocked`); a
+  staff role change that took effect (`staff.role_changed`); an organisation
+  administrator added by invitation or removed by staff
+  (`organisation.admin_changed`); and refusals (origin, CSRF, rate limit,
+  CAPTCHA, permission denied, staff second step, Ozow callback).
+- **Fields:** event, time, account id, target account id or role decision id, a
+  short reason, browser and system family, country and the route's shape. Email,
+  IP and limiter key appear only as keyed fingerprints
+  (`SECURITY_LOG_HASH_KEY`). Never names, emails, phone numbers, ID numbers,
+  codes, tokens or passwords.
+- **Where:** always the app Worker log line `security_event`. When the
+  `SECURITY_LOG_*` secrets are set, also one object per event under
+  `events/YYYY/MM/DD/HH/` in the private security log bucket, kept **180 days**
+  by the bucket's lifecycle rule and lock. Repeated failed sign-ins and
+  rate-limit hits from one source are recorded once a minute.
+- **Not here:** the authenticator code step runs in the browser against Supabase
+  Auth; Supabase's Auth audit log records it (database copy switched on in
+  Supabase, kept 30 days by the retention job). The complete staff role history
+  stays in the database (`/admin/audit-log`).
+
 ### Compliance Checks
 
 ```sql
@@ -1566,6 +1592,12 @@ replies to the other ("I have it") so the work is not done twice.
   minutes. Open both URLs in a browser. If they work there, the monitor may be
   blocked by Cloudflare's bot protection (see owner step 1). Otherwise follow
   [Service Down](#service-down). The "up" email says when it recovered.
+- **Rate limiter down (Sentry issue "Shared rate limiter unavailable"; app
+  Worker log line `ALERT shared rate limiter unavailable` with the action and
+  reason):** the shared rate-limiter Worker (`verifymzansi-rate-limiter`) did
+  not answer; at most one alert per 15 minutes. Reads go ahead; writes are
+  refused or use the local fallback until it is back. Check that Worker's logs
+  and recent deploys in the Cloudflare dashboard.
 - **Heartbeat missing (Healthchecks.io), "job stopped":** a timed job did not
   report a successful run within its grace time (owner step 2 names the job and
   its Worker). It failed, hung or stopped being scheduled. Open the Worker in
@@ -1745,14 +1777,44 @@ otherwise blocks erasing that account.
    versions
 5. If recent deploy caused the issue, rollback immediately (see above)
 
-### Data Breach Suspected
+### Security compromise (POPIA section 22)
 
-1. **Immediately** rotate all encryption keys and API secrets
-2. Disable affected accounts via Supabase Auth admin API
-3. Check audit logs for unauthorized access
-4. Notify affected users within 72 hours (POPIA requirement)
-5. File a report with the Information Regulator if personal data was exposed
-6. Document the incident and remediation steps
+Use this when someone may have reached personal information without permission:
+a leaked key, an account taken over, a staff account misused, data copied out,
+or an operator telling us of a breach on its side.
+
+1. **Contain.** Suspend or contain the accounts involved (staff enforcement
+   page, `/admin/governance/enforcement`), end their sessions
+   (`internal.end_account_sessions`, the step account closure uses), and replace
+   only a key or secret that was actually exposed (see
+   [Secret Rotation](#secret-rotation)). Never replace the ID-evidence
+   encryption key on suspicion alone: documents stored under it would become
+   unreadable.
+2. **Keep the evidence.** Copy the [security log](#security-log) for the period
+   (Worker logs first: they are short-lived; the bucket lock stops early
+   deletion in the bucket), export the staff audit page (`/admin/audit-log`) and
+   the Supabase Auth audit log. Do not delete or edit anything that may be
+   evidence.
+3. **Decide within 24 hours** whether personal information was reached, and
+   whose. The Information Officer decides and writes down why.
+4. **Tell the Information Regulator.** Our own target is **72 hours** from
+   becoming aware; the law says "as soon as reasonably possible". Use the
+   security compromise form on the Information Regulator's **eServices portal**.
+   Delay only if SAPS or the Regulator says that telling people would impede a
+   criminal investigation (s22(3)).
+5. **Tell the affected people** in writing, by email to each one, with what
+   section 22(5) requires: the possible consequences, what we have done and will
+   do, what they can do to protect themselves, and who reached the information
+   if we know. If we have no address for someone, publish a notice on the
+   website.
+6. **Hacking or fraud:** open a case with SAPS (Cybercrimes Act) and keep the
+   logs for it.
+7. **Operators** (Supabase, Cloudflare, Resend, Ozow, Didit, Africa's Talking)
+   must tell us at once of a breach on their side (s21). Treat their notice as
+   step 1.
+8. **Record** every compromise, including ones not reported, in the incident
+   record: what happened, when we knew, who was affected, what we did, and the
+   date of each notice.
 
 ### High Error Rate
 

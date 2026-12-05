@@ -32,7 +32,8 @@ function organisationRefusal(error: unknown): FoundationRefusal | null {
   return { status, error: message, reason: error.reason };
 }
 
-/** Signed-in organisation route; see handleFoundationOwnerRoute. */
+/** Signed-in organisation route; see handleFoundationOwnerRoute. Accepting an
+ * invitation also hands the command the verified caller, for the security log. */
 export function handleOrganisationRoute<T>(
   request: NextRequest,
   action:
@@ -44,7 +45,11 @@ export function handleOrganisationRoute<T>(
     | "partner:agreement"
     | "contact:reveal",
   mutate: boolean,
-  command: (api: FoundationAuthenticatedApi, input: unknown) => Promise<T>,
+  command: (
+    api: FoundationAuthenticatedApi,
+    input: unknown,
+    caller?: { accountId: string }
+  ) => Promise<T>,
   includeAccountId = false
 ) {
   return handleFoundationOwnerRoute({
@@ -57,6 +62,7 @@ export function handleOrganisationRoute<T>(
     command,
     refusal: organisationRefusal,
     includeAccountId,
+    requireCaller: action === "organisation:invite",
     maxBytes: action === "organisation:manage" ? 32768 : 8192,
   });
 }

@@ -101,6 +101,7 @@ export async function handleFoundationOwnerRoute<T>({
     );
   }
   let api: FoundationAuthenticatedApi | undefined;
+  let caller: FoundationOwnerCaller | undefined;
   try {
     const limit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
@@ -124,7 +125,6 @@ export async function handleFoundationOwnerRoute<T>({
           }
         )
       );
-    let caller: FoundationOwnerCaller | undefined;
     try {
       if (includeAccountId || requireCaller) {
         const verified = await context.authenticateCaller();
@@ -169,6 +169,7 @@ export async function handleFoundationOwnerRoute<T>({
     if (known?.status === 403)
       recordSecurityEvent({
         event: "request.permission_denied",
+        accountId: caller?.accountId,
         ...securityContext(request),
         reason: known.reason,
       });

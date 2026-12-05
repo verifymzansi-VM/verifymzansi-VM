@@ -13,6 +13,7 @@ import { sanitizeReturnUrl } from "@/lib/utils/navigation";
 import { ACQUISITION_COOKIE } from "@/lib/analytics/acquisition";
 import { recordRestoredAcquisitionCookie } from "@/lib/foundation/partners";
 import { scheduleBackgroundTask } from "@/lib/utils/background-task";
+import { recordSecurityEvent, securityContext } from "@/lib/security/security-events";
 import {
   RECOVERY_LINK_PARAM,
   RECOVERY_PAGE_PATH,
@@ -59,9 +60,18 @@ export function googleRefusalPath(query: URLSearchParams): string | null {
   return null;
 }
 
+/** The security log's reason for a session opened by each kind of link. */
+const SIGN_IN_REASON = {
+  signup: "email_confirmation",
+  recovery: "recovery_link",
+  google: "google",
+} as const;
+
 /** PKCE protects this top-level email navigation; it cannot require the
  * mutation CSRF header used by in-app POSTs. The flow id selects one verifier.
  * Invalid attempts clear verifier state without publishing an unverified session.
+ * Every code Auth was asked to exchange goes to the security log, as a
+ * sign-in that succeeded (with the account id) or failed.
  */
 export async function handleFoundationConfirmation(
   incoming: Request,
@@ -75,6 +85,8 @@ export async function handleFoundationConfirmation(
   let retryAfter: number | undefined;
   let binding: ReturnType<typeof sealRecoveryBinding> | undefined;
   let createdAt: string | null = null;
+  let exchanging = false;
+  let signedIn: string | undefined;
   const googleRefusal =
     purpose === "google" ? googleRefusalPath(request.nextUrl.searchParams) : null;
   try {
@@ -120,6 +132,7 @@ export async function handleFoundationConfirmation(
       throw new Error();
     }
     const values = new Map(request.cookies.getAll().map(({ name, value }) => [name, value]));
+    exchanging = true;
     const confirmed = await confirmFoundationAccount(
       config,
       { code: query.get("code"), flowId: query.get("sb_flow_id") },
@@ -143,6 +156,7 @@ export async function handleFoundationConfirmation(
     }
     // A recovery success always carries its binding (set just above).
     success = purpose !== "recovery" || binding !== undefined;
+    if (success) signedIn = accountId;
     if (purpose !== "recovery") {
       const cookie = request.headers
         .get("cookie")
@@ -157,6 +171,13 @@ export async function handleFoundationConfirmation(
   } catch {
     // Never expose codes, verifier values, provider responses or account ids.
   }
+  if (exchanging)
+    recordSecurityEvent({
+      event: signedIn ? "auth.sign_in.succeeded" : "auth.sign_in.failed",
+      accountId: signedIn,
+      reason: SIGN_IN_REASON[purpose],
+      ...securityContext(request),
+    });
   const response = foundationAuthPrivateResponse(
     NextResponse.redirect(
       new URL(

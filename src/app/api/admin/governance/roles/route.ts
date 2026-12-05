@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createLogger } from "@/lib/utils/logger";
 import { checkSensitiveActionRateLimit } from "@/lib/utils/rate-limit";
 import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
+import { recordSecurityEvent, securityContext } from "@/lib/security/security-events";
 import {
   FoundationStaffCommandError,
   settleStaffCommand,
@@ -44,7 +45,9 @@ const roleChangeSchema = z.discriminatedUnion("action", [
  * once, a governor may propose removing a moderator, and nobody changes their
  * own role.
  *
- * Every action needs a second factor verified in the last 15 minutes.
+ * Every action needs a second factor verified in the last 15 minutes. A change
+ * that takes effect goes to the security log (staff.role_changed: who made it,
+ * the decision row and, for a proposal, a fingerprint of the person's email).
  */
 export async function POST(request: NextRequest) {
   return handleFoundationOwnerRoute({
@@ -113,6 +116,15 @@ export async function POST(request: NextRequest) {
                 : ["rejected", "withdrawn"].includes(r.status)
           )
       );
+      if (result.status === "applied")
+        recordSecurityEvent({
+          event: "staff.role_changed",
+          accountId: caller.accountId,
+          decisionId: result.id,
+          email: body.action === "propose" ? body.targetEmail : null,
+          reason: body.action === "propose" ? `to_${body.newRole}` : "approved",
+          ...securityContext(request),
+        });
       return { success: true, status: result.status, decisionId: result.id };
     },
   });
