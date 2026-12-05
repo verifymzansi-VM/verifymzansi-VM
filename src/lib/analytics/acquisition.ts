@@ -19,9 +19,16 @@ const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_c
 
 const YOUTUBE_WEB_HOST = /(^|\.)(youtube\.com|youtu\.be)$/;
 
-/** YouTube's websites, or its Android app (referrer android-app://com.google.android.youtube). */
+/**
+ * YouTube's websites, or its Android apps (referrers such as
+ * android-app://com.google.android.youtube and
+ * android-app://com.google.android.apps.youtube.music).
+ */
 export function isYouTubeHost(host: string): boolean {
-  return YOUTUBE_WEB_HOST.test(host) || host === "com.google.android.youtube";
+  return (
+    YOUTUBE_WEB_HOST.test(host) ||
+    (host.startsWith("com.google.android.") && host.includes("youtube"))
+  );
 }
 
 function sourceFor(medium: string | undefined, referrerHost: string | undefined) {

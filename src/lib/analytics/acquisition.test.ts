@@ -35,6 +35,8 @@ describe("acquisition touch", () => {
       "https://m.youtube.com/watch?v=abc",
       "https://youtu.be/abc",
       "android-app://com.google.android.youtube/",
+      "android-app://com.google.android.apps.youtube.music/",
+      "android-app://com.google.android.apps.youtube.kids/",
     ]) {
       expect(buildAcquisitionTouch("", "/", referrer, now)).toMatchObject({ source: "SOCIAL" });
     }

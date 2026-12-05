@@ -640,8 +640,9 @@ test.describe("Follow us block", () => {
     await expect(aside.getByRole("heading", { name: "Follow us" })).toBeVisible();
     const asideBox = await aside.boundingBox();
     expect(asideBox).not.toBeNull();
-    // The block once widened the whole column past a 360 px screen.
-    expect(asideBox!.x + asideBox!.width).toBeLessThanOrEqual(360);
+    // The block once widened the whole column past a 360 px screen. The
+    // column must end at the page's 16 px right gutter.
+    expect(asideBox!.x + asideBox!.width).toBeLessThanOrEqual(360 - 16);
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/contact");
