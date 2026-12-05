@@ -660,7 +660,7 @@ function fetchSharedEntitlements(area: MarketplaceArea): Promise<PlanEntitlement
     maxPhotos: facts.max_photos,
     maxVideos: facts.max_videos,
     videoAllowed: facts.max_videos > 0,
-    packageRunning: facts.package_running === true,
+    packageRunning: facts.package_running,
   }));
 }
 

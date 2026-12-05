@@ -14,7 +14,11 @@ import { buildRestoredPostInput, RestoredPostInputError } from "./restored-post-
 import { LocalityInputError } from "./restored-locality";
 import { resolveOwnedMedia, OwnedMediaError } from "./owned-media";
 import { readHeldVideos, withHeldVideos } from "./held-videos";
-import { readRestoredOwnerPost, restoredOwnerPostRow } from "./restored-owner-posts";
+import {
+  listRestoredOwnerPosts,
+  readRestoredOwnerPost,
+  restoredOwnerPostRow,
+} from "./restored-owner-posts";
 import { restoredPublicDetail } from "./marketplace-server";
 import { restoredPublicRow, type PublicCollection } from "./marketplace-read";
 import { createLogger } from "../utils/logger";
@@ -271,6 +275,28 @@ export async function handleRestoredPostRead(
           post.id,
           held.get(post.id)
         ),
+      };
+    },
+  });
+}
+/** The signed-in member's own businesses (GET /api/businesses?mine=true), for
+ * the "Link to Business" choice on the event edit form. The public list has
+ * no owner, so it never serves this. */
+export function handleRestoredOwnBusinesses(request: NextRequest) {
+  return handleFoundationOwnerRoute({
+    request,
+    log,
+    action: "inbox:read",
+    mutate: false,
+    unavailableMessage: "Your businesses are temporarily unavailable",
+    signInMessage: "Sign in to manage your posts",
+    refusal,
+    command: async (api) => {
+      const posts = await listRestoredOwnerPosts(api, "business");
+      return {
+        businesses: posts
+          .filter((post) => post.edit_of === null && post.status !== "archived")
+          .map((post) => ({ id: post.id, business_name: post.content.title ?? "" })),
       };
     },
   });

@@ -38,12 +38,7 @@ import {
   useUploadProgress,
   type UploadSlotStatus,
 } from "@/components/ui/upload-progress-panel";
-import {
-  PlanGate,
-  usePlanMaxPhotos,
-  usePlanMaxVideos,
-  usePlanVideoAllowed,
-} from "@/components/billing/plan-gate";
+import { PlanGate, usePlanEntitlements } from "@/components/billing/plan-gate";
 import { LocationSelector, type LocationValue } from "@/components/ui/location-selector";
 import type { ListingCategory, ListingCondition } from "@/types/enums";
 import { mapListingCategory } from "@/lib/utils/enum-compat";
@@ -362,9 +357,8 @@ function CreateListingForm() {
     setLastSavedAt,
   } = usePostDraftAutosave<MarketDraftData>("listing", user?.id, !isLoading);
   const locationValue: LocationValue = { province, city, town, address };
-  const maxPhotos = usePlanMaxPhotos("MZANSI_MARKET");
-  const maxVideos = usePlanMaxVideos("MZANSI_MARKET");
-  const videoAllowed = usePlanVideoAllowed("MZANSI_MARKET");
+  // One allowance read gives every media limit (finding 221).
+  const { maxPhotos, maxVideos, videoAllowed } = usePlanEntitlements("MZANSI_MARKET");
   const logoPreviewUrl = useMemo(
     () => (logoFile.length > 0 ? URL.createObjectURL(logoFile[0]) : null),
     [logoFile]
@@ -1319,7 +1313,8 @@ function CreateListingForm() {
             display_name: "You",
             location_province: province || null,
             location_city: city || null,
-            account_verification_status: null,
+            // Only ID-verified members reach this form, so the preview shows their real badge.
+            account_verification_status: "verified",
           }}
           showContactActions={false}
           showSimilarListings={false}

@@ -64,7 +64,7 @@ import {
   useUploadProgress,
   type UploadSlotStatus,
 } from "@/components/ui/upload-progress-panel";
-import { PlanGate, usePlanVideoAllowed, usePlanMaxPhotos } from "@/components/billing/plan-gate";
+import { PlanGate, usePlanEntitlements } from "@/components/billing/plan-gate";
 import { LocationSelector, type LocationValue } from "@/components/ui/location-selector";
 import {
   ALL_BUSINESS_CATEGORIES,
@@ -103,6 +103,7 @@ import {
   prepareVideoForCover,
   prewarmVideosForFastUpload,
   videoCoverForSubmit,
+  VideoCoverMissingError,
 } from "@/app/post/_lib/video-fast-upload";
 import {
   EMPTY_BUSINESS_HOURS,
@@ -407,8 +408,8 @@ function CreateBusinessContent() {
     town: locationTown,
     address: locationAddress,
   };
-  const maxPhotos = usePlanMaxPhotos("MZANSI_BUSINESS");
-  const videoAllowed = usePlanVideoAllowed("MZANSI_BUSINESS");
+  // One allowance read gives every media limit (finding 221).
+  const { maxPhotos, videoAllowed } = usePlanEntitlements("MZANSI_BUSINESS");
   const [layoutTemplate, setLayoutTemplate] = useState<LayoutTemplate | null>(null);
 
   useEffect(() => {
@@ -940,8 +941,14 @@ function CreateBusinessContent() {
       const finalCoverVideo = videoUrl;
       let finalVideoThumbnail: string | null = null;
       // A frame from the prepared video when none was chosen yet (still preparing).
+      // With no cover photo and no gallery photo the frame becomes the cover
+      // photo, as on the other post forms: without one the submit stops.
       const thumbnailFiles = finalCoverVideo
-        ? await videoCoverForSubmit(promoVideoFile[0], videoThumbnailFile)
+        ? await videoCoverForSubmit(
+            promoVideoFile[0],
+            videoThumbnailFile,
+            coverFile.length + galleryFiles.length === 0
+          )
         : [];
       if (thumbnailFiles.length > 0) {
         const thumbUrls = await uploadRequiredBusinessMedia({
@@ -1129,6 +1136,15 @@ function CreateBusinessContent() {
       setSubmitSucceeded(true);
       discardDraft();
     } catch (error: unknown) {
+      // No cover frame could be taken for a profile with only a video: the poster picks one.
+      if (error instanceof VideoCoverMissingError) {
+        const fieldErrors = { cover_video: error.message };
+        setStep(3);
+        setFieldErrors(fieldErrors);
+        setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+        focusFirstError(fieldErrors, 3);
+        return;
+      }
       const uploadFailure = getBusinessMediaUploadErrorState(error);
       if (uploadFailure) {
         setStep(3);

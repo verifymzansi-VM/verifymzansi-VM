@@ -1,1 +1,2 @@
 Title *,Description *,Price (R) *,Negotiable,Province *,City or town *,Suburb,Condition,Contact by WhatsApp or call,Item type,Material,Brand,Dimensions,Delivery Available,Photo file names
+EXAMPLE: delete this row,"What it is, its condition and what is included. One post per row.",12000,No,Gauteng,Johannesburg,,Good,WhatsApp,,,,,,"photo-1.jpg, photo-2.jpg"

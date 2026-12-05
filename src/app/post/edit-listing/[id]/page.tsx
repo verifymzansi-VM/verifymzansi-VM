@@ -1085,7 +1085,8 @@ export default function EditListingPage() {
                     display_name: "You",
                     location_province: province || null,
                     location_city: city || null,
-                    account_verification_status: null,
+                    // Posts are made by ID-verified members: the preview shows that badge.
+                    account_verification_status: "verified",
                     phone: null,
                     masked_phone_public: null,
                   }}

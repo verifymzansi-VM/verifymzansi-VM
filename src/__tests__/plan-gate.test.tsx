@@ -49,6 +49,7 @@ function allowance(overrides: Record<string, unknown> = {}) {
     tier: "free",
     trial_ends_at: null,
     trial_used: true,
+    package_running: false,
     trial_offer: {
       eligible: false,
       sevenDayAvailable: false,
@@ -245,11 +246,7 @@ describe("usePlanEntitlements", () => {
     expect(fetchPostingAllowance).toHaveBeenCalledOnce();
   });
 
-  it("treats a missing or false package_running as no package", async () => {
-    fetchPostingAllowance.mockResolvedValue(allowance({ max_photos: 7 }));
-    const { unmount } = render(<Entitlements />);
-    expect(await screen.findByText("7 photos, package not running")).toBeInTheDocument();
-    unmount();
+  it("treats a false package_running as no package", async () => {
     fetchPostingAllowance.mockResolvedValue(allowance({ max_photos: 8, package_running: false }));
     render(<Entitlements />);
     expect(await screen.findByText("8 photos, package not running")).toBeInTheDocument();

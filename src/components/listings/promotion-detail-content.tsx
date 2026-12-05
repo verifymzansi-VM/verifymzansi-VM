@@ -982,23 +982,20 @@ export function PromotionDetailContent({
                         </Fragment>
                       ))}
 
-                      {ed.parking_available != null && (
+                      {/* Unticked only means "not stated", so only a yes is shown. */}
+                      {ed.parking_available === true && (
                         <>
                           <dt className="text-muted-foreground">Parking</dt>
-                          <dd className="font-medium">
-                            {ed.parking_available ? "Available" : "Not available"}
-                          </dd>
+                          <dd className="font-medium">Available</dd>
                         </>
                       )}
 
-                      {ed.food_drinks_available != null && (
+                      {ed.food_drinks_available === true && (
                         <>
                           <dt className="flex items-center gap-1 text-muted-foreground">
                             <UtensilsCrossed className="h-3 w-3" /> Food &amp; drinks
                           </dt>
-                          <dd className="font-medium">
-                            {ed.food_drinks_available ? "Available" : "Not available"}
-                          </dd>
+                          <dd className="font-medium">Available</dd>
                         </>
                       )}
 

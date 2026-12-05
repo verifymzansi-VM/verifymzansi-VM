@@ -119,9 +119,12 @@ vi.mock("next/link", () => ({
 
 vi.mock("@/components/billing/plan-gate", () => ({
   PlanGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  usePlanMaxPhotos: () => 5,
-  usePlanMaxVideos: () => 1,
-  usePlanVideoAllowed: () => true,
+  usePlanEntitlements: () => ({
+    maxPhotos: 5,
+    maxVideos: 1,
+    videoAllowed: true,
+    packageRunning: false,
+  }),
 }));
 
 vi.mock("@/components/layout/header", () => ({

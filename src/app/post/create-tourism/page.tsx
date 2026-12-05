@@ -43,12 +43,7 @@ import {
 import { VideoFrameSelector } from "@/components/ui/video-frame-selector";
 import { PHOTO_OR_VIDEO_RULE, photosWithVideoCover } from "@/lib/forms/video-cover-photo";
 import { MediaCropPreview, type CropPosition } from "@/components/ui/media-crop-preview";
-import {
-  PlanGate,
-  usePlanMaxPhotos,
-  usePlanMaxVideos,
-  usePlanVideoAllowed,
-} from "@/components/billing/plan-gate";
+import { PlanGate, usePlanEntitlements } from "@/components/billing/plan-gate";
 import { LocationSelector, type LocationValue } from "@/components/ui/location-selector";
 import {
   TOURISM_SUBCATEGORIES,
@@ -550,9 +545,8 @@ function CreateTourismContent() {
     town: locationTown,
     address: locationAddress,
   };
-  const maxPhotos = usePlanMaxPhotos("PROMOTIONS_EVENTS");
-  const maxVideos = usePlanMaxVideos("PROMOTIONS_EVENTS");
-  const videoAllowed = usePlanVideoAllowed("PROMOTIONS_EVENTS");
+  // One allowance read gives every media limit (finding 221).
+  const { maxPhotos, maxVideos, videoAllowed } = usePlanEntitlements("PROMOTIONS_EVENTS");
 
   /* ── Init effects ────────────────────────────────────────── */
   useEffect(() => {
@@ -1938,6 +1932,8 @@ function CreateTourismContent() {
 
     const previewAdvertiser: PromotionAdvertiserRecord = {
       display_name: "You",
+      // Only ID-verified members reach this form, so the preview shows their real badge.
+      account_verification_status: "verified",
       phone: null,
       masked_phone_public: null,
     };

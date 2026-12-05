@@ -122,9 +122,12 @@ vi.mock("@/components/listings/promotion-detail-content", () => ({
 
 vi.mock("@/components/billing/plan-gate", () => ({
   PlanGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  usePlanMaxPhotos: () => 10,
-  usePlanMaxVideos: () => 3,
-  usePlanVideoAllowed: () => true,
+  usePlanEntitlements: () => ({
+    maxPhotos: 10,
+    maxVideos: 3,
+    videoAllowed: true,
+    packageRunning: false,
+  }),
 }));
 
 vi.mock("@/components/post/post-form-scaffold", () => ({
@@ -1004,6 +1007,10 @@ describe("CreateTourismPage type switch behavior", () => {
     expect(promotionPreviewProps.current).toEqual(
       expect.objectContaining({ layoutMode: "review" })
     );
+    // Only ID-verified members reach the form: the preview shows that badge (finding 122).
+    expect(promotionPreviewProps.current).toMatchObject({
+      advertiserProfile: { account_verification_status: "verified" },
+    });
   });
 
   it("blocks event submit when photo upload returns partial success", async () => {

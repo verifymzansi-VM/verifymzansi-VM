@@ -48,7 +48,7 @@ import { getProvinceNames, getCitiesForProvince } from "@/lib/constants/sa-provi
 import { summarizeVerification } from "@/lib/account/verification-summary";
 import { profileUpdateSchema } from "@/lib/validations/profile";
 import { PASSWORD_MIN_LENGTH } from "@/lib/validations/shared";
-import { ACCOUNT_PHONE_IN_USE_ERROR, sanitizeSaPhoneInput } from "@/lib/utils/phone";
+import { sanitizeSaPhoneInput } from "@/lib/utils/phone";
 import { formatSaLongDate, formatSaShortDate } from "@/lib/utils/format";
 import {
   checkCooldown,
@@ -117,6 +117,8 @@ export default function ProfilePage() {
   const [profileRevision, setProfileRevision] = useState<number | null>(null);
   const [province, setProvince] = useState("");
   const [city, setCity] = useState("");
+  // The saved place: a refused place change puts the selects back to it.
+  const [savedPlace, setSavedPlace] = useState({ province: "", city: "" });
   const [phone, setPhone] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
@@ -256,6 +258,10 @@ export default function ProfilePage() {
           setBio(profile.bio || "");
           setProvince(profile.location_province || "");
           setCity(profile.location_city || "");
+          setSavedPlace({
+            province: profile.location_province || "",
+            city: profile.location_city || "",
+          });
           setPhone(sanitizeSaPhoneInput(profile.phone || ""));
           setAvatarUrl(profile.avatar_url || null);
           setIsNameLocked(!!profile.legal_name_locked_at);
@@ -356,7 +362,7 @@ export default function ProfilePage() {
     ).safeParse({
       displayName,
       bio: bio || undefined,
-      phone: phone || undefined,
+      // The number changes only through the SMS step, so the form never sends it.
       province: province || undefined,
       city: city || undefined,
     });
@@ -385,29 +391,13 @@ export default function ProfilePage() {
 
       if (!res.ok) {
         if (data.code === "LOCATION_COOLDOWN") {
-          toast({ title: "Place not changed", description: data.error, variant: "destructive" });
-          return;
-        }
-        if (res.status === 409) {
+          // The whole save is refused, name and bio included: say so and put
+          // the place back so the member can save the rest.
+          setProvince(savedPlace.province);
+          setCity(savedPlace.city);
           toast({
-            title: "Phone number already in use",
-            description: ACCOUNT_PHONE_IN_USE_ERROR,
-            variant: "destructive",
-          });
-          return;
-        }
-        if (res.status === 403 && data.code === "PHONE_REVERIFICATION_REQUIRED") {
-          toast({
-            title: "Verification required",
-            description: data.error,
-            variant: "destructive",
-          });
-          return;
-        }
-        if (res.status === 429 && data.code === "PHONE_COOLDOWN") {
-          toast({
-            title: "Phone change unavailable",
-            description: data.error,
+            title: "Nothing saved",
+            description: `${data.error} Your other changes are still here: save again to keep them.`,
             variant: "destructive",
           });
           return;
@@ -428,7 +418,10 @@ export default function ProfilePage() {
         ? (data.profile?.display_name ?? displayName.trim())
         : savedDisplayName;
       if (!isNameLocked) setSavedDisplayName(nextDisplayName);
-      if (province && city) setHasConfirmedPlace(true);
+      if (province && city) {
+        setHasConfirmedPlace(true);
+        setSavedPlace({ province, city });
+      }
       const authState = useAuthStore.getState();
       if (authState.user && nextDisplayName) {
         authState.setUser({ ...authState.user, displayName: nextDisplayName });
@@ -928,7 +921,15 @@ export default function ProfilePage() {
                         Change number
                       </Link>
                     </Button>
-                  ) : null}
+                  ) : (
+                    <Button asChild type="button" size="sm" variant="outline" className="h-11">
+                      <Link
+                        href={`/dashboard/complete-profile?returnUrl=${encodeURIComponent("/dashboard/profile")}`}
+                      >
+                        Add phone number
+                      </Link>
+                    </Button>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
