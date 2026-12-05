@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import { FREE_POST_CONFIG } from "@/lib/constants/pricing";
 import { formatSaLongDate, formatSaShortDate } from "@/lib/utils/format";
-import { SHOW_ENGAGEMENT_TOTALS } from "@/lib/hidden-features";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -298,13 +297,11 @@ export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps
                       >
                         {status.label}
                       </span>
-                      {SHOW_ENGAGEMENT_TOTALS ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Eye aria-hidden="true" className="h-3.5 w-3.5" />
-                          <span>{post.view_count ?? 0}</span>
-                          <span className="sr-only">views</span>
-                        </span>
-                      ) : null}
+                      <span className="inline-flex items-center gap-1">
+                        <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span>{post.view_count ?? 0}</span>
+                        <span className="sr-only">views</span>
+                      </span>
                       <span suppressHydrationWarning>{dateStr}</span>
                       {post.deletes_at ? (
                         <span>Will be deleted on {formatSaLongDate(post.deletes_at)}</span>

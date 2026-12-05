@@ -100,7 +100,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
 
   const [sellerBusiness, similarCollection, affiliations] = await Promise.all([
     // A listing in a checked business's storefront names the business and
-    // links to its stock (item 17b; null while SHOW_BUSINESS_STOREFRONT is off).
+    // links to its stock (item 17b).
     sellerBusinessRead,
     // Fetch similar listings (same category, excluding current)
     readRestoredCollection(

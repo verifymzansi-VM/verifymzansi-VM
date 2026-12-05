@@ -64,11 +64,13 @@ export function ImmersiveStage({
     setLightboxOpen(true);
   }, []);
   // The photo's full-screen button gives the same full screen as the video's
-  // (this frame, our buttons kept). Without element full screen, the gallery.
+  // (this frame, our buttons kept). Without element full screen, the gallery;
+  // a failure to leave full screen opens nothing.
   const fullscreen = useFullscreenActive();
   const togglePhotoFullscreen = useCallback(() => {
+    const leaving = Boolean(document.fullscreenElement);
     void toggleFullscreen(frameRef.current).then((ok) => {
-      if (!ok) setLightboxOpen(true);
+      if (!ok && !leaving) setLightboxOpen(true);
     });
   }, []);
   const canPrevious = index > 0;

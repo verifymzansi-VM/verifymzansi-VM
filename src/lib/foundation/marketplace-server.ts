@@ -10,7 +10,6 @@ import {
   type PublicCollection,
 } from "./marketplace-read";
 import type { PostEngagement } from "./post-engagement";
-import { SHOW_BUSINESS_STOREFRONT, SHOW_ENGAGEMENT_TOTALS } from "../hidden-features";
 import { readFoundationStorefront } from "./storefront";
 import { searchFoundationPresentedCards } from "./public-cards";
 import {
@@ -86,10 +85,9 @@ export async function restoredHomeCollection(collection: PublicCollection, touri
   }
 }
 
-/** View and like totals of publicly listed posts, for the owner's post lists.
- * Empty, with no connection made, while SHOW_ENGAGEMENT_TOTALS is off. */
+/** View and like totals of publicly listed posts, for the owner's post lists. */
 export async function restoredPostEngagement(ids: readonly string[]) {
-  if (!SHOW_ENGAGEMENT_TOTALS || ids.length === 0) return new Map<string, PostEngagement>();
+  if (ids.length === 0) return new Map<string, PostEngagement>();
   return readPublicEngagement(foundationServerPublicApi(), ids);
 }
 
@@ -134,8 +132,7 @@ export const restoredPublicDetailWithoutTotals = cache(async (id: string) => {
   return rememberedPublicDetail(id, false);
 });
 
-/** A publicly live post as its page shows it, with its totals while
- * SHOW_ENGAGEMENT_TOTALS is on. */
+/** A publicly live post as its page shows it, with its totals. */
 export const restoredPublicDetail = cache(async (id: string) => {
   if (!z.uuid().safeParse(id).success) return null;
   return rememberedPublicDetail(id, true);
@@ -201,12 +198,11 @@ export const restoredBusinessDetail = cache(async (id: string) => {
 });
 
 /**
- * The storefront a public business or listing belongs to (item 17b), or null:
- * always null while SHOW_BUSINESS_STOREFRONT is off (no read is made), and
+ * The storefront a public business or listing belongs to (item 17b), or null
  * when the read fails, so the page renders as without a storefront.
  */
 export const restoredStorefront = cache(async (id: string) => {
-  if (!SHOW_BUSINESS_STOREFRONT || !z.uuid().safeParse(id).success) return null;
+  if (!z.uuid().safeParse(id).success) return null;
   try {
     return await readFoundationStorefront(foundationServerPublicApi(), id);
   } catch (error) {

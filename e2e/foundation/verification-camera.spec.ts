@@ -300,7 +300,7 @@ test.describe("verification wizard with the camera", () => {
     expect(reply("/api/verification/upload")).toEqual([200, 200]);
 
     const detect = page.getByRole("button", { name: /detect province and city/i });
-    // The button is offered with its hint (SHOW_LOCATION_DETECTION). The
+    // The button is offered with its hint. The
     // copy's requests carry no Cloudflare location, so pressing it suggests
     // nothing: the member is told to pick from the list, and nothing is saved.
     await expect(detect).toBeVisible();

@@ -224,10 +224,16 @@ async function saveTypedNames(api: FoundationAuthenticatedApi, names: TypedNames
         "legal_name_invalid",
         "Type your names exactly as they are on your ID"
       );
-    if (error.reason === "locked" || error.reason === "changed")
+    if (error.reason === "locked")
       throw new IdentityCheckRefusal(
         409,
-        "legal_name_" + error.reason,
+        "legal_name_locked",
+        "Your name was already confirmed and can't be changed. Type it exactly as before."
+      );
+    if (error.reason === "changed")
+      throw new IdentityCheckRefusal(
+        409,
+        "legal_name_changed",
         "Your details changed. Reload the page and try again."
       );
     throw error;
@@ -281,24 +287,44 @@ async function startCheck(
     if (failure instanceof DiditError) throw await unavailable(failure.reason);
     throw failure;
   }
-  const attached = await service.rpc("attach_identity_check_session", {
-    p_check: check.check_id,
-    p_session_id: session.sessionId,
-    p_session_url: session.url,
-    ...startedFrom,
-  });
-  if (attached.error?.code === "PT409") {
-    // Another start won the race and attached its own session: this one is
-    // removed at the partner (best effort; unused, it holds no data) and the
-    // member carries on with the attached one.
-    const winner = (await readAvailability(api)).check;
-    await deleteDiditSession(config, session.sessionId).catch(() => {
-      log.warn("Unused identity check session was not deleted", { reason: "parallel_start" });
+  // A session that is not attached to the check is removed at the partner
+  // (best effort; unused, it holds no data), whatever stopped the attach.
+  const discard = (reason: "parallel_start" | "attach_failed") =>
+    deleteDiditSession(config, session.sessionId).catch(() => {
+      log.warn("Unused identity check session was not deleted", { reason });
     });
+  const attach = async () =>
+    service.rpc("attach_identity_check_session", {
+      p_check: check.check_id,
+      p_session_id: session.sessionId,
+      p_session_url: session.url,
+      ...startedFrom,
+    });
+  let attached: Awaited<ReturnType<typeof attach>>;
+  try {
+    attached = await attach();
+  } catch (failure) {
+    await discard("attach_failed");
+    throw failure;
+  }
+  if (attached.error?.code === "PT409") {
+    // Another start won the race and attached its own session: the member
+    // carries on with the attached one. The extra session goes even when the
+    // winner cannot be read.
+    let winner: Awaited<ReturnType<typeof readAvailability>>["check"];
+    try {
+      winner = (await readAvailability(api)).check;
+    } finally {
+      await discard("parallel_start");
+    }
     if (winner?.id === check.check_id && winner.status === "started" && winner.session_url)
       return { checkId: check.check_id, url: winner.session_url };
+    throw new Error("Identity check session was not attached");
   }
-  if (attached.error) throw new Error("Identity check session was not attached");
+  if (attached.error) {
+    await discard("attach_failed");
+    throw new Error("Identity check session was not attached");
+  }
   return { checkId: check.check_id, url: session.url };
 }
 
@@ -380,6 +406,17 @@ export function handleIdentityCheckStart(request: NextRequest) {
       // Consent comes before anything else: no check and no partner session
       // without the tick on the current consent words.
       const parsed = startInput.safeParse(input);
+      // Ticked, but on consent words that have changed since the page loaded.
+      if (
+        !parsed.success &&
+        (input as { consent?: unknown } | null)?.consent === true &&
+        (input as { consentVersion?: unknown }).consentVersion !== IDENTITY_CHECK_CONSENT_VERSION
+      )
+        throw new IdentityCheckRefusal(
+          409,
+          "consent_outdated",
+          "The consent wording has changed. Reload the page, read it and tick the box again."
+        );
       if (!parsed.success)
         throw new IdentityCheckRefusal(
           400,

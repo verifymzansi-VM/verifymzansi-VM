@@ -180,10 +180,7 @@ export const ROUTE_ACCESS: Record<string, Partial<Record<RouteMethod, RouteAcces
   "api/foundation/staff/organisations/[id]": { GET: "staff", PATCH: "staff" },
   "api/foundation/staff/organisations/[id]/showcases": { GET: "staff", POST: "staff" },
   "api/foundation/staff/partners": { GET: "staff", POST: "staff" },
-  "api/foundation/verification": { GET: "signed-in", POST: "signed-in" },
   "api/foundation/verification/evidence": { POST: "staff" },
-  "api/foundation/verification/location": { POST: "signed-in" },
-  "api/foundation/verification/review": { GET: "staff", POST: "staff" },
   "api/handoff/capture-token": { POST: "signed-in" },
   "api/handoff/open": { POST: "signed-in" },
   "api/handoff/state": { GET: "signed-in" },
@@ -241,7 +238,7 @@ export const ROUTE_ACCESS: Record<string, Partial<Record<RouteMethod, RouteAcces
 export const PUBLIC_ROUTE_REASONS: Record<string, string> = {
   "(auth)/auth/callback GET": "Email confirmation and email-change links land here before sign-in",
   "api/analytics/events POST":
-    "Visitors' card appearances, page opens, contact taps and shares for the owner's Performance page; 204 while SHOW_ENGAGEMENT_TOTALS is off, otherwise origin checked, per-network limit, daily counts only",
+    "Visitors' card appearances, page opens, contact taps and shares for the owner's Performance page; origin checked, per-network limit, daily counts only",
   "api/analytics/visit POST":
     "Closed: answers 204 without reading the request or calling the database",
   "api/auth/forgot-password POST": "Starts password recovery for a signed-out visitor",
@@ -259,13 +256,13 @@ export const PUBLIC_ROUTE_REASONS: Record<string, string> = {
   "api/csp-report POST": "Browsers send Content-Security-Policy reports; bounded and rate limited",
   "api/csrf GET": "Issues the CSRF token and cookie",
   "api/engagement/like POST":
-    "Anyone can like a post (owner decision); 204 while SHOW_ENGAGEMENT_TOTALS is off, otherwise origin and CSRF checked, signed cookie or session, per-network limits",
+    "Anyone can like a post (owner decision); origin and CSRF checked, signed cookie or session, per-network limits",
   "api/engagement/share POST":
     "Closed: answers 204 without reading the request or calling the database",
   "api/engagement/view POST":
-    "Visitors' post views; 204 while SHOW_ENGAGEMENT_TOTALS is off, otherwise origin checked, signed cookie, per-network limits",
+    "Visitors' post views; origin checked, signed cookie, per-network limits",
   "api/engagement/viewer POST":
-    "Issues the signed view-and-like cookie after a Turnstile check; 204 while SHOW_ENGAGEMENT_TOTALS is off, origin and CSRF checked, per-network limit",
+    "Issues the signed view-and-like cookie after a Turnstile check; origin and CSRF checked, per-network limit",
   "api/feed/browse GET": "Public feed of live posts, rate limited",
   "api/feed/direct GET": "Public feed of live posts, rate limited",
   "api/feed/slides GET": "Public feed of live posts, rate limited",

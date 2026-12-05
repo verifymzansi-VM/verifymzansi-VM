@@ -107,8 +107,8 @@ export async function generateBusinessDetailMetadata(
 }
 
 /** The public business page's reads that need only its id: organisation
- * tags, and the storefront with its first page of stock (item 17b; null while
- * SHOW_BUSINESS_STOREFRONT is off, a read fails or it has no live listings). */
+ * tags, and the storefront with its first page of stock (item 17b; null when
+ * a read fails or it has no live listings). */
 function businessSideReads(id: string) {
   const affiliations = Promise.resolve()
     .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [id]))

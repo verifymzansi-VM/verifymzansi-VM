@@ -209,7 +209,7 @@ export async function readStaffModerationQueue(
     )
     .map((i) => i.id);
   const [facts, held, lengths] = await Promise.all([
-    // Copy a post (SHOW_POST_COPY): where each listing the reviewer holds was
+    // Copy a post: where each listing the reviewer holds was
     // copied from. Only the reviewer's own current claims (at most 20) are asked for.
     readStaffCopyFacts(api, claimedListingIds),
     // Videos the server still converts: the reviewer plays them through the

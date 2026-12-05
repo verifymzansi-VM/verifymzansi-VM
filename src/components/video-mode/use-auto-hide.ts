@@ -33,8 +33,19 @@ export function useAutoHide(enabled: boolean, delay = AUTO_HIDE_MS) {
       pointerTarget.current =
         event.target instanceof Element ? event.target.closest("button, a, [tabindex]") : null;
     };
+    // Using a control by keyboard or screen reader (a press may come without
+    // any pointer event) starts the 4 s again, like a touch.
+    const onUse = () => {
+      if (!(hiddenRef.current && enabledRef.current)) setActivity((value) => value + 1);
+    };
     document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
+    document.addEventListener("click", onUse, true);
+    document.addEventListener("keydown", onUse, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("click", onUse, true);
+      document.removeEventListener("keydown", onUse, true);
+    };
   }, []);
 
   useEffect(() => {

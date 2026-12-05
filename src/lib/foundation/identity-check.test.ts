@@ -221,7 +221,7 @@ describe("starting a check", () => {
     for (const body of [
       {},
       { ...consented, consent: false },
-      { ...consented, consentVersion: "identity-check-consent-v0" },
+      { ...consented, consent: false, consentVersion: "identity-check-consent-v0" },
       { firstName: "Thando", lastName: "Dlamini" },
       { ...consented, owner },
     ]) {
@@ -327,6 +327,48 @@ describe("starting a check", () => {
     // A failed clean-up does not change the answer.
     vi.mocked(deleteDiditSession).mockRejectedValueOnce(new DiditError("outage"));
     expect(await start()).toEqual({ data: { checkId: check, url: attachedUrl } });
+  });
+
+  it("removes a session that was not attached, whatever stopped the attach", async () => {
+    vi.mocked(createDiditSession).mockResolvedValue({
+      sessionId: session,
+      url: "https://verify.didit.me/session/second",
+    });
+    // The race was lost and the winner cannot be read.
+    rpc.mockImplementation(async (name: string) => {
+      if (name === "start_my_identity_check") return started();
+      if (rpc.mock.calls.filter(([called]) => called === name).length > 1)
+        return { data: null, error: { code: "57014" } };
+      return { data: noCheck, error: null };
+    });
+    serviceRpc.mockResolvedValue({ data: null, error: { code: "PT409" } });
+    await expect(start()).rejects.toBeTruthy();
+    expect(deleteDiditSession).toHaveBeenCalledTimes(1);
+    // Another database error, and an attach call that throws.
+    memberRpc(started());
+    serviceRpc.mockResolvedValueOnce({ data: null, error: { code: "57014" } });
+    await expect(start()).rejects.toBeTruthy();
+    expect(deleteDiditSession).toHaveBeenCalledTimes(2);
+    serviceRpc.mockRejectedValueOnce(new Error("network"));
+    await expect(start()).rejects.toBeTruthy();
+    expect(deleteDiditSession).toHaveBeenCalledTimes(3);
+    expect(deleteDiditSession).toHaveBeenLastCalledWith(expect.anything(), session);
+  });
+
+  it("names the actual problem: changed consent words, and a name already confirmed", async () => {
+    memberRpc(started("https://verify.didit.me/session/old"));
+    expect(
+      (await start({ ...consented, consentVersion: "identity-check-consent-v1" })).refused
+    ).toMatchObject({ status: 409, code: "consent_outdated" });
+    expect(rpc).not.toHaveBeenCalled();
+    vi.mocked(saveFoundationLegalNameClaim).mockRejectedValueOnce(
+      new FoundationProfileError("locked")
+    );
+    const locked = (await start({ ...consented, firstName: "Sipho" })) as unknown as {
+      refused?: { error?: string };
+    };
+    expect(JSON.stringify(locked)).toContain("already confirmed");
+    expect(JSON.stringify(locked)).not.toContain("Your details changed");
   });
 
   it("creates the partner session with the check id only, and records where the member started", async () => {

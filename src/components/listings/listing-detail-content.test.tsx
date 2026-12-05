@@ -4,14 +4,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import type * as HiddenFeatures from "@/lib/hidden-features";
-
-// These tests check the view and like display with SHOW_ENGAGEMENT_TOTALS
-// switched off, the branch kept for turning it off again. It is on in production (owner's decision of 22 November 2026).
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  SHOW_ENGAGEMENT_TOTALS: false,
-}));
 
 const { listingDetailClientState } = vi.hoisted(() => ({
   listingDetailClientState: {
@@ -152,7 +144,7 @@ describe("ListingDetailContent", () => {
   });
 
   // Roadmap M2.8: views are not stored by the live backend, so no count is shown.
-  it("shows no view count, even after a recorded detail-page view", async () => {
+  it("shows the view count, and the recorded detail-page view", async () => {
     listingDetailClientState.shouldThrow = false;
 
     render(
@@ -186,14 +178,14 @@ describe("ListingDetailContent", () => {
     );
 
     expect(screen.getAllByText("Viewed listing").length).toBeGreaterThan(0);
-    expect(screen.queryByText(/views?$/)).toBeNull();
+    expect(screen.getByText(/^7 views$/)).toBeInTheDocument();
     expect(listingDetailClientState.lastProps?.onViewRecorded).toBeTypeOf("function");
 
     await act(async () => {
       (listingDetailClientState.lastProps?.onViewRecorded as (() => void) | undefined)?.();
     });
 
-    expect(screen.queryByText(/views?$/)).toBeNull();
+    expect(screen.getByText(/^8 views$/)).toBeInTheDocument();
   });
 
   it("renders review mode without public contact actions", () => {

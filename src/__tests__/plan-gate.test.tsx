@@ -19,11 +19,6 @@ vi.mock("@/lib/foundation/restored-browser-client", () => ({
   getRestoredFoundationBrowserClient: () => ({ auth: { onAuthStateChange } }),
 }));
 
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  SHOW_POST_TEMPLATES: true,
-}));
-
 vi.mock("next/link", () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>

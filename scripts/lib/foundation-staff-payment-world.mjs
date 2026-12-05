@@ -322,12 +322,6 @@ export function psqlSessions(database) {
 }
 
 /**
- * Applies the update, then checks (as the named check "apply, roll back and
- * apply again are clean") that it changed the schema, that the preflight is
- * one summary row matching `applied`, and that the rollback and two re-applies
- * return the fingerprint to the same values.
- */
-/**
  * The common start of an update's checks: the reviewed bodies are in place,
  * the read-only preflight (and its refusals), then apply -> rollback -> apply.
  * `bodies` maps each replaced signature to [reviewed md5, applied md5].
@@ -351,6 +345,12 @@ export async function checkBodiesPreflightAndApply(
   await applyAndProveRollback(kit, database, check, { label, applied, notApplied });
 }
 
+/**
+ * Applies the update, then checks (as the named check "apply, roll back and
+ * apply again are clean") that it changed the schema, that the preflight is
+ * one summary row matching `applied`, and that the rollback and two re-applies
+ * return the fingerprint to the same values.
+ */
 export async function applyAndProveRollback(kit, database, check, { label, applied, notApplied }) {
   const before = kit.fingerprint();
   applySteps(database, [kit.step]);
@@ -461,12 +461,6 @@ export const functionBodyMd5 = ({ q }, signature) =>
   );
 
 /**
- * A premature rollback is refused, and so is the update while any of
- * `signatures` has a drifted body: the preflight then reads "<label>:
- * unexpected state" with `rows` rows, the second naming the function. Each
- * body is put back; the schema fingerprint is unchanged.
- */
-/**
  * Before the update: the preflight prints one read-only summary row saying the
  * update is not applied, and an early rollback and a drifted body are refused.
  */
@@ -489,6 +483,12 @@ export async function checkPreflightBeforeApply(
   );
 }
 
+/**
+ * A premature rollback is refused, and so is the update while any of
+ * `signatures` has a drifted body: the preflight then reads "<label>:
+ * unexpected state" with `rows` rows, the second naming the function. Each
+ * body is put back; the schema fingerprint is unchanged.
+ */
 export function assertDriftRefused(kit, { label, signatures, rows: expected }) {
   const { q, fails, fingerprint, preflight } = kit;
   const before = fingerprint();

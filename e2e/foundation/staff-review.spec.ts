@@ -1104,7 +1104,7 @@ test.describe("staff review with an authenticator", () => {
     const { outside, failures } = await guard(context);
     await signInBrowser(context, "admin");
     await page.goto("/admin/operations");
-    // SHOW_STAFF_OPERATIONS is on: the page reads the live backend's staff command
+    // The page reads the live backend's staff command
     // (api.get_staff_operations_health) and shows every panel.
     await expect(page.getByRole("heading", { name: "Operations health" })).toBeVisible({
       timeout: 20_000,

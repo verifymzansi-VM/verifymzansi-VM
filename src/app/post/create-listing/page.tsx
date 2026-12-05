@@ -14,7 +14,6 @@ import { usePostActionFields } from "@/hooks/use-post-action-fields";
 import { loadOwnListing } from "@/app/post/edit-listing/[id]/load-own-listing";
 import { listingCopyFields, parseCopyId, submitListingCopy } from "./listing-copy";
 import { CopyFinalCheck, CopyNotice, CopyVideoNote } from "./copy-notes";
-import { SHOW_POST_COPY } from "@/lib/hidden-features";
 import { Input } from "@/components/ui/input";
 import { PostLabel as Label } from "@/components/post/post-label";
 import { Textarea } from "@/components/ui/textarea";
@@ -339,10 +338,10 @@ function CreateListingForm() {
     acceptTerms,
     renewRequest,
   } = usePostTransport();
-  // Copy a post (SHOW_POST_COPY): the form opened on a copy, a draft the server
+  // Copy a post: the form opened on a copy, a draft the server
   // made (?copy=<id>). It never touches the form's autosaved draft.
   const searchParams = useSearchParams();
-  const copyId = SHOW_POST_COPY ? parseCopyId(searchParams?.get("copy")) : null;
+  const copyId = parseCopyId(searchParams?.get("copy"));
   const [copyOf, setCopyOf] = useState<string | null>(null);
   const [copyLoading, setCopyLoading] = useState(copyId !== null);
   const [existingPhotos, setExistingPhotos] = useState<string[]>([]);
@@ -552,7 +551,7 @@ function CreateListingForm() {
   }, []);
 
   // The form's starting point, settled once in order: a template the address
-  // names (SHOW_POST_TEMPLATES, ?template=<id>), else the autosaved draft. A
+  // names (?template=<id>), else the autosaved draft. A
   // template that replaced a draft offers Undo, which puts the draft back.
   const started = useRef(false);
   // A kept page (opened again from Create Post) settles again only for a template.

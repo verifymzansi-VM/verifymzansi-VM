@@ -1,8 +1,7 @@
 import "server-only";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { handleFoundationOwnerRoute, type FoundationRefusal } from "./owner-route";
-import { SHOW_POST_COPY } from "../hidden-features";
 import { createLogger } from "../utils/logger";
 import { hasDatabaseReason } from "./error-reasons";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
@@ -73,11 +72,9 @@ function refuse(error: DatabaseError): never {
 
 /**
  * POST /api/listings/[id]/copy { operationId }: a new draft from one of the
- * caller's own Market listings (api.copy_my_post). Only while SHOW_POST_COPY
- * is on. A retry with the same operationId returns the same draft.
+ * caller's own Market listings (api.copy_my_post). A retry with the same operationId returns the same draft.
  */
 export function handlePostCopy(request: NextRequest, id: string) {
-  if (!SHOW_POST_COPY) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return handleFoundationOwnerRoute({
     request,
     log,
@@ -119,14 +116,13 @@ const copyDrafts = z.strictObject({
 
 /**
  * The member's unfinished copies and when each is deleted
- * (api.list_my_copy_drafts), for the Drafts tab on My posts. Only while
- * SHOW_POST_COPY is on; a failed read shows no Drafts tab.
+ * (api.list_my_copy_drafts), for the Drafts tab on My posts. A failed read
+ * shows no Drafts tab.
  */
 export async function readMyCopyDrafts(
   api: FoundationAuthenticatedApi
 ): Promise<Map<string, string>> {
   const drafts = new Map<string, string>();
-  if (!SHOW_POST_COPY) return drafts;
   try {
     const result = await api.rpc("list_my_copy_drafts", {}, { get: false });
     if (result.error) throw new Error(result.error.code ?? "read failed");
