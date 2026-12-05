@@ -37,6 +37,3 @@ export const SOCIAL_SHARE_WORDING = {
 export const SOCIAL_SHARE_WORDING_VERSION = "social-share-2026-12";
 /** SHA-256 (base64url) of JSON.stringify(SOCIAL_SHARE_WORDING) (see the test). */
 export const SOCIAL_SHARE_WORDING_SHA256 = "O1sksS3Dx7pF23vM4xQ7cLP0-wj8zz9lS0QMHbXLios";
-
-/** The answer a create form sends with a new post. */
-export type SocialShareAnswer = { granted: boolean; wording_version: string };

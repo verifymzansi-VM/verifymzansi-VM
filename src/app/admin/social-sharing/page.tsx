@@ -53,89 +53,102 @@ export default async function SocialSharingPage() {
           Showing the newest 500 in a list; older ones are not shown.
         </p>
       )}
-      <section aria-labelledby="take-down" className="space-y-3">
-        <h2 id="take-down" className="text-lg font-semibold">
-          Take down
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          The poster changed their answer to no in the last 30 days. Remove any share of these posts
-          from our accounts.
-        </p>
-        {posts.withdrawnRecently.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing to take down.</p>
-        ) : (
-          <Card>
-            <CardContent className="overflow-x-auto py-4">
-              <table className="w-full text-sm">
-                <thead className="text-left text-muted-foreground">
-                  <tr>
-                    <th className="py-1 font-medium">Post</th>
-                    <th className="py-1 font-medium">Area</th>
-                    <th className="py-1 font-medium">Yes since</th>
-                    <th className="py-1 font-medium">Changed to no</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {posts.withdrawnRecently.map((post) => (
-                    <tr key={post.postId} className="border-t">
-                      <td className="py-2">
-                        <PostName title={post.title} path={post.publicPath} />
-                        {post.publicPath === null && (
-                          <span className="block text-muted-foreground">
-                            The post is gone. Reference {post.postId}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2">{post.area ? AREA_LABELS[post.area] : "—"}</td>
-                      <td className="py-2">{formatSaShortDate(post.sharedSince)}</td>
-                      <td className="py-2">{formatSaShortDate(post.withdrawnAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-        )}
-      </section>
-      <section aria-labelledby="may-share" className="space-y-3">
-        <h2 id="may-share" className="text-lg font-semibold">
-          May be shared
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Live posts whose poster said yes, without an open report or a restricted account. Share
-          only what the post shows publicly; never the poster&apos;s phone number, ID or address.
-          Videos wait until the Film and Publication Board registration is in place.
-        </p>
-        {posts.shareable.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No posts may be shared right now.</p>
-        ) : (
-          <Card>
-            <CardContent className="overflow-x-auto py-4">
-              <table className="w-full text-sm">
-                <thead className="text-left text-muted-foreground">
-                  <tr>
-                    <th className="py-1 font-medium">Post</th>
-                    <th className="py-1 font-medium">Area</th>
-                    <th className="py-1 font-medium">Yes since</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {posts.shareable.map((post) => (
-                    <tr key={post.postId} className="border-t">
-                      <td className="py-2">
-                        <PostName title={post.title} path={post.publicPath} />
-                      </td>
-                      <td className="py-2">{AREA_LABELS[post.area]}</td>
-                      <td className="py-2">{formatSaShortDate(post.sharedSince)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-        )}
-      </section>
+      <ShareList
+        id="take-down"
+        title="Take down"
+        intro="The poster changed their answer to no in the last 30 days. Remove any share of these posts from our accounts."
+        empty="Nothing to take down."
+        headers={["Post", "Area", "Yes since", "Changed to no"]}
+        rows={posts.withdrawnRecently.map((post) => ({
+          key: post.postId,
+          cells: [
+            <span key="post">
+              <PostName title={post.title} path={post.publicPath} />
+              {post.publicPath === null && (
+                <span className="block text-muted-foreground">
+                  The post is gone. Reference {post.postId}
+                </span>
+              )}
+            </span>,
+            post.area ? AREA_LABELS[post.area] : "—",
+            formatSaShortDate(post.sharedSince),
+            formatSaShortDate(post.withdrawnAt),
+          ],
+        }))}
+      />
+      <ShareList
+        id="may-share"
+        title="May be shared"
+        intro="Live posts whose poster said yes, without an open report or a restricted account. Share only what the post shows publicly; never the poster's phone number, ID or address. Videos wait until the Film and Publication Board registration is in place."
+        empty="No posts may be shared right now."
+        headers={["Post", "Area", "Yes since"]}
+        rows={posts.shareable.map((post) => ({
+          key: post.postId,
+          cells: [
+            <PostName key="post" title={post.title} path={post.publicPath} />,
+            AREA_LABELS[post.area],
+            formatSaShortDate(post.sharedSince),
+          ],
+        }))}
+      />
     </div>
+  );
+}
+
+/** One list of posts: its heading, a line on what to do, and a table or an
+ * empty line. */
+function ShareList({
+  id,
+  title,
+  intro,
+  empty,
+  headers,
+  rows,
+}: {
+  id: string;
+  title: string;
+  intro: string;
+  empty: string;
+  headers: string[];
+  rows: { key: string; cells: React.ReactNode[] }[];
+}) {
+  return (
+    <section aria-labelledby={id} className="space-y-3">
+      <h2 id={id} className="text-lg font-semibold">
+        {title}
+      </h2>
+      <p className="text-sm text-muted-foreground">{intro}</p>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <Card>
+          <CardContent className="overflow-x-auto py-4">
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  {headers.map((header) => (
+                    <th key={header} className="py-1 font-medium">
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.key} className="border-t">
+                    {row.cells.map((cell, index) => (
+                      <td key={headers[index]} className="py-2">
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+    </section>
   );
 }
 
