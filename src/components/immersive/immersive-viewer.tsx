@@ -17,6 +17,8 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDwellView } from "@/components/immersive/use-dwell-view";
 import type { FeedSlide, FeedVertical } from "@/lib/feed/types";
 import { cn } from "@/lib/utils";
+import { VIEWER_CHECK_EVENT } from "@/lib/engagement";
+import { leaveFullscreen } from "@/lib/utils/fullscreen";
 import {
   ViewerAppearanceProvider,
   useViewerAppearance,
@@ -381,7 +383,8 @@ function EmptyBrowse({
   const filtered = describeBrowse(browse) !== describeBrowse(cleared);
   return (
     <div className="absolute bottom-0 left-[72px] right-0 top-0 z-[2] flex items-center justify-center px-6">
-      <div className="max-w-md space-y-5 text-center" role="status">
+      {/* Announced through the viewer's live region, which is already on the page. */}
+      <div className="max-w-md space-y-5 text-center">
         <h2 className="font-display text-3xl font-bold tracking-[-0.02em] text-[color:var(--viewer-foreground)]">
           Nothing here yet
         </h2>
@@ -473,13 +476,16 @@ function ViewerContent({
   const home = VERTICAL_HOME[(activeSlide ?? initialSlide).vertical];
   const backHref = feed.returnUrl ?? home.href;
   const backLabel = feed.returnUrl ? feed.sourceLabel || "the list" : home.label;
-  const announcement = onEnd
-    ? tailItem?.type === "more-error"
-      ? "More profiles could not load. Try again."
-      : "You have reached the end of this browsing list."
-    : activeSlide
-      ? `Post ${activeIndex + 1}: ${activeSlide.title}`
-      : "Loading profile";
+  const announcement =
+    emptyBrowse && feed.browse
+      ? `Nothing here yet. No posts match ${describeBrowse(feed.browse)}.`
+      : onEnd
+        ? tailItem?.type === "more-error"
+          ? "More profiles could not load. Try again."
+          : "You have reached the end of this browsing list."
+        : activeSlide
+          ? `Post ${activeIndex + 1}: ${activeSlide.title}`
+          : "Loading profile";
 
   /* ── Roll-over: past an area's last post the next area carries on (and back) ── */
   const [browseBusy, setBrowseBusy] = useState<"section" | "province" | "filters" | null>(null);
@@ -619,6 +625,16 @@ function ViewerContent({
     if (cameFromSource && window.history.length > 1) router.back();
     else router.push(target);
   }, [feed.returnUrl, home.href, router]);
+
+  /* ── A "not a robot" check that needs a click sits outside the viewer: leave
+     full screen so it shows and Tab can reach it ── */
+  useEffect(() => {
+    function onCheck(event: Event) {
+      if ((event as CustomEvent<{ pending?: boolean }>).detail?.pending) leaveFullscreen();
+    }
+    window.addEventListener(VIEWER_CHECK_EVENT, onCheck);
+    return () => window.removeEventListener(VIEWER_CHECK_EVENT, onCheck);
+  }, []);
 
   /* ── One navigation controller for keys, wheel and touch ── */
   const wheel = useRef({ sum: 0, last: 0, locked: false, navAt: 0 });
