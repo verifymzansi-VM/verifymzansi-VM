@@ -12,6 +12,7 @@ import {
   restoredPublicDetail,
   restoredEventHostBusiness,
   restoredSharePreview,
+  resetPublicDetailMemoryForTests,
 } from "./marketplace-server";
 import type * as HiddenFeatures from "@/lib/hidden-features";
 
@@ -22,7 +23,10 @@ vi.mock("@/lib/hidden-features", async (importOriginal) => ({
   ...(await importOriginal<typeof HiddenFeatures>()),
   SHOW_ENGAGEMENT_TOTALS: false,
 }));
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  resetPublicDetailMemoryForTests();
+});
 
 it("treats malformed detail identifiers as missing pages without a database request", async () => {
   expect(await restoredPublicDetail("not-a-post")).toBeNull();
@@ -88,8 +92,7 @@ it("maps only listed organisations whose public detail link still resolves", asy
   ]);
 });
 
-it("preserves selected public contact methods without putting a phone number in the page", async () => {
-  const id = "aaaaaaaa-aaaa-4aaa-8aaa-000000000001";
+function mockLivePost(id: string) {
   const post = {
     id,
     kind: "listing",
@@ -140,6 +143,11 @@ it("preserves selected public contact methods without putting a phone number in 
       };
     throw new Error(`Unexpected public read ${name}`);
   });
+}
+
+it("preserves selected public contact methods without putting a phone number in the page", async () => {
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-000000000001";
+  mockLivePost(id);
   const row = await restoredListingDetail(id);
   expect(row?.contact_methods).toEqual(["call", "whatsapp"]);
   expect(rpc.mock.calls.map(([name]) => name)).toEqual([
@@ -148,6 +156,38 @@ it("preserves selected public contact methods without putting a phone number in 
     "search_post_cards",
   ]);
   expect(JSON.stringify(row)).not.toContain("+27");
+});
+
+it("remembers a live post's public detail for 30 s, never a missing post or a failed read", async () => {
+  vi.useFakeTimers();
+  try {
+    const id = "aaaaaaaa-aaaa-4aaa-8aaa-000000000002";
+    mockLivePost(id);
+    const first = await restoredPublicDetail(id);
+    const reads = rpc.mock.calls.length;
+    // Each visit gets its own copy: one visit cannot change another's.
+    first!.title = "Changed by one visit";
+    expect((await restoredPublicDetail(id))?.title).toBe("Fixture");
+    expect(rpc.mock.calls.length).toBe(reads);
+
+    // Removed, suspended or expired: gone from its page once the 30 s pass.
+    vi.advanceTimersByTime(30_001);
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: null, error: null });
+    expect(await restoredPublicDetail(id)).toBeNull();
+    // A missing answer is not kept: the next visit reads again.
+    expect(await restoredPublicDetail(id)).toBeNull();
+    expect(rpc).toHaveBeenCalledTimes(2);
+
+    // A failed read is not kept either.
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: null, error: { message: "Synthetic outage" } });
+    await expect(restoredPublicDetail(id)).rejects.toThrow();
+    mockLivePost(id);
+    expect((await restoredPublicDetail(id))?.title).toBe("Fixture");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("isolates unavailable home previews and optional programme feeds from the page shell", async () => {

@@ -27,6 +27,7 @@ import type {
   PromotionDetailRecord,
 } from "@/components/listings/promotion-detail-content";
 import { createLogger } from "../utils/logger";
+import { isPlaywrightTestMode } from "../supabase/playwright-mode";
 import { readFoundationProgrammeShowcases } from "./organisation-sponsorships";
 import {
   readFoundationOrganisationDirectory,
@@ -92,18 +93,52 @@ export async function restoredPostEngagement(ids: readonly string[]) {
   return readPublicEngagement(foundationServerPublicApi(), ids);
 }
 
+type PublicDetail = NonNullable<Awaited<ReturnType<typeof readRestoredPublicDetail>>>;
+
+/** Each server copy remembers a live post's public detail for 30 s, so a
+ * shared post's page costs the database one read per copy every 30 s instead
+ * of one per view (listing sites keep public pages 30-60 s; the showroom keeps
+ * its order 60 s). Public reads only: no visitor's session or cookie is part
+ * of the read, so every visitor may be given the same answer. Only found posts
+ * are kept and failed reads never are: a new post shows at once, and a removed,
+ * suspended or expired one leaves its page within 30 s. Each visit gets its own
+ * copy. The browser test copy reads afresh (its tests remove and reopen posts). */
+const DETAIL_MS = 30_000;
+const DETAIL_ENTRIES = 500;
+const details = new Map<string, { at: number; post: PublicDetail }>();
+
+async function rememberedPublicDetail(id: string, withEngagement: boolean) {
+  const read = () => readRestoredPublicDetail(foundationServerPublicApi(), id, { withEngagement });
+  if (isPlaywrightTestMode()) return read();
+  const key = `${withEngagement ? "totals" : "plain"}|${id}`;
+  const kept = details.get(key);
+  if (kept && Date.now() - kept.at < DETAIL_MS) return structuredClone(kept.post);
+  const post = await read();
+  details.delete(key);
+  if (post) {
+    details.set(key, { at: Date.now(), post: structuredClone(post) });
+    if (details.size > DETAIL_ENTRIES) details.delete(details.keys().next().value!);
+  }
+  return post;
+}
+
+/** Forgets every remembered post detail (unit tests only). */
+export function resetPublicDetailMemoryForTests() {
+  details.clear();
+}
+
 /** A publicly live post without its view and like totals (the feed reads
  * those for all its slides at once). */
 export const restoredPublicDetailWithoutTotals = cache(async (id: string) => {
   if (!z.uuid().safeParse(id).success) return null;
-  return readRestoredPublicDetail(foundationServerPublicApi(), id, { withEngagement: false });
+  return rememberedPublicDetail(id, false);
 });
 
 /** A publicly live post as its page shows it, with its totals while
  * SHOW_ENGAGEMENT_TOTALS is on. */
 export const restoredPublicDetail = cache(async (id: string) => {
   if (!z.uuid().safeParse(id).success) return null;
-  return readRestoredPublicDetail(foundationServerPublicApi(), id);
+  return rememberedPublicDetail(id, true);
 });
 
 /**
