@@ -223,6 +223,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 980. Platform audit Phase 1–3 fixes (bundle splitting, CSRF client migration, LCP, CSS split) | awaiting owner | Nothing on screen: internal performance and bundle-splitting updates preserving existing layouts, styling, and user flows. |
 | 981. Follow us: official social media accounts (social media plan WP1 and WP2) (and the group 981 part of 6 rows elsewhere) | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | Footer and Contact page: 'Follow us' with the platforms' own full-colour logos and our account names for Facebook (VerifyMzansi), Instagram (@verify.mzansi), TikTok (@verifymzansi) and YouTube (@VerifyMzansi), each opening in a new tab; no X or LinkedIn; the accounts are built in, so they show without configuration. Privacy page: an 'Our social media' section and the date 'Updated December 2026'. |
 | 982. Follow us in the 'launching soon' pop-up (social media plan WP3) (no file rows: the group 982 part of 4 rows elsewhere) | approved by owner 2026-12-05 (social media plan of 5 December, approved in words); owner decision 11 of 28 November (the pop-up row is built) | The 'launching soon' pop-up, under 'Explore the site' (and the Esc hint on wider screens): the line 'Follow us for launch news and updates', then the four official accounts as their full-colour logos: on phones under 390 px wide the four logos in one row; from 390 px each logo with our account name (VerifyMzansi, @verify.mzansi, @verifymzansi, @VerifyMzansi), two per row. Each is a 44 px text link with a white focus ring (never a filled button), opens the platform in a new tab and leaves the pop-up open; screen readers hear, for example, '@verify.mzansi on Instagram (opens in a new tab)'. Tab order: Explore the site, the four accounts, Close. No X or LinkedIn. |
+| 983. The internal social media kit (social media plan WP8) | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | Visitors see nothing new. The internal kit page `/social/social-media-export.html` is kept out of search results and becomes the 'VerifyMzansi Social Media Kit': the four official accounts, refreshed profile copy without 'verified' or 'trusted', profile pictures for Facebook, Instagram, TikTok and YouTube (no X), a sizes table with banner and cover sizes, the content pillars, caption templates and the link tag format. |
 
 Questions for the owner:
 
@@ -6065,6 +6066,22 @@ File rows: none below; the group 982 part of 4 rows elsewhere:
 `src/components/shared/official-social-links.test.tsx`.
 
 Decision: approved by owner 2026-12-05 (social media plan of 5 December, approved in words); owner decision 11 of 28 November.
+
+### 983. The internal social media kit (social media plan WP8)
+
+The owner approved the social media plan in words on 5 December 2026 (WP8
+steps 1 and 2; owner decision 8.1 item 6: the kit is hidden from search now).
+The kit is a static internal page outside the site's navigation. The YouTube
+watermark PNGs beside it stay where they are. A unit test
+(`src/__tests__/social-media-kit.test.ts`, outside the checked scope) checks
+the header rule, the meta tag, the four accounts and the copy rules.
+
+| File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `public/_headers` | rewiring | Group 983: `X-Robots-Tag: noindex, nofollow` for `/social/*`, so search engines drop the internal kit (plan WP8 step 1, bug BF4). | Nothing on screen; search results stop showing the kit page. | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | ec2f175421b3 |
+| `public/social/social-media-export.html` | wording-behaviour | Group 983: a robots `noindex, nofollow` meta tag (WP8 step 1); the kit refresh (WP8 step 2): renamed, wording to the WP0 bios and the social media guide's rules, X and LinkedIn removed, Instagram and TikTok profile pictures, sizes, pillars, caption templates and link tags. | The kit page (internal, not linked from the site): title and heading 'VerifyMzansi Social Media Kit' (was 'Social Brand Setup and Profile Generator' / 'Your social launch kit.'); sections Accounts, Platform copy, Sizes, Pillars, Captions, Link tags and Profile images; copy says 'from ID-reviewed posters' instead of 'verification-first visibility' and 'trusted'; a 'Words to use' panel; the pinned line 'VerifyMzansi will never ask you for payment or ID documents in messages.'; the profile image generator makes YouTube 800, Facebook 360, Instagram 320 and TikTok 200 px squares (was YouTube, Facebook and Twitter / X); a sizes table including the YouTube banner 2560 × 1440 px with its 1546 × 423 px safe area and the Facebook cover; the eight content pillars; caption templates with 'Listed on VerifyMzansi' and dated prices; the UTM link format. | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | 46016e64df3c |
+
+Decision: approved by owner 2026-12-05 (social media plan of 5 December, approved in words).
 
 <!-- frontend-ledger:end -->
 
