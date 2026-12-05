@@ -9,8 +9,9 @@ name: Main deployed
 # deploy of the newer main follows), and for releases that were cancelled or
 # whose CI failed. CI plus Deploy normally take under an hour.
 #
-# "Live" means the newest Deploy run that was not cancelled and whose "Deploy
-# to Cloudflare" step succeeded. It reads run metadata only; no code is
+# "Live" means the newest Deploy run that was not cancelled, whose "Deploy to
+# Cloudflare" step succeeded and whose "Roll back every Worker" step was
+# skipped. It reads run metadata only; no code is
 # checked out or run.
 on:
   schedule:
@@ -45,14 +46,16 @@ jobs:
           [ -n "$main_date" ] || { echo "::error::Could not read the date of the newest main commit."; exit 1; }
           # Newest first. A cancelled run may have stopped between Workers, so
           # it never counts as live (the failure alert reports a deploy
-          # cancelled after production changes began). A run whose production
-          # deploy step succeeded but a later check failed does count: the
-          # code is live and that failure raises its own alert.
+          # cancelled after production changes began). Nor does a run whose
+          # "Roll back every Worker" step ran: production went back to the
+          # earlier version. A run whose production deploy step succeeded but
+          # a later check failed without a rollback does count: the code is
+          # live and that failure raises its own alert.
           live=""
           for run in $(gh api "repos/${GH_REPO}/actions/workflows/deploy.yml/runs?branch=main&status=completed&per_page=30" \
               --jq '.workflow_runs[] | select(.conclusion != "cancelled") | "\(.id):\(.head_sha)"'); do
             deployed=$(gh api "repos/${GH_REPO}/actions/runs/${run%%:*}/jobs?filter=latest&per_page=100" \
-              --jq '[.jobs[] | select(.name == "deploy") | .steps[]? | select(.name == "Deploy to Cloudflare" and .conclusion == "success")] | length')
+              --jq '[.jobs[] | select(.name == "deploy") | select(any(.steps[]?; .name == "Deploy to Cloudflare" and .conclusion == "success") and any(.steps[]?; .name == "Roll back every Worker" and .conclusion == "skipped"))] | length')
             if [ "$deployed" -gt 0 ]; then
               live="${run#*:}"
               break

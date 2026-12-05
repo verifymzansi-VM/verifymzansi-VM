@@ -154,6 +154,14 @@ describe("production deployment wiring", () => {
     const videoCopies = at("deploy-video-copies");
     expect(videoCopies).toBeGreaterThan(rollback);
     expect(steps[videoCopies]["continue-on-error"]).toBe(true);
+    // A failed settings recheck (after the rollback step) must not skip it;
+    // a cancel or an unhealthy release does.
+    expect(steps[videoCopies].if).toBe(
+      "${{ !cancelled() && steps.health-check.outcome == 'success' }}"
+    );
+    expect(steps[videoCopies + 1].if).toBe(
+      "${{ !cancelled() && steps.deploy-video-copies.outcome == 'failure' }}"
+    );
     steps.forEach((step, index) => {
       if (index === videoCopies) return;
       if (changesProduction(step)) {

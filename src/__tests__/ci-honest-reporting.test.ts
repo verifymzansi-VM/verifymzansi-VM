@@ -1178,8 +1178,30 @@ describe("backup and alert scripts, run for real on sample inputs", () => {
         jobs: Record<string, Job & { env: Record<string, string> }>;
       }
     ).jobs["main-deployed"];
-    const deployed = jobs(["deploy", "success", [["Deploy to Cloudflare", "success"]]]);
-    const notDeployed = jobs(["deploy", "failure", [["Deploy to Cloudflare", "skipped"]]]);
+    const deployed = jobs([
+      "deploy",
+      "success",
+      [
+        ["Deploy to Cloudflare", "success"],
+        ["Roll back every Worker", "skipped"],
+      ],
+    ]);
+    const notDeployed = jobs([
+      "deploy",
+      "failure",
+      [
+        ["Deploy to Cloudflare", "skipped"],
+        ["Roll back every Worker", "skipped"],
+      ],
+    ]);
+    const rolledBack = jobs([
+      "deploy",
+      "failure",
+      [
+        ["Deploy to Cloudflare", "success"],
+        ["Roll back every Worker", "success"],
+      ],
+    ]);
     // Deploy runs newest first: 4 (d) cancelled after its deploy step, 3 (c)
     // skipped (CI failed), 2 (b) deployed, 1 (a) deployed.
     const fixtures = (main: string, mainAgo: number, ci: [number, string][]) => ({
@@ -1219,6 +1241,19 @@ describe("backup and alert scripts, run for real on sample inputs", () => {
       );
       expect(cancelled.status).toBe(1);
       expect(cancelled.log).toContain("live " + sha("b"));
+    });
+
+    it("never counts a deploy that was rolled back as live", () => {
+      // b deployed and was then rolled back: a is what production runs.
+      const result = check({
+        ...fixtures(sha("b"), 240, [
+          [240, "b"],
+          [600, "a"],
+        ]),
+        actions_runs_2_jobs: rolledBack,
+      });
+      expect(result.status).toBe(1);
+      expect(result.log).toContain("live " + sha("a"));
     });
 
     it("gives a newer commit 3 hours to go live, counted from the first undeployed push", () => {
