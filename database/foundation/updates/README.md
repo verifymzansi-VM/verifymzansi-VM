@@ -83,6 +83,21 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Moderation queue checks the reviewer once, 5 December 2026
+
+`20261205201625_moderation_queue_checks_reviewer_once.sql` is pending (see the
+applied register). One replaced body,
+`internal.get_frontend_staff_moderation_queue(text,integer)`: it reads the
+reviewer's accepted ID review and single-administrator mode once, instead of
+calling `internal.queue_conflict` for every waiting post twice, and applies the
+same rule to each post (no accepted ID review of their own, or their own post
+outside single-administrator mode). Same total, items, order, reply and grants;
+no command, argument, table or index changes. With 1,500 posts waiting the queue
+fell from about 7 s to under 0.1 s on Postgres 17 (data-volume test,
+`docs/testing/capacity-model.md`). Read-only preflight:
+`../preflight/20261205201625_moderation_queue_checks_reviewer_once.check.sql`
+("update not applied" before, "already applied" after).
+
 ## Partner programme, 4 December 2026
 
 `20261204101513_partner_programme.sql` is pending (see the applied register).
@@ -9932,13 +9947,16 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
 - `20261204101513_partner_programme.sql`: applied 2026-12-04 18:45 UTC;
-  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor (Claude
-  in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in the page
-  (update 0100028b5cb6c430810ebffe);
-  preflight before: "partner programme: update not applied; partners: 0, active
-  partners: 0, commissions: 0, referred accounts: 0"; after: all 9 reviewed
-  function bodies match the update and private.partner_payouts exists, partners
-  still 0; production fingerprint after it (fingerprint.sql, read-only) matched
-  the full replay (except the known schema grant difference)
+  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor
+  (Claude in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in
+  the page (update 0100028b5cb6c430810ebffe); preflight before: "partner
+  programme: update not applied; partners: 0, active partners: 0, commissions:
+  0, referred accounts: 0"; after: all 9 reviewed function bodies match the
+  update and private.partner_payouts exists, partners still 0; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
+- `20261205201625_moderation_queue_checks_reviewer_once.sql`: pending;
+  apply-first (before its pull request merges; it adds nothing the live website
+  could reject)
 
 <!-- applied-register:end -->
