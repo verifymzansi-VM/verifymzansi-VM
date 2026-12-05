@@ -15,7 +15,6 @@ import {
 } from "../utils/sa-id-validation";
 import { readStaffIdentityContext } from "./staff-identity";
 import { foundationEvidenceMetadataSchema } from "./evidence-metadata";
-import { foundationVerificationStatusSchema } from "./verification-status";
 import { processIdentityNumber } from "../domains/verification/identity-processing";
 import { recordImagesTransformations } from "../media/images-allowance";
 import {
@@ -45,11 +44,6 @@ export function verificationSecret(name: "HMAC_SECRET" | "ID_ENCRYPTION_KEY") {
   return Buffer.from(value, "hex");
 }
 const secret = verificationSecret;
-export async function readFoundationVerificationStatus(api: FoundationAuthenticatedApi) {
-  const { data, error } = await api.rpc("get_my_verification_case", {});
-  if (error) throw new FoundationVerificationError(503);
-  return foundationVerificationStatusSchema.parse(data);
-}
 export async function cleanEvidence(file: File, selfie: boolean) {
   if (!file.size || file.size > 5242880)
     throw new FoundationVerificationError(413, "Choose a file smaller than 5 MB");

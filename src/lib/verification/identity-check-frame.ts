@@ -9,7 +9,12 @@
  */
 export const IDENTITY_CHECK_FRAME_ORIGIN = "https://verify.didit.me";
 
-/** True only for a message posted by the check's own frame origin. */
-export function isIdentityCheckFrameMessage(event: Pick<MessageEvent, "origin">): boolean {
-  return event.origin === IDENTITY_CHECK_FRAME_ORIGIN;
+/** True only for a message posted by the check's own frame: its origin, and
+ * the window of the frame on this page (not another window or tab of the
+ * same origin). */
+export function isIdentityCheckFrameMessage(
+  event: Pick<MessageEvent, "origin" | "source">,
+  frame: MessageEventSource | null | undefined
+): boolean {
+  return Boolean(frame) && event.source === frame && event.origin === IDENTITY_CHECK_FRAME_ORIGIN;
 }

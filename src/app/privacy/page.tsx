@@ -207,7 +207,7 @@ export default function PrivacyPolicyPage() {
         "• Zoho: the inbox for emails you send us (United States)",
         "• Africa's Talking: SMS codes (Kenya)",
         "• Sentry: error reports (United States)",
-        "• Google: only if you sign in with Google (United States)",
+        "• Google: if you sign in with Google, and for the face guide of the selfie camera, which your browser downloads from Google, so Google sees your network address but never your photos (United States)",
         "Ozow receives your payment details when you pay and handles them under its own rules; we receive the payment result.",
         "Information may therefore go outside South Africa, to the United Kingdom, the European Union, the United States and Kenya. We use only providers bound by agreements that protect it to a standard substantially similar to POPIA (section 72).",
       ],

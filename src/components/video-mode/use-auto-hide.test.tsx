@@ -134,4 +134,27 @@ describe("useAutoHide", () => {
     expect(result.current.hidden).toBe(true);
     chrome.remove();
   });
+
+  it("a click or key press while the controls show (a screen reader's press) starts the 4 s again", () => {
+    const { result } = renderHook(() => useAutoHide(true));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    for (const event of [
+      new MouseEvent("click", { bubbles: true }),
+      new KeyboardEvent("keydown"),
+    ]) {
+      act(() => {
+        document.body.dispatchEvent(event);
+      });
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(result.current.hidden).toBe(false);
+    }
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.hidden).toBe(true);
+  });
 });

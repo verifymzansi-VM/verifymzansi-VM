@@ -74,16 +74,21 @@ export function identityCheckView(
     finished = false,
     tryAgain = false,
     idStepSettled = false,
+    idStepApproved = false,
   }: {
     /** The frame said the member finished (a hint: the server has the result). */
     finished?: boolean;
     /** The member chose "Try the ID check again" after a decline. */
     tryAgain?: boolean;
-    /** The steps, read again after this check's result, show the ID step
-     * no longer waits for staff (sent back, rejected, or no entry): a check
-     * that went to staff is then settled. Until that read succeeds, the
-     * check counts as with staff, so no second check can start meanwhile. */
+    /** The steps, read again after this check's result, show no accepted or
+     * waiting ID (sent back, rejected, or no entry): a check that went to
+     * staff is then settled, and an approved check was revoked later. Until
+     * that read succeeds, the check's own result counts, so no second check
+     * can start meanwhile. */
     idStepSettled?: boolean;
+    /** The steps show the ID accepted: a person approved it (after the check
+     * went to staff, or after the member asked a person to look again). */
+    idStepApproved?: boolean;
   } = {}
 ): IdentityCheckView {
   if (!availability) return { kind: "manual", fallback: false };
@@ -91,12 +96,18 @@ export function identityCheckView(
   const latest = availability.check ?? null;
   if (latest?.status === "started" && latest.session_url)
     return finished ? { kind: "checking" } : { kind: "frame", url: latest.session_url };
-  if (latest?.status === "approved") return { kind: "approved" };
+  // A person's approval is the answer to this member's check, whatever the
+  // check itself still says.
+  if (latest && idStepApproved) return { kind: "approved" };
+  // Revocation wins over an approval the check recorded earlier.
+  if (latest?.status === "approved" && !idStepSettled) return { kind: "approved" };
   // A person is still to decide: the member asked, or (staff final say) the
   // check went to staff and the steps do not show it settled.
   if (latest?.with_person || (latest?.status === "with_staff" && !idStepSettled))
     return { kind: "with_staff" };
-  if (latest?.status === "declined" && !latest.asked_at && !tryAgain) {
+  // A person may still be asked to look again: the decline stays on screen
+  // instead of the camera route (tryAgain only opens a new automatic check).
+  if (latest?.status === "declined" && !latest.asked_at && (!tryAgain || !automatic)) {
     const canAsk = latest.can_ask_person === true;
     if (automatic || canAsk)
       return {
@@ -147,3 +158,7 @@ export function formatAskByDate(value: string | null): string {
 /** How often the page asks for the result while it waits: 4 times a minute,
  * well under the 30 a minute the status routes allow. */
 export const IDENTITY_CHECK_POLL_MS = 15_000;
+
+/** The page stops asking by itself after 30 minutes of waiting and offers
+ * "Check again" (a result normally arrives within a minute). */
+export const IDENTITY_CHECK_POLL_LIMIT_MS = 30 * 60_000;

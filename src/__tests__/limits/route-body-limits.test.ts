@@ -39,7 +39,6 @@ import { POST as invitePreview } from "@/app/api/foundation/organisations/invite
 import { POST as partnerCode } from "@/app/api/foundation/partner/code/route";
 import { POST as postingTerms } from "@/app/api/foundation/posting-terms/route";
 import { POST as foundationReports } from "@/app/api/foundation/reports/route";
-import { POST as verificationReview } from "@/app/api/foundation/verification/review/route";
 import { POST as bindingsVerify } from "@/app/api/internal/bindings/verify/route";
 import { handleFoundationBillingRoute } from "@/lib/foundation/billing-route";
 import { handleNativeCipcStaffAction } from "@/lib/foundation/cipc-commands";
@@ -265,7 +264,6 @@ const ROUTES: Array<[string, number, Route]> = [
     131072,
     (r) => handleRestoredPostMutation(r, "listings"),
   ],
-  ["LIM-APP-foundation-verification-review", 4096, verificationReview],
   ["LIM-APP-internal-bindings-verify", 8192, bindingsVerify],
 ];
 

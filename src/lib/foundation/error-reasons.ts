@@ -360,6 +360,10 @@ export const FOUNDATION_ERROR_MESSAGES = {
   // name@domain.tld, and a staff member's 201st invitation in 24 hours.
   memberInvitationEmailInvalid: "member_invitation_email_invalid",
   memberInvitationLimit: "member_invitation_limit",
+  // A phone change confirmed after it stopped being allowed
+  // (internal.finalize_verification_phone): the ID review was revoked, or the
+  // number changed meanwhile, after the code was sent.
+  contactChangeNotEligible: "contact change not eligible",
 } as const;
 
 /**

@@ -77,8 +77,12 @@ describe("automatic ID checks, member side", () => {
     expect(panel).not.toContain("selfie, ID number, names and phone kept until 5 years");
   });
 
-  it("accepts frame messages only from the check's own origin", () => {
-    expect(isIdentityCheckFrameMessage({ origin: IDENTITY_CHECK_FRAME_ORIGIN })).toBe(true);
+  it("accepts frame messages only from the check's own frame: its origin and its window", () => {
+    const frame = { postMessage() {} } as unknown as MessageEventSource;
+    const otherWindow = { postMessage() {} } as unknown as MessageEventSource;
+    expect(
+      isIdentityCheckFrameMessage({ origin: IDENTITY_CHECK_FRAME_ORIGIN, source: frame }, frame)
+    ).toBe(true);
     for (const origin of [
       "https://verify.didit.me.evil.example",
       "http://verify.didit.me",
@@ -86,6 +90,20 @@ describe("automatic ID checks, member side", () => {
       "null",
       "",
     ])
-      expect(isIdentityCheckFrameMessage({ origin })).toBe(false);
+      expect(isIdentityCheckFrameMessage({ origin, source: frame }, frame)).toBe(false);
+    // The right origin from another window or tab (for example a second
+    // check page opened by the attacker), or with no frame on the page.
+    expect(
+      isIdentityCheckFrameMessage(
+        { origin: IDENTITY_CHECK_FRAME_ORIGIN, source: otherWindow },
+        frame
+      )
+    ).toBe(false);
+    expect(
+      isIdentityCheckFrameMessage({ origin: IDENTITY_CHECK_FRAME_ORIGIN, source: null }, null)
+    ).toBe(false);
+    expect(
+      isIdentityCheckFrameMessage({ origin: IDENTITY_CHECK_FRAME_ORIGIN, source: null }, undefined)
+    ).toBe(false);
   });
 });

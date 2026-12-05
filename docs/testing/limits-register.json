@@ -965,25 +965,6 @@
       ]
     },
     {
-      "id": "LIM-APP-foundation-verification-review",
-      "title": "Request body cap for /api/foundation/verification/review",
-      "value": 4096,
-      "unit": "bytes",
-      "category": "size",
-      "enforcedAt": [
-        {
-          "file": "src/app/api/foundation/verification/review/route.ts",
-          "contains": "maxBytes: 4096"
-        }
-      ],
-      "tests": [
-        {
-          "kind": "behaviour",
-          "file": "src/__tests__/limits/route-body-limits.test.ts"
-        }
-      ]
-    },
-    {
       "id": "LIM-APP-internal-bindings-verify",
       "title": "Request body cap for /api/internal/bindings/verify",
       "value": 8192,

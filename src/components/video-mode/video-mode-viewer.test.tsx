@@ -103,9 +103,9 @@ describe("Video mode auto-hide", () => {
     });
     expect(root.getAttribute("data-chrome")).toBe("hidden");
 
-    // A finger tap (click count 1).
+    // A finger tap (click count 1) on the video, which is "Show controls" while they hide.
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Pause video" }), { detail: 1 });
+      fireEvent.click(screen.getByRole("button", { name: "Show controls" }), { detail: 1 });
     });
     expect(root.getAttribute("data-chrome")).toBe("shown");
     expect(video.__playing).toBe(true);
@@ -117,17 +117,36 @@ describe("Video mode auto-hide", () => {
     expect(root.getAttribute("data-chrome")).toBe("shown");
   });
 
-  it("a keyboard or screen reader press of Pause pauses at once, even while hidden", async () => {
+  it("while hidden, a keyboard or screen reader press of 'Show controls' shows them, then Pause pauses", async () => {
     const video = await renderPlaying();
     const root = document.querySelector("[data-chrome]")!;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AUTO_HIDE_MS);
     });
     expect(root.getAttribute("data-chrome")).toBe("hidden");
+    expect(screen.queryByRole("button", { name: "Pause video" })).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Show controls" }), { detail: 0 });
+    });
+    expect(video.__playing).toBe(true);
+    expect(root.getAttribute("data-chrome")).toBe("shown");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Pause video" }), { detail: 0 });
     });
     expect(video.__playing).toBe(false);
+    expect(root.getAttribute("data-chrome")).toBe("shown");
+  });
+
+  it("using a control by keyboard keeps the controls shown", async () => {
+    await renderPlaying();
+    const root = document.querySelector("[data-chrome]")!;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTO_HIDE_MS - 500);
+    });
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: "Tab" });
+      await vi.advanceTimersByTimeAsync(AUTO_HIDE_MS - 500);
+    });
     expect(root.getAttribute("data-chrome")).toBe("shown");
   });
 

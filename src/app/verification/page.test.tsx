@@ -154,10 +154,19 @@ function deferred<T>() {
  * posted then is lost. Flushing the pending effects first makes the listener
  * certain, and the post runs inside act so its updates are applied too.
  */
-async function postFromCheckFrame(origin: string, data: unknown) {
+/** A message as if posted by the check's frame on the page (or, with
+ * `fromFrame` false, by another window of any origin). */
+async function postFromCheckFrame(origin: string, data: unknown, fromFrame = true) {
   await act(async () => {});
+  const frame = document.querySelector<HTMLIFrameElement>('iframe[title="Independent ID check"]');
   await act(async () => {
-    window.dispatchEvent(new MessageEvent("message", { origin, data }));
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin,
+        data,
+        source: fromFrame ? (frame?.contentWindow ?? null) : window,
+      })
+    );
   });
 }
 
@@ -248,8 +257,17 @@ describe("VerificationPage", () => {
       if (url.includes("/api/verification/location/detect")) {
         return Promise.resolve(gpsResponse);
       }
+      // The ID step's route: the Manual setting (the starting value).
+      if (url === "/api/verification/identity-check") {
+        return Promise.resolve(jsonResponse({ route: "manual", reason: "mode", check: null }, 200));
+      }
       return Promise.resolve(jsonResponse({}, 200));
     }) as unknown as typeof fetch;
+    // This document was loaded at /verification (a browser says so; jsdom has
+    // no navigation entry).
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+      { name: "http://localhost:3000/verification" } as PerformanceEntry,
+    ]);
   });
 
   it("uses the supplied returnUrl on the completion card and shows the review summary", async () => {
@@ -1227,7 +1245,9 @@ describe("VerificationPage", () => {
           return Promise.resolve(
             answer === 429
               ? jsonResponse({ error: "Too many requests; try again shortly" }, 429)
-              : jsonResponse(answer, 200)
+              : answer === 503
+                ? jsonResponse({ error: "Verification is temporarily unavailable" }, 503)
+                : jsonResponse(answer, 200)
           );
         }
         if (url === "/api/verification/identity-check")
@@ -1319,9 +1339,25 @@ describe("VerificationPage", () => {
       const frame = await screen.findByTitle(/Independent ID check/i);
       expect(frame).toHaveAttribute("src", "https://verify.didit.me/s");
       expect(frame).toHaveAttribute("allow", "camera");
-      // A message from another origin changes nothing.
+      // A message from another origin, or of the right origin from another
+      // window, changes nothing.
       await postFromCheckFrame("https://evil.example", "didit:completed");
+      await postFromCheckFrame("https://verify.didit.me", "didit:completed", false);
       expect(screen.queryByText(/Checking your ID/i)).not.toBeInTheDocument();
+      expect(
+        fetchCalls().filter(([input]) => String(input) === "/api/verification/identity-check")
+      ).toHaveLength(1);
+      // The approval is the member's accepted ID in the steps.
+      statusResponse = jsonResponse(
+        buildStatusPayload({
+          steps: [
+            { step_type: "phone", status: "approved" },
+            { step_type: "id_doc", status: "approved" },
+            { step_type: "selfie", status: "approved" },
+          ],
+        }),
+        200
+      );
       await postFromCheckFrame("https://verify.didit.me", { type: "didit:completed" });
       expect(await screen.findByText(/Your ID is verified/i)).toBeTruthy();
       expect(screen.getByRole("button", { name: /Continue to location/i })).toBeTruthy();
@@ -1339,6 +1375,80 @@ describe("VerificationPage", () => {
       expect(await screen.findByLabelText(/13-digit SA ID number/i)).toBeInTheDocument();
       expect(screen.queryByText(/Loading the ID step/i)).not.toBeInTheDocument();
     });
+
+    it("offers Try again, not the camera form, when the first read of the ID step fails", async () => {
+      statusResponse = phoneDone();
+      withAvailability(503, { route: "automatic", reason: null, check: null });
+      render(<VerificationPage />);
+      expect(await screen.findByText(/The ID step didn't load/i)).toBeTruthy();
+      expect(screen.queryByLabelText(/13-digit SA ID number/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Take test photo/i })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Try again/i }));
+      expect(await screen.findByRole("button", { name: /Start ID check/i })).toBeTruthy();
+      expect(screen.queryByText(/The ID step didn't load/i)).not.toBeInTheDocument();
+    });
+
+    it("shows the ID verified once a person approved it, not 'a person will check' or Start", async () => {
+      statusResponse = jsonResponse(
+        buildStatusPayload({
+          steps: [
+            { step_type: "phone", status: "approved" },
+            { step_type: "id_doc", status: "approved" },
+          ],
+        }),
+        200
+      );
+      for (const check of [
+        { id: "c", status: "with_staff" },
+        // Declined, then the member asked a person, who approved it.
+        { id: "c", status: "declined", asked_at: "2026-11-21T10:00:00Z", with_person: false },
+      ]) {
+        withAvailability({ route: "automatic", reason: null, check });
+        const { unmount } = render(<VerificationPage />);
+        // The page opens on the next step (Back after a person approved).
+        fireEvent.click(await screen.findByRole("button", { name: /^Back$/i }));
+        expect(await screen.findByText(/Your ID is verified/i)).toBeTruthy();
+        expect(screen.queryByText(/A person will check your ID/i)).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Start ID check/i })).not.toBeInTheDocument();
+        unmount();
+      }
+    });
+
+    it("lets a revoked identity start again instead of showing an old approval", async () => {
+      statusResponse = phoneDone();
+      withAvailability({
+        route: "automatic",
+        reason: null,
+        check: { id: "c", status: "approved" },
+      });
+      render(<VerificationPage />);
+      // Shown at once, then the steps read for this result show no accepted ID.
+      expect(await screen.findByRole("button", { name: /Start ID check/i })).toBeTruthy();
+      expect(screen.queryByText(/Your ID is verified/i)).not.toBeInTheDocument();
+    });
+
+    it("stops reading the steps again when the page closes during a retry wait", async () => {
+      statusResponse = phoneDone();
+      const availability = deferred<ReturnType<typeof jsonResponse>>();
+      withAvailability(availability.promise);
+      const statusReads = () =>
+        fetchCalls().filter(([input]) => String(input).includes("/api/verification/status")).length;
+      const { unmount } = render(<VerificationPage />);
+      await screen.findByText(/Loading the ID step/i);
+      const before = statusReads();
+      statusResponse = jsonResponse({ error: "unavailable" }, 500);
+      availability.resolve(
+        jsonResponse({
+          route: "automatic",
+          reason: null,
+          check: { id: "c2", status: "with_staff" },
+        })
+      );
+      await waitFor(() => expect(statusReads()).toBe(before + 1));
+      unmount();
+      await new Promise((resolve) => setTimeout(resolve, 2_500));
+      expect(statusReads()).toBe(before + 1);
+    }, 10_000);
 
     it("shows 'a person will check' when the finished check goes to staff, and reads the steps again", async () => {
       statusResponse = phoneDone();
@@ -1539,8 +1649,12 @@ describe("VerificationPage", () => {
         value: { href: "http://localhost:3000/verification?check-reload=1", replace },
       });
       try {
+        const replaceState = vi.spyOn(window.history, "replaceState");
         render(<VerificationPage />);
         expect(await screen.findByText(/The ID check couldn't open on this page/i)).toBeTruthy();
+        // The marker leaves the address at once (never bookmarked or shared).
+        expect(replaceState.mock.calls.some((call) => call[2] === "/verification")).toBe(true);
+        replaceState.mockRestore();
         // Effects have run by now (the loop guard lives in one); let any
         // timer it might set run too, without waiting in real time.
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

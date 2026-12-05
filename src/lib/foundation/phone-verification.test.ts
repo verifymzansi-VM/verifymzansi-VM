@@ -207,14 +207,20 @@ it.each([
   ["PT409", "phone_banned", 403, "phone_banned"],
   ["PT409", null, 400, undefined],
   ["42501", null, 403, undefined],
+  // The ID review was revoked between Send code and Verify.
+  ["PT409", "contact change not eligible", 409, "phone_change_identity_required"],
 ] as const)(
   "a %s (%s) refusal at finalization becomes %s",
   async (code, details, status, refusal) => {
     const { code: otp } = await issued();
+    const error =
+      details === "contact change not eligible"
+        ? { code, message: details, details: null }
+        : { code, details };
     rpc.mockImplementation(async (name: string) =>
       name === "claim_verification_phone_attempt"
         ? { data: { challenge_id: challenge, phone, otp_hash: storedHash }, error: null }
-        : { data: null, error: { code, details } }
+        : { data: null, error }
     );
     await expect(
       verifyFoundationPhoneChallenge(
