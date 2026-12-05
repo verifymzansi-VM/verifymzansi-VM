@@ -21,6 +21,9 @@ export type StaffInvoiceRow = {
   status: "issued" | "paid" | "void";
   customer_email: string | null;
   customer_name: string | null;
+  organisation_id?: string;
+  organisation_name?: string | null;
+  purchase_order?: string | null;
   description: string;
   total_cents: number;
   issued_at: string;
@@ -183,9 +186,11 @@ export function InvoicePanel({
                   </span>
                 ) : null}
                 <span className="w-full text-xs text-muted-foreground">
-                  {invoice.description} · {invoice.customer_name ?? "Customer"} (
-                  {invoice.customer_email ?? "no email"}) · issued{" "}
-                  {issuedDate.format(new Date(invoice.issued_at))}
+                  {invoice.description} ·{" "}
+                  {invoice.organisation_id
+                    ? `${invoice.organisation_name ?? "Sponsor"}${invoice.purchase_order ? ` (PO ${invoice.purchase_order})` : ""}`
+                    : `${invoice.customer_name ?? "Customer"} (${invoice.customer_email ?? "no email"})`}{" "}
+                  · issued {issuedDate.format(new Date(invoice.issued_at))}
                   {invoice.issued_by_me ? " by you" : ""} · due {invoice.due_on}
                 </span>
                 {canIssue && invoice.status === "issued" && !invoice.transfer_waiting ? (

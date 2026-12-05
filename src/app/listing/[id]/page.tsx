@@ -1,4 +1,5 @@
 import { publicPersonName } from "@/lib/account/public-name";
+import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import {
   restoredListingDetail,
   restoredPublicDetail,
@@ -88,20 +89,24 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       }
     : null;
 
-  // A listing in a checked business's storefront names the business and
-  // links to its stock (item 17b; null while SHOW_BUSINESS_STOREFRONT is off).
-  const sellerBusiness = await restoredStorefrontSeller(id);
-
-  // Fetch similar listings (same category, excluding current)
-  const similarListings = (
-    await readRestoredCollection(
+  // Run independent detail-page secondary reads concurrently.
+  const [sellerBusiness, similarCollection, affiliations] = await Promise.all([
+    // A listing in a checked business's storefront names the business and
+    // links to its stock (item 17b; null while SHOW_BUSINESS_STOREFRONT is off).
+    restoredStorefrontSeller(id),
+    // Fetch similar listings (same category, excluding current)
+    readRestoredCollection(
       foundationServerPublicApi(),
       "listings",
-      new URLSearchParams({ category: listing.category ?? "", limit: "5" })
-    )
-  ).rows
-    .filter((row) => row.id !== id)
-    .slice(0, 4);
+      new URLSearchParams({ category: listing.category ?? "", limit: "5" }),
+      { withEngagement: false }
+    ),
+    // Organisation tags (paid posts only), in every section.
+    Promise.resolve()
+      .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [listing.id]))
+      .catch(() => []),
+  ]);
+  const similarListings = similarCollection.rows.filter((row) => row.id !== id).slice(0, 4);
 
   // Similar listings for the cards below the post
   const similarItems = (
@@ -172,17 +177,11 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
     }),
   };
 
-  // Organisation tags (paid posts only), in every section.
-  const affiliations = await Promise.resolve()
-    .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [listing.id]))
-    .catch(() => []);
   const page = (
     <div className="flex min-h-screen flex-col">
       <Header />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/<\//g, "<\\/") }}
-      />
+      {/* nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
 
       <main id="main-content" className="flex-1">
         <div className="container-page py-4 space-y-5">

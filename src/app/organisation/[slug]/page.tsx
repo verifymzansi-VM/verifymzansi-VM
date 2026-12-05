@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import { cache } from "react";
 import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import { readFoundationPublicOrganisation } from "@/lib/foundation/organisations";
@@ -161,10 +162,6 @@ export default async function OrganisationPage({
   if (filters.programme) directoryParams.set("programme", filters.programme);
   const unknownProgramme =
     filters.programme && !org.programmes?.some((row) => row.id === filters.programme);
-  const publicDirectory =
-    unknownProgramme || !showBusinesses
-      ? { rows: [], total: 0, page, limit: PAGE_SIZE }
-      : await readRestoredCollection(foundationServerPublicApi(), "businesses", directoryParams);
   // The organisation's Market listings and events (first page each), with
   // the same search and place filters; no category filter applies to them.
   const otherParams = new URLSearchParams({ org: org.slug, limit: String(PAGE_SIZE) });
@@ -180,11 +177,14 @@ export default async function OrganisationPage({
             (result) => result.rows as unknown as Array<Record<string, unknown> & { id: string }>
           )
           .catch(() => []);
-  const [marketRows, eventRows] = await Promise.all([
+  const [publicDirectory, marketRows, eventRows, sponsors] = await Promise.all([
+    unknownProgramme || !showBusinesses
+      ? Promise.resolve({ rows: [], total: 0, page, limit: PAGE_SIZE })
+      : readRestoredCollection(foundationServerPublicApi(), "businesses", directoryParams),
     otherRead("listings", !filters.section || filters.section === "market"),
     otherRead("promotions", !filters.section || filters.section === "events"),
+    getPublicSponsors(),
   ]);
-  const sponsors = await getPublicSponsors();
   const live = liveCount(org);
   const programmes = { data: org.programmes ?? [] };
   const total = publicDirectory.total;
@@ -225,10 +225,7 @@ export default async function OrganisationPage({
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/<\//g, "<\\/") }}
-      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <main id="main-content" className="flex-1 scroll-mt-24">
         <BrandSurface as="section" aria-labelledby="organisation-title">
           <div className="container-page grid gap-6 pb-10 pt-6 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:pb-12">

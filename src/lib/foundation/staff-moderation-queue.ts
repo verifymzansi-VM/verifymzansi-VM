@@ -196,19 +196,9 @@ export async function readStaffModerationQueue(
       result.error.code === "42501"
     );
   const queue = parseStaffModerationQueue(result.data, accountId);
-  // Copy a post (SHOW_POST_COPY): where each listing the reviewer holds was
-  // copied from. Only
-  // the reviewer's own current claims (at most 20) are asked for.
-  const facts = await readStaffCopyFacts(
-    api,
-    queue.allItems
-      .filter((i) => i.contentType === "listing" && queue.claims[`${claimTypeOf(i)}:${i.id}`]?.mine)
-      .map((i) => i.id)
-  );
-  for (const item of queue.allItems) {
-    const found = facts.get(item.id);
-    if (found) item.copy_facts = found;
-  }
+  const claimedListingIds = queue.allItems
+    .filter((i) => i.contentType === "listing" && queue.claims[`${claimTypeOf(i)}:${i.id}`]?.mine)
+    .map((i) => i.id);
   // The posts the reviewer holds that have a video (the queue shows review
   // data only for those).
   const withVideo = queue.allItems
@@ -218,13 +208,22 @@ export async function readStaffModerationQueue(
         ((i.videos?.length ?? 0) > 0 || Boolean(i.cover_video))
     )
     .map((i) => i.id);
-  // Videos the server still converts: the reviewer plays them through the
-  // signed-in route and sees that the post waits for them (approval is
-  // refused until they are converted, internal.moderate_post).
-  const held = await readHeldVideos(api, withVideo);
+  const [facts, held, lengths] = await Promise.all([
+    // Copy a post (SHOW_POST_COPY): where each listing the reviewer holds was
+    // copied from. Only the reviewer's own current claims (at most 20) are asked for.
+    readStaffCopyFacts(api, claimedListingIds),
+    // Videos the server still converts: the reviewer plays them through the
+    // signed-in route and sees that the post waits for them (approval is
+    // refused until they are converted, internal.moderate_post).
+    readHeldVideos(api, withVideo),
+    // Each video's stored length.
+    readStaffVideoLengths(api, withVideo),
+  ]);
+  for (const item of queue.allItems) {
+    const found = facts.get(item.id);
+    if (found) item.copy_facts = found;
+  }
   queue.allItems = queue.allItems.map((item) => withHeldVideos(item, item.id, held.get(item.id)));
-  // Each video's stored length.
-  const lengths = await readStaffVideoLengths(api, withVideo);
   for (const item of queue.allItems) {
     const found = lengths.get(item.id);
     if (found)

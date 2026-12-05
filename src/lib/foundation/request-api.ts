@@ -6,10 +6,11 @@ import {
   stringFromBase64URL,
   type CookieMethodsServer,
 } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type User } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { FoundationRuntimeAuthenticatedDatabase as FoundationAuthenticatedDatabase } from "../../../database/foundation/runtime-api-types";
 import { createFoundationAuthenticatedApi } from "./authenticated-api";
+import type { FoundationAccountContext } from "./account-context";
 import { parseFoundationConnection } from "./connection";
 import { createTimeoutFetch } from "../supabase/fetch-with-timeout";
 import { foundationRpcClientOptions } from "./public-api";
@@ -162,6 +163,53 @@ export function readUnverifiedFoundationTokenClaims(input: unknown, token: strin
   );
   if (claims.iss !== `${config.url}/auth/v1` || claims.exp * 1000 <= Date.now()) throw new Error();
   return claims;
+}
+
+/** Build a caller from an HMAC-verified middleware gate handoff for the exact
+ * unexpired token carried in this request's cookies, avoiding a duplicate GoTrue
+ * round-trip on protected GET/HEAD API reads. */
+export function buildHandedFoundationCaller(
+  input: unknown,
+  token: string,
+  handed: { user: User; account: FoundationAccountContext },
+  fetcher: typeof fetch = createTimeoutFetch()
+) {
+  const config = parseFoundationConnection(input);
+  const claims = readUnverifiedFoundationTokenClaims(config, token);
+  if (
+    claims.sub !== handed.account.account_id ||
+    handed.user.id !== claims.sub ||
+    handed.user.is_anonymous
+  ) {
+    return null;
+  }
+  const api = createFoundationAuthenticatedApi(config, token, fetcher);
+  const recovery = foundationRecoveryClaim(claims.session_id, claims.amr);
+  const signedInAt = foundationLatestSignIn(claims.amr);
+  const authenticatorStepMissing = hasVerifiedFactor(handed.user) && claims.aal !== "aal2";
+  return {
+    api,
+    accountId: claims.sub,
+    sessionId: claims.session_id,
+    user: handed.user,
+    account: handed.account,
+    recovery,
+    openedByRecovery: foundationRecoveryOpened(claims.amr),
+    signedInAt,
+    signedInWithPassword: foundationSignedInWithPassword(claims.amr),
+    authenticatorAt: foundationLatestAuthenticatorStep(claims.amr),
+    authenticatorStepMissing,
+    tokenDigest: () => digestFoundationToken(token),
+    updatePassword: createFoundationPasswordUpdater(config, token, claims.sub, fetcher, {
+      email: handed.user.email,
+      authenticatorStepMissing,
+      signedInAt,
+    }),
+    changeEmail: createFoundationEmailChanger(config, token, claims.sub, fetcher),
+    resetPassword: recovery
+      ? createFoundationPasswordResetter(config, token, claims.sub, recovery.issuedAt, fetcher)
+      : null,
+  };
 }
 
 /** Verify an explicit candidate without reading, persisting or refreshing a session. */

@@ -11,9 +11,11 @@ const CAFEBABE_PLACEHOLDER = "cafebabe".repeat(8);
  * same key and input so the hashes compare equal.
  */
 export function getIdNumberHmacSecret(): string | null {
-  const secret = env("HMAC_SECRET");
-  if (!secret || secret === ZERO_KEY || secret === CAFEBABE_PLACEHOLDER) return null;
-  if (secret.length === 64 && new Set(secret).size < 8) return null;
+  const secret = env("HMAC_SECRET")?.trim();
+  if (!secret || !/^[0-9a-f]{64}$/i.test(secret)) return null;
+  const lower = secret.toLowerCase();
+  if (lower === ZERO_KEY || lower === CAFEBABE_PLACEHOLDER) return null;
+  if (new Set(lower).size < 8) return null;
   return secret;
 }
 

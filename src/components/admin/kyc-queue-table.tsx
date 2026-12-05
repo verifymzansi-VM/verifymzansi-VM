@@ -37,7 +37,7 @@ import { getKycEvidenceErrorMessage } from "./kyc-evidence-errors";
 import { KYC_REVIEW_REASON_CODES } from "./kyc-review-constants";
 import type { PendingVerificationGroup } from "@/lib/utils/admin-queries";
 import { OVERRIDE_REASON_CODES } from "@/lib/constants/verification";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { ClaimBadge, ClaimGate } from "./queue-claims";
 import {
   confirmedIdentityDecisionFields,

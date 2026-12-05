@@ -202,7 +202,7 @@ export function ListingDetailClient({
                   alt="Video thumbnail"
                   fill
                   className="bg-black object-contain opacity-40"
-                  sizes="(max-width: 1024px) 100vw, 66vw"
+                  sizes="(max-width: 640px) 320px, 330px"
                 />
               )}
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 backdrop-blur-sm">
@@ -233,6 +233,7 @@ export function ListingDetailClient({
                   src={activeUrl}
                   poster={firstPhotoUrl}
                   prioritizePoster={activeIndex === 0}
+                  posterSizes="(max-width: 640px) 320px, 330px"
                   autoPlayOnMobile={false}
                   title={title}
                   onError={() => setVideoError(true)}

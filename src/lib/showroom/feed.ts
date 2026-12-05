@@ -46,6 +46,7 @@ const orders = new Map<string, { at: number; cards: FoundationShowroomCard[] | n
 /** At most this many remembered card presentations; the oldest goes first. */
 const PRESENTATION_ENTRIES = 1_000;
 const presentations = new Map<string, { at: number; presentation?: FoundationCardPresentation }>();
+const inFlightPresentations = new Map<string, Promise<void>>();
 /** A visit waits at most this long for the card presentations it has to read.
  * A card still unanswered shows its preview picture alone. Its answer may be
  * remembered if it comes while the server copy is still running (a Worker can
@@ -195,9 +196,12 @@ async function cardPresentations(
     let started = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const api = foundationServerPublicApi();
-      const reads = missing.map((id) =>
-        searchFoundationPresentedCards(api, { post_id: id, offset: 0, limit: 1 })
+      let api: ReturnType<typeof foundationServerPublicApi> | undefined;
+      const reads = [...new Set(missing)].map((id) => {
+        const existing = inFlightPresentations.get(id);
+        if (existing) return existing;
+        api ??= foundationServerPublicApi();
+        const pending = searchFoundationPresentedCards(api, { post_id: id, offset: 0, limit: 1 })
           .then(
             // A reply for another post is ignored.
             (page) => page.items.find((item) => item.id === id)?.presentation,
@@ -207,10 +211,15 @@ async function cardPresentations(
               return undefined;
             }
           )
-          .then((presentation) =>
-            remember(presentations, id, { at: Date.now(), presentation }, PRESENTATION_ENTRIES)
-          )
-      );
+          .then((presentation) => {
+            remember(presentations, id, { at: Date.now(), presentation }, PRESENTATION_ENTRIES);
+          })
+          .finally(() => {
+            inFlightPresentations.delete(id);
+          });
+        inFlightPresentations.set(id, pending);
+        return pending;
+      });
       started = true;
       await Promise.race([
         Promise.all(reads),
@@ -256,6 +265,7 @@ async function fairOrder(surface: ShowroomSurface, area: Area): Promise<Carousel
 export function resetShowroomCachesForTests() {
   orders.clear();
   presentations.clear();
+  inFlightPresentations.clear();
 }
 
 /** The newest posts, as before the fair order (used only when it fails). One

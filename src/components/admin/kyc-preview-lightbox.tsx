@@ -40,7 +40,7 @@ import {
   getCachedKycArtifactBlob,
   setCachedKycArtifactBlob,
 } from "@/lib/utils/kyc-artifact-blob-cache";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import {
   nativeEvidenceBody,
   inspectedEvidenceArtifact,

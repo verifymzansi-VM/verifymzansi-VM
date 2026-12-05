@@ -31,8 +31,10 @@ const INVOICE_NUMBER_PATTERN = /^VM-\d{4}-\d{6}$/;
 const invoiceNumber = z.string().regex(INVOICE_NUMBER_PATTERN);
 const instant = z.iso.datetime({ offset: true });
 // An invoice total: Individual slots up to R50 000, a Multi-listing package up to
-// 250 slots for 180 days (R150 000, update 20261119025106).
+// 250 slots for 180 days (R150 000, update 20261119025106), and a sponsor
+// organisation invoice up to R250 000 (update 20261203200027).
 const cents = z.number().int().positive().max(15_000_000);
+const invoiceTotalCents = z.number().int().positive().max(25_000_000);
 const paymentStatus = z.enum([
   "pending",
   "complete",
@@ -69,7 +71,7 @@ export const customerInvoiceSchema = z.strictObject({
   // Individual slots 1 to 25; a package 5 to 250.
   slots: z.number().int().min(1).max(250),
   unit_price_cents: cents,
-  total_cents: cents,
+  total_cents: invoiceTotalCents,
   description: z.string().min(3).max(200),
   currency: z.literal("ZAR"),
   payment_reference: invoiceNumber,
@@ -90,6 +92,12 @@ export const customerInvoiceSchema = z.strictObject({
    * running slot), with which they end. Absent on every other invoice. */
   days_added: z.number().int().min(1).max(179).optional(),
   package_ends_at: instant.nullable().optional(),
+  /** Sponsor organisation invoice metadata (update 20261203200027): present
+   * whenever organisation_id is set on private.customer_invoices. */
+  organisation_id: z.uuid().optional(),
+  organisation_name: z.string().max(160).nullable().optional(),
+  purchase_order: z.string().max(60).nullable().optional(),
+  marked_paid_by: z.string().max(120).nullable().optional(),
   latest_attempt: z
     .strictObject({
       payment_id: z.uuid(),

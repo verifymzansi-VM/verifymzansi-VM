@@ -37,7 +37,7 @@ import {
   extractGenderFromSaId,
   isUnder18FromSaId,
 } from "@/lib/utils/sa-id-validation";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { sanitizeReturnUrl } from "@/lib/utils/navigation";
 import { formatPhone } from "@/lib/utils/format";
 import type {

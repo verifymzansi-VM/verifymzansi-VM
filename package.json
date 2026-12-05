@@ -163,7 +163,6 @@
     "@supabase/supabase-js": "^2.117.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "framer-motion": "^13.4.3",
     "heic2any": "^0.0.4",
     "lucide-react": "^1.52.0",
     "mediabunny": "1.56.1",
@@ -221,7 +220,7 @@
     "knip": "^6.41.0",
     "lighthouse": "^13.5.0",
     "lint-staged": "^17.5.1",
-    "minimatch": "11.0.8",
+    "minimatch": "11.0.10",
     "only-allow": "^1.2.2",
     "openapi-typescript": "^7.13.0",
     "playwright": "^1.64.0",
@@ -289,12 +288,12 @@
       "sharp@<0.35.5": "0.35.5",
       "qs@<6.16.1": "6.16.1",
       "glob@>=9.0.0 <14.0.6": "14.0.6",
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     },
     "patchedDependencies": {
       "braces@3.0.3": "patches/braces@3.0.3.patch",
       "@sentry/nextjs@10.75.2": "patches/@sentry__nextjs@10.75.2.patch",
-      "minimatch@11.0.8": "patches/minimatch@11.0.8.patch"
+      "minimatch@11.0.10": "patches/minimatch@11.0.10.patch"
     }
   }
 }

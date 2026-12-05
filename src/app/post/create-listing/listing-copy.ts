@@ -3,7 +3,7 @@
 // /api/listings/[id]/copy. The copy is saved with the edit route and then
 // submitted for review with the resubmit route, as a rejected post is.
 import type { ListingCategory, ListingCondition } from "@/types/enums";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { DEFAULT_LISTING_CONTACT_METHODS, withListingEnquiry } from "@/lib/forms/listing-form";
 import { listingPriceModeFromRow } from "@/lib/domains/listings/price-form";
 import { listingAttributesForForm } from "@/lib/domains/listings/market-extras";

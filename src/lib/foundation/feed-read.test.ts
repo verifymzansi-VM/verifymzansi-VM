@@ -9,12 +9,14 @@ import {
 } from "./feed-read";
 import { restoredPublicRow } from "./marketplace-read";
 import { readPublicBusinessStickers } from "./business-seen";
+import { readFoundationPublicPost } from "./public-post";
 import { restoredPublicDetailWithoutTotals } from "./marketplace-server";
 import { searchFoundationPostIds } from "./post-search";
 import type * as MarketplaceRead from "./marketplace-read";
 import type * as PostSearch from "./post-search";
 
 vi.mock("./business-seen", () => ({ readPublicBusinessStickers: vi.fn() }));
+vi.mock("./public-post", () => ({ readFoundationPublicPost: vi.fn() }));
 vi.mock("./server-public", () => ({ foundationServerPublicApi: vi.fn(() => publicApi) }));
 vi.mock("./marketplace-server", () => ({
   restoredPublicDetailWithoutTotals: vi.fn(),
@@ -290,13 +292,13 @@ describe("foundationDirectSequence", () => {
     ["p", { kind: "business", area: "tourism_events" }],
     ["t", { kind: "listing", area: "market" }],
   ] as const)("refuses a %s link that resolves to a %o", async (kind, post) => {
-    vi.mocked(restoredPublicDetailWithoutTotals).mockResolvedValueOnce(detail(post) as never);
+    vi.mocked(readFoundationPublicPost).mockResolvedValueOnce(detail(post) as never);
     await expect(foundationDirectSequence({ kind, id: uuid(6) })).resolves.toBeNull();
     expect(searchFoundationPostIds).not.toHaveBeenCalled();
   });
 
   it("returns null for a post that is not public", async () => {
-    vi.mocked(restoredPublicDetailWithoutTotals).mockResolvedValueOnce(null);
+    vi.mocked(readFoundationPublicPost).mockResolvedValueOnce(null);
     await expect(foundationDirectSequence({ kind: "l", id: uuid(7) })).resolves.toBeNull();
   });
 
@@ -305,7 +307,7 @@ describe("foundationDirectSequence", () => {
     [{ kind: "business", area: "business" }, "b", ["business"]],
     [{ kind: "event", area: "tourism_events" }, "t", ["tourism_events", "tourism_events"]],
   ] as const)("continues a %o in its own section", async (post, kind, areas) => {
-    vi.mocked(restoredPublicDetailWithoutTotals).mockResolvedValueOnce(detail(post) as never);
+    vi.mocked(readFoundationPublicPost).mockResolvedValueOnce(detail(post) as never);
     vi.mocked(searchFoundationPostIds).mockResolvedValue({ ids: [], total: 0 });
     await foundationDirectSequence({ kind, id: uuid(8) });
     expect(requests().map((request) => request.area)).toEqual(areas);
@@ -315,7 +317,7 @@ describe("foundationDirectSequence", () => {
 
   it("leaves out the opened post and keeps at most 120 others", async () => {
     const opened = uuid(5);
-    vi.mocked(restoredPublicDetailWithoutTotals).mockResolvedValueOnce(
+    vi.mocked(readFoundationPublicPost).mockResolvedValueOnce(
       detail({ kind: "listing", area: "market" }) as never
     );
     vi.mocked(searchFoundationPostIds).mockResolvedValue({ ids: ids(0, 180), total: 180 });
@@ -327,7 +329,7 @@ describe("foundationDirectSequence", () => {
 
   it("is exhausted when every other post fits", async () => {
     const opened = uuid(1);
-    vi.mocked(restoredPublicDetailWithoutTotals).mockResolvedValueOnce(
+    vi.mocked(readFoundationPublicPost).mockResolvedValueOnce(
       detail({ kind: "listing", area: "market" }) as never
     );
     vi.mocked(searchFoundationPostIds).mockResolvedValueOnce({ ids: ids(0, 3), total: 3 });

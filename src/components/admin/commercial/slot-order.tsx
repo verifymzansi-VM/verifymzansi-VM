@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { RETAIL_OFFERS, formatPlanPrice } from "@/lib/constants/pricing";
 import { cn } from "@/lib/utils";
 

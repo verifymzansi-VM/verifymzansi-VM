@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { formatRelativeTime } from "@/lib/utils/format";
 import { useToast } from "@/hooks/use-toast";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 interface NotificationItem {
   id: string;

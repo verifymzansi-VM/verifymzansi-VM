@@ -602,7 +602,11 @@ async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
           const backoff = EMAIL_BASE_DELAY_MS * Math.pow(2, attempt);
           log.warn("Resend transient error, retrying", {
             attempt: attempt + 1,
-            error: result.error.message,
+            error: result.error.name,
+            statusCode:
+              "statusCode" in result.error && typeof result.error.statusCode === "number"
+                ? result.error.statusCode
+                : undefined,
             nextDelayMs: backoff,
           });
           await new Promise((r) => setTimeout(r, backoff));
@@ -614,7 +618,13 @@ async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
           });
           return { success: false, error: result.error.message, outcomeUnknown: true };
         }
-        log.error("Resend error", { error: result.error });
+        log.error("Resend error", {
+          error: result.error.name,
+          statusCode:
+            "statusCode" in result.error && typeof result.error.statusCode === "number"
+              ? result.error.statusCode
+              : undefined,
+        });
         return { success: false, error: result.error.message };
       }
 
@@ -632,13 +642,13 @@ async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
         const backoff = EMAIL_BASE_DELAY_MS * Math.pow(2, attempt);
         log.warn("Email send error, retrying", {
           attempt: attempt + 1,
-          error: lastError,
+          error: error instanceof Error ? error.name : "unknown",
           nextDelayMs: backoff,
         });
         await new Promise((r) => setTimeout(r, backoff));
         continue;
       }
-      log.error("Send error", { error: lastError });
+      log.error("Send error", { error: error instanceof Error ? error.name : "unknown" });
       return { success: false, error: lastError };
     }
   }

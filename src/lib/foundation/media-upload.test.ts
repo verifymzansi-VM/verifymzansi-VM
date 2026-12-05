@@ -296,7 +296,9 @@ it("completes a photo upload when its copies cannot be stored", async () => {
 
 it("stores only the original when MEDIA_PHOTO_VARIANTS is off", async () => {
   vi.mocked(putImmutableR2Bytes).mockClear();
-  vi.mocked(putImmutableR2Bytes).mockImplementation(async (_bucket, _key, bytes) => bytes);
+  vi.mocked(putImmutableR2Bytes).mockImplementation(async (_bucket, _key, bytes) =>
+    Buffer.from(bytes)
+  );
   await uploadFoundationMedia(
     { rpc: imageIntent() } as unknown as FoundationAuthenticatedApi,
     { rpc: attested() } as unknown as FoundationServiceApi,
@@ -309,7 +311,9 @@ it("stores only the original when MEDIA_PHOTO_VARIANTS is off", async () => {
 
 it("still re-encodes and stores the photo when the monthly copy budget is reached", async () => {
   vi.mocked(putImmutableR2Bytes).mockClear();
-  vi.mocked(putImmutableR2Bytes).mockImplementation(async (_bucket, _key, bytes) => bytes);
+  vi.mocked(putImmutableR2Bytes).mockImplementation(async (_bucket, _key, bytes) =>
+    Buffer.from(bytes)
+  );
   vi.mocked(reencodeImage).mockClear();
   allowance.allowsCopies.mockResolvedValue(false);
   const attest = attested();
@@ -329,7 +333,9 @@ it("still re-encodes and stores the photo when the monthly copy budget is reache
 
 it("does not make the copy again when a retried upload already stored it", async () => {
   vi.mocked(putImmutableR2Bytes).mockClear();
-  vi.mocked(putImmutableR2Bytes).mockImplementation(async (_bucket, _key, bytes) => bytes);
+  vi.mocked(putImmutableR2Bytes).mockImplementation(async (_bucket, _key, bytes) =>
+    Buffer.from(bytes)
+  );
   vi.mocked(getR2ObjectSize).mockImplementation(async (_bucket, objectKey) =>
     objectKey === `${key}.w800.webp` ? 1234 : null
   );
@@ -345,7 +351,9 @@ it("does not make the copy again when a retried upload already stored it", async
 
 it("makes no copy when storage cannot say whether it exists", async () => {
   vi.mocked(putImmutableR2Bytes).mockClear();
-  vi.mocked(putImmutableR2Bytes).mockImplementation(async (_bucket, _key, bytes) => bytes);
+  vi.mocked(putImmutableR2Bytes).mockImplementation(async (_bucket, _key, bytes) =>
+    Buffer.from(bytes)
+  );
   vi.mocked(getR2ObjectSize).mockRejectedValue(new Error("storage busy"));
   await expect(
     uploadFoundationMedia(

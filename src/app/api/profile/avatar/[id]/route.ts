@@ -22,11 +22,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const limit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
       action: "profile:avatar:read",
-      degradedMode: "block",
+      degradedMode: "local",
     });
-    if (limit.limited || limit.degraded) return context.respond(unavailable());
-    const api = await context.authenticate(),
-      account = await readFoundationAccountContext(api);
+    if (limit.limited) return context.respond(unavailable());
+    const caller = await context.authenticateCaller(),
+      api = caller.api,
+      account = caller.account ?? (await readFoundationAccountContext(api));
     if (account.profile.avatar_object_id !== id) return context.respond(unavailable());
     const resolved = await resolveOwnedMedia(api, { ids: [id] });
     const avatar = resolved.find((m) => m.object_id === id && m.kind === "image");

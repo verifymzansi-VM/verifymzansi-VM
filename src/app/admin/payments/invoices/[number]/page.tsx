@@ -46,9 +46,13 @@ export default async function StaffInvoicePage({
       />
       <dl className="no-print grid gap-3 rounded-xl border bg-card p-4 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-muted-foreground">Customer</dt>
+          <dt className="text-muted-foreground">
+            {invoice.organisation_id ? "Organisation" : "Customer"}
+          </dt>
           <dd className="font-medium">
-            {invoice.customer_name ?? "Customer"} ({invoice.customer_email ?? "no email"})
+            {invoice.organisation_id
+              ? `${invoice.organisation_name ?? "Sponsor"}${invoice.purchase_order ? ` (PO ${invoice.purchase_order})` : ""}`
+              : `${invoice.customer_name ?? "Customer"} (${invoice.customer_email ?? "no email"})`}
           </dd>
         </div>
         <div>

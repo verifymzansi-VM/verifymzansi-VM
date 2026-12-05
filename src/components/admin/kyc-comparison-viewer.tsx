@@ -39,7 +39,7 @@ import {
   getCachedKycArtifactBlob,
   setCachedKycArtifactBlob,
 } from "@/lib/utils/kyc-artifact-blob-cache";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { getKycZoomWidthClass } from "./kyc-review-constants";
 import { LIVENESS_THRESHOLD } from "@/lib/constants/verification";
 import { formatDateTime } from "@/lib/utils/format";

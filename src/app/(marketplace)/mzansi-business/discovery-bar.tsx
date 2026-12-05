@@ -22,7 +22,7 @@ export function BusinessDiscoveryBar() {
   const { filters, setFilter, resetFilters } = useMarketplaceStore();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isInteractive = useHydrated();
-  const organisations = useFilterOrganisations(true);
+  const organisations = useFilterOrganisations(true, { desktopOnly: true });
   const selectedOrganisation = organisations.find((org) => org.slug === filters.organisation);
   const debouncedSetQuery = useDebouncedCallback(
     (value: string) => setFilter("query", value || undefined),

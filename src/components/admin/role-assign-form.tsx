@@ -19,7 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Loader2, UserCog } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
 const ADMIN_ROLES = [

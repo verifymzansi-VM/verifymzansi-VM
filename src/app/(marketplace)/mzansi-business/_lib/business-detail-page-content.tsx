@@ -146,11 +146,16 @@ export async function BusinessDetailPageContent({
     ? computeTrustLevel(readAccountVerificationStatus(ownerProfile))
     : null;
   const breadcrumbs = getBreadcrumbs(isOwnerPreview, business.business_name, resolvedSection);
-  const affiliations = isOwnerPreview
-    ? []
-    : await readRestoredBusinessAffiliations(foundationServerPublicApi(), [business.id]).catch(
-        () => []
-      );
+  const [affiliations, storefront] = isOwnerPreview
+    ? [[], null]
+    : await Promise.all([
+        readRestoredBusinessAffiliations(foundationServerPublicApi(), [business.id]).catch(
+          () => []
+        ),
+        // A checked business with a running Multi-listing package shows its stock
+        // (item 17b; null while SHOW_BUSINESS_STOREFRONT is off or a read fails).
+        restoredStorefront(business.id),
+      ]);
   const promotionsWithLikes = promotions.map((promotion) => ({
     ...promotion,
     view_count: null,
@@ -158,9 +163,6 @@ export async function BusinessDetailPageContent({
     viewer_has_liked: false,
   }));
   const businessViewCount = business.view_count ?? 0;
-  // A checked business with a running Multi-listing package shows its stock
-  // (item 17b; null while SHOW_BUSINESS_STOREFRONT is off or a read fails).
-  const storefront = isOwnerPreview ? null : await restoredStorefront(business.id);
   // A storefront with no live listings yet shows nothing: the page is as before.
   const stock = storefront?.listings
     ? await restoredStorefrontFirstPage(storefront, STOREFRONT_PAGE_SIZE)

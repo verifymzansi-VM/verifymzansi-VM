@@ -11,6 +11,7 @@ import {
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { readBoundedRequestText, RequestBodyTooLargeError } from "@/lib/utils/request-body";
 import { recordSecurityEvent, securityContext } from "@/lib/security/security-events";
+import { withExcludedApiSecurityHeaders } from "@/lib/utils/api-security-headers";
 
 const log = createLogger("OzowWebhook");
 const SUPPORTED_OZOW_EVENT_TYPE = "transaction.complete";
@@ -34,6 +35,10 @@ function isE2eLoggingContext(): boolean {
 }
 
 export async function POST(request: NextRequest) {
+  return withExcludedApiSecurityHeaders(await handleOzowWebhook(request));
+}
+
+async function handleOzowWebhook(request: NextRequest): Promise<NextResponse> {
   try {
     // Rate limit webhook by IP to prevent flood attacks
     const ip = getClientIp(request);
@@ -113,7 +118,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(await applyFoundationOzowNotification(payload, rawBody));
   } catch (error) {
     log.error("Ozow webhook processing failed", {
-      error: error instanceof Error ? error.message : "Unknown error",
+      error: error instanceof Error ? error.name : "unknown",
     });
     return NextResponse.json(
       { error: "Webhook processing failed" },

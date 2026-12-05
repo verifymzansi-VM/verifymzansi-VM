@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPlanPrice } from "@/lib/constants/pricing";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { ActionMessage, AdminCard, ReasonField, SubmitButton, readForm } from "./commercial-action";
 import { REFUND_REASON_LABELS, refundReasonOptions } from "./payment-actions";
 import { RefundAmountFields, readRefund, type RefundRoom } from "./refund-amount";

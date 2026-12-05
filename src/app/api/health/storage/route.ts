@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import { excludedApiSecurityHeaders } from "@/lib/utils/api-security-headers";
 
 /**
  * GET /api/health/storage
@@ -11,10 +12,11 @@ import crypto from "crypto";
  * is not configured.
  */
 export async function GET(request: Request) {
+  const headers = excludedApiSecurityHeaders();
   // Only allow if correct diagnostic token is present
   const expectedToken = process.env.HEALTH_DIAGNOSTIC_TOKEN;
-  if (!expectedToken) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!expectedToken || expectedToken.length < 32) {
+    return NextResponse.json({ error: "Not found" }, { status: 404, headers });
   }
 
   const authHeader = request.headers.get("authorization") ?? "";
@@ -32,7 +34,7 @@ export async function GET(request: Request) {
   }
 
   if (!authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
   }
 
   const diagnostics: Record<string, unknown> = {
@@ -187,5 +189,5 @@ export async function GET(request: Request) {
     };
   }
 
-  return NextResponse.json(diagnostics, { status: 200 });
+  return NextResponse.json(diagnostics, { status: 200, headers });
 }

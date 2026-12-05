@@ -1,4 +1,4 @@
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 /** The answer of a staff screen's guarded command route, as the screen needs it. */
 export type StaffCommandAnswer =

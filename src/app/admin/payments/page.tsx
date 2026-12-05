@@ -63,29 +63,6 @@ export default async function PaymentsAdminPage({
     refundsLeft,
   } = await (async () => {
     const { api } = await readFoundationServerSession();
-    const result = await readStaffPaymentList(api, page, status);
-    // Refunds through Ozow. Read while switched on; while off, only to know
-    // whether typed references retired for Ozow payments (once refunds went
-    // through Ozow). Off and never used, the page is exactly as before; a
-    // failed read while off leaves it as before too.
-    const apiRefunds = ozowApiRefundsEnabled();
-    const refunds = await readStaffOzowRefunds(
-      api,
-      result.items.map((item) => item.id)
-    ).catch((error: unknown) => {
-      if (apiRefunds) throw error;
-      return null;
-    });
-    const view =
-      refunds && (apiRefunds || refunds.typed_reference_retired)
-        ? {
-            api: apiRefunds,
-            retired: refunds.typed_reference_retired,
-            refundable: refunds.payments.filter((p) => p.ozow_refundable).map((p) => p.payment_id),
-            records: refunds.records,
-            attention: refunds.attention,
-          }
-        : null;
     // Payments confirmed from a bank transfer show its reference, and the
     // transfers waiting for a second staff member are listed; the payments
     // list still loads if these reads fail, with a warning.
@@ -95,22 +72,15 @@ export default async function PaymentsAdminPage({
       unavailable = true;
     };
     const [
-      details,
+      result,
       waitingTransfers,
       expiredTransfers,
       invoiceList,
       packageRequestList,
       packageMoveList,
       salesSummary,
-      refundsLeftList,
     ] = await Promise.all([
-      readStaffBankTransfers(
-        api,
-        result.items.map((item) => item.id)
-      ).catch((error: unknown) => {
-        missing(error);
-        return [];
-      }),
+      readStaffPaymentList(api, page, status),
       readStaffBankTransfersWaiting(api)
         .then((read) => read.items)
         .catch((error: unknown) => {
@@ -143,17 +113,40 @@ export default async function PaymentsAdminPage({
         log.warn("Sales figures unavailable", { error });
         return null;
       }),
+    ]);
+    const paymentIds = result.items.map((item) => item.id);
+    // Refunds through Ozow. Read while switched on; while off, only to know
+    // whether typed references retired for Ozow payments (once refunds went
+    // through Ozow). Off and never used, the page is exactly as before; a
+    // failed read while off leaves it as before too.
+    const apiRefunds = ozowApiRefundsEnabled();
+    const [refunds, details, refundsLeftList] = await Promise.all([
+      readStaffOzowRefunds(api, paymentIds).catch((error: unknown) => {
+        if (apiRefunds) throw error;
+        return null;
+      }),
+      readStaffBankTransfers(api, paymentIds).catch((error: unknown) => {
+        missing(error);
+        return [];
+      }),
       // What is left to refund, the slots' dates and first purchases
       // (20261125133916_staff_part_refunds.sql): without them the refund forms
       // offer whole refunds only, as before.
-      readStaffRefundsLeft(
-        api,
-        result.items.map((item) => item.id)
-      ).catch((error: unknown) => {
+      readStaffRefundsLeft(api, paymentIds).catch((error: unknown) => {
         log.warn("Refund amounts unavailable", { error });
         return null;
       }),
     ]);
+    const view =
+      refunds && (apiRefunds || refunds.typed_reference_retired)
+        ? {
+            api: apiRefunds,
+            retired: refunds.typed_reference_retired,
+            refundable: refunds.payments.filter((p) => p.ozow_refundable).map((p) => p.payment_id),
+            records: refunds.records,
+            attention: refunds.attention,
+          }
+        : null;
     const transfers = new Map(details.map((transfer) => [transfer.payment_id, transfer]));
     return {
       transfersUnavailable: unavailable,

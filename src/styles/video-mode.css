@@ -1,0 +1,130 @@
+/* ── Mobile Video mode (/video-mode) ── */
+.vm-shadow {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.85),
+    0 0 12px rgb(0 0 0 / 0.45);
+}
+.vm-stage {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.vm-actions .vm-like .viewer-action-label {
+  display: none;
+}
+/* The Like button matches the other 40px circles, inside a 44px target. */
+.vm-actions .vm-like button {
+  min-width: 44px;
+  gap: 4px;
+  padding: 2px;
+}
+.vm-actions .vm-like button > span:first-child {
+  width: 40px;
+  height: 40px;
+  border-color: rgb(255 255 255 / 0.2);
+  background: rgb(3 36 29 / 0.75);
+}
+.vm-actions .vm-like button > span:first-child svg {
+  width: 18px;
+  height: 18px;
+}
+.vm-actions .vm-like button > span:nth-child(2) {
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
+}
+
+/* Clean view: after 4 s of playback the controls fade in place (no sliding). */
+.vm-chrome,
+.vm-chrome-fade {
+  transition: opacity 300ms ease;
+}
+[data-chrome="hidden"] .vm-chrome,
+[data-chrome="hidden"] .vm-chrome-fade {
+  opacity: 0;
+}
+/* Roll-over: the new area's name shows for 1.5 s. */
+.vm-cue {
+  animation: vm-cue 1.5s ease forwards;
+}
+@keyframes vm-cue {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* First visit: a gentle nudge upwards, then it fades on its own. */
+.vm-swipe-hint {
+  animation: vm-hint-fade 5s ease forwards;
+}
+.vm-swipe-hint-arrow {
+  animation: vm-hint-nudge 1.4s cubic-bezier(0.22, 0.8, 0.24, 1) infinite;
+}
+@keyframes vm-hint-nudge {
+  0%,
+  100% {
+    transform: translateY(4px);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translateY(-6px);
+    opacity: 1;
+  }
+}
+@keyframes vm-hint-fade {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* Phones on their side and very short screens: icons only, closer together. */
+@media (max-height: 520px) {
+  .vm-rail-text,
+  .vm-actions .vm-like button > span:nth-child(2) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .vm-actions,
+  .vm-sections nav {
+    gap: 8px;
+  }
+  /* The section rail runs the full height here, so the post sits beside it. */
+  .vm-sections {
+    top: calc(env(safe-area-inset-top) + 64px);
+  }
+  .vm-info {
+    left: calc(max(4px, env(safe-area-inset-left)) + 52px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vm-track,
+  .vm-track > * {
+    transition: none !important;
+  }
+  /* Controls and the roll-over cue appear and disappear at once. */
+  .vm-chrome,
+  .vm-chrome-fade {
+    transition: none;
+  }
+  .vm-swipe-hint,
+  .vm-swipe-hint-arrow,
+  .vm-cue {
+    animation: none;
+  }
+}

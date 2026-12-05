@@ -1,4 +1,5 @@
 import { CalendarDays, LockKeyhole, ReceiptText, ShieldCheck } from "lucide-react";
+import { safeJsonLd } from "@/lib/utils/sanitize-html";
 
 import { TrialPolicy } from "@/components/billing/trial-policy";
 import { BillingFaq } from "@/components/billing/billing-faq";
@@ -60,7 +61,7 @@ export default async function PricingPage() {
       {jsonLd ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/<\//g, "<\\/") }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
       ) : null}
 

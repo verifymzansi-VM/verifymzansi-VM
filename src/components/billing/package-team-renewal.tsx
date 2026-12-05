@@ -6,7 +6,7 @@ import { Loader2, LockKeyhole, Minus, Plus, RefreshCw, Users } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatSaLongDate } from "@/lib/utils/format";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { formatPlanPrice } from "@/lib/constants/pricing";
 import { BILLING_EMAIL } from "@/lib/billing/slot-checkout";
 import { postCheckoutOrder, useBackForwardReset } from "@/lib/billing/checkout-client";

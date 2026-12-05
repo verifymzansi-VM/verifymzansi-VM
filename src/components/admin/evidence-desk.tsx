@@ -25,7 +25,7 @@ import {
 import { EvidenceViewer } from "./evidence-viewer";
 import { EvidenceMetadataPanel } from "./evidence-metadata-panel";
 import { EvidenceDecisionControls } from "./evidence-decision-controls";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import type { Artifact, EvidenceMetadata, EvidenceStep } from "./evidence-types";
 
 /* ------------------------------------------------------------------ */

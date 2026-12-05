@@ -1124,6 +1124,44 @@
       ]
     },
     {
+      "id": "LIM-APP-pdf-objstm-header",
+      "title": "PDF scan: object-stream header window capped at 64 KB (fails closed above)",
+      "value": 65536,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/utils/malware-scan.ts",
+          "contains": "const MAX_OBJECT_STREAM_HEADER_BYTES = 64 * 1024;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/__tests__/phase2-security-regression.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-APP-internal-video-copies-post",
+      "title": "Request body cap for POST /api/internal/video-copies",
+      "value": 4096,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/app/api/internal/video-copies/route.ts",
+          "contains": "readBoundedRequestText(request, 4096)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/__tests__/phase2-routes-regression.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-APP-post-templates",
       "title": "Request body cap for /api/post-templates and /api/post-templates/[id]",
       "value": 20000,
@@ -9200,20 +9238,24 @@
     {
       "id": "LIM-RL-media-upload",
       "title": "Shared rate limit for \"media:upload\"",
-      "value": "20 per minute",
+      "value": "120 per minute, 600 per hour",
       "category": "rate",
       "action": "media:upload",
       "tiers": [
         {
-          "limit": 20,
+          "limit": 120,
           "ttl": 60
+        },
+        {
+          "limit": 600,
+          "ttl": 3600
         }
       ],
       "enforcedAt": [
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"media:upload\": [{ limit: 20, ttl: 60 }],"
+          "contains": "\"media:upload\": ["
         }
       ],
       "tests": [
@@ -9810,7 +9852,7 @@
     {
       "id": "LIM-RL-verification-capture-token",
       "title": "Shared rate limit for \"verification:capture-token\"",
-      "value": "30 per 600 s",
+      "value": "30 per 10 minutes",
       "category": "rate",
       "action": "verification:capture-token",
       "tiers": [
@@ -9823,7 +9865,7 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"verification:capture-token\": ["
+          "contains": "\"verification:capture-token\": [{ limit: 30, ttl: 600 }],"
         }
       ],
       "tests": [
@@ -9922,7 +9964,7 @@
     {
       "id": "LIM-RL-verification-handoff-open",
       "title": "Shared rate limit for \"verification:handoff-open\"",
-      "value": "20 per 600 s",
+      "value": "20 per 10 minutes",
       "category": "rate",
       "action": "verification:handoff-open",
       "tiers": [
@@ -9935,7 +9977,7 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"verification:handoff-open\": ["
+          "contains": "\"verification:handoff-open\": [{ limit: 20, ttl: 600 }],"
         }
       ],
       "tests": [
@@ -15050,6 +15092,988 @@
         {
           "kind": "behaviour",
           "file": "src/app/dashboard/slots/upload/spreadsheet-upload.test.tsx"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-webhook-ozow-refunds",
+      "title": "Shared rate limit for \"webhook:ozow-refunds\"",
+      "value": "100 per minute",
+      "category": "rate",
+      "action": "webhook:ozow-refunds",
+      "tiers": [
+        {
+          "limit": 100,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"webhook:ozow-refunds\": [{ limit: 100, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-listing_update",
+      "title": "Shared rate limit for \"listing_update\"",
+      "value": "120 per minute, 300 per hour",
+      "category": "rate",
+      "action": "listing_update",
+      "tiers": [
+        {
+          "limit": 120,
+          "ttl": 60
+        },
+        {
+          "limit": 300,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "listing_update: ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-post_templates",
+      "title": "Shared rate limit for \"post_templates\"",
+      "value": "60 per minute",
+      "category": "rate",
+      "action": "post_templates",
+      "tiers": [
+        {
+          "limit": 60,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "post_templates: [{ limit: 60, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-profile-read",
+      "title": "Shared rate limit for \"profile:read\"",
+      "value": "120 per minute",
+      "category": "rate",
+      "action": "profile:read",
+      "tiers": [
+        {
+          "limit": 120,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"profile:read\": [{ limit: 120, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-drafts-sync",
+      "title": "Shared rate limit for \"drafts:sync\"",
+      "value": "60 per minute",
+      "category": "rate",
+      "action": "drafts:sync",
+      "tiers": [
+        {
+          "limit": 60,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"drafts:sync\": [{ limit: 60, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-dsar-submit",
+      "title": "Shared rate limit for \"dsar:submit\"",
+      "value": "3 per hour, 10 per day",
+      "category": "rate",
+      "action": "dsar:submit",
+      "tiers": [
+        {
+          "limit": 3,
+          "ttl": 3600
+        },
+        {
+          "limit": 10,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"dsar:submit\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-share-preview-render",
+      "title": "Shared rate limit for \"share-preview:render\"",
+      "value": "120 per minute",
+      "category": "rate",
+      "action": "share-preview:render",
+      "tiers": [
+        {
+          "limit": 120,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"share-preview:render\": [{ limit: 120, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-read",
+      "title": "Shared rate limit for \"business-verification:read\"",
+      "value": "60 per minute",
+      "category": "rate",
+      "action": "business-verification:read",
+      "tiers": [
+        {
+          "limit": 60,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:read\": [{ limit: 60, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-withdraw",
+      "title": "Shared rate limit for \"business-verification:withdraw\"",
+      "value": "10 per minute, 30 per hour",
+      "category": "rate",
+      "action": "business-verification:withdraw",
+      "tiers": [
+        {
+          "limit": 10,
+          "ttl": 60
+        },
+        {
+          "limit": 30,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:withdraw\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-decide",
+      "title": "Shared rate limit for \"business-verification:decide\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "business-verification:decide",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:decide\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-visit",
+      "title": "Shared rate limit for \"business-verification:visit\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "business-verification:visit",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:visit\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-visit-photo",
+      "title": "Shared rate limit for \"business-verification:visit-photo\"",
+      "value": "20 per minute, 200 per hour",
+      "category": "rate",
+      "action": "business-verification:visit-photo",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        },
+        {
+          "limit": 200,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:visit-photo\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-admin-copy",
+      "title": "Shared rate limit for \"business-verification:admin-copy\"",
+      "value": "20 per minute, 200 per hour",
+      "category": "rate",
+      "action": "business-verification:admin-copy",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        },
+        {
+          "limit": 200,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:admin-copy\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-representative",
+      "title": "Shared rate limit for \"business-verification:representative\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "business-verification:representative",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:representative\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-office",
+      "title": "Shared rate limit for \"business-verification:office\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "business-verification:office",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:office\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-accounts-find",
+      "title": "Shared rate limit for \"admin:accounts:find\"",
+      "value": "60 per minute",
+      "category": "rate",
+      "action": "admin:accounts:find",
+      "tiers": [
+        {
+          "limit": 60,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:accounts:find\": [{ limit: 60, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-authority-requests",
+      "title": "Shared rate limit for \"admin:authority-requests\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "admin:authority-requests",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:authority-requests\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-commercial",
+      "title": "Shared rate limit for \"admin:commercial\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "admin:commercial",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:commercial\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-content-decide",
+      "title": "Shared rate limit for \"admin:content:decide\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "admin:content:decide",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:content:decide\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-dsar-intake",
+      "title": "Shared rate limit for \"admin:dsar:intake\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:dsar:intake",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:dsar:intake\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-dsar-case",
+      "title": "Shared rate limit for \"admin:dsar:case\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "admin:dsar:case",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:dsar:case\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-dsar-decide",
+      "title": "Shared rate limit for \"admin:dsar:decide\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:dsar:decide",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:dsar:decide\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-dsar-complete",
+      "title": "Shared rate limit for \"admin:dsar:complete\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:dsar:complete",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:dsar:complete\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-dsar-deletion",
+      "title": "Shared rate limit for \"admin:dsar:deletion\"",
+      "value": "10 per minute",
+      "category": "rate",
+      "action": "admin:dsar:deletion",
+      "tiers": [
+        {
+          "limit": 10,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:dsar:deletion\": [{ limit: 10, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-feature-flags-toggle",
+      "title": "Shared rate limit for \"admin:feature-flags:toggle\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:feature-flags:toggle",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:feature-flags:toggle\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-flagging-action",
+      "title": "Shared rate limit for \"admin:flagging:action\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "admin:flagging:action",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:flagging:action\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-free-credits",
+      "title": "Shared rate limit for \"admin:free-credits\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:free-credits",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:free-credits\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-governance-appeal",
+      "title": "Shared rate limit for \"admin:governance:appeal\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:governance:appeal",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:governance:appeal\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-governance-lift",
+      "title": "Shared rate limit for \"admin:governance:lift\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:governance:lift",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:governance:lift\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-governance-phone-release",
+      "title": "Shared rate limit for \"admin:governance:phone-release\"",
+      "value": "10 per minute",
+      "category": "rate",
+      "action": "admin:governance:phone-release",
+      "tiers": [
+        {
+          "limit": 10,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:governance:phone-release\": [{ limit: 10, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-identity-check-settings",
+      "title": "Shared rate limit for \"admin:identity-check-settings\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:identity-check-settings",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:identity-check-settings\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-member-invitations",
+      "title": "Shared rate limit for \"admin:member-invitations\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:member-invitations",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:member-invitations\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-ozow-refunds",
+      "title": "Shared rate limit for \"admin:ozow-refunds\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:ozow-refunds",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:ozow-refunds\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-queue",
+      "title": "Shared rate limit for \"admin:queue\"",
+      "value": "60 per minute",
+      "category": "rate",
+      "action": "admin:queue",
+      "tiers": [
+        {
+          "limit": 60,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:queue\": [{ limit: 60, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-role-review",
+      "title": "Shared rate limit for \"admin:role:review\"",
+      "value": "20 per minute",
+      "category": "rate",
+      "action": "admin:role:review",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:role:review\": [{ limit: 20, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-support-update",
+      "title": "Shared rate limit for \"admin:support:update\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "admin:support:update",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:support:update\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-verification-decide",
+      "title": "Shared rate limit for \"admin:verification:decide\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "admin:verification:decide",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:verification:decide\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
         }
       ]
     }

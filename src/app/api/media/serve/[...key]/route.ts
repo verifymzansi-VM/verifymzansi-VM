@@ -56,6 +56,8 @@ interface R2BucketBinding {
   } | null>;
 }
 
+let cloudflareContextUnavailable = false;
+
 // ── R2 binding accessor (zero-cost in-worker path) ──────────────────────
 async function getR2Binding(): Promise<R2BucketBinding | null> {
   // Fast path: check process.env (OpenNext sometimes exposes bindings here)
@@ -76,6 +78,8 @@ async function getR2Binding(): Promise<R2BucketBinding | null> {
   const __env__ = globalScope.__env__ as Record<string, unknown> | undefined;
   if (__env__ && isR2Binding(__env__.PUBLIC_BUCKET)) return __env__.PUBLIC_BUCKET;
 
+  if (cloudflareContextUnavailable) return null;
+
   // Last resort: OpenNext async context
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
@@ -83,7 +87,8 @@ async function getR2Binding(): Promise<R2BucketBinding | null> {
     const cfEnv = ctx.env as Record<string, unknown>;
     if (isR2Binding(cfEnv.PUBLIC_BUCKET)) return cfEnv.PUBLIC_BUCKET;
   } catch {
-    // Not in Cloudflare context (local dev) — fall through to S3
+    // Not in Cloudflare context (local dev) — fall through to S3 without re-importing each request
+    cloudflareContextUnavailable = true;
   }
 
   return null;
@@ -162,6 +167,26 @@ const MIME_MAP: Record<string, string> = {
   mov: "video/quicktime",
 };
 
+/** MIME types safe to render inline on the app origin. */
+const SAFE_INLINE_MEDIA_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "video/mp4",
+  "video/webm",
+  "video/ogg",
+  "video/quicktime",
+]);
+
+const MEDIA_SANDBOX_CSP = "default-src 'none'; sandbox";
+const SVG_DEFENSIVE_CSP = "default-src 'none'; base-uri 'none'; style-src 'unsafe-inline'";
+
+function normalizeMime(contentType: string | undefined): string {
+  return (contentType ?? "").split(";")[0].trim().toLowerCase();
+}
+
 /** The type a key's file extension names, if it names one (own entries only). */
 function extensionContentType(ext: string): string | undefined {
   return Object.hasOwn(MIME_MAP, ext) ? MIME_MAP[ext] : undefined;
@@ -171,11 +196,23 @@ function extensionContentType(ext: string): string | undefined {
  * The type to serve. A known extension wins over stored metadata: a direct
  * upload could have stored a bogus contentType (e.g. text/html on a .jpg key),
  * and serving it inline from the app origin would enable stored XSS. Keys made
- * by the live backend (`media/<uuid>`) have no extension; their type is the one
- * the upload recorded after checking the file's own bytes.
+ * by the live backend (`media/<uuid>`) have no extension; only safe raster
+ * image and video types are accepted from stored metadata — anything else
+ * falls back to `application/octet-stream` and forced download.
  */
 function contentTypeFor(ext: string, storedType: string | undefined): string {
-  return extensionContentType(ext) ?? (storedType || "application/octet-stream");
+  const named = extensionContentType(ext);
+  if (named) return named;
+  const normalized = normalizeMime(storedType);
+  return SAFE_INLINE_MEDIA_TYPES.has(normalized) ? normalized : "application/octet-stream";
+}
+
+function isSafeInlineMediaType(contentType: string): boolean {
+  return SAFE_INLINE_MEDIA_TYPES.has(normalizeMime(contentType));
+}
+
+function mediaCspFor(contentType: string): string {
+  return isSvgType(contentType) ? SVG_DEFENSIVE_CSP : MEDIA_SANDBOX_CSP;
 }
 
 /** Whether the object could be a video, before its stored type is read. */
@@ -222,6 +259,7 @@ function partialContent(
       "Content-Disposition": `inline; filename="${deriveFilename(key)}"`,
       ...(etag ? { ETag: etag } : {}),
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": MEDIA_SANDBOX_CSP,
     },
   });
 }
@@ -323,14 +361,14 @@ async function serveViaR2Binding(
         "Content-Disposition": `inline; filename="${deriveFilename(key)}"`,
         ETag: obj.etag,
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": MEDIA_SANDBOX_CSP,
       },
     });
   }
 
-  const isSvg = isSvgType(contentType);
-  const disposition = isSvg
-    ? `attachment; filename="${deriveFilename(key)}"`
-    : `inline; filename="${deriveFilename(key)}"`;
+  const disposition = isSafeInlineMediaType(contentType)
+    ? `inline; filename="${deriveFilename(key)}"`
+    : `attachment; filename="${deriveFilename(key)}"`;
 
   return new NextResponse(obj.body, {
     status: 200,
@@ -341,12 +379,7 @@ async function serveViaR2Binding(
       "Content-Disposition": disposition,
       ETag: obj.etag,
       "X-Content-Type-Options": "nosniff",
-      ...(isSvg
-        ? {
-            "Content-Security-Policy":
-              "default-src 'none'; base-uri 'none'; style-src 'unsafe-inline'",
-          }
-        : {}),
+      "Content-Security-Policy": mediaCspFor(contentType),
     },
   });
 }
@@ -386,6 +419,9 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
         const part = new Uint8Array(buffer.subarray(range.start, range.end + 1));
         return partialContent(part, key, contentType, range, buffer.length, undefined);
       }
+      const disposition = isSafeInlineMediaType(contentType)
+        ? `inline; filename="${deriveFilename(key)}"`
+        : `attachment; filename="${deriveFilename(key)}"`;
       return new NextResponse(new Uint8Array(buffer), {
         status: 200,
         headers: {
@@ -393,8 +429,9 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
           "Content-Length": String(buffer.length),
           ...(isVideoContentType(contentType) ? { "Accept-Ranges": "bytes" } : {}),
           "Cache-Control": MEDIA_CACHE_CONTROL,
-          "Content-Disposition": `inline; filename="${deriveFilename(key)}"`,
+          "Content-Disposition": disposition,
           "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": mediaCspFor(contentType),
         },
       });
     } catch {
@@ -526,6 +563,7 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
           "Content-Disposition": `inline; filename="${deriveFilename(key)}"`,
           ...(response.ETag ? { ETag: response.ETag } : {}),
           "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": MEDIA_SANDBOX_CSP,
         },
       });
     }
@@ -534,11 +572,10 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
     // buffering each original and fallback probe multiplies isolate memory use.
     const body = response.Body.transformToWebStream();
 
-    // SVG files can contain embedded scripts — force download instead of inline rendering
-    const isSvg = isSvgType(contentType);
-    const disposition = isSvg
-      ? `attachment; filename="${deriveFilename(key)}"`
-      : `inline; filename="${deriveFilename(key)}"`;
+    // Force download for SVG and any non-allowlisted type instead of inline rendering.
+    const disposition = isSafeInlineMediaType(contentType)
+      ? `inline; filename="${deriveFilename(key)}"`
+      : `attachment; filename="${deriveFilename(key)}"`;
 
     return new NextResponse(body, {
       status: 200,
@@ -551,13 +588,7 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
         "Content-Disposition": disposition,
         ...(response.ETag ? { ETag: response.ETag } : {}),
         "X-Content-Type-Options": "nosniff",
-        // Block SVG from executing scripts when served from same-origin
-        ...(isSvg
-          ? {
-              "Content-Security-Policy":
-                "default-src 'none'; base-uri 'none'; style-src 'unsafe-inline'",
-            }
-          : {}),
+        "Content-Security-Policy": mediaCspFor(contentType),
       },
     });
   } catch (err: unknown) {
@@ -567,7 +598,7 @@ async function serveMediaForKey(request: NextRequest, key: string): Promise<Next
     }
     logger.error("Media serve error", {
       key,
-      error: err instanceof Error ? err.message : String(err),
+      error: err instanceof Error ? err.name : "unknown",
     });
     return NextResponse.json({ error: "Failed to serve media" }, { status: 500 });
   }

@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { ToggleLeft } from "lucide-react";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { parseFrontendFlagAcknowledgement } from "@/lib/foundation/feature-controls";
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 

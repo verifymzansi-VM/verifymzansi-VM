@@ -12,6 +12,9 @@ import {
 import { FoundationStaffCommandError, settleStaffCommand } from "./staff-command";
 import { readBoundedRequestFormData } from "../utils/request-body";
 import { detectMimeFromMagicBytes } from "../utils/file-validation";
+import { ImageReencodeError, isReencodableImageType, reencodeImage } from "../utils/image-reencode";
+import { scanForMalware } from "../utils/malware-scan";
+import { recordImagesTransformations } from "../media/images-allowance";
 import { evidenceViewResponse } from "../services/evidence-serving";
 import { MAX_FILE_SIZE_BYTES } from "../validations/verification";
 
@@ -36,6 +39,16 @@ const fields = z.strictObject({
     .string()
     .trim()
     .max(300)
+    .transform((v) => {
+      if (v === "") return v;
+      try {
+        const parsed = new URL(v);
+        if (parsed.protocol !== "https:") return v;
+        return `https://${parsed.hostname.toLowerCase()}${parsed.port ? `:${parsed.port}` : ""}${parsed.pathname === "/" && !v.endsWith("/") ? "" : parsed.pathname}${parsed.search}${parsed.hash}`;
+      } catch {
+        return v;
+      }
+    })
     .refine((v) => v === "" || /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/.test(v)),
   officialEmail: z.string().trim().toLowerCase().max(254).pipe(z.email()),
 });
@@ -66,13 +79,43 @@ export function registerInstitution(request: NextRequest) {
         { error: "Add the letter on letterhead (PDF, JPEG or PNG, up to 5 MB)." },
         { status: 400 }
       );
-    const bytes = Buffer.from(await letter.arrayBuffer());
+    let bytes = Buffer.from(await letter.arrayBuffer());
     const mime = detectMimeFromMagicBytes(bytes);
     if (!mime || !(LETTER_MIME as readonly string[]).includes(mime))
       return NextResponse.json(
         { error: "The letter must be a PDF, JPEG or PNG file." },
         { status: 415 }
       );
+    const scan = scanForMalware(bytes, mime);
+    if (!scan.safe) {
+      if (mime === "application/pdf") {
+        return NextResponse.json(
+          {
+            error: "This PDF contains active content and cannot be uploaded.",
+            code: "active_pdf",
+          },
+          { status: 422 }
+        );
+      }
+      return NextResponse.json(
+        { error: "The letter file could not be accepted." },
+        { status: 400 }
+      );
+    }
+    if (isReencodableImageType(mime)) {
+      try {
+        const reencoded = await reencodeImage(bytes, mime);
+        await recordImagesTransformations(1);
+        bytes = Buffer.from(reencoded);
+      } catch (error) {
+        return error instanceof ImageReencodeError && error.code === "undecodable"
+          ? NextResponse.json({ error: "This photo could not be read." }, { status: 400 })
+          : NextResponse.json(
+              { error: "Photo processing is busy. Please try again shortly." },
+              { status: 503 }
+            );
+      }
+    }
     const receipt = await settleStaffCommand(
       api.rpc(
         "register_institution",

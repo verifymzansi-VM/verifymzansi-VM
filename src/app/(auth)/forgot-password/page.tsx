@@ -18,7 +18,7 @@ import {
 } from "@/lib/turnstile-client";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "@/lib/validations/auth";
 import { useToast } from "@/hooks/use-toast";
-import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf";
+import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { useHydrated } from "@/hooks/use-hydrated";
 
 export default function ForgotPasswordPage() {
@@ -35,6 +35,10 @@ export default function ForgotPasswordPage() {
   // Keep the form inert until hydrated so a pre-hydration submit cannot fall
   // back to a native GET that would put the email address in the URL.
   const isInteractive = useHydrated();
+  const recoveryError =
+    isInteractive && new URLSearchParams(window.location.search).get("error") === "recovery_failed"
+      ? "That reset link is invalid or has expired. Request a new link below."
+      : null;
 
   const {
     register,
@@ -61,7 +65,7 @@ export default function ForgotPasswordPage() {
     if (skipTurnstileTimeout || turnstileLoaded) return;
     timeoutRef.current = setTimeout(() => {
       setTurnstileError(true);
-      setValue("turnstileToken", "turnstile-unavailable", { shouldValidate: true });
+      setValue("turnstileToken", "", { shouldValidate: false });
     }, 15000);
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -90,7 +94,11 @@ export default function ForgotPasswordPage() {
     setTurnstileUnavailableMessage(null);
     setTurnstileError(true);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    setValue("turnstileToken", "turnstile-unavailable", { shouldValidate: true });
+    setValue("turnstileToken", "", { shouldValidate: false });
+  }, [setValue]);
+
+  const handleTurnstileExpire = useCallback(() => {
+    setValue("turnstileToken", "", { shouldValidate: false });
   }, [setValue]);
 
   const handleTurnstileUnavailable = useCallback(
@@ -170,6 +178,16 @@ export default function ForgotPasswordPage() {
     setSent(false);
   }
 
+  const submitDisabled = !isInteractive || isSubmitting || captchaUnavailable || turnstileError;
+  const turnstileFeedback = {
+    tokenErrorMessage: errors.turnstileToken?.message,
+    unavailableMessage: captchaUnavailable ? turnstileUnavailableMessage : null,
+    errorMessage: turnstileError ? "Security check failed to load. Please try again." : null,
+    canRetryUnavailable: canRetryUnavailableCaptcha,
+    canRetryError: turnstileError,
+    onRetry: handleRetry,
+  };
+
   if (sent) {
     return (
       <div className="space-y-6">
@@ -218,6 +236,15 @@ export default function ForgotPasswordPage() {
         description="We'll email you a link to reset it."
       />
 
+      {recoveryError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          {recoveryError}
+        </p>
+      )}
+
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <AuthEmailField
           inputProps={register("email")}
@@ -227,26 +254,20 @@ export default function ForgotPasswordPage() {
 
         <TurnstileWidget
           retryToken={turnstileRetryToken}
-          onSuccess={handleTurnstileSuccess}
-          onError={handleTurnstileError}
           onLoad={handleTurnstileLoad}
+          onSuccess={handleTurnstileSuccess}
+          onExpire={handleTurnstileExpire}
+          onError={handleTurnstileError}
           onUnavailable={handleTurnstileUnavailable}
         />
-        <AuthTurnstileFeedback
-          tokenErrorMessage={errors.turnstileToken?.message}
-          unavailableMessage={captchaUnavailable ? turnstileUnavailableMessage : null}
-          errorMessage={turnstileError ? "Security check failed to load. Please try again." : null}
-          canRetryUnavailable={canRetryUnavailableCaptcha}
-          canRetryError={Boolean(turnstileError)}
-          onRetry={handleRetry}
-        />
+        <AuthTurnstileFeedback {...turnstileFeedback} />
 
         <Button
           type="submit"
           size="lg"
-          className="h-11 w-full text-[15px]"
           variant="trust-verified"
-          disabled={!isInteractive || isSubmitting || captchaUnavailable}
+          className="h-11 w-full text-[15px]"
+          disabled={submitDisabled}
           aria-busy={isSubmitting || undefined}
         >
           {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

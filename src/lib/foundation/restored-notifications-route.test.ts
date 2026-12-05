@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false });
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
+    authenticateCaller: async () => ({ api: { rpc }, account: null }),
     respond: (r: NextResponse) => r,
   } as unknown as ReturnType<typeof createFoundationRouteContext>);
   vi.mocked(readFoundationAccountContext).mockResolvedValue({ account_id: owner } as Awaited<

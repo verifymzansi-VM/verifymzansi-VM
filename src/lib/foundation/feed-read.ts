@@ -1,10 +1,12 @@
 import "server-only";
+import { z } from "zod";
 import type { FeedBrowse } from "../feed/browse";
 import type { FeedRef, FeedSlide } from "../feed/types";
 import { refKey } from "../feed/refs";
 import { presentBusinessSlide, presentEventSlide, presentListingSlide } from "../feed/presenters";
 import { readPublicBusinessStickers } from "./business-seen";
 import { foundationServerPublicApi } from "./server-public";
+import { readFoundationPublicPost } from "./public-post";
 import {
   restoredCollectionSearch,
   restoredPublicRow,
@@ -19,52 +21,51 @@ export async function foundationFeedSlides(refs: FeedRef[]) {
   const businessIds = [
     ...new Set(refs.filter((ref) => ref.kind === "b" || ref.kind === "t").map((ref) => ref.id)),
   ];
-  const [totals, stickers] = await Promise.all([
+  const [totals, stickers, details] = await Promise.all([
     restoredPostEngagement(refs.map((ref) => ref.id)),
     // Patches are extra: a failed sticker read must not blank the whole feed.
     readPublicBusinessStickers(foundationServerPublicApi(), businessIds).catch(
       () => new Map<string, never>()
     ),
+    Promise.all(refs.map((ref) => restoredPublicDetailWithoutTotals(ref.id))),
   ]);
   return new Map(
-    await Promise.all(
-      refs.map(async (ref): Promise<[string, FeedSlide | null]> => {
-        const post = await restoredPublicDetailWithoutTotals(ref.id);
-        const accepts =
-          post &&
-          (ref.kind === "l"
-            ? post.kind === "listing"
-            : ref.kind === "b"
-              ? post.kind === "business"
-              : ref.kind === "p"
-                ? post.kind === "event"
-                : post.area === "tourism_events");
-        if (!accepts || !post) return [refKey(ref), null];
-        const owner = {
-          display_name: post.seller.public_name,
-          account_verification_status: post.seller.identity_verified ? "verified" : null,
-          has_phone: post.contact_channels.some(
-            (channel) => channel === "call" || channel === "whatsapp"
-          ),
-        };
-        // Totals while SHOW_ENGAGEMENT_TOTALS is on; the like button reads the
-        // browser's own likes itself.
-        const engagement = {
-          views: totals.get(post.id)?.views ?? 0,
-          likes: totals.get(post.id)?.likes ?? 0,
-          viewerHasLiked: false,
-        };
-        const row = { ...restoredPublicRow(post, post), owner_id: "", category_key: null };
-        if (post.kind === "listing") {
-          return [refKey(ref), presentListingSlide(row, owner, engagement)];
-        }
-        if (post.kind === "business") {
-          const business = { ...row, ...stickers.get(post.id) };
-          return [refKey(ref), presentBusinessSlide(business, owner, [], engagement)];
-        }
-        return [refKey(ref), presentEventSlide(row, owner, null, engagement)];
-      })
-    )
+    refs.map((ref, index): [string, FeedSlide | null] => {
+      const post = details[index];
+      const accepts =
+        post &&
+        (ref.kind === "l"
+          ? post.kind === "listing"
+          : ref.kind === "b"
+            ? post.kind === "business"
+            : ref.kind === "p"
+              ? post.kind === "event"
+              : post.area === "tourism_events");
+      if (!accepts || !post) return [refKey(ref), null];
+      const owner = {
+        display_name: post.seller.public_name,
+        account_verification_status: post.seller.identity_verified ? "verified" : null,
+        has_phone: post.contact_channels.some(
+          (channel) => channel === "call" || channel === "whatsapp"
+        ),
+      };
+      // Totals while SHOW_ENGAGEMENT_TOTALS is on; the like button reads the
+      // browser's own likes itself.
+      const engagement = {
+        views: totals.get(post.id)?.views ?? 0,
+        likes: totals.get(post.id)?.likes ?? 0,
+        viewerHasLiked: false,
+      };
+      const row = { ...restoredPublicRow(post, post), owner_id: "", category_key: null };
+      if (post.kind === "listing") {
+        return [refKey(ref), presentListingSlide(row, owner, engagement)];
+      }
+      if (post.kind === "business") {
+        const business = { ...row, ...stickers.get(post.id) };
+        return [refKey(ref), presentBusinessSlide(business, owner, [], engagement)];
+      }
+      return [refKey(ref), presentEventSlide(row, owner, null, engagement)];
+    })
   );
 }
 
@@ -113,7 +114,8 @@ export async function foundationBrowseSequence(browse: FeedBrowse) {
 }
 
 export async function foundationDirectSequence(ref: FeedRef) {
-  const post = await restoredPublicDetailWithoutTotals(ref.id);
+  if (!z.uuid().safeParse(ref.id).success) return null;
+  const post = await readFoundationPublicPost(foundationServerPublicApi(), { id: ref.id });
   if (
     !post ||
     (ref.kind === "l" && post.kind !== "listing") ||

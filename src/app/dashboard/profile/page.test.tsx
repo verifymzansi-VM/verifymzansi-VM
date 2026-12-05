@@ -40,7 +40,7 @@ vi.mock("@/lib/account/verification-summary", () => ({
   summarizeVerification: vi.fn(() => ({ accountVerificationStatus: "verified" })),
 }));
 
-vi.mock("@/lib/utils/csrf", () => ({
+vi.mock("@/lib/utils/csrf-client", () => ({
   withCsrfHeaders: (h: Record<string, string>) => h,
 }));
 
@@ -730,10 +730,8 @@ describe("ProfilePage", () => {
       })
     );
     await submitPasswordChange();
-    expect(await screen.findByRole("link", { name: "Sign in again" })).toHaveAttribute(
-      "href",
-      "/login?returnUrl=%2Fdashboard%2Fprofile%23security"
-    );
+    const reauthButton = await screen.findByRole("button", { name: "Sign in again" });
+    expect(reauthButton).toBeEnabled();
   });
 
   it("preserves typed credentials until the existing authenticator is verified", async () => {

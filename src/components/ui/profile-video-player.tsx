@@ -16,6 +16,7 @@ import { VideoProgressLine } from "@/components/ui/video-seek-bar";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import { VideoQualityButton } from "@/components/ui/video-quality-button";
 import { cn } from "@/lib/utils";
+import cloudflareImageLoader from "@/lib/image-loader";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import { useGlobalMute } from "@/hooks/use-global-mute";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
@@ -60,7 +61,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
       title,
       poster,
       prioritizePoster = false,
-      posterSizes = "100vw",
+      posterSizes = "(max-width: 640px) 320px, 330px",
       autoPlayOnMobile = true,
       className,
       videoClassName,
@@ -103,7 +104,12 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     const [fullscreenError, setFullscreenError] = useState(false);
     const videoError = showErrorState && errorSource === src;
     const mediaFitClassName = getMediaFitClassName(mediaFit);
-    const nativePoster = poster ? normalizeMediaUrl(poster) : undefined;
+    const normalizedPoster = poster ? normalizeMediaUrl(poster) : undefined;
+    // Match the 800 px WebP variant requested by <Image> so the browser reuses
+    // one cached poster instead of downloading the unresized original as well.
+    const nativePoster = normalizedPoster?.startsWith("/api/media/serve/")
+      ? cloudflareImageLoader({ src: normalizedPoster, width: 800 })
+      : normalizedPoster;
 
     /* ---- Register with global playback manager ---- */
     useEffect(() => {

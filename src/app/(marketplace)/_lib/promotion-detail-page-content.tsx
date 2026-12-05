@@ -1,4 +1,5 @@
 import { publicPersonName } from "@/lib/account/public-name";
+import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import {
   restoredEventDetail,
   restoredEventHostBusiness,
@@ -57,9 +58,15 @@ export async function PromotionDetailPageContent({ id }: { id: string }) {
       }
     : null;
 
-  const linkedBusinessRow = promotion.business_id
-    ? await restoredEventHostBusiness(promotion.business_id)
-    : null;
+  const [linkedBusinessRow, affiliations] = await Promise.all([
+    promotion.business_id
+      ? restoredEventHostBusiness(promotion.business_id)
+      : Promise.resolve(null),
+    // Organisation tags (paid posts only), in every section.
+    Promise.resolve()
+      .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [promotion.id]))
+      .catch(() => []),
+  ]);
   const linkedBusiness = linkedBusinessRow ? toPublicVerification(linkedBusinessRow) : null;
   const promotionViewCount = promotion.view_count ?? 0;
 
@@ -108,16 +115,9 @@ export async function PromotionDetailPageContent({ id }: { id: string }) {
     shares: null,
   });
 
-  // Organisation tags (paid posts only), in every section.
-  const affiliations = await Promise.resolve()
-    .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [promotion.id]))
-    .catch(() => []);
   const page = (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/<\//g, "<\\/") }}
-      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
 
       <div className="container-page py-4 space-y-5">
         <Breadcrumbs

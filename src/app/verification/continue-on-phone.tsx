@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowLeft, Loader2, RefreshCw, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { StatusCallout, StepActions } from "./verification-ui";
 
 export type HandoffDetails = {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import type { MarketplaceArea } from "@/types/enums";
 import { usePostActionFields } from "@/hooks/use-post-action-fields";
 import { useToast } from "@/hooks/use-toast";

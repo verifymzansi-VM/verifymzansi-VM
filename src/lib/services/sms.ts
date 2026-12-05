@@ -350,7 +350,7 @@ export async function sendSms(
         log.warn("Retrying SMS after caught exception", {
           attempt,
           backoffMs: backoff,
-          error: error instanceof Error ? error.message : "Unknown",
+          error: error instanceof Error ? error.name : "unknown",
         });
         await new Promise((resolve) => setTimeout(resolve, backoff));
         try {
@@ -402,7 +402,7 @@ export async function sendSms(
     }
 
     log.error("Africa's Talking error", {
-      error: error instanceof Error ? error.message : "SMS sending failed",
+      error: error instanceof Error ? error.name : "unknown",
     });
     return {
       success: false,

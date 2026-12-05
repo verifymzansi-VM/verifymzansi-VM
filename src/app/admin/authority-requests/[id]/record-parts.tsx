@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Printer, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { AUTHORITY_REQUESTS_PATH, AUTHORITY_SELFIE_ENDPOINT } from "@/lib/admin/authority-requests";
 
 /**

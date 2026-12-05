@@ -36,7 +36,7 @@ describe("the staging copy stays out of search results (M0.15b)", () => {
     const production = await headersFor("production");
     expect(JSON.stringify(production)).not.toContain("X-Robots-Tag");
     expect(production.map((rule) => rule.source)).toEqual([
-      "/api/:path((?!(?:media/serve/|share-preview/)).*)",
+      "/api/:path((?!(?:media/serve/|share-preview/|profile/avatar/|organisations/affiliations$|foundation/organisations(?:/(?:badges|showcases|sponsored|(?!invites(?:/|$))[^/]+))?$)).*)",
       "/images/:path*",
     ]);
   }, 120_000);

@@ -5,10 +5,11 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
 /** Public-page navigation events; the server dedupes each browser/path for 30 minutes. */
-export function SiteVisitTracker() {
+export function SiteVisitTracker({ enabled = true }: { enabled?: boolean }) {
   const pathname = usePathname();
 
   useEffect(() => {
+    if (!enabled) return;
     if (!pathname) return;
     if (!isTrackablePath(pathname)) return;
     if (typeof navigator !== "undefined" && navigator.doNotTrack === "1") return;
@@ -35,7 +36,7 @@ export function SiteVisitTracker() {
     }).catch(() => {
       // Non-blocking analytics request: ignore failures.
     });
-  }, [pathname]);
+  }, [pathname, enabled]);
 
   return null;
 }

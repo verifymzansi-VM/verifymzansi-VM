@@ -80,7 +80,7 @@ import { LISTING_CONDITIONS } from "@/lib/constants/listing-condition";
 import { ListingCard } from "@/components/listings/listing-card";
 import { ListingDetailContent } from "@/components/listings/listing-detail-content";
 import { createLogger } from "@/lib/utils/logger";
-import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf";
+import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import { VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
 import { SaveTemplateButton } from "@/components/post-templates/save-template-button";

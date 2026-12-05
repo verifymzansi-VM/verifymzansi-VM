@@ -207,7 +207,8 @@ export async function storePhotoDisplayCopies(
   width: number,
   allowance: ImagesAllowance,
   environment = process.env,
-  write?: typeof uploadToR2
+  write?: typeof uploadToR2,
+  skipExistsCheck = false
 ): Promise<void> {
   const copyKeys = variantKeysFor(objectKey, width);
   const bucket = publicBucket(environment);
@@ -215,7 +216,7 @@ export async function storePhotoDisplayCopies(
     copyKeys.length &&
     photoVariantsEnabled(environment) &&
     (await allowance.allowsCopies(copyKeys.length)) &&
-    (await copiesMissing(bucket, copyKeys))
+    (skipExistsCheck || (await copiesMissing(bucket, copyKeys)))
   ) {
     allowance.add(copyKeys.length);
     await storePhotoVariants(bucket, objectKey, bytes, width, write);
@@ -376,6 +377,7 @@ async function uploadCheckedMedia(
     });
   }
   let stored: Awaited<ReturnType<typeof uploadToR2>>;
+  let isBrandNew = false;
   // A held video goes to the private bucket under its own key; its public
   // address answers once the copies job has stored the converted file there.
   const targetBucket = held ? privateBucket(environment) : publicBucket(environment);
@@ -397,8 +399,9 @@ async function uploadCheckedMedia(
         cacheControl: held ? "private, no-store" : MEDIA_CACHE_CONTROL,
       });
       // The bytes just sent are already hashed; only an earlier winner is checked.
+      isBrandNew = actual === sent;
       if (
-        actual !== sent &&
+        !isBrandNew &&
         (actual.length !== bytes.length ||
           createHash("sha256").update(actual).digest("hex") !== digest)
       )
@@ -424,7 +427,8 @@ async function uploadCheckedMedia(
       dimensions.width,
       usage.allowance,
       environment,
-      write
+      write,
+      isBrandNew
     );
   // Videos complete with the length read above (the database checks each
   // post kind's limit at submit); pictures with their dimensions.

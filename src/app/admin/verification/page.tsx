@@ -34,9 +34,10 @@ async function readSettings(): Promise<IdentityCheckSettings | null> {
 
 export default async function AdminVerificationPage() {
   const { user, role } = await requireStaff("queue:view");
-  const settings = await readSettings();
-
-  const myClaimed = await getMyClaimedItems(user.id, "kyc");
+  const [settings, myClaimed] = await Promise.all([
+    readSettings(),
+    getMyClaimedItems(user.id, "kyc"),
+  ]);
   let loaded: [Awaited<ReturnType<typeof getPendingVerificationGroups>>, number, boolean, number];
   try {
     loaded = await Promise.all([

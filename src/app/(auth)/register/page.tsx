@@ -37,7 +37,7 @@ import {
   getTurnstileClientState,
 } from "@/lib/turnstile-client";
 import { TURNSTILE_AUTH_PAGE_LOAD_TIMEOUT_MS } from "@/lib/turnstile-constants";
-import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf";
+import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { createLogger } from "@/lib/utils/logger";
 

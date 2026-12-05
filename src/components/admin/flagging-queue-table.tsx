@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { AlertTriangle, EyeOff, Ban, XCircle, Flag, Loader2 } from "lucide-react";
 import { calculateSlaState, slaSortPriority } from "@/lib/utils/sla";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { useToast } from "@/hooks/use-toast";
 import { ClaimBadge, useQueueClaim } from "./queue-claims";
 import type { ReportItem } from "@/lib/admin/report-item";

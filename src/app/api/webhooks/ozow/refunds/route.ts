@@ -12,6 +12,7 @@ import { recordSecurityEvent, securityContext } from "@/lib/security/security-ev
 import { createLogger } from "@/lib/utils/logger";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { readBoundedRequestText, RequestBodyTooLargeError } from "@/lib/utils/request-body";
+import { withExcludedApiSecurityHeaders } from "@/lib/utils/api-security-headers";
 
 const log = createLogger("OzowRefundWebhook");
 const noStore = { "Cache-Control": "no-store" };
@@ -51,6 +52,10 @@ const refundId = z
   .transform((value) => value.toLowerCase());
 
 export async function POST(request: NextRequest) {
+  return withExcludedApiSecurityHeaders(await handleOzowRefundWebhook(request));
+}
+
+async function handleOzowRefundWebhook(request: NextRequest): Promise<NextResponse> {
   const secret = ozowRefundWebhookSecret();
   if (!secret)
     return NextResponse.json(

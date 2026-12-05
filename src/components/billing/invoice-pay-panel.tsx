@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { formatPlanPrice } from "@/lib/constants/pricing";
 import { aboveOnlineLimit, BILLING_EMAIL } from "@/lib/billing/slot-checkout";
 import { PrintButton } from "./print-button";

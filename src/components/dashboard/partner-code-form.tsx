@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 /** One field and a Link button (api.enter_partner_code). */
 export function PartnerCodeForm() {
@@ -64,7 +64,7 @@ export function PartnerCodeForm() {
               maxLength={16}
               pattern="[A-Za-z0-9]{4,16}"
               value={code}
-              onChange={(event) => setCode(event.target.value)}
+              onChange={(event) => setCode(event.target.value.replace(/\s+/g, ""))}
             />
           </label>
           <Button

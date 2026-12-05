@@ -26,7 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { CaseDetail } from "@/lib/business-verification/admin-queries";
 import { cn } from "@/lib/utils";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 type Detail = NonNullable<CaseDetail>;
 

@@ -49,7 +49,7 @@ vi.mock("@/hooks/use-auth", () => ({
   useAuth: useAuthMock,
 }));
 
-vi.mock("@/lib/utils/csrf", () => ({
+vi.mock("@/lib/utils/csrf-client", () => ({
   ensureCsrfTokenReady: vi.fn().mockResolvedValue("test-csrf-token"),
   withCsrfHeaders: (headers?: HeadersInit) => new Headers(headers),
 }));

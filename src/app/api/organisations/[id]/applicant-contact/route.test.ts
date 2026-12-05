@@ -33,11 +33,36 @@ async function command() {
   return run;
 }
 
+const pendingApplicationRow = {
+  id: application,
+  status: "submitted",
+  post_id: "11111111-1111-4111-8111-111111111111",
+  business_name: "Applicant Business",
+  category: "services",
+  province: "gauteng",
+  city: "johannesburg",
+  identity_verified: true,
+  representative_name: "Jane Doe",
+  programme_name: null,
+  reason: null,
+  member_reference: null,
+  info_request: null,
+  info_response: null,
+  submitted_at: "2026-01-01T00:00:00Z",
+  decision_at: null,
+  decision_note: null,
+};
+
 it("reveals one pending application's contact through its own command", async () => {
   const run = await command();
-  const rpc = vi.fn().mockResolvedValue({ data: contact, error: null });
+  const rpc = vi
+    .fn()
+    .mockResolvedValueOnce({ data: [pendingApplicationRow], error: null })
+    .mockResolvedValueOnce({ data: contact, error: null });
   expect(await run({ rpc } as never, { applicationId: application })).toEqual(contact);
-  expect(rpc).toHaveBeenCalledExactlyOnceWith(
+  expect(rpc).toHaveBeenNthCalledWith(1, "org_list_applications", { p_org: org });
+  expect(rpc).toHaveBeenNthCalledWith(
+    2,
     "reveal_organisation_applicant_contact",
     { p_application: application },
     { get: false }
@@ -51,14 +76,18 @@ it("refuses other input, another application's answer and a decided application"
     run({ rpc } as never, { applicationId: application, extra: 1 })
   ).rejects.toBeInstanceOf(FoundationOrganisationError);
   expect(rpc).not.toHaveBeenCalled();
-  rpc.mockResolvedValueOnce({
+  rpc.mockResolvedValueOnce({ data: [], error: null });
+  await expect(run({ rpc } as never, { applicationId: application })).rejects.toMatchObject({
+    reason: "not_found",
+  });
+  rpc.mockResolvedValueOnce({ data: [pendingApplicationRow], error: null }).mockResolvedValueOnce({
     data: { ...contact, application_id: "00000000-0000-4000-8000-000000000000" },
     error: null,
   });
   await expect(run({ rpc } as never, { applicationId: application })).rejects.toMatchObject({
     reason: "unavailable",
   });
-  rpc.mockResolvedValueOnce({
+  rpc.mockResolvedValueOnce({ data: [pendingApplicationRow], error: null }).mockResolvedValueOnce({
     data: null,
     error: { code: "PT409", details: "application_state", message: "pending only" },
   });

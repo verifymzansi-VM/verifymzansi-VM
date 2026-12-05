@@ -329,20 +329,23 @@ export function handleRestoredNotifications(
     log,
     action: method === "GET" ? "inbox:read" : "inbox:update",
     mutate: method !== "GET",
+    requireCaller: true,
     unavailableMessage: "Notifications are temporarily unavailable",
     signInMessage: "Sign in to manage notifications",
-    command: async (api, input) => {
-      const account = await readFoundationAccountContext(api);
+    command: async (api, input, caller) => {
       if (method === "GET") {
         const parsed = query.safeParse(Object.fromEntries(request.nextUrl.searchParams));
         if (!parsed.success) throw new FoundationInboxError("invalid");
-        const { data, error } = await api.rpc("list_my_frontend_notices", {
-          p_limit: parsed.data.limit,
-          p_unread: parsed.data.unread,
-          ...(parsed.data.before ? { p_before: parsed.data.before } : {}),
-        });
-        if (error) throw new FoundationInboxError("unavailable");
-        const known = withoutUnknownKinds(data);
+        const [account, notices] = await Promise.all([
+          caller?.account ? Promise.resolve(caller.account) : readFoundationAccountContext(api),
+          api.rpc("list_my_frontend_notices", {
+            p_limit: parsed.data.limit,
+            p_unread: parsed.data.unread,
+            ...(parsed.data.before ? { p_before: parsed.data.before } : {}),
+          }),
+        ]);
+        if (notices.error) throw new FoundationInboxError("unavailable");
+        const known = withoutUnknownKinds(notices.data);
         const result = page.parse(known.data);
         return {
           accountId: account.account_id,
@@ -350,6 +353,7 @@ export function handleRestoredNotifications(
           unreadCount: Math.max(0, result.unread_count - known.unreadLeftOut),
         };
       }
+      await readFoundationAccountContext(api);
       const parsed = mutation.safeParse(input);
       if (!parsed.success) throw new FoundationInboxError("invalid");
       const ids = "id" in parsed.data ? { ids: [parsed.data.id] } : {};

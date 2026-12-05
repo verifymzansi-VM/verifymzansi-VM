@@ -246,8 +246,27 @@ export function MzansiMarketGrid() {
     [filters, page]
   );
 
+  const hasMountedRef = useRef(false);
+
   useEffect(() => {
     const gen = ++fetchGenRef.current;
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      const hasUrlParams = typeof window !== "undefined" && window.location.search.length > 1;
+      if (!hasUrlParams) {
+        startTransition(() => {
+          void fetchListings(gen);
+        });
+        return;
+      }
+      const initialTimer = setTimeout(() => {
+        startTransition(() => {
+          void fetchListings(gen);
+        });
+      }, 0);
+      return () => clearTimeout(initialTimer);
+    }
+
     const timeout = setTimeout(() => {
       startTransition(() => {
         void fetchListings(gen);

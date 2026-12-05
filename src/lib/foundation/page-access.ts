@@ -26,7 +26,13 @@ export async function checkFoundationPageAccess(request: NextRequest, authPage: 
   const pending: Parameters<NonNullable<CookieMethodsServer["setAll"]>>[0] = [];
   const reply = (response: NextResponse) => {
     for (const { name, value, options } of pending) response.cookies.set(name, value, options);
-    response.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
+    const keepRouteCacheControl =
+      path.startsWith("/api/profile/avatar/") &&
+      response.headers.get("x-middleware-next") === "1" &&
+      pending.length === 0;
+    if (!keepRouteCacheControl) {
+      response.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
+    }
     response.headers.set("CDN-Cache-Control", "no-store");
     response.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
     return response;
@@ -112,9 +118,10 @@ export async function checkFoundationPageAccess(request: NextRequest, authPage: 
       url.searchParams.set("returnUrl", path + request.nextUrl.search);
       return reply(NextResponse.redirect(url));
     }
-    if (!apiRequest && (request.method === "GET" || request.method === "HEAD")) {
-      // The page render reuses this full check instead of repeating it.
-      // Optional: without it the page simply checks in full.
+    if (request.method === "GET" || request.method === "HEAD") {
+      // Page renders and protected GET/HEAD API reads reuse this HMAC-signed
+      // full check instead of repeating GoTrue + get_my_account_context.
+      // Optional: without it the downstream handler checks in full.
       try {
         await rememberFoundationPageSession(request, {
           tokenDigest: await caller.tokenDigest(),

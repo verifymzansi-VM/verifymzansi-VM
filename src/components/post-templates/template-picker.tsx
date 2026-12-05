@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { buildPostCategoryHref } from "@/app/post/_lib/post-access";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import {
   POST_TEMPLATE_LIMIT,
   POST_TEMPLATE_NAME_MAX,

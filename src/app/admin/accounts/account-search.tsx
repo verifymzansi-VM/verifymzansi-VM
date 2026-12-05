@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { formatSaShortDate } from "@/lib/utils/format";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import type { StaffAccount } from "@/lib/foundation/staff-accounts";

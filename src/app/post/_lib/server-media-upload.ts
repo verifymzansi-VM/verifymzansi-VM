@@ -1,4 +1,4 @@
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { fetchWithRetry } from "@/lib/utils/fetch-retry";
 import { xhrFetch, type UploadProgressHandler } from "@/lib/utils/xhr-upload";
 import { mediaUploadTimeoutMs } from "@/lib/media/upload-policy";

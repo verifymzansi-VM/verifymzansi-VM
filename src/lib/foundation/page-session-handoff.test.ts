@@ -74,7 +74,7 @@ it("hands the gate's answer to the page only for the exact token it verified", a
       NextResponse.next({ request: { headers: request.headers } })
     )
   ).get(HEADER);
-  expect(value).toMatch(/^[A-Za-z0-9_-]+$/);
+  expect(value).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/);
   expect(await readFoundationPageSession(value, "token-a")).toEqual({ account, user });
   expect(await readFoundationPageSession(value, "token-b")).toBeNull();
 });

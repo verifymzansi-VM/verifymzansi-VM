@@ -72,4 +72,16 @@ describe("partner code box on the dashboard", () => {
       "Your own partner code does not count."
     );
   });
+
+  it("strips surrounding whitespace when pasting a partner code", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ partner_code: "MZANSI26", linked: true }), { status: 200 })
+    );
+    render(<PartnerCodeForm />);
+    const input = screen.getByRole("textbox", { name: "Enter their code" });
+    fireEvent.change(input, { target: { value: " MZANSI26 " } });
+    expect(input).toHaveValue("MZANSI26");
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    expect(await screen.findByText("Linked to partner code MZANSI26.")).toBeVisible();
+  });
 });

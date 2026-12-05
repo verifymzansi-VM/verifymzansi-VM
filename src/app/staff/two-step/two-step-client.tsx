@@ -45,6 +45,11 @@ export function StaffTwoStepClient({ next }: { next: string }) {
         }
         const verified = data?.totp.find((factor) => factor.status === "verified");
         setStep(verified ? { kind: "verify", factorId: verified.id } : { kind: "enrol" });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setError("Your authenticator settings could not be loaded. Refresh to try again.");
+        setStep({ kind: "enrol" });
       });
     return () => {
       cancelled = true;
@@ -92,18 +97,23 @@ export function StaffTwoStepClient({ next }: { next: string }) {
     if (step.kind !== "scan" && step.kind !== "verify") return;
     setBusy(true);
     setError(null);
-    const { error: verifyError } = await createClient().auth.mfa.challengeAndVerify({
-      factorId: step.factorId,
-      code,
-    });
-    if (verifyError) {
+    try {
+      const { error: verifyError } = await createClient().auth.mfa.challengeAndVerify({
+        factorId: step.factorId,
+        code,
+      });
+      if (verifyError) {
+        setBusy(false);
+        setCode("");
+        setError("That code did not work. Enter the current code from your app.");
+        return;
+      }
+      router.replace(next);
+      router.refresh();
+    } catch {
       setBusy(false);
-      setCode("");
-      setError("That code did not work. Enter the current code from your app.");
-      return;
+      setError("Could not verify that code. Check your connection and try again.");
     }
-    router.replace(next);
-    router.refresh();
   }
 
   if (step.kind === "loading") {

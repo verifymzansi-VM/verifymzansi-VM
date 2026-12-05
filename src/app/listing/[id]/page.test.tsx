@@ -109,7 +109,9 @@ describe("ListingDetailPage", () => {
     expect(screen.getByText("Similar count: 1")).toBeInTheDocument();
     expect(screen.getByText("Similar seller count: 0")).toBeInTheDocument();
     expect(screen.getByText("Samsung Galaxy S24")).toBeInTheDocument();
-    expect(readCollection).toHaveBeenCalledWith("api", "listings", expect.any(URLSearchParams));
+    expect(readCollection).toHaveBeenCalledWith("api", "listings", expect.any(URLSearchParams), {
+      withEngagement: false,
+    });
     expect(String(readCollection.mock.calls[0][2])).toBe("category=electronics&limit=5");
   });
 

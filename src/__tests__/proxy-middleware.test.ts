@@ -142,8 +142,9 @@ describe("proxy security headers", () => {
     expect(res.status).toBe(200);
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("connect-src 'self'");
-    expect(csp).toContain("https://*.r2.cloudflarestorage.com");
+    expect(csp).not.toContain("https://*.r2.cloudflarestorage.com");
     expect(csp).toContain("https://images.unsplash.com");
+    expect(res.headers.get("Cross-Origin-Opener-Policy")).toBe("same-origin-allow-popups");
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(res.headers.get("X-Frame-Options")).toBe("DENY");
     expect(res.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");

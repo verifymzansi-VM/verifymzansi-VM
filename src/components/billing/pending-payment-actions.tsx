@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 /** An unpaid payment a checkout found open at Ozow (the billing route's
  * pendingPayment reply): continue it, check its status, or cancel it. */

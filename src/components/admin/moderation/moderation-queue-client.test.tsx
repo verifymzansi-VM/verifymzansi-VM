@@ -21,7 +21,7 @@ vi.mock("@/lib/utils/media-url", () => ({
   normalizeMediaUrl: (value: string) => value,
 }));
 
-vi.mock("@/lib/utils/csrf", () => ({
+vi.mock("@/lib/utils/csrf-client", () => ({
   withCsrfHeaders: (headers?: HeadersInit) => mockWithCsrfHeaders(headers),
 }));
 

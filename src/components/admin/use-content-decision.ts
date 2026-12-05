@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import type { NativeContentReview } from "@/lib/admin/native-content-review";
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 export type ContentDecision = "approve" | "reject";
 

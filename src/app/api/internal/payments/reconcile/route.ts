@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { hasInternalJobsAccess } from "@/lib/utils/api-security-headers";
 import {
   paymentCheckFailureReason,
   runFoundationPaymentReconciliation,
@@ -39,10 +39,7 @@ async function runRefundJobs() {
 }
 
 export async function POST(request: Request) {
-  const secret = process.env.INTERNAL_JOBS_SECRET;
-  const expected = Buffer.from(secret ? `Bearer ${secret}` : "");
-  const received = Buffer.from(request.headers.get("authorization") || "");
-  if (!secret || expected.length !== received.length || !timingSafeEqual(expected, received)) {
+  if (!hasInternalJobsAccess(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   let result: Awaited<ReturnType<typeof runFoundationPaymentReconciliation>>;

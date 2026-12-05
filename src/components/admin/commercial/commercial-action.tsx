@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
 export type CommercialPayload = Record<string, unknown> & { action: string };

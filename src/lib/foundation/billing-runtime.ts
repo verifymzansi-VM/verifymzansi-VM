@@ -1465,11 +1465,32 @@ export async function runFoundationPaymentReconciliation(service = createFoundat
     .max(50)
     .parse(await command(service, "list_reconcilable_payments", { p_limit: 20 }));
   let checked = 0;
-  for (const pay of payments) {
-    try {
-      if ((await reconcileFoundationPayment(pay.id, service)).checked) checked++;
-    } catch (error) {
-      failed(pay.id, error);
+  let cursor = 0;
+  const concurrency = Math.min(4, payments.length);
+  const outcomes: Array<
+    { ok: true; checked: boolean } | { ok: false; paymentId: string; error: unknown }
+  > = new Array(payments.length);
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (cursor < payments.length) {
+        const index = cursor++;
+        const pay = payments[index]!;
+        try {
+          outcomes[index] = {
+            ok: true,
+            checked: (await reconcileFoundationPayment(pay.id, service)).checked,
+          };
+        } catch (error) {
+          outcomes[index] = { ok: false, paymentId: pay.id, error };
+        }
+      }
+    })
+  );
+  for (const outcome of outcomes) {
+    if (outcome.ok) {
+      if (outcome.checked) checked++;
+    } else {
+      failed(outcome.paymentId, outcome.error);
     }
   }
   return { checked, failures, expired, errors };

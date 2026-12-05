@@ -13,7 +13,7 @@ import { VideoDurationBadge } from "@/components/ui/video-duration-badge";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import { cn } from "@/lib/utils";
-import { describeListingPrice } from "@/lib/presentation/listing-facts";
+import { describeListingPrice } from "@/lib/presentation/listing-price";
 import { getFocalPositionClassName } from "@/lib/utils/media-position-classes";
 import type { TrustLevel } from "@/types/enums";
 

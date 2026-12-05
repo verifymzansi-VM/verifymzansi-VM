@@ -1,5 +1,10 @@
-import type { BusinessDetails, PrimaryOrderChannel, WalkInPolicy } from "@/types/business-details";
+import type { BusinessDetails } from "@/types/business-details";
 import type { BusinessType } from "@/types/enums";
+export {
+  WALK_IN_POLICY_LABELS,
+  PRIMARY_ORDER_CHANNEL_LABELS,
+  hasBusinessDeliveryAvailable,
+} from "@/lib/presentation/business-details-display";
 
 export interface SelectOption {
   value: string;
@@ -75,23 +80,6 @@ const PRIMARY_ORDER_CHANNEL_OPTIONS: SelectOption[] = [
   { value: "email", label: "Email" },
   { value: "other", label: "Other" },
 ];
-
-export const WALK_IN_POLICY_LABELS: Record<WalkInPolicy, string> = {
-  walk_ins_welcome: "Walk-ins welcome",
-  appointments_preferred: "Appointments preferred",
-  appointment_only: "Appointment only",
-};
-
-export const PRIMARY_ORDER_CHANNEL_LABELS: Record<PrimaryOrderChannel, string> = {
-  website: "Website",
-  whatsapp: "WhatsApp",
-  instagram: "Instagram",
-  facebook: "Facebook",
-  marketplace: "Marketplace",
-  phone: "Phone",
-  email: "Email",
-  other: "Other",
-};
 
 export const BUSINESS_DETAILS_SECTIONS: Record<BusinessType, BusinessDetailsSectionConfig> = {
   mall_store: {
@@ -363,23 +351,6 @@ export function coerceBusinessDetails(type: BusinessType, value: unknown): Busin
   if (raw.type !== type) return defaults;
 
   return { ...defaults, ...raw } as BusinessDetails;
-}
-
-const DELIVERY_AVAILABLE_OPTIONS = new Set(["delivery", "nationwide"]);
-
-export function hasBusinessDeliveryAvailable(
-  deliveryOptions?: string[] | null,
-  businessDetails?: BusinessDetails | null
-): boolean {
-  if ((deliveryOptions ?? []).some((option) => DELIVERY_AVAILABLE_OPTIONS.has(option))) {
-    return true;
-  }
-
-  return (
-    businessDetails?.type === "online_only" &&
-    Array.isArray(businessDetails.delivery_regions) &&
-    businessDetails.delivery_regions.length > 0
-  );
 }
 
 export function getNormalizedDeliveryOptions(deliveryAvailable: boolean): string[] {

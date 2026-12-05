@@ -23,6 +23,7 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false });
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
+    authenticateCaller: async () => ({ api: { rpc }, account: null }),
     respond: async (res: NextResponse) => {
       res.headers.set("Cache-Control", "private, no-store");
       return res;
@@ -52,6 +53,7 @@ it("redirects the current owner's avatar ID to its actual independent public key
 it("does not cache the redirect when it refreshes the session cookie", async () => {
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
+    authenticateCaller: async () => ({ api: { rpc }, account: null }),
     respond: async (res: NextResponse) => {
       res.cookies.set("sb-session", "fresh");
       res.headers.set("Cache-Control", "private, no-store");
@@ -75,6 +77,9 @@ it("does not resolve another avatar or reveal a key without an authenticated own
   expect(rpc).not.toHaveBeenCalled();
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => {
+      throw new Error("expired");
+    },
+    authenticateCaller: async () => {
       throw new Error("expired");
     },
     respond: async (r: NextResponse) => r,

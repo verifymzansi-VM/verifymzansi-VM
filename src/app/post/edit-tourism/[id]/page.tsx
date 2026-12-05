@@ -49,7 +49,7 @@ import {
 } from "@/components/billing/plan-gate";
 import { normalizeCreatePostRuntimeError } from "@/app/post/_lib/create-post-errors";
 import { validatePromotionForm } from "@/lib/forms/promotion-form";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { fetchWithRetry } from "@/lib/utils/fetch-retry";
 import { xhrFetch } from "@/lib/utils/xhr-upload";
 import { useToast } from "@/hooks/use-toast";
