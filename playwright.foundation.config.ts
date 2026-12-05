@@ -46,6 +46,7 @@ const DESKTOP_ONLY_SPECS = [
   "identity-check-document-load.spec.ts",
   "institution-registration.spec.ts",
   "member-post-publish.spec.ts",
+  "member-two-step.spec.ts",
   "organisation-invite.spec.ts",
   "partner-programme.spec.ts",
   "sign-in.spec.ts",

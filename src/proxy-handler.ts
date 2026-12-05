@@ -30,6 +30,8 @@ const PROTECTED_PREFIXES = [
   "/admin",
   "/staff",
   "/appeals",
+  // Signed-in only; the page gate lets it through before the account read.
+  "/account/two-step",
   "/api/account",
   "/api/communications",
   "/api/content",

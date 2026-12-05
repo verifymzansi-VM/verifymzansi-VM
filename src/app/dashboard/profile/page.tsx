@@ -56,6 +56,7 @@ import {
   EMAIL_CHANGE_COOLDOWN_MS,
 } from "@/lib/account/identity-policy";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
+import { MEMBER_TWO_STEP_PATH } from "@/lib/foundation/auth-navigation";
 import {
   ACCOUNT_CLOSURE_SIGN_IN_MINUTES,
   ACCOUNT_CLOSURE_UNKNOWN_OUTCOME,
@@ -73,6 +74,9 @@ type TabValue = "profile" | "security" | "account";
 const DELETE_SIGN_IN_PATH = `/login?returnUrl=${encodeURIComponent("/dashboard/profile#account")}`;
 /** Sign-in that brings the member back to the Security tab. */
 const SECURITY_SIGN_IN_PATH = `/login?returnUrl=${encodeURIComponent("/dashboard/profile#security")}`;
+
+/** Optional authenticator setup that comes back to the Account tab. */
+const TWO_STEP_SETUP_PATH = `${MEMBER_TWO_STEP_PATH}?next=${encodeURIComponent("/dashboard/profile#account")}`;
 
 /** How long the "Account closed" toast stays readable before the full reload home. */
 const ACCOUNT_DELETED_REDIRECT_DELAY_MS = 1500;
@@ -159,8 +163,43 @@ export default function ProfilePage() {
   const unmountedRef = useRef(false);
   const { toast } = useToast();
   const router = useRouter();
+  // The verified authenticator app (Auth's own list), null without one,
+  // undefined until known.
+  const [twoStep, setTwoStep] = useState<{ factorId: string; since: string } | null>();
+  const [twoStepTurningOff, setTwoStepTurningOff] = useState(false);
+  const [twoStepError, setTwoStepError] = useState<string | null>(null);
   const provinces = getProvinceNames();
   const cities = province ? getCitiesForProvince(province) : [];
+
+  useEffect(() => {
+    let cancelled = false;
+    createClient()
+      .auth.mfa.listFactors()
+      .then(({ data, error }) => {
+        if (cancelled || error) return;
+        const factor = data?.totp.find((item) => item.status === "verified");
+        setTwoStep(factor ? { factorId: factor.id, since: factor.created_at } : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function turnOffTwoStep() {
+    if (!twoStep) return;
+    setTwoStepError(null);
+    try {
+      const { error } = await createClient().auth.mfa.unenroll({ factorId: twoStep.factorId });
+      if (error) throw error;
+      setTwoStep(null);
+      setTwoStepTurningOff(false);
+      // An account that must keep an app is sent to set one up again.
+      router.refresh();
+    } catch {
+      setTwoStepError("Two-step sign-in could not be turned off. Try again.");
+    }
+  }
 
   const initials = displayName
     ? displayName
@@ -1276,6 +1315,57 @@ export default function ProfilePage() {
               </div>
 
               <Separator />
+
+              {/* Two-step sign-in */}
+              {twoStep !== undefined && (
+                <>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">Two-step sign-in</p>
+                        <p className="text-xs text-muted-foreground">
+                          {twoStep
+                            ? `On since ${formatSaLongDate(new Date(twoStep.since))}`
+                            : "Ask for a code from an authenticator app when you sign in"}
+                        </p>
+                      </div>
+                      {twoStep ? (
+                        !twoStepTurningOff && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setTwoStepTurningOff(true)}
+                            className="ml-3 h-11 shrink-0 px-3"
+                          >
+                            Turn off
+                          </Button>
+                        )
+                      ) : (
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="ml-3 h-11 shrink-0 px-3"
+                        >
+                          <Link href={TWO_STEP_SETUP_PATH}>Set up</Link>
+                        </Button>
+                      )}
+                    </div>
+                    {twoStep && twoStepTurningOff && (
+                      <PasswordMfaChallenge
+                        prompt="Enter a code from your authenticator app to turn two-step sign-in off."
+                        onVerified={() => void turnOffTwoStep()}
+                      />
+                    )}
+                    {twoStepError && (
+                      <p role="alert" className="text-sm text-destructive">
+                        {twoStepError}
+                      </p>
+                    )}
+                  </div>
+                  <Separator />
+                </>
+              )}
 
               {/* Sign out */}
               <div className="flex items-center justify-between">

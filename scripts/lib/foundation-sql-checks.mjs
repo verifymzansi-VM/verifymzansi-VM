@@ -486,6 +486,29 @@ export function openRpcHarness(database, { q, json }) {
     declare v_data jsonb; v_ok boolean:=false; v_state text; v_message text; v_detail text; v_hint text;
       v_before jsonb; v_after jsonb; v_changed text[]:='{}';
     begin
+      -- Once the second sign-in step exists
+      -- (20261205172924_session_limits_and_member_second_step.sql), a member
+      -- who must have an authenticator app (an organisation administrator or a
+      -- live business sticker) has set one up and entered its code, as the
+      -- website makes them: a verified app, an aal2 session and token. Staff
+      -- principals keep the session the check built (their aal1 copies stay
+      -- aal1). scripts/test-foundation-member-second-step.mjs checks the
+      -- refusals themselves.
+      -- (Nested: the inner condition names tables older replays lack.)
+      if p_role='authenticated' and p_claims->>'aal' is distinct from 'aal2'
+        and to_regprocedure('internal.member_second_step(uuid,jsonb)') is not null then
+      if not exists(select 1 from private.staff_roles r where r.user_id=(p_claims->>'sub')::uuid)
+        and (exists(select 1 from private.organisation_admins a where a.account_id=(p_claims->>'sub')::uuid)
+          or exists(select 1 from private.frontend_business_checks c where c.owner_id=(p_claims->>'sub')::uuid
+            and c.status='approved' and c.revoked_at is null and c.expires_at>clock_timestamp())) then
+        insert into auth.mfa_factors(user_id,factor_type,status)
+          select (p_claims->>'sub')::uuid,'totp','verified' where not exists(select 1 from auth.mfa_factors f
+            where f.user_id=(p_claims->>'sub')::uuid and f.factor_type='totp' and f.status='verified');
+        update auth.sessions set aal='aal2' where id::text=p_claims->>'session_id';
+        p_claims:=p_claims||jsonb_build_object('aal','aal2','amr',coalesce(p_claims->'amr','[]'::jsonb)
+          ||jsonb_build_array(jsonb_build_object('method','totp','timestamp',extract(epoch from now())::bigint)));
+      end if;
+      end if;
       if p_owner is not null then execute 'select vmrpc.digest($1)' into v_before using p_owner; end if;
       begin
         perform set_config('request.jwt.claims',coalesce(p_claims::text,''),true);

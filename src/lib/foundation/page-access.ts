@@ -5,10 +5,16 @@ import type { CookieMethodsServer } from "@supabase/ssr";
 import { createFoundationRequestCaller, FoundationSessionError } from "./request-api";
 import { readFoundationAccountContext, FoundationAccountContextError } from "./account-context";
 import { readFoundationRuntimeConnection } from "./runtime-connection";
-import { FOUNDATION_POST_SIGNUP_PATH } from "./auth-navigation";
+import {
+  FOUNDATION_POST_SIGNUP_PATH,
+  MEMBER_TWO_STEP_PATH,
+  memberTwoStepHref,
+  type MemberSecondStep,
+} from "./auth-navigation";
 import { readMyRestrictionStatus } from "./enforcement";
 import { rememberFoundationPageSession } from "./page-session-handoff";
 import { STAFF_MFA_PATH } from "../auth/staff-mfa";
+import { staffReturnPath } from "../auth/staff-mfa-links";
 
 function under(path: string, prefix: string) {
   return path === prefix || path.startsWith(prefix + "/");
@@ -41,6 +47,52 @@ export async function checkFoundationPageAccess(request: NextRequest, authPage: 
   const redirect = (pathname: string) =>
     reply(NextResponse.redirect(new URL(pathname, request.url)));
   const refuse = (status: number, error: string) => reply(NextResponse.json({ error }, { status }));
+  const staffPath = ["/admin", "/api/admin", "/api/foundation/staff", "/staff"].some((prefix) =>
+    under(path, prefix)
+  );
+  // Same answer as checkStaffApiMfa, so every staff screen sends the person to
+  // the two-step page and back instead of showing an error.
+  const staffMfaRequired = () =>
+    reply(
+      NextResponse.json(
+        {
+          error: "Verify with your authenticator app to continue.",
+          code: "mfa_required",
+          verifyUrl: STAFF_MFA_PATH,
+          redirectUrl: STAFF_MFA_PATH,
+        },
+        { status: 403 }
+      )
+    );
+  // The database asks this session for the second sign-in step
+  // (internal.member_second_step): pages go to the member two-step page and
+  // back; API calls get a refusal naming it; sign-in pages stay usable.
+  const secondStep = (step: MemberSecondStep) => {
+    if (apiRequest) {
+      if (staffPath) return staffMfaRequired();
+      const verifyUrl = memberTwoStepHref(step, "/dashboard");
+      return reply(
+        NextResponse.json(
+          {
+            error:
+              step === "setup"
+                ? "Set up an authenticator app to continue."
+                : "Enter the code from your authenticator app to continue.",
+            code: "second_step_required",
+            verifyUrl,
+            redirectUrl: verifyUrl,
+          },
+          { status: 403 }
+        )
+      );
+    }
+    if (authPage) return reply(next());
+    const back =
+      path === STAFF_MFA_PATH
+        ? staffReturnPath(request.nextUrl.searchParams.get("next") ?? undefined)
+        : path + request.nextUrl.search;
+    return redirect(memberTwoStepHref(step, back));
+  };
   try {
     const caller = await createFoundationRequestCaller(readFoundationRuntimeConnection(), {
       getAll: () => request.cookies.getAll(),
@@ -57,12 +109,16 @@ export async function checkFoundationPageAccess(request: NextRequest, authPage: 
       const restriction = await readMyRestrictionStatus(caller.api, caller.accountId);
       return restriction?.status === "banned" ? reply(next()) : redirect("/");
     }
+    // The two-step page reads only the Auth user: the account read below is
+    // the one that sends people there.
+    if (path === MEMBER_TWO_STEP_PATH) return reply(next());
     let account;
     try {
       account = await readFoundationAccountContext(caller.api);
     } catch (error) {
       if (!(error instanceof FoundationAccountContextError) || error.reason !== "forbidden")
         throw error;
+      if (error.secondStep) return secondStep(error.secondStep);
       const restriction = await readMyRestrictionStatus(caller.api, caller.accountId);
       if (!restriction || restriction.status === "active") throw error;
       if (
@@ -84,26 +140,10 @@ export async function checkFoundationPageAccess(request: NextRequest, authPage: 
       throw new FoundationAccountContextError("unavailable");
     if (authPage) return redirect(account.phone ? "/dashboard" : FOUNDATION_POST_SIGNUP_PATH);
 
-    const staffPath = ["/admin", "/api/admin", "/api/foundation/staff", "/staff"].some((prefix) =>
-      under(path, prefix)
-    );
     if (staffPath) {
       if (!account.staff) return apiRequest ? refuse(403, "Forbidden") : redirect("/dashboard");
       if (path !== STAFF_MFA_PATH && !account.staff.can_access) {
-        // Same answer as checkStaffApiMfa, so every staff screen sends the
-        // person to the two-step page and back instead of showing an error.
-        if (apiRequest)
-          return reply(
-            NextResponse.json(
-              {
-                error: "Verify with your authenticator app to continue.",
-                code: "mfa_required",
-                verifyUrl: STAFF_MFA_PATH,
-                redirectUrl: STAFF_MFA_PATH,
-              },
-              { status: 403 }
-            )
-          );
+        if (apiRequest) return staffMfaRequired();
         const url = new URL(STAFF_MFA_PATH, request.url);
         if (under(path, "/admin")) url.searchParams.set("next", path + request.nextUrl.search);
         return reply(NextResponse.redirect(url));
@@ -142,6 +182,8 @@ export async function checkFoundationPageAccess(request: NextRequest, authPage: 
       url.searchParams.set("returnUrl", path + request.nextUrl.search);
       return reply(NextResponse.redirect(url));
     }
+    if (error instanceof FoundationAccountContextError && error.secondStep)
+      return secondStep(error.secondStep);
     if (error instanceof FoundationAccountContextError && error.reason === "forbidden")
       return apiRequest ? refuse(403, "Forbidden") : redirect("/error?reason=forbidden");
     // An unavailable or malformed context must never enter protected content.

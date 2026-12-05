@@ -83,6 +83,41 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Sessions end; second sign-in step, 5 December 2026
+
+`20261205172924_session_limits_and_member_second_step.sql` is pending (see the
+applied register). Launch checklist item 53. One new internal function
+(`internal.member_second_step`, executable by no API role) and five replaced
+bodies; no API command, argument, table, trigger or grant is added or removed.
+
+- **Sessions end.** `internal.retention_operations` (the 5-minute retention job)
+  ends every session signed in more than 90 days ago or unused for more than 30
+  days (the latest of its sign-in, update and refresh times), at most `p_limit`
+  per run, with its refresh tokens; its result gains `auth_sessions`. The ended
+  session cannot refresh, and every member and staff check refuses it at once
+  ("live session required"). Supabase's own time-box and inactivity settings
+  need the Pro plan; this job does the same on the Free plan and stays as a
+  backstop after.
+- **Second sign-in step.** An account with a verified authenticator app passes
+  the member checks only with a session raised to aal2 (token and session row):
+  otherwise 42501 `second_step_required`. An organisation administrator or an
+  account holding a live business sticker (approved, not withdrawn, unexpired)
+  without an app is refused 42501 `second_step_setup_required`, with no grace
+  period. The rule runs in `internal.price_draft_actor` (so
+  `get_my_account_context` and `internal.organisation_actor`),
+  `internal.consent_actor`, `internal.account_closing_actor` and
+  `internal.frontend_self_review_actor`. `internal.staff_actor` is unchanged.
+
+Website-first: the live website would show the two refusals as an error page
+instead of sending the person to `/account/two-step`. The update adds no API
+command and no field to a result the website reads strictly, so the website that
+understands the refusals can deploy first (it does nothing until they appear);
+apply straight after the deploy. A code rollback after the update is applied
+leaves organisation administrators and sticker businesses without an app on an
+error page, and members with an app unable to enter their code, so fix forward
+instead of reverting the website. Behaviour tests:
+`scripts/test-foundation-member-second-step.mjs`.
+
 ## Partner programme, 4 December 2026
 
 `20261204101513_partner_programme.sql` is pending (see the applied register).
@@ -9932,13 +9967,15 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
 - `20261204101513_partner_programme.sql`: applied 2026-12-04 18:45 UTC;
-  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor (Claude
-  in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in the page
-  (update 0100028b5cb6c430810ebffe);
-  preflight before: "partner programme: update not applied; partners: 0, active
-  partners: 0, commissions: 0, referred accounts: 0"; after: all 9 reviewed
-  function bodies match the update and private.partner_payouts exists, partners
-  still 0; production fingerprint after it (fingerprint.sql, read-only) matched
-  the full replay (except the known schema grant difference)
+  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor
+  (Claude in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in
+  the page (update 0100028b5cb6c430810ebffe); preflight before: "partner
+  programme: update not applied; partners: 0, active partners: 0, commissions:
+  0, referred accounts: 0"; after: all 9 reviewed function bodies match the
+  update and private.partner_payouts exists, partners still 0; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
+- `20261205172924_session_limits_and_member_second_step.sql`: pending;
+  website-first (apply straight after its pull request merges and deploys)
 
 <!-- applied-register:end -->

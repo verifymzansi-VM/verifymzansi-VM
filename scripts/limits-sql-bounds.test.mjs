@@ -1523,7 +1523,7 @@ describe("stored rows, attempts and counts", () => {
   });
 
   test("LIM-F-execute_frontend_organisation_action: at most 200 open business invitation links", async () => {
-    const admin = await h.member("invite-admin");
+    const admin = await h.withAuthenticator(await h.member("invite-admin"));
     await acceptIdentity(h, admin);
     const org = await seedOrganisation();
     await h.seed(`insert into private.organisation_admins(organisation_id,account_id,role) values(${lit(org)},${lit(admin.id)},'owner');
