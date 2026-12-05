@@ -304,8 +304,8 @@ secrets cannot be read back; moving one means entering it again.
 1. Go to Supabase Dashboard → Settings → API
 2. Rotate the `service_role` key
 3. Set the new secret key as `FOUNDATION_SUPABASE_SECRET_KEY` in the GitHub
-   `production` environment. The next deploy installs it on the Worker under
-   both `SUPABASE_SERVICE_ROLE_KEY` and `FOUNDATION_SUPABASE_SECRET_KEY`.
+   `production` environment. The next deploy installs it on the Worker as
+   `FOUNDATION_SUPABASE_SECRET_KEY`.
 4. Redeploy the application
 5. Verify `/api/health` returns 200
 

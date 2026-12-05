@@ -7,12 +7,10 @@ import {
   setFrontendFeatureFlag,
   parseFrontendFlagAcknowledgement,
 } from "./feature-controls";
-const { readNativeDisplayFlags, retiredFactory } = vi.hoisted(() => ({
+const { readNativeDisplayFlags } = vi.hoisted(() => ({
   readNativeDisplayFlags: vi.fn(),
-  retiredFactory: vi.fn(),
 }));
 vi.mock("./feature-controls-server", () => ({ readNativeDisplayFlags }));
-vi.mock("../supabase/admin", () => ({ createAdminClient: retiredFactory }));
 import { isFeatureEnabled } from "../services/feature-flags";
 const actor = "11111111-1111-4111-8111-111111111111";
 const flag = {
@@ -44,7 +42,6 @@ it("evaluates current native display configuration using the supplied staff cont
   expect(await isFeatureEnabled("staff_mfa_enforced", { role: "admin" })).toBe(false);
   readNativeDisplayFlags.mockRejectedValue(new Error("unavailable"));
   expect(await isFeatureEnabled(key, { role: "admin" })).toBe(false);
-  expect(retiredFactory).not.toHaveBeenCalled();
 });
 it("does not grant percent-rollout access without an identity and respects the configured endpoints", async () => {
   readNativeDisplayFlags.mockResolvedValue([{ ...flag, mode: "percent", rollout_percent: 100 }]);

@@ -3,15 +3,9 @@ import { expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import { POST } from "./route";
 import { handleOrganisationRoute } from "@/app/api/foundation/_lib/organisation-route";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/app/api/foundation/_lib/organisation-route", () => ({
   handleOrganisationRoute: vi.fn(),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired backend used");
-  }),
 }));
 
 it("accepts the invitation through the foundation organisation route", async () => {
@@ -27,5 +21,4 @@ it("accepts the invitation through the foundation organisation route", async () 
     true,
     expect.any(Function)
   );
-  expect(createAdminClient).not.toHaveBeenCalled();
 });

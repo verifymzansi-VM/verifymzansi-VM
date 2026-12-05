@@ -634,7 +634,6 @@ describe("release build", () => {
   it("replaces every private credential with a synthetic value and keeps public settings", () => {
     const names = privateBuildNames(createCloudflareStartupFixture({}), productionVars);
     for (const name of [
-      "SUPABASE_SERVICE_ROLE_KEY",
       "FOUNDATION_SUPABASE_SECRET_KEY",
       "FOUNDATION_PHONE_OTP_KEY",
       "INTERNAL_JOBS_SECRET",
@@ -675,6 +674,7 @@ describe("release build", () => {
         ...runnerEnv,
         ...publicFromWrangler,
         STAGING_FOUNDATION_SUPABASE_SECRET_KEY: "x",
+        SUPABASE_SERVICE_ROLE_KEY: "x",
         SENTRY_AUTH_TOKEN: "x",
         DATABASE_URL: "postgres://x",
         CF_API_TOKEN: "x",
@@ -693,6 +693,7 @@ describe("release build", () => {
     for (const name of Object.keys(environment!)) expect(allowed.has(name), name).toBe(true);
     for (const name of [
       "STAGING_FOUNDATION_SUPABASE_SECRET_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
       "SENTRY_AUTH_TOKEN",
       "DATABASE_URL",
       "CF_API_TOKEN",
@@ -703,7 +704,7 @@ describe("release build", () => {
     expect(environment!.PATH).toBe("/usr/bin");
     for (const [name, value] of Object.entries(productionVars))
       expect(environment![name], name).toBe(value);
-    expect(environment!.SUPABASE_SERVICE_ROLE_KEY).toMatch(/^sb_secret_[0-9a-f]{64}$/);
+    expect(environment!.FOUNDATION_SUPABASE_SECRET_KEY).toMatch(/^sb_secret_[0-9a-f]{64}$/);
   });
 
   it("refuses public settings that differ from wrangler.toml or hold a server key", () => {

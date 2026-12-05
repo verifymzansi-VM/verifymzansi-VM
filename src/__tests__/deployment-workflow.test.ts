@@ -519,9 +519,7 @@ describe("staging before production (M0.15b)", () => {
               : "x".repeat(40);
     const good = collectStagingSecrets(env);
     expect(good.problems).toEqual([]);
-    expect(good.secrets.SUPABASE_SERVICE_ROLE_KEY).toBe(
-      good.secrets.FOUNDATION_SUPABASE_SECRET_KEY
-    );
+    expect(good.secrets).not.toHaveProperty("SUPABASE_SERVICE_ROLE_KEY");
     expect(good.secrets.R2_ACCOUNT_ID).toBe(env.CLOUDFLARE_ACCOUNT_ID);
     // Cloudflare's published always-pass Turnstile test secret.
     expect(good.secrets.TURNSTILE_SECRET_KEY).toMatch(/^1x0{31}AA$/);
@@ -685,7 +683,6 @@ describe("pending deployment secret validation", () => {
   it("creates distinct matching app and Worker credentials outside the checkout", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "vm-deployment-secrets-"));
     const keys = [
-      "SUPABASE_SERVICE_ROLE_KEY",
       "FOUNDATION_SUPABASE_SECRET_KEY",
       "FOUNDATION_PHONE_OTP_KEY",
       "INTERNAL_JOBS_SECRET",
@@ -699,12 +696,7 @@ describe("pending deployment secret validation", () => {
       ...process.env,
       GITHUB_ACTIONS: "true",
       RUNNER_TEMP: dir,
-      ...Object.fromEntries(
-        keys.map((key) => [
-          key,
-          marker + (key === "SUPABASE_SERVICE_ROLE_KEY" ? "FOUNDATION_SUPABASE_SECRET_KEY" : key),
-        ])
-      ),
+      ...Object.fromEntries(keys.map((key) => [key, marker + key])),
     };
     try {
       const result = spawnSync(
@@ -726,6 +718,7 @@ describe("pending deployment secret validation", () => {
         MONITOR_API_KEY: env.SITE_MONITOR_API_KEY,
       });
       expect(app).not.toHaveProperty("SITE_MONITOR_API_KEY");
+      expect(app).not.toHaveProperty("SUPABASE_SERVICE_ROLE_KEY");
       expect(result.stdout).not.toContain(marker);
       expect(existsSync(path.join(process.cwd(), "cloudflare-candidate-secrets.json"))).toBe(false);
     } finally {

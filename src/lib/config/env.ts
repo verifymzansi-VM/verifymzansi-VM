@@ -21,11 +21,11 @@ const envSchema = z.object({
     .string()
     .url("NEXT_PUBLIC_SUPABASE_URL must be a valid URL (e.g. https://xxx.supabase.co)"),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20, "NEXT_PUBLIC_SUPABASE_ANON_KEY is required"),
-  SUPABASE_SERVICE_ROLE_KEY: z
+  FOUNDATION_SUPABASE_SECRET_KEY: z
     .string()
     .min(
       20,
-      "SUPABASE_SERVICE_ROLE_KEY is required — find it in Supabase Dashboard > Settings > API"
+      "FOUNDATION_SUPABASE_SECRET_KEY is required — find it in Supabase Dashboard > Settings > API"
     ),
 
   // ── Cloudflare R2 (optional — production uses native R2 bindings from wrangler.toml) ──
@@ -150,7 +150,7 @@ function _createFallbackEnv(): Env {
   return {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || "http://localhost:54321",
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+    FOUNDATION_SUPABASE_SECRET_KEY: process.env.FOUNDATION_SUPABASE_SECRET_KEY || "",
     R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
     R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
     R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
@@ -267,7 +267,7 @@ export function validateEnv(options: ValidateEnvOptions = {}): Env {
     const critical = [
       "NEXT_PUBLIC_SUPABASE_URL",
       "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-      "SUPABASE_SERVICE_ROLE_KEY",
+      "FOUNDATION_SUPABASE_SECRET_KEY",
     ] as const;
     const missing = critical.filter((k) => !process.env[k]);
     if (missing.length > 0) {
@@ -281,7 +281,7 @@ export function validateEnv(options: ValidateEnvOptions = {}): Env {
     const buildSchema = envSchema.partial().required({
       NEXT_PUBLIC_SUPABASE_URL: true,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: true,
-      SUPABASE_SERVICE_ROLE_KEY: true,
+      FOUNDATION_SUPABASE_SECRET_KEY: true,
     });
     const buildResult = buildSchema.safeParse(process.env);
     if (buildResult.success) {
@@ -486,7 +486,7 @@ export function checkCriticalEnvVars(): string[] {
   const critical = [
     "NEXT_PUBLIC_SUPABASE_URL",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-    "SUPABASE_SERVICE_ROLE_KEY",
+    "FOUNDATION_SUPABASE_SECRET_KEY",
   ] as const;
 
   for (const key of critical) {

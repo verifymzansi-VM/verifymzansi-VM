@@ -137,7 +137,6 @@ export function foundationWebsiteEnv(status, { root = process.cwd(), launchConfi
     FOUNDATION_PROJECT_REF: E2E_FIXTURE.projectRef,
     FOUNDATION_SUPABASE_PUBLISHABLE_KEY: status.publishableKey,
     FOUNDATION_SUPABASE_SECRET_KEY: status.secretKey,
-    SUPABASE_SERVICE_ROLE_KEY: status.secretKey,
     // Same switches as production (wrangler.toml [vars]).
     FOUNDATION_PASSWORD_AUTH_MODE: "native-captcha",
     FOUNDATION_REGISTRATION_ENABLED: "true",

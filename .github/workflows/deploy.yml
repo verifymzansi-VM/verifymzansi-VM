@@ -251,7 +251,7 @@ jobs:
         id: staging-build
         env:
           # The build only checks that a server key exists; it is not bundled.
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_FOUNDATION_SUPABASE_SECRET_KEY }}
+          FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.STAGING_FOUNDATION_SUPABASE_SECRET_KEY }}
         run: pnpm run build:cloudflare
       # The same record and rollback as production (docs/RUNBOOK.md, "Rollback
       # on Failure"), for the three staging Workers.
@@ -473,7 +473,6 @@ jobs:
           FOUNDATION_PROJECT_REF: ${{ secrets.FOUNDATION_PROJECT_REF }}
           FOUNDATION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_PUBLISHABLE_KEY }}
           FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
         run: pnpm run preflight:foundation -- --provisioned-runtime
       - name: Match public build settings to production bindings
         id: public-settings
@@ -491,7 +490,7 @@ jobs:
       - name: Validate production launch env
         id: validate-launch-env
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
+          FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
           FOUNDATION_PHONE_OTP_KEY: ${{ secrets.FOUNDATION_PHONE_OTP_KEY }}
           AFRICASTALKING_API_KEY: ${{ secrets.AFRICASTALKING_API_KEY }}
           AFRICASTALKING_USERNAME: ${{ secrets.AFRICASTALKING_USERNAME }}
@@ -564,7 +563,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
           FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
           FOUNDATION_PHONE_OTP_KEY: ${{ secrets.FOUNDATION_PHONE_OTP_KEY }}
           INTERNAL_JOBS_SECRET: ${{ secrets.INTERNAL_JOBS_SECRET }}
@@ -687,7 +685,6 @@ jobs:
           FOUNDATION_PROJECT_REF: ${{ secrets.FOUNDATION_PROJECT_REF }}
           FOUNDATION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_PUBLISHABLE_KEY }}
           FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
         run: |
           echo "Waiting for deployment to propagate..."
           sleep 30
