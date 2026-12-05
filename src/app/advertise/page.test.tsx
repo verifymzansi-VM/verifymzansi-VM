@@ -15,9 +15,13 @@ vi.mock("@/lib/constants/pricing", async (importOriginal) => ({
 // switched off, the branch kept for turning them off again. Both are on in
 // production (owner's decision of 22 November 2026); the
 // launch-configuration and foundation browser tests check the page as served.
+const switches = vi.hoisted(() => ({ youtubeLine: false }));
 vi.mock("@/lib/hidden-features", async (importOriginal) => ({
   ...(await importOriginal<typeof HiddenFeatures>()),
   SHOW_SPONSOR_OFFER: false,
+  get SHOW_ADVERTISE_YOUTUBE_LINE() {
+    return switches.youtubeLine;
+  },
 }));
 
 vi.mock("next/link", () => ({
@@ -57,6 +61,65 @@ vi.mock("@/lib/commercial/plans", () => ({
 describe("AdvertisePage", () => {
   beforeEach(() => {
     catalog.retail = RETAIL_OFFERS.map((offer) => ({ ...offer, planIds: {} }));
+    switches.youtubeLine = false;
+  });
+
+  it("offers our social media between 'Where your post appears' and the checks", async () => {
+    const { container } = render(await AdvertisePage());
+
+    const heading = screen.getByRole("heading", {
+      level: 2,
+      name: "Get seen on our social media too",
+    });
+    const section = heading.closest("section")!;
+    const order = Array.from(container.querySelectorAll("h2")).map((node) => node.id);
+    expect(order.indexOf("advertise-social-title")).toBe(
+      order.indexOf("advertise-areas-title") + 1
+    );
+    expect(order.indexOf("advertise-checks-title")).toBe(
+      order.indexOf("advertise-social-title") + 1
+    );
+
+    const text = section.textContent ?? "";
+    expect(text).toContain(
+      "With your permission, we share posts on our Facebook, Instagram, TikTok and YouTube: businesses, products and services, stays, tourism, events and markets."
+    );
+    expect(text).toContain(
+      "You choose yes or no when you submit your post, and you can change it in your dashboard."
+    );
+    expect(text).toContain("Sharing is our editorial choice and isn’t guaranteed.");
+    // The YouTube line waits until interviews are published.
+    expect(text).not.toMatch(/presenter/);
+
+    const contact = screen.getByRole("link", { name: "Interviews and proposals: contact us" });
+    expect(contact).toHaveAttribute("href", "/contact?topic=organisation_proposal");
+    expect(
+      section.querySelector("h3")?.textContent,
+      "the Follow us block sits under the section heading"
+    ).toBe("Follow us");
+    const accounts = Array.from(section.querySelectorAll("a[target='_blank']"));
+    expect(accounts).toHaveLength(4);
+    // Text links only: no filled button in the section.
+    for (const link of [contact, ...accounts]) expect(link.className).not.toMatch(/\bbg-/);
+    expect(section.querySelector("button")).toBeNull();
+  });
+
+  it("shows the YouTube line once its switch is on", async () => {
+    switches.youtubeLine = true;
+    render(await AdvertisePage());
+    expect(
+      screen.getByText(
+        "On YouTube, our presenter interviews clients about their businesses, products and services, and we run programmes on tourism, business, events and markets."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("answers 'Will you share my post on social media?'", async () => {
+    render(await AdvertisePage());
+    expect(screen.getByText("Will you share my post on social media?")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Only if you say yes\. You choose yes or no when you submit your post/)
+    ).toBeInTheDocument();
   });
 
   it("explains the Individual package only, with no chooser for a single choice", async () => {

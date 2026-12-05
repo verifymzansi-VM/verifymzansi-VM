@@ -6,6 +6,8 @@ import { tourismEventsShowroomBackground } from "@/components/showrooms/showroom
 import { StreamedShowroom } from "@/components/showrooms/streamed-showroom";
 import { DisableMobileAutoplay } from "@/contexts/autoplay-policy-context";
 
+import { OfficialSocialLinks } from "@/components/shared/official-social-links";
+import { getServerPublicRuntimeConfig } from "@/lib/public-runtime-config";
 import { PromotionsExplorer } from "./client";
 import { getRequiredVerifyMzansiCategorySeo } from "@/lib/seo/public-categories";
 
@@ -26,6 +28,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PromotionsPage() {
+  const { officialSocialLinks } = getServerPublicRuntimeConfig();
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
@@ -72,6 +75,16 @@ export default async function PromotionsPage() {
         <Suspense fallback={null}>
           <PromotionsExplorer />
         </Suspense>
+
+        <section aria-label="Our social media" className="container-page pb-10 lg:pb-12">
+          <OfficialSocialLinks
+            links={officialSocialLinks}
+            tone="light"
+            headingLevel={2}
+            description="We share stays, tourism, events and markets on our social media, with the poster's permission."
+            className="surface-card p-5 sm:p-6"
+          />
+        </section>
       </div>
     </DisableMobileAutoplay>
   );

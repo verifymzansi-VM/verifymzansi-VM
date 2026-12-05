@@ -11,25 +11,37 @@ describe("Footer", () => {
     vi.unstubAllEnvs();
   });
 
-  it("renders only configured official social links", () => {
-    vi.stubEnv("NEXT_PUBLIC_VERIFYMZANSI_FACEBOOK_URL", "https://facebook.com/verifymzansi");
-    vi.stubEnv(
-      "NEXT_PUBLIC_VERIFYMZANSI_LINKEDIN_URL",
-      "https://linkedin.com/company/verifymzansi"
-    );
-    vi.stubEnv("NEXT_PUBLIC_VERIFYMZANSI_X_URL", "");
+  it("shows the four official accounts under Follow us, opening each in a new tab", () => {
+    render(<Footer />);
+
+    expect(screen.getByRole("heading", { level: 3, name: "Follow us" })).toBeInTheDocument();
+    const accounts = [
+      ["VerifyMzansi on Facebook", "https://www.facebook.com/profile.php?id=61578385445302"],
+      ["@verify.mzansi on Instagram", "https://www.instagram.com/verify.mzansi/"],
+      ["@verifymzansi on TikTok", "https://www.tiktok.com/@verifymzansi"],
+      ["@VerifyMzansi on YouTube", "https://www.youtube.com/@verifymzansi"],
+    ] as const;
+    for (const [name, href] of accounts) {
+      const link = screen.getByRole("link", { name: `${name} (opens in a new tab)` });
+      expect(link).toHaveAttribute("href", href);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      // White names on the dark footer, never a filled button.
+      expect(link.className).toMatch(/\btext-white\b/);
+      expect(link.className).not.toMatch(/\bbg-/);
+    }
+    expect(screen.queryByRole("link", { name: /on X\b/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /LinkedIn/ })).not.toBeInTheDocument();
+  });
+
+  it("uses a set environment URL in place of the built-in one", () => {
+    vi.stubEnv("NEXT_PUBLIC_VERIFYMZANSI_FACEBOOK_URL", "https://www.facebook.com/verifymzansi");
 
     render(<Footer />);
 
-    expect(screen.getByRole("link", { name: "Facebook" })).toHaveAttribute(
-      "href",
-      "https://facebook.com/verifymzansi"
-    );
-    expect(screen.getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
-      "href",
-      "https://linkedin.com/company/verifymzansi"
-    );
-    expect(screen.queryByRole("link", { name: "X" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "VerifyMzansi on Facebook (opens in a new tab)" })
+    ).toHaveAttribute("href", "https://www.facebook.com/verifymzansi");
   });
 
   it("draws the band's Post for free in gold, and hides the band where the page asks", () => {

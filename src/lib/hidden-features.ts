@@ -5,8 +5,10 @@
  * Every switch is on (true) in production and in every build, by the owner's
  * decision of 22 November 2026: hide nothing while the site is pre-launch (sign-up
  * is invite only and the owner checks each function before inviting anyone).
- * One stays off because what it shows is not built (the review of launch
- * checklist item 71): SHOW_PACKAGE_TEAMS.
+ * Two stay off because what they show does not exist yet: SHOW_PACKAGE_TEAMS
+ * (not built; the review of launch checklist item 71) and
+ * SHOW_ADVERTISE_YOUTUBE_LINE (no interviews published yet; social media plan
+ * owner decision 8.1 item 11).
  * Changing a switch is a frontend change that needs the owner's approval.
  *
  * Typed as `boolean`, not as the literal, so the code on both sides of each
@@ -109,3 +111,12 @@ export const SHOW_BUSINESS_STOREFRONT: boolean = true;
  * /api/listings/[id]/copy answers 404.
  */
 export const SHOW_POST_COPY: boolean = true;
+
+/**
+ * The YouTube line in "Get seen on our social media too" on Advertise: our
+ * presenter's interviews with clients and our programmes on tourism, business,
+ * events and markets. Off until the first interviews are published (social
+ * media plan, owner decision 8.1 item 11); the rest of the section shows
+ * either way.
+ */
+export const SHOW_ADVERTISE_YOUTUBE_LINE: boolean = false;

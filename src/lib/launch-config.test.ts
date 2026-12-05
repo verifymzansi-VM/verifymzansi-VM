@@ -23,9 +23,11 @@ afterEach(() => {
   vi.resetModules();
 });
 
-/** Switches that stay off because what they show is not built (the review of
- * launch checklist item 71): package teams (item 15). Every other switch is on. */
-const STILL_OFF = new Set(["SHOW_PACKAGE_TEAMS"]);
+/** Switches that stay off because what they show does not exist yet: package
+ * teams (not built; the review of launch checklist item 71, item 15) and the
+ * Advertise YouTube line (no interviews published yet; social media plan owner
+ * decision 8.1 item 11). Every other switch is on. */
+const STILL_OFF = new Set(["SHOW_PACKAGE_TEAMS", "SHOW_ADVERTISE_YOUTUBE_LINE"]);
 
 describe("launch configuration switches", () => {
   for (const value of [undefined, "0", "", "true", "yes", " 1"])

@@ -210,6 +210,14 @@ export default function PrivacyPolicyPage() {
         "Information may therefore go outside South Africa, to the United Kingdom, the European Union, the United States and Kenya. We use only providers bound by agreements that protect it to a standard substantially similar to POPIA (section 72).",
       ],
     },
+    {
+      id: "social-media",
+      navLabel: "Our social media",
+      title: "Our social media",
+      content: [
+        "We run official accounts on Facebook, Instagram, TikTok and YouTube. Links to them open those platforms, whose own privacy policies apply. Our website does not use their tracking pixels or embedded feeds.",
+      ],
+    },
   ] as const;
 
   const sections: LegalSection[] = [
@@ -293,7 +301,7 @@ export default function PrivacyPolicyPage() {
       <main id="main-content" className="flex-1">
         <LegalDocument
           title="Privacy Policy"
-          meta="Updated November 2026"
+          meta="Updated December 2026"
           description="How we collect, use and protect your personal information under POPIA."
           breadcrumbs={[{ label: "Privacy Policy" }]}
           sections={sections}

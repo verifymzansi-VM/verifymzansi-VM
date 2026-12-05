@@ -17,10 +17,9 @@ export function PublicRuntimeConfigBridge() {
       data-turnstile-site-key={config.turnstileSiteKey}
       data-cf-image-resizing={String(config.cfImageResizing)}
       data-social-facebook-url={config.officialSocialLinks.facebook}
-      data-social-youtube-url={config.officialSocialLinks.youtube}
-      data-social-x-url={config.officialSocialLinks.x}
+      data-social-instagram-url={config.officialSocialLinks.instagram}
       data-social-tiktok-url={config.officialSocialLinks.tiktok}
-      data-social-linkedin-url={config.officialSocialLinks.linkedin}
+      data-social-youtube-url={config.officialSocialLinks.youtube}
     />
   );
 }

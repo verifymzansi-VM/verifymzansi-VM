@@ -1,16 +1,15 @@
+import {
+  OFFICIAL_SOCIAL_LINK_DEFAULTS,
+  type OfficialSocialLinkConfig,
+} from "@/lib/official-social-links";
+
 export interface PublicRuntimeConfig {
   appUrl: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
   turnstileSiteKey: string;
   cfImageResizing: boolean;
-  officialSocialLinks: {
-    facebook?: string;
-    youtube?: string;
-    x?: string;
-    tiktok?: string;
-    linkedin?: string;
-  };
+  officialSocialLinks: OfficialSocialLinkConfig;
 }
 
 export const PUBLIC_RUNTIME_CONFIG_ELEMENT_ID = "vmz-public-config";
@@ -22,6 +21,20 @@ function normalizeString(value: unknown): string | undefined {
 
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/** An https URL, or undefined for an empty or malformed value. */
+function normalizeHttpsUrl(value: unknown): string | undefined {
+  const trimmed = normalizeString(value);
+  if (!trimmed) {
+    return undefined;
+  }
+
+  try {
+    return new URL(trimmed).protocol === "https:" ? trimmed : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function normalizeBoolean(value: unknown): boolean | undefined {
@@ -48,11 +61,10 @@ function readEnvConfig(): Partial<PublicRuntimeConfig> {
     turnstileSiteKey: normalizeString(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY),
     cfImageResizing: normalizeBoolean(process.env.NEXT_PUBLIC_CF_IMAGE_RESIZING),
     officialSocialLinks: {
-      facebook: normalizeString(process.env.NEXT_PUBLIC_VERIFYMZANSI_FACEBOOK_URL),
-      youtube: normalizeString(process.env.NEXT_PUBLIC_VERIFYMZANSI_YOUTUBE_URL),
-      x: normalizeString(process.env.NEXT_PUBLIC_VERIFYMZANSI_X_URL),
-      tiktok: normalizeString(process.env.NEXT_PUBLIC_VERIFYMZANSI_TIKTOK_URL),
-      linkedin: normalizeString(process.env.NEXT_PUBLIC_VERIFYMZANSI_LINKEDIN_URL),
+      facebook: normalizeHttpsUrl(process.env.NEXT_PUBLIC_VERIFYMZANSI_FACEBOOK_URL),
+      instagram: normalizeHttpsUrl(process.env.NEXT_PUBLIC_VERIFYMZANSI_INSTAGRAM_URL),
+      tiktok: normalizeHttpsUrl(process.env.NEXT_PUBLIC_VERIFYMZANSI_TIKTOK_URL),
+      youtube: normalizeHttpsUrl(process.env.NEXT_PUBLIC_VERIFYMZANSI_YOUTUBE_URL),
     },
   };
 }
@@ -74,11 +86,10 @@ function readDomConfig(): Partial<PublicRuntimeConfig> {
     turnstileSiteKey: normalizeString(element.dataset.turnstileSiteKey),
     cfImageResizing: normalizeBoolean(element.dataset.cfImageResizing),
     officialSocialLinks: {
-      facebook: normalizeString(element.dataset.socialFacebookUrl),
-      youtube: normalizeString(element.dataset.socialYoutubeUrl),
-      x: normalizeString(element.dataset.socialXUrl),
-      tiktok: normalizeString(element.dataset.socialTiktokUrl),
-      linkedin: normalizeString(element.dataset.socialLinkedinUrl),
+      facebook: normalizeHttpsUrl(element.dataset.socialFacebookUrl),
+      instagram: normalizeHttpsUrl(element.dataset.socialInstagramUrl),
+      tiktok: normalizeHttpsUrl(element.dataset.socialTiktokUrl),
+      youtube: normalizeHttpsUrl(element.dataset.socialYoutubeUrl),
     },
   };
 }
@@ -93,12 +104,24 @@ function mergeConfig(
     supabaseAnonKey: envConfig.supabaseAnonKey ?? domConfig.supabaseAnonKey ?? "",
     turnstileSiteKey: envConfig.turnstileSiteKey ?? domConfig.turnstileSiteKey ?? "",
     cfImageResizing: envConfig.cfImageResizing ?? domConfig.cfImageResizing ?? false,
+    // The official accounts are built in; a set environment value overrides one.
     officialSocialLinks: {
-      facebook: envConfig.officialSocialLinks?.facebook ?? domConfig.officialSocialLinks?.facebook,
-      youtube: envConfig.officialSocialLinks?.youtube ?? domConfig.officialSocialLinks?.youtube,
-      x: envConfig.officialSocialLinks?.x ?? domConfig.officialSocialLinks?.x,
-      tiktok: envConfig.officialSocialLinks?.tiktok ?? domConfig.officialSocialLinks?.tiktok,
-      linkedin: envConfig.officialSocialLinks?.linkedin ?? domConfig.officialSocialLinks?.linkedin,
+      facebook:
+        envConfig.officialSocialLinks?.facebook ??
+        domConfig.officialSocialLinks?.facebook ??
+        OFFICIAL_SOCIAL_LINK_DEFAULTS.facebook,
+      instagram:
+        envConfig.officialSocialLinks?.instagram ??
+        domConfig.officialSocialLinks?.instagram ??
+        OFFICIAL_SOCIAL_LINK_DEFAULTS.instagram,
+      tiktok:
+        envConfig.officialSocialLinks?.tiktok ??
+        domConfig.officialSocialLinks?.tiktok ??
+        OFFICIAL_SOCIAL_LINK_DEFAULTS.tiktok,
+      youtube:
+        envConfig.officialSocialLinks?.youtube ??
+        domConfig.officialSocialLinks?.youtube ??
+        OFFICIAL_SOCIAL_LINK_DEFAULTS.youtube,
     },
   };
 }
