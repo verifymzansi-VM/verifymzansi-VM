@@ -221,6 +221,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 978. Terms posting-v7: the institution badge (item 88, plan B5) (no file rows: Terms text outside the checked scope) | approved by plan, 2 Dec 2026 (B5) | The Terms page says what the 'Member of' an institution badge means and what an organisation (an institution or a sponsor) sees, and that a programme suspended for abuse ends its sponsored places at once; repeated package and enforcement sentences and the old 'standard placement' line are trimmed. Members tick the posting terms again before their next post or edit (the same tick as today). |
 | 979. Partner programme (items 48 and 50) (and the group 979 part of 7 rows elsewhere) | approved by owner 2026-12-04 (plan B7 of 4 December, approved in words) | A printable Partner guide page; the partner page asks the partner to accept the partner agreement and shows the 20% rule, payouts and the guide link; a 'Were you referred by a partner?' code box on new members' dashboards; staff see each partner's agreement and amount due and record payouts, with no custom rate or Mark paid. |
 | 980. Platform audit Phase 1–3 fixes (bundle splitting, CSRF client migration, LCP, CSS split) | awaiting owner | Nothing on screen: internal performance and bundle-splitting updates preserving existing layouts, styling, and user flows. |
+| 981. "Your event has ended" notice (no file rows: email and bell wording only) | approved by owner 2026-12-06 (answer: 'Yes, change it') | When the clean-up removes an event because it has ended, its owner gets "Event ended" in the bell and the email "Your event has ended" instead of "Post deleted". Every other deletion keeps "Post deleted". |
 
 Questions for the owner:
 
@@ -6016,6 +6017,29 @@ No visual or UX changes: client components migrate CSRF imports from `@/lib/util
 | `src/hooks/use-filter-organisations.ts` | rewiring | Group 980: add `desktopOnly` option so hidden desktop filter sidebars do not fetch `/api/organisations/search?purpose=filter` on phones. | Nothing on screen. | keep | awaiting owner | 2026-12-05 | 470402f176f1 |
 | `src/styles/video-mode.css` | rewiring | Group 980: split `/video-mode` CSS rules out of root `globals.css` into a route-scoped stylesheet. | Nothing on screen. | keep | awaiting owner | 2026-12-05 | 6dd30925ac9e |
 | `src/styles/viewer.css` | rewiring | Group 980: split `[data-viewer-theme]` and `.viewer-*` CSS rules out of root `globals.css` into a viewer-scoped stylesheet. | Nothing on screen. | keep | awaiting owner | 2026-12-05 | 3b1cff7d38bb |
+
+### 981. "Your event has ended" notice
+
+Email and bell wording only: no file in the checked scope changes, so this
+group has no file rows. Database update `20261205222536_event_ended_notice.sql`
+(pending, apply first) gives an event deleted because it has ended its own
+notice kind, `event_ended`, instead of `post_deleted`. Text outside the checked
+scope: `src/lib/foundation/restored-notifications-route.ts` (bell) and
+`src/lib/services/email.ts` (email).
+
+Bell: 'Event ended', 'Your event has ended, so it was removed with its photos
+and videos.', linking to My posts (`/dashboard/listings`), same level as 'Post
+deleted'.
+
+Email subject: 'Your event has ended'.
+
+> Your event has ended and was removed from VerifyMzansi. You can post a new
+> event from your dashboard.
+
+Button 'View your account' (to `/dashboard`), as for 'Post deleted'. Every
+other deletion keeps 'Post deleted'.
+
+Decision: approved by owner 2026-12-06 (answer: 'Yes, change it').
 
 <!-- frontend-ledger:end -->
 

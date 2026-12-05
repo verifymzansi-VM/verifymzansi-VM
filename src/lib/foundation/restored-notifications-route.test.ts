@@ -225,6 +225,8 @@ it("presents every account event kind the database adds", async () => {
     "post_kept",
     "draft_deletion_warning",
     "post_deleted",
+    // 20261205222536_event_ended_notice.sql
+    "event_ended",
     "slot_renewal_reminder",
     // 20261118072601_staff_data_minimisation.sql
     "privacy_request_approved",
@@ -248,6 +250,25 @@ it("presents every account event kind the database adds", async () => {
     expect(n.title.length).toBeGreaterThan(0);
     expect(n.href).toMatch(/^\/[a-z]/);
   }
+});
+it("tells the owner an event ended instead of that a post was deleted", async () => {
+  rpc.mockResolvedValueOnce({
+    data: {
+      items: [{ ...notice, kind: "event_ended", post_id: null, warning_reason: null }],
+      unread_count: 1,
+    },
+    error: null,
+  });
+  const response = await handleRestoredNotifications(
+    new NextRequest("https://verifymzansi.com/api/notifications"),
+    "GET"
+  );
+  expect((await response.json()).notifications[0]).toMatchObject({
+    title: "Event ended",
+    message: "Your event has ended, so it was removed with its photos and videos.",
+    href: "/dashboard/listings",
+    type: "info",
+  });
 });
 it("leaves out a notice of a kind this release does not know instead of failing the bell", async () => {
   rpc.mockResolvedValueOnce({
