@@ -97,6 +97,21 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Moderation queue checks the reviewer once, 5 December 2026
+
+`20261205201625_moderation_queue_checks_reviewer_once.sql` is pending (see the
+applied register). One replaced body,
+`internal.get_frontend_staff_moderation_queue(text,integer)`: it reads the
+reviewer's accepted ID review and single-administrator mode once, instead of
+calling `internal.queue_conflict` for every waiting post twice, and applies the
+same rule to each post (no accepted ID review of their own, or their own post
+outside single-administrator mode). Same total, items, order, reply and grants;
+no command, argument, table or index changes. With 1,500 posts waiting the queue
+fell from about 7 s to under 0.1 s on Postgres 17 (data-volume test,
+`docs/testing/capacity-model.md`). Read-only preflight:
+`../preflight/20261205201625_moderation_queue_checks_reviewer_once.check.sql`
+("update not applied" before, "already applied" after).
+
 ## Staff governance, accounts, alerts and retention: review follow-ups, 5 December 2026
 
 `20261205185608_staff_governance_accounts_alerts_retention.sql` is pending (see
@@ -10182,5 +10197,8 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (apply in production, then merge)
 - `20261205185608_staff_governance_accounts_alerts_retention.sql`: pending;
   apply-first (apply in production, then merge)
+- `20261205201625_moderation_queue_checks_reviewer_once.sql`: pending;
+  apply-first (before its pull request merges; it adds nothing the live website
+  could reject)
 
 <!-- applied-register:end -->

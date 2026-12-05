@@ -8,8 +8,19 @@
 //
 //   pnpm test:data-volume                 12 months, 7 timed runs a command
 //   pnpm test:data-volume -- --month 6    another point of the plan
+//   pnpm test:data-volume -- --postgres   real Postgres 17 (the SQL lint
+//                                          gate's throwaway Docker container)
+//   pnpm test:data-volume -- --before-after <update.sql>
+//       replays up to the update before it, times, applies the update, times
+//       the reads again and fails when any read's reply changed (random()
+//       is seeded before each call, so the showroom's tie-breaks repeat)
+//   pnpm test:data-volume -- --postgres --explain <folder>
+//       also writes each read's nested plans (auto_explain: analyze, buffers)
+//   pnpm test:data-volume -- --postgres --keep   leaves the seeded container
+//       running (remove it with docker rm -f afterwards)
 //
-// Local only: no Docker, no hosted database, nothing sent anywhere. Too slow
+// Local only: no hosted database, nothing sent anywhere (--postgres needs the
+// local Docker daemon and its container has no network). Too slow
 // for CI's required lanes and check:push (a few minutes); run it by hand
 // after a change to a read command, an index or the planning figures.
 //
@@ -24,7 +35,11 @@
 // conservative pass.
 import { performance } from "node:perf_hooks";
 import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { judge, loadBudgets, volumeAt } from "./lib/data-volume.mjs";
+import { openPostgresDb } from "./lib/data-volume-postgres.mjs";
+import { listUpdates } from "./lib/foundation-replay.mjs";
 import { lit, openLimitsDb } from "./lib/limits-sql-harness.mjs";
 import { acceptIdentity } from "./lib/limits-sql-fixtures.mjs";
 
@@ -33,8 +48,22 @@ const option = (name, fallback) => {
   const index = args.indexOf(name);
   return index === -1 ? fallback : Number(args[index + 1]);
 };
+const text = (name) => {
+  const index = args.indexOf(name);
+  return index === -1 ? undefined : args[index + 1];
+};
 const MONTH = option("--month", 12);
 const RUNS = option("--runs", 7);
+const POSTGRES = args.includes("--postgres");
+const BEFORE_AFTER = text("--before-after");
+const EXPLAIN_DIR = POSTGRES ? text("--explain") : undefined;
+let through;
+if (BEFORE_AFTER) {
+  const updates = listUpdates();
+  const index = updates.indexOf(BEFORE_AFTER);
+  if (index < 1) throw new Error(`--before-after: unknown update ${BEFORE_AFTER}`);
+  through = updates[index - 1];
+}
 
 const budgets = loadBudgets();
 const v = volumeAt(budgets, MONTH);
@@ -42,7 +71,18 @@ const a = budgets.assumptions;
 const log = (message) => console.log(`[${(performance.now() / 1000).toFixed(0)} s] ${message}`);
 log(`Seeding month ${MONTH} at ${budgets.planningFigures.multiplier}x: ${JSON.stringify(v)}`);
 
-const h = await openLimitsDb();
+const h = await openLimitsDb(
+  POSTGRES
+    ? {
+        db: await openPostgresDb({
+          through,
+          keep: args.includes("--keep"),
+          log: (line) => log(line),
+        }),
+      }
+    : { through }
+);
+if (POSTGRES) log(`Postgres ${h.db.settings}`);
 const databaseBytes = async () =>
   Number(await h.one(`select pg_database_size(current_database())`));
 const emptyBytes = await databaseBytes();
@@ -412,6 +452,8 @@ const CASES = [
 ];
 
 let lastReplyBytes = 0;
+let lastReply = "";
+let lastNotices = "";
 /** Runs `sql` as the case's caller, timing only the command. */
 async function timed(caller, sql) {
   const user = caller?.id ? caller : null;
@@ -430,13 +472,17 @@ async function timed(caller, sql) {
       }
     : { role: role ?? "postgres" };
   await h.db.exec(`select set_config('request.jwt.claim.sub',${lit(user?.id ?? "")},false),
-      set_config('request.jwt.claims',${lit(JSON.stringify(claims))},false); ${role ? `set role ${role};` : ""}`);
+      set_config('request.jwt.claims',${lit(JSON.stringify(claims))},false); ${role ? `set role ${role};` : ""}
+      ${BEFORE_AFTER ? "select setseed(0.5);" : ""}`);
   try {
     const started = performance.now();
     const result = await h.db.query(sql);
-    const ms = performance.now() - started;
+    // Real Postgres reports psql's own timing; the embedded one is in-process.
+    const ms = result.ms ?? performance.now() - started;
+    if (h.db.notices) lastNotices = h.db.notices();
     const value = Object.values(result.rows[0] ?? {})[0];
-    lastReplyBytes = Buffer.byteLength(JSON.stringify(value ?? null));
+    lastReply = JSON.stringify(value ?? null);
+    lastReplyBytes = Buffer.byteLength(lastReply);
     if (
       value === null ||
       value === undefined ||
@@ -453,39 +499,102 @@ async function timed(caller, sql) {
   }
 }
 
-const results = [];
-const problems = [];
-for (const item of CASES) {
-  const ms = [];
-  try {
-    for (let i = 0; i <= RUNS; i += 1) {
-      // A write that takes one person's turn gets a fresh verified member
-      // each run (made before the clock starts).
-      let caller = item.as;
-      if (caller === "verified") {
-        caller = await h.member(`dv-verified-${item.journey}-${i}`);
-        await acceptIdentity(h, caller);
+const readJourneys = new Set(budgets.journeys.filter((j) => j.kind === "read").map((j) => j.id));
+const AUTO_EXPLAIN = `load 'auto_explain'; set auto_explain.log_min_duration=5;
+  set auto_explain.log_analyze=on; set auto_explain.log_buffers=on;
+  set auto_explain.log_nested_statements=on; set auto_explain.log_level=notice;`;
+
+/** Times every case (only the reads with `readsOnly`); returns results, replies and problems. */
+async function measure({ readsOnly = false, explainDir } = {}) {
+  const results = [];
+  const problems = [];
+  const replies = new Map();
+  for (const item of CASES) {
+    if (readsOnly && !readJourneys.has(item.journey)) continue;
+    const ms = [];
+    try {
+      for (let i = 0; i <= RUNS; i += 1) {
+        // A write that takes one person's turn gets a fresh verified member
+        // each run (made before the clock starts).
+        let caller = item.as;
+        if (caller === "verified") {
+          caller = await h.member(`dv-verified-${item.journey}-${i}`);
+          await acceptIdentity(h, caller);
+        }
+        const time = await timed(caller, item.sql(i));
+        if (i > 0) ms.push(time); // run 0 warms the caches
       }
-      const time = await timed(caller, item.sql(i));
-      if (i > 0) ms.push(time); // run 0 warms the caches
+      if (readJourneys.has(item.journey)) replies.set(item.command, lastReply);
+      results.push({
+        journey: item.journey,
+        command: item.command,
+        rows: item.rows,
+        ms,
+        replyBytes: lastReplyBytes,
+      });
+      if (explainDir && readJourneys.has(item.journey)) {
+        await h.db.exec(AUTO_EXPLAIN);
+        await timed(item.as, item.sql(0));
+        await h.db.exec(`set auto_explain.log_min_duration=-1;`);
+        const file = `${item.command.replace(/[^a-z0-9]+/gi, "-").replace(/-$/, "")}.txt`;
+        writeFileSync(path.join(explainDir, file), lastNotices.replace(/\r/g, ""));
+      }
+    } catch (error) {
+      problems.push(`${item.command}: ${error.message}`);
     }
-    results.push({
-      journey: item.journey,
-      command: item.command,
-      rows: item.rows,
-      ms,
-      replyBytes: lastReplyBytes,
-    });
-  } catch (error) {
-    problems.push(`${item.command}: ${error.message}`);
   }
+  return { results, problems, replies };
+}
+
+if (EXPLAIN_DIR) mkdirSync(EXPLAIN_DIR, { recursive: true });
+// With --before-after both passes time the reads only (the writes would change
+// what the reads see). The proof of "same results" compares the ids each read
+// returns, in order, called once just before and once just after the update:
+// the seeded posts age with the clock (one ends about every 2 minutes, and
+// totals, relevance scores and the showroom's New lift move with it), so the
+// two calls are made back to back rather than minutes apart.
+const before = await measure({
+  readsOnly: Boolean(BEFORE_AFTER),
+  explainDir: BEFORE_AFTER ? undefined : EXPLAIN_DIR,
+});
+let after;
+const changed = [];
+if (BEFORE_AFTER) {
+  const ids = (value, out = []) => {
+    if (Array.isArray(value)) for (const item of value) ids(item, out);
+    else if (value && typeof value === "object")
+      for (const [key, item] of Object.entries(value))
+        if (key === "id" && typeof item === "string") out.push(item);
+        else ids(item, out);
+    return out;
+  };
+  const capture = async () => {
+    const replies = new Map();
+    for (const item of CASES.filter((c) => readJourneys.has(c.journey))) {
+      await timed(item.as, item.sql(0));
+      replies.set(item.command, ids(JSON.parse(lastReply)).join(","));
+    }
+    return replies;
+  };
+  const was = await capture();
+  log(`Applying ${BEFORE_AFTER} ...`);
+  await h.db.exec(readFileSync(`database/foundation/updates/${BEFORE_AFTER}`, "utf8"));
+  const now = await capture();
+  for (const [command, list] of was)
+    if (now.get(command) !== list)
+      changed.push(
+        `${command}: ${list.split(",").length} ids before, ${now.get(command).split(",").length} after, or in another order`
+      );
+  after = await measure({ readsOnly: true, explainDir: EXPLAIN_DIR });
 }
 await h.db.close();
 
-const { rows, failures } = judge(results, budgets);
 const f = (n) => `${n.toFixed(n < 10 ? 1 : 0)} ms`;
+const where = POSTGRES ? `Postgres (${h.db.settings})` : "embedded Postgres";
+const { results, problems } = after ?? before;
+const { rows, failures } = judge(results, budgets);
 console.log(
-  `\nMonth ${MONTH} at ${budgets.planningFigures.multiplier}x, median of ${RUNS} runs after one warm-up:\n`
+  `\nMonth ${MONTH} at ${budgets.planningFigures.multiplier}x on ${where}, median of ${RUNS} runs after one warm-up${after ? `, with ${BEFORE_AFTER}` : ""}:\n`
 );
 console.log("| Journey | Command | Rows behind it | Median | Slowest | Budget | Pass | Reply |");
 console.log("| ------- | ------- | -------------- | ------ | ------- | ------ | ---- | ----- |");
@@ -493,13 +602,28 @@ for (const row of rows)
   console.log(
     `| ${row.journey} | ${row.command} | ${row.rows} | ${f(row.medianMs)} | ${f(row.maxMs)} | ${row.budgetMs} ms | ${row.pass ? "yes" : "**no**"} | ${(row.replyBytes / 1024).toFixed(1)} KB |`
   );
+if (after) {
+  const beforeRows = new Map(judge(before.results, budgets).rows.map((r) => [r.command, r]));
+  console.log(`\nBefore and after ${BEFORE_AFTER} (same seeded rows):\n`);
+  console.log("| Command | Before | After | Same ids, same order |");
+  console.log("| ------- | ------ | ----- | -------------------- |");
+  for (const row of rows)
+    console.log(
+      `| ${row.command} | ${f(beforeRows.get(row.command).medianMs)} | ${f(row.medianMs)} | ${changed.some((c) => c.startsWith(`${row.command}:`)) ? "**no**" : "yes"} |`
+    );
+}
 const mb = (bytes) => `${(bytes / 1048576).toFixed(1)} MB`;
 console.log(`
 Database size: ${mb(emptyBytes)} empty, ${mb(seededBytes)} seeded (${mb(seededBytes - emptyBytes)} of data).`);
 for (const table of largest) console.log(`  ${table.name.padEnd(45)} ${mb(Number(table.bytes))}`);
-for (const problem of problems) console.error(`::error::Could not measure ${problem}`);
+for (const problem of [...before.problems, ...(after ? problems : [])])
+  console.error(`::error::Could not measure ${problem}`);
+for (const change of changed)
+  console.error(`::error::Replied differently after ${BEFORE_AFTER}: ${change}`);
 for (const row of failures)
   console.error(
     `::error::${row.command} took ${f(row.medianMs)}, over the ${row.journey} budget of ${row.budgetMs} ms`
   );
-process.exit(failures.length || problems.length ? 1 : 0);
+process.exit(
+  failures.length || before.problems.length || problems.length || changed.length ? 1 : 0
+);

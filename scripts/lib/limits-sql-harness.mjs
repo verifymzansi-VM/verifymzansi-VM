@@ -66,9 +66,13 @@ export function emailOfLength(n) {
   return value;
 }
 
-/** Opens the replayed schema with the fixtures; the caller closes `db`. */
-export async function openLimitsDb() {
-  const { db } = await replayFoundation();
+/**
+ * Opens the replayed schema with the fixtures; the caller closes `db`. With
+ * `db`, uses that already replayed database (the data-volume test's real
+ * Postgres) instead; with `through`, the embedded replay stops after that update.
+ */
+export async function openLimitsDb({ db: given, through } = {}) {
+  const db = given ?? (await replayFoundation({ through })).db;
   await db.exec(FIXTURES);
 
   const one = async (sql, params) => Object.values((await db.query(sql, params)).rows[0] ?? {})[0];

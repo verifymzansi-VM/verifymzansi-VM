@@ -121,6 +121,8 @@ benchmarked on Google's guidance (see `benchmarks` in the budget file):
 ```sh
 pnpm test:data-volume                # 12 months at 5x (a few minutes)
 pnpm test:data-volume -- --month 6   # another point; --runs N changes the 7 timed runs
+pnpm test:data-volume -- --postgres  # real Postgres 17 in Docker (see below)
+pnpm test:data-volume -- --before-after <update.sql>   # times reads without and with an update
 ```
 
 It replays `candidate.sql` and every update into the embedded Postgres of the
@@ -149,6 +151,20 @@ videos, views and likes, sponsorships and organisations.
 The embedded Postgres runs in WebAssembly on one thread, so its times are slower
 than the hosted database: a pass is a conservative pass, and a command over
 budget is a finding to check on the hosted database before changing SQL.
+
+`--postgres` runs the same seed in real Postgres 17: the throwaway, network-less
+container of the SQL lint gate (the Supabase Postgres image production runs,
+with its default settings: shared_buffers 128 MB, work_mem 4 MB), timed with
+psql's own `\timing` inside the container. `--explain <folder>` also writes each
+read's nested plans (auto_explain with analyze and buffers), and `--keep` leaves
+the seeded container running for `explain` by hand. `--before-after <update>`
+replays up to the update before it, times the reads, applies the update and
+times them again; it fails when any read returns other ids, or the same ids in
+another order, called back to back just before and just after the update (the
+seeded posts age with the clock, so totals, relevance scores and the showroom's
+New lift move between calls minutes apart; `random()` is seeded before each
+call). Times on the development PC's Docker vary by up to about 50% from one run
+to the next, so compare medians of whole runs, not single commands.
 
 ## Results
 
@@ -194,7 +210,7 @@ enquiries 14 MB, accounts 8 MB.
    faster than this embedded one, they miss the budget before 6 months at 5x.
    This extends the known finding that search sorts every match on disk.
 2. **The staff moderation queue** grows with the posts waiting: 1 s with 1,500
-   waiting (a 2-day backlog at 5x).
+   waiting (a 2-day backlog at 5x). Fixed on 5 December (see Real Postgres).
 3. **A member's post list and dashboard** take about 0.3 to 0.4 s for an owner
    with 250 posts at every volume: the cost is per own post, not the site's
    size, and the post list reply is 153 KB.
@@ -203,6 +219,82 @@ enquiries 14 MB, accounts 8 MB.
 5. Post pages, enquiries, ID checks, sign-up, enquiry sending and checkout stay
    flat.
 
-These are database changes for another item; nothing was tuned here. Check the
-slow commands on the hosted database (with `explain analyze`) before changing
-them.
+### Real Postgres, 5 December 2026
+
+The same 12-month seed in real Postgres 17 (`--postgres`; median of 7 runs; the
+range is three whole runs on the development PC):
+
+| Command (journey)                                  | Embedded | Postgres, before  | Postgres, after update | Budget |
+| -------------------------------------------------- | -------- | ----------------- | ---------------------- | ------ |
+| showroom_feed, home (visit-home)                   | 2,460 ms | 610 to 1,270 ms   | unchanged              | 200 ms |
+| showroom_feed, market in one city (visit-home)     | 2,877 ms | 540 to 990 ms     | unchanged              | 200 ms |
+| search_post_cards, market newest (browse)          | 3,156 ms | 500 to 1,060 ms   | unchanged              | 200 ms |
+| search_post_cards, category and province (browse)  | 541 ms   | 100 to 160 ms     | unchanged (passes)     | 200 ms |
+| search_post_cards, text 'toyota' (browse)          | 2,672 ms | 470 to 960 ms     | unchanged              | 200 ms |
+| search_post_cards, two words in market (browse)    | 2,278 ms | 420 to 920 ms     | unchanged              | 200 ms |
+| search_post_cards, price low to high (browse)      | 3,118 ms | 510 to 1,240 ms   | unchanged              | 200 ms |
+| search_post_cards, page 100 (browse)               | 3,028 ms | 570 to 1,430 ms   | unchanged              | 200 ms |
+| list_my_frontend_posts_v2, 250 posts (my-posts)    | 352 ms   | 360 to 1,100 ms   | unchanged              | 200 ms |
+| get_my_dashboard, 250 posts (my-posts)             | 402 ms   | 650 to 1,440 ms   | unchanged              | 200 ms |
+| get_frontend_staff_moderation_queue (staff-review) | 1,023 ms | 6,290 to 7,270 ms | **21 to 36 ms**        | 200 ms |
+
+Every other command stays well inside its budget on Postgres (post page 6 to 10
+ms, enquiries 2 to 6 ms, ID-check queue 19 to 40 ms, writes 6 to 80 ms).
+
+Where the time goes (auto_explain plans, `--explain`):
+
+1. **Showroom and search: the public eligibility check on every match.** Each
+   read finds its candidate posts quickly (a sequential scan of the search
+   documents, about 17 ms for 21,226 rows), then evaluates
+   `private.public_eligible_posts` (live status, a usable paid slot with its
+   payment, photo and video limits, the owner's access, restrictions, closures
+   and content holds) once per candidate: about 0.05 ms each through primary-key
+   lookups, 0.85 to 1.1 s for 18,000 to 21,000 candidates. Search needs every
+   match because it returns an exact `total` and a count per category
+   (`facets`); the showroom needs every live post because its fair order scores
+   them all. The page itself is cheap (a top-24 heap sort, about 22 ms); there
+   is no sort on disk, and no index can help, because the cost is the check, not
+   finding or ordering the rows. Category and province together narrow the
+   candidates to about 1,600 and pass.
+2. **Staff moderation queue: a per-row function call.** It called
+   `internal.queue_conflict` for each of the 1,500 waiting posts, twice (total
+   and page), and each call looked up the reviewer's own ID review and
+   single-administrator mode again: about 1.2 ms a post. Fixed by
+   `20261205201625_moderation_queue_checks_reviewer_once.sql`, which reads the
+   reviewer's two facts once and applies the same rule; the same ids come back
+   in the same order (`--before-after`; on the embedded Postgres the queue went
+   from 354 ms to 36 ms in the same run), and the database behaviour suites of
+   one-person admin mode and the staff tools pass.
+3. **My posts and dashboard: nested SQL functions, per post.** Each post's end
+   date goes through `internal.post_shown_until`, `internal.slot_chain_end` and
+   `internal.slot_chain_paid_end`. SQL functions with their own `search_path`
+   are never inlined, and Postgres 17 plans a SQL function called from another
+   one again on every call, so each post costs 1 to 3 ms (the dashboard computes
+   it for all 250 posts for its counts, the post list for each of its 100).
+   Rewriting the same three functions in plpgsql (whose plans are kept) took
+   about half the time in a test, not enough for the budget. Also in
+   `internal.frontend_owner_post`, the photo lookup starts from the owner's 750
+   photos (the planner expects 4) instead of the post's 3.
+
+### What still misses the budget (needs an owner decision)
+
+- **Search and the showroom.** Smallest design: keep public eligibility as a
+  column of `private.post_search_documents` (written by the projection whenever
+  a post, its slot, its payment, the owner's access, a restriction or a hold
+  changes, and checked by the nightly sweep), so the per-post check becomes a
+  filter on a column. Expected gain from the plans: search about 0.5 to 1 s down
+  to about 60 to 100 ms, the showroom to about 100 to 150 ms. The risk is a
+  stale column showing a post that should be hidden, so every writer of those
+  inputs must refresh it. A second step for search, as OLX and Gumtree do:
+  newest-first keyset pages from an index on (published_at desc, post_id desc)
+  for live posts, with an approximate total and no exact counts on deep pages;
+  that changes the reply (`total`, `facets`) and the page links, so the website
+  changes with it. The showroom's fair order stays as it is either way.
+- **My posts and dashboard.** Smallest design: one set-based read of every end
+  date for an owner's posts (one query over their slots and renewal chains) used
+  by the post list and the dashboard instead of one nested call per post, and
+  the photo lookup started from the post. It touches the slot-chain rules that
+  payments and renewals rely on, so it is a reviewed change of its own, not an
+  index. Expected: under 100 ms for 250 posts.
+
+Nothing above changes which posts show or their order.
