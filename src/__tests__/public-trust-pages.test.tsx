@@ -140,6 +140,14 @@ describe("public trust pages", () => {
       screen.getByText(/ask a person to look again at an automatic ID decision/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/eServices portal/)).toBeInTheDocument();
+    // Our social media accounts: links only, no pixels or embedded feeds.
+    expect(screen.getByRole("heading", { name: "Our social media" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "We run official accounts on Facebook, Instagram, TikTok and YouTube. Links to them open those platforms, whose own privacy policies apply. Our website does not use their tracking pixels or embedded feeds."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText("Updated December 2026")).toBeInTheDocument();
     // Cookies and browser storage, as the site sets them.
     expect(
       screen.getByRole("heading", { name: "Cookies and browser storage" })

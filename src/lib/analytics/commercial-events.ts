@@ -41,17 +41,24 @@ let queue: CommercialEvent[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let listening = false;
 
-function trafficSource(): string | undefined {
-  if (typeof document === "undefined" || !document.referrer) return undefined;
+/** Where a visit came from, judged by its referrer alone. */
+export function trafficSourceFor(referrer: string, ownHost: string): string | undefined {
+  if (!referrer) return undefined;
   try {
-    const host = new URL(document.referrer).hostname;
-    if (host === window.location.hostname) return "internal";
+    const host = new URL(referrer).hostname;
+    if (host === ownHost) return "internal";
     if (/google|bing|duckduckgo|yahoo/.test(host)) return "search";
-    if (/facebook|instagram|tiktok|twitter|x\.com|linkedin|whatsapp/.test(host)) return "social";
+    if (/facebook|instagram|tiktok|youtube|youtu\.be|twitter|x\.com|linkedin|whatsapp/.test(host))
+      return "social";
     return "referral";
   } catch {
     return undefined;
   }
+}
+
+function trafficSource(): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  return trafficSourceFor(document.referrer, window.location.hostname);
 }
 
 function send(events: CommercialEvent[]) {

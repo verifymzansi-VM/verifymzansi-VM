@@ -22,7 +22,9 @@ function sourceFor(medium: string | undefined, referrerHost: string | undefined)
   if (medium && /social/i.test(medium)) return "SOCIAL" as const;
   if (
     referrerHost &&
-    /facebook|instagram|tiktok|twitter|x\.com|linkedin|whatsapp/.test(referrerHost)
+    /facebook|instagram|tiktok|youtube|youtu\.be|twitter|x\.com|linkedin|whatsapp/.test(
+      referrerHost
+    )
   )
     return "SOCIAL" as const;
   if (referrerHost && /google|bing|duckduckgo|yahoo/.test(referrerHost)) return "ORGANIC" as const;

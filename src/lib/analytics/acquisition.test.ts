@@ -24,6 +24,16 @@ describe("acquisition touch", () => {
     });
   });
 
+  it("counts visits from YouTube as social", () => {
+    for (const referrer of [
+      "https://www.youtube.com/",
+      "https://m.youtube.com/watch?v=abc",
+      "https://youtu.be/abc",
+    ]) {
+      expect(buildAcquisitionTouch("", "/", referrer, now)).toMatchObject({ source: "SOCIAL" });
+    }
+  });
+
   it("ignores direct visits and malformed codes", () => {
     expect(buildAcquisitionTouch("", "/", "", now)).toBeNull();
     expect(buildAcquisitionTouch("?ref=<script>", "/", "", now)).toBeNull();
