@@ -159,9 +159,30 @@ describe("public trust pages", () => {
     ).toBeGreaterThan(0);
     expect(
       screen.getByText(
-        /no longer linked to your account; an invoice made out to you keeps the name and address on it/
+        /no longer linked to your account; an invoice made out to you keeps the name, address and registration number on it/
       )
     ).toBeInTheDocument();
+    // Review follow-ups (item 56): each line matches what the code does.
+    const policy = document.body.textContent ?? "";
+    for (const line of [
+      // Partner copy: 30 days after acceptance, 5 days after any other final decision.
+      "Didit's copy is deleted within 30 days of the final decision (after any request for a person to look again)",
+      // internal.account_erasure_hold.
+      "Erasure waits while a payment, refund or invoice is unresolved, a report on your account or posts is open, or a fraud or legal hold applies.",
+      // auth.audit_log_entries swept after 30 days; R2 deletes backups after 35 days.
+      "Sign-in records are deleted after 30 days.",
+      "Our database backups are kept for 35 days",
+      "taps are limited per visitor to make numbers hard to collect in bulk",
+      // Didit's IP analysis is compared with the check's start.
+      "Didit also notes the network address and kind of device used for the check",
+      "your posts leave public view within minutes",
+      // Lifting a ban deletes its banned_identities row.
+      "If the ban is lifted, these are no longer kept for the ban.",
+      // Terms licence: "to run and promote the Platform".
+      "We may show and share your posts (text, photos and videos) to run and promote VerifyMzansi",
+    ])
+      expect(policy).toContain(line);
+    expect(policy).not.toMatch(/cannot be collected in bulk/);
     // Never claims what the site does not do.
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/records a replay/i);
