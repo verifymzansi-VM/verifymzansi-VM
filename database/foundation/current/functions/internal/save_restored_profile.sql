@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION internal.save_restored_profile(p_expected_revision in
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare actor uuid:=internal.price_draft_actor(); saved jsonb; location_result jsonb; p private.profiles;
+declare actor uuid:=internal.price_draft_actor(); p private.profiles;
 begin
   -- Identity/locality commands take this lock before profile rows. Keep that
   -- order when composing the two native commands to avoid a lock inversion.
@@ -15,12 +15,9 @@ begin
   perform internal.price_draft_actor();
   if (p_province is null) <> (p_city is null) then
     raise exception 'select a province and city together' using errcode='22023',detail='location_invalid'; end if;
-  saved:=internal.save_my_profile(p_expected_revision,p_display_name,p_bio);
+  perform internal.save_my_profile(p_expected_revision,p_display_name,p_bio);
   if p_province is not null then
-    location_result:=internal.confirm_verification_locality(p_province,p_city);
-    if location_result->>'reused' is distinct from 'true' and (saved->>'revision')::integer=p_expected_revision then
-      update private.profiles set revision=revision+1,updated_at=statement_timestamp() where account_id=actor;
-    end if;
+    perform internal.confirm_verification_locality(p_province,p_city);
   end if;
   select * into strict p from private.profiles where account_id=actor;
   perform internal.price_draft_actor();

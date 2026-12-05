@@ -13,6 +13,8 @@ begin
   if p_phone is null or p_phone !~ '^\+27[0-9]{9}$' then
     raise exception 'valid phone number required' using errcode='22023';end if;
   reason_text:=internal.privacy_text(p_reason,10,500);
+  if length(regexp_replace(reason_text,U&'[\0009-\000D\0020\0085\00A0\1680\180E\2000-\200F\2028\2029\202F\205F\2060-\2064\3000\FEFF]','','g'))<10 then
+    raise exception 'check the request text' using errcode='22023';end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone-release:'||p_phone,2702));
   actor:=internal.staff_actor('account:restore');now_at:=clock_timestamp();
   -- The number's unreleased rows under running bans, locked; how many carry a

@@ -11,7 +11,7 @@ declare candidate record; numbers integer:=0; challenges integer; proofs integer
   acceptances integer; signup_acceptances integer; choice_events integer; histories integer:=0; cases uuid[];
   attempt_names integer; checks integer; ask_reasons integer; disclosures integer; mode_events integer; overdue integer;
   return_reasons integer; business_details integer:=0; business_checks integer:=0; business_check private.frontend_business_checks;
-  changed boolean;
+  changed boolean; clear_details boolean;
 begin
   -- The encrypted ID number goes with the selfie: once the selfie is deleted
   -- or due, unless its identity record is kept (internal.identity_record_kept).
@@ -92,12 +92,25 @@ begin
   -- communication choice history, together). Each batch takes the oldest
   -- closed accounts that still hold such rows, so the sweep never stalls on
   -- accounts already cleared.
-  delete from private.verification_localities where owner_id in(select x.user_id from private.account_closures x
+  -- The place waits while a legal hold or a fraud hold is open; fraud hold
+  -- writers take the account's lock, so it is checked again under it.
+  localities:=0;
+  for candidate in
+    select x.user_id from private.account_closures x
     where x.closed_at<statement_timestamp()-interval '30 days'
       and not exists(select 1 from private.legal_holds h where h.subject_id=x.user_id and h.released_at is null)
+      and not exists(select 1 from private.evidence_cases c join private.evidence_fraud_holds h on h.case_id=c.id
+        where c.subject_id=x.user_id and h.closed_at is null)
       and exists(select 1 from private.verification_localities l where l.owner_id=x.user_id)
-    order by x.closed_at limit p_limit);
-  get diagnostics localities=row_count;
+    order by x.closed_at limit p_limit
+  loop
+    if not pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(candidate.user_id::text,2408)) then continue; end if;
+    delete from private.verification_localities l where l.owner_id=candidate.user_id
+      and not exists(select 1 from private.legal_holds h where h.subject_id=candidate.user_id and h.released_at is null)
+      and not exists(select 1 from private.evidence_cases c join private.evidence_fraud_holds h on h.case_id=c.id
+        where c.subject_id=candidate.user_id and h.closed_at is null);
+    if found then localities:=localities+1; end if;
+  end loop;
   delete from private.posting_terms_acceptances where owner_id in(select x.user_id from private.account_closures x
     where x.closed_at<statement_timestamp()-interval '30 days'
       and not exists(select 1 from private.legal_holds h where h.subject_id=x.user_id and h.released_at is null)
@@ -143,9 +156,13 @@ begin
   -- changes what a business shows. The oldest is never kept waiting, and one
   -- that is not the latest ends at its own date, so every record goes. An
   -- open legal hold on the owner or fraud hold on the case keeps everything.
+  -- A check never decided of an account closed over 30 days ago is withdrawn
+  -- and its details cleared at once (222).
   for candidate in
     select x.id,x.owner_id from private.frontend_business_checks x
-    where x.decided_at is not null
+    where ((x.decided_at is null and exists(select 1 from private.account_closures c where c.user_id=x.owner_id
+        and c.closed_at<statement_timestamp()-interval '30 days'))
+      or (x.decided_at is not null
       and (greatest(coalesce(x.revoked_at,x.expires_at,x.decided_at),case when x.kind='cipc_link' then
           (select coalesce(root.revoked_at,root.expires_at) from private.frontend_cipc_latest_result l
             join private.frontend_cipc_latest_result root on root.business_id=l.linked_business_id and root.owner_id=l.owner_id
@@ -162,7 +179,7 @@ begin
             or exists(select 1 from private.frontend_business_check_messages m where m.check_id=x.id)
             or exists(select 1 from private.frontend_cipc_documents d where d.check_id=x.id)
             or exists(select 1 from private.frontend_cipc_reviews r where r.check_id=x.id
-              and (r.representative_email is not null or r.callback_record is not null)))))
+              and (r.representative_email is not null or r.callback_record is not null)))))))
       and not internal.evidence_fraud_held(x.id)
       and not exists(select 1 from private.legal_holds h where h.subject_id=x.owner_id and h.released_at is null)
     order by x.decided_at,x.id limit p_limit
@@ -170,10 +187,21 @@ begin
     if not pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(candidate.owner_id::text,2408)) then continue; end if;
     -- Revocations and hold writers take the same lock: read the check and the
     -- holds again under it.
-    select * into business_check from private.frontend_business_checks x where x.id=candidate.id and x.decided_at is not null;
+    select * into business_check from private.frontend_business_checks x where x.id=candidate.id;
     if not found or internal.evidence_fraud_held(candidate.id)
       or exists(select 1 from private.legal_holds h where h.subject_id=candidate.owner_id and h.released_at is null) then continue; end if;
-    if greatest(coalesce(business_check.revoked_at,business_check.expires_at,business_check.decided_at),
+    clear_details:=false;
+    if business_check.decided_at is null then
+      if not exists(select 1 from private.account_closures c where c.user_id=candidate.owner_id
+          and c.closed_at<statement_timestamp()-interval '30 days') then continue; end if;
+      update private.evidence_cases set status='closed',claimed_by=null,claim_expires_at=null,claim_nonce=null,version=version+1
+        where id=candidate.id and status='open';
+      update private.frontend_business_checks set status='withdrawn',decided_at=statement_timestamp(),updated_at=statement_timestamp()
+        where id=candidate.id and decided_at is null;
+      update private.evidence_artifacts set retain_until=least(coalesce(retain_until,'infinity'::timestamptz),statement_timestamp())
+        where case_id=candidate.id and state='clean';
+      clear_details:=true;
+    elsif greatest(coalesce(business_check.revoked_at,business_check.expires_at,business_check.decided_at),
         case when business_check.kind='cipc_link' then
           (select coalesce(root.revoked_at,root.expires_at) from private.frontend_cipc_latest_result l
             join private.frontend_cipc_latest_result root on root.business_id=l.linked_business_id and root.owner_id=l.owner_id
@@ -186,7 +214,10 @@ begin
           and (o.decided_at,o.id)<(business_check.decided_at,business_check.id))) then
       delete from private.frontend_business_checks where id=candidate.id;
       business_checks:=business_checks+1;
-    elsif coalesce(business_check.revoked_at,business_check.decided_at)<statement_timestamp()-interval '30 days' then
+    else
+      clear_details:=coalesce(business_check.revoked_at,business_check.decided_at)<statement_timestamp()-interval '30 days';
+    end if;
+    if clear_details then
       update private.frontend_business_checks set visit_address=null,visit_report=null
         where id=candidate.id and (visit_address is not null or visit_report is not null);
       changed:=found;
