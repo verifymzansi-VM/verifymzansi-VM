@@ -83,6 +83,149 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Staff governance, accounts, alerts and retention: review follow-ups, 5 December 2026
+
+`20261205185608_staff_governance_accounts_alerts_retention.sql` is pending (see
+the applied register). Launch checklist item 56, package DB-2. One new column
+(`lost_email_alerts.send_tries`), one new check constraint
+(`identity_checks_consent_pair_check`), one new trigger
+(`identity_check_consent_fixed`) and 13 replaced bodies; no command, argument,
+result shape or grant is added or removed.
+
+- **Staff roles.** An admin lowered by an approved proposal cannot be lowered
+  further at once for 7 days: that is a proposal another admin approves. A
+  waiting proposal whose proposer no longer has the authority to make it is
+  withdrawn when someone proposes a change for the same person.
+- **Identity bans.** Approval is refused (PT409 `subject_is_admin`, "End this
+  person's admin role first") while any account sharing the banned ID
+  fingerprint, revoked reviews included, holds an active admin role. The check
+  takes the staff roles lock that role grants and admin invitation claims take.
+- **ID check consent.** The consent version and time are set together (check
+  constraint) and never change after insert (trigger, 55000
+  `identity_check_consent_fixed`).
+- **Emails.** A gift reminder skipped while its member could not sign in is sent
+  once they can again (at most 6 tries, while the gift still ends within 3
+  days). The staff deadline emails never fail the request, appeal or report that
+  caused them. A lost-email alert is offered at most 3 times (owner, 28
+  November): then it no longer holds newer alerts back and the staff Operations
+  page lists it first among the stuck emails (kind `lost_email_alert`). Privacy
+  request notices that can never be sent because the account's address no longer
+  matches are reported as lost a day after queuing (last 30 days, last error
+  `address_changed`). An invoice email is skipped (the answer reads `void`, the
+  link is not replaced) when the account closed or cannot sign in after the job
+  claimed it.
+- **Places and profiles.** Setting or changing the verified place, from either
+  page, moves the profile revision on once.
+- **Phone release reasons** need 10 visible characters (spaces, no-break and
+  zero-width characters do not count).
+- **Appeals** lock the warning's report or the content hold before reading it,
+  so the daily clean-up (which skips locked rows) cannot delete it mid-appeal;
+  an appeal sent while it is being deleted is refused.
+- **Retention.** A closed account's place and its change history wait while a
+  fraud hold on any of its cases is open (owner, 28 November), checked again
+  under the account's lock. A business check never decided, of an account closed
+  over 30 days ago, is withdrawn, its case closed, its files due for deletion
+  and its details cleared.
+
+Apply-first: no result changes shape and the live website reads every answer as
+before. It refuses with 55000 if an ID check holds only one consent field.
+Read-only preflight (expect `applied` false and `half_consent` 0):
+
+```sql
+select exists(select 1 from pg_attribute where attrelid='private.lost_email_alerts'::regclass
+    and attname='send_tries' and not attisdropped) as applied,
+  (select count(*) from private.identity_checks
+    where (consent_version is null)<>(consented_at is null)) as half_consent,
+  (select count(*) from private.lost_email_alerts where sent_at is null) as unsent_alerts,
+  (select count(*) from private.frontend_staff_role_changes where status='proposed') as role_proposals,
+  (select count(*) from private.frontend_business_checks x join private.account_closures c on c.user_id=x.owner_id
+    where x.decided_at is null and c.closed_at<now()-interval '30 days') as closed_undecided_checks;
+```
+
+Behaviour tests: `scripts/test-foundation-staff-governance-follow-ups.mjs`.
+
+## Money, lost days and packages: review follow-ups, 5 December 2026
+
+`20261205181518_money_lost_days_packages_follow_ups.sql` is pending (see the
+applied register). One new column (`payment_refund_requests.send_http_status`),
+14 replaced function bodies and one new optional argument
+(`api.add_lost_days(..., p_expected_ids uuid[])`); nothing removed or renamed.
+
+- **Add lost days** locks the member's grants without waiting (PT409
+  `lost_days_busy`, never a deadlock with a post activation or a refund),
+  serialises one request id (the same id for two members is refused for the
+  second), checks the staff rules again after its waits, refuses a member the
+  staff member referred as a partner, and, when the website sends the preview's
+  item ids, refuses if the running terms changed (PT409 `lost_days_changed`).
+- **One remedy per failure.** A running term that got money back by a part
+  refund that kept it running gets no lost days, and a term that got lost days
+  gets no such part refund (PT409 `remedy_already_given`); a refund that ends
+  the paid days stays possible.
+- **Whole-amount refund paths** (whole payment, one slot, Ozow) refuse after a
+  part refund instead of returning more than is left (PT409
+  `refund_more_than_left`).
+- **Term-ending notice**: none for slots added to a package; one more, keyed by
+  the new end date, when lost days move a term after its notice.
+- **Package renewal** no longer answers with another package order open at Ozow
+  (PT409 `package_order_open`). The staff Packages list shows packages with a
+  problem first among its 200. Removing a team member moves their enquiries with
+  the posts that move. A sponsor invoice that starts a new programme run marks
+  the earlier invoices' places ended.
+- **Ozow refund calls** keep the HTTP status of a refused call when the worker
+  sends `http_status` (the refund record guard allows that one field with a
+  refused or stuck send).
+
+Apply-first: no result gains a field, so the live website only shows the new
+refusals as its generic error until the matching website deploys. Read-only
+preflight (expect `applied` false and `both_remedies` 0):
+
+```sql
+select to_regprocedure('internal.add_lost_days(text,integer,text,uuid,uuid[])') is not null as applied,
+  (select count(*) from private.lost_day_additions) as lost_day_additions,
+  (select count(*) from private.payment_refund_requests r join private.entitlements e on e.payment_id = r.payment_id
+     and (r.payment_line_id = e.payment_line_id or r.payment_line_id is null)
+   where r.kind = 'refunded' and not r.ends_paid_days and r.status in ('applied','awaiting_approval','approved','sent')
+     and exists(select 1 from private.lost_day_additions a where a.entitlement_id = e.id
+       and a.starts_after = a.starts_before)) as both_remedies;
+```
+
+Behaviour tests: `scripts/test-foundation-money-follow-ups.mjs`.
+
+## Sessions end; second sign-in step, 5 December 2026
+
+`20261205172924_session_limits_and_member_second_step.sql` is pending (see the
+applied register). Launch checklist item 53. One new internal function
+(`internal.member_second_step`, executable by no API role) and five replaced
+bodies; no API command, argument, table, trigger or grant is added or removed.
+
+- **Sessions end.** `internal.retention_operations` (the 5-minute retention job)
+  ends every session signed in more than 90 days ago or unused for more than 30
+  days (the latest of its sign-in, update and refresh times), at most `p_limit`
+  per run, with its refresh tokens; its result gains `auth_sessions`. The ended
+  session cannot refresh, and every member and staff check refuses it at once
+  ("live session required"). Supabase's own time-box and inactivity settings
+  need the Pro plan; this job does the same on the Free plan and stays as a
+  backstop after.
+- **Second sign-in step.** An account with a verified authenticator app passes
+  the member checks only with a session raised to aal2 (token and session row):
+  otherwise 42501 `second_step_required`. An organisation administrator or an
+  account holding a live business sticker (approved, not withdrawn, unexpired)
+  without an app is refused 42501 `second_step_setup_required`, with no grace
+  period. The rule runs in `internal.price_draft_actor` (so
+  `get_my_account_context` and `internal.organisation_actor`),
+  `internal.consent_actor`, `internal.account_closing_actor` and
+  `internal.frontend_self_review_actor`. `internal.staff_actor` is unchanged.
+
+Website-first: the live website would show the two refusals as an error page
+instead of sending the person to `/account/two-step`. The update adds no API
+command and no field to a result the website reads strictly, so the website that
+understands the refusals can deploy first (it does nothing until they appear);
+apply straight after the deploy. A code rollback after the update is applied
+leaves organisation administrators and sticker businesses without an app on an
+error page, and members with an app unable to enter their code, so fix forward
+instead of reverting the website. Behaviour tests:
+`scripts/test-foundation-member-second-step.mjs`.
+
 ## Partner programme, 4 December 2026
 
 `20261204101513_partner_programme.sql` is pending (see the applied register).
@@ -9932,13 +10075,19 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
 - `20261204101513_partner_programme.sql`: applied 2026-12-04 18:45 UTC;
-  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor (Claude
-  in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in the page
-  (update 0100028b5cb6c430810ebffe);
-  preflight before: "partner programme: update not applied; partners: 0, active
-  partners: 0, commissions: 0, referred accounts: 0"; after: all 9 reviewed
-  function bodies match the update and private.partner_payouts exists, partners
-  still 0; production fingerprint after it (fingerprint.sql, read-only) matched
-  the full replay (except the known schema grant difference)
+  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor
+  (Claude in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in
+  the page (update 0100028b5cb6c430810ebffe); preflight before: "partner
+  programme: update not applied; partners: 0, active partners: 0, commissions:
+  0, referred accounts: 0"; after: all 9 reviewed function bodies match the
+  update and private.partner_payouts exists, partners still 0; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
+- `20261205172924_session_limits_and_member_second_step.sql`: pending;
+  website-first (apply straight after its pull request merges and deploys)
+- `20261205181518_money_lost_days_packages_follow_ups.sql`: pending; apply-first
+  (apply in production, then merge)
+- `20261205185608_staff_governance_accounts_alerts_retention.sql`: pending;
+  apply-first (apply in production, then merge)
 
 <!-- applied-register:end -->

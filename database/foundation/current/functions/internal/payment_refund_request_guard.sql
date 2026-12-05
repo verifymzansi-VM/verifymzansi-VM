@@ -20,7 +20,9 @@ begin
   -- The request, its reference, amount, account, channel and Ozow transaction
   -- never change. A waiting record is approved, applied or declined once; an
   -- API record is then sent once and settles once (applied, failed or
-  -- returned). Only Ozow's facts and the send bookkeeping change in between.
+  -- returned). Only Ozow's facts and the send bookkeeping change in between
+  -- (the send bookkeeping includes the HTTP status of a refused call,
+  -- 20261205181518_money_lost_days_packages_follow_ups.sql).
   if tg_op = 'INSERT' then
     if new.account_id is distinct from (select p.owner_id from private.payments p where p.id = new.payment_id) then
       raise exception 'a refund is the paid amount, for the account that paid' using errcode='23514';
@@ -89,7 +91,7 @@ begin
       when old.status = 'applied' and old.released_activations is null then array['released_activations']
       else '{}'::text[] end
       || case when old.channel = 'manual' then '{}'::text[]
-        else ozow_facts || array['send_attempts','last_send_at'] end;
+        else ozow_facts || array['send_attempts','last_send_at','send_http_status'] end;
   elsif old.status = 'awaiting_approval' and new.status = 'declined' then
     allowed := array['status','declined_by','declined_at','decline_reason'];
   elsif old.status = 'awaiting_approval' and old.channel <> 'api' and new.status = 'applied' then
@@ -98,11 +100,11 @@ begin
     allowed := array['status','approved_by','approved_at'];
   elsif old.channel = 'api' and old.status = 'approved' and new.status in ('sent', 'failed') then
     allowed := array['status','sent_at','send_attempts','last_send_at','send_outcome','failed_at','failure_reason',
-      'closed_by','close_reason'];
+      'closed_by','close_reason','send_http_status'];
   elsif old.channel = 'api' and old.status = 'sent' and new.status = 'applied' then
     allowed := array['status','applied_at'] || ozow_facts;
   elsif old.channel = 'api' and old.status = 'sent' and new.status = 'failed' then
-    allowed := array['status','failed_at','failure_reason','closed_by','close_reason'] || ozow_facts;
+    allowed := array['status','failed_at','failure_reason','closed_by','close_reason','send_http_status'] || ozow_facts;
   elsif old.channel = 'api' and old.status = 'sent' and new.status = 'returned' then
     allowed := array['status','returned_at'] || ozow_facts;
   else

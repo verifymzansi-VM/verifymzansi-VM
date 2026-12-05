@@ -5,7 +5,12 @@ import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
 import type { FoundationAuthenticatedApi } from "@/lib/foundation/authenticated-api";
-import type { FoundationAccountContext } from "@/lib/foundation/account-context";
+import {
+  FoundationAccountContextError,
+  type FoundationAccountContext,
+} from "@/lib/foundation/account-context";
+import { memberSecondStepOf } from "@/lib/foundation/error-reasons";
+import { memberTwoStepHref, type MemberSecondStep } from "@/lib/foundation/auth-navigation";
 import { enforceMutationRequest } from "@/lib/utils/mutation-guard";
 import type { Logger } from "@/lib/utils/logger";
 import { parseJsonRequest } from "@/lib/utils/api";
@@ -32,6 +37,37 @@ export type FoundationRefusal = {
   /** Seconds until the request may be made again (sent as Retry-After too). */
   retryAfter?: number;
 };
+
+/**
+ * The second sign-in step a failed command was refused for
+ * (internal.member_second_step), read from the database error or the account
+ * read that carries it, directly or as the cause of a wrapping error.
+ */
+export function thrownMemberSecondStep(error: unknown): MemberSecondStep | null {
+  let current = error;
+  for (let depth = 0; depth < 3 && current && typeof current === "object"; depth++) {
+    if (current instanceof FoundationAccountContextError) return current.secondStep;
+    const step = memberSecondStepOf(current as Parameters<typeof memberSecondStepOf>[0]);
+    if (step) return step;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return null;
+}
+
+/** The refusal sent for a command the second sign-in step would allow: the
+ * member's screen opens the two-step page (code second_step_required). */
+export function memberSecondStepRefusal(step: MemberSecondStep): FoundationRefusal {
+  return {
+    status: 403,
+    error:
+      step === "setup"
+        ? "Set up an authenticator app to continue."
+        : "Enter the code from your authenticator app to continue.",
+    reason: "second_step_required",
+    code: "second_step_required",
+    redirectUrl: memberTwoStepHref(step, "/dashboard"),
+  };
+}
 
 /** The GoTrue-verified caller given to a command that asks for it. */
 type FoundationOwnerCaller = {
@@ -165,7 +201,8 @@ export async function handleFoundationOwnerRoute<T>({
       })
     );
   } catch (error) {
-    const known = refusal(error);
+    const step = thrownMemberSecondStep(error);
+    const known = step ? memberSecondStepRefusal(step) : refusal(error);
     if (known?.status === 403)
       recordSecurityEvent({
         event: "request.permission_denied",

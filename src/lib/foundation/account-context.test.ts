@@ -61,3 +61,26 @@ it.each([
   });
   expect(rpc).toHaveBeenCalledTimes(1);
 });
+it.each([
+  ["second_step_required", "code"],
+  ["second_step_setup_required", "setup"],
+  ["recent_sign_in_required", null],
+])("names the second sign-in step a refusal with reason %s asks for", async (details, step) => {
+  const rpc = vi.fn().mockResolvedValue({
+    data: null,
+    error: { code: "42501", message: "PRIVATE_DATABASE_DETAIL", details },
+  });
+  await expect(readFoundationAccountContext(client(rpc))).rejects.toMatchObject({
+    reason: "forbidden",
+    secondStep: step,
+  });
+  // A reason only counts with the code the list records for it.
+  const other = vi.fn().mockResolvedValue({
+    data: null,
+    error: { code: "XX000", message: "PRIVATE_DATABASE_DETAIL", details },
+  });
+  await expect(readFoundationAccountContext(client(other))).rejects.toMatchObject({
+    reason: "unavailable",
+    secondStep: null,
+  });
+});

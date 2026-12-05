@@ -9,7 +9,10 @@ import {
 import { FoundationStaffCommandError } from "./staff-command";
 import {
   LOST_DAYS,
+  LOST_DAYS_CHANGED_MESSAGE,
+  LOST_DAYS_EXPECTED_MAX,
   LOST_DAYS_REASON,
+  LOST_DAYS_REUSED_MESSAGE,
   type LostDaysMove,
   type LostDaysTerm,
 } from "@/lib/admin/lost-days";
@@ -38,14 +41,23 @@ const REFUSALS: ReadonlyMap<FoundationErrorReason, [number, string]> = new Map([
     "lost_days_limit",
     [
       409,
-      "A slot can get at most 30 lost days in all, and this would go over. Refund the member instead.",
+      "A paid term can get at most 30 lost days in all, and this would go over. Refund the member instead.",
     ],
   ],
   ["lost_days_busy", [409, "The member's slots changed just now. Check them again, then retry."]],
+  ["lost_days_changed", [409, LOST_DAYS_CHANGED_MESSAGE]],
   [
-    "lost_days_request_reused",
-    [409, "This change was already sent with other details. Reload the page and start again."],
+    "remedy_already_given",
+    [
+      409,
+      "Money was already refunded for a running slot of this member. Give one remedy only: no lost days as well.",
+    ],
   ],
+  [
+    "staff_referred_customer",
+    [403, "Another staff member must add days for a member you referred as a partner."],
+  ],
+  ["lost_days_request_reused", [409, LOST_DAYS_REUSED_MESSAGE]],
   ["lost_days_days_invalid", [422, `Choose ${LOST_DAYS.min} to ${LOST_DAYS.max} days.`]],
   [
     "lost_days_reason_required",
@@ -143,21 +155,41 @@ export async function previewLostDays(
   };
 }
 
-/** Adds `days` to every running paid slot and package of the member. */
+/** A command the database does not know with these arguments: PostgREST
+ * finds no such function, so nothing ran. */
+const unknownCommand = (error: DatabaseError) =>
+  error?.code === "PGRST202" || error?.code === "42883";
+
+/** Adds `days` to every running paid slot and package of the member.
+ * `expectedIds` are the term ids the preview showed: with
+ * 20261205181518_money_lost_days_packages_follow_ups.sql applied the database
+ * refuses (lost_days_changed) when the running terms are no longer exactly
+ * those. Against a database without that update the 5-argument command is
+ * unknown (nothing ran), so the same request is sent once more without the
+ * ids, as before; the request id keeps a repeat from adding days twice. */
 export async function addLostDays(
   api: FoundationAuthenticatedApi,
-  input: { email: string; days: number; reason: string; requestId: string }
+  input: {
+    email: string;
+    days: number;
+    reason: string;
+    requestId: string;
+    expectedIds: readonly string[];
+  }
 ): Promise<{ days: number; repeated: boolean; items: LostDaysMove[] }> {
-  const { data, error } = await api.rpc(
+  const args = {
+    p_email: input.email.trim(),
+    p_days: input.days,
+    p_reason: input.reason.trim(),
+    p_request_id: input.requestId,
+  };
+  let { data, error } = await api.rpc(
     "add_lost_days",
-    {
-      p_email: input.email.trim(),
-      p_days: input.days,
-      p_reason: input.reason.trim(),
-      p_request_id: input.requestId,
-    },
+    { ...args, p_expected_ids: input.expectedIds.map((id) => id.toLowerCase()) },
     { get: false }
   );
+  if (unknownCommand(error))
+    ({ data, error } = await api.rpc("add_lost_days", args, { get: false }));
   if (error) refuse(error);
   const result = parse(addResult, data);
   if (result.request_id !== input.requestId.toLowerCase() || result.days !== input.days)
@@ -195,4 +227,6 @@ export const lostDaysAddInput = z.object({
   days: z.number().int().min(LOST_DAYS.min).max(LOST_DAYS.max),
   reason: z.string().trim().min(LOST_DAYS_REASON.min).max(LOST_DAYS_REASON.max),
   requestId: z.uuid(),
+  // The term ids the preview showed (the database refuses if they changed).
+  expectedIds: z.array(z.uuid()).min(1).max(LOST_DAYS_EXPECTED_MAX),
 });

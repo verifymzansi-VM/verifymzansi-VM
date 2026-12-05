@@ -13,6 +13,10 @@ begin
   if explanation is null or explanation ~ U&'[\0001-\0008\000B-\000C\000E-\001F\007F\202A-\202E\2066-\2069\FEFF]' then raise exception 'appeal reason required' using errcode='22023';end if;
   perform internal.lock_verification_subject(actor);
   perform internal.frontend_self_review_actor();
+  perform 1 from private.reports r join private.frontend_report_action_receipts c on c.report_id=r.id
+    join private.frontend_account_warnings w on w.receipt_id=c.id
+    where c.id=p_action and w.account_id=actor for share of r;
+  perform 1 from private.frontend_content_holds h where h.id=p_action and h.account_id=actor for share;
   select * into x from private.frontend_appealable_actions where id=p_action and account_id=actor;
   if not found or not x.appealable then raise exception 'decision cannot be appealed' using errcode='PT409';end if;
   select * into a from private.frontend_appeals where action_id=p_action;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/auth/require-staff";
 import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
 import { createLogger } from "@/lib/utils/logger";
-import { formatSaLongDate } from "@/lib/utils/format";
+import { formatSaLongDate, formatStaffPerson } from "@/lib/utils/format";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -107,9 +107,7 @@ export default async function GovernanceEnforcementPage() {
                   <div className="min-w-0 space-y-1">
                     <p className="text-sm font-medium">
                       {/* Short names can repeat; the account reference tells them apart. */}
-                      {r.display_name
-                        ? `${r.display_name} · ${r.account_id.slice(0, 8)}…`
-                        : `${r.account_id.slice(0, 8)}…`}{" "}
+                      {formatStaffPerson(r.display_name, r.account_id)}{" "}
                       <Badge variant={r.kind === "ban" ? "destructive" : "secondary"}>
                         {r.kind === "ban" ? "Banned" : "Suspended"}
                       </Badge>{" "}

@@ -7,9 +7,9 @@ import { staffCommandRefusal } from "@/lib/foundation/staff-command";
 import {
   BLOCKED_PHONE_PATTERN,
   proposePhoneRelease,
-  RELEASE_REASON,
   reviewPhoneRelease,
 } from "@/lib/foundation/phone-releases";
+import { releaseReasonValid } from "@/lib/admin/phone-release-reason";
 
 const log = createLogger("GovernancePhoneRelease");
 
@@ -24,7 +24,8 @@ const schema = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("propose"),
     phone,
-    reason: z.string().trim().min(RELEASE_REASON.min).max(RELEASE_REASON.max),
+    // At least 10 visible characters, at most 500, as the database counts them.
+    reason: z.string().max(2000).trim().refine(releaseReasonValid),
   }),
   // The request the staff member saw, named by the time it was asked.
   z.strictObject({

@@ -12,6 +12,9 @@ AS $function$
     where g.id=p_entitlement and g.owner_id=p_owner and g.source='retail_paid' and g.status='active'
       and g.ends_at-g.starts_at>=interval '180 days' and g.ends_at>clock_timestamp()
       and pay.status='complete' and pay.owner_id=g.owner_id
+      -- 91: slots added to a package end with it: the package's own term
+      -- carries its one notice.
+      and pay.snapshot->>'category' is distinct from 'slot_package_add'
       and (g.payment_line_id is null or exists(select 1 from private.payment_lines l
         where l.id=g.payment_line_id and l.payment_id=g.payment_id and l.status='open'))
       and not exists(select 1 from private.account_closures c where c.user_id=g.owner_id));

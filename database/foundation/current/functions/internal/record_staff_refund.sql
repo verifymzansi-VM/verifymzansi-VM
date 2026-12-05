@@ -170,6 +170,16 @@ begin
     raise exception 'activate what was paid for first, then refund part of it; if it cannot be activated, record a refund that ends the slot'
       using errcode='PT409', detail='refund_activate_first';
   end if;
+  -- 143: one remedy per failure. A term that was given free lost days while
+  -- it ran (not a waiting renewal that was only moved) gets no part refund
+  -- that keeps it running as well; a refund that ends the paid days stays
+  -- possible.
+  if not ends and exists(select 1 from private.lost_day_additions a join private.entitlements e on e.id=a.entitlement_id
+      where e.payment_id=pay.id and (line.id is null or e.payment_line_id=line.id)
+        and a.starts_after=a.starts_before) then
+    raise exception 'lost days were already added to this term; give one remedy only, or record a refund that ends the slot'
+      using errcode='PT409', detail='remedy_already_given';
+  end if;
   if p_reason_code = 'first_purchase_cancelled' then
     if p_line_id is not null or amount <> pay.amount_cents then
       raise exception 'a first purchase is refunded in full: the whole payment, with nothing refunded before'

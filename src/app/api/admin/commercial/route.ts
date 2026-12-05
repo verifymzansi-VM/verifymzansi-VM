@@ -314,6 +314,7 @@ export async function POST(request: NextRequest) {
             days: body.days,
             reason: body.reason,
             requestId: body.requestId.toLowerCase(),
+            expectedIds: body.expectedIds,
           }),
         };
       if (body.action === "payment.record_transfer")

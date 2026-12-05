@@ -110,7 +110,8 @@ it("tells staff to end an admin role before restricting that person", async () =
   );
   expect(response.status).toBe(409);
   expect(await response.json()).toMatchObject({
-    error: "End this person's admin role first. Another admin must approve that, then try again.",
+    error:
+      "This person holds an admin role. An admin must propose ending it and another admin approve that before you try again.",
   });
 });
 it("requires and forwards the represented content revision before hiding", async () => {

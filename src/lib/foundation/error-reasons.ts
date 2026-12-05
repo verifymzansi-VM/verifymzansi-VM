@@ -163,6 +163,7 @@ export const FOUNDATION_ERROR_REASONS = {
   location_invalid: ["22023"],
   logo_unavailable: ["22023"],
   lost_days_busy: ["PT409"],
+  lost_days_changed: ["PT409"],
   lost_days_days_invalid: ["22023"],
   lost_days_limit: ["PT409"],
   lost_days_member_not_found: ["PT409"],
@@ -203,6 +204,7 @@ export const FOUNDATION_ERROR_REASONS = {
   package_invoice_unpaid: ["PT409"],
   package_keep_invalid: ["22023"],
   package_member_unavailable: ["22023"],
+  package_order_open: ["PT409"],
   package_renewal_closed: ["PT409"],
   package_renewal_not_waiting: ["PT409"],
   package_required: ["PT402"],
@@ -281,10 +283,13 @@ export const FOUNDATION_ERROR_REASONS = {
   registration_open: ["PT409"],
   registration_state: ["PT409"],
   registration_unavailable: ["PT404"],
+  remedy_already_given: ["PT409"],
   renewal_already_started: ["PT409"],
   renewal_not_open: ["PT409"],
   renewal_queued: ["PT409"],
   request_unavailable: ["PT404"],
+  second_step_required: ["42501"],
+  second_step_setup_required: ["42501"],
   self_approval: ["42501", "PT403"],
   self_partner: ["42501"],
   self_sponsorship: ["42501"],
@@ -440,6 +445,17 @@ export function hasDatabaseMessage(
   key: keyof typeof FOUNDATION_ERROR_MESSAGES
 ): boolean {
   return error?.message === FOUNDATION_ERROR_MESSAGES[key];
+}
+
+/**
+ * The second sign-in step a member check refuses for
+ * (internal.member_second_step): "setup" when the account must add an
+ * authenticator app, "code" when the session must enter its code; else null.
+ */
+export function memberSecondStepOf(error: DatabaseError): "setup" | "code" | null {
+  if (error?.code !== "42501") return null;
+  if (hasDatabaseReason(error, "second_step_setup_required")) return "setup";
+  return hasDatabaseReason(error, "second_step_required") ? "code" : null;
 }
 
 /** True for a refusal that asks staff to verify their authenticator again. */

@@ -19,6 +19,7 @@ begin
     and s.user_id=actor and (s.not_after is null or s.not_after>clock_timestamp())) then
     raise exception 'live session required' using errcode='42501';
   end if;
+  perform internal.member_second_step(actor,claims);
   return actor;
 end;
 $function$;

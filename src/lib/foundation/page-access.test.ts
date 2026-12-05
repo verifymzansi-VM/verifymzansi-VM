@@ -215,3 +215,72 @@ it("rejects an inconsistent account response instead of displaying another accou
   read.mockResolvedValue({ ...base, account_id: "00000000-0000-4000-8000-000000000002" });
   expect((await checkFoundationPageAccess(request("/api/account"), false)).status).toBe(503);
 });
+it("sends a session the database asks for the second sign-in step to the member two-step page", async () => {
+  read.mockRejectedValue(new FoundationAccountContextError("forbidden", "code"));
+  const page = await checkFoundationPageAccess(request("/dashboard/posts?tab=live"), false);
+  const location = new URL(page.headers.get("location")!);
+  expect(location.pathname).toBe("/account/two-step");
+  expect(location.searchParams.get("next")).toBe("/dashboard/posts?tab=live");
+  expect(location.searchParams.has("setup")).toBe(false);
+  expect(status).not.toHaveBeenCalled();
+  privateResponse(page);
+
+  read.mockRejectedValue(new FoundationAccountContextError("forbidden", "setup"));
+  const setup = new URL(
+    (await checkFoundationPageAccess(request("/dashboard"), false)).headers.get("location")!
+  );
+  expect(setup.searchParams.get("setup")).toBe("1");
+  expect(setup.searchParams.get("next")).toBe("/dashboard");
+
+  const api = await checkFoundationPageAccess(request("/api/dashboard/stats"), false);
+  expect(api.status).toBe(403);
+  expect(await api.json()).toEqual({
+    error: "Set up an authenticator app to continue.",
+    code: "second_step_required",
+    verifyUrl: "/account/two-step?next=%2Fdashboard&setup=1",
+    redirectUrl: "/account/two-step?next=%2Fdashboard&setup=1",
+  });
+  // Sign-in pages stay usable, so the person can sign in as someone else.
+  expect(
+    (await checkFoundationPageAccess(request("/login"), true)).headers.get("x-middleware-next")
+  ).toBe("1");
+});
+it("sends staff without the second step to the member two-step page and back to the staff page", async () => {
+  read.mockRejectedValue(new FoundationAccountContextError("forbidden", "code"));
+  const admin = new URL(
+    (await checkFoundationPageAccess(request("/admin/moderation"), false)).headers.get("location")!
+  );
+  expect(admin.pathname).toBe("/account/two-step");
+  expect(admin.searchParams.get("next")).toBe("/admin/moderation");
+  const staffPage = new URL(
+    (
+      await checkFoundationPageAccess(request("/staff/two-step?next=/admin/dsar"), false)
+    ).headers.get("location")!
+  );
+  expect(staffPage.searchParams.get("next")).toBe("/admin/dsar");
+  // Staff screens keep their own answer and its two-step link.
+  const api = await checkFoundationPageAccess(request("/api/admin/users"), false);
+  expect(api.status).toBe(403);
+  expect((await api.json()).code).toBe("mfa_required");
+});
+it("lets the member two-step page through with a signed-in session only", async () => {
+  read.mockRejectedValue(new FoundationAccountContextError("forbidden", "setup"));
+  const response = await checkFoundationPageAccess(request("/account/two-step?setup=1"), false);
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(read).not.toHaveBeenCalled();
+  privateResponse(response);
+  call.mockRejectedValue(new FoundationSessionError(401));
+  const signedOut = new URL(
+    (await checkFoundationPageAccess(request("/account/two-step"), false)).headers.get("location")!
+  );
+  expect(signedOut.pathname).toBe("/login");
+});
+it("asks a restricted account for the second step before showing its restriction", async () => {
+  read.mockRejectedValue(new FoundationAccountContextError("forbidden"));
+  status.mockRejectedValue(new FoundationAccountContextError("forbidden", "code"));
+  const location = new URL(
+    (await checkFoundationPageAccess(request("/dashboard"), false)).headers.get("location")!
+  );
+  expect(location.pathname).toBe("/account/two-step");
+  expect(location.searchParams.get("next")).toBe("/dashboard");
+});

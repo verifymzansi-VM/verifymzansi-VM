@@ -69,6 +69,22 @@ describe("POST /api/admin/governance/phone-releases", () => {
     );
   });
 
+  it("counts the reason in visible characters, as the database does", async () => {
+    const route = await options();
+    rpc.mockResolvedValue({ data: { phone: PHONE, status: "proposed" }, error: null });
+    // Ten emoji: ten characters (twenty UTF-16 units).
+    const emoji =
+      "\u{1F4F1}\u{1F4F1}\u{1F4F1}\u{1F4F1}\u{1F4F1}\u{1F4F1}\u{1F4F1}\u{1F4F1}\u{1F4F1}\u{1F4F1}";
+    await expect(
+      route.command(api, { action: "propose", phone: PHONE, reason: emoji })
+    ).resolves.toEqual({ status: "proposed" });
+    expect(rpc).toHaveBeenLastCalledWith(
+      "propose_phone_number_release",
+      { p_phone: PHONE, p_reason: emoji },
+      { get: false }
+    );
+  });
+
   it("approves and rejects a waiting request", async () => {
     const route = await options();
     rpc.mockResolvedValueOnce({ data: { phone: PHONE, status: "released" }, error: null });
@@ -100,6 +116,19 @@ describe("POST /api/admin/governance/phone-releases", () => {
     for (const body of [
       { action: "propose", phone: "12345", reason: "A long enough reason" },
       { action: "propose", phone: PHONE, reason: "short" },
+      // 10 invisible characters, or 5 emoji (10 UTF-16 units, 5 characters).
+      {
+        action: "propose",
+        phone: PHONE,
+        reason: "x\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b",
+      },
+      {
+        action: "propose",
+        phone: PHONE,
+        reason: "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0",
+      },
+      { action: "propose", phone: PHONE, reason: "\u{1F600}\u{1F600}\u{1F600}\u{1F600}\u{1F600}" },
+      { action: "propose", phone: PHONE, reason: "A long enough reason\nsecond line" },
       { action: "approve", phone: PHONE, proposedAt: AT, reason: "not expected here" },
       { action: "approve", phone: PHONE },
       { action: "reject", phone: PHONE, proposedAt: "yesterday" },
@@ -145,6 +174,21 @@ describe("POST /api/admin/governance/phone-releases", () => {
     expect(
       await refusalFor({ code: "42501", message: "recent second-factor verification required" })
     ).toMatchObject({ status: 403, reason: "staff_mfa_required", redirectUrl: "/staff/two-step" });
+    expect(
+      await refusalFor({
+        code: "42501",
+        message: "staff who verified this number cannot release it",
+        details: "phone_release_conflict",
+      })
+    ).toMatchObject({
+      status: 403,
+      error:
+        "This number is linked to you, or to an account linked to your identity, so another staff member must handle it.",
+    });
+    expect(await refusalFor({ code: "22023", message: "check the request text" })).toMatchObject({
+      status: 422,
+      error: expect.stringMatching(/not counting spaces/),
+    });
     expect(await refusalFor({ code: "42501", message: "capability not granted" })).toMatchObject({
       status: 403,
       error: "Only admins and governors can release numbers.",
@@ -175,6 +219,20 @@ describe("readPhoneReleases", () => {
       released: [],
     });
     expect(rpc).toHaveBeenCalledExactlyOnceWith("get_phone_number_releases", {}, { get: false });
+  });
+
+  it("reads a stored reason of 500 characters even when it is longer in UTF-16", async () => {
+    const long = { ...waiting, reason: "\u{1F4F1}".repeat(500) };
+    rpc.mockResolvedValue({
+      data: { actor_id: actor, pending: [long], released: [] },
+      error: null,
+    });
+    await expect(readPhoneReleases(api, actor)).resolves.toMatchObject({ pending: [long] });
+    rpc.mockResolvedValue({
+      data: { actor_id: actor, pending: [{ ...long, reason: "x".repeat(501) }], released: [] },
+      error: null,
+    });
+    await expect(readPhoneReleases(api, actor)).rejects.toThrow();
   });
 
   it("refuses an answer for another session or with extra fields", async () => {
