@@ -145,6 +145,7 @@ export function ListingFilterSidebar() {
         id="market-sidebar-organisation"
         value={filters.organisation}
         onChange={(value) => setFilter("organisation", value)}
+        desktopOnly
         className="h-10 w-full rounded-xl border border-input bg-muted px-3 py-2 text-xs text-foreground ring-offset-background transition-colors hover:border-brand-green/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       />
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf";
+import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 interface GoogleOAuthButtonProps {
   mode: "login" | "register";

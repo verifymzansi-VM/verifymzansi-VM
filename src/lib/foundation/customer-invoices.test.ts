@@ -15,6 +15,7 @@ import {
   startInvoicePaymentByLink,
   readMyUnpaidIndividualInvoices,
   readStaffInvoice,
+  readStaffInvoices,
   saveMyInvoiceBilling,
   startMyInvoicePayment,
   voidStaffInvoice,
@@ -613,5 +614,47 @@ describe("the invoice payment link", () => {
         )
       ).rejects.toMatchObject({ status: 503 });
     expect(openFoundationInvoiceCheckout).not.toHaveBeenCalled();
+  });
+});
+
+describe("sponsor organisation invoices in staff reads", () => {
+  it("parses sponsor invoices with organisation metadata and totals up to R250,000", async () => {
+    const sponsorInvoice = {
+      ...staffView,
+      account_id: null,
+      customer_email: null,
+      customer_name: null,
+      slots: 250,
+      unit_price_cents: 100000,
+      total_cents: 25_000_000,
+      description: "250 sponsored places for 180 days",
+      organisation_id: "44444444-4444-4444-8444-444444444444",
+      organisation_name: "Cape Town Chamber",
+      purchase_order: "PO-2026-991",
+      marked_paid_by: null,
+    };
+    const { api } = fixture(
+      ok({ unpaid: 1, items: [sponsorInvoice] }),
+      ok(sponsorInvoice),
+      ok({
+        ...sponsorInvoice,
+        status: "void",
+        voided_at: "2026-12-04T12:00:00Z",
+        void_reason: "Duplicate PO",
+        repeated: false,
+      })
+    );
+    await expect(readStaffInvoices(api)).resolves.toMatchObject({
+      unpaid: 1,
+      items: [{ organisation_name: "Cape Town Chamber", total_cents: 25_000_000 }],
+    });
+    await expect(readStaffInvoice(api, "VM-2026-000001")).resolves.toMatchObject({
+      purchase_order: "PO-2026-991",
+      total_cents: 25_000_000,
+    });
+    await expect(voidStaffInvoice(api, invoiceId, "Duplicate PO")).resolves.toMatchObject({
+      status: "void",
+      organisation_id: "44444444-4444-4444-8444-444444444444",
+    });
   });
 });

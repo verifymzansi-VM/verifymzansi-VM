@@ -113,6 +113,9 @@ function getR2BucketBindingFromGlobalScope(bucketName: string): R2BucketBinding 
   return getBindingFromEnvObject(bucketName, globalScope);
 }
 
+let cloudflareContextUnavailable = false;
+const cloudflareMissingBuckets = new Set<string>();
+
 /**
  * Try to obtain a native R2 bucket binding from the Cloudflare Workers context.
  * Returns null when running outside Cloudflare (e.g. local `next dev`).
@@ -142,11 +145,16 @@ async function getR2BucketBinding(bucketName: string): Promise<R2BucketBinding |
     }
   }
 
+  if (cloudflareContextUnavailable || cloudflareMissingBuckets.has(bucketName)) {
+    return null;
+  }
+
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
     const ctx = await getCloudflareContext({ async: true });
     const binding = getBindingFromEnvObject(bucketName, ctx.env as Record<string, unknown>);
     if (!binding) {
+      cloudflareMissingBuckets.add(bucketName);
       const envKeys = ctx.env ? Object.keys(ctx.env as Record<string, unknown>) : [];
       log.warn("getCloudflareContext succeeded but binding not found", {
         bucketName,
@@ -156,6 +164,7 @@ async function getR2BucketBinding(bucketName: string): Promise<R2BucketBinding |
     }
     return binding;
   } catch (err) {
+    cloudflareContextUnavailable = true;
     log.warn("getCloudflareContext import/call failed — falling back to S3 API", {
       bucketName,
       error: err instanceof Error ? err.message : String(err),

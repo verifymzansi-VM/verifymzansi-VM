@@ -30,7 +30,7 @@ import { TURNSTILE_AUTH_PAGE_LOAD_TIMEOUT_MS } from "@/lib/turnstile-constants";
 import { sanitizeReturnUrl } from "@/lib/utils/navigation";
 import { INVITE_ONLY_REGISTRATION_MESSAGE } from "@/lib/foundation/registration-message";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf";
+import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { createLogger } from "@/lib/utils/logger";
 
 const log = createLogger("AuthLoginPage");

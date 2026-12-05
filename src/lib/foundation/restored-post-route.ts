@@ -139,7 +139,9 @@ export function handleRestoredPostMutation(
     log,
     action:
       collection === "listings"
-        ? "listing_create"
+        ? id
+          ? "listing_update"
+          : "listing_create"
         : collection === "businesses"
           ? "business_create"
           : "promotion:create",
@@ -248,17 +250,21 @@ export async function handleRestoredPostRead(
     log,
     action: "inbox:read",
     mutate: false,
+    requireCaller: true,
     unavailableMessage: "Your post is temporarily unavailable",
     signInMessage: "Sign in to manage your posts",
     refusal,
-    command: async (api) => {
+    command: async (api, _input, caller) => {
       if (!z.uuid().safeParse(id).success)
         throw new PostRefusal({ status: 404, error: "Post not found", reason: "post_not_found" });
-      const account = await readFoundationAccountContext(api),
-        post = await readRestoredOwnerPost(api, id);
+      const [account, post] = await Promise.all([
+        caller?.account ? Promise.resolve(caller.account) : readFoundationAccountContext(api),
+        readRestoredOwnerPost(api, id),
+      ]);
       if (!post || post.kind !== kind)
         throw new PostRefusal({ status: 404, error: "Post not found", reason: "post_not_found" });
-      const held = await readHeldVideos(api, [post.id]);
+      const hasVideo = post.media.some((m) => m.kind === "video");
+      const held = hasVideo ? await readHeldVideos(api, [post.id]) : new Map();
       return {
         [key]: withHeldVideos(
           restoredOwnerPostRow(post, account.account_id),

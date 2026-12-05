@@ -51,7 +51,7 @@ vi.mock("@/hooks/use-toast", () => ({
   useToast: vi.fn(),
 }));
 
-vi.mock("@/lib/utils/csrf", () => ({
+vi.mock("@/lib/utils/csrf-client", () => ({
   ensureCsrfTokenReady: vi.fn().mockResolvedValue("a".repeat(64)),
   withCsrfHeaders: (headers?: HeadersInit) => new Headers(headers),
 }));

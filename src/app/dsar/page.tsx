@@ -25,7 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { TurnstileWidget } from "@/components/ui/turnstile-widget";
 import { PRIVACY_CONTACT_EMAIL } from "@/lib/contact-email";
 import { saIdSchema } from "@/lib/validations/shared";
-import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf";
+import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 type RequestType = "access" | "correction" | "deletion" | "objection";
 type DsarFailurePayload = {

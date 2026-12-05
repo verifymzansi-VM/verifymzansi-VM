@@ -7,13 +7,13 @@ import {
   type BusinessDetailRecord,
 } from "@/components/business/business-detail-content";
 import { displayHoursText } from "@/lib/business/open-status";
-import { WALK_IN_POLICY_LABELS } from "@/lib/forms/business-type-details";
 import {
   BUSINESS_HOURS_GROUPS,
   PAYMENT_METHOD_LABELS,
   VISITOR_FEATURE_LABELS,
+  WALK_IN_POLICY_LABELS,
   readVisitDetails,
-} from "@/lib/forms/business-form";
+} from "@/lib/presentation/business-details-display";
 import type { BusinessType } from "@/types/enums";
 
 /* ── Types ─────────────────────────────────────────────── */

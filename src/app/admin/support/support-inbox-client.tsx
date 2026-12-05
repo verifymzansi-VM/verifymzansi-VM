@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import type { SupportSubmission } from "./page";
 import { supportReference } from "@/lib/contact-email";
 import { QueueToolbar, useQueueFilter } from "@/components/admin/queue-toolbar";

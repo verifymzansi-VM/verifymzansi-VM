@@ -6,7 +6,7 @@ import { CalendarClock, Loader2, LockKeyhole, Minus, Plus, ReceiptText } from "l
 import { CheckoutShell } from "@/components/billing/checkout-shell";
 import { Button } from "@/components/ui/button";
 import { formatSaLongDate } from "@/lib/utils/format";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { postCheckoutOrder, useBackForwardReset } from "@/lib/billing/checkout-client";
 import { formatPlanPrice } from "@/lib/constants/pricing";
 import { INVOICE_COOLING_OFF_CONSENT } from "@/lib/billing/slot-checkout";

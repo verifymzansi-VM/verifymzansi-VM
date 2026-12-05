@@ -2,8 +2,7 @@
 
 import { PosterCardShell } from "@/components/listings/poster-card-shell";
 import { useAutoScrollRailItemState } from "@/components/home/auto-scroll-rail";
-import { BUSINESS_TYPE_OPTIONS } from "@/lib/constants/categories";
-import type { BusinessType } from "@/types/enums";
+import { BUSINESS_TYPE_LABELS, type BusinessType } from "@/types/enums";
 
 interface BusinessPreviewCardProps {
   href: string;
@@ -49,8 +48,7 @@ export function BusinessPreviewCard({
   mediaHeight,
 }: BusinessPreviewCardProps) {
   const { isActive, isRailDragging } = useAutoScrollRailItemState();
-  const typeLabel =
-    BUSINESS_TYPE_OPTIONS.find((t) => t.value === businessType)?.label || businessType;
+  const typeLabel = BUSINESS_TYPE_LABELS[businessType] || businessType;
 
   return (
     <PosterCardShell

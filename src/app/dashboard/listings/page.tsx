@@ -242,19 +242,18 @@ export default async function ListingsPage({
     throw error;
   }
 
-  const nativeData = await readRestoredPostManager(
-    nativeSession.api,
-    nativeSession.account.account_id
-  );
+  const [nativeData, canCopy, copyDrafts] = await Promise.all([
+    readRestoredPostManager(nativeSession.api, nativeSession.account.account_id),
+    // Copy a post (SHOW_POST_COPY): only while the member's Multi-listing package runs.
+    SHOW_POST_COPY
+      ? readFoundationMySlotPackage(nativeSession.api)
+          .then((slots) => slots.package?.state === "active")
+          .catch(() => false)
+      : Promise.resolve(false),
+    // The member's unfinished copies and when each is deleted (SHOW_POST_COPY).
+    readMyCopyDrafts(nativeSession.api),
+  ]);
   const [listingResponse, businessResponse, promotionResponse] = nativeData.responses;
-  // Copy a post (SHOW_POST_COPY): only while the member's Multi-listing package runs.
-  const canCopy = SHOW_POST_COPY
-    ? await readFoundationMySlotPackage(nativeSession.api)
-        .then((slots) => slots.package?.state === "active")
-        .catch(() => false)
-    : false;
-  // The member's unfinished copies and when each is deleted (SHOW_POST_COPY).
-  const copyDrafts = await readMyCopyDrafts(nativeSession.api);
 
   const baseItems = [
     ...toDashboardItems(listingResponse.data).map((listing) => ({

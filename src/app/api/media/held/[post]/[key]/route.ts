@@ -8,6 +8,7 @@ import { resolveByteRange } from "@/lib/media/byte-range";
 import { privateBucket } from "@/lib/services/bucket-names";
 import { getR2ObjectSize, getR2ObjectStream } from "@/lib/services/storage";
 import { mediaBaseUrl } from "@/lib/utils/media-url";
+import { checkLocalRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 
 /**
  * GET /api/media/held/<post id>/<video key uuid>
@@ -46,6 +47,13 @@ export async function GET(
 ) {
   const parsed = params.safeParse(await input);
   if (!parsed.success) return refuse(404);
+  const limit = checkLocalRateLimit(getClientIp(request), "media:held", 120);
+  if (limit.limited) {
+    return NextResponse.json(
+      { error: "Too many requests" },
+      { status: 429, headers: { ...NO_STORE, "Retry-After": String(limit.retryAfter ?? 60) } }
+    );
+  }
   let context: ReturnType<typeof createFoundationRouteContext>;
   try {
     context = createFoundationRouteContext(readFoundationRuntimeConnection(), request);
@@ -60,9 +68,28 @@ export async function GET(
     if (!held.get(post)?.some((video) => video.objectKey === objectKey))
       return context.respond(publicAddress(objectKey));
     const bucket = privateBucket();
+    const rangeHeader = request.headers.get("range");
+    if (!rangeHeader) {
+      const file = await getR2ObjectStream(bucket, objectKey);
+      if (!file) return context.respond(publicAddress(objectKey));
+      return context.respond(
+        new NextResponse(file.body, {
+          status: 200,
+          headers: {
+            ...NO_STORE,
+            // As stored: video/mp4, or video/quicktime for a MOV.
+            "Content-Type":
+              file.contentType === "video/quicktime" ? "video/quicktime" : "video/mp4",
+            "Accept-Ranges": "bytes",
+            "Content-Length": String(file.size),
+            "X-Content-Type-Options": "nosniff",
+          },
+        })
+      );
+    }
     const size = await getR2ObjectSize(bucket, objectKey);
     if (size === null) return context.respond(publicAddress(objectKey));
-    const range = resolveByteRange(request.headers.get("range"), size);
+    const range = resolveByteRange(rangeHeader, size);
     if (range.type === "unsatisfiable")
       return context.respond(
         new NextResponse(null, {

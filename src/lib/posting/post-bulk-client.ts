@@ -1,6 +1,6 @@
 "use client";
 
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 /** Bulk actions on the member's own posts (plan B4, part 3). */
 export type PostBulkAction = "pause" | "reactivate" | "mark_sold" | "send_for_review";

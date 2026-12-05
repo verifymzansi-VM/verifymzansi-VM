@@ -225,14 +225,17 @@ it("ignores a handed answer on a request a platform may route past the proxy", a
   expect(count()).toEqual({ authUser: 2, accountContext: 2 });
 });
 
-it("hands nothing over for a request that is not a page read", async () => {
+it("hands over on protected GET API reads, and never on non-read mutations", async () => {
   const request = pageRequest("/dashboard", { method: "POST" });
   const response = await handleMiddlewareRequest(request);
   render = renderOf(request, response);
   expect(render.headers.has(FOUNDATION_PAGE_SESSION_HEADER)).toBe(false);
-  const api = pageRequest("/api/account");
-  render = renderOf(api, await handleMiddlewareRequest(api));
+  const apiPost = pageRequest("/api/account", { method: "POST" });
+  render = renderOf(apiPost, await handleMiddlewareRequest(apiPost));
   expect(render.headers.has(FOUNDATION_PAGE_SESSION_HEADER)).toBe(false);
+  const apiGet = pageRequest("/api/account");
+  render = renderOf(apiGet, await handleMiddlewareRequest(apiGet));
+  expect(render.headers.has(FOUNDATION_PAGE_SESSION_HEADER)).toBe(true);
 });
 
 it("still refuses a page without a session before any render", async () => {

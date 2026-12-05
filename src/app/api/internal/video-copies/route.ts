@@ -15,6 +15,11 @@ import {
 } from "@/lib/foundation/video-copy-jobs";
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
 import { createLogger } from "@/lib/utils/logger";
+import {
+  readBoundedRequestBytes,
+  readBoundedRequestText,
+  RequestBodyTooLargeError,
+} from "@/lib/utils/request-body";
 
 const log = createLogger("VideoCopiesRoute");
 
@@ -94,8 +99,11 @@ export async function POST(request: Request) {
   if (!authorized(request)) return reply({ error: "Unauthorized" }, 401);
   let input;
   try {
-    input = command.parse(await request.json());
-  } catch {
+    const raw = JSON.parse(await readBoundedRequestText(request, 4096)) as unknown;
+    input = command.parse(raw);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError)
+      return reply({ error: "Payload too large" }, 413);
     return reply({ error: "Invalid request" }, 400);
   }
   try {
@@ -144,7 +152,14 @@ export async function PUT(request: Request) {
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (!query.success || !(declared > 0 && declared <= MAX_VIDEO_UPLOAD_BYTES))
     return reply({ error: "Invalid request" }, 400);
-  const bytes = new Uint8Array(await request.arrayBuffer());
+  let bytes: Uint8Array;
+  try {
+    bytes = await readBoundedRequestBytes(request, MAX_VIDEO_UPLOAD_BYTES);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError)
+      return reply({ error: "Payload too large" }, 413);
+    return reply({ error: "Invalid request" }, 400);
+  }
   if (bytes.length !== declared) return reply({ error: "Invalid request" }, 400);
   try {
     const service = createFoundationServiceApi();

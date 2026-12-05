@@ -106,7 +106,7 @@ describe("ProfileVideoPlayer", () => {
     );
   });
 
-  it("serves the native video poster through the media proxy", () => {
+  it("serves the native video poster through the media proxy at 800 px WebP", () => {
     render(
       <ProfileVideoPlayer
         src="/video.mp4"
@@ -117,7 +117,7 @@ describe("ProfileVideoPlayer", () => {
 
     expect(screen.getByLabelText("Profile clip video")).toHaveAttribute(
       "poster",
-      "/api/media/serve/media/0f6c2a8e-1b7d-4e0a-9a51-3c2d9e7b1a01"
+      "/api/media/serve/media/0f6c2a8e-1b7d-4e0a-9a51-3c2d9e7b1a01.w800.webp"
     );
   });
 

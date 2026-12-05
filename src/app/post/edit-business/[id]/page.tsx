@@ -88,7 +88,7 @@ import {
   type VisitDetails,
 } from "@/lib/forms/business-form";
 import { bookingUrlSchema } from "@/lib/validations/business-unified";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import {
   coerceBusinessDetails,
   getNormalizedDeliveryOptions,

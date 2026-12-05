@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 import type { ClaimItemType, ClaimQueue, ClaimView } from "@/lib/services/queue-claims";
 

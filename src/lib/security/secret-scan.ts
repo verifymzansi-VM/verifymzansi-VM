@@ -131,7 +131,7 @@ function isAllowedComputedHashMatch({ filePath, line, ruleName }: SecretScanMatc
     {
       hash: "1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22", // secret-scan: allow public patch integrity
       entry:
-        /^\s*(?:minimatch@11\.0\.8|(?:minimatch|version):\s*11\.0\.8)\(patch_hash=([0-9a-f]{64})\)/,
+        /^\s*(?:minimatch@11\.0\.10|(?:minimatch|version):\s*11\.0\.10)\(patch_hash=([0-9a-f]{64})\)/,
     },
   ];
   const reviewedPatchEntry = reviewedPatches.some(

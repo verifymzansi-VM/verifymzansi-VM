@@ -5,6 +5,7 @@ import {
   runFoundationOperationJobs,
 } from "@/lib/foundation/operation-jobs";
 import { createLogger } from "@/lib/utils/logger";
+import { withExcludedApiSecurityHeaders } from "@/lib/utils/api-security-headers";
 
 const log = createLogger("OpsJobsWebhook");
 
@@ -28,20 +29,29 @@ function authorized(request: Request): boolean {
  */
 export async function POST(request: Request) {
   if (!authorized(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return withExcludedApiSecurityHeaders(
+      NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    );
   }
   try {
     // The answer keeps its earlier shape; lost emails and failed steps are logged.
     const { claimed, succeeded, retrying } = await runFoundationOperationJobs();
-    return NextResponse.json({ claimed, succeeded, retrying });
+    return withExcludedApiSecurityHeaders(NextResponse.json({ claimed, succeeded, retrying }));
   } catch (err) {
     // Every step has already run; name the failed ones for the logs.
     log.error("Operation job run failed", {
-      error: err instanceof Error ? err.message : "unknown",
+      error:
+        err instanceof OperationJobsIncompleteError
+          ? err.message
+          : err instanceof Error
+            ? err.name
+            : "unknown",
       ...(err instanceof OperationJobsIncompleteError
         ? { failed: err.failed, lost: err.summary.lost }
         : {}),
     });
-    return NextResponse.json({ error: "Run failed" }, { status: 500 });
+    return withExcludedApiSecurityHeaders(
+      NextResponse.json({ error: "Run failed" }, { status: 500 })
+    );
   }
 }

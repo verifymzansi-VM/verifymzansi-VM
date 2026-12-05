@@ -445,7 +445,7 @@ describe("rate-limiter worker", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(res.headers.get("X-RateLimit-Remaining")).toBe("19");
+    expect(res.headers.get("X-RateLimit-Remaining")).toBe("119");
     expect(kvStore.get("media:upload:user-4:60")).toBe("1");
   });
 

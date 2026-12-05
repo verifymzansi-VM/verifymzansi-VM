@@ -198,6 +198,9 @@ it("requires a loaded revision for an edit and stages the route's target only", 
     post
   );
   expect(response.status).toBe(200);
+  expect(checkRateLimit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ action: "listing_update" })
+  );
   expect(serviceRpc.mock.calls[0][1].p_payload).toMatchObject({
     target_id: post,
     expected_revision: 9,

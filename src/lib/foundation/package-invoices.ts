@@ -279,8 +279,12 @@ const STAFF_REFUSALS: ReadonlyMap<FoundationErrorReason, [number, string]> = new
     "package_invoice_unpaid",
     [409, "The customer has an unpaid package invoice. Void it first, or decline this request."],
   ],
-  // Added slots (P4b): only while the package runs with 7 or more days left and room.
+  // Added slots (P4b): only while the package runs with enough days left and room.
   ["package_ended", [409, "The customer's package has ended. Decline the request."]],
+  [
+    "package_add_invoice_too_late",
+    [409, "Fewer than 10 days of the customer's package are left. Decline the request."],
+  ],
   [
     "package_add_too_late",
     [409, "Fewer than 7 days of the customer's package are left. Decline the request."],

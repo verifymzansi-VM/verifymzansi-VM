@@ -19,6 +19,27 @@ const MAX_URL = 2048;
 const text = (value: unknown) =>
   typeof value === "string" && value.length <= MAX_TEXT ? value : null;
 
+const ALLOWED_POSTER_HOSTS = new Set(["media.verifymzansi.com", "media-staging.verifymzansi.com"]);
+const ALLOWED_LOCAL_POSTER_HOSTS = new Set([
+  "verifymzansi.com",
+  "www.verifymzansi.com",
+  "staging.verifymzansi.com",
+  "localhost",
+  "127.0.0.1",
+]);
+const ALLOWED_LOCAL_POSTER_PATH = /^\/(api\/media\/serve\/|images\/|e2e-media\/)/;
+
+function isAllowedPosterUrl(url: URL): boolean {
+  if (!["https:", "http:"].includes(url.protocol)) return false;
+  if (url.username || url.password) return false;
+  const host = url.hostname.toLowerCase();
+  if (ALLOWED_POSTER_HOSTS.has(host)) return url.protocol === "https:";
+  if (ALLOWED_LOCAL_POSTER_HOSTS.has(host) && ALLOWED_LOCAL_POSTER_PATH.test(url.pathname)) {
+    return true;
+  }
+  return false;
+}
+
 /** Checks a card request arriving from another Worker; null when malformed. */
 export function parseShareCardInput(value: unknown): ShareCardInput | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -38,7 +59,7 @@ export function parseShareCardInput(value: unknown): ShareCardInput | null {
     } catch {
       return null;
     }
-    if (!["https:", "http:"].includes(url.protocol)) return null;
+    if (!isAllowedPosterUrl(url)) return null;
     poster = url.href;
   }
   return { title, section, price, location, hasVideo: input.hasVideo, poster };

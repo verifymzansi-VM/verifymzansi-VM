@@ -40,7 +40,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-vi.mock("@/lib/utils/csrf", () => ({
+vi.mock("@/lib/utils/csrf-client", () => ({
   ensureCsrfTokenReady: mockEnsureCsrfTokenReady,
   withCsrfHeaders: (headers?: HeadersInit) => {
     const nextHeaders = new Headers(headers);

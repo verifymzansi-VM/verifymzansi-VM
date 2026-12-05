@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import { HomeProgrammeShowcase } from "@/components/home/home-programme-showcase";
 import { Suspense } from "react";
 import { mzansiMarketShowroomBackground } from "@/components/showrooms/showroom-backgrounds";
@@ -52,7 +53,7 @@ export default async function MzansiMarketPage() {
       <div className="space-y-0">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/<\//g, "<\\/") }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
         <Suspense fallback={null}>
           <MarketplaceUrlFilterSync />

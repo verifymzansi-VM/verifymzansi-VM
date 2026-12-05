@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { parseAndValidateJsonRequest } from "@/lib/utils/api";
 import { verifyTurnstileToken } from "@/lib/utils/turnstile";
 import { createLogger } from "@/lib/utils/logger";
+import { logRequestFailure } from "@/lib/utils/request-failure";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { enforceSameOriginMutation } from "@/lib/utils/mutation-origin";
 import { sendSupportAcknowledgement, sendSupportRequestNotification } from "@/lib/services/email";
@@ -179,10 +180,11 @@ export async function POST(request: NextRequest) {
     }
     return await storeNativeContact(bodyResult.data);
   } catch (err) {
-    log.error("Unexpected error", {
-      error: err instanceof Error ? err.message : "unknown",
-      stack: err instanceof Error ? err.stack : undefined,
+    const reference = logRequestFailure(log, "Unexpected contact submission error", {
+      request,
+      error: err,
+      action: "contact:general",
     });
-    return NextResponse.json({ error: "Failed to submit message" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to submit message", reference }, { status: 500 });
   }
 }

@@ -89,6 +89,12 @@ export function handleRestoredProfileUpdate(request: NextRequest) {
           throw new ProfileRefusal(409, locationCooldownMessage(error.hint), "LOCATION_COOLDOWN");
         if (error.code === "PT409")
           throw new ProfileRefusal(412, "Your profile changed. Reload it before saving");
+        if (hasDatabaseReason(error, "display_name_reserved"))
+          throw new ProfileRefusal(
+            400,
+            "That display name is reserved. Choose another name.",
+            "display_name_reserved"
+          );
         if (error.code === "22023")
           throw new ProfileRefusal(400, "Check your name, bio, province and city");
         throw new Error("Profile save unavailable");

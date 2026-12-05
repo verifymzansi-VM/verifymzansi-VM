@@ -51,7 +51,6 @@ export function buildCsp(
     "https://*.ingest.us.sentry.io",
     "https://challenges.cloudflare.com",
     "https://static.cloudflareinsights.com",
-    "https://*.r2.cloudflarestorage.com",
     // MediaPipe face-liveness model (client-side KYC selfie liveness). Scoped
     // to Google's model bucket: storage.googleapis.com hosts every public GCS
     // bucket, so the bare host would let anyone's bucket receive requests.
@@ -78,6 +77,11 @@ export function buildCsp(
     ? `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'${devEval} https://challenges.cloudflare.com https://static.cloudflareinsights.com`
     : `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${devEval} https://challenges.cloudflare.com https://static.cloudflareinsights.com`;
   const styleSrc = nonce ? `style-src 'self' 'nonce-${nonce}'` : "style-src 'self' 'unsafe-inline'";
+  const isNonProdOrStaging =
+    process.env.NODE_ENV !== "production" || process.env.ENVIRONMENT === "staging";
+  const stagingMediaHost = isNonProdOrStaging ? " https://media-staging.verifymzansi.com" : "";
+  const devPreviewImgHost =
+    process.env.NODE_ENV !== "production" ? " https://images.unsplash.com" : "";
   const directives = [
     "default-src 'self'",
     "base-uri 'none'",
@@ -91,8 +95,8 @@ export function buildCsp(
     ...(nonce ? ["style-src-attr 'unsafe-inline'"] : []),
     // Media hosts: media.verifymzansi.com is the R2 public custom domain that
     // serves videos directly (and is the canonical host for platform media).
-    `img-src 'self' blob:${supabaseOrigin ? " " + supabaseOrigin : ""}${cdnOrigin ? " " + cdnOrigin : ""} https://media.verifymzansi.com https://media-staging.verifymzansi.com https://*.r2.cloudflarestorage.com https://images.unsplash.com https://storage.googleapis.com`,
-    `media-src 'self' blob:${cdnOrigin ? " " + cdnOrigin : ""} https://media.verifymzansi.com https://media-staging.verifymzansi.com https://*.r2.cloudflarestorage.com https://storage.googleapis.com`,
+    `img-src 'self' blob:${supabaseOrigin ? " " + supabaseOrigin : ""}${cdnOrigin ? " " + cdnOrigin : ""} https://media.verifymzansi.com${stagingMediaHost}${devPreviewImgHost}`,
+    `media-src 'self' blob:${cdnOrigin ? " " + cdnOrigin : ""} https://media.verifymzansi.com${stagingMediaHost}`,
     "font-src 'self'",
     connectSrc,
     // blob: lets staff read decrypted PDF evidence in an iframe (KYC and CIPC
@@ -138,12 +142,26 @@ function isIdentityCheckPage(pathname: string) {
 
 // -- Header application -----------------------------------------------------
 
+function isPublicOrganisationCacheableApi(pathname: string): boolean {
+  if (pathname === "/api/organisations/affiliations") return true;
+  if (pathname === "/api/foundation/organisations") return true;
+  if (!pathname.startsWith("/api/foundation/organisations/")) return false;
+  const rest = pathname.slice("/api/foundation/organisations/".length);
+  if (!rest || rest.includes("/")) return false;
+  return rest !== "invites";
+}
+
 function isCacheableAssetRequest(pathname: string): boolean {
   return (
     pathname.startsWith("/api/media/serve/") ||
     pathname.startsWith("/api/share-preview/") ||
-    pathname.startsWith("/images/")
+    pathname.startsWith("/images/") ||
+    isPublicOrganisationCacheableApi(pathname)
   );
+}
+
+function isRouteOwnedCacheApi(pathname: string): boolean {
+  return isCacheableAssetRequest(pathname) || pathname.startsWith("/api/profile/avatar/");
 }
 
 function shouldSkipCsrfBootstrap(request: NextRequest): boolean {
@@ -169,7 +187,7 @@ function shouldRelaxDocumentCache(pathname: string): boolean {
 }
 
 function shouldPreventApiCaching(pathname: string): boolean {
-  return pathname.startsWith("/api/") && !isCacheableAssetRequest(pathname);
+  return pathname.startsWith("/api/") && !isRouteOwnedCacheApi(pathname);
 }
 
 function applyNoStoreCacheControl(response: NextResponse): void {
@@ -186,6 +204,7 @@ export function applySecurityHeaders(
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
   response.headers.set("Permissions-Policy", permissionsPolicy);
   // The Reporting API requires absolute endpoint URLs — a relative path is
   // silently ignored and CSP reports are never delivered.

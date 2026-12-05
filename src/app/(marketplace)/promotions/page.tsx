@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import { HomeProgrammeShowcase } from "@/components/home/home-programme-showcase";
 import { Suspense } from "react";
 import { tourismEventsShowroomBackground } from "@/components/showrooms/showroom-backgrounds";
@@ -45,7 +46,7 @@ export default async function PromotionsPage() {
       <div className="space-y-0">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/<\//g, "<\\/") }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
         {/* ── Card Carousel Showroom: tourism businesses and events share one fair rotation ── */}
         <StreamedShowroom

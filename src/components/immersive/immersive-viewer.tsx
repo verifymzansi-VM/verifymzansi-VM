@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/viewer.css";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

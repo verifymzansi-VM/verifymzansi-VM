@@ -112,7 +112,7 @@ import {
   formatHoursValue,
   parseHoursValue,
 } from "@/components/ui/operating-hours-input";
-import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf";
+import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import type { TourismDraftData } from "@/lib/post-drafts/storage";

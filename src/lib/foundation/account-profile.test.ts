@@ -8,6 +8,7 @@ import {
   saveFoundationAccountProfile,
   setFoundationAvatar,
 } from "./account-profile";
+import { registrationDisplayName } from "./registration-display-name";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 
 const profile = {
@@ -55,6 +56,8 @@ describe("foundation account profile adapter", () => {
     ).toThrow(FoundationProfileError);
     expect(isAllowedNewDisplayName("Site Admin")).toBe(false);
     expect(isAllowedNewDisplayName(" Thando ")).toBe(true);
+    expect(registrationDisplayName("Thabo ", "Mokoena")).toBe("Thabo Mokoena");
+    expect(registrationDisplayName("Thabo", " Mokoena")).toBe("Thabo Mokoena");
   });
 
   it("parses the strict owner DTO and rejects unexpected fields", async () => {

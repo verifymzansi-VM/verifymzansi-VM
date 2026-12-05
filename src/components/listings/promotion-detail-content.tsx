@@ -528,6 +528,7 @@ export function PromotionDetailContent({
                     src={normalizeMediaUrl(activeMedia.url)}
                     poster={activeMedia.poster ? normalizeMediaUrl(activeMedia.poster) : undefined}
                     prioritizePoster={activeMediaIndex === 0}
+                    posterSizes="(max-width: 640px) 320px, 320px"
                     autoPlayOnMobile={false}
                     title={promotion.title}
                     mediaFit="contain"
@@ -549,7 +550,7 @@ export function PromotionDetailContent({
                     alt={promotion.title}
                     fill
                     className="bg-black object-contain"
-                    sizes="(max-width: 1024px) 78vw, 320px"
+                    sizes="(max-width: 640px) 320px, 320px"
                     priority
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />

@@ -547,7 +547,6 @@ export async function createOzowHostedPayment(
 
   if (!response.ok) {
     const body = await response.text();
-    const bodyPreview = body.slice(0, 200);
     const errorDetail = extractOzowErrorDetail(body);
     const failure = classifyOzowProviderFailure(response.status, errorDetail);
     log.error("Ozow payment creation failed", {
@@ -556,7 +555,6 @@ export async function createOzowHostedPayment(
       correlationId,
       ozowEnv,
       baseUrlHost,
-      body: bodyPreview,
     });
 
     throwOzowProviderFailure({

@@ -55,7 +55,7 @@ import {
   PHONE_CHANGE_COOLDOWN_MS,
   EMAIL_CHANGE_COOLDOWN_MS,
 } from "@/lib/account/identity-policy";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import {
   ACCOUNT_CLOSURE_SIGN_IN_MINUTES,
   ACCOUNT_CLOSURE_UNKNOWN_OUTCOME,
@@ -71,6 +71,8 @@ type TabValue = "profile" | "security" | "account";
 
 /** Sign-in that brings the member back to the Account tab. */
 const DELETE_SIGN_IN_PATH = `/login?returnUrl=${encodeURIComponent("/dashboard/profile#account")}`;
+/** Sign-in that brings the member back to the Security tab. */
+const SECURITY_SIGN_IN_PATH = `/login?returnUrl=${encodeURIComponent("/dashboard/profile#security")}`;
 
 /** How long the "Account closed" toast stays readable before the full reload home. */
 const ACCOUNT_DELETED_REDIRECT_DELAY_MS = 1500;
@@ -125,6 +127,11 @@ export default function ProfilePage() {
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwordMfaRequired, setPasswordMfaRequired] = useState(false);
   const [passwordSignInRequired, setPasswordSignInRequired] = useState(false);
+  const [passwordSetupMfaRequired, setPasswordSetupMfaRequired] = useState(false);
+  const [passwordSetupSignInRequired, setPasswordSetupSignInRequired] = useState(false);
+  const [emailMfaRequired, setEmailMfaRequired] = useState(false);
+  const [emailSignInRequired, setEmailSignInRequired] = useState(false);
+  const [isSecurityReauthing, setIsSecurityReauthing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
@@ -335,6 +342,15 @@ export default function ProfilePage() {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
 
+    if ((hasConfirmedPlace && (!province || !city)) || Boolean(province) !== Boolean(city)) {
+      toast({
+        title: "Validation error",
+        description: "Choose both a province and a city.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const result = (
       isNameLocked ? profileUpdateSchema.omit({ displayName: true }) : profileUpdateSchema
     ).safeParse({
@@ -408,7 +424,23 @@ export default function ProfilePage() {
         setPhone(sanitizeSaPhoneInput(data.profile.phone));
       }
       if (typeof data.profile?.revision === "number") setProfileRevision(data.profile.revision);
-      if (!isNameLocked) setSavedDisplayName(data.profile?.display_name ?? displayName.trim());
+      const nextDisplayName = !isNameLocked
+        ? (data.profile?.display_name ?? displayName.trim())
+        : savedDisplayName;
+      if (!isNameLocked) setSavedDisplayName(nextDisplayName);
+      if (province && city) setHasConfirmedPlace(true);
+      const authState = useAuthStore.getState();
+      if (authState.user && nextDisplayName) {
+        authState.setUser({ ...authState.user, displayName: nextDisplayName });
+      }
+      if (authState.profile) {
+        authState.setProfile({
+          ...authState.profile,
+          ...(nextDisplayName ? { display_name: nextDisplayName } : {}),
+          bio: data.profile?.bio ?? (bio || null),
+          ...(province && city ? { location_province: province, location_city: city } : {}),
+        });
+      }
 
       toast({ title: "Profile updated!", variant: "success" });
     } catch {
@@ -499,6 +531,8 @@ export default function ProfilePage() {
     }
 
     setIsSendingPasswordSetup(true);
+    setPasswordSetupMfaRequired(false);
+    setPasswordSetupSignInRequired(false);
     try {
       const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
@@ -508,6 +542,17 @@ export default function ProfilePage() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (res.status === 409 && data.code === "password_exists") {
+          setIsPasswordAccount(true);
+          setShowPasswordForm(true);
+          toast({
+            title: "Password already set",
+            description: data.error || "Use Change password below to update your password.",
+          });
+          return;
+        }
+        if (data.code === "mfa_required") setPasswordSetupMfaRequired(true);
+        if (data.code === "reauthentication_required") setPasswordSetupSignInRequired(true);
         toast({
           title: "Password setup failed",
           description: data.error || "Please try again.",
@@ -532,6 +577,8 @@ export default function ProfilePage() {
     e.preventDefault();
     if (!newEmail) return;
     setIsChangingEmail(true);
+    setEmailMfaRequired(false);
+    setEmailSignInRequired(false);
     try {
       const res = await fetch("/api/account/email/change", {
         method: "POST",
@@ -540,6 +587,8 @@ export default function ProfilePage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.code === "mfa_required") setEmailMfaRequired(true);
+        if (data.code === "reauthentication_required") setEmailSignInRequired(true);
         toast({
           title: "Email change failed",
           description: data.error || "Please try again.",
@@ -549,7 +598,6 @@ export default function ProfilePage() {
       }
       setShowEmailForm(false);
       setNewEmail("");
-      setEmailCooldownUntil(new Date(Date.now() + EMAIL_CHANGE_COOLDOWN_MS));
       toast({
         title: "Confirmation sent",
         description: "Check both your current and new email inboxes to complete the change.",
@@ -599,6 +647,13 @@ export default function ProfilePage() {
     setIsDeleteVerifying(true);
     await forgetBrowserSession();
     window.location.assign(new URL(DELETE_SIGN_IN_PATH, window.location.origin).toString());
+  }
+
+  /** Signs out locally before re-signing in so /login does not bounce back to /dashboard. */
+  async function handleSecuritySignInAgain() {
+    setIsSecurityReauthing(true);
+    await forgetBrowserSession();
+    window.location.assign(new URL(SECURITY_SIGN_IN_PATH, window.location.origin).toString());
   }
 
   /** Leaves after the session ended, with a full page load so nothing from
@@ -889,7 +944,7 @@ export default function ProfilePage() {
                         setCity("");
                       }}
                     >
-                      <option value="">Select province</option>
+                      {!hasConfirmedPlace && <option value="">Select province</option>}
                       {provinces.map((p) => (
                         <option key={p} value={p}>
                           {p}
@@ -964,7 +1019,7 @@ export default function ProfilePage() {
                     variant="outline"
                     size="sm"
                     onClick={handlePasswordSetupEmail}
-                    disabled={isSendingPasswordSetup}
+                    disabled={isSendingPasswordSetup || passwordSetupMfaRequired}
                     className="h-11 gap-1.5 px-3"
                   >
                     {isSendingPasswordSetup ? (
@@ -976,6 +1031,23 @@ export default function ProfilePage() {
                   </Button>
                 )}
               </div>
+
+              {!isPasswordAccount && passwordSetupMfaRequired && (
+                <PasswordMfaChallenge onVerified={() => setPasswordSetupMfaRequired(false)} />
+              )}
+              {!isPasswordAccount && passwordSetupSignInRequired && (
+                <p role="alert" className="text-sm">
+                  Your session needs a fresh sign-in.{" "}
+                  <button
+                    type="button"
+                    onClick={() => void handleSecuritySignInAgain()}
+                    disabled={isSecurityReauthing}
+                    className="underline"
+                  >
+                    Sign in again
+                  </button>
+                </p>
+              )}
 
               {isPasswordAccount && showPasswordForm && (
                 <>
@@ -1050,12 +1122,14 @@ export default function ProfilePage() {
                     {passwordSignInRequired && (
                       <p role="alert" className="text-sm">
                         Your session needs a fresh sign-in.{" "}
-                        <Link
-                          href="/login?returnUrl=%2Fdashboard%2Fprofile%23security"
+                        <button
+                          type="button"
+                          onClick={() => void handleSecuritySignInAgain()}
+                          disabled={isSecurityReauthing}
                           className="underline"
                         >
                           Sign in again
-                        </Link>
+                        </button>
                       </p>
                     )}
                     <div className="flex gap-2">
@@ -1152,12 +1226,28 @@ export default function ProfilePage() {
                       autoComplete="email"
                       required
                     />
+                    {emailMfaRequired && (
+                      <PasswordMfaChallenge onVerified={() => setEmailMfaRequired(false)} />
+                    )}
+                    {emailSignInRequired && (
+                      <p role="alert" className="text-sm">
+                        Your session needs a fresh sign-in.{" "}
+                        <button
+                          type="button"
+                          onClick={() => void handleSecuritySignInAgain()}
+                          disabled={isSecurityReauthing}
+                          className="underline"
+                        >
+                          Sign in again
+                        </button>
+                      </p>
+                    )}
                     <div className="flex gap-2">
                       <Button
                         type="submit"
                         size="sm"
                         className="h-11 flex-1 gap-2"
-                        disabled={isChangingEmail}
+                        disabled={isChangingEmail || emailMfaRequired}
                       >
                         {isChangingEmail ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -1174,6 +1264,8 @@ export default function ProfilePage() {
                         onClick={() => {
                           setShowEmailForm(false);
                           setNewEmail("");
+                          setEmailMfaRequired(false);
+                          setEmailSignInRequired(false);
                         }}
                       >
                         Cancel

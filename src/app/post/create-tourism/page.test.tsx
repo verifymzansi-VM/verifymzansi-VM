@@ -289,7 +289,7 @@ vi.mock("@/components/ui/operating-hours-input", () => ({
   parseHoursValue: () => ({ open: "", close: "", closed: false }),
 }));
 
-vi.mock("@/lib/utils/csrf", () => ({
+vi.mock("@/lib/utils/csrf-client", () => ({
   ensureCsrfTokenReady: vi.fn().mockResolvedValue("csrf-token"),
   withCsrfHeaders: vi.fn().mockReturnValue({}),
 }));

@@ -90,7 +90,7 @@ async function getLaunchHealthSnapshotWithinTimeout() {
  */
 function hasDiagnosticAccess(request: Request): boolean {
   const expectedToken = process.env.HEALTH_DIAGNOSTIC_TOKEN;
-  if (!expectedToken) return false;
+  if (!expectedToken || expectedToken.length < 32) return false;
   const authHeader = request.headers.get("authorization") ?? "";
   const providedToken = authHeader.startsWith("Bearer ") ? authHeader.slice("Bearer ".length) : "";
   const provided = Buffer.from(providedToken);

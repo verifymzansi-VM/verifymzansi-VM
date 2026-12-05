@@ -364,7 +364,7 @@ const routeSource = (route: string) => source(routeFile(route));
 
 // A shared secret compared in constant time, or a provider signature check.
 const SERVICE_CHECK =
-  /\btimingSafeEqual\(|\bverify[A-Za-z]*Signature\(|\bhasRuntimeDiagnosticAccess\(/;
+  /\btimingSafeEqual\(|\bverify[A-Za-z]*Signature\(|\bhasRuntimeDiagnosticAccess\(|\bhasInternalJobsAccess\(/;
 
 describe("route access inventory", () => {
   it("finds the exported methods of a route module", () => {

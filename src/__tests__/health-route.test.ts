@@ -26,7 +26,7 @@ describe("Health route", () => {
     vi.unstubAllEnvs();
   });
 
-  const DIAGNOSTIC_TOKEN = "test-health-diagnostic-token";
+  const DIAGNOSTIC_TOKEN = "test-health-diagnostic-token-0123456789"; // secret-scan: allow deterministic fixture
   const deepRequest = (headers?: Record<string, string>) =>
     new Request("https://verifymzansi.com/api/health?deep=1", { headers });
 

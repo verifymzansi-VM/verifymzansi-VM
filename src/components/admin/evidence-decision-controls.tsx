@@ -12,7 +12,7 @@ import {
   OVERRIDE_REASON_CODES,
   DECISION_NOTE_TEMPLATES,
 } from "@/lib/constants/verification";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 import {
   confirmedIdentityDecisionFields,

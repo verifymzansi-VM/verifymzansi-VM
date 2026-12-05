@@ -39,6 +39,7 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false });
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
+    authenticateCaller: async () => ({ api: { rpc }, account: null }),
     respond: async (r: NextResponse) => {
       r.headers.set("cache-control", "private, no-store");
       return r;

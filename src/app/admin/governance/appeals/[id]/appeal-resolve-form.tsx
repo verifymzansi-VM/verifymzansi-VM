@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Gavel, Loader2 } from "lucide-react";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
 const RESOLUTION_OPTIONS = [

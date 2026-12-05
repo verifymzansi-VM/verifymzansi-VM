@@ -289,6 +289,7 @@ describe("package invoice requests (staff)", () => {
     ["42501", "invoice_approver_same", 403, /you prepared it/],
     ["PT409", "invoice_preparer_inactive", 409, /can no longer issue invoices/],
     ["PT409", "package_invoice_request_closed", 409, /already handled/],
+    ["PT409", "package_add_invoice_too_late", 409, /Fewer than 10 days/],
     ["PT404", "package_invoice_request_unavailable", 404, /No such invoice request/],
   ] as const)(
     "puts the staff refusal %s %s in plain words",

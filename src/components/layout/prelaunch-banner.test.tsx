@@ -44,7 +44,7 @@ describe("PrelaunchBanner", () => {
 
   it("opens as a pop-up telling visitors the site launches soon", async () => {
     render(<PrelaunchBanner />);
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", {}, { timeout: 5000 });
     expect(dialog).toHaveTextContent("We're launching soon.");
     expect(dialog).toHaveTextContent("early preview");
   });

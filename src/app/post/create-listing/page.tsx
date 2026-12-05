@@ -86,7 +86,7 @@ import {
   withListingEnquiry,
 } from "@/lib/forms/listing-form";
 import { CATEGORIES } from "@/lib/constants/categories";
-import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf";
+import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { loadDraft, type DraftEnvelope } from "@/lib/post-drafts/storage";
 import { ContactSwitches, type ContactSwitchOption } from "@/components/post/contact-switches";

@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { hasInternalJobsAccess } from "@/lib/utils/api-security-headers";
 import { runOzowRefundReconciliation } from "@/lib/foundation/ozow-refunds";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
 import { recordScheduledJobRun } from "@/lib/foundation/scheduled-job-runs";
@@ -18,10 +18,7 @@ const log = createLogger("OzowRefundCheck");
  * set (also while sending is switched off), and does nothing without it.
  */
 export async function POST(request: Request) {
-  const secret = process.env.INTERNAL_JOBS_SECRET;
-  const expected = Buffer.from(secret ? `Bearer ${secret}` : "");
-  const received = Buffer.from(request.headers.get("authorization") || "");
-  if (!secret || expected.length !== received.length || !timingSafeEqual(expected, received)) {
+  if (!hasInternalJobsAccess(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!ozowRefundKeyConfigured())

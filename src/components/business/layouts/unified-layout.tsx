@@ -2,7 +2,7 @@
 import { getBusinessVenuePhotoUrls } from "@/lib/business/venue-photos";
 import { CustomerAccessSummary } from "@/components/business/customer-access-summary";
 import { PostLinks } from "@/components/listings/post-links";
-import { isVisitOnlyDetails } from "@/lib/forms/business-form";
+import { isVisitOnlyDetails } from "@/lib/presentation/business-details-display";
 
 import { VideoViewTracker } from "@/components/ui/video-view-tracker";
 
@@ -274,6 +274,7 @@ function MediaColumn({
                   src={activeMedia.url}
                   poster={activeMedia.poster}
                   prioritizePoster={activeMediaIndex === 0}
+                  posterSizes="(max-width: 640px) 320px, 330px"
                   autoPlayOnMobile={false}
                   title={business.business_name}
                   mediaFit="contain"
@@ -298,7 +299,7 @@ function MediaColumn({
                   // Blur backdrop is desktop-only: full-width Gaussian blur is a
                   // severe mobile GPU cost (see video-card-player SmartFitBackdrop).
                   className="absolute inset-0 scale-110 object-cover opacity-75 blur-none brightness-100 md:blur-2xl md:brightness-75 md:motion-reduce:blur-none"
-                  sizes="(max-width: 1024px) 78vw, 420px"
+                  sizes="(max-width: 640px) 320px, 330px"
                 />
                 <div className="absolute inset-0 bg-black/35" aria-hidden="true" />
                 <Image
@@ -307,7 +308,7 @@ function MediaColumn({
                   fill
                   className="object-contain"
                   priority
-                  sizes="(max-width: 1024px) 78vw, 420px"
+                  sizes="(max-width: 640px) 320px, 330px"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
                 <div className="absolute bottom-4 right-4 rounded-full bg-black/50 p-2 text-white backdrop-blur-sm">

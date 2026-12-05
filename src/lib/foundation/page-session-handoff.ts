@@ -23,27 +23,88 @@ export const FOUNDATION_PAGE_SESSION_HEADER = "x-vm-page-session";
 
 /** A larger answer is not handed over; the page then checks in full. */
 const MAX_HEADER_LENGTH = 16_384;
+/** Handed-off gate answers are valid only for the single in-flight render. */
+const HANDOFF_TTL_MS = 30_000;
+const HANDOFF_DOMAIN = "vm-page-session-v1\0";
 const OVERRIDE_HEADER = "x-middleware-override-headers";
 const FORWARDED_PREFIX = "x-middleware-request-";
 
 const pending = new WeakMap<Request, string>();
+let fallbackDevKeyMaterial: Uint8Array<ArrayBuffer> | null = null;
+let cachedSigningKey: { rawKey: string; key: CryptoKey } | null = null;
 
 const envelope = z.strictObject({
   v: z.literal(1),
+  exp: z.number().int().positive(),
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   account: z.unknown(),
   user: z.looseObject({ id: z.uuid(), is_anonymous: z.boolean().optional() }),
 });
 
+function isValidHexSecret(value: string | undefined): value is string {
+  if (!value || !/^[0-9a-f]{64}$/i.test(value)) return false;
+  const lower = value.toLowerCase();
+  if (lower === "0".repeat(64) || lower === "cafebabe".repeat(8)) return false;
+  return new Set(lower).size >= 8;
+}
+
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(new ArrayBuffer(hex.length / 2));
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+async function resolveSigningKey(): Promise<CryptoKey | null> {
+  const configured = process.env.HMAC_SECRET?.trim();
+  if (isValidHexSecret(configured)) {
+    const cacheId = configured.toLowerCase();
+    if (cachedSigningKey?.rawKey === cacheId) return cachedSigningKey.key;
+    const key = await crypto.subtle.importKey(
+      "raw",
+      hexToBytes(cacheId),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign", "verify"]
+    );
+    cachedSigningKey = { rawKey: cacheId, key };
+    return key;
+  }
+  // In production, never sign or trust a handoff without the shared HMAC_SECRET.
+  // The page render cleanly falls back to full Auth + DB verification.
+  if (process.env.NODE_ENV === "production") return null;
+  if (!fallbackDevKeyMaterial) {
+    fallbackDevKeyMaterial = new Uint8Array(new ArrayBuffer(32));
+    crypto.getRandomValues(fallbackDevKeyMaterial);
+  }
+  const cacheId = "__dev_ephemeral__";
+  if (cachedSigningKey?.rawKey === cacheId) return cachedSigningKey.key;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    fallbackDevKeyMaterial,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"]
+  );
+  cachedSigningKey = { rawKey: cacheId, key };
+  return key;
+}
+
 function encode(value: unknown) {
   return toBase64Url(new TextEncoder().encode(JSON.stringify(value)));
 }
 
-function decode(value: string): unknown {
+function decodeBase64Url(value: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error();
   const binary = atob(value.replaceAll("-", "+").replaceAll("_", "/"));
-  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function decode(value: string): unknown {
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(decodeBase64Url(value)));
 }
 
 /** Gate only: hand this request's verified account to its page render. */
@@ -51,12 +112,21 @@ export async function rememberFoundationPageSession(
   request: NextRequest,
   verified: { tokenDigest: string; account: FoundationAccountContext; user: User }
 ) {
-  const value = encode({
+  const key = await resolveSigningKey();
+  if (!key) return;
+  const payload = encode({
     v: 1,
+    exp: Date.now() + HANDOFF_TTL_MS,
     token: verified.tokenDigest,
     account: verified.account,
     user: verified.user,
   });
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`${HANDOFF_DOMAIN}${payload}`)
+  );
+  const value = `${payload}.${toBase64Url(new Uint8Array(mac))}`;
   if (value.length <= MAX_HEADER_LENGTH) pending.set(request, value);
 }
 
@@ -111,7 +181,23 @@ export async function readFoundationPageSession(
 ): Promise<{ account: FoundationAccountContext; user: User } | null> {
   if (!value || value.length > MAX_HEADER_LENGTH) return null;
   try {
-    const handed = envelope.parse(decode(value));
+    const dot = value.indexOf(".");
+    if (dot <= 0 || dot !== value.lastIndexOf(".")) return null;
+    const payload = value.slice(0, dot);
+    const sig = value.slice(dot + 1);
+    if (!/^[A-Za-z0-9_-]{43}$/.test(sig)) return null;
+    const key = await resolveSigningKey();
+    if (!key) return null;
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      decodeBase64Url(sig),
+      new TextEncoder().encode(`${HANDOFF_DOMAIN}${payload}`)
+    );
+    if (!valid) return null;
+    const handed = envelope.parse(decode(payload));
+    const now = Date.now();
+    if (handed.exp < now || handed.exp > now + HANDOFF_TTL_MS + 5_000) return null;
     if (handed.token !== (await digestFoundationToken(token))) return null;
     const account = parseFoundationAccountContext(handed.account);
     if (handed.user.id !== account.account_id || handed.user.is_anonymous) return null;

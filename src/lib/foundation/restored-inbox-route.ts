@@ -28,9 +28,10 @@ export function handleRestoredInbox(request: NextRequest, mutate: boolean) {
     log,
     action: mutate ? "inbox:update" : "inbox:read",
     mutate,
+    requireCaller: true,
     unavailableMessage: "Your enquiries are temporarily unavailable",
     signInMessage: "Sign in to see your enquiries",
-    command: async (api, input) => {
+    command: async (api, input, caller) => {
       if (mutate) {
         const result = await setFoundationEnquiryStatus(api, input);
         if (!result) throw new MissingEnquiry();
@@ -38,15 +39,23 @@ export function handleRestoredInbox(request: NextRequest, mutate: boolean) {
       }
       const query = querySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
       if (!query.success) throw new FoundationInboxError("invalid");
-      const account = await readFoundationAccountContext(api);
+      const accountPromise = caller?.account
+        ? Promise.resolve(caller.account)
+        : readFoundationAccountContext(api);
       if (query.data.countOnly) {
-        const counts = await readFoundationInboxCounts(api);
+        const [account, counts] = await Promise.all([
+          accountPromise,
+          readFoundationInboxCounts(api),
+        ]);
         return { accountId: account.account_id, unreadCount: counts.unread_enquiries, leads: [] };
       }
-      const page = await readFoundationPresentedEnquiries(api, {
-        limit: query.data.limit,
-        ...(query.data.unread ? { status: "new" } : {}),
-      });
+      const [account, page] = await Promise.all([
+        accountPromise,
+        readFoundationPresentedEnquiries(api, {
+          limit: query.data.limit,
+          ...(query.data.unread ? { status: "new" } : {}),
+        }),
+      ]);
       return {
         accountId: account.account_id,
         unreadCount: page.unread_count,

@@ -6,7 +6,7 @@ import { useState, useEffect, useCallback, useEffectEvent } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Eye, FileText, ImageIcon, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf";
+import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { formatDate } from "@/lib/utils/format";
 import {
   formatEvidenceBytes,

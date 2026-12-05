@@ -8,7 +8,7 @@ import {
   type ShowroomDecorativeBackground,
 } from "./showroom-section-shell";
 export type { ShowroomDecorativeBackground } from "./showroom-section-shell";
-import { animate, useMotionValue } from "framer-motion";
+import { createSpringValue } from "./spring-value";
 import {
   useState,
   useEffect,
@@ -254,8 +254,8 @@ export function ShowroomCardCarousel({
   /* ── Drag / pointer state ──────────────────────────────── */
   const [isDragging, setIsDragging] = useState(false);
   // A single continuous position drives the whole stack, including release animations.
-  // Motion values update transforms without rerendering the video cards on every move.
-  const position = useMotionValue(0);
+  // The spring value updates transforms without rerendering the video cards on every move.
+  const [position] = useState(() => createSpringValue(0));
   const dragBaseRef = useRef(0);
   const dragDistanceRef = useRef(DRAG_PROGRESS_DISTANCE);
   const releaseSampleRef = useRef({ x: 0, time: 0, velocity: 0 });
@@ -266,8 +266,7 @@ export function ShowroomCardCarousel({
       else
         // Carry the finger's speed into the spring so a flick glides on instead of
         // stopping and restarting, and settle without bounce.
-        animate(position, target, {
-          type: "spring",
+        position.springTo(target, {
           stiffness: 260,
           damping: 32,
           mass: 1,

@@ -108,16 +108,17 @@ export function handleRestoredVerification(request: NextRequest, mutate = false)
     log,
     action: mutate ? "verification:manual-location" : "verification:status",
     mutate,
+    requireCaller: true,
     unavailableMessage: "Verification is temporarily unavailable",
     signInMessage: "Sign in to manage verification",
-    command: async (api, input) => {
+    command: async (api, input, caller) => {
       let pair: ReturnType<typeof resolveRestoredLocality> | undefined;
       if (mutate) {
         const parsed = location.safeParse(input);
         if (!parsed.success) throw new VerificationRefusal(400, "Select a province and city");
         pair = resolveRestoredLocality(parsed.data.province, parsed.data.city);
       }
-      const account = await readFoundationAccountContext(api);
+      const account = caller?.account ?? (await readFoundationAccountContext(api));
       if (pair) {
         const { data, error } = await api.rpc("confirm_verification_locality", pair, {
           get: false,
@@ -139,8 +140,10 @@ export function handleRestoredVerification(request: NextRequest, mutate = false)
         if (result.province_id !== pair.p_province || result.city_id !== pair.p_city)
           throw new Error("Location response changed");
       }
-      const snapshot = await readFoundationOwnerDashboard(api, account.account_id);
-      const uploads = await readFrontendVerificationUploads(api);
+      const [snapshot, uploads] = await Promise.all([
+        readFoundationOwnerDashboard(api, account.account_id),
+        readFrontendVerificationUploads(api),
+      ]);
       return { ...(mutate ? { success: true } : {}), ...presentedVerification(snapshot, uploads) };
     },
     refusal: (error) =>
@@ -174,8 +177,10 @@ export function handleRestoredVerificationSession(request: NextRequest) {
       const current = z
         .object({ case_id: z.uuid(), version: z.number().int().positive(), read_only: z.boolean() })
         .parse(opened.data);
-      const snapshot = await readFoundationOwnerDashboard(api, account.account_id);
-      const uploads = await readFrontendVerificationUploads(api);
+      const [snapshot, uploads] = await Promise.all([
+        readFoundationOwnerDashboard(api, account.account_id),
+        readFrontendVerificationUploads(api),
+      ]);
       const presented = presentedVerification(snapshot, uploads);
       return {
         sessionId: current.case_id,

@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatRelativeTime } from "@/lib/utils/format";
 import { useRealtime } from "@/hooks/use-realtime";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { whatsappLink } from "@/lib/utils/contact-links";
 import { cn } from "@/lib/utils";
 

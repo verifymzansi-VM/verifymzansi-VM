@@ -14,7 +14,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Check, CheckCircle, Loader2, XCircle } from "lucide-react";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import type { DsarCase } from "@/types/database";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 

@@ -73,7 +73,10 @@ export async function restoredHomeCollection(collection: PublicCollection, touri
   const params = new URLSearchParams({ limit: "8" });
   if (tourism) params.set("category", "tourism_hospitality");
   try {
-    const result = await readRestoredCollection(foundationServerPublicApi(), collection, params);
+    const result = await readRestoredCollection(foundationServerPublicApi(), collection, params, {
+      withStickers: false,
+      withEngagement: false,
+    });
     return { data: result.rows, error: null };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Posts unavailable";
@@ -99,10 +102,8 @@ export const restoredPublicDetailWithoutTotals = cache(async (id: string) => {
 /** A publicly live post as its page shows it, with its totals while
  * SHOW_ENGAGEMENT_TOTALS is on. */
 export const restoredPublicDetail = cache(async (id: string) => {
-  const post = await restoredPublicDetailWithoutTotals(id);
-  if (!post) return null;
-  const engagement = (await restoredPostEngagement([post.id])).get(post.id) ?? null;
-  return { ...post, engagement };
+  if (!z.uuid().safeParse(id).success) return null;
+  return readRestoredPublicDetail(foundationServerPublicApi(), id);
 });
 
 /**
@@ -137,9 +138,17 @@ export const restoredListingDetail = cache(async (id: string) => {
 });
 
 export const restoredBusinessDetail = cache(async (id: string) => {
-  const post = await restoredPublicDetail(id);
+  if (!z.uuid().safeParse(id).success) return null;
+  const [post, stickerResult] = await Promise.all([
+    restoredPublicDetail(id),
+    readPublicBusinessStickers(foundationServerPublicApi(), [id]).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error })
+    ),
+  ]);
   if (post?.kind !== "business") return null;
-  const sticker = (await readPublicBusinessStickers(foundationServerPublicApi(), [id])).get(id);
+  if (!stickerResult.ok) throw stickerResult.error;
+  const sticker = stickerResult.value.get(id);
   const business: BusinessDetailRecord = {
     ...restoredPublicRow(post, post),
     ...sticker,
@@ -210,7 +219,8 @@ export async function restoredStorefrontFirstPage(storefront: StorefrontSummary,
         storefront: storefront.businessId,
         sort: "newest",
         limit: String(pageSize),
-      })
+      }),
+      { withEngagement: false }
     );
     return { cards: rows.map((row) => storefrontCard(trade, row)), total };
   } catch (error) {
@@ -250,14 +260,15 @@ export async function restoredEventHostBusiness(
 > {
   if (typeof id !== "string" || !z.uuid().safeParse(id).success) return null;
   try {
-    const post = await restoredPublicDetail(id);
+    const [post, stickers] = await Promise.all([
+      restoredPublicDetail(id),
+      readPublicBusinessStickers(foundationServerPublicApi(), [id], {
+        withExpiry: true,
+      }),
+    ]);
     if (post?.kind !== "business") return null;
     const row = restoredPublicRow(post, post);
-    const sticker = ((
-      await readPublicBusinessStickers(foundationServerPublicApi(), [post.id], {
-        withExpiry: true,
-      })
-    ).get(post.id) ?? {}) as Record<string, unknown>;
+    const sticker = (stickers.get(post.id) ?? {}) as Record<string, unknown>;
     return {
       id: post.id,
       owner_id: null,

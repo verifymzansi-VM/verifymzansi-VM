@@ -14,14 +14,16 @@ export function SponsorFilterSelect({
   onChange,
   className,
   disabled = false,
+  desktopOnly = false,
 }: {
   id: string;
   value: string | undefined;
   onChange: (value: string | undefined) => void;
   className: string;
   disabled?: boolean;
+  desktopOnly?: boolean;
 }) {
-  const organisations = useFilterOrganisations(true);
+  const organisations = useFilterOrganisations(true, { desktopOnly });
   if (organisations.length === 0 && !value) return null;
   const known = organisations.some((org) => org.slug === value);
   return (

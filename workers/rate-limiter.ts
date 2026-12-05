@@ -294,10 +294,16 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 20, ttl: 3600 },
   ],
   "webhook:ozow": [{ limit: 100, ttl: 60 }], // webhooks can be bursty
+  "webhook:ozow-refunds": [{ limit: 100, ttl: 60 }],
   "webhook:didit": [{ limit: 100, ttl: 60 }],
 
   // ── Media ────────────────────────────────────────────
-  "media:upload": [{ limit: 20, ttl: 60 }],
+  // Sized for a 100-row Multi-listing package photo attach; DB storage
+  // allowance still caps total bytes per account.
+  "media:upload": [
+    { limit: 120, ttl: 60 },
+    { limit: 600, ttl: 3600 },
+  ],
 
   // ── Contact ──────────────────────────────────────────
   // Tap-to-reveal of a poster's number: enough for real buyers, too slow to harvest.
@@ -383,21 +389,79 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
 
   // ── Listings ─────────────────────────────────────────
   // NOTE: the app sends these with UNDERSCORES (src/lib/foundation/
-  // restored-post-route.ts sends "listing_create") — the strings must match exactly.
+  // restored-post-route.ts sends "listing_create" / "listing_update") — the
+  // strings must match exactly.
   listing_create: [
     { limit: 10, ttl: 60 },
     { limit: 30, ttl: 3600 },
+  ],
+  listing_update: [
+    { limit: 120, ttl: 60 },
+    { limit: 300, ttl: 3600 },
   ],
   business_create: [
     { limit: 10, ttl: 60 },
     { limit: 30, ttl: 3600 },
   ],
+  post_templates: [{ limit: 60, ttl: 60 }],
 
   // ── Promotions creation ──────────────────────────────
   "promotion:create": [
     { limit: 10, ttl: 60 },
     { limit: 30, ttl: 3600 },
   ],
+
+  // ── Profile, drafts, DSAR & share previews ───────────
+  "profile:read": [{ limit: 120, ttl: 60 }],
+  "drafts:sync": [{ limit: 60, ttl: 60 }],
+  "dsar:submit": [
+    { limit: 3, ttl: 3600 },
+    { limit: 10, ttl: 86400 },
+  ],
+  "share-preview:render": [{ limit: 120, ttl: 60 }],
+
+  // ── Business verification ────────────────────────────
+  "business-verification:read": [{ limit: 60, ttl: 60 }],
+  "business-verification:withdraw": [
+    { limit: 10, ttl: 60 },
+    { limit: 30, ttl: 3600 },
+  ],
+  "business-verification:decide": [{ limit: 30, ttl: 60 }],
+  "business-verification:visit": [{ limit: 30, ttl: 60 }],
+  "business-verification:visit-photo": [
+    { limit: 20, ttl: 60 },
+    { limit: 200, ttl: 3600 },
+  ],
+  "business-verification:admin-copy": [
+    { limit: 20, ttl: 60 },
+    { limit: 200, ttl: 3600 },
+  ],
+  "business-verification:representative": [{ limit: 30, ttl: 60 }],
+  "business-verification:office": [{ limit: 30, ttl: 60 }],
+
+  // ── Admin & governance ───────────────────────────────
+  "admin:accounts:find": [{ limit: 60, ttl: 60 }],
+  "admin:authority-requests": [{ limit: 30, ttl: 60 }],
+  "admin:commercial": [{ limit: 30, ttl: 60 }],
+  "admin:content:decide": [{ limit: 30, ttl: 60 }],
+  "admin:dsar:intake": [{ limit: 20, ttl: 60 }],
+  "admin:dsar:case": [{ limit: 30, ttl: 60 }],
+  "admin:dsar:decide": [{ limit: 20, ttl: 60 }],
+  "admin:dsar:complete": [{ limit: 20, ttl: 60 }],
+  "admin:dsar:deletion": [{ limit: 10, ttl: 60 }],
+  "admin:feature-flags:toggle": [{ limit: 20, ttl: 60 }],
+  "admin:flagging:action": [{ limit: 30, ttl: 60 }],
+  "admin:free-credits": [{ limit: 20, ttl: 60 }],
+  "admin:governance:appeal": [{ limit: 20, ttl: 60 }],
+  "admin:governance:lift": [{ limit: 20, ttl: 60 }],
+  "admin:governance:phone-release": [{ limit: 10, ttl: 60 }],
+  "admin:identity-check-settings": [{ limit: 20, ttl: 60 }],
+  "admin:member-invitations": [{ limit: 20, ttl: 60 }],
+  "admin:ozow-refunds": [{ limit: 20, ttl: 60 }],
+  "admin:queue": [{ limit: 60, ttl: 60 }],
+  "admin:role:review": [{ limit: 20, ttl: 60 }],
+  "admin:support:update": [{ limit: 30, ttl: 60 }],
+  "admin:verification:decide": [{ limit: 30, ttl: 60 }],
 };
 
 interface CounterEntry {
@@ -532,9 +596,12 @@ export class RateLimiterDO {
     let tightestRemaining = Infinity;
     let tightestResetEpoch = 0;
 
-    // All reads and writes happen within a single DO — fully serialized
+    // All reads and writes happen within a single DO — fully serialized.
+    // Reuse the single storage.get pass for both quota checking and increment.
+    const entries: Array<CounterEntry | undefined> = [];
     for (const check of checks) {
       const entry = await this.state.storage.get<CounterEntry>(check.key);
+      entries.push(entry);
       const current = entry && entry.expiresAt > now ? entry.count : 0;
       const resetEpoch = Math.ceil((entry?.expiresAt ?? now + check.ttl * 1000) / 1000);
 
@@ -562,10 +629,11 @@ export class RateLimiterDO {
       );
     }
 
-    // Atomically increment all counters
-    for (const check of checks) {
-      const entry = await this.state.storage.get<CounterEntry>(check.key);
-      const now2 = Date.now();
+    // Atomically increment all counters using the entries already loaded above
+    const now2 = Date.now();
+    for (let i = 0; i < checks.length; i++) {
+      const check = checks[i]!;
+      const entry = entries[i];
       const current = entry && entry.expiresAt > now2 ? entry.count : 0;
       const expiresAt = entry && entry.expiresAt > now2 ? entry.expiresAt : now2 + check.ttl * 1000;
 

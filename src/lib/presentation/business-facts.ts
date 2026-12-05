@@ -18,7 +18,7 @@ import { humanizeKey, type FactItem } from "@/lib/presentation/listing-facts";
 import {
   PRIMARY_ORDER_CHANNEL_LABELS,
   WALK_IN_POLICY_LABELS,
-} from "@/lib/forms/business-type-details";
+} from "@/lib/presentation/business-details-display";
 import { formatZARShort } from "@/lib/utils/format";
 import {
   TOURISM_BACKUP_UTILITIES,

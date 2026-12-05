@@ -44,7 +44,7 @@ overrides:
   sharp@<0.35.5: 0.35.5
   qs@<6.16.1: 6.16.1
   glob@>=9.0.0 <14.0.6: 14.0.6
-  minimatch: 11.0.8
+  minimatch: 11.0.10
 
 patchedDependencies:
   '@sentry/nextjs@10.75.2':
@@ -53,9 +53,9 @@ patchedDependencies:
   braces@3.0.3:
     hash: b922e5d249cfe577755b12bb9759550793f1a45137c78d289d67d697ce7a0d45
     path: patches/braces@3.0.3.patch
-  minimatch@11.0.8:
+  minimatch@11.0.10:
     hash: 1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22
-    path: patches/minimatch@11.0.8.patch
+    path: patches/minimatch@11.0.10.patch
 
 importers:
 
@@ -124,9 +124,6 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
-      framer-motion:
-        specifier: ^13.4.3
-        version: 13.4.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       heic2any:
         specifier: ^0.0.4
         version: 0.0.4
@@ -294,8 +291,8 @@ importers:
         specifier: ^17.5.1
         version: 17.6.0
       minimatch:
-        specifier: 11.0.8
-        version: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+        specifier: 11.0.10
+        version: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       only-allow:
         specifier: ^1.2.2
         version: 1.2.2
@@ -5469,17 +5466,6 @@ packages:
   fraction.js@5.3.4:
     resolution: {integrity: sha512-1X1NTtiJphryn/uLQz3whtY6jK3fTqoE3ohKs0tT+Ujr1W59oopxmoEh7Lu5p6vBaPbgoM0bzveAW4Qi5RyWDQ==}
 
-  framer-motion@13.4.5:
-    resolution: {integrity: sha512-iXRMQ0Dp9cNf2k/1bNCguTgEOjqKjYgFmez/HA5NmAeuarzuj24jcDCZRnTAHXfMZZjOBXCE196ni3hmOGDIMA==}
-    peerDependencies:
-      react: ^18.0.0 || ^19.0.0
-      react-dom: ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      react:
-        optional: true
-      react-dom:
-        optional: true
-
   fresh@2.0.0:
     resolution: {integrity: sha512-Rx/WycZ60HOaqLKAi6cHRKKI7zxWbJ31MhntmtwMoaTeF7XFH9hhBp8vITaMidfljRQ6eYWCKkaTK+ykVJHP2A==}
     engines: {node: '>= 0.8'}
@@ -6317,8 +6303,8 @@ packages:
   minimalistic-assert@1.0.1:
     resolution: {integrity: sha512-UtJcAD4yEaGtjPezWuO9wC4nwUnVH/8/Im3yEHQP4b67cXlD/Qr9hdITCU1xDbSEXg2XKNaP8jsReV7vQd00/A==}
 
-  minimatch@11.0.8:
-    resolution: {integrity: sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.6:
@@ -6348,12 +6334,6 @@ packages:
 
   module-details-from-path@1.0.4:
     resolution: {integrity: sha512-EGWKgxALGMgzvxYF1UyGTy0HXX/2vHLkw6+NvDKW2jypWbHpjQuj4UMcqQWXHERJhVGKikolT06G3bcKe4fi7w==}
-
-  motion-dom@13.4.5:
-    resolution: {integrity: sha512-p63p2Doq+US/O5wADauIPUVx0/eONHMLPzsudBM9XMWRuBQLXogdxH0vwIA8WYQZw864pyzoV723xoDqakwWTg==}
-
-  motion-utils@13.3.0:
-    resolution: {integrity: sha512-sgSschQp7EseHInIlR7hBbMuvet3RA0bs28KPZAXJcGKGdxHGvh1ogpYDilY3bOMtl73EqPNmp75sAKHYPU5sg==}
 
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
@@ -9345,7 +9325,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 2.1.7
       debug: 4.4.3(supports-color@10.2.2)
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
     transitivePeerDependencies:
       - supports-color
 
@@ -9366,7 +9346,7 @@ snapshots:
       ignore: 5.3.2
       import-fresh: 3.3.1
       js-yaml: 4.3.2
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       strip-json-comments: 3.1.1
     transitivePeerDependencies:
       - supports-color
@@ -10653,7 +10633,7 @@ snapshots:
       https-proxy-agent: 7.0.6(supports-color@10.2.2)
       js-levenshtein: 1.1.6
       js-yaml: 4.3.2
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       pluralize: 8.0.0
       yaml-ast-parser: 0.0.43
     transitivePeerDependencies:
@@ -11580,7 +11560,7 @@ snapshots:
       execa: 9.6.1
       json-rpc-2.0: 1.8.1
       lodash.groupby: 4.6.0
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       mutation-server-protocol: 0.4.1
       mutation-testing-elements: 3.8.4
       mutation-testing-metrics: 3.8.4
@@ -11983,7 +11963,7 @@ snapshots:
       '@typescript-eslint/types': 8.71.2
       '@typescript-eslint/visitor-keys': 8.71.2
       debug: 4.4.3(supports-color@10.2.2)
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
@@ -13204,7 +13184,7 @@ snapshots:
       hasown: 2.0.4
       is-core-module: 2.17.0
       is-glob: 4.0.3
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       object.fromentries: 2.0.8
       object.groupby: 1.0.3
       object.values: 1.2.1
@@ -13232,7 +13212,7 @@ snapshots:
       hasown: 2.0.4
       jsx-ast-utils: 3.3.5
       language-tags: 1.0.9
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       object.fromentries: 2.0.8
       safe-regex-test: 1.1.0
       string.prototype.includes: 2.0.1
@@ -13260,7 +13240,7 @@ snapshots:
       estraverse: 5.3.0
       hasown: 2.0.4
       jsx-ast-utils: 3.3.5
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       object.entries: 1.1.9
       object.fromentries: 2.0.8
       object.values: 1.2.1
@@ -13323,7 +13303,7 @@ snapshots:
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
       lodash.merge: 4.6.2
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -13564,15 +13544,6 @@ snapshots:
 
   fraction.js@5.3.4: {}
 
-  framer-motion@13.4.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
-    dependencies:
-      motion-dom: 13.4.5
-      motion-utils: 13.3.0
-      tslib: 2.8.1
-    optionalDependencies:
-      react: 19.3.0
-      react-dom: 19.3.0(react@19.3.0)
-
   fresh@2.0.0: {}
 
   fs-extra@11.4.1:
@@ -13660,7 +13631,7 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
+      minimatch: 11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22)
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -14391,7 +14362,7 @@ snapshots:
 
   minimalistic-assert@1.0.1: {}
 
-  minimatch@11.0.8(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22):
+  minimatch@11.0.10(patch_hash=1116560a313bd23d00135c216b30253919dd04fd52f65985b1594babcee9fd22):
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -14413,12 +14384,6 @@ snapshots:
   modern-tar@0.8.5: {}
 
   module-details-from-path@1.0.4: {}
-
-  motion-dom@13.4.5:
-    dependencies:
-      motion-utils: 13.3.0
-
-  motion-utils@13.3.0: {}
 
   ms@2.1.3: {}
 

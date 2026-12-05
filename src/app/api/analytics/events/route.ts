@@ -141,9 +141,10 @@ export async function POST(request: NextRequest) {
     );
     return new Set(results.filter((id): id is string => id !== null));
   };
-  const [pageAllowed, showroomAllowed] = await Promise.all([
+  const [pageAllowed, showroomAllowed, caller] = await Promise.all([
     allowedFor(isPageEvent, "engagement:activity:post"),
     allowedFor(isShowroom, "engagement:activity:showroom"),
+    engagementCaller(request),
   ]);
   const events = [...pairs.values()].filter((pair) =>
     isPageEvent(pair.counter)
@@ -152,9 +153,8 @@ export async function POST(request: NextRequest) {
         ? showroomAllowed.has(pair.postId)
         : true
   );
-  if (events.length === 0) return accepted();
+  if (events.length === 0) return caller.respond(accepted());
 
-  const caller = await engagementCaller(request);
   try {
     await recordFoundationPostActivity(createFoundationServiceApi(), {
       events,

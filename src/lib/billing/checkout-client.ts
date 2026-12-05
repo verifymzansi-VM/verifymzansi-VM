@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { getFriendlyCheckoutError } from "@/lib/billing/checkout-copy";
 import type { PendingPayment } from "@/components/billing/pending-payment-actions";
 

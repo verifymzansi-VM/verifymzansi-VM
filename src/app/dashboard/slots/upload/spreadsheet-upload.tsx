@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
 import { usePostTransport } from "@/hooks/use-post-transport";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { uploadListingImages } from "@/app/post/_lib/listing-media-upload";
 import {
   SHEET_CATEGORIES,
@@ -191,18 +191,26 @@ export function SpreadsheetUpload() {
           field: "images",
         });
         const { postingTerms } = transport.fields();
-        const res = await fetch(`/api/listings/${item.id}`, {
-          method: "PUT",
-          headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({
-            ...item.draft,
-            images,
-            videos: [],
-            postRequestId: crypto.randomUUID(),
-            postingTerms,
-            expectedRevision: item.revision,
-          }),
-        });
+        const requestId = crypto.randomUUID();
+        const saveDraft = () =>
+          fetch(`/api/listings/${item.id}`, {
+            method: "PUT",
+            headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+              ...item.draft,
+              images,
+              videos: [],
+              postRequestId: requestId,
+              postingTerms,
+              expectedRevision: item.revision,
+            }),
+          });
+        let res = await saveDraft();
+        if (res.status === 429) {
+          const waitSec = Math.min(5, Math.max(1, Number(res.headers?.get("Retry-After")) || 2));
+          await new Promise((resolve) => window.setTimeout(resolve, waitSec * 1000));
+          res = await saveDraft();
+        }
         const data = await res.json().catch(() => ({}));
         if (res.ok && typeof data.revision === "number")
           update(item.id, {

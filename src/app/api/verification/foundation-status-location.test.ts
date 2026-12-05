@@ -95,6 +95,7 @@ beforeEach(() => {
   >);
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
+    authenticateCaller: async () => ({ api: { rpc }, account: null }),
     respond: async (r: NextResponse) => r,
   } as unknown as ReturnType<typeof createFoundationRouteContext>);
   rpc.mockImplementation(async (name: string) => {

@@ -154,8 +154,23 @@ export function MzansiBusinessGrid() {
     ]
   );
 
+  const hasMountedRef = useRef(false);
+
   useEffect(() => {
     const gen = ++fetchGenRef.current;
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      // When URL query filters are present, yield one tick so MzansiBusinessFilterSync
+      // hydrates the store before firing the first fetch instead of issuing an unfiltered call.
+      if (typeof window !== "undefined" && window.location.search.length > 1) {
+        const timer = setTimeout(() => {
+          startTransition(() => {
+            void fetchBusinesses(gen);
+          });
+        }, 0);
+        return () => clearTimeout(timer);
+      }
+    }
     startTransition(() => {
       void fetchBusinesses(gen);
     });

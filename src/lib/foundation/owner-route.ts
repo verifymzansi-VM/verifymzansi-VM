@@ -5,6 +5,7 @@ import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
 import type { FoundationAuthenticatedApi } from "@/lib/foundation/authenticated-api";
+import type { FoundationAccountContext } from "@/lib/foundation/account-context";
 import { enforceMutationRequest } from "@/lib/utils/mutation-guard";
 import type { Logger } from "@/lib/utils/logger";
 import { parseJsonRequest } from "@/lib/utils/api";
@@ -39,6 +40,8 @@ type FoundationOwnerCaller = {
   /** When this session last signed in with a password or Google (seconds),
    * or null (foundationLatestSignIn in sign-in-claims.ts). */
   signedInAt?: number | null;
+  /** Verified account context handed over by middleware on GET/HEAD reads. */
+  account?: FoundationAccountContext;
 };
 
 /** Owner route on the foundation project: same-origin and CSRF for writes,
@@ -128,6 +131,7 @@ export async function handleFoundationOwnerRoute<T>({
           accountId: verified.accountId,
           sessionId: verified.sessionId,
           signedInAt: verified.signedInAt,
+          account: verified.account,
         };
       } else api = await context.authenticate();
     } catch (error) {

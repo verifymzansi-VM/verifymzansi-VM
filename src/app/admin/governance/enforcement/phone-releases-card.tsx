@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { formatPhone, formatSaLongDate } from "@/lib/utils/format";
 import { normalizeSaPhone } from "@/lib/utils/phone";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";

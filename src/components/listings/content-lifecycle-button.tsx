@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, PauseCircle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { usePostActionFields } from "@/hooks/use-post-action-fields";
 import type { MarketplaceArea } from "@/types/enums";
 

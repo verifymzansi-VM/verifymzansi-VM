@@ -1,7 +1,11 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { handleOrganisationRoute } from "@/app/api/foundation/_lib/organisation-route";
-import { input } from "@/lib/foundation/organisations";
+import {
+  FoundationOrganisationError,
+  input,
+  readFoundationOrganisationApplications,
+} from "@/lib/foundation/organisations";
 import { revealFoundationApplicantContact } from "@/lib/foundation/organisation-management-data";
 
 const uuid = z.uuid();
@@ -18,8 +22,14 @@ const body = z.strictObject({ applicationId: uuid });
  */
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   return handleOrganisationRoute(request, "contact:reveal", true, async (api, payload) => {
-    input(uuid, (await context.params).id);
+    const organisationId = input(uuid, (await context.params).id).toLowerCase();
     const { applicationId } = input(body, payload);
+    const applications = await readFoundationOrganisationApplications(api, {
+      organisation_id: organisationId,
+    });
+    if (!applications.some((row) => row.id.toLowerCase() === applicationId.toLowerCase())) {
+      throw new FoundationOrganisationError("not_found");
+    }
     return revealFoundationApplicantContact(api, applicationId);
   });
 }

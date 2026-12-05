@@ -6,7 +6,7 @@ import { CheckCircle2, IdCard, Loader2, Monitor, ScanFace, Smartphone, Timer } f
 import { Header } from "@/components/layout/header";
 import { CameraCapture } from "@/components/ui/camera-capture";
 import { Button } from "@/components/ui/button";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { StatusCallout, StepCard } from "@/app/verification/verification-ui";
 
 type PhoneView = {

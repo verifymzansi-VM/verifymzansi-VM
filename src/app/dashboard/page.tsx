@@ -32,7 +32,6 @@ import { YourPatches } from "@/components/dashboard/your-patches";
 import { SuspensionNotice } from "@/components/dashboard/suspension-notice";
 import { readSelfReviewSession } from "@/lib/foundation/self-review-session";
 import { readFoundationServerUser } from "@/lib/foundation/server-session";
-import { restoredPostEngagement } from "@/lib/foundation/marketplace-server";
 import {
   readRestoredOwnerDashboard,
   restoredDashboardResults,
@@ -132,10 +131,9 @@ export default async function DashboardPage({
     .slice(0, 2);
   const avatarUrl: string | null = profile?.avatar_url ?? null;
 
-  // Build posts for the mini listing manager
+  // Build posts for the mini listing manager (engagement already overlapped in readRestoredOwnerDashboard).
   const listingRows = ownerListingsResult.data ?? [];
-  // View totals of the owner's publicly listed posts (SHOW_ENGAGEMENT_TOTALS).
-  const engagement = await restoredPostEngagement(listingRows.map((row: { id: string }) => row.id));
+  const engagement = foundationDashboard.engagement;
   const posts: MiniListingPost[] = listingRows.map(
     (l: {
       id: string;

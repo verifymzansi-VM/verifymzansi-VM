@@ -5,6 +5,8 @@ import { isPersonName, normalizePersonName } from "./person-name";
  * claimed parts in registration metadata and use the first name when their
  * combination would exceed that limit. Neither value verifies an identity. */
 export function registrationDisplayName(firstName: string, lastName: string) {
-  const full = normalizePersonName(`${firstName} ${lastName}`);
-  return isPersonName(full) ? full : normalizePersonName(firstName);
+  const first = normalizePersonName(firstName);
+  const last = normalizePersonName(lastName);
+  const full = last ? normalizePersonName(`${first} ${last}`) : first;
+  return isPersonName(full) ? full : first;
 }

@@ -18,7 +18,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock("@/lib/utils/csrf", () => ({
+vi.mock("@/lib/utils/csrf-client", () => ({
   ensureCsrfTokenReady: vi.fn(async () => "a".repeat(64)),
   withCsrfHeaders: (headers?: HeadersInit) => {
     const next = new Headers(headers);
@@ -67,17 +67,27 @@ describe("forgot-password requests never look like password setup", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it.each(["success", "error"])(
-    "the page sends the email and a non-empty token field (widget %s)",
-    async (outcome) => {
-      mockWidget.outcome = outcome;
-      const body = await submittedBody();
-      expect(Object.keys(body).sort()).toEqual(["email", "turnstileToken"]);
-      expect(typeof body.turnstileToken).toBe("string");
-      expect(String(body.turnstileToken).length).toBeGreaterThan(0);
-      expect(isFoundationPasswordSetupInput(body)).toBe(false);
-    }
-  );
+  it("the page sends the email and a non-empty token field (widget success)", async () => {
+    mockWidget.outcome = "success";
+    const body = await submittedBody();
+    expect(Object.keys(body).sort()).toEqual(["email", "turnstileToken"]);
+    expect(typeof body.turnstileToken).toBe("string");
+    expect(String(body.turnstileToken).length).toBeGreaterThan(0);
+    expect(isFoundationPasswordSetupInput(body)).toBe(false);
+  });
+
+  it("blocks submit without calling the server when the widget errors", async () => {
+    mockWidget.outcome = "error";
+    const fetchMock = vi.fn(async () => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ForgotPasswordPage />);
+    await waitFor(() => expect(screen.getByLabelText("Email")).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "nomsa@example.com" } });
+    const submit = screen.getByRole("button", { name: /send reset link/i });
+    expect(submit).toBeDisabled();
+    fireEvent.click(submit);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
   it("the page's form cannot be submitted without a token", () => {
     expect(forgotPasswordSchema.safeParse({ email: "nomsa@example.com" }).success).toBe(false);

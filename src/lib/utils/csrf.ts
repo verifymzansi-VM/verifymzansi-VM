@@ -98,6 +98,16 @@ export function ensureCsrfCookie(
   return token;
 }
 
+function timingSafeTokenMatch(left: string, right: string): boolean {
+  const encoder = new TextEncoder();
+  const a = encoder.encode(left);
+  const b = encoder.encode(right);
+  const len = Math.max(a.length, b.length);
+  let mismatch = a.length ^ b.length;
+  for (let idx = 0; idx < len; idx++) mismatch |= (a[idx] ?? 0) ^ (b[idx] ?? 0);
+  return mismatch === 0;
+}
+
 export function enforceCsrfToken(
   request: CsrfRequestLike,
   log?: Pick<Logger, "warn">
@@ -105,15 +115,16 @@ export function enforceCsrfToken(
   const cookieToken = getCookieToken(request);
   const headerToken = request.headers.get(CSRF_HEADER_NAME);
 
-  if (isValidToken(cookieToken) && isValidToken(headerToken) && cookieToken === headerToken) {
+  const cookieValid = isValidToken(cookieToken);
+  const headerValid = isValidToken(headerToken);
+  const tokensMatch = cookieValid && headerValid && timingSafeTokenMatch(cookieToken, headerToken);
+
+  if (tokensMatch) {
     return null;
   }
 
   // Enhanced diagnostics: track token format validity separately from presence.
   // This distinguishes between missing tokens, malformed tokens, and mismatches.
-  const cookieValid = isValidToken(cookieToken);
-  const headerValid = isValidToken(headerToken);
-  const tokensMatch = cookieToken === headerToken;
 
   const runtimeMode = (process.env.VERIFYMZANSI_RUNTIME_MODE || "").toLowerCase();
   const isE2eRuntime =

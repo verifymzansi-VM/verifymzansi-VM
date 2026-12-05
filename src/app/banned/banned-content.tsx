@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Mail } from "lucide-react";
+import { Loader2, LogOut, Mail } from "lucide-react";
 import { BrandShieldAlert } from "@/components/shared/brand-shield";
 import { Button } from "@/components/ui/button";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { clearClientAccountState } from "@/hooks/use-auth";
+import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
 
 const APPEALS_EMAIL = "appeals@verifymzansi.com";
 
@@ -16,6 +19,23 @@ const CONSEQUENCES = [
 ] as const;
 
 export function BannedPageContent() {
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      try {
+        await createClient().auth.signOut({ scope: "local" });
+      } catch {
+        // Local sign-out clears the browser session even if the server rejects a banned JWT.
+      }
+      await clearClientAccountState();
+      window.location.assign(new URL("/login", window.location.origin).toString());
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
@@ -73,6 +93,22 @@ export function BannedPageContent() {
                   <Mail className="h-4 w-4" aria-hidden="true" />
                   Email {APPEALS_EMAIL}
                 </a>
+              </Button>
+            </div>
+            <div className="mt-4">
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 gap-2"
+                disabled={signingOut}
+                onClick={() => void handleSignOut()}
+              >
+                {signingOut ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                )}
+                {signingOut ? "Signing out…" : "Sign out"}
               </Button>
             </div>
           </div>

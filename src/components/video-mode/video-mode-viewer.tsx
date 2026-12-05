@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/viewer.css";
+import "@/styles/video-mode.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronUp, MoreHorizontal, RotateCcw, X } from "lucide-react";

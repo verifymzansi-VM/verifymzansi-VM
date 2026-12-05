@@ -282,6 +282,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             and addresses — it wraps detected content in <a> tags which causes
             React 19 hydration mismatches ("Something went wrong" crash). */}
         <meta name="format-detection" content="telephone=no, date=no, email=no, address=no" />
+        <link rel="preconnect" href="https://media.verifymzansi.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://media.verifymzansi.com" />
         {csrfToken ? <meta name="csrf-token" content={csrfToken} /> : null}
       </head>
       <body className="min-h-screen antialiased">
@@ -316,7 +318,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <AutoReveal />
               <PwaInstallPrompt />
               <ServiceWorkerRegistrar />
-              <SiteVisitTracker />
+              {/* /api/analytics/visit is closed (M2.8 204 no-op); avoid sending empty beacons until rebuilt. */}
+              <SiteVisitTracker enabled={false} />
               <FeedSourceCapture />
               <AcquisitionCapture />
             </DesktopPageShell>

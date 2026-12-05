@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { describeListingPrice, isListingPriceNegotiable } from "@/lib/presentation/listing-facts";
+import { describeListingPrice, isListingPriceNegotiable } from "@/lib/presentation/listing-price";
 import { PosterCardShell } from "@/components/listings/poster-card-shell";
 import { AffiliationBadge } from "@/components/organisations/affiliation-badges";
 import type { MediaFitStrategy } from "@/components/ui/video-card-player";

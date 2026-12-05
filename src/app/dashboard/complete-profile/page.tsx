@@ -18,7 +18,7 @@ import { saPhoneSchema } from "@/lib/validations/shared";
 import { ACCOUNT_PHONE_IN_USE_ERROR, sanitizeSaPhoneInput } from "@/lib/utils/phone";
 import { formatPhone } from "@/lib/utils/format";
 import { sanitizeReturnUrl } from "@/lib/utils/navigation";
-import { withCsrfHeaders } from "@/lib/utils/csrf";
+import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 /** Step 1: enter phone and request OTP. Step 2: enter OTP code to verify. */
 type Step = "phone" | "otp" | "verified";
@@ -49,7 +49,8 @@ export default function CompleteProfilePage() {
 
     async function load() {
       const params = new URLSearchParams(window.location.search);
-      const returnUrl = sanitizeReturnUrl(params.get("returnUrl"));
+      const rawReturnUrl = params.get("returnUrl");
+      const returnUrl = rawReturnUrl ? sanitizeReturnUrl(rawReturnUrl) : "/dashboard";
       const change = params.get("change") === "1";
       const supabase = createClient();
       const {
@@ -143,10 +144,11 @@ export default function CompleteProfilePage() {
       if (!res.ok) {
         const retryAfter = Number(data.retryAfter ?? res.headers?.get("Retry-After") ?? 0);
         if (retryAfter > 0) setResendCooldown(retryAfter);
-        showFieldError(
-          data.error || "Could not send the code. Please try again.",
-          res.status === 429 && retryAfter > 0
-        );
+        const message =
+          res.status === 503 && step === "otp"
+            ? `${data.error || "Could not send a new code."} Any earlier code is no longer valid — request a new one shortly.`
+            : data.error || "Could not send the code. Please try again.";
+        showFieldError(message, res.status === 429 && retryAfter > 0);
         return;
       }
 
@@ -163,7 +165,7 @@ export default function CompleteProfilePage() {
     } finally {
       setIsSending(false);
     }
-  }, [phone, showFieldError, toast]);
+  }, [phone, showFieldError, step, toast]);
 
   async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault();
@@ -186,14 +188,20 @@ export default function CompleteProfilePage() {
         headers: withCsrfHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ phone, otp: otpCode }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        retryAfter?: number;
+      };
 
       if (!res.ok) {
+        const retryAfter = Number(data.retryAfter ?? res.headers?.get("Retry-After") ?? 0);
+        if (res.status === 429 && retryAfter > 0) setResendCooldown(retryAfter);
         // 409 here means another account verified the number meanwhile.
         showFieldError(
           res.status === 409
             ? ACCOUNT_PHONE_IN_USE_ERROR
-            : data.error || "Invalid or expired code. Please try again."
+            : data.error || "Invalid or expired code. Please try again.",
+          res.status === 429 && retryAfter > 0
         );
         return;
       }
@@ -334,7 +342,11 @@ export default function CompleteProfilePage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" className="gap-2" disabled={isVerifying}>
+                  <Button
+                    type="submit"
+                    className="gap-2"
+                    disabled={isVerifying || Boolean(shownError?.rateLimited)}
+                  >
                     {isVerifying ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (

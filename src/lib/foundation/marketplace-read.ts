@@ -201,18 +201,16 @@ export async function readRestoredPublicDetail(
 ) {
   const post = await readFoundationPublicPost(api, { id });
   if (!post || (options.kind && post.kind !== options.kind)) return null;
-  const contact_channels =
+  const [contact_channels, presentationPage, engagementMap] = await Promise.all([
     options.withContactChannels === false
-      ? []
-      : await readFoundationPublicContactChannels(api, { id });
-  const presentation = (
-    await searchFoundationPresentedCards(api, { post_id: id, offset: 0, limit: 1 })
-  ).items[0]?.presentation;
+      ? Promise.resolve([])
+      : readFoundationPublicContactChannels(api, { id }),
+    searchFoundationPresentedCards(api, { post_id: id, offset: 0, limit: 1 }),
+    options.withEngagement === false ? Promise.resolve(null) : readPublicEngagement(api, [id]),
+  ]);
+  const presentation = presentationPage.items[0]?.presentation;
   if (!presentation) return null;
-  const engagement =
-    options.withEngagement === false
-      ? null
-      : ((await readPublicEngagement(api, [id])).get(id) ?? null);
+  const engagement = engagementMap ? (engagementMap.get(id) ?? null) : null;
   return {
     ...post,
     contact_channels,
@@ -449,7 +447,8 @@ export function restoredCollectionSearch(
 export async function readRestoredCollection(
   api: FoundationPublicApi,
   collection: PublicCollection,
-  params = new URLSearchParams()
+  params = new URLSearchParams(),
+  options: { withStickers?: boolean; withEngagement?: boolean } = {}
 ) {
   const { input, page, limit } = restoredCollectionSearch(collection, params);
   if (!input) return { rows: [], total: 0, page, limit };
@@ -460,14 +459,20 @@ export async function readRestoredCollection(
     start: (page - 1) * limit,
     want: limit,
   });
-  const stickers = await readPublicBusinessStickers(
-    api,
-    selected.filter((row) => row.kind === "business").map((row) => row.id)
-  );
-  const engagement = await readPublicEngagement(
-    api,
-    selected.map((row) => row.id)
-  );
+  const [stickers, engagement] = await Promise.all([
+    options.withStickers === false
+      ? Promise.resolve(new Map() as Awaited<ReturnType<typeof readPublicBusinessStickers>>)
+      : readPublicBusinessStickers(
+          api,
+          selected.filter((row) => row.kind === "business").map((row) => row.id)
+        ),
+    options.withEngagement === false
+      ? Promise.resolve(new Map<string, PostEngagement>())
+      : readPublicEngagement(
+          api,
+          selected.map((row) => row.id)
+        ),
+  ]);
   const mapped = selected.map((row) => {
     const view = restoredPublicRow(
       row,

@@ -14,7 +14,7 @@ vi.mock("@/lib/payments/ozow-refunds", () => ({
   ozowRefundKeyConfigured: keySet,
 }));
 
-const SECRET = "internal-jobs-test-secret";
+const SECRET = "s".repeat(40);
 function request(token = SECRET) {
   return new Request("https://verifymzansi.com/api/internal/payments/refunds/reconcile", {
     method: "POST",

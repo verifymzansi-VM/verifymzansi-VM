@@ -68,7 +68,9 @@ export default function GlobalError({
   retry: () => void;
 }) {
   const reference = useErrorReference(error);
+  const isProd = process.env.NODE_ENV === "production";
   const [debugVisible] = useState(() => {
+    if (isProd) return false;
     try {
       return (
         typeof window !== "undefined" &&
@@ -81,8 +83,8 @@ export default function GlobalError({
 
   useEffect(() => {
     reportError(error);
-    console.error("[GlobalError]", error.digest ?? error.message, error.stack);
-  }, [error]);
+    console.error("[GlobalError]", error.digest ?? error.message, isProd ? undefined : error.stack);
+  }, [error, isProd]);
 
   useEffect(() => {
     if (!isLikelyChunkLoadError(error)) {
@@ -143,8 +145,8 @@ export default function GlobalError({
               </summary>
               <div className="space-y-1 pb-1">
                 {reference ? <p>Error reference: {reference}</p> : null}
-                <p className="break-all">{error.message || "(no message)"}</p>
-                {debugVisible ? (
+                {!isProd ? <p className="break-all">{error.message || "(no message)"}</p> : null}
+                {debugVisible && !isProd ? (
                   <pre
                     className="mt-2 overflow-auto rounded-xl bg-muted p-3 text-left text-xs text-destructive"
                     aria-label="Error details"

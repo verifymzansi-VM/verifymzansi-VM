@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import type { Metadata } from "next";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
@@ -114,7 +115,7 @@ export default async function HomePage() {
         <Header />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/<\//g, "<\\/") }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
 
         <main id="main-content" className="flex-1 scroll-mt-24">

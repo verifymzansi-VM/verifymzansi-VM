@@ -1,6 +1,6 @@
 "use client";
 
-import { hasBusinessDeliveryAvailable } from "@/lib/forms/business-type-details";
+import { hasBusinessDeliveryAvailable } from "@/lib/presentation/business-details-display";
 import type { TrustLevel } from "@/types/enums";
 import type {
   BusinessDetailRecord,

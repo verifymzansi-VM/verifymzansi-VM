@@ -25,7 +25,7 @@ vi.mock("@/components/dashboard/dashboard-sidebar", () => ({
   ),
 }));
 
-import DashboardLayout from "./layout";
+import { DashboardShell as DashboardLayout } from "@/components/dashboard/dashboard-shell";
 import { useAuthStore } from "@/stores/auth-store";
 import { useNotificationStore } from "@/stores/notification-store";
 
@@ -60,7 +60,7 @@ describe("DashboardLayout sign-out", () => {
     });
 
     render(
-      <DashboardLayout>
+      <DashboardLayout initialBadges={{}}>
         <p>content</p>
       </DashboardLayout>
     );
@@ -78,7 +78,7 @@ describe("DashboardLayout sign-out", () => {
   it("keeps the user on the dashboard when sign-out fails", async () => {
     mockSignOut.mockResolvedValue({ error: new Error("network") });
     render(
-      <DashboardLayout>
+      <DashboardLayout initialBadges={{}}>
         <p>content</p>
       </DashboardLayout>
     );

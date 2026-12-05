@@ -55,7 +55,7 @@ const REFERENCE = PAYMENT.replaceAll("-", "");
 const SITE = "SYNTHETIC-SITE";
 // Built at run time so no key-shaped literal sits in the repository.
 const SIGNING_SECRET_SYNTHETIC = `whsec_${Buffer.from("m3-2-synthetic-signing-key-only!").toString("base64")}`;
-const JOBS_SECRET_SYNTHETIC = "synthetic";
+const JOBS_SECRET_SYNTHETIC = "j".repeat(40);
 
 const storedPayment = (change: Record<string, unknown> = {}) => ({
   id: PAYMENT,

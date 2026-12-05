@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import { type BusinessCategory, type BusinessType } from "@/types/enums";
 
-import { PRIMARY_ORDER_CHANNEL_LABELS } from "@/lib/forms/business-type-details";
+import { PRIMARY_ORDER_CHANNEL_LABELS } from "@/lib/presentation/business-details-display";
 import {
   TOURISM_ACCOMMODATION_TYPES,
   TOURISM_CANCELLATION_POLICIES,

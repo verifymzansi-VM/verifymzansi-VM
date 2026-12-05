@@ -2,11 +2,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as TurnstileClient from "@/lib/turnstile-client";
 
-const { mockToast, mockEnsureCsrfTokenReady, mockTurnstileRetry } = vi.hoisted(() => ({
-  mockToast: vi.fn(),
-  mockEnsureCsrfTokenReady: vi.fn(),
-  mockTurnstileRetry: vi.fn(),
-}));
+const { mockToast, mockEnsureCsrfTokenReady, mockTurnstileRetry, turnstileBehaviour } = vi.hoisted(
+  () => ({
+    mockToast: vi.fn(),
+    mockEnsureCsrfTokenReady: vi.fn(),
+    mockTurnstileRetry: vi.fn(),
+    turnstileBehaviour: { mode: "success" as "success" | "error" },
+  })
+);
 
 vi.mock("next/link", () => ({
   default: ({
@@ -26,7 +29,7 @@ vi.mock("next/link", () => ({
 
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mockToast }) }));
 
-vi.mock("@/lib/utils/csrf", () => ({
+vi.mock("@/lib/utils/csrf-client", () => ({
   ensureCsrfTokenReady: mockEnsureCsrfTokenReady,
   withCsrfHeaders: (headers?: HeadersInit) => {
     const nextHeaders = new Headers(headers);
@@ -46,14 +49,17 @@ vi.mock("@/components/ui/turnstile-widget", async () => {
     TurnstileWidget: Object.assign(
       ({
         onSuccess,
+        onError,
         retryToken = 0,
       }: {
         onSuccess?: (token: string) => void;
+        onError?: () => void;
         retryToken?: number;
       }) => {
         useEffect(() => {
-          onSuccess?.(`token-${retryToken}`);
-        }, [onSuccess, retryToken]);
+          if (turnstileBehaviour.mode === "error") onError?.();
+          else onSuccess?.(`token-${retryToken}`);
+        }, [onError, onSuccess, retryToken]);
         return <div data-testid="turnstile-widget" data-retry-token={String(retryToken)} />;
       },
       { retry: mockTurnstileRetry }
@@ -72,6 +78,8 @@ async function submitEmail(email: string) {
 describe("ForgotPasswordPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    turnstileBehaviour.mode = "success";
+    window.history.replaceState(null, "", "/forgot-password");
     mockEnsureCsrfTokenReady.mockResolvedValue("a".repeat(64));
   });
 
@@ -165,6 +173,26 @@ describe("ForgotPasswordPage", () => {
     );
     expect(mockTurnstileRetry).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Email")).toHaveValue("nomsa@example.com");
+
+    vi.unstubAllGlobals();
+  });
+
+  it("shows an alert when redirected back with error=recovery_failed", async () => {
+    window.history.replaceState(null, "", "/forgot-password?error=recovery_failed");
+    render(<ForgotPasswordPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/invalid or has expired/i);
+  });
+
+  it("disables submit and never sends turnstile-unavailable when Turnstile errors", async () => {
+    turnstileBehaviour.mode = "error";
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<ForgotPasswordPage />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /send reset link/i })).toBeDisabled()
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
 
     vi.unstubAllGlobals();
   });

@@ -57,10 +57,10 @@ const MARKETPLACE_BROWSE_PREFIXES = [
 ];
 
 // Throttled only when a browser or crawler loads the address, because the
-// missing-page check below reads the database for it then. Not the app's own
-// prefetches: sponsor strips and affiliation badges link to many organisation
-// pages, and counting those would use up a visitor's browse allowance.
-const DOCUMENT_BROWSE_PREFIXES = ["/organisation/"];
+// missing-page check (or invoice link lookup) reads the database for it then.
+// Not the app's own prefetches: sponsor strips and affiliation badges link to
+// many organisation pages, and counting those would use up a visitor's browse allowance.
+const DOCUMENT_BROWSE_PREFIXES = ["/organisation/", "/pay-invoice"];
 
 /**
  * Segment-boundary prefix match. A bare `startsWith` would let a route like
@@ -152,6 +152,10 @@ export async function routeRequest(request: NextRequest): Promise<NextResponse> 
     request.nextUrl.searchParams.forEach((value, key) => {
       callbackUrl.searchParams.set(key, value);
     });
+
+    if (!callbackUrl.searchParams.has("backend")) {
+      callbackUrl.searchParams.set("backend", "foundation");
+    }
 
     if (!callbackUrl.searchParams.has("next")) {
       callbackUrl.searchParams.set("next", "/login?confirmed=true");
