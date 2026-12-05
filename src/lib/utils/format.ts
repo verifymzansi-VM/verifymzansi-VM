@@ -178,6 +178,17 @@ export function formatPhone(phone: string): string {
   return phone;
 }
 
+/**
+ * A person on the staff screens (Staff roles, Restrictions): the short name
+ * with the start of the account number, so two people with the same short
+ * name can be told apart; the start of the account number alone without one.
+ * @example formatStaffPerson("Thando D.", "1a2b3c4d-…") → "Thando D. · 1a2b3c4d…"
+ */
+export function formatStaffPerson(name: string | null | undefined, accountId: string): string {
+  const reference = `${accountId.slice(0, 8)}…`;
+  return name ? `${name} · ${reference}` : reference;
+}
+
 /** "999", "1.4K", "12K", "1.2M": short counts for icons (likes, views). */
 export function formatCompactCount(value: number): string {
   const safe = Math.max(0, Math.floor(value));

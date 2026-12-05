@@ -89,7 +89,23 @@ describe("PhoneReleasesCard", () => {
     fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "0821234567" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask to release" }));
     expect(screen.getByRole("alert")).toHaveTextContent("at least 10 characters");
+    // Ten characters the database does not count: spaces, no-break and
+    // zero-width spaces.
+    fireEvent.change(screen.getByLabelText("Why"), {
+      target: { value: "a b c d e " + "\u00a0\u200b\u2060\ufeff" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Ask to release" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("not counting spaces");
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("names the conflict as you or an account linked to your identity", () => {
+    render(<PhoneReleasesCard data={data} />);
+    expect(
+      within(row("+27 84 123 4567")).getByText(
+        "This number is linked to you or an account linked to your identity, so someone else must decide."
+      )
+    ).toBeInTheDocument();
   });
 
   it("approves, and shows the refusal it gets", async () => {

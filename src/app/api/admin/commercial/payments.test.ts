@@ -475,6 +475,7 @@ it("previews and adds lost days through the two staff commands", async () => {
       days: 5,
       reason: "Site down 3 to 5 December",
       requestId: requestId.toUpperCase(),
+      expectedIds: [slot],
     })
   );
   expect(added.status).toBe(200);
@@ -486,9 +487,27 @@ it("previews and adds lost days through the two staff commands", async () => {
       p_days: 5,
       p_reason: "Site down 3 to 5 December",
       p_request_id: requestId,
+      p_expected_ids: [slot],
     },
     { get: false }
   );
+});
+
+it("refuses lost days without the previewed ids, or with ids that are not ids", async () => {
+  for (const expectedIds of [undefined, [], ["slot-1"], "33333333-3333-4333-8333-333333333333"]) {
+    const response = await POST(
+      request({
+        action: "slots.add_lost_days",
+        accountEmail: "thandi@example.test",
+        days: 2,
+        reason: "Site down",
+        requestId: "44444444-4444-4444-8444-444444444444",
+        expectedIds,
+      })
+    );
+    expect(response.status).toBe(422);
+  }
+  expect(rpc).not.toHaveBeenCalled();
 });
 
 it("refuses lost days outside 1 to 30 before any database call, and words a refusal", async () => {
@@ -499,6 +518,7 @@ it("refuses lost days outside 1 to 30 before any database call, and words a refu
       days: 31,
       reason: "Site down 3 to 5 December",
       requestId: "44444444-4444-4444-8444-444444444444",
+      expectedIds: ["33333333-3333-4333-8333-333333333333"],
     })
   );
   expect(response.status).toBe(422);
@@ -514,6 +534,7 @@ it("refuses lost days outside 1 to 30 before any database call, and words a refu
       days: 2,
       reason: "Site down",
       requestId: "44444444-4444-4444-8444-444444444444",
+      expectedIds: ["33333333-3333-4333-8333-333333333333"],
     })
   );
   expect(nothing.status).toBe(409);

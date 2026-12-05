@@ -7,7 +7,9 @@ import { postStaffCommand } from "@/lib/admin/post-staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import {
   LOST_DAYS,
+  LOST_DAYS_CHANGED_MESSAGE,
   LOST_DAYS_REASON,
+  LOST_DAYS_REUSED_MESSAGE,
   endAfterDays,
   lostDaysReasonValid,
   lostDaysTermLabel,
@@ -28,6 +30,32 @@ type Message = { tone: "error" | "success"; text: string } | null;
 type Preview = { email: string; items: LostDaysTerm[]; requestId: string };
 
 const daysLabel = (days: number) => (days === 1 ? "1 day" : `${days} days`);
+
+/**
+ * One request id per member until the days are added: kept in the tab's
+ * session storage, so a reload after an answer that never arrived sends the
+ * same id again and the database adds nothing twice. Removed on success, and
+ * when the database says the id was used with other details.
+ */
+const requestKey = (email: string) => `vm.lost-days.request.${email.trim().toLowerCase()}`;
+function memberRequestId(email: string): string {
+  try {
+    const kept = window.sessionStorage.getItem(requestKey(email));
+    if (kept && /^[0-9a-f-]{36}$/i.test(kept)) return kept;
+    const fresh = crypto.randomUUID();
+    window.sessionStorage.setItem(requestKey(email), fresh);
+    return fresh;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+function forgetRequestId(email: string) {
+  try {
+    window.sessionStorage.removeItem(requestKey(email));
+  } catch {
+    // Storage unavailable: nothing was kept.
+  }
+}
 
 /**
  * "Add lost days" on Payments & refunds (database update
@@ -55,7 +83,18 @@ export function LostDaysPanel() {
     setBusy(false);
     if (answer.ok) return answer.data.data as Record<string, unknown>;
     if (answer.verifyUrl) router.push(staffVerifyHref(answer.verifyUrl, PATH));
-    else setMessage({ tone: "error", text: answer.message });
+    else {
+      setMessage({ tone: "error", text: answer.message });
+      if (body.action === "slots.add_lost_days") {
+        // The slots changed since the preview: check them again (same id).
+        if (answer.message === LOST_DAYS_CHANGED_MESSAGE) setPreview(null);
+        // The id went with other details: the next check starts a new one.
+        if (answer.message === LOST_DAYS_REUSED_MESSAGE) {
+          forgetRequestId(String(body.accountEmail));
+          setPreview(null);
+        }
+      }
+    }
     return null;
   };
 
@@ -79,7 +118,7 @@ export function LostDaysPanel() {
     setPreview({
       email: asked,
       items: (data.items as LostDaysTerm[]) ?? [],
-      requestId: crypto.randomUUID(),
+      requestId: memberRequestId(asked),
     });
   }
 
@@ -102,8 +141,10 @@ export function LostDaysPanel() {
       days: chosenDays,
       reason: reason.trim(),
       requestId: preview.requestId,
+      expectedIds: preview.items.map((item) => item.id),
     });
     if (!data) return;
+    forgetRequestId(preview.email);
     const items = (data.items as LostDaysMove[]) ?? [];
     setMoved(items);
     setPreview(null);
@@ -123,7 +164,7 @@ export function LostDaysPanel() {
   return (
     <AdminCard
       title="Add lost days"
-      description="When a member lost paid days (a wrongly rejected post, a slot that didn't work, the site down more than 24 hours, or an overturned suspension). Days go on every running paid slot and package, at most 30 days in all per slot. Beyond that, or for an ended slot, refund instead. We don't email the member."
+      description="When a member lost paid days (a wrongly rejected post, a slot that didn't work, the site down more than 24 hours, or an overturned suspension). Days go on every running paid slot and package, at most 30 days in all per paid term. Beyond that, or for an ended slot, refund instead. We don't email the member."
     >
       <ActionMessage message={message} />
       {moved ? (
@@ -238,9 +279,13 @@ export function LostDaysPanel() {
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
                   disabled={busy}
+                  aria-describedby="lost-days-reason-hint"
                   className={INPUT}
                 />
               </label>
+              <p id="lost-days-reason-hint" className="-mt-2 text-sm text-muted-foreground">
+                The member sees this reason if they ask for a copy of their data.
+              </p>
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" className="h-11" disabled={busy}>
                   {busy

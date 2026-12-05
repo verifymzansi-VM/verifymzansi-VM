@@ -269,6 +269,18 @@ describe("staff payment adapters", () => {
         "outside_refund_window",
         "Ozow refunds are possible only up to 13 days after the payment. Pay it back by bank transfer and record the bank reference instead.",
       ],
+      [
+        "refund_activate_first",
+        "This payment is not activated yet. Use 'Activate what was paid for' first, then refund part of it. If you cannot activate it, refund the whole amount, or choose a reason other than 'Billing error' or 'Our failure, after a fix was offered': that refund ends the slot.",
+      ],
+      [
+        "remedy_already_given",
+        "Lost days were already added to this slot. Give one remedy only, or record a refund that ends the slot.",
+      ],
+      [
+        "refund_more_than_left",
+        "That is more than is left to refund on this payment or slot. Reload the page.",
+      ],
     ];
     for (const [details, message] of cases) {
       rpc.mockResolvedValueOnce(refused("PT409", details));
