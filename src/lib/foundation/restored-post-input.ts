@@ -12,6 +12,7 @@ import { isTrustedPlatformMediaUrl } from "../utils/media-url";
 import { buildBusinessMutationPayload } from "@/lib/forms/business-mutation-payload";
 import { getBusinessVenuePhotoUrls } from "../business/venue-photos";
 import { normalizeSaPhone } from "../utils/phone";
+import { SOCIAL_SHARE_WORDING, socialShareOffered } from "../social-share";
 
 export const VERIFIED_NUMBER_ONLY_MESSAGE =
   "Call and WhatsApp use your verified number. Verify it in your profile, then try again.";
@@ -52,6 +53,13 @@ const envelope = z.looseObject({
     document_hash: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   }),
   expectedRevision: z.number().int().min(1).max(2147483646).optional(),
+  /** The answer to "Share this post on our social media?" (create forms only). */
+  socialShare: z
+    .strictObject({
+      granted: z.boolean(),
+      wording_version: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+    })
+    .optional(),
 });
 export class RestoredPostInputError extends Error {
   override name = "RestoredPostInputError";
@@ -157,14 +165,46 @@ function restoredListingPrice(
 }
 /** This normalized command is accepted only through a server-attested stage.
  * The database still derives ownership, funding, publication and verification.
- * All fields are existing form assertions; none can confer a role or badge. */
+ * All fields are existing form assertions; none can confer a role or badge.
+ *
+ * A new post from a create form carries the poster's answer to the social
+ * media sharing question (social_share) whenever its posting terms offer
+ * sharing; the database records it with the post. An edit never carries one
+ * (a saved post's answer changes in the dashboard), nor does a spreadsheet
+ * row (`imported`): its drafts are answered later. */
 export function buildRestoredPostInput(
   collection: "listings" | "businesses" | "promotions",
   input: unknown,
   fallbackLocality?: { province: string; city: string },
   editing = false,
   /** The account's verified phone (+27…), the only number a business may show. */
-  verifiedPhone?: string | null
+  verifiedPhone?: string | null,
+  { imported = false }: { imported?: boolean } = {}
+) {
+  const payload = buildPostPayload(collection, input, fallbackLocality, editing, verifiedPhone);
+  const { socialShare } = envelope.parse(input);
+  if (editing || imported) {
+    if (socialShare)
+      throw new RestoredPostInputError(
+        "Choose social media sharing for a saved post in your dashboard"
+      );
+    return payload;
+  }
+  if (!socialShareOffered(payload.terms.version)) {
+    if (socialShare)
+      throw new RestoredPostInputError("Reload the page to see the current posting terms");
+    return payload;
+  }
+  if (!socialShare) throw new RestoredPostInputError(SOCIAL_SHARE_WORDING.error);
+  return { ...payload, social_share: socialShare };
+}
+
+function buildPostPayload(
+  collection: "listings" | "businesses" | "promotions",
+  input: unknown,
+  fallbackLocality: { province: string; city: string } | undefined,
+  editing: boolean,
+  verifiedPhone: string | null | undefined
 ) {
   const transport = envelope.parse(input);
   if (editing && transport.expectedRevision === undefined)

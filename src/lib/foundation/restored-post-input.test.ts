@@ -325,3 +325,40 @@ it("keeps how the buyer gets it, size and gender for clothing", () => {
     delivery_methods: ["collect", "courier"],
   });
 });
+describe("the social media sharing answer", () => {
+  const v8 = { version: "posting-v8", document_hash: "b".repeat(43) };
+  const answer = { granted: true, wording_version: "social-share-2026-12" };
+  it("travels with a new post when the posting terms offer sharing, and is then required", () => {
+    expect(
+      buildRestoredPostInput("listings", { ...listing, postingTerms: v8, socialShare: answer })
+    ).toMatchObject({ social_share: answer });
+    expect(() => buildRestoredPostInput("listings", { ...listing, postingTerms: v8 })).toThrow(
+      "Choose yes or no to continue."
+    );
+    expect(() =>
+      buildRestoredPostInput("listings", {
+        ...listing,
+        postingTerms: v8,
+        socialShare: { granted: "yes", wording_version: "social-share-2026-12" },
+      })
+    ).toThrow();
+  });
+  it("is never sent with terms that do not offer sharing, an edit or a spreadsheet row", () => {
+    expect(buildRestoredPostInput("listings", listing)).not.toHaveProperty("social_share");
+    expect(() => buildRestoredPostInput("listings", { ...listing, socialShare: answer })).toThrow(
+      "Reload the page to see the current posting terms"
+    );
+    const edit = { ...listing, postingTerms: v8, expectedRevision: 2 };
+    expect(buildRestoredPostInput("listings", edit, undefined, true)).not.toHaveProperty(
+      "social_share"
+    );
+    expect(() =>
+      buildRestoredPostInput("listings", { ...edit, socialShare: answer }, undefined, true)
+    ).toThrow("Choose social media sharing for a saved post in your dashboard");
+    expect(
+      buildRestoredPostInput("listings", { ...listing, postingTerms: v8 }, undefined, false, null, {
+        imported: true,
+      })
+    ).not.toHaveProperty("social_share");
+  });
+});

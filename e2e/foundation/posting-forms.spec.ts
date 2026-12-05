@@ -136,6 +136,30 @@ async function acceptTermsIfShown(page: Page) {
   if (await box.isVisible().catch(() => false)) await box.check();
 }
 
+/** Answers "Share this post on our social media?", which the create forms
+ * ask while the current posting terms offer sharing; nothing is preselected,
+ * and submitting without an answer is refused. */
+async function answerSocialShare(page: Page, granted: boolean) {
+  const question = page.getByRole("group", { name: "Share this post on our social media?" });
+  await expect(question).toBeVisible();
+  await expect(question.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(
+    question.getByRole("link", { name: "How sharing works (opens in a new tab)" })
+  ).toHaveAttribute("target", "_blank");
+  await question
+    .getByRole("radio", {
+      name: granted ? "Yes, you may share it" : "No, keep it on VerifyMzansi only",
+    })
+    .check();
+}
+
+/** The latest social media sharing answer recorded for a post. */
+function sharingAnswer(postId: string) {
+  return queryTestCopy(
+    `select granted::text || ' ' || source from private.post_social_share_events where post_id = '${postId}' order by recorded_at desc limit 1;`
+  );
+}
+
 async function submitFor(page: Page, apiPath: string, method = "POST") {
   const answered = page.waitForResponse(
     (response: Response) =>
@@ -183,11 +207,16 @@ test("a market listing is submitted through its form, then edited", async ({ pag
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await uploaderFor(page, /^Photos \(max/i).setInputFiles(IMAGE_FIXTURE);
   await acceptTermsIfShown(page);
+  // Without an answer the form names the question and stays on its step.
+  await page.getByRole("button", { name: /Submit for review/i }).click();
+  await expect(page.getByText("Choose yes or no to continue.")).toBeVisible();
+  await answerSocialShare(page, true);
   await submitFor(page, "/api/listings");
   await expectSubmitted(page, title, "MZANSI_MARKET");
 
   const saved = savedPost(title);
   expect(saved.id).toMatch(UUID);
+  expect(sharingAnswer(saved.id)).toBe("true create_form");
   expect(saved).toMatchObject({ kind: "listing", area: "market" });
   expect(saved.status).not.toBe("live");
 
@@ -206,6 +235,10 @@ test("a market listing is submitted through its form, then edited", async ({ pag
       response.request().method() === "PUT",
     { timeout: 45_000 }
   );
+  // Edit forms never ask the sharing question.
+  await expect(
+    page.getByRole("group", { name: "Share this post on our social media?" })
+  ).toHaveCount(0);
   await page.getByRole("button", { name: /Save Changes/i }).click();
   expect((await update).status()).toBeLessThan(300);
   await expect(page).toHaveURL(/\/dashboard\/listings/, { timeout: 30_000 });
@@ -237,6 +270,7 @@ test("a business is submitted through its form", async ({ page }) => {
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await uploaderFor(page, /^Profile photos/i).setInputFiles(IMAGE_FIXTURE);
   await acceptTermsIfShown(page);
+  await answerSocialShare(page, false);
   await submitFor(page, "/api/businesses");
   await expectSubmitted(page, name, "MZANSI_BUSINESS");
   const saved = savedPost(name);
@@ -264,6 +298,7 @@ test("an event is submitted through its form", async ({ page }) => {
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await uploaderFor(page, /^Upload photos/i).setInputFiles(IMAGE_FIXTURE);
   await acceptTermsIfShown(page);
+  await answerSocialShare(page, false);
   await submitFor(page, "/api/promotions");
   await expectSubmitted(page, title, "PROMOTIONS_EVENTS");
   const saved = savedPost(title);
@@ -319,6 +354,7 @@ test("a tourism stay is submitted through its form", async ({ page }) => {
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await uploaderFor(page, /^Upload photos/i).setInputFiles(IMAGE_FIXTURE);
   await acceptTermsIfShown(page);
+  await answerSocialShare(page, false);
   await submitFor(page, "/api/businesses");
   await expectSubmitted(page, name, "PROMOTIONS_EVENTS");
   const saved = savedPost(name);

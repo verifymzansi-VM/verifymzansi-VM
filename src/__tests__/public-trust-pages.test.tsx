@@ -147,6 +147,17 @@ describe("public trust pages", () => {
         "We run official accounts on Facebook, Instagram, TikTok and YouTube. Links to them open those platforms, whose own privacy policies apply. Our website does not use their tracking pixels or embedded feeds."
       )
     ).toBeInTheDocument();
+    // Sharing posts on our social media (the poster's yes or no, plan 6.2).
+    expect(
+      screen.getByText(/we publish there only when you choose yes for a post/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/delete them 30 days after it closes, unless a legal hold applies/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/a change to no also starts removal/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/and your social media sharing choices are deleted/)
+    ).toBeInTheDocument();
     expect(screen.getByText("Updated December 2026")).toBeInTheDocument();
     // Cookies and browser storage, as the site sets them.
     expect(

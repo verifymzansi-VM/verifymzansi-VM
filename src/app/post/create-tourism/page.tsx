@@ -1,5 +1,11 @@
 "use client";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
+import { SocialShareQuestion } from "@/components/post/social-share-question";
+import {
+  SOCIAL_SHARE_WORDING,
+  SOCIAL_SHARE_WORDING_VERSION,
+  socialShareOffered,
+} from "@/lib/social-share";
 import { PostSelect } from "@/components/post/post-select";
 import { EventDateFields } from "@/components/post/event-date-fields";
 import { eventTimeToIso } from "@/lib/forms/event-time";
@@ -232,6 +238,7 @@ const FIELD_IDS: Record<string, string> = {
   videos: "tourism-videos",
   video_thumbnail: "tourism-video-thumbnail",
   termsAccepted: "tourism-terms-checkbox",
+  socialShare: "tourism-social-share-yes",
 };
 
 const FIELD_KEY_ALIASES: Record<string, string> = {
@@ -324,6 +331,7 @@ const FIELD_LABELS: Record<string, string> = {
   doorsOpen: "Doors open",
   refundDays: "Refund days",
   termsAccepted: "Posting terms",
+  socialShare: "Social media sharing",
 };
 
 function normalizeTourismFieldErrors(errors: Record<string, string>): Record<string, string> {
@@ -390,7 +398,9 @@ function parseRequestedTourismListingType(value: string | null): TourismListingT
 
 function CreateTourismContent() {
   const router = useRouter();
-  const { fields: postFields } = usePostTransport();
+  const { fields: postFields, version: termsVersion } = usePostTransport();
+  // Asked while the loaded posting terms offer sharing.
+  const askSocialShare = socialShareOffered(termsVersion);
   const searchParams = useSearchParams();
   const requestedListingType = parseRequestedTourismListingType(searchParams.get("type"));
   const { toast } = useToast();
@@ -533,6 +543,13 @@ function CreateTourismContent() {
   const [focalPoint, setFocalPoint] = useState<CropPosition>({ x: 0.5, y: 0.5 });
   const [trialDays, setTrialDays] = useState<7 | 30>(7);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  // "Share this post on our social media?": never preselected, never saved in
+  // the autosaved draft.
+  const [socialShare, setSocialShare] = useState<boolean | null>(null);
+  const socialShareField =
+    askSocialShare && socialShare !== null
+      ? { socialShare: { granted: socialShare, wording_version: SOCIAL_SHARE_WORDING_VERSION } }
+      : {};
 
   /* ── Derived ─────────────────────────────────────────────── */
   const {
@@ -995,7 +1012,7 @@ function CreateTourismContent() {
         "socialTiktok",
         "socialYoutube",
       ],
-      ["images", "videos", "termsAccepted"],
+      ["images", "videos", "termsAccepted", "socialShare"],
     ][targetStep];
     const firstKey = orderByStep?.find((key) => errors[key]) ?? Object.keys(errors)[0];
     const targetId = getFieldId(firstKey);
@@ -1136,6 +1153,7 @@ function CreateTourismContent() {
         errors.videos = `You can upload up to ${maxVideos} videos on this plan.`;
       }
       if (!termsAccepted) errors.termsAccepted = "Accept the posting terms before submitting.";
+      if (askSocialShare && socialShare === null) errors.socialShare = SOCIAL_SHARE_WORDING.error;
     }
 
     return errors;
@@ -1417,6 +1435,7 @@ function CreateTourismContent() {
           },
           contact_methods: activeContactMethods,
           termsAccepted,
+          ...socialShareField,
 
           trialDays,
         };
@@ -1570,6 +1589,7 @@ function CreateTourismContent() {
           business_id: businessId || undefined,
           event_details: Object.keys(eventDetails).length > 0 ? eventDetails : undefined,
           termsAccepted,
+          ...socialShareField,
 
           trialDays,
         };
@@ -4009,6 +4029,18 @@ function CreateTourismContent() {
                         subject="tourism or event post"
                         accent="teal"
                       />
+                      {askSocialShare && (
+                        <SocialShareQuestion
+                          id="tourism-social-share"
+                          value={socialShare}
+                          onChange={(granted) => {
+                            setSocialShare(granted);
+                            clearErrors("socialShare");
+                          }}
+                          error={fieldErrors.socialShare}
+                          accent="teal"
+                        />
+                      )}
                     </PostFormSection>
                     {renderPreview()}
                   </div>

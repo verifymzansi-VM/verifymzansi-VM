@@ -164,7 +164,7 @@ export default function PrivacyPolicyPage() {
         "Enquiries are deleted with the post, or 1 year after they were sent. Notices in your account are deleted after 90 days. Messages sent through the contact form are deleted 12 months after they are resolved.",
         evidenceRetention,
         "Staff access logs, moderation records and closed reports are kept for 2 years. Requests from authorities about you are logged and kept while your account exists and for 5 years after it closes. For a data-rights request, your contact details are removed within 30 days after it is closed and the record of it is kept for 3 years.",
-        "When you close your account, you are signed out at once and your posts leave public view. Thirty days later your account, posts, enquiries and media are erased, and your home area, your records of accepting our Terms and your email choices are deleted. Payments and invoices are kept for tax and accounting, no longer linked to your account; an invoice made out to you keeps the name and address on it. Limited records may remain where the law, abuse prevention or an unresolved dispute requires it.",
+        "When you close your account, you are signed out at once and your posts leave public view. Thirty days later your account, posts, enquiries and media are erased, and your home area, your records of accepting our Terms, your email choices and your social media sharing choices are deleted. Payments and invoices are kept for tax and accounting, no longer linked to your account; an invoice made out to you keeps the name and address on it. Limited records may remain where the law, abuse prevention or an unresolved dispute requires it.",
       ],
     },
     {
@@ -216,6 +216,9 @@ export default function PrivacyPolicyPage() {
       title: "Our social media",
       content: [
         "We run official accounts on Facebook, Instagram, TikTok and YouTube. Links to them open those platforms, whose own privacy policies apply. Our website does not use their tracking pixels or embedded feeds.",
+        "Those platforms are not our service providers: we publish there only when you choose yes for a post. Then we publish its public parts, and those platforms store them outside South Africa under their own terms.",
+        "We record your choice, when you made it and the wording you saw, and we keep a log of what we published and when we removed it. We keep your choices while your account exists and delete them 30 days after it closes, unless a legal hold applies. We delete log entries 12 months after a share is removed.",
+        `You can change your choice in your dashboard; a change to no also starts removal. To ask about a share, contact our Information Officer at ${trustConfig.informationOfficerEmail}.`,
       ],
     },
   ] as const;

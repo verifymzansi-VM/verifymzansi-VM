@@ -255,6 +255,12 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 30, ttl: 60 },
     { limit: 1000, ttl: 86400 },
   ],
+  // The dashboard's and copy form's social media sharing answer (the
+  // database also caps dashboard yeses at 200 a day).
+  "account:social-share": [
+    { limit: 30, ttl: 60 },
+    { limit: 500, ttl: 86400 },
+  ],
   "account:delete": [
     { limit: 3, ttl: 60 }, // 3 per minute
     { limit: 5, ttl: 3600 }, // 5 per hour

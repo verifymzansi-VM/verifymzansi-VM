@@ -467,22 +467,25 @@ await runTwoAdminUpdateCheck(
       }
     );
 
-    await check("withdrawals older than 30 days drop off the staff list", () => {
-      const hlengi = verified("share-hlengi");
-      const post = q(`select vmtest.live('${hlengi.id}');`);
-      q(`insert into private.post_social_share_events(post_id,account_id,granted,wording_version,terms_version,source,recorded_at)
+    await check(
+      "withdrawals older than 30 days drop off the staff list (LIM-F-list_shareable_posts-withdrawn)",
+      () => {
+        const hlengi = verified("share-hlengi");
+        const post = q(`select vmtest.live('${hlengi.id}');`);
+        q(`insert into private.post_social_share_events(post_id,account_id,granted,wording_version,terms_version,source,recorded_at)
         values('${post}','${hlengi.id}',true,'${WORDING}','posting-v8','dashboard',now()-interval '40 days'),
           ('${post}','${hlengi.id}',false,'${WORDING}','posting-v8','dashboard',now()-interval '31 days');`);
-      const list = json(staff(admin, "select api.list_shareable_posts(500);"));
-      assert.ok(!list.withdrawn_recently.some((r) => r.post_id === post));
-      assert.ok(!list.shareable.some((r) => r.post_id === post));
-      // A no that never followed a yes is no withdrawal.
-      const onlyNo = q(`select vmtest.live('${hlengi.id}');`);
-      set(hlengi, onlyNo, false);
-      const again = json(staff(admin, "select api.list_shareable_posts(500);"));
-      assert.ok(!again.withdrawn_recently.some((r) => r.post_id === onlyNo));
-      assert.ok(again.withdrawn_recently.some((r) => r.post_id === anaDraft));
-    });
+        const list = json(staff(admin, "select api.list_shareable_posts(500);"));
+        assert.ok(!list.withdrawn_recently.some((r) => r.post_id === post));
+        assert.ok(!list.shareable.some((r) => r.post_id === post));
+        // A no that never followed a yes is no withdrawal.
+        const onlyNo = q(`select vmtest.live('${hlengi.id}');`);
+        set(hlengi, onlyNo, false);
+        const again = json(staff(admin, "select api.list_shareable_posts(500);"));
+        assert.ok(!again.withdrawn_recently.some((r) => r.post_id === onlyNo));
+        assert.ok(again.withdrawn_recently.some((r) => r.post_id === anaDraft));
+      }
+    );
 
     // ---------------------------------------------- export and erasure
     await check("the privacy export holds 49 datasets, with the answers and trial requests", () => {
@@ -540,7 +543,7 @@ await runTwoAdminUpdateCheck(
     });
 
     await check(
-      "retention deletes answers 30 days after the account closes, unless on legal hold (LIM-F-retention_social_share)",
+      "retention deletes answers 30 days after the account closes, unless on legal hold (LIM-F-retention_social_share, LIM-F-retention_social_share-closed)",
       () => {
         const closed = (label, days, hold) => {
           const who = verified(label);
