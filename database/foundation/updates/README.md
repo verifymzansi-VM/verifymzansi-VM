@@ -45,6 +45,20 @@ Code and database must never disagree, so every change follows this order:
    the updates after `matchedThroughUpdate`, so an update applied before an
    earlier pending one stays `pending` until the earlier one is applied too.
 
+   **The known schema grant difference.** Many register lines say production
+   "matched the full replay (except the known schema grant difference)". That is
+   one item: production's `schema_grants` has 8 items and the replay 7. The
+   extra one is `USAGE` on schema `internal` for `supabase_auth_admin`, which
+   Supabase grants itself when the Auth "Before user created" hook
+   (`internal.acceptance_signup_guard`) is switched on in the dashboard; no
+   repository file creates it (`20261103154538_owner_signup_access.sql` grants
+   only execute on the function and usage on `private`). It is expected and
+   needs no fix: `../fingerprint.json` `knownDifferences` records the production
+   value (`d397fed9c8bd9d4fc50ebdd777899d93`), and the local browser test copy
+   adds the same grant from `../replay/hosted-auth-hook-grants.sql`, which is
+   never applied to a hosted project. Any other `schema_grants` difference is
+   real drift: stop and investigate.
+
 5. **Contract in a later pull request.** Removing or renaming a command or
    argument, changing an argument or return type, making an argument required or
    removing an execute grant happens only after the code has switched. That pull
@@ -1327,6 +1341,17 @@ ID ban stays.
   listed, never the whole blocked list.
 - **Members** are told nothing (no SMS, email or notice); the banned person's ID
   ban is unchanged.
+- **The revoked proof ends that account's verified identity.**
+  `internal.current_verified_identity` needs an active phone proof, so the
+  banned person's account whose proof the approval revokes no longer counts as
+  verified. The proof is never given back: not when the ban is lifted later and
+  not by the rollback; that person verifies a number again by SMS code.
+- **A lifted ban takes its release marks with it.** Lifting the whole ban
+  deletes its row, its numbers and their release marks. If the same person is
+  banned again later, the new ban copies every number their accounts verified
+  (revoked proofs still on record included), so a released number is blocked
+  again unless someone else holds it as an active proof by then. Staff release
+  it again through the same two-person request.
 
 Expand only: three new API commands, five new columns, two new helpers and three
 replaced bodies. ORDER: **apply first, then merge** (the Deploy gate probes
@@ -1335,6 +1360,15 @@ every command in the runtime manifest). Read-only preflight:
 `../rollback/20261125213005_release_one_phone_number.down.sql` (drops the
 commands, helpers and columns and puts the three earlier bodies back; numbers
 released meanwhile are blocked again while their ban runs).
+
+The rollback re-blocks released numbers without telling anyone, and their
+release marks (who asked, who approved, why) are dropped with the columns.
+Before running it, keep the list with the decision record (read only, in the SQL
+editor):
+`select phone, release_reason, release_proposed_by, release_proposed_at, released_by, released_at from private.banned_phone_numbers where released_at is not null order by released_at;`.
+Whoever verified a released number meanwhile keeps that proof, but a new SMS
+code for it is refused (`phone_banned`) while the ban runs, so a release that
+should stand must be made again by a forward update.
 
 ## Lost-email alert and staff deadline email follow-ups, 25 November 2026
 
@@ -1529,6 +1563,19 @@ not applied" and the number of members with a place); rollback:
 member changed their place). Behaviour test:
 `scripts/test-foundation-change-verified-place.mjs`.
 
+Two corrections to the update file's header (the file is applied and its hash
+recorded, so they are noted here):
+
+- It says nothing reaches the new path until the website that offers it is
+  deployed, because the profile page kept the place locked. The Get verified
+  page's location step calls the same command, so between the apply and the
+  deploy a member could already change their place there (the change was
+  recorded and the 15-day rule applied).
+- The hint of `location_change_cooldown` is the first time the next change is
+  allowed, so the exact reading is "from <date>". The website's message says
+  "again after <date>" (`src/lib/foundation/restored-locality.ts`); changing
+  that wording is a frontend change and waits for the owner's sign-off.
+
 ## Removing an admin needs another admin's approval, 25 November 2026
 
 `20261125150338_admin_removal_needs_approval.sql` was applied on 25 November
@@ -1547,8 +1594,34 @@ member changed their place). Behaviour test:
   the first administrator: set `revoked_at` and `revoked_by` on that person's
   current `private.staff_roles` row, insert a matching
   `private.frontend_staff_role_changes` row (status `applied`, `direct_removal`
-  true, the reason) so the Staff roles history shows it, and record the session
-  in the implementation log. The last active admin can never be removed.
+  true, the reason) so the Staff roles history shows it, withdraw any proposal
+  still waiting about them, and record the session in the implementation log.
+  The last active admin can never be removed (the `staff_last_admin` trigger
+  refuses it). The history row needs every column that has no default; replace
+  the two ids and the reason (5 to 500 characters) before running:
+
+  ```sql
+  begin;
+  with ended as (
+    update private.staff_roles
+       set revoked_at = clock_timestamp(), revoked_by = '<owner-account-id>'
+     where user_id = '<admin-account-id>' and role = 'admin' and revoked_at is null
+    returning id, user_id, revoked_by, revoked_at
+  )
+  insert into private.frontend_staff_role_changes
+    (target_id, prior_assignment_id, from_role, to_role, proposer_id, reviewer_id,
+     reason, status, direct_removal, created_at, expires_at, decided_at)
+  select user_id, id, 'admin', 'member', revoked_by, revoked_by,
+         '<reason>', 'applied', true,
+         revoked_at, revoked_at + interval '7 days', revoked_at
+    from ended;
+  -- Expect "INSERT 0 1"; anything else: rollback.
+  update private.frontend_staff_role_changes
+     set status = 'withdrawn', decided_at = clock_timestamp(),
+         note = 'Superseded by the emergency removal'
+   where target_id = '<admin-account-id>' and status = 'proposed';
+  commit;
+  ```
 
 Replaced body only. ORDER: apply first, then merge (the live roles route already
 accepts "proposed"). Read-only preflight:
@@ -1824,7 +1897,13 @@ This update is the database step.
 - **Kept.** The add-on tables and columns (history, checks, foreign keys and
   immutability guards) and the settlement, staff activation and refund paths for
   add-on payments, so an add-on payment already on record is still shown and can
-  still be refunded. Pending add-on payments expire within the hour as before.
+  still be refunded. A pending add-on payment that never reached Ozow (no Ozow
+  request and no checkout link) expires after an hour through
+  `internal.expire_stale_checkouts`, as before; that sweep does not expire one
+  already sent to Ozow. Production had no pending add-on payment when the update
+  was applied (preflight: pending 0). The update file's own header says every
+  pending add-on payment expires within the hour; the file is applied and its
+  hash recorded, so this note corrects it here.
 
 No API command, argument, return type or grant changes. ORDER: apply first, then
 merge. Read-only preflight:
@@ -1834,13 +1913,20 @@ add-on payment and 0 add-on windows running); rollback:
 `../rollback/20261125044115_retire_paid_addons.down.sql` (puts the three read
 bodies back; the versions stay retired).
 
+The rollback header says the website reads these replies with or without the
+add-on fields. That holds only while the three website readers keep the fields
+optional (`src/lib/foundation/billing-catalogue.ts`,
+`src/lib/foundation/billing-runtime.ts` and
+`src/lib/foundation/post-manager.ts`, each with a comment saying so). Before
+running the rollback, check they still do.
+
 ## The member's consent to the automatic ID check, 25 November 2026
 
-`20261124235920_identity_check_consent.sql` is pending (see the applied
-register). Launch checklist item 61, part 7a (Didit plan sections 3 and 6): the
-member's consent to the independent verification partner is recorded on each
-automatic ID check before the setting may leave Manual, and staff see each
-case's check status in the queue (picture 11).
+`20261124235920_identity_check_consent.sql` was applied on 25 November 2026 at
+08:02 UTC (see the applied register). Launch checklist item 61, part 7a (Didit
+plan sections 3 and 6): the member's consent to the independent verification
+partner is recorded on each automatic ID check before the setting may leave
+Manual, and staff see each case's check status in the queue (picture 11).
 
 - **The consent.** `private.identity_checks` gains `consent_version` and
   `consented_at`. The trigger `identity_check_consent_required` (before insert)
@@ -1889,6 +1975,13 @@ Read-only preflight:
 `../rollback/20261124235920_identity_check_consent.down.sql`. The rollback
 refuses unless the setting is Manual, and once any check has recorded a member's
 consent (that evidence is kept: write a forward update instead).
+
+**Do not revert pull request #361 on its own while this update is applied.** Its
+website release brought the queue reader that accepts the new `identity_check`
+field; the reader before it is strict, so a website revert alone would make the
+staff verification queue fail to load. Undo the website only after the rollback
+above has run (or after a forward update that removes the field), or revert only
+the parts of #361 other than the queue reader.
 
 ## Posting terms posting-v6: the package rules, 22 November 2026
 
@@ -9932,13 +10025,13 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
 - `20261204101513_partner_programme.sql`: applied 2026-12-04 18:45 UTC;
-  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor (Claude
-  in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in the page
-  (update 0100028b5cb6c430810ebffe);
-  preflight before: "partner programme: update not applied; partners: 0, active
-  partners: 0, commissions: 0, referred accounts: 0"; after: all 9 reviewed
-  function bodies match the update and private.partner_payouts exists, partners
-  still 0; production fingerprint after it (fingerprint.sql, read-only) matched
-  the full replay (except the known schema grant difference)
+  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor
+  (Claude in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in
+  the page (update 0100028b5cb6c430810ebffe); preflight before: "partner
+  programme: update not applied; partners: 0, active partners: 0, commissions:
+  0, referred accounts: 0"; after: all 9 reviewed function bodies match the
+  update and private.partner_payouts exists, partners still 0; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
 
 <!-- applied-register:end -->

@@ -297,6 +297,12 @@ the backup jobs fall back to them at repository level.
 Keep the canonical copy of each value in the owner's password manager. GitHub
 secrets cannot be read back; moving one means entering it again.
 
+### Invoice seller address
+
+`INVOICE_SELLER_ADDRESS` (Worker secret, read by
+`src/lib/billing/invoice-settings.ts`) is printed on every customer invoice. Set
+it to the company's registered business address only, never a home address.
+
 ### Supabase Keys
 
 1. Go to Supabase Dashboard → Settings → API

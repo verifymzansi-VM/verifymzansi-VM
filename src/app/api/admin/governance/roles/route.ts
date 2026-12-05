@@ -39,10 +39,11 @@ const roleChangeSchema = z.discriminatedUnion("action", [
  *
  * Propose, approve or reject a staff role change. Policy is enforced in the
  * database (internal.propose_frontend_staff_role and
- * internal.review_frontend_staff_role): promotions and removing an admin need
- * an independent admin's approval, an admin lowers a moderator or governor at
- * once, a governor may propose removing a moderator, and nobody changes their
- * own role.
+ * internal.review_frontend_staff_role): a promotion, lowering an admin, and a
+ * governor's proposal to remove a moderator wait for another staff member's
+ * approval (an admin's; a governor may also approve making a member a
+ * moderator); an admin lowers a moderator or governor at once; nobody changes
+ * their own role or approves their own proposal.
  *
  * Every action needs a second factor verified in the last 15 minutes.
  */

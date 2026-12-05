@@ -40,9 +40,10 @@ const manager = z.strictObject({
     )
     .max(1000),
   sponsored_post_ids: z.array(z.uuid()).max(10000),
-  // Paid add-ons were removed from the website; the database may still return
-  // these dates until its add-on commands are retired. Optional, read and
-  // ignored.
+  // Paid add-ons were removed from the website and the database no longer
+  // returns these dates. Optional, read and ignored. Keep it optional: the
+  // reviewed rollback of 20261125044115_retire_paid_addons.sql puts them back and
+  // relies on this reader accepting both shapes.
   addons: z
     .array(
       z.strictObject({

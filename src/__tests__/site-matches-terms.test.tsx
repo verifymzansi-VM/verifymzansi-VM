@@ -15,9 +15,10 @@ import type { PublicSponsor } from "@/lib/organisations/sponsors";
 import type * as HiddenFeatures from "@/lib/hidden-features";
 
 // Most guards here check the wording with the sponsor offer switched off, the
-// branch kept for turning it off again. It is on in production (owner's decision of 22 November 2026); the wording they show is
-// listed for review in the launch checklist item 71 pull request. A test that
-// guards what production serves sets `pinned.sponsorOffer` to undefined.
+// branch kept for turning it off again. It is on in production (owner's
+// decision of 22 November 2026); the wording they show is listed for review in
+// the launch checklist item 71 pull request. A test that guards what
+// production serves sets `pinned.sponsorOffer` to undefined.
 const pinned = vi.hoisted(() => ({ sponsorOffer: false as boolean | undefined }));
 vi.mock("@/lib/hidden-features", async (importOriginal) => {
   const actual = await importOriginal<typeof HiddenFeatures>();

@@ -160,7 +160,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 96. Legal must-haves before sales open (item 68) (and the group 96 part of 9 rows elsewhere) | approved by owner 2026-11-23 (answer: 'Approve with tidy-ups'), with the owner's name shown once and legal notices to legal@ | Terms: company details (status, director and Information Officer in one row, phone, email, website, dispute code), a 'Reporting a post' section and how to keep a copy. Contact: a 'Complaints' card. PAIA manual: contact details, abbreviations and updates sections. Checkouts: 'Terms · Refunds'. Invoice: 'Total before VAT' and 'VAT None'. No page prints a street address (the 'Registered address' row is removed from Terms, PAIA and Trust & Safety). |
 | 97. Test fix: no delayed redirect after My profile unmounts (item 76) (no file rows: the group 97 part of 2 rows elsewhere) | awaiting owner | Nothing; tests only. The page and its redirect after closing an account look and behave the same. |
 | 98. Remove paid add-ons (item 37) (and the group 98 part of 10 rows elsewhere) | approved by owner 2026-11-25 (answer: 'Approve them') | Advertise, plan cards, billing FAQ, showroom help and My posts no longer mention or offer Urgent, Boost or Featured; the add-on buttons on My posts and the 'Boost level' column in the business 'Post' dialog are gone. |
-| 99. Automatic ID checks: member and staff screens (item 61, part 7) (with the group 99 part of 5 rows elsewhere) | approved by owner 2026-11-25 (answers: 'Approve them' for the main screens, 'Approve both' for the loading and staff-setting pictures); plan pictures approved 2026-11-20; consent wording per decision L | Nothing while the staff setting is Manual (today's value, and it stays Manual until the consent record is in the database). On a Didit setting, Get verified's ID step shows the independent check: names, what it asks, a consent tick naming Didit with links to its two notices, Start ID check, the check inside the page, then Checking, Verified, 'A person will check your ID' or a decline with 'Try the ID check again' and 'Ask a person to look again'. Staff: an 'ID checks' card on Verify accounts (three settings, admins change it) and a Didit panel in the case view. |
+| 99. Automatic ID checks: member and staff screens (item 61, part 7) (with the group 99 part of 5 rows elsewhere) | approved by owner 2026-11-25 (answers: 'Approve them' for the main screens, 'Approve both' for the loading and staff-setting pictures); plan pictures approved 2026-11-20; consent wording per decision L | Nothing while the staff setting is Manual. The two Didit settings could be chosen once the member's consent was recorded in the database (group 964, 30 November 2026). On a Didit setting, Get verified's ID step shows the independent check: names, what it asks, a consent tick naming Didit with links to its two notices, Start ID check, the check inside the page, then Checking, Verified, 'A person will check your ID' or a decline with 'Try the ID check again' and 'Ask a person to look again'. Staff: an 'ID checks' card on Verify accounts (three settings, admins change it) and a Didit panel in the case view. |
 | 101. Trust promise matches reality (item 41) (no file rows of its own: the group 101 part of 12 rows elsewhere) | approved by owner 2026-11-25 (answer: 'Approve them') | Privacy Policy: a 'Who we are' section, a 'Cookies and browser storage' section, the keep-for periods the system applies, every provider and country named, and no claims of screen replays or logged number taps. PAIA names the same recipients. Trust & Safety, Advertise and the business verification help no longer say only 'our team' reviews IDs. The posting plan box loses 30-day free-post branches that could never show. Home, the footer and the site description say 'businesses, products, services, tourism and events from ID-reviewed posters' instead of 'verified businesses, products, ...'. Get verified (independent check): the privacy panel's keep-for line follows the applied rules and the consent names Ireland (European Union) and the United States. |
 | 100. Add lost days (item 75) (and the group 100 part of 1 row elsewhere) | approved by owner 2026-11-25 (answer: 'Approve both', for the v2 pictures and the database update) | Admins only, on Payments & refunds: an 'Add lost days' card. Staff enter a member's email, check their running paid slots and package (each with its end date), choose 1 to 30 days and a reason, and see each new end date before and after adding. Every running paid slot and package of the member gets the days; a queued renewal moves with its slot and a package's slots still end together. At most 30 days in all per slot; beyond that, or for an ended slot, staff refund instead. Members see only their later end dates; nobody is emailed. |
 | 102. Lost-email alert and staff deadline emails (item 28) (no file rows: email only) | approved by owner 2026-11-25 (answer: 'Approve with the fix', for the three email pictures, with '1 more is not listed' fixed) | Nothing for members or visitors. Staff with the role that handles them get one email about each new privacy request, appeal and report (up to 30 a day for all staff, never to the person a report is about): its type, a reference, when it came in and its deadline, with a button to the staff page. The support address gets one email listing queued emails that failed their last attempt, at most one every 15 minutes. |
@@ -195,7 +195,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 127. Upload progress and keep-open note (item 84, part E) (and the group 127 part of 6 rows elsewhere) | approved by the owner on 27 November | Posting and edit forms, after Submit: each upload shows a progress bar with a percent; the video shows "Converting 35%" while the phone converts it, then "Uploading 70%"; while files are still uploading the panel says "Keep this page open until it finishes." |
 | 953. Video mode: calm layout, one sound button, roll-over (and the group 953 part of 6 rows elsewhere) | approved by owner 2026-11-27 | Video mode on phones: smaller area icons (Tourism, Business, Market, Filter) close to the left edge; right column Views, Like, WhatsApp or Call or Enquire, Share (always shown); title and price always shown (under a landscape video, else at the bottom); Details and Book or Tickets; one sound button at the top centre; a thin white progress line; the left column, Details and top bar fade after 4 s of playback and come back with a tap; the right-edge tab is gone; the last post of an area rolls on into the next area. |
 | 118. Staff role review shows short names (item 47) | approved by owner 2026-11-26 (no file rows: the group 118 part of 1 existing row) | Nothing for members or visitors. Staff with role review, on Staff roles: each person shows as a short name with the start of their account number ('Thando D. (1a2b3c4d)'), so two people with the same short name can be told apart, instead of their full name, and the email address under each name on the roster is gone. Someone with no profile name shows as the start of their account number instead of their email address. |
-| 954. Post pages, desktop viewer and cards: the calm player (and the group 954 part of 14 rows elsewhere) | approved by owner 2026-11-27 | Post and profile page videos: the shared sound button at the top centre, a thin white line, no skip or volume buttons, nothing drawn over the video (on phones the business logo moves beside the name below); desktop viewer: a segment line instead of '1 / 4', arrows and expand only on mouse-over or keyboard focus, and always on touch screens, roll-over into the next area; cards and the lightbox use the same sound button; hover line white. |
+| 954. Post pages, desktop viewer and cards: the calm player (and the group 954 part of 14 rows elsewhere) | approved by owner 2026-11-27 | Post and profile page videos: the shared sound button at the top centre, a thin white line, no skip or volume buttons, nothing drawn over the video (on phones the business logo moves beside the name below); desktop viewer: a segment line instead of '1 / 4', arrows and expand on mouse-over or keyboard focus, and always on touch screens, roll-over into the next area; cards and the lightbox use the same sound button; hover line white. |
 | 956. Posting forms: one batch of fixes (and the group 956 part of 34 rows elsewhere) | approved by owner 2026-11-28 | All posting forms, Create a post, My slots, post pages and the staff review panel: the 29 fixes listed in group 955 |
 | 957. Video upload, gallery and posting forms: quick batch (item 93) (and the group 957 part of 28 rows elsewhere) | approved by owner 2026-12-03 | Video upload, the full-screen gallery, the post viewer arrows, all posting forms, My posts, My slots and event pages: the fixes listed in group 957 |
 | 958. Video cards, filter tab and video full screen (owner request 2026-11-28) | keep | Card play buttons are round icons; after play, the next card plays by itself and pause stops all; the filter tab starts at the bottom; a video's full screen keeps the arrows to the post's photos |
@@ -2238,6 +2238,7 @@ Every changed file already has a row (`payment-actions.tsx` in M3.4,
 tests), so this group has no file rows; those rows say 'group 51' and their
 earlier decisions stand for their earlier changes. Proposed: keep. Decision:
 awaiting owner.
+
 ### 49. Pricing by offer
 
 Owner request of 18 November 2026: on /pricing, organise the offers as
@@ -2503,6 +2504,7 @@ as in the chosen version. Pressing it either fills in the province and city with
 'We could not detect your province and city. Select them below to continue.'
 when the network gives no South African place on the lists (common on mobile
 networks and VPNs). Proposed: keep. Decision: awaiting owner.
+
 ### 61. Real view counts and likes (roadmap P6)
 
 The owner decided on 19 November that view counts and likes show at launch.
@@ -3463,6 +3465,7 @@ partner's copy of checks that never finished, and of automatic declines 5 days
 after the decline when nobody asked a person.
 
 Decision: hidden until it works; approved by owner 2026-11-21 (answering the away brief: 'everything else, I approve').
+
 ### 85. Business storefront (item 17b, first part)
 
 Launch checklist item 17b, business tools plan section 1 (owner-approved 20
@@ -3703,6 +3706,7 @@ Pictures (synthetic test people only, not published):
 phone 375).
 
 Decision: approved by owner 2026-11-22 (after seeing the item 69 pictures; answer: 'Approve both', for the pictures and the database update).
+
 ### 93. Free credits for businesses you recruit (item 70)
 
 Launch checklist item 70, the owner's design of 22 November 2026. Database
@@ -4298,8 +4302,9 @@ listing, high priority), due 01 Dec 2026, 15:00'.
 Button 'Open the report' (privacy requests: 'Open the privacy request' to the
 privacy requests page; appeals: 'Open the appeal' to that appeal). Deadlines: a
 privacy request's due date; an appeal 3 business days and a report 2 business
-days after it came in (the appeal target matches the contact page's published
-"2–3 business days"). No name, address or text the member wrote.
+days after it came in (the appeal target is the upper end of the contact page's
+'Verification appeals are reviewed within 2-3 business days'). No name, address
+or text the member wrote.
 
 Lost-email alert, to the support address: unchanged title 'Queued emails not
 confirmed delivered'; each row now also says when the email was queued, a line
@@ -4313,6 +4318,7 @@ email and the lost-email alert.
 
 Decision: approved by owner 2026-11-25 (answer: 'Approve with the fix', for the
 three email pictures, with '1 more is not listed' fixed).
+
 ### 104. Staff refunds: first purchase and part refunds (item 77)
 
 Launch checklist item 77. The posting terms (posting-v6) promise a first
@@ -4626,6 +4632,7 @@ Pictures (synthetic data, local preview, not published):
 one width).
 
 Decision: approved by owner 2026-11-26.
+
 ### 110. Release one blocked phone number (item 21)
 
 Launch checklist item 21. Database update
@@ -4728,6 +4735,7 @@ No layout change. Data only outside the checked scope:
 Pictures: none (no layout change).
 
 Decision: approved by owner 2026-11-26.
+
 ### 113. Video length checked by the database (item 39)
 
 Launch checklist item 39. Database update
@@ -5054,6 +5062,7 @@ Decision: approved by owner 2026-11-27.
 | `src/components/admin/home/attention.ts` | rewiring | Group 952: second-approval count may be absent. | Nothing (same look and steps) | keep | approved by owner 2026-11-27 | 2026-11-27 | d1ac305af786 |
 | `src/components/admin/home/showroom-fairness-panel.tsx` | visual | Group 952: file deleted; the Showroom fairness panel is removed from the staff home (owner decision, 27 November). | Admin home: the 'Showroom fairness' panel at the bottom is gone. | keep | approved by owner 2026-11-27 | 2026-11-27 | deleted |
 | `src/components/admin/home/my-shift-panel.tsx` | rewiring | Group 952: renewals left shown only when the read carries it. | Staff home My shift: the 'renewals left' text is left out of each claim (the read does not carry it). | keep | approved by owner 2026-11-27 | 2026-11-27 | a94b2fcead11 |
+
 ### 124. Mzansi Market price: Amount, Free or Price on request (item 84, part A)
 
 Launch checklist item 84 part A (Phase 1 of the forms proposal, approved by the
@@ -5786,6 +5795,7 @@ dashboard's "under review" number counts every kind of post (no screen change).
 | `src/components/ui/location-selector.test.tsx` | test | Group 972: tests the city hint. | Nothing (test). | keep | approved by owner 2026-12-03 | 2026-12-03 | d1655f1fb13b |
 
 Decision: approved by owner 2026-12-03, including the Delivery Available filter removal.
+
 ### 973. Payment page after a cancel at Ozow
 
 A bug fix found in the first live Ozow payment (3 December 2026). Ozow's
@@ -5800,6 +5810,7 @@ shows the status wording it already has. No database change.
   and so on) instead of "Payment not found". Copy and layout unchanged.
 
 Decision: awaiting owner.
+
 ### 974. Sponsors and institutions (plan B5: items 36, 46, 88, 44, 11, 82)
 
 Launch checklist items 36, 46, 88 and 82, the last open part of item 11 and the
@@ -5913,6 +5924,7 @@ reused; no new component, function, API command or database change.
 File rows: none below; the group 977 part of 6 rows elsewhere.
 
 Decision: approved by owner 2026-12-04 (plan of 4 December, approved in words).
+
 ### 978. Terms posting-v7: the institution badge (item 88, plan B5)
 
 Launch checklist item 88, plan B5 of 2 December 2026 (question 4, Terms

@@ -105,7 +105,8 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     // A project's own ignore list replaces the top-level one, so PHONE_IGNORE
-    // repeats it (scripts/e2e-project-specs.test.mjs fails if they differ).
+    // repeats it (scripts/e2e-project-specs.test.mjs fails if any project lists
+    // a spec that another config runs).
     { name: "mobile-chrome", use: { ...devices["Pixel 7"] }, testIgnore: PHONE_IGNORE },
     // iPhone Safari (WebKit), the same specs as mobile-chrome. Advisory: CI runs it
     // only in its own workflow, "E2E WebKit (advisory)" (e2e-webkit.yml), which

@@ -3,7 +3,7 @@
 // automatic ID check records the member's consent (version and time), a start
 // without the current consent version creates no check, a call without the
 // argument keeps every earlier answer, and staff see the consent on the case
-// and each case's check status and reason codes in the queue.
+// and each case's check status (only the status: no reason codes) in the queue.
 //
 // Replays database/foundation (prelude, candidate.sql, every update before this
 // one) into the throwaway, network-less Postgres 17 container of the SQL lint
