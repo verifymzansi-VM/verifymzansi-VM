@@ -128,6 +128,37 @@ describe("production deployment wiring", () => {
     expect(runbook).toContain("### Manual rollback (all Workers)");
     expect(runbook).toContain("gh workflow disable deploy.yml");
   });
+  it("rechecks the live sign-in settings after the rollback step, read-only, with its own token", () => {
+    type Step = { id?: string; name?: string; if?: string; run?: string; env?: object };
+    const steps = workflow.jobs.deploy.steps as Step[];
+    const at = (id: string) => steps.findIndex((step) => step.id === id);
+    const rollback = steps.findIndex((step) =>
+      (step.if ?? "").startsWith("(failure() || cancelled())")
+    );
+    const check = at("auth-settings");
+    expect(steps[check].name).toBe("Recheck live sign-in settings");
+    expect(rollback).toBeGreaterThan(at("health-check"));
+    // After the rollback step, so a settings difference never rolls code back,
+    // and after the publishable-key settings check, whose failure it outlives.
+    expect(check).toBeGreaterThan(rollback);
+    expect(check).toBe(at("security-settings") + 1);
+    expect(steps[check].if).toBe(
+      "${{ !cancelled() && steps.security-settings.outcome != 'skipped' }}"
+    );
+    expect(steps[check].run).toBe("pnpm auth:settings:check");
+    expect(steps[check].env).toEqual({
+      SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN }}",
+    });
+    expect(workflow.jobs.deploy.environment).toBe("production");
+    const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(pkg.scripts["auth:settings:check"]).toBe("tsx scripts/check-auth-settings.ts");
+    expect(pkg.scripts["test:tooling"]).toContain("scripts/check-auth-settings.test.ts");
+    // The owner's steps, the secret's name and the Pro-plan note are documented.
+    const runbook = readFileSync("docs/RUNBOOK.md", "utf8");
+    expect(runbook).toContain("### Live sign-in settings check");
+    expect(runbook).toContain("SUPABASE_ACCESS_TOKEN");
+    expect(runbook).toContain("password_hibp_enabled");
+  });
 });
 
 describe("manual deploys need green CI on main for the exact commit", () => {

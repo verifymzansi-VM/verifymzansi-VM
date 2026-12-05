@@ -20,7 +20,9 @@
 // "Require current password when updating". Auth's public settings do not
 // include them (GoTrue v2.197.0 lists only providers, disable_signup,
 // mailer_autoconfirm, phone_autoconfirm, sms_provider, saml_enabled and
-// passkeys_enabled), so they are checked in the dashboard before each deploy.
+// passkeys_enabled), so scripts/check-auth-settings.ts compares them, with the
+// rest of supabase/auth-settings.expected.json, through the Management API in
+// the next Deploy step.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 

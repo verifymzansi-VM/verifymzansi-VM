@@ -248,7 +248,9 @@ Production is the `verifymzansi` Cloudflare Worker on `verifymzansi.com` (see
   - Workers and release: `INTERNAL_JOBS_SECRET`, `OPS_JOBS_SECRET`,
     `HEALTH_DIAGNOSTIC_TOKEN`, `RATE_LIMITER_API_KEY`, `CLOUDFLARE_API_TOKEN`,
     `DEPLOY_HEALTHCHECK_URL`, `VIDEO_COPIES_SECRET` (the video copies job's own
-    key; the website accepts it on the video copies routes only)
+    key; the website accepts it on the video copies routes only),
+    `SUPABASE_ACCESS_TOKEN` (optional; read only by the sign-in settings check,
+    "Live sign-in settings check")
 
   <!-- /secrets:production -->
 
@@ -1028,15 +1030,15 @@ commands in Git Bash, or use the PowerShell equivalents noted).
    newer Deploy run: if one already fixed forward, do not roll back to an older
    release. Re-enable the workflow only after step 6.
 1. **Pick the last good release and its version IDs.** Actions → Deploy: the
-   newest successful run before the failed one. A run whose only failed step is
-   "Recheck live project security settings" deployed its code completely: it
-   counts as good here (that step reports a dashboard setting to fix, not a bad
-   release). Its log prints one `Current Version ID:` line per Worker; those IDs
-   are the targets. For the main Worker, the target version's message is
-   `verified-main-deployment` (inactive `inactive-main-candidate` uploads carry
-   the same commit tag and are never a target). `wrangler versions list` shows
-   only the 10 newest versions; use the Cloudflare dashboard (Worker →
-   Deployments) for older ones.
+   newest successful run before the failed one. A run whose only failed steps
+   are "Recheck live project security settings" or "Recheck live sign-in
+   settings" deployed its code completely: it counts as good here (those steps
+   report a dashboard setting to fix, not a bad release). Its log prints one
+   `Current Version ID:` line per Worker; those IDs are the targets. For the
+   main Worker, the target version's message is `verified-main-deployment`
+   (inactive `inactive-main-candidate` uploads carry the same commit tag and are
+   never a target). `wrangler versions list` shows only the 10 newest versions;
+   use the Cloudflare dashboard (Worker → Deployments) for older ones.
 2. **Check it is a foundation build.**
    `git show <sha>:wrangler.toml | grep NEXT_PUBLIC_DATA_BACKEND` (PowerShell:
    `git show <sha>:wrangler.toml | Select-String NEXT_PUBLIC_DATA_BACKEND`) must
@@ -1074,6 +1076,56 @@ commands in Git Bash, or use the PowerShell equivalents noted).
    request on GitHub. When the revert's CI on `main` is green, re-enable the
    Deploy workflow and run it by hand (Actions → Deploy → Run workflow) so
    production matches `main` again.
+
+### Live sign-in settings check
+
+The hosted project's sign-in settings are recorded in
+`supabase/auth-settings.expected.json` (Supabase Management API field names;
+`supabase/config.toml` is only the local CLI's configuration). After every
+production deploy, the Deploy step "Recheck live sign-in settings"
+(`pnpm auth:settings:check`, `scripts/check-auth-settings.ts`) reads the live
+values with one read-only Management API request and compares them:
+
+- **Not checked** (a warning, the release passes) while the production secret
+  `SUPABASE_ACCESS_TOKEN` is missing.
+- **A setting differs**: the step fails and names each setting with its expected
+  value; live values are never printed. The code is not rolled back (the step
+  runs after the rollback step). Change the setting in the Supabase dashboard,
+  or, if the change was intended, change the expected file in a pull request.
+- **Not in the live answer**: the field name in the expected file is wrong;
+  correct the name in a pull request.
+
+Not checked on purpose: `disable_signup` (it changes at launch) and every
+secret. Leaked-password protection (`password_hibp_enabled`) stays expected
+`false` until the project moves to Supabase Pro, where it becomes available; the
+website's own leaked-password check covers sign-ups meanwhile. Session limits
+(`sessions_timebox`, `sessions_inactivity_timeout`) are `0` on the Free plan,
+where the website's own clean-up ends sessions.
+
+Owner steps (the agent never changes live settings):
+
+1. In the Supabase dashboard (London project), make the settings match the
+   expected file: Authentication → Sign In / Providers: minimum password length
+   12, confirm email on, secure email change on, secure password change on,
+   require current password when updating on; Authentication → Emails → SMTP
+   settings: host `smtp.resend.com`, port 465, user `resend`, sender
+   `noreply@verifymzansi.com` / `VerifyMzansi`, minimum interval 60 seconds;
+   Authentication → Rate Limits: emails sent 30 an hour (100 on a paid Resend
+   plan; tell the agent which); Authentication → URL Configuration: site URL
+   `https://verifymzansi.com`, redirect URL
+   `https://verifymzansi.com/auth/callback**`; Authentication → Attack
+   Protection: CAPTCHA on with Turnstile. Also switch on the Auth audit log copy
+   in the database.
+2. Supabase → Account → Access Tokens → create a token named
+   `verifymzansi-release-check`. GitHub → Settings → Environments → `production`
+   → add the secret `SUPABASE_ACCESS_TOKEN` with that token. (A Supabase access
+   token could also change settings; this check only reads.)
+3. Run Deploy once (or wait for the next release) and read the step summary of
+   "Recheck live sign-in settings". Send the agent the names of any settings
+   that differ or are not in the live answer, never their values.
+4. On Supabase Pro: switch on leaked-password protection and set the session
+   time-box (90 days) and inactivity timeout (30 days); the agent then updates
+   the expected file in a small pull request.
 
 ### Worker Deployment
 

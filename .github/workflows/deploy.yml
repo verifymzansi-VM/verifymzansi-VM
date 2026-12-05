@@ -676,6 +676,22 @@ jobs:
           FOUNDATION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_PUBLISHABLE_KEY }}
         run: node scripts/check-foundation-hosted-exposure.mjs --stage=cutover
 
+      # Compares the live sign-in settings with supabase/auth-settings.expected.json
+      # through the Supabase Management API (one GET; it changes nothing). It
+      # needs the production secret SUPABASE_ACCESS_TOKEN; until the owner adds
+      # it, the step reports "not checked" and passes. A difference fails this
+      # run, naming each setting (never a live value); fix it in the dashboard,
+      # no rollback (docs/RUNBOOK.md, "Live sign-in settings check"). Like the
+      # step above it runs after the rollback step, and also when the step above
+      # fails, so both settings reports appear together.
+      - name: Recheck live sign-in settings
+        id: auth-settings
+        if: ${{ !cancelled() && steps.security-settings.outcome != 'skipped' }}
+        timeout-minutes: 3
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: pnpm auth:settings:check
+
       - name: Install Chromium for post-deploy verification
         uses: ./.github/actions/install-browsers
 

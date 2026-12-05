@@ -203,6 +203,8 @@ const ALLOWED: Record<string, Allow> = {
           "SITE_MONITOR_API_KEY",
         ],
         "security-settings": ["FOUNDATION_SUPABASE_PUBLISHABLE_KEY", "FOUNDATION_SUPABASE_URL"],
+        // Read-only Management API check of the sign-in settings (GET only).
+        "auth-settings": ["SUPABASE_ACCESS_TOKEN"],
         // After the release checks, never failing them (video plan, phase 3):
         // the video copies Worker gets only its own job credential.
         "deploy-video-copies": [...CLOUDFLARE, "VIDEO_COPIES_SECRET"],
