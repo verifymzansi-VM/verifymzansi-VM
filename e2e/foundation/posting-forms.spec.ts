@@ -209,7 +209,11 @@ test("a market listing is submitted through its form, then edited", async ({ pag
   await acceptTermsIfShown(page);
   // Without an answer the form names the question and stays on its step.
   await page.getByRole("button", { name: /Submit for review/i }).click();
-  await expect(page.getByText("Choose yes or no to continue.")).toBeVisible();
+  await expect(
+    page
+      .getByRole("group", { name: "Share this post on our social media?" })
+      .getByText("Choose yes or no to continue.")
+  ).toBeVisible();
   await answerSocialShare(page, true);
   await submitFor(page, "/api/listings");
   await expectSubmitted(page, title, "MZANSI_MARKET");

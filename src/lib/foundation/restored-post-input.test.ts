@@ -343,6 +343,64 @@ describe("the social media sharing answer", () => {
       })
     ).toThrow();
   });
+  it("accepts only the wording the forms show today", () => {
+    expect(() =>
+      buildRestoredPostInput("listings", {
+        ...listing,
+        postingTerms: v8,
+        socialShare: { granted: true, wording_version: "social-share-2020-01" },
+      })
+    ).toThrow();
+  });
+  it("travels with a new business and a new event too, and is required there", () => {
+    const business = {
+      ...transport,
+      postingTerms: v8,
+      business_name: "Example online shop",
+      slug: "example-online-shop",
+      category: "general_other",
+      description: "An example online business.",
+      business_type: "online_only",
+      business_details: {
+        type: "online_only",
+        primary_order_channel: "website",
+        order_url: "https://example.com",
+      },
+      website: "https://example.com",
+      contact_methods: ["website"],
+      location_province: "Gauteng",
+      location_city: "Johannesburg",
+    };
+    const start = new Date(Date.now() + 86400000).toISOString(),
+      end = new Date(Date.now() + 90000000).toISOString();
+    const event = {
+      ...transport,
+      postingTerms: v8,
+      title: "Example local event",
+      description: "A sufficiently detailed event description.",
+      promotion_type: "event",
+      province: "Gauteng",
+      city: "Johannesburg",
+      images: [photo],
+      contact_methods: ["form"],
+      start_date: start,
+      end_date: end,
+      event_details: { event_type: "festival_concert" },
+      price_zar: 10,
+    };
+    const no = { granted: false, wording_version: "social-share-2026-12" };
+    for (const [collection, input] of [
+      ["businesses", business],
+      ["promotions", event],
+    ] as const) {
+      expect(
+        buildRestoredPostInput(collection, { ...input, socialShare: no }, undefined, false, null)
+      ).toMatchObject({ social_share: no });
+      expect(() => buildRestoredPostInput(collection, input, undefined, false, null)).toThrow(
+        "Choose yes or no to continue."
+      );
+    }
+  });
   it("is never sent with terms that do not offer sharing, an edit or a spreadsheet row", () => {
     expect(buildRestoredPostInput("listings", listing)).not.toHaveProperty("social_share");
     expect(() => buildRestoredPostInput("listings", { ...listing, socialShare: answer })).toThrow(

@@ -12,7 +12,11 @@ import { isTrustedPlatformMediaUrl } from "../utils/media-url";
 import { buildBusinessMutationPayload } from "@/lib/forms/business-mutation-payload";
 import { getBusinessVenuePhotoUrls } from "../business/venue-photos";
 import { normalizeSaPhone } from "../utils/phone";
-import { SOCIAL_SHARE_WORDING, socialShareOffered } from "../social-share";
+import {
+  SOCIAL_SHARE_WORDING,
+  SOCIAL_SHARE_WORDING_VERSION,
+  socialShareOffered,
+} from "../social-share";
 
 export const VERIFIED_NUMBER_ONLY_MESSAGE =
   "Call and WhatsApp use your verified number. Verify it in your profile, then try again.";
@@ -57,7 +61,8 @@ const envelope = z.looseObject({
   socialShare: z
     .strictObject({
       granted: z.boolean(),
-      wording_version: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+      // Only the wording the forms show today; an older page reloads.
+      wording_version: z.literal(SOCIAL_SHARE_WORDING_VERSION),
     })
     .optional(),
 });

@@ -467,6 +467,29 @@ await runTwoAdminUpdateCheck(
       }
     );
 
+    await check("a restricted or banned owner's yes leaves the staff list", () => {
+      const sipho = verified("share-sipho");
+      const thandi = verified("share-thandi");
+      accept(sipho, V8);
+      accept(thandi, V8);
+      const restricted = q(`select vmtest.live('${sipho.id}');`);
+      const banned = q(`select vmtest.live('${thandi.id}');`);
+      set(sipho, restricted, true);
+      set(thandi, banned, true);
+      const listed = () =>
+        json(staff(admin, "select api.list_shareable_posts(500);")).shareable.map((r) => r.post_id);
+      assert.ok(listed().includes(restricted) && listed().includes(banned));
+      // An emergency suspension while a report is reviewed, and an Auth ban.
+      q(`select set_config('session_replication_role','replica',false);
+        insert into private.frontend_account_restrictions(decision_id,account_id,kind,reason,emergency,starts_at,ends_at)
+          values(gen_random_uuid(),'${sipho.id}','suspension','Emergency suspension while a report is reviewed',true,now(),now()+interval '7 days');
+        select set_config('session_replication_role','origin',false);
+        update auth.users set banned_until=now()+interval '100 years' where id='${thandi.id}';`);
+      const after = listed();
+      assert.ok(!after.includes(restricted), "restricted owner");
+      assert.ok(!after.includes(banned), "banned owner");
+    });
+
     await check(
       "withdrawals older than 30 days drop off the staff list (LIM-F-list_shareable_posts-withdrawn)",
       () => {
@@ -488,20 +511,32 @@ await runTwoAdminUpdateCheck(
     );
 
     // ---------------------------------------------- export and erasure
-    await check("the privacy export holds 49 datasets, with the answers and trial requests", () => {
+    await check("the privacy export holds 51 datasets, with the answers and trial requests", () => {
       q(`insert into private.intro_trial_requests(post_id,owner_id) values('${anaDraft}','${ana.id}')
         on conflict do nothing;`);
       const exported = json(`select internal.frontend_privacy_export_data('${ana.id}');`);
-      assert.equal(Object.keys(exported).length, 49);
+      assert.equal(Object.keys(exported).length, 51);
+      // Each post's latest answer, then every answer, newest first.
       assert.deepEqual(
         exported.social_share_choices.map(
           (r) => `${r.post_id} ${r.granted} ${r.source} ${r.terms_version}`
         ),
+        [`${anaDraft} false dashboard posting-v8`]
+      );
+      assert.deepEqual(
+        exported.social_share_history.map(
+          (r) => `${r.post_id} ${r.granted} ${r.source} ${r.terms_version}`
+        ),
         [
-          `${anaDraft} false dashboard posting-v7`,
-          `${anaDraft} true dashboard posting-v8`,
           `${anaDraft} false dashboard posting-v8`,
+          `${anaDraft} true dashboard posting-v8`,
+          `${anaDraft} false dashboard posting-v7`,
         ]
+      );
+      assert.equal(Number(exported.social_share_history_summary[0].total), 3);
+      assert.deepEqual(
+        Object.keys(exported.social_share_history[0]).sort(),
+        Object.keys(exported.social_share_choices[0]).sort()
       );
       assert.deepEqual(Object.keys(exported.social_share_choices[0]).sort(), [
         "granted",
@@ -516,6 +551,23 @@ await runTwoAdminUpdateCheck(
         [anaDraft]
       );
     });
+
+    await check(
+      "many answers keep the privacy export within its 2,500-row limit (LIM-F-export_social_share, LIM-F-export_social_share-history)",
+      () => {
+        const nandi = verified("share-nandi");
+        const post = draft(nandi);
+        q(`insert into private.post_social_share_events(post_id,account_id,granted,wording_version,terms_version,source,recorded_at)
+          select '${post}','${nandi.id}',g % 2 = 0,'${WORDING}','posting-v8','dashboard',now()-make_interval(secs => 3000-g)
+            from generate_series(1,2600) g;`);
+        const exported = json(`select internal.frontend_privacy_export_data('${nandi.id}');`);
+        assert.equal(exported.social_share_choices.length, 1);
+        assert.equal(exported.social_share_choices[0].granted, true);
+        assert.equal(exported.social_share_history.length, 2000);
+        assert.equal(exported.social_share_history[0].granted, true);
+        assert.equal(Number(exported.social_share_history_summary[0].total), 2600);
+      }
+    );
 
     await check("answers cannot be changed or deleted outside retention and erasure", () => {
       fails(

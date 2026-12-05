@@ -116,9 +116,20 @@ const DATASET_ROWS = {
     rows: "private.communication_choice_events x where x.account_id=$1",
     key: ["purpose", "recorded_at"],
   },
+  // Each post's latest answer.
   social_share_choices: {
+    rows: "(select distinct on (post_id) * from private.post_social_share_events where account_id=$1 order by post_id,recorded_at desc,id desc) x",
+    key: ["post_id", "recorded_at"],
+  },
+  // Every answer (the export keeps the latest 2,000; the fixture has fewer).
+  social_share_history: {
     rows: "private.post_social_share_events x where x.account_id=$1",
     key: ["post_id", "recorded_at"],
+  },
+  social_share_history_summary: {
+    rows: "(select count(*) total from private.post_social_share_events e where e.account_id=$1) x",
+    key: ["total"],
+    summary: true,
   },
   verification_cases: { rows: "private.evidence_cases x where x.subject_id=$1", key: ["id"] },
   verification_reviews: {
@@ -224,6 +235,8 @@ const EXPORT_DATASETS = [
   "signup_terms",
   "communication_choices",
   "social_share_choices",
+  "social_share_history",
+  "social_share_history_summary",
   "verification_cases",
   "verification_reviews",
   "evidence_metadata",
@@ -1587,6 +1600,8 @@ function exportHoldsEveryDataset({ exported, requester, theirs }) {
     "social_share_choices",
     (row) => row.post_id === requester.post.id && row.granted === true && row.source === "dashboard"
   );
+  has("social_share_history", (row) => row.post_id === requester.post.id && row.granted === true);
+  assert.ok(datasets.social_share_history_summary[0].total >= 1);
   has("intro_trial_requests", (row) => row.post_id === requester.post.id);
   has("posting_terms", (row) => row.version);
   has("verification_cases", () => true);
@@ -1609,7 +1624,11 @@ function datasetKeys(sql, account) {
     const value = key.map((column) => `coalesce(to_jsonb(x.${column})#>>'{}','')`).join(",");
     return `'${dataset}',(select coalesce(jsonb_agg(concat_ws('|',${value})),'[]') from ${rows.replaceAll("$1", `'${account}'`)})`;
   });
-  const keys = JSON.parse(sql(`select jsonb_build_object(${parts.join(",")});`));
+  // jsonb_build_object takes at most 100 arguments (50 datasets): join objects.
+  const objects = [];
+  for (let at = 0; at < parts.length; at += 40)
+    objects.push(`jsonb_build_object(${parts.slice(at, at + 40).join(",")})`);
+  const keys = JSON.parse(sql(`select ${objects.join("||")};`));
   for (const dataset of Object.keys(keys)) keys[dataset].sort();
   return keys;
 }

@@ -21,6 +21,8 @@ export function usePostTransport() {
   const receipt = useRef<string | null>(null);
   const revision = useRef<number | null>(null);
   const [terms, setTerms] = useState<FoundationOwnerPostingTerms | null>(null);
+  /** The terms could not be loaded; remount the form's loader to try again. */
+  const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
     receipt.current = crypto.randomUUID();
     const controller = new AbortController();
@@ -37,7 +39,9 @@ export function usePostTransport() {
         const parsed = parseFoundationOwnerPostingTerms(value);
         if (!controller.signal.aborted) setTerms(parsed);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadFailed(true);
+      });
     return () => controller.abort();
   }, []);
   const captureRevision = useCallback((row: unknown) => {
@@ -95,5 +99,5 @@ export function usePostTransport() {
   /** The loaded posting terms version (null while loading); the forms ask the
    * social media sharing question when it offers sharing. */
   const version = terms?.version ?? null;
-  return { fields, captureRevision, needsTerms, acceptTerms, renewRequest, version };
+  return { fields, captureRevision, needsTerms, acceptTerms, renewRequest, version, loadFailed };
 }

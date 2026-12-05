@@ -69,8 +69,15 @@ begin
     ('signup_terms',$q$select version,document_hash,method,accepted_at from private.signup_terms_acceptances where account_id=$1$q$),
     ('communication_choices',$q$select purpose,granted,wording_version,recorded_at from private.communication_choice_events
       where account_id=$1 order by recorded_at,id$q$),
-    ('social_share_choices',$q$select post_id,granted,wording_version,terms_version,source,recorded_at
-      from private.post_social_share_events where account_id=$1 order by recorded_at,id$q$),
+    ('social_share_choices',$q$select c.post_id,c.granted,c.wording_version,c.terms_version,c.source,c.recorded_at
+      from (select l.* from (select distinct on (post_id) post_id,granted,wording_version,terms_version,source,recorded_at,id
+        from private.post_social_share_events where account_id=$1 order by post_id,recorded_at desc,id desc) l
+        order by l.recorded_at desc,l.id limit 2000) c$q$),
+    ('social_share_history',$q$select h.post_id,h.granted,h.wording_version,h.terms_version,h.source,h.recorded_at
+      from (select post_id,granted,wording_version,terms_version,source,recorded_at,id from private.post_social_share_events
+        where account_id=$1 order by recorded_at desc,id limit 2000) h$q$),
+    ('social_share_history_summary',$q$select count(*) total,min(recorded_at) first_at,max(recorded_at) last_at
+      from private.post_social_share_events where account_id=$1$q$),
     ('verification_cases',$q$select id,kind,status,created_at from private.evidence_cases where subject_id=$1 order by created_at,id$q$),
     ('verification_reviews',$q$select r.case_id,r.reason,r.decision,r.created_at from private.verification_return_requests r join private.evidence_cases c on c.id=r.case_id
       where c.subject_id=$1 order by r.created_at,r.id$q$),

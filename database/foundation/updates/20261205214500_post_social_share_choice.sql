@@ -45,8 +45,10 @@
 -- 7. Retention (internal.retention_social_share, in internal.run_retention)
 --    deletes the choices of accounts closed more than 30 days ago, except
 --    under a legal hold; account erasure deletes them too.
--- 8. The privacy export adds social_share_choices and intro_trial_requests
---    (the free first post requests, which it missed): 49 datasets. The
+-- 8. The privacy export adds social_share_choices (each post's latest answer),
+--    social_share_history (the 2,000 most recent answers) with
+--    social_share_history_summary, and intro_trial_requests (the free first
+--    post requests, which it missed): 51 datasets. The
 --    website accepts 42 or more, so no website step is needed first.
 --
 -- It does not publish posting terms and does not change which version is
@@ -68,7 +70,7 @@ begin
   for body in select * from (values
       ('internal.consume_frontend_post_command(uuid)', 'ac18d7da42fe46c377abfbca8c2936c5', 'b661c504e9fb72d5a7394c68a7676e57'),
       ('internal.erase_closed_account(uuid,text)', '4ea5aedb2d558311a078dde54f93d402', '691c89da634c47d97de82ecd18bed619'),
-      ('internal.frontend_privacy_export_data(uuid)', '4da498a9fcd5112b164f1f1b2f0f59a0', 'e9613ee1d4063df2b5513f850d7e6718'),
+      ('internal.frontend_privacy_export_data(uuid)', '4da498a9fcd5112b164f1f1b2f0f59a0', '62832fe512f55752bcf3528f0ca06f88'),
       ('internal.run_retention(integer)', '55c133c8f2f031c62aac57eca13fb3b5', 'dec83be8e04e5283c9c73c50afd88d2a')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
@@ -553,8 +555,12 @@ $function$;
 alter function internal.erase_closed_account(uuid,text) owner to postgres;
 revoke all on function internal.erase_closed_account(uuid,text) from public;
 
--- The privacy export adds social_share_choices and intro_trial_requests
--- (the free first post requests, missing until now).
+-- The privacy export adds social_share_choices (each post's latest answer,
+-- the 2,000 most recent posts), social_share_history (the 2,000 most recent
+-- answers) and social_share_history_summary (how many answers, first and last),
+-- so a member who changes their answers often keeps an export within its
+-- 2,500-row limit, as post_likes does; and intro_trial_requests (the free first
+-- post requests, missing until now).
 CREATE OR REPLACE FUNCTION internal.frontend_privacy_export_data(p_subject uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -623,8 +629,15 @@ begin
     ('signup_terms',$q$select version,document_hash,method,accepted_at from private.signup_terms_acceptances where account_id=$1$q$),
     ('communication_choices',$q$select purpose,granted,wording_version,recorded_at from private.communication_choice_events
       where account_id=$1 order by recorded_at,id$q$),
-    ('social_share_choices',$q$select post_id,granted,wording_version,terms_version,source,recorded_at
-      from private.post_social_share_events where account_id=$1 order by recorded_at,id$q$),
+    ('social_share_choices',$q$select c.post_id,c.granted,c.wording_version,c.terms_version,c.source,c.recorded_at
+      from (select l.* from (select distinct on (post_id) post_id,granted,wording_version,terms_version,source,recorded_at,id
+        from private.post_social_share_events where account_id=$1 order by post_id,recorded_at desc,id desc) l
+        order by l.recorded_at desc,l.id limit 2000) c$q$),
+    ('social_share_history',$q$select h.post_id,h.granted,h.wording_version,h.terms_version,h.source,h.recorded_at
+      from (select post_id,granted,wording_version,terms_version,source,recorded_at,id from private.post_social_share_events
+        where account_id=$1 order by recorded_at desc,id limit 2000) h$q$),
+    ('social_share_history_summary',$q$select count(*) total,min(recorded_at) first_at,max(recorded_at) last_at
+      from private.post_social_share_events where account_id=$1$q$),
     ('verification_cases',$q$select id,kind,status,created_at from private.evidence_cases where subject_id=$1 order by created_at,id$q$),
     ('verification_reviews',$q$select r.case_id,r.reason,r.decision,r.created_at from private.verification_return_requests r join private.evidence_cases c on c.id=r.case_id
       where c.subject_id=$1 order by r.created_at,r.id$q$),

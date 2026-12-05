@@ -32,6 +32,16 @@ const CATALOGUE = JSON.parse(readFileSync("src/lib/legal/terms-documents/catalog
 const V7 = { version: "posting-v7", document_hash: CATALOGUE.versions["posting-v7"] };
 const V8 = { version: "posting-v8", document_hash: CATALOGUE.versions["posting-v8"] };
 const SHARE_RULE = "internal.social_share_terms_versions()";
+/** The catalogue versions whose published document has the section "Sharing
+ * your post on our social media" (social-share): exactly the versions the
+ * database lets a poster say yes under. */
+const WITH_SHARE_SECTION = Object.keys(CATALOGUE.versions)
+  .filter((version) =>
+    JSON.parse(readFileSync(`src/lib/legal/terms-documents/${version}.json`, "utf8")).sections.some(
+      (section) => section.id === "social-share"
+    )
+  )
+  .sort();
 
 await runTwoAdminUpdateCheck(
   { update: UPDATE, label: "terms-v8", title: "Posting terms v8" },
@@ -129,7 +139,13 @@ await runTwoAdminUpdateCheck(
     });
 
     await check("once posting-v8 is current, social media sharing is offered", () => {
-      assert.equal(q("select 'posting-v8' = any(internal.social_share_terms_versions());"), "t");
+      assert.ok(WITH_SHARE_SECTION.includes("posting-v8"), WITH_SHARE_SECTION.join(","));
+      assert.deepEqual(
+        json(
+          "select to_jsonb(array(select unnest(internal.social_share_terms_versions()) order by 1));"
+        ),
+        WITH_SHARE_SECTION
+      );
       assert.equal(
         json(member(early, "select api.list_my_post_social_share_choices();")).available,
         true

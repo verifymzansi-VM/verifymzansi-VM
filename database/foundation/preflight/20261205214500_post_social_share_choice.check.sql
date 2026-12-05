@@ -15,7 +15,7 @@ with bodies as (
   from (values
     ('internal.consume_frontend_post_command(uuid)', 'ac18d7da42fe46c377abfbca8c2936c5', 'b661c504e9fb72d5a7394c68a7676e57'),
     ('internal.erase_closed_account(uuid,text)', '4ea5aedb2d558311a078dde54f93d402', '691c89da634c47d97de82ecd18bed619'),
-    ('internal.frontend_privacy_export_data(uuid)', '4da498a9fcd5112b164f1f1b2f0f59a0', 'e9613ee1d4063df2b5513f850d7e6718'),
+    ('internal.frontend_privacy_export_data(uuid)', '4da498a9fcd5112b164f1f1b2f0f59a0', '62832fe512f55752bcf3528f0ca06f88'),
     ('internal.run_retention(integer)', '55c133c8f2f031c62aac57eca13fb3b5', 'dec83be8e04e5283c9c73c50afd88d2a')
   ) v(sig, reviewed, updated)
 ),

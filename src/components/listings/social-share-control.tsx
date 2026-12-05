@@ -17,6 +17,9 @@ type ShareState = {
   acceptTerms: () => Promise<void>;
   wantTerms: () => void;
   termsReady: boolean;
+  /** The posting terms could not be loaded; retryTerms loads them again. */
+  termsFailed: boolean;
+  retryTerms: () => void;
 };
 
 const ShareContext = createContext<ShareState | null>(null);
@@ -43,6 +46,8 @@ export function SocialShareProvider({
   const [termsAccepted, setTermsAccepted] = useState(acceptedAtLoad);
   const [termsWanted, setTermsWanted] = useState(false);
   const [loader, setLoader] = useState<{ accept: () => Promise<void> } | null>(null);
+  const [termsFailed, setTermsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const setAnswer = useCallback(
     (postId: string, granted: boolean) =>
       setAnswers((current) => ({ ...current, [postId]: granted })),
@@ -63,10 +68,17 @@ export function SocialShareProvider({
         acceptTerms,
         wantTerms: () => setTermsWanted(true),
         termsReady: loader !== null,
+        termsFailed,
+        retryTerms: () => {
+          setTermsFailed(false);
+          setAttempt((value) => value + 1);
+        },
       }}
     >
       {children}
-      {termsWanted && !termsAccepted ? <PostingTermsLoader onReady={setLoader} /> : null}
+      {termsWanted && !termsAccepted ? (
+        <PostingTermsLoader key={attempt} onReady={setLoader} onFailed={setTermsFailed} />
+      ) : null}
     </ShareContext.Provider>
   );
 }
@@ -74,13 +86,18 @@ export function SocialShareProvider({
 /** The page's one usePostTransport(), mounted only when a yes needs the terms. */
 function PostingTermsLoader({
   onReady,
+  onFailed,
 }: {
   onReady: (loader: { accept: () => Promise<void> } | null) => void;
+  onFailed: (failed: boolean) => void;
 }) {
-  const { acceptTerms, version } = usePostTransport();
+  const { acceptTerms, version, loadFailed } = usePostTransport();
   useEffect(() => {
     onReady(version ? { accept: acceptTerms } : null);
   }, [acceptTerms, onReady, version]);
+  useEffect(() => {
+    onFailed(loadFailed);
+  }, [loadFailed, onFailed]);
   return null;
 }
 
@@ -181,6 +198,20 @@ export function SocialShareLine({ postId, title }: { postId: string; title: stri
               }}
               error={termsError}
             />
+          )}
+          {needsTerms && share.termsFailed && (
+            <p role="alert" className="flex flex-wrap items-center gap-2 text-destructive">
+              We couldn&apos;t load the Terms.
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-11 px-1"
+                onClick={share.retryTerms}
+              >
+                Try again
+              </Button>
+            </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <Button

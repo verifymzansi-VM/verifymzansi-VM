@@ -48,6 +48,13 @@ describe("the internal social media kit (public/social)", () => {
     );
   });
 
+  it("links posts at their public addresses", () => {
+    expect(kit).not.toMatch(/verifymzansi\.com\/post\//);
+    expect(kit).toContain("https://verifymzansi.com/listing/[id]?utm_source=facebook");
+    expect(kit).toContain("<code>/mzansi-business/[id]</code>");
+    expect(kit).toContain("<code>/tourism-events/[id]</code>");
+  });
+
   it("does not call a business verified, trusted or guaranteed in its copy", () => {
     const copy = Array.from(kit.matchAll(/class="copy-text"[^>]*>([\s\S]*?)<\/div>/g)).map(
       (match) => match[1]

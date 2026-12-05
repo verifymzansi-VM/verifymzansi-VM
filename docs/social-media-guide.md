@@ -55,9 +55,10 @@ Posters choose yes or no to sharing when they submit a post, and can change it
 in their dashboard. Nothing is preselected, and a missing answer counts as no.
 
 - **Share only posts whose answer is Yes and that are live and approved.** Check
-  `api.list_shareable_posts` (the staff sharing page) on the day you share.
-  Until the staff page is live, share a customer's post only with their written
-  consent.
+  the staff page Social sharing (`/admin/social-sharing`, admins only; it reads
+  `api.list_shareable_posts`) on the day you share, and take down every post in
+  its "Take down" list. Until that page is live, share a customer's post only
+  with their written consent.
 - **Never add** a phone number, email address, ID number, selfie, home address
   or special personal information (for example health, religion or biometric
   details).

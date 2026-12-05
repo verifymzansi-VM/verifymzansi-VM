@@ -119,9 +119,12 @@ removed or renamed (expand only).
   per post) and `api.list_shareable_posts` (staff with `social:share`: live
   public posts with a yes and no open report, and changes to no in the last 30
   days).
-- **Privacy.** The privacy export adds `social_share_choices` and
-  `intro_trial_requests` (49 datasets); erasure deletes the answers; retention
-  deletes them 30 days after the account closes, unless a legal hold is open.
+- **Privacy.** The privacy export adds `social_share_choices` (each post's
+  latest answer), `social_share_history` (the 2,000 most recent answers) with
+  `social_share_history_summary`, so frequent changes cannot push an export past
+  its 2,500-row limit, and `intro_trial_requests` (51 datasets); erasure deletes
+  the answers; retention deletes them 30 days after the account closes, unless a
+  legal hold is open.
 
 **Order: apply-first.** Apply it in production, then merge: the live website
 sends no answer and reads none of the new fields, so it is unaffected. Until
@@ -10025,14 +10028,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
 - `20261204101513_partner_programme.sql`: applied 2026-12-04 18:45 UTC;
-  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor (Claude
-  in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in the page
-  (update 0100028b5cb6c430810ebffe);
-  preflight before: "partner programme: update not applied; partners: 0, active
-  partners: 0, commissions: 0, referred accounts: 0"; after: all 9 reviewed
-  function bodies match the update and private.partner_payouts exists, partners
-  still 0; production fingerprint after it (fingerprint.sql, read-only) matched
-  the full replay (except the known schema grant difference)
+  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor
+  (Claude in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in
+  the page (update 0100028b5cb6c430810ebffe); preflight before: "partner
+  programme: update not applied; partners: 0, active partners: 0, commissions:
+  0, referred accounts: 0"; after: all 9 reviewed function bodies match the
+  update and private.partner_payouts exists, partners still 0; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
 - `20261205214500_post_social_share_choice.sql`: pending; apply-first (apply in
   production before its pull request merges)
 - `20261205214600_posting_terms_v8.sql`: pending; website-first (apply straight
