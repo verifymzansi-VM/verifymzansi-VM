@@ -45,7 +45,7 @@ async function handle(request: NextRequest, mutate: boolean) {
     const limit = await checkRateLimit({
       key: caller.accountId,
       action: mutate ? "verification:upload" : "verification:status",
-      degradedMode: "block",
+      degradedMode: mutate ? "block" : "open",
     });
     if (limit.limited)
       return context.respond(

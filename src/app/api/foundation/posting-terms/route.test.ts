@@ -133,17 +133,23 @@ it("fails closed without configuration or with mismatched published content", as
   rpc.mockResolvedValueOnce({ data: { ...document, document_hash: "B".repeat(43) }, error: null });
   expect((await GET(request())).status).toBe(503);
 });
-it("fails closed when shared abuse protection is unavailable", async () => {
+it("fails closed for acceptance when shared abuse protection is unavailable", async () => {
   vi.mocked(checkRateLimit).mockResolvedValueOnce({
     limited: true,
     degraded: true,
     retryAfter: 60,
   });
-  const response = await GET(request());
+  const response = await POST(request({ accepted: true }));
   expect(response.status).toBe(503);
   expect(response.headers.get("Retry-After")).toBe("60");
+  expect(checkRateLimit).toHaveBeenCalledWith(expect.objectContaining({ degradedMode: "block" }));
   expect(authenticate).not.toHaveBeenCalled();
   expect(rpc).not.toHaveBeenCalled();
+});
+it("reads the terms with a fail-open limit", async () => {
+  vi.mocked(checkRateLimit).mockResolvedValueOnce({ limited: false, degraded: true });
+  expect((await GET(request())).status).toBe(200);
+  expect(checkRateLimit).toHaveBeenCalledWith(expect.objectContaining({ degradedMode: "open" }));
 });
 it("throttles repeated invalid sessions before contacting Auth", async () => {
   vi.mocked(checkRateLimit).mockResolvedValueOnce({ limited: true, retryAfter: 10 });

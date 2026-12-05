@@ -105,9 +105,11 @@ export async function handleFoundationOwnerRoute<T>({
     const limit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
       action,
-      degradedMode: "block",
+      // Only GET reads go ahead when the limiter is down: some non-mutate
+      // POST commands still write (verification/session/start).
+      degradedMode: request.method === "GET" ? "open" : "block",
     });
-    if (limit.degraded || limit.limited)
+    if (limit.limited || (limit.degraded && request.method !== "GET"))
       return context.respond(
         NextResponse.json(
           {

@@ -71,13 +71,13 @@ export async function handlePublicOrganisationRead<T>(
     const limit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
       action: "organisation:public",
-      degradedMode: "block",
+      degradedMode: "open",
     });
     if (limit.limited)
       return NextResponse.json(
         { error: "Too many requests; try again shortly" },
         {
-          status: limit.degraded ? 503 : 429,
+          status: 429,
           headers: { ...foundationNoStore, "Retry-After": String(limit.retryAfter ?? 60) },
         }
       );

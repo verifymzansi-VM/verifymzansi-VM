@@ -102,23 +102,24 @@ describe("public social image", () => {
     expect(mocks.preview).not.toHaveBeenCalled();
     expect(mocks.rate).not.toHaveBeenCalled();
   });
-  it.each([
-    { degraded: false, status: 429 },
-    { degraded: true, status: 503 },
-  ])(
-    "blocks render work with status $status when quota is unavailable",
-    async ({ degraded, status }) => {
-      mocks.rate.mockResolvedValue({ limited: true, degraded, retryAfter: 42 });
-      const response = await GET(request, { params: Promise.resolve({ type: "listing", id }) });
-      expect(response.status).toBe(status);
-      expect(response.headers.get("Retry-After")).toBe("42");
-      expect(response.headers.get("Cache-Control")).toBe("no-store");
-      expect(mocks.preview).not.toHaveBeenCalled();
-      expect(mocks.rate).toHaveBeenCalledWith({
-        key: "203.0.113.1",
-        action: "share-preview:render",
-        degradedMode: "block",
-      });
-    }
-  );
+  it("blocks render work with 429 when the client is over its limit", async () => {
+    mocks.rate.mockResolvedValue({ limited: true, retryAfter: 42 });
+    const response = await GET(request, { params: Promise.resolve({ type: "listing", id }) });
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("42");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(mocks.preview).not.toHaveBeenCalled();
+    expect(mocks.rate).toHaveBeenCalledWith({
+      key: "203.0.113.1",
+      action: "share-preview:render",
+      degradedMode: "open",
+    });
+  });
+  it("still answers when the shared limiter is down (a public read fails open)", async () => {
+    mocks.rate.mockResolvedValue({ limited: false, degraded: true });
+    mocks.preview.mockResolvedValue(null);
+    const response = await GET(request, { params: Promise.resolve({ type: "listing", id }) });
+    expect(response.status).toBe(404);
+    expect(mocks.preview).toHaveBeenCalledWith("listing", id);
+  });
 });

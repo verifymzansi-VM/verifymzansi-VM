@@ -6,8 +6,10 @@ import {
   getClientRateLimitIdentity,
 } from "./rate-limit";
 import { recordSecurityEvent } from "@/lib/security/security-events";
+import * as Sentry from "@sentry/nextjs";
 
 vi.mock("@/lib/security/security-events", () => ({ recordSecurityEvent: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 
 describe("rate-limit", () => {
   beforeEach(() => {
@@ -210,6 +212,121 @@ describe("rate-limit", () => {
           }),
         })
       );
+    });
+  });
+
+  describe("when the shared limiter is down or slow", () => {
+    const abortableFetch = () =>
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(Object.assign(new Error("aborted"), { name: "AbortError" }))
+            );
+          })
+      );
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("lets a read through when the limiter is down", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+      for (let i = 0; i < 30; i++) {
+        const result = await checkRateLimit({
+          key: "reader",
+          action: "organisation:public",
+          degradedMode: "open",
+        });
+        expect(result).toEqual({ limited: false, degraded: true });
+      }
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 503, ok: false }));
+      expect(
+        await checkRateLimit({
+          key: "reader",
+          action: "share-preview:render",
+          degradedMode: "open",
+        })
+      ).toEqual({ limited: false, degraded: true });
+    });
+
+    it("still enforces a real limit on a read", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({ status: 429, json: async () => ({ retryAfter: 9 }) })
+      );
+      expect(
+        await checkRateLimit({ key: "reader", action: "organisation:public", degradedMode: "open" })
+      ).toEqual({ limited: true, retryAfter: 9 });
+    });
+
+    it("keeps a write protected when the limiter is down", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+      expect(
+        await checkRateLimit({ key: "writer", action: "contact:send", degradedMode: "block" })
+      ).toEqual({ limited: true, retryAfter: 60, degraded: true });
+      let local = await checkRateLimit({ key: "writer", action: "engagement:like" });
+      for (let i = 0; i < 20; i++)
+        local = await checkRateLimit({ key: "writer", action: "engagement:like" });
+      expect(local.limited).toBe(true);
+      expect(local.degraded).toBe(true);
+    });
+
+    it("gives up on a slow limiter after 500 ms for a read, but waits the full time for a write", async () => {
+      vi.useFakeTimers();
+      vi.stubEnv("OTP_RATE_LIMITER_TIMEOUT_MS", "2500");
+      vi.stubGlobal("fetch", abortableFetch());
+
+      let read: unknown;
+      const pendingRead = checkRateLimit({
+        key: "slow",
+        action: "billing:read",
+        degradedMode: "open",
+      }).then((result) => (read = result));
+      await vi.advanceTimersByTimeAsync(499);
+      expect(read).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      await pendingRead;
+      expect(read).toEqual({ limited: false, degraded: true });
+
+      let write: unknown;
+      const pendingWrite = checkRateLimit({
+        key: "slow",
+        action: "billing:checkout",
+        degradedMode: "block",
+      }).then((result) => (write = result));
+      await vi.advanceTimersByTimeAsync(2499);
+      expect(write).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      await pendingWrite;
+      expect(write).toEqual({ limited: true, retryAfter: 60, degraded: true });
+    });
+
+    it("raises one alert per outage window, not one per request", async () => {
+      const start = Date.now() + 24 * 60 * 60_000;
+      const now = vi.spyOn(Date, "now").mockReturnValue(start);
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(Sentry.captureMessage).mockClear();
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+
+      for (let i = 0; i < 5; i++)
+        await checkRateLimit({ key: `k${i}`, action: "organisation:public", degradedMode: "open" });
+      await checkRateLimit({ key: "w", action: "contact:send", degradedMode: "block" });
+      await vi.dynamicImportSettled();
+      expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+      expect(Sentry.captureMessage).toHaveBeenCalledWith(
+        "Shared rate limiter unavailable",
+        expect.objectContaining({ level: "error" })
+      );
+      const alertLines = () =>
+        errors.mock.calls.filter((call) => String(call[0]).includes("ALERT shared rate limiter"));
+      expect(alertLines()).toHaveLength(1);
+
+      now.mockReturnValue(start + 15 * 60_000);
+      await checkRateLimit({ key: "later", action: "organisation:public", degradedMode: "open" });
+      await vi.dynamicImportSettled();
+      expect(Sentry.captureMessage).toHaveBeenCalledTimes(2);
+      expect(alertLines()).toHaveLength(2);
     });
   });
 

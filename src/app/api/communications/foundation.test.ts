@@ -242,9 +242,13 @@ describe("communication choices", () => {
     expect((await getPreferences(preferences())).status).toBe(503);
   });
 
-  it("fails closed when the rate limiter is degraded", async () => {
+  it("reads while the rate limiter is down, but refuses changes", async () => {
     vi.mocked(checkRateLimit).mockResolvedValue({ limited: false, degraded: true });
-    expect((await getPreferences(preferences())).status).toBe(503);
+    expect((await getPreferences(preferences())).status).toBe(200);
+    expect(checkRateLimit).toHaveBeenCalledWith(expect.objectContaining({ degradedMode: "open" }));
+    rpc.mockClear();
+    const save = await savePreferences(preferences("PATCH", { marketing_email: true }));
+    expect(save.status).toBe(503);
     expect(rpc).not.toHaveBeenCalled();
   });
 });

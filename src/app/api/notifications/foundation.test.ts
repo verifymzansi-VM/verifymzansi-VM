@@ -96,6 +96,8 @@ it("preserves CSRF, refuses claimed ownership and fails closed on degraded prote
   expect((await DELETE(request("DELETE", { id }, false))).status).toBe(403);
   expect((await PATCH(request("PATCH", { id, owner_id: owner }))).status).toBe(400);
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false, degraded: true });
-  expect((await GET(request())).status).toBe(503);
+  expect((await PATCH(request("PATCH", { id }))).status).toBe(503);
   expect(rpc).not.toHaveBeenCalled();
+  // A read goes ahead while the shared limiter is down.
+  expect((await GET(request())).status).toBe(200);
 });
