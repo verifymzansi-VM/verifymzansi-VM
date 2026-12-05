@@ -229,6 +229,8 @@ export const SHARED_ADDRESS_READ_FACTOR = 10;
  * the address as a whole gets SHARED_ADDRESS_READ_FACTOR times that, so new
  * browser headers cannot lift a scraper past that ceiling. Per server copy,
  * like checkLocalRateLimit. Reads only: writes keep their per-address limits.
+ * An address already at its ceiling is refused before any per-browser bucket
+ * is made, so new browser ids from it add no buckets.
  */
 export function checkPublicReadLimit(
   request: Request,
@@ -236,10 +238,14 @@ export function checkPublicReadLimit(
   perVisitor: number
 ): { limited: boolean; retryAfter?: number } {
   const address = getClientRateLimitKey(request);
+  const ceiling = perVisitor * SHARED_ADDRESS_READ_FACTOR;
+  const shared = LOCAL_BUCKETS.get(`${action}:address:${address}`);
+  if (shared && shared.expiresAt > Date.now() && shared.count >= ceiling)
+    return checkLocalRateLimit(address, `${action}:address`, ceiling);
   const browser = buildClientFingerprint(request) ?? "fp:none";
   const visitor = checkLocalRateLimit(`${address}|${browser}`, action, perVisitor);
   if (visitor.limited) return visitor;
-  return checkLocalRateLimit(address, `${action}:address`, perVisitor * SHARED_ADDRESS_READ_FACTOR);
+  return checkLocalRateLimit(address, `${action}:address`, ceiling);
 }
 
 /**
