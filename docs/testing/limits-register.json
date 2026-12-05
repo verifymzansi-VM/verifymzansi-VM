@@ -2,6 +2,64 @@
   "about": "Every limit the system enforces, where it is enforced and the test that proves it. Checked by scripts/check-limits-register.mjs (CI job foundation-replay); see docs/testing/limits-register.md.",
   "limits": [
     {
+      "id": "LIM-F-set_my_post_social_share_choice",
+      "title": "internal.set_my_post_social_share_choice: at most 200 dashboard yeses to social media sharing per account in 24 hours",
+      "value": 200,
+      "unit": "per 24 hours",
+      "category": "rate",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/set_my_post_social_share_choice.sql",
+          "symbol": "internal.set_my_post_social_share_choice",
+          "contains": "if recent >= 200 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-list_shareable_posts",
+      "title": "internal.list_shareable_posts: limit 1 to 500",
+      "value": "1 to 500",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/list_shareable_posts.sql",
+          "symbol": "internal.list_shareable_posts",
+          "contains": "if p_limit is null or p_limit not between 1 and 500 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-retention_social_share",
+      "title": "internal.retention_social_share: limit 1 to 5000",
+      "value": "1 to 5000",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/retention_social_share.sql",
+          "symbol": "internal.retention_social_share",
+          "contains": "if p_limit is null or p_limit not between 1 and 5000 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-APP-foundation-partner-code",
       "title": "Request body cap for /api/foundation/partner/code",
       "value": 1024,

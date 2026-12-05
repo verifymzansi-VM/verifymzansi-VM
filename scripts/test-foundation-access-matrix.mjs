@@ -223,6 +223,7 @@ const OWNER_TABLES = [
   ],
   ["business_details", ownPosts],
   ["communication_choice_events", "account_id=$1"],
+  ["post_social_share_events", "account_id=$1"],
   ["customer_invoices", "account_id=$1"],
   ["customer_invoice_payments", ownPayments],
   ["decisions", ownCases],

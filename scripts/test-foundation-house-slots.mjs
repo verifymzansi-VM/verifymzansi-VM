@@ -79,6 +79,9 @@ const EXPORT_LATER = [
   "6f3ddf9c21b43378c4026790522dee7d",
   // 20261204101513_partner_programme.sql (the partner_payouts dataset)
   "4da498a9fcd5112b164f1f1b2f0f59a0",
+  // 20261205214500_post_social_share_choice.sql (the social_share_choices and
+  // intro_trial_requests datasets)
+  "e9613ee1d4063df2b5513f850d7e6718",
 ];
 /** The grant after later reviewed updates. */
 const GRANT_LATER = [

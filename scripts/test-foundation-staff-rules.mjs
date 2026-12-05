@@ -100,6 +100,10 @@ const DATASET_ROWS = {
     rows: "private.post_trial_claims x where x.owner_id=$1",
     key: ["post_id"],
   },
+  intro_trial_requests: {
+    rows: "private.intro_trial_requests x where x.owner_id=$1",
+    key: ["post_id", "requested_at"],
+  },
   posting_terms: {
     rows: "private.posting_terms_acceptances x where x.owner_id=$1",
     key: ["version", "accepted_at"],
@@ -111,6 +115,10 @@ const DATASET_ROWS = {
   communication_choices: {
     rows: "private.communication_choice_events x where x.account_id=$1",
     key: ["purpose", "recorded_at"],
+  },
+  social_share_choices: {
+    rows: "private.post_social_share_events x where x.account_id=$1",
+    key: ["post_id", "recorded_at"],
   },
   verification_cases: { rows: "private.evidence_cases x where x.subject_id=$1", key: ["id"] },
   verification_reviews: {
@@ -211,9 +219,11 @@ const EXPORT_DATASETS = [
   "post_activations",
   "event_submissions",
   "introductory_trials",
+  "intro_trial_requests",
   "posting_terms",
   "signup_terms",
   "communication_choices",
+  "social_share_choices",
   "verification_cases",
   "verification_reviews",
   "evidence_metadata",
@@ -1503,6 +1513,10 @@ async function seedEveryDataset({ call, sql, admin, moderator, third, theirs, or
     insert into private.event_submissions(owner_id,post_id) values('${who.id}',gen_random_uuid());
     insert into private.post_trial_claims(post_id,owner_id,trial_entitlement_id)
       values('${who.post.id}','${who.id}','${entitlement}') on conflict (post_id) do nothing;
+    insert into private.intro_trial_requests(post_id,owner_id) values('${who.post.id}','${who.id}')
+      on conflict (post_id) do nothing;
+    insert into private.post_social_share_events(post_id,account_id,granted,wording_version,terms_version,source)
+      values('${who.post.id}','${who.id}',true,'social-share-2026-12','posting-v8','dashboard');
     insert into private.signup_terms_acceptances(account_id,version,document_hash,method)
       select '${who.id}',version,document_hash,'email_form' from private.posting_terms_versions order by version desc limit 1;
     insert into private.verification_return_requests(case_id,case_version,reason,reviewer_id)
@@ -1569,6 +1583,11 @@ function exportHoldsEveryDataset({ exported, requester, theirs }) {
   has("slot_packages", () => true);
   has("entitlements", (row) => row.package_id);
   has("communication_choices", (row) => row.purpose && row.recorded_at);
+  has(
+    "social_share_choices",
+    (row) => row.post_id === requester.post.id && row.granted === true && row.source === "dashboard"
+  );
+  has("intro_trial_requests", (row) => row.post_id === requester.post.id);
   has("posting_terms", (row) => row.version);
   has("verification_cases", () => true);
   has("evidence_metadata", () => true);
