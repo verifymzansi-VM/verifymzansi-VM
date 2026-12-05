@@ -1009,14 +1009,49 @@ custom domain `media-staging.verifymzansi.com` to `verifymzansi-public-staging`.
 
 ### Rollback on Failure
 
-The Deploy workflow does **not** roll back automatically. Rolling back only the
-main Worker left production half old and half new twice in October 2026, once on
-a build made for the retired backend. When any production step fails or the run
-is cancelled after the deploy has started (helper Worker deploys, the health
-check), the step "Stop for manual rollback" fails the run with the error "Manual
-rollback needed". The site keeps whatever versions are live until a person acts.
-A run that timed out or lost its runner after "Deploy authenticated service
-monitor" started needs the same procedure, even without that message.
+The Deploy workflow rolls **every** Worker back automatically
+(`scripts/release-rollback.mjs`). In October 2026 rolling back only the main
+Worker, to a guessed version, left production half old and half new; so the
+release now records the exact versions first and restores all of them:
+
+1. **Record.** "Record live versions" runs just before the first production
+   change and writes the active version of all 7 Workers the release deploys
+   (site monitor, offload, website, rate limiter, retention clean-up, payment
+   clean-up, operations jobs). If any version cannot be read, the step fails and
+   nothing deploys.
+2. **Roll back.** When any later step fails or the run is cancelled (a Worker
+   deploy, the health check), "Roll back every Worker" runs
+   `wrangler rollback <recorded version>` for each Worker whose live version
+   changed, the last deployed first, confirms each one, and re-runs the health
+   check. It writes a table (Worker, version after the failed release, version
+   restored, result) to the run summary.
+3. **Tell a person.** The step always fails, so the run stays red and the
+   failure alert (`failure-alert.yml`) opens or comments on the owner's GitHub
+   issue, which is emailed. "Release rolled back" means every changed Worker is
+   back on its earlier version; "Partial rollback" names each Worker it could
+   not roll back (Cloudflare refused, the change did not take effect, or older
+   secret values were brought back): follow "Manual rollback (all Workers)"
+   below for those. "Still unhealthy after rollback" means the cause may not be
+   the code.
+
+**Database updates are never undone** by a rollback, automatic or manual. Each
+update only adds pieces (AGENTS.md, "Database changes"), so the earlier code
+works with the database the failed release left behind ("database ahead"). The
+video copies Worker deploys after the health check and never fails a release, so
+it is not part of the automatic rollback; roll it back by hand if needed.
+
+After a rollback: revert the bad pull request on GitHub, and re-run Deploy only
+after the revert's CI on `main` is green. A run that timed out or lost its
+runner after "Record live versions" started may not have rolled back: follow the
+manual procedure.
+
+**Staging rehearsal (owner, once staging is configured).** The staging job has
+the same record and rollback steps for its three Workers. After the staging
+secrets are set, run Actions → Deploy → Run workflow with environment `staging`
+and **rehearse_rollback** ticked: the run fails on purpose after the staging
+deploy, rolls staging back, and the failure alert arrives. Check the summary
+table, then tick "rehearsed on staging" on the launch checklist. This rehearsal
+has not been run yet, because there is no staging copy.
 
 ### Manual rollback (all Workers)
 
@@ -1034,7 +1069,8 @@ commands in Git Bash, or use the PowerShell equivalents noted).
    are "Recheck live project security settings" or "Recheck live sign-in
    settings" deployed its code completely: it counts as good here (those steps
    report a dashboard setting to fix, not a bad release). Its log prints one
-   `Current Version ID:` line per Worker; those IDs are the targets. For the
+   `Current Version ID:` line per Worker; those IDs are the targets (the failed
+   run's "Record live versions" log and rollback table list them too). For the
    main Worker, the target version's message is `verified-main-deployment`
    (inactive `inactive-main-candidate` uploads carry the same commit tag and are
    never a target). `wrangler versions list` shows only the 10 newest versions;
@@ -1070,6 +1106,8 @@ commands in Git Bash, or use the PowerShell equivalents noted).
    | retention clean-up       | `pnpm exec wrangler deployments list --config wrangler.retention-cleanup.toml` | `pnpm exec wrangler rollback <version-id> --config wrangler.retention-cleanup.toml --message "Manual rollback to <sha>"` |
    | payment clean-up         | `pnpm exec wrangler deployments list --config wrangler.payment-cleanup.toml`   | `pnpm exec wrangler rollback <version-id> --config wrangler.payment-cleanup.toml --message "Manual rollback to <sha>"`   |
    | operations jobs          | `pnpm exec wrangler deployments list --config wrangler.ops-jobs.toml`          | `pnpm exec wrangler rollback <version-id> --config wrangler.ops-jobs.toml --message "Manual rollback to <sha>"`          |
+   | offload                  | `pnpm exec wrangler deployments list --config wrangler.offload.toml --env=""`  | `pnpm exec wrangler rollback <version-id> --config wrangler.offload.toml --env="" --message "Manual rollback to <sha>"`  |
+   | video copies             | `pnpm exec wrangler deployments list --config wrangler.video-copies.toml`      | `pnpm exec wrangler rollback <version-id> --config wrangler.video-copies.toml --message "Manual rollback to <sha>"`      |
 
 6. **Confirm and clean up.** `deployments list` shows every target version;
    `/api/health` answers `ok`; the site monitor is green. Revert the bad pull

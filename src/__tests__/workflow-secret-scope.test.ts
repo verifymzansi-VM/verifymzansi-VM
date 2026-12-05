@@ -159,10 +159,12 @@ const ALLOWED: Record<string, Allow> = {
       steps: {
         "staging-secrets": ["CLOUDFLARE_ACCOUNT_ID", ...STAGING_WORKER],
         "staging-build": ["STAGING_FOUNDATION_SUPABASE_SECRET_KEY"],
+        "staging-record": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
         "staging-offload": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
         "staging-website": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
         "staging-limiter": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
         "staging-version": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
+        "staging-rollback": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
       },
     },
     deploy: {
@@ -188,6 +190,7 @@ const ALLOWED: Record<string, Allow> = {
           "SITE_MONITOR_API_KEY",
           "VIDEO_COPIES_SECRET",
         ],
+        "record-versions": CLOUDFLARE,
         "deploy-monitor": CLOUDFLARE,
         "deploy-offload": CLOUDFLARE,
         "deploy-website": CLOUDFLARE,
@@ -202,6 +205,8 @@ const ALLOWED: Record<string, Allow> = {
           "RATE_LIMITER_API_KEY",
           "SITE_MONITOR_API_KEY",
         ],
+        // Rolls every Worker back and re-runs the readiness check.
+        rollback: [...CLOUDFLARE, "DEPLOY_HEALTHCHECK_URL", "SITE_MONITOR_API_KEY"],
         "security-settings": ["FOUNDATION_SUPABASE_PUBLISHABLE_KEY", "FOUNDATION_SUPABASE_URL"],
         // Read-only Management API check of the sign-in settings (GET only).
         "auth-settings": ["SUPABASE_ACCESS_TOKEN"],

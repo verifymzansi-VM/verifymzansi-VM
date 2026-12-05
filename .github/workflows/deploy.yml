@@ -17,6 +17,11 @@ on:
         options:
           - production
           - staging
+      rehearse_rollback:
+        description: "Staging only: fail on purpose after the staging deploy, to rehearse the automatic rollback (docs/RUNBOOK.md, 'Rollback on Failure')"
+        required: false
+        default: false
+        type: boolean
 
 # Read-only by default; jobs that need more ask for it themselves.
 permissions:
@@ -248,6 +253,14 @@ jobs:
           # The build only checks that a server key exists; it is not bundled.
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_FOUNDATION_SUPABASE_SECRET_KEY }}
         run: pnpm run build:cloudflare
+      # The same record and rollback as production (docs/RUNBOOK.md, "Rollback
+      # on Failure"), for the three staging Workers.
+      - name: Record live staging versions
+        id: staging-record
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/release-rollback.mjs record --target=staging
       - name: Deploy staging Offload Worker
         id: staging-offload
         env:
@@ -275,6 +288,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/check-staging-deployed-version.mjs
+      # The one rollback rehearsal: a manual staging-only run with
+      # rehearse_rollback ticked fails here, after the deploy, so the rollback
+      # step below returns staging to its earlier versions and the run's
+      # failure alert reaches the owner.
+      - name: Fail on purpose to rehearse the rollback
+        if: github.event_name == 'workflow_dispatch' && inputs.environment == 'staging' && inputs.rehearse_rollback
+        run: |
+          echo "::error title=Rollback rehearsal::This staging run fails on purpose to rehearse the automatic rollback."
+          exit 1
       # The home page, not /api/health: health reports "degraded" (503) on
       # staging by design, because the production launch checks expect live
       # payment settings that staging deliberately does not have.
@@ -309,6 +331,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
           path: test-results/staging
+      - name: Roll back every staging Worker
+        id: staging-rollback
+        if: (failure() || cancelled()) && steps.staging-offload.outcome != 'skipped'
+        timeout-minutes: 10
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/release-rollback.mjs restore --target=staging
       - name: Remove temporary deployment credentials
         if: always()
         run: |
@@ -553,6 +583,16 @@ jobs:
           git fetch --no-tags origin main
           test "$(git rev-parse origin/main)" = "$DEPLOY_TARGET_SHA"
 
+      # Before the first production change: the live version of every Worker
+      # deployed below, so a failed release can return all of them. Fails
+      # (and nothing deploys) when any version cannot be read.
+      - name: Record live versions
+        id: record-versions
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/release-rollback.mjs record --target=production
+
       - name: Deploy authenticated service monitor
         id: deploy-monitor
         env:
@@ -648,14 +688,23 @@ jobs:
           pnpm exec tsx scripts/check-deployment-health.ts
           pnpm run backend:verify:live
 
-      # No automatic rollback: rolling back only the main Worker left production
-      # half old and half new, and could pick a build for the retired backend.
-      # Stop loudly instead; a person follows the runbook's all-Worker rollback.
-      - name: Stop for manual rollback
+      # A failed or cancelled release returns every Worker deployed above to the
+      # version recorded before it (never only the main one: that left
+      # production half old and half new in October), re-checks health and
+      # always fails, so the failure alert reaches a person. Database updates
+      # are not undone. A Worker it cannot roll back is named with "Partial
+      # rollback": a person follows docs/RUNBOOK.md, "Manual rollback (all
+      # Workers)". The concurrency group keeps a second deploy from racing it.
+      - name: Roll back every Worker
+        id: rollback
         if: (failure() || cancelled()) && steps.deploy-monitor.outcome != 'skipped'
-        run: |
-          echo "::error title=Manual rollback needed::A production change failed or was cancelled after the deploy started. Nothing was rolled back automatically. Follow docs/RUNBOOK.md, section 'Manual rollback (all Workers)', to return every Worker to the last good release."
-          exit 1
+        timeout-minutes: 15
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_HEALTHCHECK_URL: ${{ secrets.DEPLOY_HEALTHCHECK_URL }}
+          SITE_MONITOR_API_KEY: ${{ secrets.SITE_MONITOR_API_KEY }}
+        run: node scripts/release-rollback.mjs restore --target=production
 
       # Re-reads the live project's own security settings after every deploy,
       # with the publishable key only (the key every browser already has): the
@@ -664,7 +713,7 @@ jobs:
       # addresses by itself or allow anonymous sign-ins. A dashboard change to any
       # of these fails this run (and, for an automatic deploy, opens the failure
       # alert); the site keeps running. Fix the setting in the dashboard; no
-      # rollback is needed (docs/RUNBOOK.md). It runs after the rollback stop on
+      # rollback is needed (docs/RUNBOOK.md). It runs after the rollback step on
       # purpose, so a settings failure never asks for a code rollback, and before
       # the browser install, so a failed install cannot skip it. A network error
       # is retried and then reported as inconclusive, never as exposure.

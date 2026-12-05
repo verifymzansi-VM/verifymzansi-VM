@@ -11,6 +11,7 @@ import {
   STAGING_WORKER_SECRETS,
 } from "../../scripts/prepare-staging-worker-secrets.mjs";
 import { deployedVersionProblem } from "../../scripts/check-staging-deployed-version.mjs";
+import { WORKERS } from "../../scripts/release-rollback.mjs";
 import {
   withPendingSecretBindings,
   inspectSecretBindings,
@@ -64,69 +65,157 @@ describe("production deployment wiring", () => {
         ).run
       ).toContain("--secrets-file");
   });
-  it("never rolls back part of production automatically and stops for a person instead", () => {
-    type Step = {
-      id?: string;
-      name?: string;
-      if?: string;
-      run?: string;
-      uses?: string;
-      with?: Record<string, unknown>;
-      "continue-on-error"?: unknown;
-    };
-    // No workflow step may roll back or shift traffic between Worker versions,
-    // whether directly, through an action, or through a helper script.
-    const rollbackCommand =
-      /\bwrangler\b[^\n]*\b(rollback|versions\s+deploy)\b|\brollback[\w.-]*\.(sh|mjs|cjs|js|ts)\b/i;
+  type RollbackStep = {
+    id?: string;
+    name?: string;
+    if?: string;
+    run?: string;
+    uses?: string;
+    with?: Record<string, unknown>;
+    "continue-on-error"?: unknown;
+    "timeout-minutes"?: unknown;
+  };
+  // Each Worker a list of steps deploys, as `<config>#<env>` ("" is the top
+  // level, whether written `--env=""` or left out).
+  const deployedWorkers = (steps: RollbackStep[]) =>
+    steps
+      .flatMap((step) =>
+        [
+          ...(step.run ?? "")
+            .replace(/\s+/g, " ")
+            .matchAll(
+              /(?:wrangler|opennextjs-cloudflare) deploy((?: --?[\w-]+(?:[= ](?:"[^"]*"|[^\s-][^\s]*))?)*)/g
+            ),
+        ].map((match) => {
+          const config = /--config[= ]"?([^\s"]+)/.exec(match[1])?.[1] ?? "wrangler.toml";
+          const env = /--env(?:=| )(?:"([^"]*)"|(\S+))/.exec(match[1]);
+          return `${config}#${env ? (env[1] ?? env[2]) : ""}`;
+        })
+      )
+      .sort();
+  const listed = (target: "production" | "staging") =>
+    WORKERS[target].map((worker) => `${worker.config}#${worker.env ?? ""}`).sort();
+
+  it("rolls back only through the release-rollback script, in the deploy workflow only", () => {
+    // No step rolls back or shifts traffic directly or through an action; the
+    // script runs only in the four record and restore steps.
+    const direct = /\bwrangler\b[^\n]*\b(rollback|versions\s+deploy)\b/i;
+    const script = new Map<string, string>();
     for (const file of readdirSync(".github/workflows")) {
       const parsed = parse(readFileSync(path.join(".github/workflows", file), "utf8"));
       for (const [jobName, job] of Object.entries(parsed.jobs ?? {}) as [
         string,
-        { steps?: Step[] },
+        { steps?: RollbackStep[] },
       ][])
         for (const step of job.steps ?? []) {
           const where = `${file} ${jobName} ${step.name ?? step.uses ?? ""}`;
-          expect(step.run ?? "", where).not.toMatch(rollbackCommand);
+          expect(step.run ?? "", where).not.toMatch(direct);
           expect(JSON.stringify(step.with ?? {}), where).not.toMatch(/rollback|versions\s+deploy/i);
+          if (/rollback[\w.-]*\.(sh|mjs|cjs|js|ts)\b/.test(step.run ?? ""))
+            script.set(`${file} ${jobName} ${step.id}`, step.run ?? "");
         }
     }
+    expect(Object.fromEntries(script)).toEqual({
+      "deploy.yml deploy-staging staging-record":
+        "node scripts/release-rollback.mjs record --target=staging",
+      "deploy.yml deploy-staging staging-rollback":
+        "node scripts/release-rollback.mjs restore --target=staging",
+      "deploy.yml deploy record-versions":
+        "node scripts/release-rollback.mjs record --target=production",
+      "deploy.yml deploy rollback": "node scripts/release-rollback.mjs restore --target=production",
+    });
+  });
+
+  it("records every production Worker before the first change and rolls all back on failure", () => {
     expect(Object.keys(workflow.jobs)).toEqual(["staging-config", "deploy-staging", "deploy"]);
-    const steps = workflow.jobs.deploy.steps as Step[];
-    const firstChange = steps.findIndex((step) => step.id === "deploy-monitor");
-    const stop = steps.findIndex((step) => step.name === "Stop for manual rollback");
-    const health = steps.findIndex((step) => step.id === "health-check");
-    expect(firstChange).toBeGreaterThanOrEqual(0);
+    const steps = workflow.jobs.deploy.steps as RollbackStep[];
+    const at = (id: string) => steps.findIndex((step) => step.id === id);
+    const record = at("record-versions");
+    const firstChange = at("deploy-monitor");
+    const health = at("health-check");
+    const rollback = at("rollback");
+    expect(steps[record - 1].name).toBe("Recheck main immediately before production changes");
+    expect(firstChange).toBe(record + 1);
+    expect(steps[record].if).toBeUndefined();
     expect(health).toBeGreaterThan(firstChange);
-    expect(stop).toBeGreaterThan(health);
-    // Every step that changes Cloudflare sits between the first change and the stop.
-    const changesProduction = (step: Step) =>
+    expect(rollback).toBeGreaterThan(health);
+    expect(steps[rollback].name).toBe("Roll back every Worker");
+    expect(steps[rollback].if).toBe(
+      "(failure() || cancelled()) && steps.deploy-monitor.outcome != 'skipped'"
+    );
+    expect(typeof steps[rollback]["timeout-minutes"]).toBe("number");
+    // Every step that changes Cloudflare sits between the record and the rollback.
+    const changesProduction = (step: RollbackStep) =>
       /wrangler\s+(deploy|secret|versions|rollback)|opennextjs-cloudflare\s+(deploy|upload)/.test(
         step.run ?? ""
       ) || /wrangler-action/.test(step.uses ?? "");
     // The video copies Worker deploys after the release is healthy and never
-    // fails it (continue-on-error, with a warning).
-    const videoCopies = steps.findIndex((step) => step.id === "deploy-video-copies");
-    expect(videoCopies).toBeGreaterThan(stop);
+    // fails it (continue-on-error, with a warning), so it is not rolled back.
+    const videoCopies = at("deploy-video-copies");
+    expect(videoCopies).toBeGreaterThan(rollback);
     expect(steps[videoCopies]["continue-on-error"]).toBe(true);
     steps.forEach((step, index) => {
       if (index === videoCopies) return;
       if (changesProduction(step)) {
-        expect(index, step.name).toBeGreaterThanOrEqual(firstChange);
-        expect(index, step.name).toBeLessThan(stop);
+        expect(index, step.name).toBeGreaterThan(record);
+        expect(index, step.name).toBeLessThan(health);
       }
     });
-    // Nothing from the first change to the stop may hide a failure.
-    for (const step of steps.slice(firstChange, stop + 1))
+    // Nothing from the record to the rollback may hide a failure.
+    for (const step of steps.slice(record, rollback + 1))
       expect(step["continue-on-error"], step.name).toBeUndefined();
-    expect(steps[stop].if).toBe(
-      "(failure() || cancelled()) && steps.deploy-monitor.outcome != 'skipped'"
+    // Adding a Worker without rollback cover (or dropping one) fails here.
+    expect(deployedWorkers(steps.slice(0, health))).toEqual(listed("production"));
+    expect(WORKERS.production).toHaveLength(7);
+  });
+
+  it("gives staging the same cover, and the one rehearsal fails only a manual staging run", () => {
+    expect(workflow.on.workflow_dispatch.inputs.rehearse_rollback).toMatchObject({
+      type: "boolean",
+      default: false,
+    });
+    const steps = workflow.jobs["deploy-staging"].steps as RollbackStep[];
+    const at = (id: string) => steps.findIndex((step) => step.id === id);
+    const deploys = steps.flatMap((step, index) => (deployedWorkers([step]).length ? [index] : []));
+    expect(deployedWorkers(steps)).toEqual(listed("staging"));
+    expect(at("staging-record")).toBe(deploys[0] - 1);
+    expect(steps[deploys[0]].id).toBe("staging-offload");
+    const rollback = at("staging-rollback");
+    expect(rollback).toBeGreaterThan(steps.findIndex((step) => /playwright/.test(step.run ?? "")));
+    expect(steps[rollback].if).toBe(
+      "(failure() || cancelled()) && steps.staging-offload.outcome != 'skipped'"
     );
-    expect(steps[stop].run).toContain("Manual rollback needed");
-    expect(steps[stop].run).toContain("docs/RUNBOOK.md");
-    expect(steps[stop].run).toMatch(/exit 1\s*$/);
+    const rehearsal = steps.findIndex(
+      (step) => step.name === "Fail on purpose to rehearse the rollback"
+    );
+    expect(rehearsal).toBeGreaterThan(at("staging-version"));
+    expect(rehearsal).toBeLessThan(rollback);
+    expect(steps[rehearsal].if).toBe(
+      "github.event_name == 'workflow_dispatch' && inputs.environment == 'staging' && inputs.rehearse_rollback"
+    );
+    expect(steps[rehearsal].run).toMatch(/exit 1\s*$/);
+    for (const step of steps.slice(at("staging-record"), rollback + 1))
+      expect(step["continue-on-error"], step.name).toBeUndefined();
+  });
+
+  it("documents the automatic rollback, the database rule and the manual fallback for every Worker", () => {
     const runbook = readFileSync("docs/RUNBOOK.md", "utf8");
-    expect(runbook).toContain("### Manual rollback (all Workers)");
-    expect(runbook).toContain("gh workflow disable deploy.yml");
+    const automatic = runbook.slice(
+      runbook.indexOf("### Rollback on Failure"),
+      runbook.indexOf("### Manual rollback (all Workers)")
+    );
+    expect(automatic).toContain("scripts/release-rollback.mjs");
+    expect(automatic).toContain("**Database updates are never undone**");
+    expect(automatic).toContain("rehearse_rollback");
+    expect(automatic).toContain("has not been run yet");
+    const manual = runbook.slice(runbook.indexOf("### Manual rollback (all Workers)"));
+    expect(manual).toContain("gh workflow disable deploy.yml");
+    for (const config of [
+      ...WORKERS.production.filter((worker) => worker.config !== "wrangler.toml"),
+      { config: "wrangler.video-copies.toml" },
+    ].map((worker) => worker.config))
+      expect(manual).toContain(`wrangler rollback <version-id> --config ${config}`);
+    expect(manual).toContain("wrangler rollback <version-id> --env production");
   });
   it("rechecks the live sign-in settings after the rollback step, read-only, with its own token", () => {
     type Step = { id?: string; name?: string; if?: string; run?: string; env?: object };
