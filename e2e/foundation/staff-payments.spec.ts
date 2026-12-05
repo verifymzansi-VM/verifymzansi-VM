@@ -357,13 +357,24 @@ test.describe("staff fix paid but not delivered", () => {
     await expect(paymentRow(page).getByRole("button", { name: "Record refund" })).toHaveCount(0);
     expect(outside).toEqual([]);
 
-    // The member's paid slot has ended.
+    // The member's paid slot has ended: nothing of this payment still runs.
+    expect(
+      queryTestCopy(
+        "select count(*) from private.entitlements " +
+          `where payment_id = '${payment.id}' and status = 'active' and ends_at > now();`
+      )
+    ).toBe("0");
     const memberContext = await browser.newContext({ serviceWorkers: "block" });
     try {
       const memberOutside = await guard(memberContext);
       await signInBrowser(memberContext, member);
       const memberPage = await memberContext.newPage();
       await memberPage.goto("/dashboard/slots");
+      // The member's own slots page loaded (not a sign-in page or the outage
+      // notice), so the missing slot below is a real answer.
+      await expect(memberPage).toHaveURL(/\/dashboard\/slots$/);
+      await expect(memberPage.getByRole("heading", { name: "My slots" })).toBeVisible();
+      await expect(memberPage.getByText(/Your slots cannot be shown right now/)).toHaveCount(0);
       await expect(
         memberPage
           .getByRole("list", { name: "Your slots" })

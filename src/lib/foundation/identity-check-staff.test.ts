@@ -4,6 +4,7 @@ import type { FoundationAuthenticatedApi } from "./authenticated-api";
 import {
   identityCheckModeRequest,
   identityCheckSettingRefusal,
+  readIdentityCheckForCase,
   readIdentityCheckSettings,
   setIdentityCheckMode,
 } from "./identity-check-staff";
@@ -141,5 +142,76 @@ describe("the ID check setting", () => {
       expect(parsed.success).toBe(false);
       expect(identityCheckSettingRefusal(parsed.error)).toMatchObject({ status: 422 });
     }
+  });
+});
+
+describe("the case's automatic check", () => {
+  const caseId = "11111111-1111-4111-8111-000000000001";
+  const submission = "11111111-1111-4111-8111-000000000002";
+  const check = {
+    id: "11111111-1111-4111-8111-000000000003",
+    status: "with_staff",
+    submission_id: submission,
+    reasons: ["names_differ"],
+    created_at: "2026-12-05T08:00:00.000Z",
+    finished_at: "2026-12-05T08:05:00.000Z",
+    declined_at: null,
+    asked_at: null,
+    ask_reason: null,
+    consent_version: "identity-check-consent-v2",
+    consented_at: "2026-12-05T08:00:00.000Z",
+  };
+
+  it("is shown for the submission under review", async () => {
+    const { api: client, rpc } = api({ data: { check }, error: null });
+    expect(await readIdentityCheckForCase(client, caseId, submission)).toEqual({
+      status: "with_staff",
+      reasons: ["names_differ"],
+      createdAt: check.created_at,
+      finishedAt: check.finished_at,
+      declinedAt: null,
+      askedAt: null,
+      askReason: null,
+    });
+    expect(rpc).toHaveBeenCalledWith(
+      "get_identity_check_for_case",
+      { p_case: caseId },
+      {
+        get: false,
+      }
+    );
+  });
+
+  it("is none for a case with no check, or a check of another submission", async () => {
+    expect(
+      await readIdentityCheckForCase(
+        api({ data: { check: null }, error: null }).api,
+        caseId,
+        submission
+      )
+    ).toBeNull();
+    expect(
+      await readIdentityCheckForCase(
+        api({
+          data: { check: { ...check, submission_id: null, status: "not_finished" } },
+          error: null,
+        }).api,
+        caseId,
+        submission
+      )
+    ).toBeNull();
+  });
+
+  it("fails when the read fails, so the case view goes on without it", async () => {
+    await expect(
+      readIdentityCheckForCase(
+        api({
+          data: null,
+          error: { code: "42501", message: "one current independent held case required" },
+        }).api,
+        caseId,
+        submission
+      )
+    ).rejects.toThrow("Identity check read failed");
   });
 });

@@ -165,6 +165,10 @@ try {
   setMode("staff_final", "Didit checks, staff have the final say.");
   const noPhone = namedMember("no-phone", false);
   const beforeNoPhone = refusal(noPhone);
+  const nameless = namedMember("nameless");
+  q(`set session_replication_role=replica;
+    update private.profiles set legal_first_name=null,legal_last_name=null where account_id='${nameless.id}';`);
+  const beforeNameless = refusal(nameless);
   const runner = namedMember("runner");
   const running = start(runner);
   assert.equal(running.created, true);
@@ -296,6 +300,9 @@ try {
     // The same refusals as before the update.
     assert.equal(beforeNoPhone, "verified_phone_required");
     assert.equal(refusal(noPhone), beforeNoPhone);
+    assert.equal(beforeNameless, "legal_name_required");
+    assert.equal(refusal(nameless), beforeNameless);
+    assert.equal(checksOf(nameless), 0);
     setMode("manual", "Back to staff review.");
     assert.equal(beforeOff, "identity_check_mode");
     assert.equal(refusal(offMember), beforeOff);
@@ -347,6 +354,47 @@ try {
       if (g.identity_check !== null) assert.deepEqual(Object.keys(g.identity_check), ["status"]);
   });
 
+  await check("staff: a check the partner could not start is skipped by both reads", () => {
+    // A later check of the same case that never reached the partner
+    // ('unavailable', written directly with triggers off) is not the case's
+    // check: the case read and the queue still show the check with staff.
+    const row = checkRow(
+      json(staff(moderator, `select api.get_identity_check_for_case('${caseRead}');`)).check.id
+    );
+    q(`set session_replication_role=replica;
+      insert into private.identity_checks(owner_id,case_id,status,created_at,expires_at,finished_at,consent_version,consented_at)
+        values('${row.owner_id}','${caseRead}','unavailable',clock_timestamp()+interval '1 minute',
+          clock_timestamp()+interval '1 minute'+interval '24 hours',clock_timestamp()+interval '1 minute','${CONSENT}',clock_timestamp());`);
+    const forCase = json(
+      staff(moderator, `select api.get_identity_check_for_case('${caseRead}');`)
+    ).check;
+    assert.equal(forCase.id, row.id);
+    assert.equal(forCase.status, "with_staff");
+    const groups = json(
+      staff(moderator, "select api.get_frontend_staff_verification_queue(100,'{}')->'groups';")
+    );
+    assert.deepEqual(groups.find((g) => g.case_id === caseRead)?.identity_check, {
+      status: "with_staff",
+    });
+    q(`delete from private.identity_checks where case_id='${caseRead}' and status='unavailable';`);
+  });
+
+  await check("staff: a case whose only check never started reads no check", () => {
+    // A check reported unavailable by the server (the partner could not be
+    // reached); the member then sends their ID by hand.
+    const m = namedMember("unavailable-only");
+    const begun = start(m, CONSENT);
+    json(service(`select api.report_identity_check_unavailable('${begun.check_id}','outage');`));
+    q("update private.identity_check_settings set paused_until=null,pause_reason=null where id;");
+    assert.equal(checkRow(begun.check_id).status, "unavailable");
+    const caseId = checkRow(begun.check_id).case_id;
+    json(staff(secondModerator, `select api.claim_evidence_case('${caseId}');`));
+    assert.deepEqual(
+      json(staff(secondModerator, `select api.get_identity_check_for_case('${caseId}');`)),
+      { check: null }
+    );
+  });
+
   await check("the preflight counts checks with consent after the update", () => {
     const rows = preflight();
     assert.deepEqual(
@@ -354,7 +402,7 @@ try {
       ["summary"]
     );
     assert.match(rows[0][1], APPLIED);
-    assert.match(rows[0][1], /; with consent: 2$/);
+    assert.match(rows[0][1], /; with consent: 3$/);
   });
 
   // ------------------------------------------------- later updates

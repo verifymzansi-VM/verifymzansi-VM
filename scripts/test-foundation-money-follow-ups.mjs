@@ -32,6 +32,7 @@ import { applySteps, startLintDatabase } from "./lib/foundation-sql-lint.mjs";
 import {
   buyPackage,
   createPaymentWorld,
+  ozowSettle,
   P180,
   P30,
   psqlSessions,
@@ -213,6 +214,75 @@ try {
         on e.id=r.entitlement_id where e.owner_id='${lungi.id}';`),
       "0"
     );
+  });
+
+  await check("119: the 30 days are per paid term: a renewal bought later has its own 30", () => {
+    const ayanda = buyer("money-per-term");
+    const slot = grantOf(order(ayanda, P30, 1));
+    // Term A: 25 days added.
+    json(addSql(admin, ayanda.email, 25));
+    // 50 days later A has 5 days left: the renewal (term B) is bought.
+    q(`select vmtest.travel('${ayanda.id}','50 days'::interval);`);
+    const renewal = json(
+      member(
+        ayanda,
+        `select api.start_slot_renewal_checkout(array['${slot}']::uuid[],'${P30.id}',${P30.cents},true);`
+      )
+    );
+    assert.equal(ozowSettle(kit, ayanda, renewal.payment_id).outcome, "completed");
+    // A has ended; B runs. B takes 10 and then 5 more (35 and 40 days for the
+    // member in all, so a total per member would refuse them).
+    q(`select vmtest.travel('${ayanda.id}','6 days'::interval);`);
+    const items = preview(ayanda.email);
+    assert.equal(items.length, 1);
+    json(addSql(admin, ayanda.email, 10));
+    json(addSql(admin, ayanda.email, 5));
+    // B's own 30 is the limit.
+    assert.equal(detail(fails(addSql(admin, ayanda.email, 16), "PT409")), "lost_days_limit");
+    assert.equal(
+      q(`select coalesce(sum(r.days),0) from private.lost_day_additions r
+        join private.entitlements e on e.id=r.entitlement_id where e.owner_id='${ayanda.id}' and e.id<>'${slot}';`),
+      "15"
+    );
+  });
+
+  await check("92: a refunded payment's slot and an unpaid checkout never move", () => {
+    const lindi = buyer("money-refunded-pending");
+    const kept = grantOf(order(lindi, P30, 1));
+    const refundedPayment = order(lindi, P30, 1);
+    const refunded = grantOf(refundedPayment);
+    assert.equal(
+      json(
+        service(
+          `select api.reverse_payment('${refundedPayment}','refunded','Synthetic refund at Ozow');`
+        )
+      ).status,
+      "refunded"
+    );
+    const unpaid = json(
+      member(lindi, `select api.start_slot_checkout('${P30.id}',1,${P30.cents},true);`)
+    ).payment_id;
+    assert.equal(q(`select status from private.payments where id='${unpaid}';`), "pending");
+    assert.deepEqual(
+      preview(lindi.email).map((i) => i.id),
+      [kept]
+    );
+    const ends = () =>
+      json(
+        `select jsonb_object_agg(id,ends_at) from private.entitlements where owner_id='${lindi.id}';`
+      );
+    const before = ends();
+    json(addSql(admin, lindi.email, 3));
+    const after = ends();
+    for (const id of Object.keys(before))
+      assert.equal(
+        Number(
+          q(`select extract(epoch from '${after[id]}'::timestamptz-'${before[id]}'::timestamptz);`)
+        ),
+        id === kept ? 3 * 86400 : 0,
+        id === refunded ? "the refunded slot" : id
+      );
+    assert.equal(q(`select count(*) from private.entitlements where payment_id='${unpaid}';`), "0");
   });
 
   // ------------------------------------------- one remedy per failure

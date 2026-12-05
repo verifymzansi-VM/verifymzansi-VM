@@ -241,10 +241,31 @@ try {
   await check("171: an admin lowered by approval is not removed at once for 7 days", () => {
     const b = world.staffUser("gov-admin-b", "admin");
     world.review(b, admin, "gov-admin-b");
+    // 173: b holds a house slot (written directly, as the grant command writes it).
+    const house = json(`begin; set local session_replication_role=replica;
+      with e as (insert into private.entitlements(owner_id,source,granted_by,slot_capacity,activations_per_period,
+          max_photos,max_videos,starts_at,ends_at)
+        values('${b.id}','staff_grant','${admin.id}',1,4,10,1,now(),now()+interval '30 days') returning id),
+      h as (insert into private.house_slot_events(entitlement_id,action,ends_at,approved_by,reason)
+        select id,'granted',now()+interval '30 days','${admin2.id}','Fixture house slot' from e returning entitlement_id)
+      select to_jsonb(entitlement_id) from h; commit;`);
     const lower = propose(admin, b, "governor");
     assert.equal(lower.status, "proposed");
+    // 173: a governor cannot review an admin's lowering.
+    const governor = world.staffUser("gov-governor", "governor");
+    world.review(governor, admin, "gov-governor");
+    fails(
+      staff(governor, `select api.review_frontend_staff_role('${lower.id}','approve',1,null);`),
+      "42501"
+    );
+    assert.equal(roleOf(b), "admin");
     assert.equal(approve(admin2, lower.id).status, "applied");
     assert.equal(roleOf(b), "governor");
+    // 173: the approved lowering ends the house slot.
+    assert.equal(
+      q(`select status||'|'||revoked_reason from private.entitlements where id='${house}';`),
+      "revoked|house_slot_ended"
+    );
     const removal = propose(admin, b, "member");
     assert.equal(removal.status, "proposed", "a second admin decides");
     assert.equal(roleOf(b), "governor");
@@ -256,6 +277,19 @@ try {
       values('${g.id}','admin','governor','${admin.id}','${admin2.id}','Earlier lowering',
         'applied',now()-interval '9 days',now()-interval '2 days',now()-interval '8 days');`);
     assert.equal(propose(admin, g, "member").status, "applied");
+  });
+
+  await check("173: after a proposal expires, a fresh one for the same person is accepted", () => {
+    const x = world.staffUser("gov-expiry-admin", "admin");
+    const lower = propose(admin, x, "member");
+    assert.equal(lower.status, "proposed");
+    fails(proposeSql(admin3, x, "governor"), "PT409", /already pending/);
+    replica(`update private.frontend_staff_role_changes
+      set created_at=now()-interval '8 days',expires_at=now()-interval '1 day' where id='${lower.id}';`);
+    const fresh = propose(admin3, x, "governor");
+    assert.equal(fresh.status, "proposed");
+    assert.notEqual(fresh.id, lower.id);
+    assert.equal(roleOf(x), "admin");
   });
 
   await check("172: a proposal whose proposer lost authority is withdrawn by the next one", () => {
@@ -332,6 +366,85 @@ try {
     // Ten visible characters pass the text check (the number is not blocked).
     assert.equal(detail(fails(releaseSql("Reissued by network"), "PT404")), "phone_not_blocked");
   });
+
+  // ------------------------------------------------------------ 207
+  await check(
+    "207: own-ban conflict; members told nothing; lift through the command; re-ban",
+    () => {
+      const person = world.verified("gov-release-person", admin);
+      const [held, spare] = ["+27740000011", "+27740000012"];
+      replica(`insert into private.verification_phone_proofs(owner_id,challenge_id,phone,verified_at,contact_changed_at,revoked_at)
+        select '${person.id}',gen_random_uuid(),n,now()-interval '60 days',now()-interval '60 days',now()-interval '20 days'
+        from unnest(array['${held}','${spare}']) n;`);
+      const isBanned = (phone) => q(`select internal.phone_number_banned('${phone}');`) === "t";
+      const banPerson = () => {
+        const fact = q(
+          `select id from private.accepted_identity_facts where owner_id='${person.id}' and revoked_at is null;`
+        );
+        const proposal = json(
+          staff(
+            admin2,
+            `select api.propose_verified_identity_ban('${person.id}','${fact}','fraud','${randomUUID()}');`
+          )
+        );
+        assert.equal(
+          json(staff(admin3, `select api.approve_decision('${proposal.decision_id}');`)).status,
+          "approved"
+        );
+      };
+      banPerson();
+      assert.ok(isBanned(held) && isBanned(spare));
+      // A governor whose own earlier identity is the banned one cannot ask.
+      const governor = world.staffUser("gov-release-governor", "governor");
+      world.review(governor, admin, "gov-release-governor");
+      world.pastIdentity(governor, admin, person.fingerprint);
+      const releaseSql = (who, phone) =>
+        staff(
+          who,
+          `select api.propose_phone_number_release('${phone}',${sqlValue("The network re-issued this number")});`
+        );
+      assert.equal(detail(fails(releaseSql(governor, held), "42501")), "phone_release_conflict");
+      // Released by two other staff members: nobody is told.
+      const told = () =>
+        q(`select (select count(*) from private.outbox_events where owner_id='${person.id}')
+          +(select count(*) from private.notifications where account_id='${person.id}');`);
+      const before = told();
+      assert.equal(json(releaseSql(admin, held)).status, "proposed");
+      const asked = q(
+        `select max(release_proposed_at)::text from private.banned_phone_numbers where phone='${held}';`
+      );
+      assert.equal(
+        json(staff(admin2, `select api.review_phone_number_release('${held}','${asked}',true);`))
+          .status,
+        "released"
+      );
+      assert.ok(!isBanned(held) && isBanned(spare));
+      assert.equal(told(), before);
+      // The ban lifted through the staff command: every number and mark goes.
+      const restriction = json(`select jsonb_build_object('id',id,'version',version)
+        from private.frontend_account_restrictions where account_id='${person.id}' and kind='ban' and lifted_at is null;`);
+      assert.equal(
+        json(
+          staff(
+            admin,
+            `select api.lift_frontend_account_restriction('${restriction.id}',${restriction.version},'Ban lifted after the appeal was upheld');`
+          )
+        ).status,
+        "lifted"
+      );
+      assert.ok(!isBanned(held) && !isBanned(spare));
+      assert.equal(
+        q(
+          `select count(*) from private.banned_phone_numbers where phone in('${held}','${spare}');`
+        ),
+        "0"
+      );
+      // A new ban blocks both numbers again: the earlier release is not kept
+      // (finding 201).
+      banPerson();
+      assert.ok(isBanned(held) && isBanned(spare));
+    }
+  );
 
   // ------------------------------------------------------------ 218
   const warning = (who, label) => {
@@ -442,10 +555,65 @@ try {
     assert.equal(saved.revision, profile.revision + 1, JSON.stringify(saved));
   });
 
+  // ------------------------------------------------------------ 209
+  await check(
+    "209: two requests at once are emailed once; an account closure is one of the day's requests",
+    async () => {
+      const requestSql = (who, text) =>
+        service(`select api.record_frontend_privacy_request('${who.id}','${who.session}','access',
+          'Thandi Member',null,${sqlValue(text)});`);
+      const emailed = (id) =>
+        Number(
+          q(
+            `select count(*) from private.outbox_events where kind='staff_privacy_request' and subject_id='${id}';`
+          )
+        );
+      const emailedRequests = (who) =>
+        Number(
+          q(`select count(distinct o.subject_id) from private.outbox_events o
+            join private.privacy_requests p on p.id=o.subject_id
+            where o.kind='staff_privacy_request' and p.subject_user_id='${who.id}';`)
+        );
+      // Two requests of one member at the same moment: staff are emailed about one.
+      const racer = world.user("gov-dsar-race");
+      const results = await Promise.all([
+        session(requestSql(racer, "Race request number one")),
+        session(requestSql(racer, "Race request number two")),
+      ]);
+      assert.deepEqual(
+        results.map((r) => r.status),
+        [0, 0],
+        JSON.stringify(results)
+      );
+      assert.equal(emailedRequests(racer), 1);
+      // Closing the account after a request that day: the closure is not emailed.
+      const closeSql = (who) =>
+        kit.as(
+          {
+            ...kit.claims(who),
+            amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1000) - 60 }],
+          },
+          "select api.close_my_account();"
+        );
+      const closer = world.user("gov-dsar-close");
+      const first = json(requestSql(closer, "A request before closing")).id;
+      assert.ok(emailed(first) > 0);
+      const closed = json(closeSql(closer));
+      assert.equal(emailed(closed.request_id), 0);
+      // A closure with no earlier request that day is emailed.
+      const only = world.user("gov-dsar-close-only");
+      assert.ok(emailed(json(closeSql(only)).request_id) > 0);
+    }
+  );
+
   // -------------------------------------------------------- 178, 222
   const retention = () => json("select internal.retention_verification(50);");
   await check("178: a closed account's place waits while a fraud hold is open", async () => {
     const who = world.verified("gov-held", admin);
+    // 183: a place change on record goes with the place.
+    const kzn = q("select id from private.cities where province_id='kzn' order by id limit 1;");
+    json(member(who, `select api.confirm_verification_locality('kzn','${kzn}');`));
+    assert.ok(exists("verification_locality_changes", `owner_id='${who.id}'`));
     close(who);
     const caseId = randomUUID();
     replica(`insert into private.evidence_cases(id,subject_id,kind,status,version) values('${caseId}','${who.id}','restriction','open',1);
@@ -463,6 +631,26 @@ try {
     assert.equal((await holder).status, 0);
     retention();
     assert.ok(!exists("verification_localities", `owner_id='${who.id}'`));
+    assert.ok(!exists("verification_locality_changes", `owner_id='${who.id}'`));
+  });
+
+  await check("183: two place changes at once: one is recorded, the other refused", async () => {
+    const who = world.verified("gov-place-race", admin);
+    const [a, b] =
+      json(`select jsonb_agg(jsonb_build_array(province_id,id) order by province_id) from
+      (select distinct on (province_id) province_id,id from private.cities
+        where province_id in('kzn','wc') order by province_id,id) c;`);
+    const results = await Promise.all(
+      [a, b].map(([province, city]) =>
+        session(member(who, `select api.confirm_verification_locality('${province}','${city}');`))
+      )
+    );
+    assert.equal(results.filter((r) => r.status === 0).length, 1, JSON.stringify(results));
+    assert.match(results.find((r) => r.status !== 0).stderr, /PT409/);
+    assert.equal(
+      q(`select count(*) from private.verification_locality_changes where owner_id='${who.id}';`),
+      "1"
+    );
   });
 
   await check("222: a closed account's undecided business checks are withdrawn and cleared", () => {

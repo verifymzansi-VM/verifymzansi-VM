@@ -145,6 +145,12 @@ describe("public trust pages", () => {
       screen.getByRole("heading", { name: "Cookies and browser storage" })
     ).toBeInTheDocument();
     expect(screen.getByText(/vm_acq, 30 days/)).toBeInTheDocument();
+    // The cookie also remembers visits from search engines and social media.
+    expect(
+      screen.getByText(
+        /a partner's, organisation's or campaign link, or from a search engine or social media site/
+      )
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/so a partner can be credited and we can see which channels bring sign-ups/)
     ).toBeInTheDocument();

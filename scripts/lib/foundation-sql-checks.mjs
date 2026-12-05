@@ -10,15 +10,21 @@ import { replaySteps } from "./foundation-replay.mjs";
 import { controlNativeSqlChild } from "./foundation-native-sql-barrier.mjs";
 import { applySteps, startLintDatabase } from "./foundation-sql-lint.mjs";
 
-/** Named checks; `current()` is the check that is running (for messages). */
+/** The part of an area check module (openAreaWorld's `stage`) that is
+ * running, so a failure names it, not only the module's check. */
+let areaStep = null;
+
+/** Named checks; `current()` is the check that is running (for messages),
+ * with the area module's part when one is running. */
 export function createChecks() {
   const passed = [];
   let current = "start";
   return {
     passed,
-    current: () => current,
+    current: () => (areaStep ? `${current} › ${areaStep}` : current),
     check(id, fn) {
       current = id;
+      areaStep = null;
       return Promise.resolve(fn()).then(() => {
         passed.push(id);
         console.log(`PASS ${id}`);
@@ -493,12 +499,16 @@ export function openRpcHarness(database, { q, json }) {
       -- website makes them: a verified app, an aal2 session and token. Staff
       -- principals keep the session the check built (their aal1 copies stay
       -- aal1). scripts/test-foundation-member-second-step.mjs checks the
-      -- refusals themselves.
+      -- refusals themselves. A member who has an app keeps entering its code
+      -- after the reason ends (a sticker revoked), as Supabase asks of anyone
+      -- with a verified factor.
       -- (Nested: the inner condition names tables older replays lack.)
       if p_role='authenticated' and p_claims->>'aal' is distinct from 'aal2'
         and to_regprocedure('internal.member_second_step(uuid,jsonb)') is not null then
       if not exists(select 1 from private.staff_roles r where r.user_id=(p_claims->>'sub')::uuid)
-        and (exists(select 1 from private.organisation_admins a where a.account_id=(p_claims->>'sub')::uuid)
+        and (exists(select 1 from auth.mfa_factors f where f.user_id=(p_claims->>'sub')::uuid
+            and f.factor_type='totp' and f.status='verified')
+          or exists(select 1 from private.organisation_admins a where a.account_id=(p_claims->>'sub')::uuid)
           or exists(select 1 from private.frontend_business_checks c where c.owner_id=(p_claims->>'sub')::uuid
             and c.status='approved' and c.revoked_at is null and c.expires_at>clock_timestamp())) then
         insert into auth.mfa_factors(user_id,factor_type,status)
@@ -612,9 +622,13 @@ export function openRpcHarness(database, { q, json }) {
   const tag = `$vmcall${createHash("sha256").update(String(Date.now())).digest("hex").slice(0, 8)}$`;
   const invoke = async (name, body, principal, ownerId = null) => {
     const [role, claims] = claimsOf(principal);
-    // PostgREST finds no function for an unknown command or argument (404).
+    // An unknown command is a mistake in the check (a misspelt name would
+    // otherwise pass as a refusal). PostgREST finds no function for an unknown
+    // argument (404). Undefined arguments are left out, as supabase-js's JSON
+    // body leaves them out.
     const argTypes = types.get(name);
-    if (!argTypes || Object.keys(body ?? {}).some((arg) => !argTypes.has(arg)))
+    if (!argTypes) throw new Error(`unknown command api.${name}`);
+    if (Object.keys(body ?? {}).some((arg) => body[arg] !== undefined && !argTypes.has(arg)))
       return { ok: false, code: "PGRST202", message: "Could not find the function", details: null };
     const statement = callSql(name, body);
     assert.ok(!statement.includes(tag));
@@ -693,7 +707,7 @@ export function openRpcHarness(database, { q, json }) {
   };
   // A member: an Auth user with a live session; a staff person also has an
   // AAL2 session, a verified authenticator app and the role.
-  const person = (label, role) => {
+  const person = (label, role, staff = false) => {
     const user =
       json(`with u as (insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
         select id,'${label}-'||id||'@example.invalid',now(),jsonb_build_object('display_name','Fixture '||initcap('${label}'))
@@ -704,13 +718,12 @@ export function openRpcHarness(database, { q, json }) {
         select id,'totp','verified' from u where ${role !== undefined})
       select jsonb_build_object('id',u.id,'session',s.id,'email',u.email) from u,s;`);
     if (role) q(`insert into private.staff_roles(user_id,role) values('${user.id}','${role}');`);
+    if (staff) user.staff = true;
     user.token = tokenOf(user);
     return user;
   };
   const staffPerson = (label, role) => {
-    const user = person(label, role ?? null);
-    user.staff = true;
-    user.token = tokenOf(user);
+    const user = person(label, role ?? null, true);
     user.refresh = async () => user;
     return user;
   };
@@ -740,7 +753,13 @@ export function openRpcHarness(database, { q, json }) {
  * verifies members (createTrustedPostingFixture).
  */
 export async function openAreaWorld(database, checks, { createTrustedPostingFixture }) {
-  const helpers = sqlHelpers(database, checks.current);
+  // Messages name the area module's part too (createChecks' current already
+  // does; a suite's own current does not).
+  const current = () => {
+    const name = checks.current();
+    return areaStep && !name.endsWith(areaStep) ? `${name} › ${areaStep}` : name;
+  };
+  const helpers = sqlHelpers(database, current);
   const harness = openRpcHarness(database, helpers);
   // A failed statement throws with the server's message in stderr too.
   const sql = (statement) => {
@@ -755,6 +774,10 @@ export async function openAreaWorld(database, checks, { createTrustedPostingFixt
   const record = (id) => {
     checks.passed.push(id);
     console.log(`PASS ${id}`);
+    areaStep = `after ${id}`;
+  };
+  const stage = (name) => {
+    areaStep = name;
   };
   let sequence = 0;
   const acceptPostingTerms = async (member) => {
@@ -845,7 +868,7 @@ export async function openAreaWorld(database, checks, { createTrustedPostingFixt
     sqlFails,
     json: helpers.json,
     record,
-    stage: () => {},
+    stage,
     createUser,
     createStaff,
     acceptPostingTerms,

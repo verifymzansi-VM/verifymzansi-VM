@@ -107,6 +107,15 @@ it("accepts a catalogue without the add-on list or add-on capabilities", () => {
   });
 });
 
+it("still refuses duplicate plan ids when the add-on list is missing", () => {
+  const { addon_capabilities: _dropped, ...withoutAddons } = plan;
+  expect(() =>
+    parseFoundationBillingCatalogue({
+      plans: [withoutAddons, { ...withoutAddons, code: "market_other" }],
+    })
+  ).toThrow("Invalid foundation billing catalogue");
+});
+
 it("returns a fixed safe error without leaking database error details and makes one request", async () => {
   const fetcher = vi.fn<typeof fetch>(
     async () =>

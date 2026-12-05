@@ -1329,10 +1329,40 @@ describe("VerificationPage", () => {
       expect(frame).toHaveAttribute("src", "https://verify.didit.me/s");
       expect(frame).toHaveAttribute("allow", "camera");
       // A message from another origin, or of the right origin from another
-      // window, changes nothing.
-      await postFromCheckFrame("https://evil.example", "didit:completed");
-      await postFromCheckFrame("https://verify.didit.me", "didit:completed", false);
+      // window, changes nothing. The approved answer is already waiting, so a
+      // message wrongly taken as the frame's would show the result.
+      const approvedStatus = () =>
+        jsonResponse(
+          buildStatusPayload({
+            steps: [
+              { step_type: "phone", status: "approved" },
+              { step_type: "id_doc", status: "approved" },
+              { step_type: "selfie", status: "approved" },
+            ],
+          }),
+          200
+        );
+      statusResponse = approvedStatus();
+      const reads = () =>
+        fetchCalls().filter(
+          ([input]) =>
+            String(input) === "/api/verification/identity-check" ||
+            String(input).includes("/api/verification/status")
+        ).length;
+      const readsBefore = reads();
+      for (const data of ["didit:completed", { type: "didit:completed" }]) {
+        await postFromCheckFrame("https://evil.example", data);
+        await postFromCheckFrame("https://verify.didit.me.evil.example", data);
+        await postFromCheckFrame("http://verify.didit.me", data);
+        await postFromCheckFrame("https://verify.didit.me", data, false);
+      }
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(screen.getByTitle(/Independent ID check/i)).toBe(frame);
       expect(screen.queryByText(/Checking your ID/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Your ID is verified/i)).not.toBeInTheDocument();
+      expect(reads()).toBe(readsBefore);
       expect(
         fetchCalls().filter(([input]) => String(input) === "/api/verification/identity-check")
       ).toHaveLength(1);
