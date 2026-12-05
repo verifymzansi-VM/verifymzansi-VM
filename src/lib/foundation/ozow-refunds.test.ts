@@ -1,4 +1,5 @@
 /** @vitest-environment node */
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 import type { FoundationServiceApi } from "./service-api";
@@ -136,8 +137,20 @@ describe("sending an approved refund", () => {
     await sendOzowRefund(service, client, REQUEST);
     expect(calls("record_ozow_refund_send").map(([, args]) => args.p_result)).toEqual([
       { outcome: "unknown" },
-      { outcome: "refused", failure_reason: "ozow_refused" },
+      { outcome: "refused", failure_reason: "ozow_refused", http_status: 400 },
     ]);
+  });
+
+  it("sends Ozow's HTTP status with a refusal, which today's database safely ignores", () => {
+    // The current command reads only the fields it knows from the result and
+    // never checks its key set, so the extra field is safe before the column
+    // for it exists (expand first; the update that stores it reads it).
+    const sql = readFileSync(
+      "database/foundation/current/functions/internal/record_ozow_refund_send.sql",
+      "utf8"
+    );
+    expect(sql).toContain("p_result->>'failure_reason'");
+    expect(sql).not.toMatch(/jsonb_object_keys|\?&|\?\|/);
   });
 
   it("never sends again while Ozow may have the refund, even if Ozow ignored the key", async () => {

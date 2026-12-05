@@ -3,7 +3,7 @@
 // internet access. One conversion at a time.
 //
 //   GET  /health                               200 when ready
-//   POST /convert?mode=light|hd|cover&original=<n>   body: the source video (MP4 or MOV)
+//   POST /convert?mode=light|hd|cover|clean&original=<n>   body: the source video (MP4 or MOV)
 //     200 with the MP4 copy (or, for cover, the JPEG); 204 when a light copy
 //     would not be smaller than its source (the file posts play: the
 //     converted one when there is one); 422 when FFmpeg fails; 503 while
@@ -20,7 +20,11 @@
 // cover: one JPEG frame at 1 s (the first frame of a shorter clip), within
 //        1080x1080 (never enlarged), no metadata: the cover picture of a post
 //        whose video the phone could not show (made from the converted file).
-// All: only the first video and first audio track, no metadata; an HDR
+// clean: the same video and audio streams, copied (nothing re-encoded) into a
+//        faststart MP4 without the phone's metadata (make, model, recording
+//        time, place): the file that replaces an upload kept as it came.
+// All: only the first video and first audio track, no metadata (an output
+// -map_metadata -1 drops file, stream and chapter tags); an HDR
 // source (PQ or HLG) is tone-mapped to SDR BT.709 when this FFmpeg has the
 // zscale and tonemap filters (else it is only converted to 8-bit).
 import { spawn, spawnSync } from "node:child_process";
@@ -38,7 +42,7 @@ const MAX_OUTPUT_BYTES = 52_428_800;
  * and a light copy of the 1080p result one or two; anything longer is stuck.
  * Both (HD, then light, after up to a minute's start) stay inside the Worker
  * run's 15 minutes. */
-const FFMPEG_TIMEOUT_MS = { hd: 10 * 60_000, light: 2 * 60_000, cover: 60_000 };
+const FFMPEG_TIMEOUT_MS = { hd: 10 * 60_000, light: 2 * 60_000, cover: 60_000, clean: 60_000 };
 /** A cover picture is a photo: at most 5 MB, like every uploaded photo. */
 const MAX_COVER_BYTES = 5_242_880;
 
@@ -72,6 +76,12 @@ const MODES = {
   ],
   // One frame as a JPEG (quality 3 of 31), no metadata.
   cover: ["-map", "0:v:0", "-map_metadata", "-1", "-frames:v", "1", "-q:v", "3", "-f", "mjpeg"],
+  // Streams copied as they are: no filters, no size or length change.
+  clean: [
+    "-map", "0:v:0", "-map", "0:a:0?",
+    "-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn",
+    "-c", "copy", "-movflags", "+faststart",
+  ],
 };
 
 /** HDR to SDR BT.709 (Hable), when this FFmpeg build has the filters. */
@@ -190,6 +200,8 @@ async function convert(request, response, url) {
     if ((await stat(input)).size !== declared) return answer(response, 400, "Short body");
     try {
       if (cover) await coverFrame(input, output);
+      else if (mode === "clean")
+        await ffmpeg([...COMMON, "-i", input, ...MODES.clean, output], FFMPEG_TIMEOUT_MS.clean);
       else
         await ffmpeg(
           [...COMMON, "-i", input, ...videoFilters(mode, input), ...MODES[mode], ...OUTPUT, output],

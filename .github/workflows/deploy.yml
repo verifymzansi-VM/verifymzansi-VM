@@ -578,10 +578,16 @@ jobs:
           node scripts/prepare-cloudflare-candidate-secrets.mjs --include-workers
           pnpm run cloudflare:secrets:check -- --env=production "--pending-secrets-file=$RUNNER_TEMP/cloudflare-candidate-secrets.json"
 
+      # The build and checks above take several minutes: CI is read again, so
+      # a re-run that failed, was cancelled or is still running meanwhile
+      # stops the release before anything changes.
       - name: Recheck main immediately before production changes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git fetch --no-tags origin main
           test "$(git rev-parse origin/main)" = "$DEPLOY_TARGET_SHA"
+          pnpm exec tsx scripts/check-deployment-ci.ts
 
       # Before the first production change: the live version of every Worker
       # deployed below, so a failed release can return all of them. Fails

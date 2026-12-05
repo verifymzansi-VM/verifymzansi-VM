@@ -277,7 +277,8 @@ describe("CI job graph", () => {
     expect(aggregate.name).toBe(draftRenamed("e2e-foundation"));
     expect(DRAFT_CONDITION.startsWith("github.event_name == 'pull_request' && ")).toBe(true);
     expect(aggregate.needs).toEqual(["changes", "browser"]);
-    expect(aggregate.if).toBe("${{ !cancelled() }}");
+    // Also in a cancelled run, so the required check fails rather than skips.
+    expect(aggregate.if).toBe("${{ always() }}");
     expect(aggregate.steps.map((step) => step.run ?? "").join("\n")).toContain(
       'if [ "$RESULT" != "success" ]'
     );
@@ -1346,7 +1347,7 @@ describe("production-matching suites on main and the failure alert", () => {
       // continue-on-error anywhere.
       for (const [id, called] of Object.entries(workflow.jobs)) {
         expect(JSON.stringify(called), `${file} ${id}`).not.toContain("continue-on-error");
-        if (id === "e2e-foundation") expect(called.if).toBe("${{ !cancelled() }}");
+        if (id === "e2e-foundation") expect(called.if).toBe("${{ always() }}");
         else if (file === "e2e-foundation.yml" && id === "changes")
           expect(called.if).toBe("github.event_name == 'pull_request'");
         else if (file === "e2e-foundation.yml" && id === "browser")

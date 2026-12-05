@@ -19,10 +19,10 @@ name: E2E launch config
 # (scripts/lib/launch-config-build.cjs, next.config.js and the Cloudflare
 # preflight), so production keeps today's values.
 #
-# Its tests take up to 40 minutes (every spec in one project) and it stays red
-# until the known launch failures are fixed, so it does not run on every push
-# to a pull request: only when a pull request is marked ready for review, when
-# the run-full-ci label is added, on main and by hand.
+# Its tests run every spec in one project and may take up to the run's own
+# 40-minute limit (PLAYWRIGHT_GLOBAL_TIMEOUT_MS below), so it does not run on
+# every push to a pull request: only when a pull request is marked ready for
+# review, when the run-full-ci label is added, on main and by hand.
 on:
   pull_request:
     branches: [main]

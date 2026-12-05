@@ -44,6 +44,8 @@ function finished() {
   const call = app.mock.calls.find(([, init]) => String(init?.body).includes('"finish"'));
   return JSON.parse(String(call?.[1]?.body));
 }
+/** How many copies were sent to the app so far. */
+const stores = () => app.mock.calls.filter(([, init]) => init?.method === "PUT").length;
 const run = () => worker.scheduled!({ cron: "*/5 * * * *", scheduledTime }, env, {} as never);
 
 beforeEach(() => {
@@ -82,7 +84,53 @@ describe("video copies Worker", () => {
 
   it("records a finished light copy", async () => {
     await run();
-    expect(finished()).toMatchObject({ outcome: "done", light: true, hd: false });
+    expect(finished()).toMatchObject({ outcome: "done", light: true, hd: true });
+  });
+
+  it("replaces a kept upload with its cleaned copy (no metadata) before the light copy", async () => {
+    await run();
+    expect(modes()).toEqual(["clean", "light"]);
+    const reads = app.mock.calls.filter(([, init]) => (init?.method ?? "GET") === "GET");
+    expect(reads.map(([url]) => new URL(url).searchParams.get("source"))).toEqual([
+      "played",
+      "played",
+    ]);
+    const puts = app.mock.calls.filter(([, init]) => init?.method === "PUT");
+    expect(puts.map(([url]) => new URL(url).searchParams.get("copy"))).toEqual(["hd", "light"]);
+  });
+
+  it.each([
+    ["the container refuses the clean (422)", "container"],
+    ["the app refuses the cleaned file (422)", "app"],
+  ])("still makes the light copy when %s", async (_, who) => {
+    if (who === "container")
+      containerAnswer = (mode) =>
+        mode === "clean" ? new Response("Conversion failed", { status: 422 }) : mp4();
+    else
+      storeAnswer = () =>
+        stores() === 1
+          ? Response.json({ stored: false, problem: "not_mp4" }, { status: 422 })
+          : Response.json({ stored: true });
+    await run();
+    expect(modes()).toEqual(["clean", "light"]);
+    expect(console.error).toHaveBeenCalledWith(
+      "Video clean failed; the upload stays as it is",
+      expect.anything()
+    );
+    expect(finished()).toMatchObject({ outcome: "done", light: true, hd: true });
+  });
+
+  it("tries later when the clean cannot run now", async () => {
+    containerAnswer = (mode) => (mode === "clean" ? new Response("Busy", { status: 503 }) : mp4());
+    await run();
+    expect(modes()).toEqual(["clean"]);
+    expect(finished()).toMatchObject({ outcome: "busy", light: false });
+  });
+
+  it("does not clean a video that is converted", async () => {
+    jobs = [job(true)];
+    await run();
+    expect(modes()).not.toContain("clean");
   });
 
   it.each([

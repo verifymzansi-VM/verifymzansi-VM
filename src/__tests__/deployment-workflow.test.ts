@@ -293,6 +293,17 @@ describe("manual deploys need green CI on main for the exact commit", () => {
     }
   );
 
+  it("reads CI again in the last step before the first production change", () => {
+    const steps = workflow.jobs.deploy.steps as Array<Step & { id?: string }>;
+    const record = steps.findIndex((step) => step.id === "record-versions");
+    const recheck = steps[record - 1];
+    expect(recheck.name).toBe("Recheck main immediately before production changes");
+    expect(recheck.run?.trim().split("\n").at(-1)?.trim()).toBe(check);
+    expect(recheck.if).toBeUndefined();
+    expect(recheck["continue-on-error"]).toBeUndefined();
+    expect(recheck.env).toEqual({ GITHUB_TOKEN: "${{ github.token }}" });
+  });
+
   it("is the only CI gate a manual run gets: the job condition admits workflow_dispatch", () => {
     for (const jobName of ["deploy", "staging-config"])
       expect(workflow.jobs[jobName].if).toContain("github.event_name == 'workflow_dispatch'");

@@ -15740,6 +15740,32 @@
       ]
     },
     {
+      "id": "LIM-RL-admin-dsar-export-local",
+      "title": "Shared rate limit for \"admin:dsar:export:local\"",
+      "value": "10 per minute",
+      "category": "rate",
+      "action": "admin:dsar:export:local",
+      "tiers": [
+        {
+          "limit": 10,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:dsar:export:local\": [{ limit: 10, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-admin-feature-flags-toggle",
       "title": "Shared rate limit for \"admin:feature-flags:toggle\"",
       "value": "20 per minute",

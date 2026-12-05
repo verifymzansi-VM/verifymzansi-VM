@@ -3,6 +3,9 @@
 // FFmpeg (containers/video-copies/) make them:
 // - a converted HD file of a video that broke the keep rule (or a MOV), which
 //   replaces the original at the video's own address;
+// - else a cleaned file: the kept upload's own streams, copied without the
+//   phone's metadata (make, model, recording time, place), which replaces it
+//   at the same address (best effort: a failed clean leaves the upload as it is);
 // - with it, only when the app says a post using the video has no photo (the
 //   phone could not show the video, so no cover frame was taken there), a
 //   JPEG cover picture (one frame of the converted file);
@@ -148,7 +151,9 @@ async function makeCopy(
   copier: CopierStub,
   job: Job,
   copy: "light" | "hd" | "cover",
-  source: "original" | "played"
+  source: "original" | "played",
+  /** The container's mode: the copy's own, or 'clean' for a file stored as 'hd'. */
+  mode: "light" | "hd" | "cover" | "clean" = copy
 ): Promise<number | null> {
   const where = new URLSearchParams({ object: job.objectId, token: job.claimToken, source });
   const input = await unlessServerError(await appRequest(env, `${APP_PATH}?${where}`), "App");
@@ -159,7 +164,7 @@ async function makeCopy(
     throw new Error(`Source unavailable (HTTP ${input.status})`);
   }
   const made = await unlessServerError(
-    await copier.fetch(`http://copier/convert?mode=${copy}&original=${size}`, {
+    await copier.fetch(`http://copier/convert?mode=${mode}&original=${size}`, {
       method: "POST",
       headers: { "Content-Length": String(size) },
       body: input.body,
@@ -219,20 +224,32 @@ async function coverNeeded(env: Env, job: Job): Promise<boolean> {
 }
 
 /**
- * The HD conversion first (when the upload broke the keep rule), then the
- * light copy, made from the file posts play (the converted one, which
- * replaced the original). The claim is always ended, whatever happened: done,
- * busy (try later: the attempt is given back) or failed (the video is tried
- * again on a later run, at most 3 times; a later attempt replaces what this
- * one stored, and media clean-up deletes it with the video). `hd` tells the
- * app the job converts the video, so a video removed meanwhile also loses the
- * file at its own address, even when a later step of the conversion failed.
+ * The HD conversion first (when the upload broke the keep rule; else the
+ * clean), then the light copy, made from the file posts play (the converted
+ * or cleaned one, which replaced the original). The claim is always ended,
+ * whatever happened: done, busy (try later: the attempt is given back) or
+ * failed (the video is tried again on a later run, at most 3 times; a later
+ * attempt replaces what this one stored, and media clean-up deletes it with
+ * the video). `hd` tells the app the job may have stored a file at the
+ * video's own address, so a video removed meanwhile also loses that file,
+ * even when a later step failed.
  * The app logs the alert when a video gives up.
  */
 async function copyVideo(env: Env, copier: CopierStub, job: Job) {
   let outcome: Outcome = "failed";
   let light = false;
   try {
+    if (!job.convert) {
+      // A kept upload is stored as the phone made it. Its cleaned copy (same
+      // streams, no metadata) replaces it; a clean the container or the app
+      // refuses leaves the upload as it is and the light copy is still made.
+      try {
+        await makeCopy(env, copier, job, "hd", "played", "clean");
+      } catch (error) {
+        if (error instanceof TryLater) throw error;
+        console.error("Video clean failed; the upload stays as it is", { error: String(error) });
+      }
+    }
     if (job.convert) {
       await makeCopy(env, copier, job, "hd", "original");
       // The cover picture of a post sent with only this video (the phone
@@ -256,7 +273,9 @@ async function copyVideo(env: Env, copier: CopierStub, job: Job) {
       objectId: job.objectId,
       claimToken: job.claimToken,
       light,
-      hd: job.convert,
+      // Every job may store a file at the video's own address (the converted
+      // or the cleaned one): a video removed meanwhile loses that file too.
+      hd: true,
       outcome,
     }),
   });
