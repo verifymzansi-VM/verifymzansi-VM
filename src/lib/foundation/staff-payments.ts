@@ -234,6 +234,13 @@ export const STAFF_PART_REFUND_REFUSALS: ReadonlyArray<[FoundationErrorReason, [
         "This payment is not activated yet. Use 'Activate what was paid for' first, then refund part of it. If you cannot activate it, record a refund that ends the slot.",
       ],
     ],
+    [
+      "remedy_already_given",
+      [
+        409,
+        "Lost days were already added to this slot. Give one remedy only, or record a refund that ends the slot.",
+      ],
+    ],
   ];
 
 /** Refusals of the payment commands that staff can act on, in plain words. */

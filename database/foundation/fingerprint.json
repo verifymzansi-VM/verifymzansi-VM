@@ -34,27 +34,28 @@
       "triggers": "16802b8a4b5ee0fa8a17f439a1b60948"
     },
     "pendingApplication": [
-      "20261205172924_session_limits_and_member_second_step.sql"
+      "20261205172924_session_limits_and_member_second_step.sql",
+      "20261205181518_money_lost_days_packages_follow_ups.sql"
     ]
   },
   "knownDifferences": [
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 151,
-  "lastUpdate": "20261205172924_session_limits_and_member_second_step.sql",
+  "updateCount": 152,
+  "lastUpdate": "20261205181518_money_lost_days_packages_follow_ups.sql",
   "categories": {
     "column_grants": {
       "items": 10,
       "fingerprint": "5e5623672e80b927048d8553487d5442"
     },
     "columns": {
-      "items": 1619,
-      "fingerprint": "c44a44ebebd803d4da346f962df20812"
+      "items": 1620,
+      "fingerprint": "2835ff535beff02c963d8c9606bd3a39"
     },
     "constraints": {
-      "items": 1395,
-      "fingerprint": "204fa2382966d339a58dd7c7082f9e49"
+      "items": 1396,
+      "fingerprint": "1619ec67ee9847ed8d9d8cdff947515a"
     },
     "event_triggers": {
       "items": 1,
@@ -62,15 +63,15 @@
     },
     "function_bodies": {
       "items": 1305,
-      "fingerprint": "07512498a8a46dafeceac436c80275c7"
+      "fingerprint": "30db409a79414c04258168c9be0b500b"
     },
     "function_grants": {
       "items": 945,
-      "fingerprint": "98d2176c5e824e8f19b7a5cbf4f214d6"
+      "fingerprint": "c8cf91ef57bf4152898a30559e127d16"
     },
     "function_metadata": {
       "items": 1305,
-      "fingerprint": "b37541757c7fe58aedccdd5ee1240c99"
+      "fingerprint": "55a423f2d32b1ed5fa80f3e0fdf11414"
     },
     "indexes": {
       "items": 646,

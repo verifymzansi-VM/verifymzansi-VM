@@ -43,6 +43,21 @@ const REFUSALS: ReadonlyMap<FoundationErrorReason, [number, string]> = new Map([
   ],
   ["lost_days_busy", [409, "The member's slots changed just now. Check them again, then retry."]],
   [
+    "lost_days_changed",
+    [409, "The member's slots changed since you looked. Check them again, then retry."],
+  ],
+  [
+    "remedy_already_given",
+    [
+      409,
+      "Money was already refunded for a running slot of this member. Give one remedy only: no lost days as well.",
+    ],
+  ],
+  [
+    "staff_referred_customer",
+    [403, "Another staff member must add days for a member you referred as a partner."],
+  ],
+  [
     "lost_days_request_reused",
     [409, "This change was already sent with other details. Reload the page and start again."],
   ],

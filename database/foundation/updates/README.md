@@ -83,6 +83,53 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Money, lost days and packages: review follow-ups, 5 December 2026
+
+`20261205181518_money_lost_days_packages_follow_ups.sql` is pending (see the
+applied register). One new column (`payment_refund_requests.send_http_status`),
+14 replaced function bodies and one new optional argument
+(`api.add_lost_days(..., p_expected_ids uuid[])`); nothing removed or renamed.
+
+- **Add lost days** locks the member's grants without waiting (PT409
+  `lost_days_busy`, never a deadlock with a post activation or a refund),
+  serialises one request id (the same id for two members is refused for the
+  second), checks the staff rules again after its waits, refuses a member the
+  staff member referred as a partner, and, when the website sends the preview's
+  item ids, refuses if the running terms changed (PT409 `lost_days_changed`).
+- **One remedy per failure.** A running term that got money back by a part
+  refund that kept it running gets no lost days, and a term that got lost days
+  gets no such part refund (PT409 `remedy_already_given`); a refund that ends
+  the paid days stays possible.
+- **Whole-amount refund paths** (whole payment, one slot, Ozow) refuse after a
+  part refund instead of returning more than is left (PT409
+  `refund_more_than_left`).
+- **Term-ending notice**: none for slots added to a package; one more, keyed by
+  the new end date, when lost days move a term after its notice.
+- **Package renewal** no longer answers with another package order open at Ozow
+  (PT409 `package_order_open`). The staff Packages list shows packages with a
+  problem first among its 200. Removing a team member moves their enquiries with
+  the posts that move. A sponsor invoice that starts a new programme run marks
+  the earlier invoices' places ended.
+- **Ozow refund calls** keep the HTTP status of a refused call when the worker
+  sends `http_status` (the refund record guard allows that one field with a
+  refused or stuck send).
+
+Apply-first: no result gains a field, so the live website only shows the new
+refusals as its generic error until the matching website deploys. Read-only
+preflight (expect `applied` false and `both_remedies` 0):
+
+```sql
+select to_regprocedure('internal.add_lost_days(text,integer,text,uuid,uuid[])') is not null as applied,
+  (select count(*) from private.lost_day_additions) as lost_day_additions,
+  (select count(*) from private.payment_refund_requests r join private.entitlements e on e.payment_id = r.payment_id
+     and (r.payment_line_id = e.payment_line_id or r.payment_line_id is null)
+   where r.kind = 'refunded' and not r.ends_paid_days and r.status in ('applied','awaiting_approval','approved','sent')
+     and exists(select 1 from private.lost_day_additions a where a.entitlement_id = e.id
+       and a.starts_after = a.starts_before)) as both_remedies;
+```
+
+Behaviour tests: `scripts/test-foundation-money-follow-ups.mjs`.
+
 ## Sessions end; second sign-in step, 5 December 2026
 
 `20261205172924_session_limits_and_member_second_step.sql` is pending (see the
@@ -9977,5 +10024,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (except the known schema grant difference)
 - `20261205172924_session_limits_and_member_second_step.sql`: pending;
   website-first (apply straight after its pull request merges and deploys)
+- `20261205181518_money_lost_days_packages_follow_ups.sql`: pending; apply-first
+  (apply in production, then merge)
 
 <!-- applied-register:end -->

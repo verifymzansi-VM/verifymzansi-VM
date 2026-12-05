@@ -47,6 +47,12 @@ begin
   if p_kind = 'refunded' and internal.refund_renewal_waiting(pay.id, null) then
     raise exception 'a renewal of this slot is waiting; refund the renewal first, then this period' using errcode='PT409', detail='renewal_queued';
   end if;
+  -- 195: this path refunds the whole amount; after a part refund only what is
+  -- left may go back (the Refund form's path).
+  if p_kind = 'refunded' and internal.refund_left_cents(pay.id, null) < pay.amount_cents then
+    raise exception 'part of this payment was already refunded; refund only what is left' using errcode='PT409',
+      detail='refund_more_than_left';
+  end if;
   refunded_before := internal.payment_refunded_before_cents(pay.id);
   -- A payment of an erased account: always a second staff member.
   approval := internal.refund_needs_approval(p_kind, refunded_before, pay.amount_cents) or pay.owner_id is null;
