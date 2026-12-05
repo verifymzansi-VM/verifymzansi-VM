@@ -222,7 +222,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 979. Partner programme (items 48 and 50) (and the group 979 part of 7 rows elsewhere) | approved by owner 2026-12-04 (plan B7 of 4 December, approved in words) | A printable Partner guide page; the partner page asks the partner to accept the partner agreement and shows the 20% rule, payouts and the guide link; a 'Were you referred by a partner?' code box on new members' dashboards; staff see each partner's agreement and amount due and record payouts, with no custom rate or Mark paid. |
 | 980. Platform audit Phase 1–3 fixes (bundle splitting, CSRF client migration, LCP, CSS split) | awaiting owner | Nothing on screen: internal performance and bundle-splitting updates preserving existing layouts, styling, and user flows. |
 | 981. Follow us: official social media accounts (social media plan WP1 and WP2) (and the group 981 part of 6 rows elsewhere) | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | Footer and Contact page: 'Follow us' with the platforms' own full-colour logos and our account names for Facebook (VerifyMzansi), Instagram (@verify.mzansi), TikTok (@verifymzansi) and YouTube (@VerifyMzansi), each opening in a new tab; no X or LinkedIn; the accounts are built in, so they show without configuration. Privacy page: an 'Our social media' section and the date 'Updated December 2026'. |
-| 983. Sharing posts on our social media (social media plan WP5 and WP6) (and the group 983 part of 9 rows elsewhere) | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | New posts ask 'Share this post on our social media?' (yes or no, nothing preselected) while the posting terms offer sharing; My posts shows each post's answer with 'Change'; the Privacy page explains sharing. |
+| 983. Sharing posts on our social media (social media plan WP5 and WP6) (and the group 983 part of 9 rows elsewhere) | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | New posts ask 'Share this post on our social media?' (yes or no, nothing preselected) while the posting terms offer sharing; My posts shows each post's answer with 'Change'; the Privacy page explains sharing; admins get a Social sharing page listing the posts that may be shared and the shares to take down. |
 
 Questions for the owner:
 
@@ -6058,19 +6058,25 @@ The question is asked on the three create forms (and a Market copy) only while
 the served posting terms offer sharing (posting-v8; database updates
 `20261205214500_post_social_share_choice.sql` and
 `20261205214600_posting_terms_v8.sql`); My posts shows and changes the answer.
+The staff page Social sharing (admins) lists the posts that may be shared and
+the shares to take down.
 Also changed, outside the checked scope: `src/lib/social-share.ts`,
 `src/lib/social-share-client.ts`, `src/lib/foundation/social-share-choices.ts`,
 `src/app/api/foundation/social-share/route.ts`,
 `src/lib/foundation/restored-post-input.ts`,
 `src/lib/foundation/restored-post-route.ts`,
 `src/lib/foundation/post-imports.ts`, `src/app/post/_lib/post-field-steps.ts`,
-`src/app/post/create-listing/listing-copy.ts`, `workers/rate-limiter.ts`, and
+`src/app/post/create-listing/listing-copy.ts`, `workers/rate-limiter.ts`,
+`src/lib/foundation/social-share-staff.ts`, `src/lib/auth/roles.ts` (the
+admins' `social:share`), `src/lib/admin/nav.ts`, and
 their tests; the browser tests answer the question.
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `src/components/post/social-share-question.tsx` | visual | Group 983: the sharing question as a fieldset: legend, the plan's help text with 'How sharing works (opens in a new tab)', two radio choices, nothing preselected, and the error named by the group (social media plan 6.3). | The question on the create forms and in My posts: 'Share this post on our social media?', the help text and link, 'Yes, you may share it' and 'No, keep it on VerifyMzansi only' in the form's accent colour. | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | 1c715e2f2896 |
 | `src/components/listings/social-share-control.tsx` | wording-behaviour | Group 983: the My posts line and its change panel; it saves through `/api/foundation/social-share` and, for a yes while the current posting terms are not accepted, asks for the terms first. | My posts cards: 'Shared on social: Yes / No / Not answered' and 'Change'; the panel holds the question, the posting terms tick when needed, 'Save choice' and 'Cancel'; after a save the line shows the new answer. | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | 6277f59af74b |
+| `src/app/admin/social-sharing/page.tsx` | wording-behaviour | Group 983: the staff page of the social media plan: posts whose posters said yes, and the shares to take down, read only, behind the admins' social:share capability (`api.list_shareable_posts`). | New staff page Social sharing (sidebar, Marketplace areas, admins only): 'Take down' lists posts changed to no in the last 30 days (post, area, 'Yes since', 'Changed to no'; a deleted post shows its reference); 'May be shared' lists live posts whose poster said yes, without an open report or a restricted account (post title linking to the public post in a new tab, area, 'Yes since'), with the reminder to share only what the post shows publicly and to wait with videos until the Film and Publication Board registration. Never shows the poster or their contact details. | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | 95cd3fc9109e |
+| `src/app/admin/social-sharing/page.test.tsx` | test | Group 983: the page's capability, its two lists and links, the limit note, the authenticator redirect and the failed read. | Nothing (test). | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | 24f467d7b6c7 |
 
 Decision: approved by owner 2026-12-05 (social media plan of 5 December, approved in words).
 
