@@ -1,6 +1,5 @@
 // The public site must not promise what the Terms (posting-v7) or the live
-// product do not: paid add-ons were removed (item 37), the sponsor offer can be
-// hidden (src/lib/hidden-features.ts), and the free first post is described as
+// product do not: paid add-ons were removed (item 37), and the free first post is described as
 // the Terms' "Free first post & visibility" section describes it.
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -11,24 +10,6 @@ import { INDIVIDUAL_SLOT_LIMIT, POSTS_PER_SLOT_PER_30_DAYS } from "@/lib/billing
 import postingTermsV7 from "@/lib/legal/terms-documents/posting-v7.json";
 import { TrialPolicy } from "@/components/billing/trial-policy";
 import { getPlanFeatureItems, PLANS, RETAIL_OFFERS } from "@/lib/constants/pricing";
-import type { PublicSponsor } from "@/lib/organisations/sponsors";
-import type * as HiddenFeatures from "@/lib/hidden-features";
-
-// Most guards here check the wording with the sponsor offer switched off, the
-// branch kept for turning it off again. It is on in production (owner's
-// decision of 22 November 2026); the wording they show is listed for review in
-// the launch checklist item 71 pull request. A test that guards what
-// production serves sets `pinned.sponsorOffer` to undefined.
-const pinned = vi.hoisted(() => ({ sponsorOffer: false as boolean | undefined }));
-vi.mock("@/lib/hidden-features", async (importOriginal) => {
-  const actual = await importOriginal<typeof HiddenFeatures>();
-  return {
-    ...actual,
-    get SHOW_SPONSOR_OFFER() {
-      return pinned.sponsorOffer ?? actual.SHOW_SPONSOR_OFFER;
-    },
-  };
-});
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/link", () => ({
@@ -48,22 +29,6 @@ vi.mock("@/lib/organisations/sponsors", () => ({
   organisationTypeLabel: () => "Chamber",
   sponsorArea: () => "Example District",
 }));
-
-const SPONSOR: PublicSponsor = {
-  id: "00000000-0000-4000-8000-000000000001",
-  slug: "example-chamber",
-  name: "Example Chamber",
-  organisation_type: "chamber",
-  service_area: null,
-  province: null,
-  logo_url: null,
-  programme_status: "founding_trial",
-  live_businesses: 3,
-  accepting_applications: false,
-  places_available: null,
-  on_strip: true,
-  on_home: true,
-};
 
 describe("the free first post (Terms: Free first post & visibility)", () => {
   it("states the Terms' rules and no campaign or limited-places wording", () => {
@@ -95,8 +60,6 @@ describe("paid add-ons (removed, item 37)", () => {
       <PricingOffers
         offers={RETAIL_OFFERS.map((offer) => ({ ...offer, planIds: {} as never }))}
         onSale
-        showMultiListing
-        showSponsors
         renewalNote
       />
     );
@@ -119,7 +82,7 @@ describe("the pricing page's offers (Terms: Pricing)", () => {
   }));
 
   it("states only what the Terms say about Individual slots and free events", () => {
-    const { container } = render(<PricingOffers offers={offers} onSale showMultiListing={false} />);
+    const { container } = render(<PricingOffers offers={offers} onSale />);
     const text = container.textContent ?? "";
 
     // Prices and terms.
@@ -146,59 +109,33 @@ describe("the pricing page's offers (Terms: Pricing)", () => {
     expect(terms).toContain("Events are free until the event ends");
     expect(text).toMatch(/live until the event ends/i);
     // Nothing on hold or not built.
-    expect(text).not.toMatch(/sponsor|Urgent|Boost|Featured|renews automatically|team/i);
+    expect(text).not.toMatch(/Urgent|Boost|Featured|renews automatically|team/i);
   });
 });
 
-describe("the sponsor offer, on hold", () => {
-  it("is not offered on the home page's sponsor section", async () => {
-    sponsors.list = [SPONSOR];
-    const { HomeSponsorsSection } = await import("@/components/home/home-sponsors-section");
-    render(await HomeSponsorsSection());
-    expect(screen.getByRole("link", { name: "See supported businesses" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Become a Business Sponsor" })).toBeNull();
-  });
-
-  it("is not offered on the Business Sponsors page, which still lists current sponsors", async () => {
-    sponsors.list = [SPONSOR];
+describe("the sponsor offer", () => {
+  it("makes no 'first sponsors are joining' promise when none is listed", async () => {
+    sponsors.list = [];
     const { default: SponsorsPage } = await import("@/app/sponsors/page");
     const { container } = render(await SponsorsPage());
-    expect(screen.getByText("Example Chamber")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Become a Business Sponsor" })).toBeNull();
-    expect(screen.queryByText("Want to support local businesses?")).toBeNull();
-    expect(container.textContent).not.toMatch(/Give 25 to 250 businesses/);
-  });
-
-  it("makes no 'first sponsors are joining' promise when none is listed, as production serves it", async () => {
-    // Not pinned: the sponsor offer as production serves it (on).
-    pinned.sponsorOffer = undefined;
-    try {
-      sponsors.list = [];
-      const { default: SponsorsPage } = await import("@/app/sponsors/page");
-      const { container } = render(await SponsorsPage());
-      expect(container.textContent).not.toMatch(/are joining|Founding programmes open/);
-      expect(screen.getByText("No sponsors yet")).toBeInTheDocument();
-      // The offer is on here, as in production.
-      expect(
-        screen.getAllByRole("link", { name: "Become a Business Sponsor" }).length
-      ).toBeGreaterThan(0);
-    } finally {
-      pinned.sponsorOffer = false;
-    }
+    expect(container.textContent).not.toMatch(/are joining|Founding programmes open/);
+    expect(screen.getByText("No sponsors yet")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: "Become a Business Sponsor" }).length
+    ).toBeGreaterThan(0);
   });
 });
 
-describe("links to hidden sections and the hidden pricing package block", () => {
-  it("drops the sponsor card and fees, and states the package rules on the multi-listing card", async () => {
+describe("the pricing package block", () => {
+  it("lists the three packages and states the package rules on the multi-listing card", async () => {
     const { EnterprisePricing } = await import("@/components/billing/enterprise-pricing");
     const { container } = render(<EnterprisePricing checkoutEnabled retailFromCents={6900} />);
     const text = container.textContent ?? "";
-    expect(screen.queryByRole("link", { name: /Full details of Business Sponsor/ })).toBeNull();
-    expect(container.querySelector("#programme-prices")).toBeNull();
-    expect(text).toMatch(/Two ways to advertise/);
+    expect(container.querySelector("#programme-prices")).not.toBeNull();
+    expect(text).toMatch(/Three ways to advertise/);
     expect(text).toMatch(/From R500\s*for 30 days/);
     expect(text).toMatch(/From 5 slots at R100 per slot per 30 days, for 30, 90 or 180 days\./);
-    expect(text).not.toMatch(/administrators|10 to 100|sponsor/i);
+    expect(text).not.toMatch(/10 to 100/);
   });
 
   it("says nothing about Boost or Featured on the showroom help page", async () => {
@@ -211,13 +148,9 @@ describe("links to hidden sections and the hidden pricing package block", () => 
   });
 });
 
-describe("the hidden Multi-listing package on Advertise", () => {
+describe("the Multi-listing package on Advertise", () => {
   it("uses the package rules (from 5 slots, R100 per slot per 30 days), not the old ones", async () => {
     vi.resetModules();
-    vi.doMock("@/lib/constants/pricing", async (importOriginal) => ({
-      ...(await importOriginal<Record<string, unknown>>()),
-      PACKAGES_ON_SALE: true,
-    }));
     vi.doMock("@/lib/commercial/plans", () => ({
       getCommercialCatalog: async () => ({
         retail: [],
@@ -238,19 +171,13 @@ describe("the hidden Multi-listing package on Advertise", () => {
     expect(text).toMatch(/Up to 4 posts going live per slot per 30 days/);
     expect(text).toMatch(/by invoice at the same price/);
     expect(text).not.toMatch(/administrators|written quote|10 to 100|From 10/);
-    vi.doUnmock("@/lib/constants/pricing");
     vi.doUnmock("@/lib/commercial/plans");
     vi.doUnmock("@/components/brand");
   });
 });
 
-describe("the hidden multi-listing nudge", () => {
+describe("the multi-listing nudge", () => {
   it("states only the package rules on sale today (P4a): no team, adding later, renewal or invoice", async () => {
-    vi.resetModules();
-    vi.doMock("@/lib/constants/pricing", async (importOriginal) => ({
-      ...(await importOriginal<Record<string, unknown>>()),
-      PACKAGES_ON_SALE: true,
-    }));
     const { MultiListingNudge } = await import("@/components/billing/multi-listing-nudge");
     const { container } = render(<MultiListingNudge emphasis="strong" />);
     const text = container.textContent ?? "";
@@ -261,6 +188,5 @@ describe("the hidden multi-listing nudge", () => {
     expect(text).not.toMatch(
       /10 to 100|lower price|administrators|team|later|renew|invoice|quote/i
     );
-    vi.doUnmock("@/lib/constants/pricing");
   });
 });

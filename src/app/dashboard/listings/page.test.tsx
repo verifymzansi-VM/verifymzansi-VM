@@ -5,15 +5,9 @@ import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import { readRestoredPostManager } from "@/lib/foundation/post-manager";
 import { readFoundationMySlotPackage } from "@/lib/foundation/billing-runtime";
 import { readMyCopyDrafts } from "@/lib/foundation/post-copy";
-import type * as HiddenFeatures from "@/lib/hidden-features";
-const switches = vi.hoisted(() => ({ SHOW_POST_COPY: false }));
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  // Not about view totals: no totals read (post-engagement.test.ts tests it).
-  SHOW_ENGAGEMENT_TOTALS: false,
-  get SHOW_POST_COPY() {
-    return switches.SHOW_POST_COPY;
-  },
+// Not about view totals: no totals read (post-engagement.test.ts tests it).
+vi.mock("@/lib/foundation/marketplace-server", () => ({
+  restoredPostEngagement: async () => new Map(),
 }));
 vi.mock("@/lib/foundation/billing-runtime", () => ({ readFoundationMySlotPackage: vi.fn() }));
 vi.mock("@/lib/foundation/post-copy", () => ({ readMyCopyDrafts: vi.fn() }));
@@ -121,12 +115,14 @@ describe("Dashboard listings page", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-03-05T00:00:00.000Z"));
     vi.mocked(readMyCopyDrafts).mockResolvedValue(new Map());
+    vi.mocked(readFoundationMySlotPackage).mockResolvedValue({
+      package: null,
+    } as unknown as Awaited<ReturnType<typeof readFoundationMySlotPackage>>);
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.useRealTimers();
-    switches.SHOW_POST_COPY = false;
   });
 
   const copyPosts = [
@@ -167,8 +163,7 @@ describe("Dashboard listings page", () => {
       package: state ? { state } : null,
     } as unknown as Awaited<ReturnType<typeof readFoundationMySlotPackage>>);
 
-  it("copy a post: More and Drafts while the switch is on and the package runs", async () => {
-    switches.SHOW_POST_COPY = true;
+  it("copy a post: More and Drafts while the package runs", async () => {
     packageState("active");
     vi.mocked(readMyCopyDrafts).mockResolvedValue(
       new Map([["listing-copy", "2026-03-18T12:00:00.000Z"]])
@@ -188,18 +183,12 @@ describe("Dashboard listings page", () => {
     expect(readFoundationMySlotPackage).toHaveBeenCalledWith(session.api);
   });
 
-  it("copy a post: no More without a running package; nothing new with the switch off", async () => {
-    switches.SHOW_POST_COPY = true;
+  it("copy a post: no More without a running package", async () => {
     packageState("ended");
-    postManager(copyPosts);
-    const { unmount } = render(await ListingsPage({ searchParams: Promise.resolve({}) }));
-    expect(screen.queryByRole("button", { name: /More actions/ })).not.toBeInTheDocument();
-    unmount();
-    switches.SHOW_POST_COPY = false;
     postManager(copyPosts);
     render(await ListingsPage({ searchParams: Promise.resolve({}) }));
     expect(screen.queryByRole("button", { name: /More actions/ })).not.toBeInTheDocument();
-    // Drafts are listed whatever the switch (plan B4: spreadsheet drafts).
+    // Drafts are listed (plan B4: spreadsheet drafts).
     expect(screen.getByRole("button", { name: "Drafts (2)" })).toBeInTheDocument();
     expect(screen.queryByText("Live (1)")).toBeInTheDocument();
   });
@@ -344,9 +333,8 @@ describe("Dashboard listings page", () => {
     expect(screen.getByRole("button", { name: "In review (1)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rejected (3)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ended (1)" })).toBeInTheDocument();
-    // View counts are hidden until the live backend stores views (roadmap M2.8).
-    expect(screen.queryByText("37")).not.toBeInTheDocument();
-    expect(screen.queryByText("18")).not.toBeInTheDocument();
+    // Each post shows its view count.
+    expect(screen.getByText("18")).toBeInTheDocument();
     expect(screen.getByText("Expires 07 Mar 2026 (in 2d)")).toBeInTheDocument();
     expect(screen.getByText("Nkambeni")).toBeInTheDocument();
     expect(screen.getByText("Expires 08 Mar 2026 (in 3d)")).toBeInTheDocument();

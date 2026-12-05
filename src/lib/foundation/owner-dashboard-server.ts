@@ -21,7 +21,7 @@ export const readRestoredOwnerDashboard = cache(async (accountId: string) => {
     withDeletionDates(current.api, rawPosts),
     // The trial card's record; without it the card shows nothing, as before.
     readIntroTrial(current.api).then(restoredTrialClaim, () => null),
-    // View totals of the owner's publicly listed posts (SHOW_ENGAGEMENT_TOTALS).
+    // View totals of the owner's publicly listed posts.
     Promise.resolve()
       .then(() => restoredPostEngagement(rawPosts.map((post) => post.id)))
       .catch(() => new Map<string, { views: number; likes: number }>()),

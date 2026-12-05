@@ -13,14 +13,11 @@ import {
   restoredEventHostBusiness,
   restoredSharePreview,
 } from "./marketplace-server";
-import type * as HiddenFeatures from "@/lib/hidden-features";
 
-// Not about view and like totals: SHOW_ENGAGEMENT_TOTALS is pinned off so no
-// totals read is made (that read is tested in post-engagement.test.ts).
-// It is on in production (owner's decision of 22 November 2026).
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  SHOW_ENGAGEMENT_TOTALS: false,
+// Not about view and like totals: no totals read (post-engagement.test.ts tests it).
+vi.mock("@/lib/foundation/post-engagement", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  readFoundationPostEngagement: async () => new Map(),
 }));
 afterEach(() => vi.clearAllMocks());
 

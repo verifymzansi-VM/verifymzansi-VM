@@ -8,7 +8,6 @@ import {
   readViewerId,
   setNewViewerId,
 } from "@/lib/engagement-route";
-import { SHOW_ENGAGEMENT_TOTALS } from "@/lib/hidden-features";
 import { parseJsonRequest } from "@/lib/utils/api";
 import { createLogger } from "@/lib/utils/logger";
 import { enforceMutationRequest } from "@/lib/utils/mutation-guard";
@@ -38,12 +37,8 @@ const tooMany = (retryAfter?: number) =>
  * network's allowance. When the check cannot be made, nothing is issued (fail
  * closed); identifiers already issued keep working. A browser that already
  * holds a valid identifier keeps it.
- *
- * While SHOW_ENGAGEMENT_TOTALS is off the route answers 204 No Content without
- * reading the request.
  */
 export async function POST(request: NextRequest) {
-  if (!SHOW_ENGAGEMENT_TOTALS) return new NextResponse(null, { status: 204 });
   const blocked = enforceMutationRequest(request, log);
   if (blocked) return blocked;
   if (!isCountableRequest(request))

@@ -1,5 +1,4 @@
-import { type NextRequest, NextResponse } from "next/server";
-import { SHOW_ACCOUNT_DELETION } from "@/lib/hidden-features";
+import type { NextRequest, NextResponse } from "next/server";
 import { createLogger } from "@/lib/utils/logger";
 import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
 import { accountClosureRefusal, closeMyAccount } from "@/lib/foundation/account-closure";
@@ -37,8 +36,6 @@ function expireAuthCookies(request: NextRequest, response: NextResponse) {
  * always comes from the session. A closure also expires the session cookies.
  */
 export async function POST(request: NextRequest) {
-  // Hidden until it works (src/lib/hidden-features.ts): answers 404.
-  if (!SHOW_ACCOUNT_DELETION) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const response = await handleFoundationOwnerRoute({
     request,
     log,

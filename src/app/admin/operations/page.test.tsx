@@ -5,23 +5,17 @@ import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { SCHEDULED_JOBS, type OperationsHealth } from "@/lib/foundation/operations-health";
 import OperationsHealthPage from "./page";
 
-const { readStaffOperationsHealth, redirectMock, switches } = vi.hoisted(() => ({
+const { readStaffOperationsHealth, redirectMock } = vi.hoisted(() => ({
   readStaffOperationsHealth: vi.fn(),
   redirectMock: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
   }),
-  switches: { SHOW_STAFF_OPERATIONS: true },
 }));
 
 vi.mock(
   "@/lib/auth/require-staff",
   async () => (await import("@/test/staff-guard")).staffGuardModule
 );
-vi.mock("@/lib/hidden-features", () => ({
-  get SHOW_STAFF_OPERATIONS() {
-    return switches.SHOW_STAFF_OPERATIONS;
-  },
-}));
 vi.mock("@/lib/foundation/server-session", () => ({
   readFoundationServerSession: vi.fn(async () => ({ api: { rpc: vi.fn() } })),
 }));
@@ -74,20 +68,12 @@ describe("OperationsHealthPage", () => {
   beforeEach(() => {
     staffGuard.reset();
     vi.clearAllMocks();
-    switches.SHOW_STAFF_OPERATIONS = true;
     readStaffOperationsHealth.mockResolvedValue(healthy());
   });
 
   it("needs audit:view", async () => {
     render(await OperationsHealthPage());
     expect(staffGuard.requireStaff).toHaveBeenCalledWith("audit:view");
-  });
-
-  it("leads to the staff home while switched off, without reading anything", async () => {
-    switches.SHOW_STAFF_OPERATIONS = false;
-    await expect(OperationsHealthPage()).rejects.toThrow("NEXT_REDIRECT");
-    expect(redirectMock).toHaveBeenCalledWith("/admin");
-    expect(readStaffOperationsHealth).not.toHaveBeenCalled();
   });
 
   it("shows every scheduled job, and the quiet states when nothing is stuck", async () => {

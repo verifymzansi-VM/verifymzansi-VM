@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth/require-staff";
 import { redirect } from "next/navigation";
-import { SHOW_STAFF_OPERATIONS } from "@/lib/hidden-features";
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import {
   readStaffOperationsHealth,
@@ -58,8 +57,6 @@ function words(code: string): string {
 
 export default async function OperationsHealthPage() {
   await requireStaff("audit:view");
-  // Hidden until launch (src/lib/hidden-features.ts).
-  if (!SHOW_STAFF_OPERATIONS) redirect("/admin");
 
   let health: OperationsHealth;
   try {

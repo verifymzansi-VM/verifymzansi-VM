@@ -1,4 +1,4 @@
-// Copy a post (business tools plan section 3, SHOW_POST_COPY): the "Post an
+// Copy a post (business tools plan section 3): the "Post an
 // item" form opened on a copy, a draft the server made with
 // /api/listings/[id]/copy. The copy is saved with the edit route and then
 // submitted for review with the resubmit route, as a rejected post is.

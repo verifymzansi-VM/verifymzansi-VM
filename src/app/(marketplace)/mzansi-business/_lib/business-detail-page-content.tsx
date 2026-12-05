@@ -153,7 +153,7 @@ export async function BusinessDetailPageContent({
           () => []
         ),
         // A checked business with a running Multi-listing package shows its stock
-        // (item 17b; null while SHOW_BUSINESS_STOREFRONT is off or a read fails).
+        // (item 17b; null when a read fails).
         restoredStorefront(business.id),
       ]);
   const promotionsWithLikes = promotions.map((promotion) => ({

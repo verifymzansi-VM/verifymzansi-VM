@@ -191,7 +191,7 @@ function IndividualPanel({
 }: {
   offers: RetailPricingOffer[];
   onSale: boolean;
-  onShowPackages?: () => void;
+  onShowPackages: () => void;
 }) {
   return (
     <div>
@@ -268,15 +268,10 @@ function IndividualPanel({
       </div>
 
       <FootNote>
-        {`Hold up to ${INDIVIDUAL_SLOT_LIMIT} slots at a time.`}
-        {onShowPackages ? (
-          <>
-            {" "}
-            <button type="button" onClick={onShowPackages} className={linkClass}>
-              Need {PACKAGE_MIN_SLOTS} or more?
-            </button>
-          </>
-        ) : null}
+        {`Hold up to ${INDIVIDUAL_SLOT_LIMIT} slots at a time.`}{" "}
+        <button type="button" onClick={onShowPackages} className={linkClass}>
+          Need {PACKAGE_MIN_SLOTS} or more?
+        </button>
         {onSale ? null : (
           <span className="block">Paid slots open soon; your first post and events are free.</span>
         )}
@@ -285,7 +280,6 @@ function IndividualPanel({
   );
 }
 
-/** Shown only while packages are on sale (PACKAGES_ON_SALE). */
 function MultiListingPanel() {
   return (
     <div>
@@ -352,65 +346,42 @@ const sponsorAction = (
   </Button>
 );
 
-/**
- * Shown only while the sponsor offer is on (SHOW_SPONSOR_OFFER). The fees are
- * published with the package prices (PACKAGES_ON_SALE), as on Advertise;
- * otherwise the fee is set by written proposal.
- */
-function SponsorsPanel({ showPrices }: { showPrices: boolean }) {
+function SponsorsPanel() {
   const largest = SPONSOR_PROGRAMME_PRICES[SPONSOR_PROGRAMME_PRICES.length - 1]!;
   return (
     <div>
-      {showPrices ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-          {SPONSOR_PROGRAMME_PRICES.map((row) => (
-            <OfferCard
-              key={row.capacity}
-              testId={`sponsor-offer-${row.capacity}`}
-              title={`Up to ${row.capacity} businesses`}
-              price={formatPlanPrice(row.price90Cents)}
-              priceSuffix="for 90 days"
-              subline={`${formatPlanPrice(row.price180Cents)} for 180 days`}
-              bullets={
-                <>
-                  <Bullet>{`A free profile for up to ${row.capacity} businesses`}</Bullet>
-                  <SponsorIncludes />
-                </>
-              }
-              action={sponsorAction}
-            />
-          ))}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+        {SPONSOR_PROGRAMME_PRICES.map((row) => (
           <OfferCard
-            testId="sponsor-offer-custom"
-            title={`More than ${largest.capacity} businesses`}
-            price="Price on request"
-            subline="Custom proposal"
+            key={row.capacity}
+            testId={`sponsor-offer-${row.capacity}`}
+            title={`Up to ${row.capacity} businesses`}
+            price={formatPlanPrice(row.price90Cents)}
+            priceSuffix="for 90 days"
+            subline={`${formatPlanPrice(row.price180Cents)} for 180 days`}
             bullets={
               <>
-                <Bullet>Everything the other programmes include</Bullet>
-                <Bullet>The fee is set in a written proposal</Bullet>
-              </>
-            }
-            action={sponsorAction}
-          />
-        </div>
-      ) : (
-        <div className="mx-auto max-w-sm">
-          <OfferCard
-            testId="sponsor-offer-custom"
-            title="Business Sponsor programme"
-            price="Price on request"
-            subline="By written proposal"
-            bullets={
-              <>
-                <Bullet>A free profile for each business you support</Bullet>
+                <Bullet>{`A free profile for up to ${row.capacity} businesses`}</Bullet>
                 <SponsorIncludes />
               </>
             }
             action={sponsorAction}
           />
-        </div>
-      )}
+        ))}
+        <OfferCard
+          testId="sponsor-offer-custom"
+          title={`More than ${largest.capacity} businesses`}
+          price="Price on request"
+          subline="Custom proposal"
+          bullets={
+            <>
+              <Bullet>Everything the other programmes include</Bullet>
+              <Bullet>The fee is set in a written proposal</Bullet>
+            </>
+          }
+          action={sponsorAction}
+        />
+      </div>
       <FootNote>
         For chambers, municipalities, development programmes and companies. Each business owner
         still passes our ID review.{" "}
@@ -431,27 +402,16 @@ function SponsorsPanel({ showPrices }: { showPrices: boolean }) {
 export function PricingOffers({
   offers,
   onSale,
-  showMultiListing,
-  showSponsors = false,
   renewalNote = false,
 }: {
   offers: RetailPricingOffer[];
   onSale: boolean;
-  /** Packages are on sale (PACKAGES_ON_SALE). */
-  showMultiListing: boolean;
-  /** The sponsor offer is on (SHOW_SPONSOR_OFFER); its fees show with `showMultiListing`. */
-  showSponsors?: boolean;
   /** Add "Nothing renews automatically" (for pages whose hero does not say it). */
   renewalNote?: boolean;
 }) {
-  const tabs: OfferTab[] = [
-    "individual",
-    ...(showMultiListing ? (["multi-listing"] as const) : []),
-    ...(showSponsors ? (["sponsors"] as const) : []),
-  ];
+  const tabs: OfferTab[] = ["individual", "multi-listing", "sponsors"];
   const [active, setActive] = useState<OfferTab>("individual");
   const tabRefs = useRef<Partial<Record<OfferTab, HTMLButtonElement | null>>>({});
-  const showTabs = tabs.length > 1;
 
   const select = (tab: OfferTab, focus = false) => {
     setActive(tab);
@@ -476,76 +436,69 @@ export function PricingOffers({
   };
 
   const panel =
-    active === "multi-listing" && showMultiListing ? (
+    active === "multi-listing" ? (
       <MultiListingPanel />
-    ) : active === "sponsors" && showSponsors ? (
-      <SponsorsPanel showPrices={showMultiListing} />
+    ) : active === "sponsors" ? (
+      <SponsorsPanel />
     ) : (
       <IndividualPanel
         offers={offers}
         onSale={onSale}
-        onShowPackages={showMultiListing ? () => select("multi-listing", true) : undefined}
+        onShowPackages={() => select("multi-listing", true)}
       />
     );
 
   return (
     <div className="mx-auto max-w-6xl">
-      {showTabs ? (
-        <>
-          <div
-            role="tablist"
-            aria-label="Offers"
-            className={cn(
-              "mx-auto grid w-full gap-1 rounded-full border border-border/70 bg-card p-1 elev-xs",
-              tabs.length === 3 ? "max-w-lg grid-cols-3" : "max-w-sm grid-cols-2"
-            )}
-          >
-            {tabs.map((tab) => {
-              const { label, prefix, icon: Icon } = TAB_DETAILS[tab];
-              const selected = tab === active;
-              return (
-                <button
-                  key={tab}
-                  ref={(node) => {
-                    tabRefs.current[tab] = node;
-                  }}
-                  id={`offer-tab-${tab}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  // Only the selected tab's panel is rendered.
-                  aria-controls={selected ? `offer-panel-${tab}` : undefined}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => select(tab)}
-                  onKeyDown={onTabKeyDown}
-                  className={cn(
-                    "inline-flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
-                    selected
-                      ? "bg-brand-green-600 text-white shadow-sm"
-                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                  )}
-                >
-                  <Icon className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
-                  <span>
-                    {prefix ? <span className="hidden sm:inline">{prefix}</span> : null}
-                    {prefix ? ` ${label}` : label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div
-            id={`offer-panel-${active}`}
-            role="tabpanel"
-            aria-labelledby={`offer-tab-${active}`}
-            className="mt-8"
-          >
-            {panel}
-          </div>
-        </>
-      ) : (
-        panel
-      )}
+      <div
+        role="tablist"
+        aria-label="Offers"
+        className={cn(
+          "mx-auto grid w-full max-w-lg grid-cols-3 gap-1 rounded-full border border-border/70 bg-card p-1 elev-xs"
+        )}
+      >
+        {tabs.map((tab) => {
+          const { label, prefix, icon: Icon } = TAB_DETAILS[tab];
+          const selected = tab === active;
+          return (
+            <button
+              key={tab}
+              ref={(node) => {
+                tabRefs.current[tab] = node;
+              }}
+              id={`offer-tab-${tab}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              // Only the selected tab's panel is rendered.
+              aria-controls={selected ? `offer-panel-${tab}` : undefined}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => select(tab)}
+              onKeyDown={onTabKeyDown}
+              className={cn(
+                "inline-flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
+                selected
+                  ? "bg-brand-green-600 text-white shadow-sm"
+                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              )}
+            >
+              <Icon className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
+              <span>
+                {prefix ? <span className="hidden sm:inline">{prefix}</span> : null}
+                {prefix ? ` ${label}` : label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div
+        id={`offer-panel-${active}`}
+        role="tabpanel"
+        aria-labelledby={`offer-tab-${active}`}
+        className="mt-8"
+      >
+        {panel}
+      </div>
 
       <p className="mt-2 text-center text-xs leading-5 text-muted-foreground">
         {renewalNote ? "Prices in ZAR. Nothing renews automatically. " : "Prices in ZAR. "}

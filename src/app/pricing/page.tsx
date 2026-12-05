@@ -10,8 +10,6 @@ import { BrandSurface } from "@/components/brand";
 import { Reveal } from "@/components/marketing/reveal";
 import { PricingOffers } from "@/components/billing/pricing-offers";
 import { getCommercialCatalog } from "@/lib/commercial/plans";
-import { PACKAGES_ON_SALE } from "@/lib/constants/pricing";
-import { SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
 import { getTrustPublicConfig } from "@/lib/trust-public-config";
 import { readVatStatusWording } from "@/lib/foundation/vat-registration";
 
@@ -106,12 +104,7 @@ export default async function PricingPage() {
             </h2>
           </div>
           <Reveal>
-            <PricingOffers
-              offers={catalog.retail}
-              onSale={catalog.onSale}
-              showMultiListing={PACKAGES_ON_SALE}
-              showSponsors={SHOW_SPONSOR_OFFER}
-            />
+            <PricingOffers offers={catalog.retail} onSale={catalog.onSale} />
           </Reveal>
         </section>
 

@@ -4,7 +4,6 @@ import { Loader2 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { ToastAction } from "@/components/ui/toast";
 import type { toast as showToast } from "@/hooks/use-toast";
-import { SHOW_POST_TEMPLATES } from "@/lib/hidden-features";
 import { parsePostTemplateList, type PostTemplate } from "@/lib/post-templates";
 import type { DraftEnvelope, ListingDraftData } from "@/lib/post-drafts/storage";
 import type { OnlinePresenceValues } from "@/components/post/online-presence-fields";
@@ -26,16 +25,14 @@ export type ListingStart<T> = {
 };
 
 /**
- * Start from a template (SHOW_POST_TEMPLATES): reads the saved draft and, when
+ * Start from a template: reads the saved draft and, when
  * the address names one (/post/create-listing?template=<id>), the template.
  * The form applies the template when it loaded and the draft otherwise.
  */
 export async function loadListingStart<T>(
   restoreDraft: () => Promise<DraftEnvelope<T> | null> | DraftEnvelope<T> | null
 ): Promise<ListingStart<T>> {
-  const id = SHOW_POST_TEMPLATES
-    ? new URLSearchParams(window.location.search).get("template")
-    : null;
+  const id = new URLSearchParams(window.location.search).get("template");
   const draftRead = Promise.resolve(restoreDraft());
   if (!id) return { draft: await draftRead, template: null, templateFailed: false };
   const template = await fetch("/api/post-templates", {
@@ -99,7 +96,7 @@ export function announceTemplateFailed(toast: typeof showToast) {
 
 /** True while the address names a template the form has not settled yet. */
 export function templateLoading(templateParam: string | null) {
-  return SHOW_POST_TEMPLATES && templateParam !== null;
+  return templateParam !== null;
 }
 
 /** The form's place while its template loads (at most 5 seconds). */

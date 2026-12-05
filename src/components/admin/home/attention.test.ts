@@ -56,7 +56,7 @@ describe("attentionItems", () => {
     expect(hrefs).not.toContain("/admin/governance/roles");
     const adminHrefs = attentionItems(dashboard, "admin").map((i) => i.href);
     expect(adminHrefs).toContain("/admin/governance/roles");
-    // Operations health is shown (SHOW_STAFF_OPERATIONS) to admins.
+    // Operations health is shown to admins.
     expect(adminHrefs).toContain("/admin/operations");
   });
 
@@ -71,7 +71,7 @@ describe("attentionItems", () => {
     });
     const keys = (lastRun: string | null) =>
       attentionItems({ ...base, platform: platform(lastRun) }, "admin").map((i) => i.key);
-    // Its link leads to Operations health (SHOW_STAFF_OPERATIONS).
+    // Its link leads to Operations health.
     expect(keys(minutesAgo(4))).not.toContain("expiry-job");
     expect(keys(minutesAgo(30))).toContain("expiry-job");
     expect(keys(null)).toContain("expiry-job");

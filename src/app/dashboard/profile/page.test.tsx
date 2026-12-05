@@ -7,17 +7,6 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useNotificationStore } from "@/stores/notification-store";
 import { summarizeVerification } from "@/lib/account/verification-summary";
 import type { AccountProfile } from "@/types/database";
-import type * as HiddenFeatures from "@/lib/hidden-features";
-
-// "Delete account" is hidden until it works (src/lib/hidden-features.ts); the
-// tests switch it on to keep the code behind the switch checked.
-const hiddenFeature = vi.hoisted(() => ({ shown: true }));
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  get SHOW_ACCOUNT_DELETION() {
-    return hiddenFeature.shown;
-  },
-}));
 
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
@@ -365,22 +354,6 @@ describe("ProfilePage", () => {
       );
     } finally {
       useAuthStore.getState().setProfile(null);
-    }
-  });
-
-  it("while account deletion is hidden, offers a data request instead of Delete", async () => {
-    window.location.hash = "#account";
-    hiddenFeature.shown = false;
-    try {
-      render(<ProfilePage />);
-      await waitFor(() => {
-        expect(screen.getByRole("heading", { name: "My profile" })).toBeInTheDocument();
-      });
-      expect(screen.getByRole("link", { name: "data request" })).toHaveAttribute("href", "/dsar");
-      expect(screen.queryByRole("button", { name: /^Delete$/i })).not.toBeInTheDocument();
-    } finally {
-      hiddenFeature.shown = true;
-      window.location.hash = "";
     }
   });
 
