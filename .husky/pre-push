@@ -10,6 +10,7 @@ done
 # Git exports GIT_DIR to hooks run from a worktree. A test that runs
 # `git init` in a temporary folder would then re-initialise this repository
 # and mark it bare, breaking git in every checkout. Run the checks as from a
-# plain shell.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+# plain shell (check:push clears these again for runs outside the hook).
+# shellcheck disable=SC2046
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX $(git rev-parse --local-env-vars)
 pnpm check:push

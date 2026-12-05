@@ -1,8 +1,9 @@
 // CI gate for the safe order of database changes (foundation-replay job).
 //
-//   node scripts/check-foundation-update-order.mjs [--base <commit>]
+//   node scripts/check-foundation-update-order.mjs [--base <commit>] [--fetch]
 //
 // Offline: reads this checkout and, with --base, the base commit through git.
+// --fetch first fetches a remote-tracking base (origin/main) from its remote.
 // 1. The applied register in database/foundation/updates/README.md names every
 //    update file and agrees with fingerprint.json's production record.
 // 2. With a base commit, the API manifests are compared with the base: a
@@ -31,8 +32,10 @@ import {
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 let base = "";
+let fetch = false;
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--base" && i + 1 < args.length) base = args[++i];
+  if (args[i] === "--fetch") fetch = true;
+  else if (args[i] === "--base" && i + 1 < args.length) base = args[++i];
   else if (args[i].startsWith("--base=")) base = args[i].slice("--base=".length);
   else {
     console.error(`Unsupported argument: ${args[i]}`);
@@ -54,6 +57,29 @@ const git = (gitArgs) =>
     maxBuffer: 64e6,
     stdio: ["ignore", "pipe", "pipe"],
   });
+
+// --fetch (check:push): refresh a remote-tracking base such as origin/main
+// first, so the comparison never uses an old local copy. Offline, warn and
+// compare with the local copy.
+const remoteBase = /^([A-Za-z0-9._-]+)\/([A-Za-z0-9._/-]+)$/.exec(base);
+if (fetch && remoteBase) {
+  const [, remote, branch] = remoteBase;
+  try {
+    execFileSync("git", ["fetch", "--quiet", "--no-tags", remote, branch], {
+      cwd: root,
+      windowsHide: true,
+      timeout: 60_000,
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+  } catch (error) {
+    const reason = String(error.stderr || error.message || error)
+      .trim()
+      .split(/\r?\n/)[0];
+    console.warn(
+      `WARN could not fetch ${remote} ${branch} (${reason}); comparing with the local ${base}, which may be out of date.`
+    );
+  }
+}
 
 const errors = [];
 const files = listUpdateFiles(root);

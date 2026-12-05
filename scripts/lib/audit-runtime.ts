@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -71,6 +71,25 @@ export function pnpmInvocation(
     ? [process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", "pnpm", ...args]]
     : ["pnpm", args];
 }
+// Kills a child and everything it started (pnpm and cmd.exe start the real
+// tool as a grandchild). Off Windows the child must be spawned detached, so it
+// leads its own process group.
+export function killTree(child: ChildProcess) {
+  if (!child.pid) return;
+  if (process.platform === "win32")
+    spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+      windowsHide: true,
+      timeout: 10_000,
+      stdio: "ignore",
+    });
+  else {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      child.kill("SIGKILL");
+    }
+  }
+}
 export async function execute(
   command: string,
   args: string[],
@@ -107,19 +126,7 @@ export async function execute(
     });
     const timer = setTimeout(() => {
       timedOut = true;
-      if (process.platform === "win32" && child.pid)
-        spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
-          windowsHide: true,
-          timeout: 10_000,
-          stdio: "ignore",
-        });
-      else if (child.pid) {
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch {
-          child.kill("SIGKILL");
-        }
-      }
+      killTree(child);
     }, timeoutMs);
     child.on("close", (code) => {
       clearTimeout(timer);
