@@ -217,7 +217,10 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   if (later.length) {
     applySteps(database, later);
     await check("later updates keep the place rule", () => {
-      assert.equal(bodyMd5(PLACE), BODIES[PLACE][1]);
+      // 20261205185608_staff_governance_accounts_alerts_retention.sql (182)
+      // keeps the rule and also moves the profile revision on.
+      const kept = [BODIES[PLACE][1], "5ea492873789b57cd54b0ff7bcfe07e8"];
+      assert.ok(kept.includes(bodyMd5(PLACE)), bodyMd5(PLACE));
     });
   }
 });
