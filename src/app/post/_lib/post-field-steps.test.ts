@@ -21,6 +21,10 @@ describe("post field steps", () => {
     expect(stepForField("event_details.ticket_tiers.0.name", TOURISM_FIELD_STEPS)).toBe(1);
     expect(stepForField("category_details.meeting_point", TOURISM_FIELD_STEPS)).toBe(2);
     expect(stepForField("video_thumbnail", TOURISM_FIELD_STEPS)).toBe(3);
+    // The social media sharing question sits beside the posting terms tick.
+    expect(stepForField("socialShare", BUSINESS_FIELD_STEPS)).toBe(3);
+    expect(stepForField("socialShare", LISTING_FIELD_STEPS)).toBe(2);
+    expect(stepForField("socialShare", TOURISM_FIELD_STEPS)).toBe(3);
   });
 
   it("names the first tourism step for the category and event type", () => {

@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION internal.run_post_lifecycle(p_limit integer)
  SET search_path TO 'pg_catalog'
 AS $function$
 declare n_expired integer:=0; n_notices integer:=0; n_deleted integer:=0; n_extended integer:=0; n_kept integer:=0;
-  r record; post private.posts; changed integer; decision jsonb; funded timestamptz;
+  r record; post private.posts; changed integer; decision jsonb; funded timestamptz; notice text;
 begin
   if p_limit is null or p_limit not between 1 and 5000 then
     raise exception 'limit 1 to 5000' using errcode='22023';
@@ -152,6 +152,7 @@ begin
     select * into post from private.posts p where p.id=r.id for update skip locked;
     if not found or exists(select 1 from private.legal_holds h where h.subject_id=r.owner_id and h.released_at is null)
       or exists(select 1 from private.frontend_content_holds h where h.post_id=post.id and h.released_at is null) then continue; end if;
+    notice:='post_deleted';
     if post.status in('expired','sold','archived') then
       decision:=internal.ended_post_decision(post);
       if decision is null then continue; end if;
@@ -172,14 +173,17 @@ begin
         end if;
         continue;
       end if;
-    elsif not ((post.kind='event' and post.edit_of is null and post.deletes_at<=clock_timestamp()
-        and exists(select 1 from private.event_details e where e.post_id=post.id and e.ends_at<=clock_timestamp()))
-      or internal.post_idle_deletion_due(post)) then
+    elsif post.kind='event' and post.edit_of is null and post.deletes_at<=clock_timestamp()
+        and exists(select 1 from private.event_details e where e.post_id=post.id and e.ends_at<=clock_timestamp()) then
+      -- An event deleted because it ended: its owner is told it ended
+      -- (20261205222536_event_ended_notice.sql).
+      notice:='event_ended';
+    elsif not internal.post_idle_deletion_due(post) then
       continue;
     end if;
     if internal.post_report_deferred(post) then continue; end if;
     insert into private.outbox_events(kind,subject_id,owner_id,dedupe_key)
-      values('post_deleted',post.id,post.owner_id,'post_deleted:'||post.id) on conflict(dedupe_key) do nothing;
+      values(notice,post.id,post.owner_id,notice||':'||post.id) on conflict(dedupe_key) do nothing;
     delete from private.posts where id=post.id;
     n_deleted:=n_deleted+1;
   end loop;

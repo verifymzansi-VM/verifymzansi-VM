@@ -7,6 +7,10 @@
 /images/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=86400
 
+# The social media kit is an internal tool: keep it out of search results.
+/social/*
+  X-Robots-Tag: noindex, nofollow
+
 # Self-hosted FFmpeg WASM core (~10.3 MB gz): cache for a week so phones avoid
 # re-downloading it on subsequent video uploads.
 /vendor/ffmpeg-core/*

@@ -30,6 +30,8 @@ const MEMBER_EVENT_KINDS = [
   "post_kept",
   "draft_deletion_warning",
   "post_deleted",
+  // 20261205222536_event_ended_notice.sql: an event deleted because it ended.
+  "event_ended",
   "slot_renewal_reminder",
   "invoice_issued",
   "content_restored",
@@ -217,6 +219,12 @@ function presentedNotification(n: z.infer<typeof row>) {
     post_deleted: [
       "Post deleted",
       "One of your posts was deleted, with its photos and videos.",
+      "/dashboard/listings",
+      "info",
+    ],
+    event_ended: [
+      "Event ended",
+      "Your event has ended, so it was removed with its photos and videos.",
       "/dashboard/listings",
       "info",
     ],

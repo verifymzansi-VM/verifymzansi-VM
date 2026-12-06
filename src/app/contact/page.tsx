@@ -431,9 +431,9 @@ export default function ContactPage() {
 
               <OfficialSocialLinks
                 links={runtimeConfig.officialSocialLinks}
-                className="surface-card p-5"
-                titleClassName="text-sm font-semibold text-foreground"
-                linkClassName="inline-flex min-h-9 items-center rounded-full border border-border/70 px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                tone="light"
+                headingLevel={2}
+                className="surface-card p-5 sm:p-6"
               />
             </aside>
           </div>

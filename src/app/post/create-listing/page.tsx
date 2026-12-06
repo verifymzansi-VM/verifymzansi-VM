@@ -67,6 +67,13 @@ import {
 } from "@/app/post/_lib/post-submit-navigation";
 import { PostSignInAction } from "@/components/post/post-sign-in-action";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
+import { SocialShareQuestion } from "@/components/post/social-share-question";
+import {
+  SOCIAL_SHARE_WORDING,
+  SOCIAL_SHARE_WORDING_VERSION,
+  socialShareOffered,
+} from "@/lib/social-share";
+import { saveSocialShareChoice } from "@/lib/social-share-client";
 import {
   getListingMediaUploadErrorState,
   uploadListingImages,
@@ -209,6 +216,7 @@ const FIELD_IDS: Record<string, string> = {
   images: "listing-images",
   videos: "listing-video",
   termsAccepted: "listing-terms-checkbox",
+  socialShare: "listing-social-share-yes",
 };
 
 const LISTING_FIELD_KEY_ALIASES: Record<string, string> = {
@@ -238,6 +246,7 @@ const LISTING_FIELD_LABELS: Record<string, string> = {
   images: "Photos",
   videos: "Videos",
   termsAccepted: "Posting terms",
+  socialShare: "Social media sharing",
 };
 
 function getFieldId(key: string | undefined): string | undefined {
@@ -325,6 +334,9 @@ function CreateListingForm() {
   const [focalPoint, setFocalPoint] = useState<CropPosition>({ x: 0.5, y: 0.5 });
   const [trialDays, setTrialDays] = useState<7 | 30>(7);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  // "Share this post on our social media?": never preselected, never saved in
+  // the autosaved draft or a template.
+  const [socialShare, setSocialShare] = useState<boolean | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submissionInFlightRef = useRef(false);
   const [submitProgress, setSubmitProgress] = useState<string | null>(null);
@@ -343,7 +355,10 @@ function CreateListingForm() {
     needsTerms,
     acceptTerms,
     renewRequest,
+    version: termsVersion,
   } = usePostTransport();
+  // Asked while the loaded posting terms offer sharing (new posts and copies).
+  const askSocialShare = socialShareOffered(termsVersion);
   // Copy a post (SHOW_POST_COPY): the form opened on a copy, a draft the server
   // made (?copy=<id>). It never touches the form's autosaved draft.
   const searchParams = useSearchParams();
@@ -777,7 +792,7 @@ function CreateListingForm() {
         "socialTiktok",
         "socialYoutube",
       ],
-      ["images", "videos", "termsAccepted"],
+      ["images", "videos", "termsAccepted", "socialShare"],
     ][targetStep];
 
     const firstKey = orderByStep?.find((key) => errors[key]) ?? Object.keys(errors)[0];
@@ -861,6 +876,7 @@ function CreateListingForm() {
       // are not accepted yet.
       if ((!copyId || needsTerms) && !termsAccepted)
         errors.termsAccepted = "Accept the posting terms before submitting.";
+      if (askSocialShare && socialShare === null) errors.socialShare = SOCIAL_SHARE_WORDING.error;
     }
 
     return errors;
@@ -1058,6 +1074,11 @@ function CreateListingForm() {
         focal_x: focalPoint.x,
         focal_y: focalPoint.y,
         termsAccepted,
+        // A new post carries the sharing answer; a copy saves it after the
+        // copy is saved and before it is submitted.
+        ...(askSocialShare && socialShare !== null && !copyId
+          ? { socialShare: { granted: socialShare, wording_version: SOCIAL_SHARE_WORDING_VERSION } }
+          : {}),
 
         trialDays,
       };
@@ -1070,7 +1091,10 @@ function CreateListingForm() {
             (savedRevision) => {
               if (savedRevision !== null) captureRevision({ revision: savedRevision });
               renewRequest();
-            }
+            },
+            askSocialShare && socialShare !== null
+              ? () => saveSocialShareChoice(copyId, socialShare)
+              : undefined
           )
         : await fetch("/api/listings", {
             method: "POST",
@@ -1873,6 +1897,18 @@ function CreateListingForm() {
                             clearErrors("termsAccepted");
                           }}
                           error={fieldErrors.termsAccepted}
+                        />
+                      )}
+
+                      {askSocialShare && (
+                        <SocialShareQuestion
+                          id="listing-social-share"
+                          value={socialShare}
+                          onChange={(granted) => {
+                            setSocialShare(granted);
+                            clearErrors("socialShare");
+                          }}
+                          error={fieldErrors.socialShare}
                         />
                       )}
                     </PostFormSection>

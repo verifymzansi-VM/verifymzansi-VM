@@ -1,4 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  SOCIAL_SHARE_WORDING,
+  SOCIAL_SHARE_WORDING_VERSION,
+  socialShareOffered,
+} from "@/lib/social-share";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import CreateListingPage from "./page";
 import { prepareVideoUpload } from "@/lib/media/compress-before-upload";
@@ -282,8 +287,20 @@ describe("CreateListingPage", () => {
     ));
   });
 
+  // Ticks the terms and answers the social media sharing question, which the
+  // form asks while the served terms offer sharing (src/lib/social-share.ts).
   function acceptListingTerms() {
     fireEvent.click(screen.getByLabelText(/I accept the VerifyMzansi posting terms/i));
+    answerSharing();
+  }
+
+  // The question shows once the served terms have loaded and offer sharing.
+  function answerSharing(granted = false) {
+    if (!socialShareOffered(SERVED_POSTING_TERMS.version)) return;
+    const answer = screen.queryByLabelText(
+      granted ? SOCIAL_SHARE_WORDING.yes : SOCIAL_SHARE_WORDING.no
+    );
+    if (answer) fireEvent.click(answer);
   }
 
   it("renders one line under the title and the step labels, with no guide box", () => {
@@ -453,6 +470,13 @@ describe("CreateListingPage", () => {
     expect(payload.images).toEqual(["https://media.verifymzansi.com/listings/photo.jpg"]);
     expect(payload.termsAccepted).toBe(true);
     expectFoundationPostFields(payload);
+    // The sharing answer travels with the new post, with the wording version.
+    if (socialShareOffered(SERVED_POSTING_TERMS.version))
+      expect(payload.socialShare).toEqual({
+        granted: false,
+        wording_version: SOCIAL_SHARE_WORDING_VERSION,
+      });
+    else expect(payload).not.toHaveProperty("socialShare");
     expect(postingTermsFetch).toHaveBeenCalledTimes(1);
     // A clear submitted screen replaces the form: no pop-up, no redirect.
     expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
@@ -1808,6 +1832,7 @@ describe("CreateListingPage", () => {
       await termsReady();
       // The terms were accepted with the first post: no tick on a copy.
       expect(screen.queryByLabelText(/I accept the VerifyMzansi posting terms/i)).toBeNull();
+      answerSharing(true);
 
       fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
 
@@ -1824,6 +1849,20 @@ describe("CreateListingPage", () => {
         contentType: "listing",
       });
       expect(fetchMock.mock.calls.some((call) => call[0] === "/api/listings")).toBe(false);
+      if (socialShareOffered(SERVED_POSTING_TERMS.version)) {
+        // A copy is a saved draft: its sharing answer is saved on its own,
+        // after the draft and before the submission.
+        const paths = fetchMock.mock.calls.map((call) => call[0]);
+        const shared = paths.indexOf("/api/foundation/social-share");
+        expect(shared).toBeGreaterThan(paths.indexOf(`/api/listings/${copyId}`));
+        expect(shared).toBeLessThan(paths.indexOf("/api/content/resubmit"));
+        expect(JSON.parse(fetchMock.mock.calls[shared][1].body as string)).toEqual({
+          postId: copyId,
+          granted: true,
+          wording_version: SOCIAL_SHARE_WORDING_VERSION,
+        });
+        expect(payload).not.toHaveProperty("socialShare");
+      }
       expect(postingTermsFetch.mock.calls.some((call) => call[1]?.method === "POST")).toBe(false);
       // The form's own autosaved draft is never touched by a copy.
       expect(localStorage.length).toBe(0);
@@ -1842,7 +1881,7 @@ describe("CreateListingPage", () => {
       ).toBeGreaterThan(0);
       expect(saves()).toHaveLength(0);
 
-      fireEvent.click(screen.getByLabelText(/I accept the VerifyMzansi posting terms/i));
+      acceptListingTerms();
       fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
 
       expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
@@ -1880,6 +1919,7 @@ describe("CreateListingPage", () => {
       render(<CreateListingPage />);
       expect(await screen.findByText(/Copy of/)).toBeInTheDocument();
       await termsReady();
+      answerSharing();
 
       fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
       expect(
