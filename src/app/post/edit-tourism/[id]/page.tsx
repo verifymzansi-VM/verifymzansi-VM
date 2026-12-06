@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/upload-progress-panel";
 import { LocationSelector } from "@/components/ui/location-selector";
 import { type BusinessCategory, type PromotionType } from "@/types/enums";
-import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import {
   usePlanMaxPhotos,
   usePlanMaxVideos,
@@ -1338,7 +1338,7 @@ export default function EditPromotionPage() {
                 maxFiles={effectiveMaxVideos}
                 files={newVideoFiles}
                 existing={existingVideos.map((url, i) => ({
-                  url: normalizeMediaUrl(url),
+                  url: normalizeVideoUrl(url),
                   isVideo: true,
                   label: `Video ${i + 1}`,
                 }))}

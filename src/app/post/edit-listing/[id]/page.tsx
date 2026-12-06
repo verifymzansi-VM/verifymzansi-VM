@@ -59,7 +59,7 @@ import { usePlanEntitlements } from "@/components/billing/plan-gate";
 import { LocationSelector } from "@/components/ui/location-selector";
 import type { ListingCategory, ListingCondition } from "@/types/enums";
 import { mapListingCategory } from "@/lib/utils/enum-compat";
-import { normalizeMediaUrl, normalizeMediaUrls } from "@/lib/utils/media-url";
+import { normalizeMediaUrl, normalizeMediaUrls, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_LISTING_CONTACT_METHODS,
@@ -411,7 +411,10 @@ export default function EditListingPage() {
     ? finishListingAttributes(category, coerceListingAttributes(category, categoryAttributes))
     : {};
   const previewLinks = marketLinksPayload(links);
-  const displayExistingVideos = useMemo(() => normalizeMediaUrls(existingVideos), [existingVideos]);
+  const displayExistingVideos = useMemo(
+    () => existingVideos.map((url) => normalizeVideoUrl(url)),
+    [existingVideos]
+  );
   const previewVideos = previewVideoUrls.length > 0 ? previewVideoUrls : existingVideos;
   // A one-video slot swaps the saved video for the new pick. The saved video's cover
   // frame (and the photo made from it) goes with it, so it is never used for the new video.
@@ -934,7 +937,7 @@ export default function EditListingPage() {
                     maxFiles={Math.max(maxVideos, existingVideos.length)}
                     files={newVideoFile}
                     existing={existingVideos.map((url, i) => ({
-                      url: displayExistingVideos[i] || normalizeMediaUrl(url),
+                      url: displayExistingVideos[i] || normalizeVideoUrl(url),
                       isVideo: true,
                       label: `Video ${i + 1}`,
                     }))}

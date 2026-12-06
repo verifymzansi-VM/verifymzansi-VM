@@ -16506,6 +16506,16 @@
       "file": "src/components/ui/media-upload.tsx",
       "contains": "const PROBE_SLICE_BYTES = 64;",
       "reason": "number of header bytes read to verify Android file-handle readability without buffering large videos; not a user-facing limit"
+    },
+    {
+      "file": "src/lib/media/video-prefetch.ts",
+      "contains": "export const VIDEO_PREFETCH_BYTES = 262_144;",
+      "reason": "byte-range size for low-priority next-slide edge cache pre-warming in Video Mode; not a user-facing limit"
+    },
+    {
+      "file": "src/app/api/media/upload/foundation.ts",
+      "contains": "const MAX_ISOLATE_VIDEO_UPLOAD_BYTES = 75 * 1024 * 1024;",
+      "reason": "per-isolate in-flight memory shedding threshold inside Cloudflare Workers' 128 MB RAM limit; sheds excess concurrent uploads with 503 Retry-After so the client retries on a free isolate instead of OOM-crashing"
     }
   ]
 }

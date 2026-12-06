@@ -9,8 +9,9 @@
 //     converted one when there is one); 422 when FFmpeg fails; 503 while
 //     another runs.
 //
-// light: short side 540 (never enlarged), H.264 Main ~900 kbps (at most
-//        1.2 Mbps), AAC 96 kbps, at most 30 fps, faststart.
+// light: short side 540 (never enlarged), H.264 Main CRF 26 capped at
+//        900 kbps (quality-targeted VBR so low-motion shots stay small without
+//        softening detail), AAC 96 kbps, at most 30 fps, faststart.
 // hd:    within 1920x1080 (never enlarged), H.264 High, CRF 23 capped at
 //        3 Mbps with a 750 kbit buffer, AAC 128 kbps, at most 30 fps,
 //        faststart: inside the keep rule (src/lib/media/video-rule.ts),
@@ -66,7 +67,7 @@ const SCALE = {
 const MODES = {
   light: [
     "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-level:v", "3.1",
-    "-b:v", "900k", "-maxrate", "1200k", "-bufsize", "2400k",
+    "-crf", "26", "-maxrate", "900k", "-bufsize", "1800k",
     "-c:a", "aac", "-b:a", "96k", "-ac", "2",
   ],
   hd: [

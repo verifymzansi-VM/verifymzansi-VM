@@ -175,9 +175,11 @@ describe("the container's encoder settings", () => {
     }
   );
 
-  it("writes 2-second keyframes, caps light-copy long edge for Level 3.1, and tone-maps HDR covers to full range", () => {
+  it("writes 2-second keyframes, caps light-copy long edge for Level 3.1, uses CRF-capped VBR for light while preserving HD CRF 23, and tone-maps HDR covers to full range", () => {
     expect(server).toContain('"-g", "60"');
     expect(server).toContain("if(gte(iw,ih),1280,540)");
+    expect(server).toContain('"-crf", "26", "-maxrate", "900k", "-bufsize", "1800k"');
+    expect(server).toContain('"-crf", "23", "-maxrate", "3000k", "-bufsize", "750k"');
     expect(server).toContain("r=pc,format=yuvj420p");
     expect(server).toContain("pin=bt2020");
   });

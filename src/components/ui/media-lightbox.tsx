@@ -11,6 +11,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
 import { triggerHaptic } from "@/lib/utils/haptics";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
+import { releaseVideoElement } from "@/lib/media/video-element";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import {
@@ -367,6 +368,18 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
 
   // The light copy on mobile data, HD otherwise (or after the HD button).
   const playback = useVideoSource(item?.kind === "video" ? item.url : undefined);
+
+  // Release mobile hardware video decoder buffers on close, slide change, or unmount.
+  const activeVideoKey = item?.kind === "video" ? item.url : null;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!isOpen && video) {
+      releaseVideoElement(video);
+    }
+    return () => {
+      if (video) releaseVideoElement(video);
+    };
+  }, [isOpen, activeVideoKey, playback.src]);
 
   if (!item) return null;
 
