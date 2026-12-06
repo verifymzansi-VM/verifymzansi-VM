@@ -133,10 +133,14 @@ export default async function HomePage() {
             </Suspense>
           </section>
 
-          {/* One slim line on what we check; the full story sits further down. */}
-          <HomeIdentityLine />
+          {/* One slim line on what we check (phones and tablets: the desktop
+              welcome already links to it). The full story sits further down. */}
+          <div className="lg:hidden">
+            <HomeIdentityLine />
+          </div>
 
           {/* ═══ Latest posts from each area ═══ */}
+          <div id="latest-posts" className="scroll-mt-24" />
           <Suspense fallback={<MarketplacePreviewsSkeleton />}>
             <HomePromotionsShowcase />
           </Suspense>
