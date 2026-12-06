@@ -30,7 +30,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { PointerGlow } from "@/components/marketing/pointer-glow";
 import { AutoReveal } from "@/components/marketing/auto-reveal";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
-import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
+import { DeferredPwaInstallPrompt } from "@/components/pwa-install-prompt-deferred";
 import { EARLY_INSTALL_PROMPT_CAPTURE } from "@/lib/pwa/install-prompt-store";
 import { DesktopPageShell } from "@/components/layout/desktop-page-shell";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -316,7 +316,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Toaster />
               <PointerGlow />
               <AutoReveal />
-              <PwaInstallPrompt />
+              <DeferredPwaInstallPrompt />
               <ServiceWorkerRegistrar />
               {/* /api/analytics/visit is closed (M2.8 204 no-op); avoid sending empty beacons until rebuilt. */}
               <SiteVisitTracker enabled={false} />

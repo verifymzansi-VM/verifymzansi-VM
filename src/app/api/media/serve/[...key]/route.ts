@@ -3,7 +3,7 @@ import { S3Client, GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s
 import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 import { createLogger } from "@/lib/utils/logger";
 import { MEDIA_CACHE_CONTROL } from "@/lib/media/upload-policy";
-import { checkLocalRateLimit, getClientIp } from "@/lib/utils/rate-limit";
+import { checkPublicReadLimit } from "@/lib/utils/rate-limit";
 import { isPlaywrightFoundationCopy } from "@/lib/supabase/playwright-mode";
 import {
   isVideoContentType,
@@ -628,8 +628,8 @@ async function getMediaResponse(
   }
 
   // Rate-limit: generous threshold (public CDN-cached content).
-  const ip = getClientIp(request);
-  const rl = checkLocalRateLimit(ip, "media:serve", 300);
+  // 300 a minute per browser, 3,000 per shared (mobile network) address.
+  const rl = checkPublicReadLimit(request, "media:serve", 300);
   if (rl.limited) {
     return NextResponse.json(
       { error: "Too many requests" },

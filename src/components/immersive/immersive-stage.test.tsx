@@ -89,6 +89,50 @@ describe("ImmersiveStage full screen", () => {
     Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
   });
 
+  it("a failure to leave full screen is ignored: the zoom gallery stays closed", async () => {
+    const exit = vi.fn().mockRejectedValue(new Error("Not allowed"));
+    Object.defineProperty(document, "exitFullscreen", { configurable: true, value: exit });
+    render(
+      <ImmersiveStage
+        slide={slide}
+        active
+        mediaIndex={0}
+        onMediaIndexChange={vi.fn()}
+        onVideoViewRecorded={vi.fn()}
+        autoplay={false}
+      />
+    );
+    const frame = screen.getByRole("button", { name: "Next photo or video" }).parentElement!;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: frame });
+    try {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "View full screen" }));
+      });
+      expect(exit).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
+    }
+  });
+
+  it("a failure to enter full screen opens the zoom gallery instead", async () => {
+    HTMLElement.prototype.requestFullscreen = vi.fn().mockRejectedValue(new Error("Denied"));
+    render(
+      <ImmersiveStage
+        slide={slide}
+        active
+        mediaIndex={0}
+        onMediaIndexChange={vi.fn()}
+        onVideoViewRecorded={vi.fn()}
+        autoplay={false}
+      />
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "View full screen" }));
+    });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("a click on the photo opens the zoom gallery", () => {
     HTMLElement.prototype.requestFullscreen = vi.fn().mockResolvedValue(undefined);
     render(

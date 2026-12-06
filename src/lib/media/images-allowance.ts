@@ -1,5 +1,11 @@
 import "server-only";
 
+import {
+  counterStore,
+  IMAGES_FREE_MONTHLY_TRANSFORMATIONS,
+  PHOTOS_MONTHLY_ALERT_AT,
+} from "../monitoring/free-plan-limits";
+import { scheduleBackgroundTask } from "../utils/background-task";
 import { createLogger } from "../utils/logger";
 
 /**
@@ -28,7 +34,6 @@ import { createLogger } from "../utils/logger";
  * nothing is counted.
  */
 
-export const IMAGES_FREE_MONTHLY_TRANSFORMATIONS = 5000;
 export const PHOTO_COPY_BUDGET = Math.floor(IMAGES_FREE_MONTHLY_TRANSFORMATIONS * 0.6);
 
 const KEY_PREFIX = "images-transformations:";
@@ -36,16 +41,6 @@ const KEY_PREFIX = "images-transformations:";
 const COUNTER_TTL_SECONDS = 40 * 24 * 60 * 60;
 
 const log = createLogger("ImagesAllowance");
-
-interface CounterStore {
-  get(key: string): Promise<string | null>;
-  put(key: string, value: string, options: { expirationTtl: number }): Promise<void>;
-}
-
-function isCounterStore(value: unknown): value is CounterStore {
-  const store = value as { get?: unknown; put?: unknown } | null;
-  return !!store && typeof store.get === "function" && typeof store.put === "function";
-}
 
 /** The counter key of the calendar month (UTC) that `now` falls in. */
 export function imagesUsageKey(now: Date): string {
@@ -56,18 +51,6 @@ export function imagesUsageKey(now: Date): string {
 function parseCount(raw: string | null): number {
   const count = raw === null ? 0 : Number(raw);
   return Number.isSafeInteger(count) && count >= 0 ? count : IMAGES_FREE_MONTHLY_TRANSFORMATIONS;
-}
-
-/** null: not on Workers. undefined: on Workers without the KV binding. */
-async function counterStore(): Promise<CounterStore | null | undefined> {
-  let environment: Record<string, unknown>;
-  try {
-    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
-    environment = (await getCloudflareContext({ async: true })).env as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-  return isCounterStore(environment.OTP_RATE_LIMITS) ? environment.OTP_RATE_LIMITS : undefined;
 }
 
 export interface ImagesAllowance {
@@ -114,8 +97,17 @@ export async function openImagesAllowance(now = new Date()): Promise<ImagesAllow
     try {
       // Re-read just before writing; KV is eventually consistent, so the count
       // stays approximate (see above).
-      const latest = parseCount(await store.get(key));
-      await store.put(key, String(next(latest)), { expirationTtl: COUNTER_TTL_SECONDS });
+      const count = next(parseCount(await store.get(key)));
+      await store.put(key, String(count), { expirationTtl: COUNTER_TTL_SECONDS });
+      // The 4,000 alert (owner decision Q6), once a month, after the response.
+      if (count >= PHOTOS_MONTHLY_ALERT_AT)
+        scheduleBackgroundTask(
+          Promise.all([import("../monitoring/cost-alerts"), import("../services/email")]).then(
+            ([alerts, email]) =>
+              alerts.notePhotoTransformations(count, now, email.sendStaffOperationsEmail)
+          ),
+          "photo cost alert"
+        );
     } catch (error) {
       log.warn(what, failure(error));
     }

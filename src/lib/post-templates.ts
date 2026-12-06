@@ -4,7 +4,7 @@ import { DEFAULT_LISTING_CONTACT_METHODS, withListingEnquiry } from "@/lib/forms
 import type { ListingDraftData } from "@/lib/post-drafts/storage";
 
 /**
- * Post templates (business tools plan section 4, SHOW_POST_TEMPLATES): a
+ * Post templates (business tools plan section 4): a
  * reusable starting point for Market listings. A template keeps the "Post an
  * item" form's fields the plan lists (the autosaved draft's shape, see
  * ListingDraftData), never photos, video, title, prices, numbers or the

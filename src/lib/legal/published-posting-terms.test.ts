@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { getPublishedPostingTerms, assertPublishedPostingTerms } from "./published-posting-terms";
 import { buildTermsTextSections } from "./terms-text";
 import manifest from "./terms-documents/catalogue.json";
-import { PACKAGES_ON_SALE, RETAIL_OFFERS } from "@/lib/constants/pricing";
+import { RETAIL_OFFERS } from "@/lib/constants/pricing";
 import { PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS } from "@/lib/billing/slot-packages";
 import { buildCommercialCatalog, buildFoundationCommercialCatalog } from "@/lib/commercial/plans";
 import { POSTS_PER_SLOT_PER_30_DAYS } from "@/lib/billing/slot-checkout";
@@ -77,12 +77,11 @@ it("keeps the site's price constants in step with the active Terms", () => {
   const wasPrices = RETAIL_OFFERS.filter((offer) => offer.compareAtCents !== undefined);
   for (const offer of wasPrices)
     expect(noDiscounts, `${rand(offer.compareAtCents!)} was-price`).toBe(false);
-  // Multi-listing prices are shown (PACKAGES_ON_SALE is on in production by
-  // the owner's decision of 22 November 2026: hide nothing before launch),
-  // while the active Terms may not state them yet; packages are sold only once
-  // the database's packages sales switch is on. Whatever per-slot price the
-  // Terms state must be the site's price, never another.
-  expect(PACKAGES_ON_SALE).toBe(true);
+  // Multi-listing prices are shown (the owner's decision of 22 November 2026:
+  // hide nothing before launch), while the active Terms may not state them
+  // yet; packages are sold only once the database's packages sales switch is
+  // on. Whatever per-slot price the Terms state must be the site's price, never
+  // another.
   const slotPrice = `${rand(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} per slot`;
   const individual = RETAIL_OFFERS.find((offer) => offer.durationDays === 30);
   const individualSlot = `${rand(individual!.priceCents)} per slot`;

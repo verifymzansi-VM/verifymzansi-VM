@@ -16,10 +16,7 @@ export function verifyFoundationDeploymentConnection(
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY !== connection.publishableKey
   )
     throw new Error("Public and server settings must identify the approved London project");
-  if (
-    !/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(env.FOUNDATION_SUPABASE_SECRET_KEY ?? "") ||
-    env.SUPABASE_SERVICE_ROLE_KEY !== env.FOUNDATION_SUPABASE_SECRET_KEY
-  )
-    throw new Error("The foundation server credential and compatibility alias must match");
+  if (!/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(env.FOUNDATION_SUPABASE_SECRET_KEY ?? ""))
+    throw new Error("The foundation server credential is missing or malformed");
   return connection;
 }

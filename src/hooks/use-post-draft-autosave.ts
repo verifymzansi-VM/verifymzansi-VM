@@ -126,6 +126,21 @@ export function usePostDraftAutosave<T>(
     serverQueue.current = serverQueue.current.then(request, request);
   }, []);
 
+  // A delete waiting behind a save still on its way. Closing the tab would
+  // lose it (the draft would come back), so leaving the page sends it at once
+  // with keepalive instead of waiting.
+  const pendingDelete = useRef<{ flow: DraftFlow; owner: string } | null>(null);
+  useEffect(() => {
+    const flush = () => {
+      const waiting = pendingDelete.current;
+      if (!waiting) return;
+      pendingDelete.current = null;
+      void deleteFromServer(waiting.flow, waiting.owner);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
+
   const serverSync = useDebouncedCallback((step: number, data: T) => {
     if (!userId || !enabled || !restoreRef.current?.canSync) return;
     queueServer(() => saveToServer<T>(flow, userId, step, data));
@@ -176,7 +191,14 @@ export function usePostDraftAutosave<T>(
     restoreRef.current = null;
     setLastSavedAt(null);
     clearDraft(flow, userId);
-    queueServer(() => deleteFromServer(flow, userId));
+    const waiting = { flow, owner: userId };
+    pendingDelete.current = waiting;
+    queueServer(async () => {
+      // Already sent when the page was left.
+      if (pendingDelete.current !== waiting) return;
+      pendingDelete.current = null;
+      await deleteFromServer(flow, userId);
+    });
   }, [userId, flow, save, serverSync, queueServer]);
 
   /* Cancel pending saves on unmount */

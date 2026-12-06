@@ -16,7 +16,7 @@ describe("DashboardSidebar", () => {
     expect(link).toHaveAttribute("aria-current", "page");
   });
 
-  it("links the Performance page (SHOW_OWNER_METRICS) on the sidebar and the phone strip", () => {
+  it("links the Performance page on the sidebar and the phone strip", () => {
     const { unmount } = render(<DashboardSidebar onSignOut={vi.fn()} />);
     expect(screen.getByRole("link", { name: /Performance/i })).toHaveAttribute(
       "href",

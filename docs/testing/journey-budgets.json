@@ -1,0 +1,65 @@
+{
+  "about": "Speed budgets per journey and the planning figures the data-volume test seeds from. Used by scripts/data-volume-test.mjs (pnpm test:data-volume); explained in docs/testing/capacity-model.md.",
+  "planningFigures": {
+    "source": "Owner's approved planning figures (item 58); tests use 5 times these.",
+    "multiplier": 5,
+    "signupsPerDay": 30,
+    "stages": [
+      { "month": 0, "label": "launch", "visitorsPerDay": 300, "postsPerDay": 10 },
+      { "month": 6, "label": "6 months", "visitorsPerDay": 2500, "postsPerDay": 50 },
+      { "month": 12, "label": "12 months", "visitorsPerDay": 8000, "postsPerDay": 150 }
+    ]
+  },
+  "assumptions": {
+    "source": "Working assumptions, not owner figures. Change them here; the model and the test follow.",
+    "slotDays": 30,
+    "endedPostGraceDays": 3,
+    "reviewBacklogDays": 2,
+    "enquiriesPerVisitor": 0.02,
+    "photosPerPost": 3,
+    "businessShare": 0.15,
+    "busiestOwnerPosts": 250,
+    "busiestOwnerEnquiries": 1000
+  },
+  "benchmarks": {
+    "read": {
+      "budgetMs": 200,
+      "source": "Google PageSpeed guidance: keep server response time under 200 ms. Applied to each database command a page waits on, so the whole page can still meet web.dev's 'good' time to first byte (800 ms) with the Cloudflare-to-London round trip and rendering on top."
+    },
+    "write": {
+      "budgetMs": 1000,
+      "source": "Under 1 s for an action the person has just asked for (Nielsen's 1-second limit for keeping the flow of thought), measured as database time of the command."
+    }
+  },
+  "journeys": [
+    { "id": "visit-home", "title": "Visit the home page", "kind": "read", "budgetMs": 200 },
+    { "id": "browse", "title": "Browse and search posts", "kind": "read", "budgetMs": 200 },
+    { "id": "open-post", "title": "Open a post", "kind": "read", "budgetMs": 200 },
+    {
+      "id": "my-posts",
+      "title": "A member's posts, enquiries and dashboard",
+      "kind": "read",
+      "budgetMs": 200
+    },
+    { "id": "staff-review", "title": "Staff review queues", "kind": "read", "budgetMs": 200 },
+    {
+      "id": "sign-up",
+      "title": "Sign up (the account row and its triggers)",
+      "kind": "write",
+      "budgetMs": 1000
+    },
+    {
+      "id": "post-item",
+      "title": "Post an item (create the draft)",
+      "kind": "write",
+      "budgetMs": 1000
+    },
+    { "id": "send-enquiry", "title": "Send an enquiry", "kind": "write", "budgetMs": 1000 },
+    {
+      "id": "pay-slot",
+      "title": "Pay for a slot (start the checkout)",
+      "kind": "write",
+      "budgetMs": 1000
+    }
+  ]
+}

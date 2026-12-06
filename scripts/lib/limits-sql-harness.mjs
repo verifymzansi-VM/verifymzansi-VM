@@ -66,9 +66,13 @@ export function emailOfLength(n) {
   return value;
 }
 
-/** Opens the replayed schema with the fixtures; the caller closes `db`. */
-export async function openLimitsDb() {
-  const { db } = await replayFoundation();
+/**
+ * Opens the replayed schema with the fixtures; the caller closes `db`. With
+ * `db`, uses that already replayed database (the data-volume test's real
+ * Postgres) instead; with `through`, the embedded replay stops after that update.
+ */
+export async function openLimitsDb({ db: given, through } = {}) {
+  const db = given ?? (await replayFoundation({ through })).db;
   await db.exec(FIXTURES);
 
   const one = async (sql, params) => Object.values((await db.query(sql, params)).rows[0] ?? {})[0];
@@ -78,7 +82,8 @@ export async function openLimitsDb() {
   /**
    * Runs `sql` as `role` (null: the database owner, for internal helpers that
    * no API role may call); with `user`, under that user's JWT claims (staff
-   * users carry AAL2 and a fresh authenticator-app proof; `user.amr` sets the
+   * users, and members given an authenticator app by `withAuthenticator`,
+   * carry AAL2 and a fresh authenticator-app proof; `user.amr` sets the
    * sign-in methods).
    */
   async function as(role, sql, user) {
@@ -87,9 +92,9 @@ export async function openLimitsDb() {
           sub: user.id,
           role: "authenticated",
           session_id: user.session,
-          aal: user.staff ? "aal2" : "aal1",
+          aal: user.staff || user.aal2 ? "aal2" : "aal1",
           is_anonymous: false,
-          ...(user.staff
+          ...(user.staff || user.aal2
             ? { amr: [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) }] }
             : {}),
           ...(user.amr ? { amr: user.amr } : {}),
@@ -107,6 +112,17 @@ export async function openLimitsDb() {
     }
   }
 
+  /**
+   * A member with a verified authenticator app, signed in with its code: an
+   * organisation administrator or a business with a live sticker must have one
+   * (20261206090400_session_limits_and_member_second_step.sql).
+   */
+  async function withAuthenticator(user) {
+    await db.exec(`insert into auth.mfa_factors(user_id,factor_type,status) values(${lit(user.id)},'totp','verified');
+      update auth.sessions set aal='aal2' where id=${lit(user.session)};`);
+    return { ...user, aal2: true };
+  }
+
   /** The owner writes `sql` with triggers and foreign-key checks off (fixtures). */
   const seed = (sql) =>
     db.exec(`set session_replication_role=replica;\n${sql}\nset session_replication_role=origin;`);
@@ -118,6 +134,7 @@ export async function openLimitsDb() {
     staff,
     as,
     seed,
+    withAuthenticator,
     asMember: (user, sql) => as("authenticated", sql, user),
     asStaff: (user, sql) => as("authenticated", sql, user),
     asService: (sql) => as("service_role", sql),

@@ -2,19 +2,31 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ListingDetailPage from "./page";
 
-const { mockNotFound, listingDetail, publicDetail, readCollection } = vi.hoisted(() => ({
+const {
+  mockNotFound,
+  listingDetail,
+  publicDetail,
+  readCollection,
+  storefrontSeller,
+  readAffiliations,
+} = vi.hoisted(() => ({
   mockNotFound: vi.fn(() => {
     throw new Error("notFound");
   }),
   listingDetail: vi.fn(),
   publicDetail: vi.fn(),
   readCollection: vi.fn(),
+  storefrontSeller: vi.fn(async () => null),
+  readAffiliations: vi.fn(async () => []),
 }));
 
 vi.mock("@/lib/foundation/marketplace-server", () => ({
   restoredListingDetail: listingDetail,
   restoredPublicDetail: publicDetail,
-  restoredStorefrontSeller: async () => null,
+  restoredStorefrontSeller: storefrontSeller,
+}));
+vi.mock("@/lib/foundation/public-business-affiliations", () => ({
+  readRestoredBusinessAffiliations: readAffiliations,
 }));
 vi.mock("@/lib/foundation/marketplace-read", () => ({ readRestoredCollection: readCollection }));
 vi.mock("@/lib/foundation/server-public", () => ({ foundationServerPublicApi: () => "api" }));
@@ -149,6 +161,22 @@ describe("ListingDetailPage", () => {
         price: "1500.00",
       });
     });
+  });
+
+  it("reads the storefront and organisation tags with the post, not after it", async () => {
+    let finishPostRead!: (value: unknown) => void;
+    listingDetail.mockReturnValue(new Promise((resolve) => (finishPostRead = resolve)));
+    publicDetail.mockResolvedValue(null);
+    readCollection.mockResolvedValue({ rows: [], total: 0 });
+    const rendering = ListingDetailPage({ params: Promise.resolve({ id: "listing-7" }) });
+    await vi.waitFor(() => expect(storefrontSeller).toHaveBeenCalledWith("listing-7"));
+    await vi.waitFor(() => expect(readAffiliations).toHaveBeenCalledWith("api", ["listing-7"]));
+    // Similar posts need the post's category, so they wait for it.
+    expect(readCollection).not.toHaveBeenCalled();
+    finishPostRead({ id: "listing-7", owner_id: "", title: "Bike", category: "sport", photos: [] });
+    render(await rendering);
+    expect(screen.getByText("Listing Detail Mock")).toBeInTheDocument();
+    expect(storefrontSeller).toHaveBeenCalledTimes(1);
   });
 
   it("calls notFound when the listing is missing", async () => {

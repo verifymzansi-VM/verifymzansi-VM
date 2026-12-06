@@ -7,7 +7,6 @@ import {
   shownLikeCount,
 } from "./content-like-button";
 
-vi.mock("@/lib/hidden-features", () => ({ SHOW_ENGAGEMENT_TOTALS: true }));
 vi.mock("@/lib/analytics/commercial-events", () => ({ trackContactAction: vi.fn() }));
 vi.mock("@/lib/utils/csrf-client", () => ({
   ensureCsrfTokenReady: vi.fn().mockResolvedValue(undefined),

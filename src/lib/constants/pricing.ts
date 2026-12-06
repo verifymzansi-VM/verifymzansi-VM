@@ -1,6 +1,7 @@
 import type { MarketplaceArea, PlanTier, RetailPlanTier } from "@/types/enums";
 import { formatRandAmount } from "@/lib/utils/format";
 import { getStablePlanId } from "@/lib/constants/plan-ids";
+import { factPriceCents } from "@/lib/constants/facts";
 
 export const ACTIVE_MARKETPLACE_AREAS = [
   "MZANSI_MARKET",
@@ -8,7 +9,7 @@ export const ACTIVE_MARKETPLACE_AREAS = [
   "PROMOTIONS_EVENTS",
 ] as const satisfies readonly MarketplaceArea[];
 
-export function isActiveMarketplaceArea(area: MarketplaceArea): boolean {
+function isActiveMarketplaceArea(area: MarketplaceArea): boolean {
   return (ACTIVE_MARKETPLACE_AREAS as readonly MarketplaceArea[]).includes(area);
 }
 
@@ -64,14 +65,15 @@ export interface RetailOffer {
  * each 30 days, in any section, with no discount for longer terms. Every term
  * is a fixed number of days from the confirmed payment, never calendar months.
  * The database catalogue decides what is on sale; these are the prices shown
- * while nothing is (and the display fallback).
+ * while nothing is (and the display fallback), read from the database's
+ * facts.json (individual_30d, individual_90d, individual_180d).
  */
 export const RETAIL_OFFERS: readonly RetailOffer[] = [
   {
     tier: "month",
     planCode: "RETAIL_30D",
     label: "30 Days",
-    priceCents: 6900,
+    priceCents: factPriceCents("individual_30d"),
     durationDays: 30,
     promoLabel: "",
   },
@@ -79,7 +81,7 @@ export const RETAIL_OFFERS: readonly RetailOffer[] = [
     tier: "quarter",
     planCode: "RETAIL_90D",
     label: "90 Days",
-    priceCents: 20700,
+    priceCents: factPriceCents("individual_90d"),
     durationDays: 90,
     promoLabel: "",
   },
@@ -87,24 +89,11 @@ export const RETAIL_OFFERS: readonly RetailOffer[] = [
     tier: "half_year",
     planCode: "RETAIL_180D",
     label: "180 Days",
-    priceCents: 41400,
+    priceCents: factPriceCents("individual_180d"),
     durationDays: 180,
     promoLabel: "",
   },
 ];
-
-/**
- * Multi-listing and Business Sponsor packages are not sold under posting-v4
- * (Pricing v2: their prices are published only with a terms version that
- * states them). If set to false, the pricing, multi-listing and Advertise pages
- * and the posting flow show no multi-listing plans and no sponsor fees.
- *
- * True in production and every build (owner's decision of 22 November 2026:
- * hide nothing before launch). Selling a package also depends on the
- * database's packages sales switch (private.slot_package_sales), which only the owner
- * turns on. Typed as `boolean` so the code for both states still type-checks.
- */
-export const PACKAGES_ON_SALE: boolean = true;
 
 const RETAIL_FEATURES: PlanDefinition["features"] = {
   maxPhotos: 10,
@@ -152,8 +141,9 @@ export interface SponsorProgrammePrice {
   price180Cents: number;
 }
 
-/** R150 per place per 30 days, for 90 or 180 days, from 10 places. */
-export const SPONSOR_PLACE_PRICE_CENTS_PER_30_DAYS = 15_000;
+/** R150 per place per 30 days, for 90 or 180 days, from 10 places
+ * (facts.json sponsor_place). */
+export const SPONSOR_PLACE_PRICE_CENTS_PER_30_DAYS = factPriceCents("sponsor_place");
 export const SPONSOR_PROGRAMME_PRICES: readonly SponsorProgrammePrice[] = [
   10, 25, 50, 100, 250,
 ].map((capacity) => ({

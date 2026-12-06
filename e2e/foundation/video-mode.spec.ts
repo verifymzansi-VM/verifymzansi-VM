@@ -208,7 +208,7 @@ test("a tap on hidden controls shows them and keeps playing; the next tap pauses
   await page.clock.fastForward(4500);
   await expect(root).toHaveAttribute("data-chrome", "hidden");
 
-  await page.getByRole("button", { name: "Pause video" }).click();
+  await page.getByRole("button", { name: "Show controls" }).click();
   await expect(root).toHaveAttribute("data-chrome", "shown");
   expect(await paused()).toBe(false);
 
@@ -332,7 +332,7 @@ test("controls brought back with a tap fade again 4 s later", async ({ page }) =
   const root = page.locator("[data-chrome]");
   await page.clock.fastForward(4500);
   await expect(root).toHaveAttribute("data-chrome", "hidden");
-  await page.getByRole("button", { name: "Pause video" }).click();
+  await page.getByRole("button", { name: "Show controls" }).click();
   await expect(root).toHaveAttribute("data-chrome", "shown");
   await page.clock.fastForward(4500);
   await expect(root).toHaveAttribute("data-chrome", "hidden");

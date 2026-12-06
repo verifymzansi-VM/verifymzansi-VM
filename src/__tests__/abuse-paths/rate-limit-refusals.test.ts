@@ -70,12 +70,6 @@ vi.mock("@/lib/foundation/request-route", () => ({
   },
 }));
 vi.mock("@/lib/foundation/service-api", () => ({ createFoundationServiceApi: () => ({ rpc }) }));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => {
-    work.commands.push("retired-admin");
-    throw new Error("retired backend");
-  },
-}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
     work.commands.push("retired-server");

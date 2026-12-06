@@ -29,6 +29,15 @@ begin
       where s.user_id = c.subject_id and s.role = 'admin' and s.revoked_at is null) then
     raise exception 'End this person''s admin role first' using errcode = 'PT409', detail = 'subject_is_admin';
   end if;
+  if d.action = 'restrict_account' and d.payload ? 'identity_fact_id' then
+    lock table private.staff_roles in share mode;
+    if exists(select 1 from private.accepted_identity_facts f
+        join private.accepted_identity_facts o on o.identity_hmac = f.identity_hmac
+        join private.staff_roles s on s.user_id = o.owner_id and s.role = 'admin' and s.revoked_at is null
+        where f.id::text = d.payload->>'identity_fact_id') then
+      raise exception 'End this person''s admin role first' using errcode = 'PT409', detail = 'subject_is_admin';
+    end if;
+  end if;
   update private.decisions set status = 'approved', approved_by = actor, approved_at = statement_timestamp()
   where id = d.id;
   update private.evidence_cases set status = 'decided', version = version + 1, claimed_by = null, claim_expires_at = null,claim_nonce=null

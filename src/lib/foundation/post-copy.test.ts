@@ -7,8 +7,6 @@ import { createFoundationRouteContext } from "./request-route";
 import { checkRateLimit } from "../utils/rate-limit";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 
-const switches = vi.hoisted(() => ({ SHOW_POST_COPY: true }));
-vi.mock("../hidden-features", () => switches);
 vi.mock("./request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("./runtime-connection", () => ({ readFoundationRuntimeConnection: () => ({}) }));
 vi.mock("../utils/rate-limit", () => ({
@@ -35,7 +33,6 @@ function request(body: unknown = { operationId: op }, valid = true) {
 }
 beforeEach(() => {
   vi.clearAllMocks();
-  switches.SHOW_POST_COPY = true;
   vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false });
   vi.mocked(createFoundationRouteContext).mockReturnValue({
@@ -59,12 +56,6 @@ describe("POST /api/listings/[id]/copy", () => {
       { p_post: id, p_request: op },
       { get: false }
     );
-  });
-
-  it("is not there while the switch is off", async () => {
-    switches.SHOW_POST_COPY = false;
-    expect((await handlePostCopy(request(), id)).status).toBe(404);
-    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("refuses forged input and a missing CSRF token before any command", async () => {
@@ -143,10 +134,8 @@ describe("readStaffCopyFacts", () => {
     expect((await readStaffCopyFacts(api, [draft])).size).toBe(0);
   });
 
-  it("reads nothing with the switch off or no claimed post", async () => {
+  it("reads nothing with no claimed post", async () => {
     expect((await readStaffCopyFacts(api, [])).size).toBe(0);
-    switches.SHOW_POST_COPY = false;
-    expect((await readStaffCopyFacts(api, [draft])).size).toBe(0);
     expect(rpc).not.toHaveBeenCalled();
   });
 });
@@ -164,10 +153,8 @@ describe("readMyCopyDrafts", () => {
     expect(drafts.get(draft)).toBe("2026-12-05T10:00:00+00:00");
   });
 
-  it("reads nothing with the switch off, and shows nothing when the read fails", async () => {
+  it("shows nothing when the read fails", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { code: "42501" } });
-    expect((await readMyCopyDrafts(api)).size).toBe(0);
-    switches.SHOW_POST_COPY = false;
     expect((await readMyCopyDrafts(api)).size).toBe(0);
     expect(rpc).toHaveBeenCalledTimes(1);
   });

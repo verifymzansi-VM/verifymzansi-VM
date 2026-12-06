@@ -11,8 +11,6 @@ import {
   PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS,
   packageTotalCents,
 } from "@/lib/billing/slot-packages";
-import { SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
-import { cn } from "@/lib/utils";
 import { MultiListingPlans } from "@/components/billing/multi-listing-plans";
 
 const PROPOSAL_HREF = "/contact?topic=organisation_proposal";
@@ -71,8 +69,7 @@ export function EnterprisePricing({
       priceHref: "#programme-prices",
       priceCta: "See sponsor fees",
     },
-    // The sponsor offer is on hold (src/lib/hidden-features.ts).
-  ].filter((pkg) => SHOW_SPONSOR_OFFER || pkg.name !== "Business Sponsor");
+  ];
 
   return (
     <section
@@ -86,18 +83,13 @@ export function EnterprisePricing({
             Choose the package that fits
           </h2>
           <p className="section-lede">
-            {packages.length === 3 ? "Three" : "Two"} ways to advertise, depending on who you are
-            and how much you need to list. See who each one is for, then go straight to its prices.
+            Three ways to advertise, depending on who you are and how much you need to list. See who
+            each one is for, then go straight to its prices.
           </p>
         </div>
       </div>
 
-      <ul
-        className={cn(
-          "mt-6 grid gap-4",
-          packages.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2"
-        )}
-      >
+      <ul className="mt-6 grid gap-4 lg:grid-cols-3">
         {packages.map(
           ({ icon: Icon, name, who, price, per, detail, href, priceHref, priceCta }) => (
             <li
@@ -138,60 +130,54 @@ export function EnterprisePricing({
         <MultiListingPlans onlineMaxCents={onlineMaxCents} />
       </div>
 
-      {SHOW_SPONSOR_OFFER ? (
-        <div id="programme-prices" className="mt-4 scroll-mt-28 space-y-4">
-          <div className="overflow-hidden rounded-2xl border border-border/70">
-            <table className="w-full text-sm">
-              <caption className="bg-muted/60 px-4 py-3 text-left font-semibold text-foreground">
-                Sponsor fee (total for the term)
-              </caption>
-              <thead>
-                <tr className="border-t border-border/60 text-left text-muted-foreground">
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    Businesses
-                  </th>
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    90 days
-                  </th>
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    180 days
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {SPONSOR_PROGRAMME_PRICES.map((row) => (
-                  <tr key={row.capacity} className="border-t border-border/60">
-                    <th scope="row" className="px-4 py-2.5 text-left font-semibold">
-                      Up to {row.capacity}
-                    </th>
-                    <td className="px-4 py-2.5 tabular-nums">
-                      {formatPlanPrice(row.price90Cents)}
-                    </td>
-                    <td className="px-4 py-2.5 tabular-nums">
-                      {formatPlanPrice(row.price180Cents)}
-                    </td>
-                  </tr>
-                ))}
-                <tr className="border-t border-border/60">
+      <div id="programme-prices" className="mt-4 scroll-mt-28 space-y-4">
+        <div className="overflow-hidden rounded-2xl border border-border/70">
+          <table className="w-full text-sm">
+            <caption className="bg-muted/60 px-4 py-3 text-left font-semibold text-foreground">
+              Sponsor fee (total for the term)
+            </caption>
+            <thead>
+              <tr className="border-t border-border/60 text-left text-muted-foreground">
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Businesses
+                </th>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  90 days
+                </th>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  180 days
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {SPONSOR_PROGRAMME_PRICES.map((row) => (
+                <tr key={row.capacity} className="border-t border-border/60">
                   <th scope="row" className="px-4 py-2.5 text-left font-semibold">
-                    More than {sponsorMax.capacity}
+                    Up to {row.capacity}
                   </th>
-                  <td colSpan={2} className="px-4 py-2.5 text-muted-foreground">
-                    Custom proposal
-                  </td>
+                  <td className="px-4 py-2.5 tabular-nums">{formatPlanPrice(row.price90Cents)}</td>
+                  <td className="px-4 py-2.5 tabular-nums">{formatPlanPrice(row.price180Cents)}</td>
                 </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Includes {SPONSOR_PROGRAMME_ADMINS} named administrators. Nothing renews or charges
-            automatically.
-          </p>
-          <Button asChild variant="outline" className="h-11 w-full rounded-full sm:w-auto">
-            <Link href={PROPOSAL_HREF}>Request a sponsor proposal</Link>
-          </Button>
+              ))}
+              <tr className="border-t border-border/60">
+                <th scope="row" className="px-4 py-2.5 text-left font-semibold">
+                  More than {sponsorMax.capacity}
+                </th>
+                <td colSpan={2} className="px-4 py-2.5 text-muted-foreground">
+                  Custom proposal
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-      ) : null}
+        <p className="text-xs text-muted-foreground">
+          Includes {SPONSOR_PROGRAMME_ADMINS} named administrators. Nothing renews or charges
+          automatically.
+        </p>
+        <Button asChild variant="outline" className="h-11 w-full rounded-full sm:w-auto">
+          <Link href={PROPOSAL_HREF}>Request a sponsor proposal</Link>
+        </Button>
+      </div>
     </section>
   );
 }

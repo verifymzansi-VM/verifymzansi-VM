@@ -35,6 +35,7 @@ vi.mock("@aws-sdk/client-s3", () => ({
 
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkLocalRateLimit: mockCheckLocalRateLimit,
+  checkPublicReadLimit: mockCheckLocalRateLimit,
   checkRateLimit: vi.fn().mockResolvedValue({ limited: false }),
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
   getClientRateLimitIdentity: vi.fn().mockReturnValue({ key: "ip:127.0.0.1" }),

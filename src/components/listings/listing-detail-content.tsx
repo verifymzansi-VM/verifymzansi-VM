@@ -37,7 +37,6 @@ import {
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import type { AccountVerificationStatus } from "@/types/enums";
 import { placeLine } from "@/lib/utils/place-line";
-import { SHOW_ENGAGEMENT_TOTALS } from "@/lib/hidden-features";
 import { POST_MEDIA_FIRST_SCREEN_HEIGHT } from "@/components/listings/poster-caption";
 import { PostLinks } from "@/components/listings/post-links";
 import {
@@ -323,12 +322,10 @@ export function ListingDetailContent({
                   <Calendar className="h-4 w-4" />
                   <time dateTime={listing.created_at}>{createdAt}</time>
                 </span>
-                {SHOW_ENGAGEMENT_TOTALS ? (
-                  <span className="flex items-center gap-1">
-                    <Eye className="h-4 w-4" />
-                    {viewCount} {viewCount === 1 ? "view" : "views"}
-                  </span>
-                ) : null}
+                <span className="flex items-center gap-1">
+                  <Eye className="h-4 w-4" />
+                  {viewCount} {viewCount === 1 ? "view" : "views"}
+                </span>
               </div>
             </div>
 

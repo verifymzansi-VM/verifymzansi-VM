@@ -444,11 +444,15 @@ test.describe("staff review with an authenticator", () => {
       await staffCommandOutcome(copy, "get_frontend_privacy_queue", privacyQueue, freshAdmin.token)
     ).toBe("allowed");
 
-    // On the website: the staff pages send the person to the two-step page.
+    // On the website: the staff pages send the person to the two-step page
+    // (before the code, the member two-step page, which returns to it).
     const { outside, failures } = await guard(context);
     await signInBrowser(context, "moderator", { passwordOnly: true });
     await page.goto("/admin/moderation");
-    await page.waitForURL((url) => url.pathname === TWO_STEP_PATH);
+    await page.waitForURL(
+      (url) =>
+        url.pathname === "/account/two-step" && url.searchParams.get("next") === "/admin/moderation"
+    );
     const stale = await otherBrowser(browser, "moderator", { authenticatorAgeSeconds: 13 * 3600 });
     const sensitive = await otherBrowser(browser, "admin", { authenticatorAgeSeconds: 20 * 60 });
     try {
@@ -1105,7 +1109,7 @@ test.describe("staff review with an authenticator", () => {
     const { outside, failures } = await guard(context);
     await signInBrowser(context, "admin");
     await page.goto("/admin/operations");
-    // SHOW_STAFF_OPERATIONS is on: the page reads the live backend's staff command
+    // The page reads the live backend's staff command
     // (api.get_staff_operations_health) and shows every panel.
     await expect(page.getByRole("heading", { name: "Operations health" })).toBeVisible({
       timeout: 20_000,

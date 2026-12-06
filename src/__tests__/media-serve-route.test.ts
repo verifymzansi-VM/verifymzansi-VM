@@ -27,6 +27,7 @@ const { mockCheckLocalRateLimit } = vi.hoisted(() => ({
 
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkLocalRateLimit: mockCheckLocalRateLimit,
+  checkPublicReadLimit: mockCheckLocalRateLimit,
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
 }));
 
@@ -251,6 +252,50 @@ describe("GET /api/media/serve/[...key]", () => {
     expect(response.headers.get("Content-Length")).toBe("3");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
     expect(arrayBuffer).not.toHaveBeenCalled();
+  });
+
+  it("lets the edge and browsers keep a published photo for 7 days", async () => {
+    vi.stubGlobal("env", {
+      PUBLIC_BUCKET: {
+        get: async () => ({
+          size: 1,
+          etag: '"p"',
+          body: new ReadableStream({ start: (c) => c.close() }),
+          arrayBuffer: vi.fn(),
+        }),
+        head: vi.fn(),
+      },
+    });
+    const response = await GET(createRequest(), {
+      params: Promise.resolve({ key: ["media", "photo.jpg"] }),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=604800, immutable");
+  });
+
+  it("never lets a missing file or a storage failure be kept", async () => {
+    vi.stubGlobal("env", { PUBLIC_BUCKET: { get: async () => null, head: vi.fn() } });
+    // Outside production a binding miss is retried over the S3 API: missing there too.
+    mockSend.mockRejectedValue(Object.assign(new Error("missing"), { name: "NoSuchKey" }));
+    const missing = await GET(createRequest(), {
+      params: Promise.resolve({ key: ["media", "gone.jpg"] }),
+    });
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("Cache-Control")).toBe("private, no-store");
+
+    vi.stubGlobal("env", {
+      PUBLIC_BUCKET: {
+        get: async () => {
+          throw new Error("R2 down");
+        },
+        head: vi.fn(),
+      },
+    });
+    const failed = await GET(createRequest(), {
+      params: Promise.resolve({ key: ["media", "photo.jpg"] }),
+    });
+    expect(failed.status).toBe(500);
+    expect(failed.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("releases the R2 body on a conditional cache hit", async () => {

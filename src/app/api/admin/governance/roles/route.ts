@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createLogger } from "@/lib/utils/logger";
 import { checkSensitiveActionRateLimit } from "@/lib/utils/rate-limit";
 import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
+import { recordSecurityEvent, securityContext } from "@/lib/security/security-events";
 import {
   FoundationStaffCommandError,
   settleStaffCommand,
@@ -39,12 +40,15 @@ const roleChangeSchema = z.discriminatedUnion("action", [
  *
  * Propose, approve or reject a staff role change. Policy is enforced in the
  * database (internal.propose_frontend_staff_role and
- * internal.review_frontend_staff_role): promotions and removing an admin need
- * an independent admin's approval, an admin lowers a moderator or governor at
- * once, a governor may propose removing a moderator, and nobody changes their
- * own role.
+ * internal.review_frontend_staff_role): a promotion, lowering an admin, and a
+ * governor's proposal to remove a moderator wait for another staff member's
+ * approval (an admin's; a governor may also approve making a member a
+ * moderator); an admin lowers a moderator or governor at once; nobody changes
+ * their own role or approves their own proposal.
  *
- * Every action needs a second factor verified in the last 15 minutes.
+ * Every action needs a second factor verified in the last 15 minutes. A change
+ * that takes effect goes to the security log (staff.role_changed: who made it,
+ * the decision row and, for a proposal, a fingerprint of the person's email).
  */
 export async function POST(request: NextRequest) {
   return handleFoundationOwnerRoute({
@@ -113,6 +117,15 @@ export async function POST(request: NextRequest) {
                 : ["rejected", "withdrawn"].includes(r.status)
           )
       );
+      if (result.status === "applied")
+        recordSecurityEvent({
+          event: "staff.role_changed",
+          accountId: caller.accountId,
+          decisionId: result.id,
+          email: body.action === "propose" ? body.targetEmail : null,
+          reason: body.action === "propose" ? `to_${body.newRole}` : "approved",
+          ...securityContext(request),
+        });
       return { success: true, status: result.status, decisionId: result.id };
     },
   });

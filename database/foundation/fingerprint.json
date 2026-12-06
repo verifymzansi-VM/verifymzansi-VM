@@ -34,6 +34,10 @@
       "triggers": "422b386d7f4523d58a6b50ef88476192"
     },
     "pendingApplication": [
+      "20261206090100_money_lost_days_packages_follow_ups.sql",
+      "20261206090200_staff_governance_accounts_alerts_retention.sql",
+      "20261206090300_moderation_queue_checks_reviewer_once.sql",
+      "20261206090400_session_limits_and_member_second_step.sql",
       "20261206092356_social_share_postings.sql"
     ]
   },
@@ -41,7 +45,7 @@
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 154,
+  "updateCount": 158,
   "lastUpdate": "20261206092356_social_share_postings.sql",
   "categories": {
     "column_grants": {
@@ -49,28 +53,28 @@
       "fingerprint": "5e5623672e80b927048d8553487d5442"
     },
     "columns": {
-      "items": 1633,
-      "fingerprint": "4f36a84ae58d13d701e2b92295e03a82"
+      "items": 1635,
+      "fingerprint": "8154f661b904b12b135a027bea168688"
     },
     "constraints": {
-      "items": 1403,
-      "fingerprint": "ee4e2b7821246a81e64188db2f8190ee"
+      "items": 1406,
+      "fingerprint": "9e36b31ef6335e769ec7312f0ea8e3ce"
     },
     "event_triggers": {
       "items": 1,
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1318,
-      "fingerprint": "2812f0d3eedf0959d871f9536fa3a92b"
+      "items": 1319,
+      "fingerprint": "69f6efcf01303ba272894528a3f93245"
     },
     "function_grants": {
       "items": 956,
-      "fingerprint": "2e46201a3e2eb8fcce086aa166c66d9f"
+      "fingerprint": "cfba13fe0476b630e0d7f5373b985b3e"
     },
     "function_metadata": {
-      "items": 1318,
-      "fingerprint": "19b805dc04d287ab42090f9bcd808209"
+      "items": 1319,
+      "fingerprint": "8f5594071ae52de2c936124957c3a18e"
     },
     "indexes": {
       "items": 653,
@@ -89,8 +93,8 @@
       "fingerprint": "a68294e7a9bcf7c20492a72f7c724252"
     },
     "triggers": {
-      "items": 163,
-      "fingerprint": "c5391a894c0c0448308e911b102acf94"
+      "items": 164,
+      "fingerprint": "a940a8dae8eefd39864d1ba73ef4dd16"
     }
   }
 }

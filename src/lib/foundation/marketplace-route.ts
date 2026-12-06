@@ -6,7 +6,7 @@ import {
   readRestoredCollection,
   type PublicCollection,
 } from "./marketplace-read";
-import { checkLocalRateLimit, getClientIp } from "../utils/rate-limit";
+import { checkPublicReadLimit } from "../utils/rate-limit";
 import { createLogger } from "../utils/logger";
 
 const log = createLogger("PublicMarketplace");
@@ -15,7 +15,7 @@ export async function restoredMarketplaceResponse(
   collection: PublicCollection
 ) {
   const headers = { "Cache-Control": "private, no-store" };
-  const rate = checkLocalRateLimit(getClientIp(request), `${collection}:read`, 120);
+  const rate = checkPublicReadLimit(request, `${collection}:read`, 120);
   if (rate.limited)
     return NextResponse.json(
       { error: "Too many requests. Please try again later." },

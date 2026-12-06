@@ -128,7 +128,10 @@ const billingSchema = z.strictObject({
         slot_capacity: z.number().int().positive(),
         max_photos: z.number().int().positive(),
         max_videos: z.number().int().nonnegative(),
-        // Optional: paid add-ons were removed (item 37); the database may drop it.
+        // Optional: paid add-ons were removed (item 37) and the database no
+        // longer sends it. Keep it optional: the reviewed rollback of
+        // 20261125044115_retire_paid_addons.sql puts it back and relies on this
+        // reader accepting both shapes.
         addon_capabilities: z
           .array(z.enum(["boost", "featured", "urgent"]))
           .max(3)
@@ -346,6 +349,12 @@ function packageRenewalRefusal(error: { code?: string; details?: string | null }
     if (hasDatabaseReason(error, "package_renewal_closed")) return PACKAGE_RENEWAL_CLOSED;
     if (hasDatabaseReason(error, "package_invoice_unpaid")) return PACKAGE_INVOICE_UNPAID;
     if (hasDatabaseReason(error, "package_add_price_expired")) return PACKAGE_ADD_PRICE_EXPIRED;
+    if (hasDatabaseReason(error, "package_order_open"))
+      return [
+        409,
+        "Another package order is open at Ozow. Finish or cancel it first, then renew.",
+        "PACKAGE_ORDER_OPEN",
+      ] as const;
     return null;
   }
   if (error.code === "22023" && hasDatabaseReason(error, "package_keep_invalid"))

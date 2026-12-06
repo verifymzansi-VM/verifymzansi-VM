@@ -34,7 +34,6 @@ it("refuses a deployment whose project does not match its environment", () => {
     NEXT_PUBLIC_SUPABASE_URL: `https://${ref}.supabase.co`,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_synthetic",
     FOUNDATION_SUPABASE_SECRET_KEY: secret,
-    SUPABASE_SERVICE_ROLE_KEY: secret,
   });
   expect(
     verifyFoundationDeploymentConnection(deployment("staging", STAGING_PROJECT_REF))

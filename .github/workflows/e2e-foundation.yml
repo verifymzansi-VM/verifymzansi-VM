@@ -213,7 +213,9 @@ jobs:
     name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci')) && 'e2e-foundation (draft, not run)' || 'e2e-foundation' }}
     runs-on: ubuntu-latest
     needs: [changes, browser]
-    if: ${{ !cancelled() }}
+    # Also in a cancelled run, so the required check fails instead of showing
+    # as skipped (which a branch rule counts as passed).
+    if: ${{ always() }}
     timeout-minutes: 5
     steps:
       - name: Every browser lane passed

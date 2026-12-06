@@ -1159,12 +1159,17 @@ try {
   const bodies = (fn) =>
     sweepBodies(fn, {
       uuids: uuidCandidates,
+      // add_lost_days' p_expected_ids (the previewed ids,
+      // 20261206090100_money_lost_days_packages_follow_ups.sql) is left out:
+      // the sweep checks who may add days, not the preview match.
       uuidArray: (name) =>
-        ({
-          p_ids: [ids.notificationId],
-          p_payment_ids: [ids.paymentId],
-          p_entitlement_ids: entitlementIds,
-        })[name] ?? [live.id, business.id],
+        name === "p_expected_ids"
+          ? undefined
+          : ({
+              p_ids: [ids.notificationId],
+              p_payment_ids: [ids.paymentId],
+              p_entitlement_ids: entitlementIds,
+            }[name] ?? [live.id, business.id]),
       text: textValue,
       integer: (name, body) =>
         sweepInteger(name, body, {

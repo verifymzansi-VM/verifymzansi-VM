@@ -13,7 +13,6 @@ import { createLogger } from "@/lib/utils/logger";
 import type { AccountVerificationStatus } from "@/types/enums";
 import { cn } from "@/lib/utils";
 import { PostCreateClient } from "./post-create-client";
-import { SHOW_POST_TEMPLATES } from "@/lib/hidden-features";
 import { readMyPostTemplates } from "@/lib/foundation/post-templates";
 import { TemplatePicker } from "@/components/post-templates/template-picker";
 
@@ -36,11 +35,10 @@ async function readInitialVerificationStatus(
   }
 }
 
-/** Post templates (SHOW_POST_TEMPLATES) and whether the Multi-listing
+/** Post templates and whether the Multi-listing
  * package runs; none when they cannot be read (the section cards still work). */
 async function readTemplates(session: Awaited<ReturnType<typeof readFoundationServerSession>>) {
   const none = { package_running: false, templates: [] };
-  if (!SHOW_POST_TEMPLATES) return none;
   try {
     return await readMyPostTemplates(session.api);
   } catch {

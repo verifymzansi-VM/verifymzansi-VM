@@ -7,6 +7,7 @@ import {
   type FoundationErrorReason,
 } from "./error-reasons";
 import { FoundationStaffCommandError } from "./staff-command";
+import { RELEASE_REASON } from "@/lib/admin/phone-release-reason";
 
 /**
  * Releasing one phone number a ban blocks (database update
@@ -17,7 +18,6 @@ import { FoundationStaffCommandError } from "./staff-command";
 
 /** A number exactly as the database stores it. */
 export const BLOCKED_PHONE_PATTERN = /^\+27[0-9]{9}$/;
-export const RELEASE_REASON = { min: 10, max: 500 } as const;
 
 type DatabaseError = { code?: string; message?: string; details?: string | null } | null;
 
@@ -41,7 +41,10 @@ const REFUSALS: ReadonlyMap<FoundationErrorReason, [number, string]> = new Map([
   ],
   [
     "phone_release_conflict",
-    [403, "You verified this number yourself, so another staff member must handle it."],
+    [
+      403,
+      "This number is linked to you, or to an account linked to your identity, so another staff member must handle it.",
+    ],
   ],
   [
     "phone_release_changed",
@@ -58,7 +61,7 @@ function refuse(error: NonNullable<DatabaseError>): never {
   if (error.code === "22023")
     throw new FoundationStaffCommandError(
       422,
-      `Check the number and write a reason of ${RELEASE_REASON.min} to ${RELEASE_REASON.max} characters on one line.`
+      `Check the number and write a reason on one line: at least ${RELEASE_REASON.min} characters not counting spaces, at most ${RELEASE_REASON.max}.`
     );
   // Unknown errors stay errors (the route answers a generic 503).
   if (error.code !== "42501")
@@ -80,7 +83,12 @@ function parse<T>(schema: z.ZodType<T>, data: unknown): T {
 
 const timestamp = z.iso.datetime({ offset: true });
 const phone = z.string().regex(BLOCKED_PHONE_PATTERN);
-const reason = z.string().min(RELEASE_REASON.min).max(RELEASE_REASON.max);
+// Counted as the database counts it: one per character (code point), so a
+// stored reason with emoji is not refused for its UTF-16 length.
+const reason = z.string().refine((text) => {
+  const length = [...text].length;
+  return length >= RELEASE_REASON.min && length <= RELEASE_REASON.max;
+});
 const name = z.string().max(120).nullable();
 const releasesResult = z.strictObject({
   actor_id: z.uuid(),

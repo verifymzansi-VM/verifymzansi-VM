@@ -66,12 +66,6 @@ vi.mock("@/lib/utils/rate-limit", async (original) => ({
     return { limited: false };
   },
 }));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => {
-    touch("retired-admin");
-    throw new Error("retired backend");
-  },
-}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
     touch("retired-server");

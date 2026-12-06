@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   SHEET_CATEGORIES,
+  SHEET_EXAMPLE_TITLE,
   checkSheet,
   matchPhotos,
   sheetColumns,
@@ -34,6 +35,21 @@ describe("spreadsheet templates", () => {
         readFileSync(file, "utf8").replace(/\r\n/g, "\n"),
         `${key}: run pnpm templates:spreadsheet`
       ).toBe(sheetTemplateCsv(key));
+    }
+  });
+
+  it("shows one example row that is never imported, and passes once it is written over (finding 296)", () => {
+    for (const { key } of SHEET_CATEGORIES) {
+      expect(sheetTemplateCsv(key).trimEnd().split("\n")).toHaveLength(2);
+      const columns = sheetColumns(key);
+      const example = columns.map((c) => c.example ?? "");
+      const left = checkSheet(key, [headers(key), example]);
+      expect(left.ok && left.rows[0]!.errors, key).toEqual([
+        "This is the template's example row: delete it, or write your own post over it.",
+      ]);
+      const own = example.map((value) => (value === SHEET_EXAMPLE_TITLE ? "My first post" : value));
+      const written = checkSheet(key, [headers(key), own]);
+      expect(written.ok && written.rows[0]!.errors, key).toEqual([]);
     }
   });
 

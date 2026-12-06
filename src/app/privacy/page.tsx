@@ -17,7 +17,7 @@ export const metadata = {
 export default function PrivacyPolicyPage() {
   const trustConfig = getTrustPublicConfig();
   const evidenceRetention =
-    "ID photos are deleted 30 days after the decision on your check, and Didit deletes its copy within 30 days too. The selfie and encrypted ID number of an accepted check are kept while your account is open and deleted 90 days after you close it. The names on your ID, your verified phone numbers and a one-way code made from your ID number are kept for 5 years after your account closes, so a banned identity cannot sign up again. If your ID number is banned, the one-way code is kept for 5 years from the ban; if your ID had been accepted, your selfie, encrypted ID number, the names on your ID and your verified phone numbers are kept for those 5 years too. Your ID photo is still deleted 30 days after the decision. A check that is not accepted keeps only the one-way code: its photos are deleted 5 days after the decision (your time to ask a person to look again), then its ID number and names. Unfinished uploads are deleted after 90 days. An open report on your account or posts, a fraud hold or a legal hold pauses deletion.";
+    "ID photos are deleted 30 days after the decision on your check, and Didit's copy is deleted within 30 days of the final decision (after any request for a person to look again). The selfie and encrypted ID number of an accepted check are kept while your account is open and deleted 90 days after you close it. The names on your ID, your verified phone numbers and a one-way code made from your ID number are kept for 5 years after your account closes, so a banned identity cannot sign up again. If your ID number is banned, the one-way code is kept for 5 years from the ban; if your ID had been accepted, your selfie, encrypted ID number, the names on your ID and your verified phone numbers are kept for those 5 years too. Your ID photo is still deleted 30 days after the decision. If the ban is lifted, these are no longer kept for the ban. A check that is not accepted keeps only the one-way code: its photos are deleted 5 days after the decision (your time to ask a person to look again), then its ID number and names. Unfinished uploads are deleted after 90 days. An open report on your account or posts, a fraud hold or a legal hold pauses deletion.";
   const dataHandlingRows = [
     {
       dataType: "Introductory-offer identity token",
@@ -137,7 +137,7 @@ export default function PrivacyPolicyPage() {
       title: "How verification data is used",
       content: [
         "ID numbers, ID document images, selfies, phone numbers, and location data are used to run verification checks, reduce fraud, review account safety, and support legal compliance.",
-        "We check IDs in one of two ways, which we set: our own staff review them, or Didit, our independent verification partner, checks your ID and face. On the ID step we tell you when Didit is used and ask for your consent first. Didit's result may be applied automatically; if it declines you, you can ask a person to look again within 5 days. We do not check IDs against Home Affairs or run criminal or credit checks.",
+        "We check IDs in one of two ways, which we set: our own staff review them, or Didit, our independent verification partner, checks your ID and face. Didit also notes the network address and kind of device used for the check, which we compare with where the check started. On the ID step we tell you when Didit is used and ask for your consent first. Didit's result may be applied automatically; if it declines you, you can ask a person to look again within 5 days. We do not check IDs against Home Affairs or run criminal or credit checks.",
         "Businesses can also ask for two optional patches. CIPC registered: we check CIPC's records that the company is In Business and that the person running the profile is a director or confirmed representative. Seen by VerifyMzansi: we see the business operating, in person or on a live video call. Without these patches, business-profile signals refer only to the person running the profile.",
         "Verification does not guarantee that a person, business profile, product, rental, event, job, or transaction is safe. It only means specific platform checks were completed or reviewed.",
       ],
@@ -150,8 +150,9 @@ export default function PrivacyPolicyPage() {
         "Anyone can browse VerifyMzansi without signing in. Signing in is only needed to post.",
         "• Your public name is your first name and the first letter of your surname (for example, Thando D.). Only our staff see your full legal name.",
         "• Businesses: the phone, WhatsApp and email a business chooses to show are visible to every visitor. A street address shows only if the business publishes it; otherwise we show suburb, city and province.",
-        "• Private sellers and event posters: your number stays hidden behind a Show number button. Any visitor can tap it after a quick bot check; taps are limited per visitor so numbers cannot be collected in bulk.",
+        "• Private sellers and event posters: your number stays hidden behind a Show number button. Any visitor can tap it after a quick bot check; taps are limited per visitor to make numbers hard to collect in bulk.",
         "• Your ID number, ID images, selfie and verification files are never shown publicly.",
+        "We may show and share your posts (text, photos and videos) to run and promote VerifyMzansi, as our Terms allow. This ends when the post is deleted.",
       ],
     },
     {
@@ -163,8 +164,9 @@ export default function PrivacyPolicyPage() {
         "Posts are deleted 3 days after their plan ends or after you mark them sold, and events when they end, together with their photos, videos and enquiries. A pending payment, an open report or a legal hold can delay deletion.",
         "Enquiries are deleted with the post, or 1 year after they were sent. Notices in your account are deleted after 90 days. Messages sent through the contact form are deleted 12 months after they are resolved.",
         evidenceRetention,
-        "Staff access logs, moderation records and closed reports are kept for 2 years. Requests from authorities about you are logged and kept while your account exists and for 5 years after it closes. For a data-rights request, your contact details are removed within 30 days after it is closed and the record of it is kept for 3 years.",
-        "When you close your account, you are signed out at once and your posts leave public view. Thirty days later your account, posts, enquiries and media are erased, and your home area, your records of accepting our Terms, your email choices and your social media sharing choices are deleted. Payments and invoices are kept for tax and accounting, no longer linked to your account; an invoice made out to you keeps the name and address on it. Limited records may remain where the law, abuse prevention or an unresolved dispute requires it.",
+        "Staff access logs, moderation records and closed reports are kept for 2 years. Requests from authorities about you are logged and kept while your account exists and for 5 years after it closes. Sign-in and security records are kept for up to 180 days. For a data-rights request, your contact details are removed within 30 days after it is closed and the record of it is kept for 3 years.",
+        "When you close your account, you are signed out at once and your posts leave public view within minutes. Thirty days later your account, posts, enquiries and media are erased, and your home area, your records of accepting our Terms, your email choices and your social media sharing choices are deleted. Payments and invoices are kept for tax and accounting, no longer linked to your account; an invoice made out to you keeps the name, address and registration number on it. Erasure waits while a payment, refund or invoice is unresolved, a report on your account or posts is open, or a fraud or legal hold applies. Limited records may remain where the law, abuse prevention or an unresolved dispute requires it.",
+        "Our database backups are kept for 35 days, so deleted information leaves them within 35 days.",
       ],
     },
     {
@@ -205,7 +207,7 @@ export default function PrivacyPolicyPage() {
         "• Zoho: the inbox for emails you send us (United States)",
         "• Africa's Talking: SMS codes (Kenya)",
         "• Sentry: error reports (United States)",
-        "• Google: only if you sign in with Google (United States)",
+        "• Google: if you sign in with Google, and for the face guide of the selfie camera, which your browser downloads from Google, so Google sees your network address but never your photos (United States)",
         "Ozow receives your payment details when you pay and handles them under its own rules; we receive the payment result.",
         "Information may therefore go outside South Africa, to the United Kingdom, the European Union, the United States and Kenya. We use only providers bound by agreements that protect it to a standard substantially similar to POPIA (section 72).",
       ],

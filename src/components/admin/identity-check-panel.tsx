@@ -9,7 +9,7 @@ import {
 } from "@/lib/admin/identity-check-settings";
 import { cn } from "@/lib/utils";
 
-export type CaseIdentityCheck = IdentityCheckForCase & { typedNames: string };
+export type CaseIdentityCheck = IdentityCheckForCase;
 
 const STATUS_TONE: Partial<Record<IdentityCheckForCase["status"], string>> = {
   approved: "border-brand-green-600/30 bg-brand-green-50 text-link dark:bg-muted",
@@ -19,9 +19,10 @@ const STATUS_TONE: Partial<Record<IdentityCheckForCase["status"], string>> = {
 };
 
 /**
- * The case's latest Didit check in the review case view (Didit plan, section
- * 6): its result, why it did not pass, the names the member typed, and the
- * member's "ask a person to look again" note. Staff screens may name Didit.
+ * The Didit check of the submission under review in the case view (Didit
+ * plan, section 6): its result, why it did not pass, and the member's "ask a
+ * person to look again" note (the names typed are the case title). Staff
+ * screens may name Didit.
  */
 export function IdentityCheckPanel({ check }: { check: CaseIdentityCheck }) {
   return (
@@ -47,10 +48,6 @@ export function IdentityCheckPanel({ check }: { check: CaseIdentityCheck }) {
           {check.finishedAt ? ` · result ${formatSastDateTime(check.finishedAt)}` : ""}
         </span>
       </div>
-      <p>
-        <span className="text-muted-foreground">Names typed: </span>
-        <span className="font-medium">{check.typedNames}</span>
-      </p>
       {check.reasons.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Why it did not pass">
           {check.reasons.map((reason) => (
@@ -78,5 +75,14 @@ export function IdentityCheckPanel({ check }: { check: CaseIdentityCheck }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** When the case's Didit check could not be read (not the same as no check). */
+export function IdentityCheckUnavailable() {
+  return (
+    <p role="status" className="rounded-lg border p-3 text-sm text-muted-foreground">
+      The Didit check couldn&apos;t be loaded. Reload the case to try again.
+    </p>
   );
 }

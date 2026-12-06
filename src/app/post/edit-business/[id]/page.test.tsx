@@ -131,8 +131,12 @@ vi.mock("@/components/ui/media-upload", () => ({
 }));
 
 vi.mock("@/components/billing/plan-gate", () => ({
-  usePlanMaxPhotos: () => 5,
-  usePlanVideoAllowed: () => true,
+  usePlanEntitlements: () => ({
+    maxPhotos: 5,
+    maxVideos: 0,
+    videoAllowed: true,
+    packageRunning: false,
+  }),
 }));
 
 vi.mock("@/lib/media/compress-before-upload", () => ({
@@ -431,6 +435,24 @@ describe("EditBusinessPage", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     const payload = JSON.parse(fetchMock.mock.calls[1][1].body as string);
     expect(payload.cover_video).toBe(foundationMediaUrl(`media/${objectUuid}`));
+  });
+
+  it("asks for a cover before saving a profile with only a video and no photo (finding 233)", async () => {
+    serveSavedBusiness({
+      cover_photo: "",
+      cover_video: "https://media.verifymzansi.com/media/0b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b",
+      video_thumbnail: "",
+      gallery_photos: [],
+    });
+    render(<EditBusinessPage />);
+    await termsLoaded();
+    await waitFor(() => expect(screen.getByDisplayValue("Lerato Nails")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+    expect(
+      (await screen.findAllByText("Add a photo, or a cover image for the video.")).length
+    ).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("asks a tourism stay's From price in rand and hides the dropped star and band fields", async () => {
@@ -961,7 +983,9 @@ describe("EditBusinessPage", () => {
             email: "",
             website: "",
             logo_url: "",
-            cover_photo: "",
+            // A photo already saved: a video-only profile would need a cover first.
+            cover_photo:
+              "https://media.verifymzansi.com/media/1b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b",
             cover_video: "",
             video_thumbnail: "",
             gallery_photos: [],

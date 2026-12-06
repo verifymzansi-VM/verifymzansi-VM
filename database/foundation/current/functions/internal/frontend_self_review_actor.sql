@@ -15,6 +15,7 @@ begin
         and s.id::text=claims->>'session_id' and (s.not_after is null or s.not_after>clock_timestamp()))
     or exists(select 1 from private.account_closures c where c.user_id=actor)
     then raise exception 'live confirmed member session required' using errcode='42501';end if;
+  perform internal.member_second_step(actor,claims);
   return actor;
 end$function$;
 alter function internal.frontend_self_review_actor() owner to postgres;

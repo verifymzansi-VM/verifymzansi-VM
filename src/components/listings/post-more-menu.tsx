@@ -13,7 +13,7 @@ import {
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 /**
- * "More" on a My posts card (business tools plan section 3, SHOW_POST_COPY):
+ * "More" on a My posts card (business tools plan section 3):
  * "Copy this post" makes a draft from the listing and opens it in the
  * "Post an item" form.
  */

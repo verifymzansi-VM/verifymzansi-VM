@@ -29,7 +29,9 @@ service = "verifymzansi"
 # so a 2-minute 4K conversion (up to 10 minutes) and its light copy (up to 2)
 # finish inside the 15-minute run; one video at a time; it stops 2 minutes
 # after its last job. About $0.000036 a second while running (at most about
-# $95 for a month busy without a break); estimate in workers/video-copies.ts.
+# $95 for a month busy without a break, so the Worker stops claiming videos
+# once this month's counted running time reaches about $20 and logs
+# `ALERT video copies budget reached`); estimate in workers/video-copies.ts.
 [[containers]]
 class_name = "VideoCopier"
 image = "./containers/video-copies/Dockerfile"

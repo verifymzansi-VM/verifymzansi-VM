@@ -39,6 +39,10 @@ export async function generatePromotionDetailMetadata(id: string): Promise<Metad
 }
 
 export async function PromotionDetailPageContent({ id }: { id: string }) {
+  // Organisation tags (paid posts only) need only the id: read with the post.
+  const affiliationsRead = Promise.resolve()
+    .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [id]))
+    .catch(() => []);
   const rawPromotion = await restoredEventDetail(id);
 
   const promotion = rawPromotion ? normalizeOwnerRecord(rawPromotion) : null;
@@ -62,10 +66,7 @@ export async function PromotionDetailPageContent({ id }: { id: string }) {
     promotion.business_id
       ? restoredEventHostBusiness(promotion.business_id)
       : Promise.resolve(null),
-    // Organisation tags (paid posts only), in every section.
-    Promise.resolve()
-      .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [promotion.id]))
-      .catch(() => []),
+    affiliationsRead,
   ]);
   const linkedBusiness = linkedBusinessRow ? toPublicVerification(linkedBusinessRow) : null;
   const promotionViewCount = promotion.view_count ?? 0;

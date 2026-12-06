@@ -268,12 +268,16 @@ export async function testStaffControls(world) {
     assert.equal((await rpc(name, {}, governor)).status, 200, name);
     refused(await rpc(name, {}, subject), 403, "42501");
   }
-  sqlFails(
-    `do $$declare r record; begin
-      for r in select id,user_id from private.staff_roles where role='admin' and revoked_at is null loop
-        update private.staff_roles set revoked_at=clock_timestamp(),revoked_by=r.user_id where id=r.id;
-      end loop; end$$;`,
-    "23514"
+  // The guard's own refusal, not any other check constraint.
+  assert.match(
+    sqlFails(
+      `do $$declare r record; begin
+        for r in select id,user_id from private.staff_roles where role='admin' and revoked_at is null loop
+          update private.staff_roles set revoked_at=clock_timestamp(),revoked_by=r.user_id where id=r.id;
+        end loop; end$$;`,
+      "23514"
+    ),
+    /the last active administrator cannot be removed/
   );
   record("restored-staff-decision-and-audit-reads-and-last-admin-kept");
 }
@@ -1208,6 +1212,22 @@ export async function testBusinessReviewCommands(world) {
     verifier
   );
   assert.equal(called.status, 200, JSON.stringify(called.data));
+  assert.deepEqual(called.data, { ok: true, confirmed: true });
+  // The call back is saved on the review, by the verifier.
+  const saved = JSON.parse(
+    sql(
+      `select json_build_object('domain',r.domain_confirmed,'position',r.representative_position,
+        'confirmed',r.callback_confirmed,'record',r.callback_record)
+        from private.frontend_cipc_reviews r
+        where r.check_id='${represented.case_id}' and r.route='representative';`
+    )
+  );
+  assert.equal(saved.domain, true);
+  assert.equal(saved.position, "Manager");
+  assert.equal(saved.confirmed, true);
+  assert.equal(saved.record.spokeTo, "Fixture director");
+  assert.equal(saved.record.numberSource, "Official fixture website");
+  assert.equal(saved.record.by, verifier.id);
   record("restored-cipc-work-email-code-counts-only-after-its-send-receipt");
 }
 

@@ -5,8 +5,10 @@ import {
   browserSessionCookies,
   queryTestCopy,
   readTestCopy,
+  totpCode,
   type Person,
 } from "./support/test-copy";
+import { setUpAuthenticator } from "./support/sign-in-form";
 import { registerVerifiedMember, type VerifiedMember } from "./support/verified-member";
 
 // Institution self-registration (checklist item 88), on the restored website
@@ -118,8 +120,15 @@ test.describe("institution self-registration", () => {
     // Not listed before the agreement.
     expect((await own.request.get(`/organisation/${slug}`)).status()).toBe(404);
 
-    // The member accepts the agreement on the console; the page is listed.
+    // The member, now an organisation administrator, must set up an
+    // authenticator app first (checklist item 53); then the console opens.
     await page.goto(`/dashboard/organisation/${slug}`);
+    await page.waitForURL((url) => url.pathname === "/account/two-step");
+    await expect(page.getByText("Your account needs an authenticator app.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Not now" })).toHaveCount(0);
+    await setUpAuthenticator(page, totpCode);
+    await page.waitForURL((url) => url.pathname === `/dashboard/organisation/${slug}`);
+    // The member accepts the agreement on the console; the page is listed.
     await page.getByRole("button", { name: "I accept" }).click();
     await expect(page.getByRole("button", { name: "I accept" })).toHaveCount(0);
     expect((await own.request.get(`/organisation/${slug}`)).status()).toBe(200);

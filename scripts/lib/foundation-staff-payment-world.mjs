@@ -322,12 +322,6 @@ export function psqlSessions(database) {
 }
 
 /**
- * Applies the update, then checks (as the named check "apply, roll back and
- * apply again are clean") that it changed the schema, that the preflight is
- * one summary row matching `applied`, and that the rollback and two re-applies
- * return the fingerprint to the same values.
- */
-/**
  * The common start of an update's checks: the reviewed bodies are in place,
  * the read-only preflight (and its refusals), then apply -> rollback -> apply.
  * `bodies` maps each replaced signature to [reviewed md5, applied md5].
@@ -351,6 +345,12 @@ export async function checkBodiesPreflightAndApply(
   await applyAndProveRollback(kit, database, check, { label, applied, notApplied });
 }
 
+/**
+ * Applies the update, then checks (as the named check "apply, roll back and
+ * apply again are clean") that it changed the schema, that the preflight is
+ * one summary row matching `applied`, and that the rollback and two re-applies
+ * return the fingerprint to the same values.
+ */
 export async function applyAndProveRollback(kit, database, check, { label, applied, notApplied }) {
   const before = kit.fingerprint();
   applySteps(database, [kit.step]);
@@ -396,14 +396,17 @@ export function twoAdmins(world, label) {
  * twoAdmins), and awaits `body` with { database, check, current, kit, world,
  * admin, admin2 }. On a failure it prints "FAIL <check>" and rethrows; the
  * container is always stopped. On success it prints "<title> checks passed: n
- * in s s.".
+ * in s s.". With `companions: false` (an update without preflight and rollback
+ * companion files) `kit` is the replay (`step`, `steps`) and sqlHelpers only.
  */
-export async function runTwoAdminUpdateCheck({ update, label, title }, body) {
+export async function runTwoAdminUpdateCheck({ update, label, title, companions = true }, body) {
   const started = Date.now();
   const { check, current, passed } = createChecks();
   const database = await startLintDatabase({ log: (line) => console.log(line) });
   try {
-    const kit = updateCheckKit(database, update, current);
+    const kit = companions
+      ? updateCheckKit(database, update, current)
+      : { ...applyStepsBefore(database, update), ...sqlHelpers(database, current) };
     const world = createPaymentWorld(kit);
     await body({ database, check, current, kit, world, ...twoAdmins(world, label) });
   } catch (error) {
@@ -461,12 +464,6 @@ export const functionBodyMd5 = ({ q }, signature) =>
   );
 
 /**
- * A premature rollback is refused, and so is the update while any of
- * `signatures` has a drifted body: the preflight then reads "<label>:
- * unexpected state" with `rows` rows, the second naming the function. Each
- * body is put back; the schema fingerprint is unchanged.
- */
-/**
  * Before the update: the preflight prints one read-only summary row saying the
  * update is not applied, and an early rollback and a drifted body are refused.
  */
@@ -489,6 +486,12 @@ export async function checkPreflightBeforeApply(
   );
 }
 
+/**
+ * A premature rollback is refused, and so is the update while any of
+ * `signatures` has a drifted body: the preflight then reads "<label>:
+ * unexpected state" with `rows` rows, the second naming the function. Each
+ * body is put back; the schema fingerprint is unchanged.
+ */
 export function assertDriftRefused(kit, { label, signatures, rows: expected }) {
   const { q, fails, fingerprint, preflight } = kit;
   const before = fingerprint();

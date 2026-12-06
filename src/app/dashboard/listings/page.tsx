@@ -48,7 +48,6 @@ import {
   type PromotionType,
 } from "@/types/enums";
 import { FREE_POST_CONFIG } from "@/lib/constants/pricing";
-import { SHOW_ENGAGEMENT_TOTALS, SHOW_POST_COPY } from "@/lib/hidden-features";
 import { readFoundationMySlotPackage } from "@/lib/foundation/billing-runtime";
 import { readMyCopyDrafts } from "@/lib/foundation/post-copy";
 import { PostMoreMenu } from "@/components/listings/post-more-menu";
@@ -246,13 +245,11 @@ export default async function ListingsPage({
 
   const [nativeData, canCopy, copyDrafts, shareChoices] = await Promise.all([
     readRestoredPostManager(nativeSession.api, nativeSession.account.account_id),
-    // Copy a post (SHOW_POST_COPY): only while the member's Multi-listing package runs.
-    SHOW_POST_COPY
-      ? readFoundationMySlotPackage(nativeSession.api)
-          .then((slots) => slots.package?.state === "active")
-          .catch(() => false)
-      : Promise.resolve(false),
-    // The member's unfinished copies and when each is deleted (SHOW_POST_COPY).
+    // Copy a post: only while the member's Multi-listing package runs.
+    readFoundationMySlotPackage(nativeSession.api)
+      .then((slots) => slots.package?.state === "active")
+      .catch(() => false),
+    // The member's unfinished copies and when each is deleted.
     readMyCopyDrafts(nativeSession.api),
     // Social media sharing answers, read once for every card (null hides them).
     readMySocialShareChoices(nativeSession.api),
@@ -309,7 +306,7 @@ export default async function ListingsPage({
   ];
 
   const sponsoredIds = nativeData.sponsoredIds;
-  // View totals of the owner's publicly listed posts (SHOW_ENGAGEMENT_TOTALS).
+  // View totals of the owner's publicly listed posts.
   const engagement = await restoredPostEngagement(baseItems.map((item) => item.id));
   const items = sortByNewest(
     baseItems
@@ -332,7 +329,7 @@ export default async function ListingsPage({
       (item.status === "hidden" && item.status_reason === OWNER_DEACTIVATED_REASON)
   );
   const rejected = items.filter((item) => item.status === "rejected");
-  // Drafts: unfinished copies (SHOW_POST_COPY, deleted by the 14-day rule)
+  // Drafts: unfinished copies (deleted by the 14-day rule)
   // and spreadsheet drafts (plan B4), sent for review with the bulk bar.
   const drafts = items.filter((item) => item.status === "draft");
 
@@ -530,13 +527,11 @@ function ItemMeta({ item }: { item: DashboardItem }) {
             {PROMOTION_TYPE_LABELS[item.promotion_type as PromotionType]}
           </Badge>
         )}
-      {SHOW_ENGAGEMENT_TOTALS ? (
-        <span className="inline-flex items-center gap-1">
-          <Eye aria-hidden="true" className="h-3.5 w-3.5" />
-          <span>{item.view_count ?? 0}</span>
-          <span>{getViewCountLabel(item.view_count)}</span>
-        </span>
-      ) : null}
+      <span className="inline-flex items-center gap-1">
+        <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+        <span>{item.view_count ?? 0}</span>
+        <span>{getViewCountLabel(item.view_count)}</span>
+      </span>
       <span>Posted {formatRelativeTime(item.created_at || new Date().toISOString())}</span>
       {item.deletes_at ? <span>Will be deleted on {formatSaLongDate(item.deletes_at)}</span> : null}
       {item.video_status ? (
@@ -716,7 +711,7 @@ function ListingList({
 }: {
   listings: DashboardItem[];
   empty: { title: string; description: string; showCta?: boolean };
-  /** "More" with "Copy this post" on Market listings (SHOW_POST_COPY, running package). */
+  /** "More" with "Copy this post" on Market listings (running package). */
   canCopy?: boolean;
 }) {
   if (!listings.length) {

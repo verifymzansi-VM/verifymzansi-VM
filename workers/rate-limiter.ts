@@ -455,6 +455,9 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "admin:dsar:decide": [{ limit: 20, ttl: 60 }],
   "admin:dsar:complete": [{ limit: 20, ttl: 60 }],
   "admin:dsar:deletion": [{ limit: 10, ttl: 60 }],
+  // Per-address limit of the staff export route; "admin:dsar:export" above
+  // also limits each staff account.
+  "admin:dsar:export:local": [{ limit: 10, ttl: 60 }],
   "admin:feature-flags:toggle": [{ limit: 20, ttl: 60 }],
   "admin:flagging:action": [{ limit: 30, ttl: 60 }],
   "admin:free-credits": [{ limit: 20, ttl: 60 }],

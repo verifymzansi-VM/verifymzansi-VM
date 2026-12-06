@@ -6,7 +6,7 @@ const { rpc, rate } = vi.hoisted(() => ({
   rate: vi.fn(() => ({ limited: false, retryAfter: 0 })),
 }));
 vi.mock("./server-public", () => ({ foundationServerPublicApi: () => ({ rpc }) }));
-vi.mock("../utils/rate-limit", () => ({ getClientIp: () => "fixture", checkLocalRateLimit: rate }));
+vi.mock("../utils/rate-limit", () => ({ checkPublicReadLimit: rate }));
 import { restoredMarketplaceResponse } from "./marketplace-route";
 afterEach(() => vi.clearAllMocks());
 it("serves the original grids' response contracts using the public API schema", async () => {

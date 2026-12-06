@@ -39,6 +39,9 @@ test(
     assert.deepEqual(keys.slice(0, -1), [...keys.slice(0, -1)].sort());
     assert.ok(files.has("functions/internal/staff_actor.sql"));
     assert.ok(files.has("tables/private/posts.sql"));
+    const facts = JSON.parse(files.get("facts.json"));
+    assert.ok(facts.planVersions.some((plan) => plan.code === "individual_30d"));
+    assert.ok(facts.staffCapabilities.some((row) => row.role === "admin"));
 
     // Same schema plus one edited function body, without regenerating.
     const edited = await renderReplay([EDITED_GUARD]);
@@ -73,6 +76,7 @@ const emptyCatalogue = {
   relations: [],
   sequences: [],
   platformHooks: [],
+  facts: { planVersions: [], staffCapabilities: [] },
 };
 
 test("overloads share a file; grants are grouped; output uses LF only", () => {
@@ -93,7 +97,14 @@ test("overloads share a file; grants are grouped; output uses LF only", () => {
   assert.ok(!content.includes("\r"));
   assert.deepEqual(
     [...files.keys()],
-    ["functions/api/pick.sql", "platform-hooks.sql", "schemas.sql", "sequences.sql", "README.md"]
+    [
+      "facts.json",
+      "functions/api/pick.sql",
+      "platform-hooks.sql",
+      "schemas.sql",
+      "sequences.sql",
+      "README.md",
+    ]
   );
 });
 

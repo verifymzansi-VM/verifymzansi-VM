@@ -1,1 +1,2 @@
 Title *,Description *,Salary (R),Province *,City or town *,Suburb,Contact by WhatsApp or call,Job type *,Location Type *,Industry,Experience Level,Qualification Required,Salary Period,Company Name,Employment Equity,Application Deadline,Photo file names
+EXAMPLE: delete this row,"What it is, its condition and what is included. One post per row.",On request,Gauteng,Johannesburg,,WhatsApp,Full Time,Remote,,,,,,,,"photo-1.jpg, photo-2.jpg"

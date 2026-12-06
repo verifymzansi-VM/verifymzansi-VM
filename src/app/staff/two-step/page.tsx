@@ -3,7 +3,7 @@ import { requireStaff } from "@/lib/auth/require-staff";
 import { formatSaLongDate } from "@/lib/utils/format";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { staffReturnPath } from "@/lib/auth/staff-mfa-links";
-import { StaffTwoStepClient } from "./two-step-client";
+import { TwoStepClient } from "@/components/auth/two-step-client";
 
 export const metadata = {
   title: "Two-step verification",
@@ -40,7 +40,7 @@ export default async function StaffTwoStepPage({
           </p>
         </div>
 
-        <StaffTwoStepClient next={next} />
+        <TwoStepClient next={next} factorName="VerifyMzansi staff" />
 
         {graceEndsAt && !confirming && (
           <Link href={next} className="inline-block text-sm underline">

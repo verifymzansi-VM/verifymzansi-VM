@@ -9,9 +9,11 @@ create table private.lost_email_alerts (
   total integer not null,
   sent_at timestamp with time zone,
   payments integer,
+  send_tries integer default 1 not null,
   constraint lost_email_alerts_items_check CHECK (jsonb_typeof(items) = 'array'::text),
   constraint lost_email_alerts_payments_check CHECK (payments >= 0 AND payments <= total),
   constraint lost_email_alerts_pkey PRIMARY KEY (id),
+  constraint lost_email_alerts_send_tries_check CHECK (send_tries >= 1 AND send_tries <= 3),
   constraint lost_email_alerts_total_check CHECK (total > 0)
 );
 alter table private.lost_email_alerts owner to postgres;

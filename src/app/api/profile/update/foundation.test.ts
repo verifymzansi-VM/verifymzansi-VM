@@ -110,7 +110,7 @@ it("says when a changed province and city can be saved again", async () => {
   expect(response.status).toBe(409);
   expect(await response.json()).toMatchObject({
     code: "LOCATION_COOLDOWN",
-    error: "You can change your province and city again after 10 December 2026.",
+    error: "You can change your province and city again from 10 December 2026.",
   });
 });
 it("never changes a canonical phone from the profile form", async () => {
