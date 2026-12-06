@@ -115,3 +115,41 @@ it("shows the server's reason when it cannot store a video as it is", async () =
     })
   ).rejects.toThrow(reason);
 });
+
+it("uses raw-body upload for parameterized mobile video MIME types and retries busy 503 responses", async () => {
+  vi.useFakeTimers();
+  try {
+    const video = new File(["video"], "clip.mp4", {
+      type: 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"',
+    });
+    fetchRetry
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        headers: new Headers({ "retry-after": "1" }),
+        json: async () => ({ error: "Upload server is busy." }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: async () => ({ urls: ["https://media.example.com/retried.mp4"] }),
+      });
+
+    const uploadPromise = uploadMediaViaServer({
+      files: [video],
+      area: "listing",
+      fallbackMessage: "failed",
+    });
+    await vi.advanceTimersByTimeAsync(1_100);
+    const urls = await uploadPromise;
+
+    expect(urls).toEqual(["https://media.example.com/retried.mp4"]);
+    expect(fetchRetry).toHaveBeenCalledTimes(2);
+    const init = fetchRetry.mock.calls[0]![1] as RequestInit;
+    expect(init.body).toBe(video);
+    expect((init.headers as Headers).get("content-type")).toBe("video/mp4");
+  } finally {
+    vi.useRealTimers();
+  }
+});

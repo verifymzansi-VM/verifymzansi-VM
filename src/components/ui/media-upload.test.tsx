@@ -400,4 +400,27 @@ describe("MediaUpload", () => {
       expect(screen.getByRole("button", { name: "Remove camera.mp4" })).toBeInTheDocument();
     });
   });
+
+  it("strips #light and appends #t=0.001 on saved video previews for iOS Safari thumbnail rendering", () => {
+    const { container } = render(
+      <MediaUpload
+        id="edit-video"
+        label="Video"
+        files={[]}
+        onChange={vi.fn()}
+        accept="video/*"
+        maxFiles={1}
+        existing={[
+          {
+            url: "https://media.verifymzansi.com/media/12345678-1234-1234-1234-1234567890ab#light",
+            isVideo: true,
+            label: "Current video",
+          },
+        ]}
+      />
+    );
+    expect(container.querySelector("video")?.getAttribute("src")).toBe(
+      "https://media.verifymzansi.com/media/12345678-1234-1234-1234-1234567890ab#t=0.001"
+    );
+  });
 });
