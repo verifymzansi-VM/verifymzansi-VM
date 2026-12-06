@@ -17,11 +17,13 @@ export const registerSchema = z
   .object({
     firstName: z
       .string()
+      .trim()
       .min(2, "Name must be at least 2 characters")
       .max(50, "Name is too long")
       .regex(/^[\p{L}\s'-]+$/u, "Name contains invalid characters"),
     lastName: z
       .string()
+      .trim()
       .min(2, "Surname must be at least 2 characters")
       .max(50, "Surname is too long")
       .regex(/^[\p{L}\s'-]+$/u, "Surname contains invalid characters"),

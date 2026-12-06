@@ -227,10 +227,10 @@ const FIELD_IDS: Record<string, string> = {
   socialTiktok: "socialTiktok",
   socialYoutube: "socialYoutube",
   locationAddress: "address",
-  locationTown: "locationTown",
-  logo_url: "tourism-logo",
-  images: "tourism-images",
-  videos: "tourism-videos",
+  locationTown: "town",
+  logo_url: "tourism-logo-input",
+  images: "tourism-images-input",
+  videos: "tourism-videos-input",
   video_thumbnail: "tourism-video-thumbnail",
   termsAccepted: "tourism-terms-checkbox",
   socialShare: "tourism-social-share-yes",
@@ -500,6 +500,7 @@ function CreateTourismContent() {
   const [hoursMonFri, setHoursMonFri] = useState("");
   const [hoursSat, setHoursSat] = useState("");
   const [hoursSun, setHoursSun] = useState("");
+  const [hoursDraft, setHoursDraft] = useState<Record<string, { open: string; close: string }>>({});
 
   /* ── Event state ─────────────────────────────────────────── */
   const [eventType, setEventType] = useState("");
@@ -1389,6 +1390,12 @@ function CreateTourismContent() {
             .filter(([, value]) => value.length > 0)
         );
 
+        const normalizedWebsite = website.trim() ? normalizeUserEnteredUrl(website) : undefined;
+        const businessContactMethods =
+          normalizedWebsite && !activeContactMethods.includes("website")
+            ? [...activeContactMethods, "website"]
+            : activeContactMethods;
+
         const body = {
           business_type: "standalone_shop" as const,
           business_name: title.trim(),
@@ -1400,18 +1407,18 @@ function CreateTourismContent() {
           cover_photo: photoUrls[0] || undefined,
           cover_video: videoUrls[0] || undefined,
           video_thumbnail: uploadedVideoThumbnailUrl,
-          gallery_photos: photoUrls,
+          gallery_photos: photoUrls.slice(1),
           media_width: mediaDimensions?.width,
           media_height: mediaDimensions?.height,
           focal_x: focalPoint.x,
           focal_y: focalPoint.y,
           location_province: province,
           location_city: city,
-          location_town: locationTown || undefined,
-          location_address: locationAddress || undefined,
+          location_town: locationTown.trim() || undefined,
+          location_address: locationAddress.trim() || undefined,
           phone: phone || undefined,
           whatsapp: whatsapp || undefined,
-          website: website || undefined,
+          website: normalizedWebsite,
           map_directions:
             locationAddress.trim() && publishAddress && mapDirections.trim()
               ? normalizeUserEnteredUrl(mapDirections)
@@ -1427,7 +1434,7 @@ function CreateTourismContent() {
               : {}),
             customer_access: buildTourismAccess(),
           },
-          contact_methods: activeContactMethods,
+          contact_methods: businessContactMethods,
           termsAccepted,
           ...socialShareField,
 
@@ -1526,7 +1533,8 @@ function CreateTourismContent() {
         if (venueName) eventDetails.venue_name = venueName;
         if (venueCapacity) eventDetails.venue_capacity = Number(venueCapacity);
         if (Number(priceZar) > 0 && ticketTiers.length) eventDetails.ticket_tiers = ticketTiers;
-        if (Number(priceZar) > 0 && ticketsUrl) eventDetails.tickets_url = ticketsUrl;
+        if (Number(priceZar) > 0 && ticketsUrl.trim())
+          eventDetails.tickets_url = normalizeUserEnteredUrl(ticketsUrl);
         if (ageRestriction) eventDetails.age_restriction = ageRestriction;
         if (doorsOpen) eventDetails.doors_open = doorsOpen;
         if (Number(priceZar) > 0) Object.assign(eventDetails, buildPaidEntryDetails());
@@ -1567,8 +1575,8 @@ function CreateTourismContent() {
           negotiable,
           province,
           city,
-          location_town: locationTown || undefined,
-          location_address: locationAddress || undefined,
+          location_town: locationTown.trim() || undefined,
+          location_address: locationAddress.trim() || undefined,
           contact_methods: activeContactMethods,
           images: photoUrls,
           videos: videoUrls,
@@ -1789,6 +1797,7 @@ function CreateTourismContent() {
     setHoursMonFri("");
     setHoursSat("");
     setHoursSun("");
+    setHoursDraft({});
     setLogoFiles([]);
   }
 
@@ -2701,6 +2710,7 @@ function CreateTourismContent() {
                                       value={whatsIncluded}
                                       onChange={(e) => setWhatsIncluded(e.target.value)}
                                       placeholder="e.g. Transport, lunch, park fees..."
+                                      maxLength={500}
                                       rows={3}
                                     />
                                   </div>
@@ -3224,7 +3234,9 @@ function CreateTourismContent() {
                                 type="radio"
                                 name="entry"
                                 aria-label="Free entry"
-                                checked={priceZar === "0"}
+                                checked={
+                                  entryChoice === "free" || (entryChoice === "" && priceZar === "0")
+                                }
                                 onChange={() => {
                                   if (Number(priceZar) > 0) paidPriceRef.current = priceZar;
                                   setEntryChoice("free");
@@ -3241,8 +3253,8 @@ function CreateTourismContent() {
                                 name="entry"
                                 aria-label="Paid entry"
                                 checked={
-                                  (entryChoice === "paid" && priceZar !== "0") ||
-                                  Number(priceZar) > 0
+                                  entryChoice === "paid" ||
+                                  (entryChoice === "" && Number(priceZar) > 0)
                                 }
                                 onChange={() => {
                                   setEntryChoice("paid");
@@ -3252,33 +3264,34 @@ function CreateTourismContent() {
                               />
                               Paid
                             </label>
-                            {(entryChoice === "paid" || Number(priceZar) > 0) &&
-                              priceZar !== "0" && (
-                                <span className="inline-flex items-center gap-2">
-                                  <span aria-hidden="true">from R</span>
-                                  <Input
-                                    id="priceZar"
-                                    type="number"
-                                    inputMode="decimal"
-                                    min={0}
-                                    step="0.01"
-                                    className="w-32"
-                                    aria-label="Entry price from (R)"
-                                    value={priceZar}
-                                    onChange={(e) => {
-                                      setPriceZar(e.target.value);
-                                      clearErrors("priceZar");
-                                    }}
-                                    aria-invalid={!!fieldErrors.priceZar}
-                                  />
-                                </span>
-                              )}
+                            {(entryChoice === "paid" ||
+                              (entryChoice === "" && Number(priceZar) > 0)) && (
+                              <span className="inline-flex items-center gap-2">
+                                <span aria-hidden="true">from R</span>
+                                <Input
+                                  id="priceZar"
+                                  type="number"
+                                  inputMode="decimal"
+                                  min={0}
+                                  step="0.01"
+                                  className="w-32"
+                                  aria-label="Entry price from (R)"
+                                  value={priceZar}
+                                  onChange={(e) => {
+                                    setPriceZar(e.target.value);
+                                    clearErrors("priceZar");
+                                  }}
+                                  aria-invalid={!!fieldErrors.priceZar}
+                                />
+                              </span>
+                            )}
                           </div>
                           {fieldErrors.priceZar && (
                             <p className="inline-form-error">{fieldErrors.priceZar}</p>
                           )}
                         </fieldset>
-                        {(entryChoice === "paid" || Number(priceZar) > 0) && priceZar !== "0" && (
+                        {(entryChoice === "paid" ||
+                          (entryChoice === "" && Number(priceZar) > 0)) && (
                           <>
                             {/* Ticket tiers */}
                             <fieldset className="space-y-3">
@@ -3323,6 +3336,7 @@ function CreateTourismContent() {
                                     type="button"
                                     variant="ghost"
                                     size="sm"
+                                    aria-label={`Remove ticket tier ${i + 1}`}
                                     onClick={() =>
                                       setTicketTiers((t) => t.filter((_, j) => j !== i))
                                     }
@@ -3567,7 +3581,7 @@ function CreateTourismContent() {
                               <select
                                 id="rainPolicy"
                                 aria-label="Rain policy"
-                                className="w-full rounded-md border border-input px-3 py-2 text-sm text-foreground"
+                                className={SELECT_CLASS}
                                 value={rainPolicy}
                                 onChange={(e) => setRainPolicy(e.target.value)}
                               >
@@ -3620,6 +3634,7 @@ function CreateTourismContent() {
                       errors={{
                         province: fieldErrors.province,
                         city: fieldErrors.city,
+                        town: fieldErrors.locationTown,
                         address: fieldErrors.locationAddress,
                       }}
                     />
@@ -3826,23 +3841,41 @@ function CreateTourismContent() {
                           ] as const
                         ).map(({ id, label, value, setter }) => {
                           const parsed = parseHoursValue(value);
+                          const draft = hoursDraft[id];
+                          const openVal = parsed.closed ? "" : parsed.open || draft?.open || "";
+                          const closeVal = parsed.closed ? "" : parsed.close || draft?.close || "";
                           return (
                             <OperatingHoursInput
                               key={id}
                               id={id}
                               label={label}
-                              open={parsed.open}
-                              close={parsed.close}
+                              open={openVal}
+                              close={closeVal}
                               closed={parsed.closed}
-                              onOpenChange={(v) =>
-                                setter(formatHoursValue(v, parsed.close, parsed.closed))
-                              }
-                              onCloseChange={(v) =>
-                                setter(formatHoursValue(parsed.open, v, parsed.closed))
-                              }
-                              onClosedChange={(v) =>
-                                setter(formatHoursValue(parsed.open, parsed.close, v))
-                              }
+                              onOpenChange={(v) => {
+                                setHoursDraft((prev) => ({
+                                  ...prev,
+                                  [id]:
+                                    v === "appointment"
+                                      ? { open: "", close: "" }
+                                      : { open: v, close: closeVal },
+                                }));
+                                setter(formatHoursValue(v, closeVal, false));
+                              }}
+                              onCloseChange={(v) => {
+                                setHoursDraft((prev) => ({
+                                  ...prev,
+                                  [id]: { open: openVal, close: v },
+                                }));
+                                setter(formatHoursValue(openVal, v, false));
+                              }}
+                              onClosedChange={(v) => {
+                                setHoursDraft((prev) => ({
+                                  ...prev,
+                                  [id]: { open: "", close: "" },
+                                }));
+                                setter(formatHoursValue("", "", v));
+                              }}
                             />
                           );
                         })}

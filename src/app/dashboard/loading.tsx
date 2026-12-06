@@ -1,19 +1,25 @@
+import { BrandSurface } from "@/components/brand";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Overview skeleton: greeting, stat cards, post list and shortcuts. */
+/** Overview skeleton: green greeting surface, stat cards, post list and shortcuts. */
 export default function DashboardLoading() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading your dashboard">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-2.5">
-          <Skeleton className="h-9 w-52" />
-          <Skeleton className="h-7 w-40 rounded-full" />
+      <BrandSurface className="rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5">
+            <Skeleton className="h-14 w-14 shrink-0 rounded-full bg-white/15" />
+            <div className="space-y-2">
+              <Skeleton className="h-8 w-44 bg-white/15" />
+              <Skeleton className="h-6 w-32 rounded-full bg-white/10" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Skeleton className="h-11 rounded-full bg-brand-gold-300/40 sm:w-32" />
+            <Skeleton className="h-11 rounded-full bg-white/15 sm:w-32" />
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Skeleton className="h-11 rounded-full sm:w-32" />
-          <Skeleton className="h-11 rounded-full sm:w-36" />
-        </div>
-      </div>
+      </BrandSurface>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (

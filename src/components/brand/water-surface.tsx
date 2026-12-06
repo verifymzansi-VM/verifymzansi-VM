@@ -111,6 +111,8 @@ export function WaterSurface() {
     if (!canvas || !context || !emblem || !surface || !shield) return release();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return release();
     if (document.documentElement.dataset.playwright === "1") return release();
+    // Skip canvas allocation and timers when the emblem sits inside a hidden desktop-only container (e.g. hidden lg:block on phones).
+    if (emblem.getBoundingClientRect().width === 0) return release();
 
     let cols = 0;
     let rows = 0;
@@ -131,7 +133,7 @@ export function WaterSurface() {
     function layout() {
       const area = surface!.getBoundingClientRect();
       const box = emblem!.getBoundingClientRect();
-      if (area.width === 0 || area.height === 0) return;
+      if (area.width === 0 || area.height === 0 || box.width === 0 || box.height === 0) return;
       canvas!.style.left = `${area.left - box.left}px`;
       canvas!.style.top = `${area.top - box.top}px`;
       canvas!.style.width = `${area.width}px`;

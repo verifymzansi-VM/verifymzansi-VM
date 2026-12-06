@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Download, MessageCircle } from "lucide-react";
+import { Download } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { PageHeader } from "@/components/layout/page-header";
 import { BrandSurface } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
@@ -101,7 +102,7 @@ export function PartnerOverview({
             <div className="grid gap-2 sm:flex sm:flex-wrap">
               <Button asChild className="gap-1.5">
                 <a href={whatsAppShareUrl(link)} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle aria-hidden="true" className="h-4 w-4" />
+                  <WhatsAppIcon aria-hidden="true" className="h-4 w-4" />
                   Share on WhatsApp
                 </a>
               </Button>

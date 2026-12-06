@@ -11,6 +11,7 @@ import {
   PARTNER_LINK_DAYS,
   PARTNER_RATE_BPS,
 } from "@/lib/partners/partner-agreement";
+import { readVatStatusWording } from "@/lib/foundation/vat-registration";
 
 export const metadata: Metadata = {
   title: "Partner guide",
@@ -23,7 +24,8 @@ const RATE = `${PARTNER_RATE_BPS / 100}%`;
 
 /** The partner guide (frontend ledger group 979): the booklet as a web page
  * that prints well, with the partner agreement as the binding text. */
-export default function PartnerProgrammePage() {
+export default async function PartnerProgrammePage() {
+  const vatStatus = await readVatStatusWording();
   return (
     <div className="flex min-h-screen flex-col">
       <div className="print:hidden">
@@ -76,7 +78,7 @@ export default function PartnerProgrammePage() {
               <li>A business buys a package of 5 slots for 30 days (R500): you earn R100.</li>
               <li>A business buys one R69 slot every month for a year (R828): you earn R165.60.</li>
             </ul>
-            <p>We are not registered for VAT, so no VAT is charged today.</p>
+            {vatStatus ? <p>VAT status: {vatStatus}.</p> : null}
           </Section>
 
           <Section id="linked" title="4. How a business is linked to you">

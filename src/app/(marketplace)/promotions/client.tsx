@@ -566,7 +566,7 @@ export function PromotionsExplorer() {
   const emptyTitles = hasActiveFilters
     ? {
         all: "Nothing matches your filters",
-        tourism: "No tourism businesses match your filters",
+        tourism: "No stays or places match your filters",
         events: "No events match your filters",
       }
     : { all: "No stays or events yet", tourism: "No stays or places yet", events: "No events yet" };

@@ -63,6 +63,7 @@ import { usePostDraftAutosave } from "@/hooks/use-post-draft-autosave";
 import { MediaUpload } from "@/components/ui/media-upload";
 import { OnlinePresenceFields } from "@/components/post/online-presence-fields";
 import { BusinessProfileExtrasFields } from "@/components/post/business-profile-extras-fields";
+import { CommaListInput } from "@/components/post/comma-list-input";
 import { VideoFrameSelector } from "@/components/ui/video-frame-selector";
 import { MediaCropPreview, type CropPosition } from "@/components/ui/media-crop-preview";
 import {
@@ -161,13 +162,18 @@ type BusinessDraftExtras = {
   socialYoutube: string;
   hours: BusinessHours;
   visit: VisitDetails;
+  yearEstablished?: string;
+  bbbeeLevel?: string;
+  languagesSpoken?: string;
+  loadSheddingReady?: boolean;
+  numberOfEmployees?: string;
 };
 
 const FIELD_IDS: Record<string, string> = {
   business_type: "business-type-group",
   business_name: "businessName",
   slug: "slug",
-  category: "category",
+  category: "business-category-group",
   description: "description",
   location_province: "province",
   location_city: "city",
@@ -584,6 +590,12 @@ function CreateBusinessContent() {
         setLayoutTemplate(
           restoredData.selectedLayout ? (restoredData.selectedLayout as LayoutTemplate) : null
         );
+        if (restoredData.yearEstablished) setYearEstablished(keep(restoredData.yearEstablished));
+        if (restoredData.bbbeeLevel) setBbbeeLevel(keep(restoredData.bbbeeLevel));
+        if (restoredData.languagesSpoken) setLanguagesSpoken(keep(restoredData.languagesSpoken));
+        if (restoredData.loadSheddingReady) setLoadSheddingReady(true);
+        if (restoredData.numberOfEmployees)
+          setNumberOfEmployees(keep(restoredData.numberOfEmployees));
         setLastSavedAt(restored.savedAt ?? null);
         toast({
           title: "Draft restored",
@@ -631,6 +643,11 @@ function CreateBusinessContent() {
       deliveryOptions,
       businessDetails: businessDetails as Record<string, unknown> | null,
       selectedLayout: layoutTemplate || "",
+      yearEstablished,
+      bbbeeLevel,
+      languagesSpoken,
+      loadSheddingReady,
+      numberOfEmployees,
     };
     // The hook writes after a pause in typing and then shows "Saved".
     saveDraft(step, draft);
@@ -667,6 +684,11 @@ function CreateBusinessContent() {
     deliveryOptions,
     businessDetails,
     layoutTemplate,
+    yearEstablished,
+    bbbeeLevel,
+    languagesSpoken,
+    loadSheddingReady,
+    numberOfEmployees,
   ]);
 
   function clearErrors(...keys: string[]) {
@@ -1019,15 +1041,15 @@ function CreateBusinessContent() {
         description: description.trim(),
         location_province: province || undefined,
         location_city: city || undefined,
-        location_town: locationTown || undefined,
-        location_address: locationAddress || undefined,
-        store_number: businessType === "mall_store" ? storeNumber : undefined,
+        location_town: locationTown.trim() || undefined,
+        location_address: locationAddress.trim() || undefined,
+        store_number: businessType === "mall_store" ? storeNumber.trim() || undefined : undefined,
         map_directions: readCustomerAccess(categoryDetails.customer_access).publishAddress
           ? mapDirections.trim() || undefined
           : undefined,
-        phone: publicContacts.phone || undefined,
-        whatsapp: publicContacts.whatsapp || undefined,
-        website: publicContacts.website || undefined,
+        phone: publicContacts.phone.trim() || undefined,
+        whatsapp: publicContacts.whatsapp.trim() || undefined,
+        website: publicContacts.website.trim() || undefined,
         logo_url: logoUrls[0] || undefined,
         // A video-only profile (no cover, no gallery): the chosen frame is the cover photo.
         cover_photo:
@@ -1118,7 +1140,7 @@ function CreateBusinessContent() {
             setStep(3);
             setFieldErrors(errors);
             setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
-            focusFirstError(errors, 2);
+            focusFirstError(errors, 3);
             return;
           }
           if (lower.includes("video")) {
@@ -1126,7 +1148,7 @@ function CreateBusinessContent() {
             setStep(3);
             setFieldErrors(errors);
             setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
-            focusFirstError(errors, 2);
+            focusFirstError(errors, 3);
             return;
           }
         }
@@ -1167,7 +1189,7 @@ function CreateBusinessContent() {
         setStep(3);
         setFieldErrors(uploadFailure.fieldErrors);
         setFormError(uploadFailure.formError);
-        focusFirstError(uploadFailure.fieldErrors, 2);
+        focusFirstError(uploadFailure.fieldErrors, 3);
         return;
       }
 
@@ -1181,7 +1203,7 @@ function CreateBusinessContent() {
         setFormError(
           "Selected business media could not be uploaded. Retry the highlighted files and try again."
         );
-        focusFirstError(fieldErrors, 2);
+        focusFirstError(fieldErrors, 3);
         return;
       }
 
@@ -1229,6 +1251,11 @@ function CreateBusinessContent() {
     setPromoVideoFile([]);
     setVideoThumbnailFile([]);
     setLayoutTemplate(null);
+    setYearEstablished("");
+    setBbbeeLevel("");
+    setLanguagesSpoken("");
+    setLoadSheddingReady(false);
+    setNumberOfEmployees("");
     setFieldErrors({});
     setFormError(null);
     toast({
@@ -1521,6 +1548,9 @@ function CreateBusinessContent() {
                                 getDefaultCategoryDetails(value)),
                               customer_access: current.customer_access,
                               contact_methods: current.contact_methods,
+                              ...(current.booking_url !== undefined
+                                ? { booking_url: current.booking_url }
+                                : {}),
                             }));
                             clearErrors("category");
                           }}
@@ -1629,16 +1659,13 @@ function CreateBusinessContent() {
                                   return (
                                     <div key={field.name} className="space-y-1">
                                       <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
-                                      <Input
+                                      <CommaListInput
                                         id={`cat-${field.name}`}
-                                        value={listVal.join(", ")}
-                                        onChange={(e) =>
+                                        value={listVal}
+                                        onChange={(items) =>
                                           setCategoryDetails((prev) => ({
                                             ...prev,
-                                            [field.name]: e.target.value
-                                              .split(",")
-                                              .map((s) => s.trim())
-                                              .filter(Boolean),
+                                            [field.name]: items,
                                           }))
                                         }
                                         placeholder={field.placeholder}
@@ -1762,7 +1789,14 @@ function CreateBusinessContent() {
                                     <button
                                       key={sug}
                                       type="button"
-                                      onClick={() => setServices((prev) => [...prev, sug])}
+                                      disabled={services.length >= 30}
+                                      onClick={() =>
+                                        setServices((prev) =>
+                                          prev.length < 30 && !prev.includes(sug)
+                                            ? [...prev, sug]
+                                            : prev
+                                        )
+                                      }
                                       className="inline-flex min-h-9 items-center rounded-full border border-dashed border-brand-blue-400/60 px-3 text-xs font-medium text-brand-blue-700 transition-colors hover:bg-brand-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-blue-300 dark:hover:bg-brand-blue-950/40"
                                     >
                                       + {sug}

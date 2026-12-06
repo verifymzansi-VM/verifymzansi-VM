@@ -30,6 +30,21 @@ describe("preloadShowroomBackground", () => {
     });
   });
 
+  it("skips desktop preload when an opaque desktop welcome covers the room", () => {
+    preloadShowroomBackground(mzansiMarketShowroomBackground, { hideOnDesktop: true });
+
+    expect(preloadMock).toHaveBeenCalledWith(mzansiMarketShowroomBackground.src, {
+      as: "image",
+      fetchPriority: "high",
+      media: "(min-width: 768px) and (max-width: 1023.98px)",
+    });
+    expect(preloadMock).toHaveBeenCalledWith(mzansiMarketShowroomBackground.mobileSrc, {
+      as: "image",
+      fetchPriority: "high",
+      media: "(max-width: 767.98px) and (orientation: portrait)",
+    });
+  });
+
   it("leaves a single shared artwork to next/image", () => {
     preloadShowroomBackground({ src: "/images/showrooms/shared.avif" });
 
@@ -38,6 +53,27 @@ describe("preloadShowroomBackground", () => {
 });
 
 describe("ShowroomSectionShell artwork", () => {
+  it("hides and redirects showroom artwork on desktop when aside covers the room", () => {
+    const { container } = render(
+      <ShowroomSectionShell
+        sectionClassName="showroom-viewport"
+        background={mzansiMarketShowroomBackground}
+        aside={<div data-testid="desktop-welcome" />}
+      >
+        <div />
+      </ShowroomSectionShell>
+    );
+
+    const sources = Array.from(container.querySelectorAll("picture source"));
+    expect(sources[0]).toHaveAttribute("media", "(min-width: 1024px)");
+    expect(sources[0]?.getAttribute("srcset")).not.toContain(mzansiMarketShowroomBackground.src);
+    expect(sources[1]).toHaveAttribute("srcset", mzansiMarketShowroomBackground.src);
+    const wrapper = container
+      .querySelector('[data-showroom-background="responsive"]')
+      ?.closest("div");
+    expect(wrapper?.className).toContain("lg:hidden");
+  });
+
   it("keeps the same artwork size while loading and once listings arrive", () => {
     const loading = render(
       <ShowroomSectionShell

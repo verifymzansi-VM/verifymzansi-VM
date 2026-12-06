@@ -63,6 +63,7 @@ export default function LoginPage() {
   const [turnstileError, setTurnstileError] = useState(false);
   const [turnstileLoaded, setTurnstileLoaded] = useState(false);
   const [turnstileRetryToken, setTurnstileRetryToken] = useState(0);
+  const [turnstileExpired, setTurnstileExpired] = useState(false);
   const [turnstileUnavailableMessage, setTurnstileUnavailableMessage] = useState<string | null>(
     getTurnstileClientState().mode === "unavailable" ? TURNSTILE_UNAVAILABLE_MESSAGE : null
   );
@@ -201,6 +202,7 @@ export default function LoginPage() {
 
     setTurnstileLoaded(false);
     setTurnstileError(false);
+    setTurnstileExpired(false);
     setTurnstileUnavailableMessage(null);
     setValue("turnstileToken", "", { shouldValidate: false });
     TurnstileWidget.retry();
@@ -223,6 +225,7 @@ export default function LoginPage() {
     (token: string) => {
       setTurnstileUnavailableMessage(null);
       setTurnstileError(false);
+      setTurnstileExpired(false);
       setTurnstileLoaded(true);
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       setValue("turnstileToken", token, { shouldValidate: true });
@@ -233,6 +236,7 @@ export default function LoginPage() {
   const handleTurnstileLoad = useCallback(() => {
     setTurnstileUnavailableMessage(null);
     setTurnstileError(false);
+    setTurnstileExpired(false);
     setTurnstileLoaded(true);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     // Treat the widget as ready once Turnstile mounts. The token may still
@@ -244,6 +248,7 @@ export default function LoginPage() {
     log.warn("Login Turnstile reported error callback");
     setTurnstileUnavailableMessage(null);
     setTurnstileLoaded(false);
+    setTurnstileExpired(false);
     setTurnstileError(true);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     setValue("turnstileToken", "", { shouldValidate: true });
@@ -252,6 +257,7 @@ export default function LoginPage() {
   const handleTurnstileExpire = useCallback(() => {
     setTurnstileUnavailableMessage(null);
     setTurnstileLoaded(false);
+    setTurnstileExpired(true);
     setTurnstileError(true);
     setValue("turnstileToken", "", { shouldValidate: true });
   }, [setValue]);
@@ -301,7 +307,7 @@ export default function LoginPage() {
   async function handleResendConfirmation() {
     if (resendCooldown > 0) return;
 
-    const email = getValues("email");
+    const email = getValues("email").trim();
     const turnstileToken = getValues("turnstileToken");
     if (!email) {
       toast({
@@ -500,7 +506,13 @@ export default function LoginPage() {
         <AuthTurnstileFeedback
           tokenErrorMessage={errors.turnstileToken?.message}
           unavailableMessage={captchaUnavailable ? turnstileUnavailableMessage : null}
-          errorMessage={turnstileError ? "Security check failed to load. Please try again." : null}
+          errorMessage={
+            turnstileError
+              ? turnstileExpired
+                ? "Security check expired. Please try again."
+                : "Security check failed to load. Please try again."
+              : null
+          }
           canRetryUnavailable={canRetryUnavailableCaptcha}
           canRetryError={Boolean(turnstileError)}
           onRetry={handleRetry}

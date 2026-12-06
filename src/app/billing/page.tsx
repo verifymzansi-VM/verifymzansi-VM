@@ -12,7 +12,7 @@ import { readVatStatusWording } from "@/lib/foundation/vat-registration";
 export const metadata = {
   title: "Billing & Plans",
   description:
-    "View your current plan, manage billing, and upgrade your VerifyMzansi subscription.",
+    "View your posting slots, manage billing, and choose a once-off plan on VerifyMzansi.",
 };
 
 export const dynamic = "force-dynamic";

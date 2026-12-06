@@ -177,14 +177,14 @@ export function PwaInstallPrompt() {
             aria-label={helpTitle}
             ref={helpDialogRef}
             tabIndex={-1}
-            className="w-full max-w-md rounded-3xl border border-border/60 bg-background p-6 elev-xl safe-area-inset-bottom"
+            className="w-full max-w-md rounded-3xl border border-border/60 bg-background p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] elev-xl"
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <h3 className="text-base font-semibold">{helpTitle}</h3>
               <button
                 type="button"
                 onClick={closeHelp}
-                className="rounded-full p-1 text-muted-foreground hover:bg-muted/50"
+                className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Close install instructions"
               >
                 <X className="h-4 w-4" />

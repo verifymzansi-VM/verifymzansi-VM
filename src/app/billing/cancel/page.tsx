@@ -90,7 +90,7 @@ export default async function BillingCancelPage({
           tone={copy.tone}
           primaryAction={
             status === "needs_reconciliation"
-              ? { href: "/contact?topic=billing", label: "Contact support" }
+              ? { href: "/contact?topic=payment_refund", label: "Contact support" }
               : status === "complete"
                 ? { href: "/dashboard", label: "Go to dashboard" }
                 : { href: "/billing", label: "View plans" }

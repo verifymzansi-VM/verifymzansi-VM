@@ -17,8 +17,15 @@ import {
   Timer,
   X,
 } from "lucide-react";
-import { FacebookIcon, InstagramIcon, TikTokIcon, XIcon } from "@/components/icons/social-icons";
+import {
+  FacebookBrandIcon,
+  InstagramBrandIcon,
+  TikTokBrandIcon,
+  XBrandIcon,
+  YouTubeBrandIcon,
+} from "@/components/icons/social-brand-icons";
 import { BrandShield } from "@/components/shared/brand-shield";
+import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { ContentContactActions } from "@/components/listings/content-contact-actions";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
 import { BusinessStickers } from "@/components/trust/business-stickers";
@@ -345,11 +352,12 @@ const LINK_ICONS: Record<FeedLink["icon"], typeof Globe> = {
 };
 
 const SOCIAL_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
-  facebook: FacebookIcon,
-  instagram: InstagramIcon,
-  tiktok: TikTokIcon,
-  twitter: XIcon,
-  x: XIcon,
+  facebook: FacebookBrandIcon,
+  instagram: InstagramBrandIcon,
+  tiktok: TikTokBrandIcon,
+  youtube: YouTubeBrandIcon,
+  twitter: XBrandIcon,
+  x: XBrandIcon,
 };
 
 /** "Available" / "Yes" read faster as a tick; "Not available" / "No" as a cross. */
@@ -482,7 +490,65 @@ function HoursTable({ hours }: { hours: NonNullable<FeedSlide["headline"]["hours
   );
 }
 
-function renderSection(section: FeedSection, slide: FeedSlide): ReactNode {
+function PhotoThumbnailGrid({
+  photos,
+  slide,
+  onSelectMedia,
+}: {
+  photos: Array<{ url: string; alt: string }>;
+  slide: FeedSlide;
+  onSelectMedia?: (index: number) => void;
+}) {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  return (
+    <>
+      <ul className="grid grid-cols-3 gap-2">
+        {photos.map((photo, photoIdx) => {
+          const stageIndex = slide.media.findIndex((item) => item.url === photo.url);
+          return (
+            <li key={photo.url}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (stageIndex >= 0 && onSelectMedia) {
+                    onSelectMedia(stageIndex);
+                  } else {
+                    setLightboxIndex(photoIdx);
+                  }
+                }}
+                aria-label={`View ${photo.alt || `photo ${photoIdx + 1}`}`}
+                className="group relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-[var(--viewer-hover)] ring-1 ring-transparent transition hover:ring-[color:var(--viewer-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--viewer-accent)]"
+              >
+                <Image
+                  src={photo.url}
+                  alt={photo.alt}
+                  fill
+                  sizes="120px"
+                  className="object-contain transition-transform duration-200 group-hover:scale-105"
+                />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {lightboxIndex !== null ? (
+        <MediaLightbox
+          items={photos.map((photo) => ({ url: photo.url, kind: "photo" as const }))}
+          startIndex={lightboxIndex}
+          isOpen
+          onClose={() => setLightboxIndex(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function renderSection(
+  section: FeedSection,
+  slide: FeedSlide,
+  onSelectMedia?: (index: number) => void
+): ReactNode {
   switch (section.type) {
     case "contact":
       return (
@@ -596,7 +662,7 @@ function renderSection(section: FeedSection, slide: FeedSlide): ReactNode {
                       title={link.label}
                       className="flex h-11 w-11 items-center justify-center rounded-full border border-[color:var(--viewer-border)] text-[color:var(--viewer-muted)] transition-colors hover:bg-[var(--viewer-hover)] hover:text-[color:var(--viewer-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--viewer-accent)]"
                     >
-                      <Icon className="h-4 w-4" />
+                      <Icon className="h-5 w-5" />
                     </a>
                   </li>
                 );
@@ -640,22 +706,7 @@ function renderSection(section: FeedSection, slide: FeedSlide): ReactNode {
     case "photos":
       return (
         <SectionShell key={section.id} title={section.title}>
-          <ul className="grid grid-cols-3 gap-2">
-            {section.photos.map((photo) => (
-              <li
-                key={photo.url}
-                className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[var(--viewer-hover)]"
-              >
-                <Image
-                  src={photo.url}
-                  alt={photo.alt}
-                  fill
-                  sizes="120px"
-                  className="object-contain"
-                />
-              </li>
-            ))}
-          </ul>
+          <PhotoThumbnailGrid photos={section.photos} slide={slide} onSelectMedia={onSelectMedia} />
         </SectionShell>
       );
     case "posts":
@@ -723,6 +774,14 @@ function renderSection(section: FeedSection, slide: FeedSlide): ReactNode {
   }
 }
 
-export function SlideSections({ sections, slide }: { sections: FeedSection[]; slide: FeedSlide }) {
-  return <div>{sections.map((section) => renderSection(section, slide))}</div>;
+export function SlideSections({
+  sections,
+  slide,
+  onSelectMedia,
+}: {
+  sections: FeedSection[];
+  slide: FeedSlide;
+  onSelectMedia?: (index: number) => void;
+}) {
+  return <div>{sections.map((section) => renderSection(section, slide, onSelectMedia))}</div>;
 }

@@ -67,6 +67,7 @@ import {
 } from "@/app/post/_lib/business-media-upload";
 import { CustomerAccessFields } from "@/components/post/customer-access-fields";
 import { BusinessCategoryPicker } from "@/components/post/business-category-picker";
+import { CommaListInput } from "@/components/post/comma-list-input";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
 import {
   legacyAccessFromRecord,
@@ -354,7 +355,9 @@ export default function EditBusinessPage() {
         setExistingCoverVideo(b.cover_video || "");
         setExistingVideoThumbnail(b.video_thumbnail || "");
         setVideoStatus(heldVideoStatus(b.video_status));
-        setExistingGalleryPhotos(b.gallery_photos || []);
+        setExistingGalleryPhotos(
+          (b.gallery_photos || []).filter((url: string) => url !== b.cover_photo)
+        );
         setExistingMallPhotos(
           b.category_details?.venue_photos ??
             (b.business_details?.type === "mall_store"
@@ -686,11 +689,11 @@ export default function EditBusinessPage() {
 
       // Build social links
       const socialLinks: Record<string, string> = {};
-      if (socialFacebook) socialLinks.facebook = socialFacebook;
-      if (socialInstagram) socialLinks.instagram = socialInstagram;
-      if (socialTwitter) socialLinks.twitter = socialTwitter;
-      if (socialTiktok) socialLinks.tiktok = socialTiktok;
-      if (socialYoutube) socialLinks.youtube = socialYoutube;
+      if (socialFacebook.trim()) socialLinks.facebook = socialFacebook.trim();
+      if (socialInstagram.trim()) socialLinks.instagram = socialInstagram.trim();
+      if (socialTwitter.trim()) socialLinks.twitter = socialTwitter.trim();
+      if (socialTiktok.trim()) socialLinks.tiktok = socialTiktok.trim();
+      if (socialYoutube.trim()) socialLinks.youtube = socialYoutube.trim();
 
       // Build operating hours
       let operatingHours: Record<string, string | boolean> = {};
@@ -735,21 +738,21 @@ export default function EditBusinessPage() {
           : { ...categoryDetails, price_from_cents: priceFromCents(priceFromText) };
       const body = {
         contact_methods: contactMethods,
-        business_name: businessName,
+        business_name: businessName.trim(),
         slug,
         business_type: businessType,
         category,
         subcategory: subcategory || undefined,
-        description,
+        description: description.trim(),
         location_province: province || undefined,
         location_city: city || undefined,
-        location_town: locationTown || undefined,
-        location_address: locationAddress || undefined,
-        store_number: businessType === "mall_store" ? storeNumber : undefined,
+        location_town: locationTown.trim() || undefined,
+        location_address: locationAddress.trim() || undefined,
+        store_number: businessType === "mall_store" ? storeNumber.trim() || undefined : undefined,
         map_directions: mapPinPublishable ? mapDirections.trim() || undefined : undefined,
-        phone: publicContacts.phone || undefined,
-        whatsapp: publicContacts.whatsapp || undefined,
-        website: publicContacts.website || undefined,
+        phone: publicContacts.phone.trim() || undefined,
+        whatsapp: publicContacts.whatsapp.trim() || undefined,
+        website: publicContacts.website.trim() || undefined,
         logo_url: finalLogoUrl || undefined,
         // A video-only profile (no cover, no gallery): the chosen frame is the cover photo.
         cover_photo:
@@ -799,11 +802,20 @@ export default function EditBusinessPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setFieldErrors(
-          data?.details && typeof data.details === "object"
-            ? (data.details as Record<string, string>)
-            : {}
-        );
+        if (data?.details && typeof data.details === "object") {
+          setFieldErrors(data.details as Record<string, string>);
+        } else if (Array.isArray(data?.issues)) {
+          const parsedErrors: Record<string, string> = {};
+          for (const issue of data.issues as Array<{ path?: unknown[]; message?: string }>) {
+            const key = Array.isArray(issue?.path) ? issue.path.join(".") : "";
+            if (key && typeof issue?.message === "string" && !parsedErrors[key]) {
+              parsedErrors[key] = issue.message;
+            }
+          }
+          setFieldErrors(parsedErrors);
+        } else {
+          setFieldErrors({});
+        }
         if (data?.code === "edit_limit_reached") {
           setError(editLimitReachedMessage("business"));
         } else {
@@ -988,7 +1000,12 @@ export default function EditBusinessPage() {
                             <button
                               key={sug}
                               type="button"
-                              onClick={() => setServices((prev) => [...prev, sug])}
+                              disabled={services.length >= 30}
+                              onClick={() =>
+                                setServices((prev) =>
+                                  prev.length < 30 && !prev.includes(sug) ? [...prev, sug] : prev
+                                )
+                              }
                               className="inline-flex min-h-9 items-center rounded-full border border-dashed border-brand-blue-400/60 px-3 text-xs font-medium text-brand-blue-700 transition-colors hover:bg-brand-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-blue-300 dark:hover:bg-brand-blue-950/40"
                             >
                               + {sug}
@@ -1042,7 +1059,6 @@ export default function EditBusinessPage() {
               </div>
 
               <div className="space-y-2">
-                <Label required>What does your business mainly do?</Label>
                 <BusinessCategoryPicker
                   value={category}
                   onChange={(value) => {
@@ -1053,6 +1069,15 @@ export default function EditBusinessPage() {
                       ...(categoryAnswers.current[value]?.details ??
                         getDefaultCategoryDetails(value)),
                       customer_access: current.customer_access,
+                      ...(current.contact_methods !== undefined
+                        ? { contact_methods: current.contact_methods }
+                        : {}),
+                      ...(current.booking_url !== undefined
+                        ? { booking_url: current.booking_url }
+                        : {}),
+                      ...(current.meeting_point !== undefined
+                        ? { meeting_point: current.meeting_point }
+                        : {}),
                     }));
                   }}
                 />
@@ -1113,6 +1138,8 @@ export default function EditBusinessPage() {
                         // Fields the create form dropped stay only while they hold a value.
                         if (OLDER_POST_ONLY_FIELDS.has(field.name) && (val == null || val === ""))
                           return null;
+                        // Booking link has its own dedicated input in BusinessVisitFields below.
+                        if (field.name === "booking_url") return null;
                         // The "From" price is stored in cents and asked in rand, as on create.
                         if (field.name === "price_from_cents") {
                           const rand =
@@ -1186,16 +1213,13 @@ export default function EditBusinessPage() {
                           return (
                             <div key={field.name} className="space-y-1">
                               <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
-                              <Input
+                              <CommaListInput
                                 id={`cat-${field.name}`}
-                                value={listVal.join(", ")}
-                                onChange={(e) =>
+                                value={listVal}
+                                onChange={(items) =>
                                   setCategoryDetails((prev) => ({
                                     ...prev,
-                                    [field.name]: e.target.value
-                                      .split(",")
-                                      .map((s) => s.trim())
-                                      .filter(Boolean),
+                                    [field.name]: items,
                                   }))
                                 }
                                 placeholder={field.placeholder}
@@ -1563,7 +1587,10 @@ export default function EditBusinessPage() {
                   <Label className="flex items-center gap-2">
                     <Truck className="h-4 w-4 text-muted-foreground" /> Delivery Service
                   </Label>
-                  <div className="flex items-start gap-3 rounded-lg border bg-background px-3 py-3 text-sm">
+                  <label
+                    htmlFor="edit-delivery-available"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border bg-background px-3 py-3 text-sm"
+                  >
                     <input
                       id="edit-delivery-available"
                       type="checkbox"
@@ -1578,7 +1605,7 @@ export default function EditBusinessPage() {
                         Indicate whether this business offers delivery to customers.
                       </span>
                     </span>
-                  </div>
+                  </label>
                 </div>
               )}
 
@@ -1746,6 +1773,7 @@ export default function EditBusinessPage() {
                           ]
                         : []
                     }
+                    onRemoveExisting={() => setExistingVideoThumbnail("")}
                     error={fieldErrors.video_thumbnail}
                     onChange={(files) => {
                       setNewVideoThumbnailFile(files);
@@ -1858,6 +1886,8 @@ export default function EditBusinessPage() {
                     clearErrors("termsAccepted");
                   }}
                   error={fieldErrors.termsAccepted}
+                  subject="business post"
+                  accent="blue"
                 />
               )}
 
@@ -1915,10 +1945,14 @@ export default function EditBusinessPage() {
                 isSubmitting ||
                 profileLoading ||
                 !profile ||
-                businessName.length < 2 ||
+                businessName.trim().length < 2 ||
                 !category ||
-                !province ||
-                !city
+                ((categoryDetails.customer_access
+                  ? readCustomerAccess(categoryDetails.customer_access).methods.some(
+                      (method) => method !== "online"
+                    )
+                  : businessType !== "online_only") &&
+                  (!province || !city))
               }
               aria-busy={isSubmitting}
               className="h-11 min-w-36 flex-1 gap-2 rounded-full px-6 font-semibold sm:flex-none"

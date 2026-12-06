@@ -4,8 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
+import { normalizeUserEnteredUrl } from "@/lib/utils/external-url";
+import { MAX_FILE_SIZE_BYTES } from "@/lib/validations/verification";
 
-const field = "mt-1 block h-11 w-full rounded-md border bg-background px-3 text-sm";
+const field =
+  "mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm";
 
 const TYPES: ReadonlyArray<[string, string]> = [
   ["chamber_of_commerce", "Chamber of commerce"],
@@ -24,13 +27,27 @@ export function RegisterInstitutionForm() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const letter = formData.get("letter");
+    if (letter instanceof File && letter.size > MAX_FILE_SIZE_BYTES) {
+      setError({
+        text: "The letterhead file must be 5 MB or smaller.",
+        signIn: false,
+        review: false,
+      });
+      return;
+    }
+    const rawWebsite = formData.get("website");
+    if (typeof rawWebsite === "string" && rawWebsite.trim()) {
+      formData.set("website", normalizeUserEnteredUrl(rawWebsite));
+    }
     setBusy(true);
     setError(null);
     try {
       const res = await fetch("/api/organisations/register", {
         method: "POST",
         headers: withCsrfHeaders({}),
-        body: new FormData(event.currentTarget),
+        body: formData,
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -75,7 +92,14 @@ export function RegisterInstitutionForm() {
       </label>
       <label className="block text-sm">
         Website (optional)
-        <input name="website" type="url" placeholder="https://" maxLength={300} className={field} />
+        <input
+          name="website"
+          type="text"
+          inputMode="url"
+          placeholder="https://example.org.za"
+          maxLength={300}
+          className={field}
+        />
       </label>
       <label className="block text-sm">
         Official email

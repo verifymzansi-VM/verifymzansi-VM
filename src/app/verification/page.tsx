@@ -1786,7 +1786,6 @@ export default function VerificationPage() {
                         placeholder="071 234 5678"
                         value={phone}
                         onChange={(e) => handlePhoneChange(e.target.value)}
-                        pattern="^(\\+27|0)[6-8][0-9]{8}$"
                         title="Enter a valid SA mobile number (e.g. 071 234 5678)"
                         disabled={phoneVerified || verificationUnavailable}
                         aria-invalid={shownPhoneError ? "true" : undefined}
@@ -2101,7 +2100,6 @@ export default function VerificationPage() {
                           <Label htmlFor="idNumber">13-digit SA ID number</Label>
                           <Input
                             id="idNumber"
-                            maxLength={13}
                             inputMode="numeric"
                             autoComplete="off"
                             value={idNumber}
@@ -2115,7 +2113,7 @@ export default function VerificationPage() {
                                 : undefined
                             }
                             onChange={(e) => {
-                              setIdNumber(e.target.value.replace(/\D/g, ""));
+                              setIdNumber(e.target.value.replace(/\D/g, "").slice(0, 13));
                               setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
                               clearStepCompletion("id_doc");
                             }}
@@ -2133,10 +2131,12 @@ export default function VerificationPage() {
                             >
                               {idChecksumValid ? (
                                 <div className="space-y-1">
-                                  <div className="flex items-center gap-1.5 font-semibold">
-                                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                    ID number valid
-                                  </div>
+                                  {!idAgeError && (
+                                    <div className="flex items-center gap-1.5 font-semibold">
+                                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                      ID number valid
+                                    </div>
+                                  )}
                                   {(idDob || idGender) && (
                                     <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
                                       {idDob && (
@@ -2411,7 +2411,7 @@ export default function VerificationPage() {
                       <Button
                         variant="outline"
                         size="lg"
-                        onClick={() => setStep("selfie")}
+                        onClick={() => setStep(idView.kind === "manual" ? "selfie" : "id_doc")}
                         disabled={manualSubmitting}
                         className="w-full sm:w-auto"
                       >

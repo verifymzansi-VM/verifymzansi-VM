@@ -12,7 +12,7 @@ describe("homepage loading background", () => {
     expect(container.querySelector("img")).toBeNull();
   });
 
-  it("renders showroom artwork in the homepage hero data fallback", () => {
+  it("renders showroom artwork and desktop HomeWelcome in the homepage hero data fallback", () => {
     const { container } = render(<HeroBannerSkeleton />);
     const background = container.querySelector<HTMLImageElement>("[data-showroom-background]");
 
@@ -25,5 +25,8 @@ describe("homepage loading background", () => {
     expect(background?.style.filter).toContain("blur(0px)");
     expect(background?.getAttribute("loading")).not.toBe("lazy");
     expect(container.querySelector(".aspect-\\[21\\/9\\]")).toBeNull();
+    // Desktop skeleton carries HomeWelcome and shifts the cards right so desktop never flashes the old layout.
+    expect(container.textContent).toContain("Start exploring");
+    expect(container.querySelector(".lg\\:ml-\\[42\\%\\]")).not.toBeNull();
   });
 });

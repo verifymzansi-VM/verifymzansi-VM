@@ -194,7 +194,7 @@ describe("PricingOffers", () => {
       );
       expect(card).toHaveTextContent("for 90 days");
       expect(card.textContent).toContain(`${formatPlanPrice(row.price180Cents)} for 180 days`);
-      expect(card).toHaveTextContent(`A free profile for up to ${row.capacity} businesses`);
+      expect(card).toHaveTextContent(`Sponsored places for up to ${row.capacity} businesses`);
       expect(within(card).getByRole("link", { name: "Request a proposal" })).toHaveAttribute(
         "href",
         "/contact?topic=organisation_proposal"

@@ -1,6 +1,7 @@
 "use client";
 
-import { MessageCircle, MessageSquare, Phone } from "lucide-react";
+import { MessageSquare, Phone } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import type { ContactActionConfig } from "@/components/listings/contact-action-types";
@@ -81,7 +82,7 @@ export function StickyContactBar({ business, ctaLabel, enquiry = null }: StickyC
           rel="noopener noreferrer nofollow ugc"
           className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-green-500 text-sm font-semibold text-white shadow-lg transition-all duration-200 hover:-translate-y-px active:bg-green-600"
         >
-          <MessageCircle className="h-4 w-4" />
+          <WhatsAppIcon className="h-4 w-4" />
           WhatsApp
         </a>
       )}

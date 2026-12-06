@@ -2,7 +2,7 @@
 
 import "@/styles/viewer.css";
 import "@/styles/video-mode.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronUp, MoreHorizontal, RotateCcw, X } from "lucide-react";
 import { ContactActionTracker } from "@/components/analytics/contact-action-tracker";
@@ -68,7 +68,9 @@ const EDGE_GUARD_PX = 20;
 const SWIPE_MEDIA_PX = 50;
 const FLICK_VELOCITY = 0.45;
 const TAP_GUARD_MS = 350;
-const SLIDE_MS = 380;
+const SLIDE_MS = 280;
+const SNAP_BACK_MS = 220;
+const SWIPE_EASE = "cubic-bezier(0.22, 0.8, 0.24, 1)";
 const SEEK_ACTIVITY_MS = 1000;
 /** How long the new area's name shows after a roll-over. */
 const CUE_MS = 1500;
@@ -79,22 +81,61 @@ const HINT_MS = 5000;
 
 const OPEN_LAYER = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
 
-/** How many dialogs and sheets are open (ours, the enquiry form, the report form). */
-function useOpenLayers() {
+/**
+ * How many portalled dialogs and sheets are open (ours, the enquiry form, the
+ * report form). Ignores mutations inside the viewer itself so swiping, seeking,
+ * and video mounts never trigger document-wide DOM queries.
+ */
+function useOpenLayers(viewerRootRef: React.RefObject<HTMLDivElement | null>) {
   const [count, setCount] = useState(0);
   useEffect(() => {
-    const update = () => setCount(document.querySelectorAll(OPEN_LAYER).length);
-    const observer = new MutationObserver(update);
+    let scheduled = false;
+    const measure = () => {
+      scheduled = false;
+      const next = document.querySelectorAll(OPEN_LAYER).length;
+      setCount((current) => (current === next ? current : next));
+    };
+    const schedule = () => {
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(measure);
+    };
+    const observer = new MutationObserver((records) => {
+      const root = viewerRootRef.current;
+      // Every Radix dialog/sheet portals directly into document.body, outside
+      // the viewer tree; skip all internal stage/video/seek mutations.
+      const relevant = records.some((record) => !root || !root.contains(record.target));
+      if (relevant) schedule();
+    });
     observer.observe(document.body, {
       subtree: true,
       childList: true,
       attributes: true,
       attributeFilter: ["data-state"],
     });
-    update();
+    measure();
     return () => observer.disconnect();
-  }, []);
+  }, [viewerRootRef]);
   return count;
+}
+
+/** Reads the current Y translation (px) of a live CSS transform without forcing layout. */
+function readTranslateY(element: HTMLElement): number {
+  const transform = window.getComputedStyle(element).transform;
+  if (!transform || transform === "none") return 0;
+  if (typeof DOMMatrixReadOnly === "function") {
+    try {
+      const y = new DOMMatrixReadOnly(transform).m42;
+      return Number.isFinite(y) ? y : 0;
+    } catch {
+      // Fall back to regex parsing below.
+    }
+  }
+  const match = transform.match(/matrix3d\(([^)]+)\)|matrix\(([^)]+)\)/);
+  if (!match) return 0;
+  const values = (match[1] ?? match[2] ?? "").split(",").map((part) => Number.parseFloat(part));
+  const y = match[1] ? values[13] : values[5];
+  return Number.isFinite(y) ? y : 0;
 }
 
 /**
@@ -334,6 +375,7 @@ type Gesture = {
   id: number;
   x: number;
   y: number;
+  baseY: number;
   t: number;
   axis: "x" | "y" | null;
   fromEdge: boolean;
@@ -355,10 +397,11 @@ export function VideoModeViewer({
   const preview = Boolean(fixtures);
   const analytics = !preview;
   const router = useRouter();
+  const viewerRootRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
   const constrained = useConstrainedNetwork();
   const visible = usePageVisible();
-  const layers = useOpenLayers();
+  const layers = useOpenLayers(viewerRootRef);
   const historySettled = useBackClosesLayers(layers);
 
   const [initialPosition] = useState(() =>
@@ -648,6 +691,106 @@ export function VideoModeViewer({
     setMuted(next);
   }
 
+  /* ── Touch: one gesture, one axis. Vertical changes post, horizontal changes media. ── */
+  const stageRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const gesture = useRef<Gesture | null>(null);
+  const lastGestureAt = useRef(0);
+  const dragFrameRef = useRef<number | null>(null);
+  const pendingDragYRef = useRef(0);
+  const settleTimerRef = useRef<number | null>(null);
+  // When advancing to a neighbour slide, we commit the new index immediately
+  // and start trackRef at the pixel-identical offset in the new coordinate frame,
+  // then glide ONLY trackRef to 0 on the GPU compositor (zero fighting transitions).
+  const pendingTrackStartRef = useRef<number | null>(null);
+  // While the controls are hidden, a press of the video brings them back instead of pausing,
+  // from a finger, a keyboard or a screen reader alike (the button is then "Show controls").
+  const { revealOnTap } = autoHide;
+  /** True when a press of the video is used up: a swipe just ended, or it showed the controls. */
+  const ignoreTap = useCallback(
+    (fromPointer: boolean) =>
+      (fromPointer && performance.now() - lastGestureAt.current < TAP_GUARD_MS) || revealOnTap(),
+    [revealOnTap]
+  );
+
+  const clearSettleTimer = useCallback(() => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  }, []);
+
+  const cancelDragFrame = useCallback(() => {
+    if (dragFrameRef.current !== null) {
+      window.cancelAnimationFrame(dragFrameRef.current);
+      dragFrameRef.current = null;
+    }
+  }, []);
+
+  const clearTrackTransform = useCallback(() => {
+    clearSettleTimer();
+    const track = trackRef.current;
+    if (!track) return;
+    track.style.transition = "";
+    track.style.transform = "";
+    track.style.willChange = "";
+  }, [clearSettleTimer]);
+
+  const animateTrackToZero = useCallback(
+    (durationMs: number) => {
+      const track = trackRef.current;
+      if (!track) return;
+      clearSettleTimer();
+      if (reducedMotion) {
+        clearTrackTransform();
+        return;
+      }
+      track.style.willChange = "transform";
+      track.style.transition = `transform ${durationMs}ms ${SWIPE_EASE}`;
+      track.style.transform = "translate3d(0, 0, 0)";
+      settleTimerRef.current = window.setTimeout(clearTrackTransform, durationMs + 40);
+    },
+    [clearSettleTimer, clearTrackTransform, reducedMotion]
+  );
+
+  const setTrackDragImmediate = useCallback(
+    (px: number) => {
+      const track = trackRef.current;
+      if (!track) return;
+      clearSettleTimer();
+      track.style.willChange = "transform";
+      track.style.transition = "none";
+      track.style.transform = px ? `translate3d(0, ${px}px, 0)` : "translate3d(0, 0, 0)";
+    },
+    [clearSettleTimer]
+  );
+
+  const scheduleTrackDrag = useCallback(
+    (px: number) => {
+      pendingDragYRef.current = px;
+      if (dragFrameRef.current !== null) return;
+      dragFrameRef.current = window.requestAnimationFrame(() => {
+        dragFrameRef.current = null;
+        setTrackDragImmediate(pendingDragYRef.current);
+      });
+    },
+    [setTrackDragImmediate]
+  );
+
+  useEffect(
+    () => () => {
+      cancelDragFrame();
+      clearSettleTimer();
+    },
+    [cancelDragFrame, clearSettleTimer]
+  );
+
+  const canStepInFeed = useCallback(
+    (direction: 1 | -1) =>
+      direction === 1 ? !ended && activeIndex < posts.length - 1 : onEnd || activeIndex > 0,
+    [activeIndex, ended, onEnd, posts.length]
+  );
+
   /* ── Keyboard (tablets with keyboards, accessibility) ── */
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -662,9 +805,15 @@ export function VideoModeViewer({
         close();
       } else if (event.key === "ArrowDown" || event.key === "PageDown") {
         event.preventDefault();
+        if (!reducedMotion && canStepInFeed(1)) {
+          pendingTrackStartRef.current = stageRef.current?.clientHeight ?? window.innerHeight;
+        }
         go(1);
       } else if (event.key === "ArrowUp" || event.key === "PageUp") {
         event.preventDefault();
+        if (!reducedMotion && canStepInFeed(-1)) {
+          pendingTrackStartRef.current = -(stageRef.current?.clientHeight ?? window.innerHeight);
+        }
         go(-1);
       } else if (event.key === "ArrowRight") {
         moveMedia(1);
@@ -674,39 +823,27 @@ export function VideoModeViewer({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [close, go, moveMedia, showControls]);
-
-  /* ── Touch: one gesture, one axis. Vertical changes post, horizontal changes media. ── */
-  const stageRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const gesture = useRef<Gesture | null>(null);
-  const lastGestureAt = useRef(0);
-  // While the controls are hidden, a press of the video brings them back instead of pausing,
-  // from a finger, a keyboard or a screen reader alike (the button is then "Show controls").
-  const { revealOnTap } = autoHide;
-  /** True when a press of the video is used up: a swipe just ended, or it showed the controls. */
-  const ignoreTap = useCallback(
-    (fromPointer: boolean) =>
-      (fromPointer && performance.now() - lastGestureAt.current < TAP_GUARD_MS) || revealOnTap(),
-    [revealOnTap]
-  );
-
-  const setTrackOffset = (px: number, animate: boolean) => {
-    const track = trackRef.current;
-    if (!track) return;
-    track.style.transition =
-      animate && !reducedMotion ? `transform ${SLIDE_MS}ms ease-out` : "none";
-    track.style.transform = px ? `translate3d(0, ${px}px, 0)` : "";
-  };
+  }, [canStepInFeed, close, go, moveMedia, reducedMotion, showControls]);
 
   const onPointerDown = (event: React.PointerEvent) => {
     if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     if ((event.target as Element).closest("[data-vm-control], a, input, select, textarea")) return;
+    cancelDragFrame();
+    clearSettleTimer();
+    const track = trackRef.current;
+    // Interrupting an in-flight settle captures the live pixel offset so rapid
+    // flicks feel instantaneous instead of snapping.
+    const liveY = track ? readTranslateY(track) : 0;
+    if (track && liveY !== 0) {
+      track.style.transition = "none";
+      track.style.transform = `translate3d(0, ${liveY}px, 0)`;
+    }
     const width = stageRef.current?.clientWidth ?? window.innerWidth;
     gesture.current = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
+      baseY: liveY,
       t: performance.now(),
       axis: null,
       fromEdge: event.clientX < EDGE_GUARD_PX || event.clientX > width - EDGE_GUARD_PX,
@@ -736,8 +873,9 @@ export function VideoModeViewer({
     }
     if (state.axis === "y") {
       // Resistance past the end card (the first and last posts roll over into the next area).
-      const atEnd = ended && state.dy < 0;
-      setTrackOffset(atEnd ? state.dy * 0.25 : state.dy, false);
+      const totalY = state.baseY + state.dy;
+      const atEnd = ended && totalY < 0;
+      scheduleTrackDrag(atEnd ? totalY * 0.25 : totalY);
     }
   };
 
@@ -745,20 +883,60 @@ export function VideoModeViewer({
     const state = gesture.current;
     gesture.current = null;
     if (!state || state.id !== event.pointerId) return;
+    cancelDragFrame();
     if (state.axis) lastGestureAt.current = performance.now();
     const elapsed = Math.max(1, performance.now() - state.t);
     const height = stageRef.current?.clientHeight ?? window.innerHeight;
     if (state.axis === "y") {
+      const totalY = state.baseY + state.dy;
       const flick = Math.abs(state.dy) / elapsed > FLICK_VELOCITY && Math.abs(state.dy) > 30;
-      if (!cancelled && (Math.abs(state.dy) > height * 0.18 || flick)) go(state.dy < 0 ? 1 : -1);
-      setTrackOffset(0, true);
+      const shouldMove = !cancelled && (Math.abs(totalY) > height * 0.16 || flick);
+      if (shouldMove) {
+        const direction: 1 | -1 = totalY < 0 ? 1 : -1;
+        if (!reducedMotion && canStepInFeed(direction)) {
+          // Shift the track into the incoming slide's coordinate frame before
+          // paint so it glides forward smoothly from the exact finger release.
+          pendingTrackStartRef.current = direction * height + totalY;
+          go(direction);
+          return;
+        }
+        clearTrackTransform();
+        go(direction);
+        return;
+      }
+      animateTrackToZero(SNAP_BACK_MS);
     } else if (state.axis === "x" && !cancelled && Math.abs(state.dx) > SWIPE_MEDIA_PX) {
+      if (state.baseY !== 0) animateTrackToZero(SNAP_BACK_MS);
       moveMedia(state.dx < 0 ? 1 : -1);
+    } else if (state.baseY !== 0) {
+      animateTrackToZero(SNAP_BACK_MS);
     }
   };
 
   /* ── Which items are on the stage: the post, its neighbours, and the end card ── */
   const position = ended ? posts.length : activeIndex;
+
+  // Apply the single-axis track glide synchronously after `position` commits,
+  // before the browser paints, so slides never jump or fight trackRef.
+  useLayoutEffect(() => {
+    const startOffset = pendingTrackStartRef.current;
+    pendingTrackStartRef.current = null;
+    if (startOffset === null) return;
+    const track = trackRef.current;
+    if (!track || reducedMotion) {
+      clearTrackTransform();
+      return;
+    }
+    clearSettleTimer();
+    track.style.willChange = "transform";
+    track.style.transition = "none";
+    track.style.transform = `translate3d(0, ${startOffset}px, 0)`;
+    // Flush the starting transform on this isolated layer before starting the glide.
+    void track.offsetHeight;
+    track.style.transition = `transform ${SLIDE_MS}ms ${SWIPE_EASE}`;
+    track.style.transform = "translate3d(0, 0, 0)";
+    settleTimerRef.current = window.setTimeout(clearTrackTransform, SLIDE_MS + 40);
+  }, [position, reducedMotion, clearSettleTimer, clearTrackTransform]);
   const rendered = useMemo(() => {
     const from = Math.max(0, position - 1);
     return posts.slice(from, position + 2).map((post, offset) => ({ post, index: from + offset }));
@@ -826,6 +1004,7 @@ export function VideoModeViewer({
 
   return (
     <div
+      ref={viewerRootRef}
       data-viewer-theme="dark"
       data-chrome={cleanView ? "hidden" : "shown"}
       onPointerDownCapture={noteActivity}
@@ -888,10 +1067,9 @@ export function VideoModeViewer({
             return (
               <div
                 key={post.id}
-                className="absolute inset-0"
+                className="vm-slide absolute inset-0"
                 style={{
                   transform: `translate3d(0, ${offset * 100}%, 0)`,
-                  transition: reducedMotion ? "none" : `transform ${SLIDE_MS}ms ease-out`,
                 }}
                 inert={!isActive}
                 aria-hidden={!isActive}
@@ -926,10 +1104,9 @@ export function VideoModeViewer({
 
           {showEnd ? (
             <div
-              className="absolute inset-0"
+              className="vm-slide absolute inset-0"
               style={{
                 transform: `translate3d(0, ${(posts.length - position) * 100}%, 0)`,
-                transition: reducedMotion ? "none" : `transform ${SLIDE_MS}ms ease-out`,
               }}
               inert={!ended}
               aria-hidden={!ended}

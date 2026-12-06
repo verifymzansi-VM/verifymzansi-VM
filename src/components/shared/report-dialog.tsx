@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Flag, Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -54,13 +54,24 @@ export function ReportDialog({
   const [reason, setReason] = useState<string>("");
   const [description, setDescription] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
+  const [turnstileUnavailable, setTurnstileUnavailable] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { toast } = useToast();
+  const trimmedDescription = description.trim();
+
+  useEffect(
+    () => () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    },
+    []
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!reason || description.length < 10) {
+    if (!reason || trimmedDescription.length < 10) {
       toast({
         title: "Please complete all fields",
         description: "Select a reason and provide at least 10 characters of detail.",
@@ -87,7 +98,7 @@ export function ReportDialog({
           targetType,
           targetId,
           reason,
-          description,
+          description: trimmedDescription,
           turnstileToken: turnstileToken || undefined,
         }),
       });
@@ -99,6 +110,8 @@ export function ReportDialog({
 
       setSubmitted(true);
     } catch (err) {
+      setTurnstileToken("");
+      setCaptchaAttempt((attempt) => attempt + 1);
       toast({
         title: "Report failed",
         description: err instanceof Error ? err.message : "Please try again.",
@@ -110,13 +123,18 @@ export function ReportDialog({
   }
 
   function handleOpenChange(nextOpen: boolean) {
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
     setOpen(nextOpen);
     if (!nextOpen) {
       // Reset on close
-      setTimeout(() => {
+      resetTimerRef.current = setTimeout(() => {
         setReason("");
         setDescription("");
         setTurnstileToken("");
+        setTurnstileUnavailable(false);
         setSubmitted(false);
       }, 200);
     }
@@ -196,7 +214,7 @@ export function ReportDialog({
                 <Label htmlFor="report-desc">Details (min 10 characters)</Label>
                 <textarea
                   id="report-desc"
-                  className="flex min-h-[96px] w-full rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="flex min-h-[96px] w-full rounded-xl border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="What happened? Include dates, amounts or chat details if you have them."
@@ -207,23 +225,37 @@ export function ReportDialog({
                   id="report-desc-count"
                   className="text-right text-xs tabular-nums text-muted-foreground"
                 >
-                  {description.length < 10
-                    ? `${10 - description.length} more characters needed`
-                    : `${description.length}/2000`}
+                  {trimmedDescription.length < 10
+                    ? `${10 - trimmedDescription.length} more characters needed`
+                    : `${trimmedDescription.length}/2000`}
                 </p>
               </div>
 
               <TurnstileWidget
-                onSuccess={(token) => setTurnstileToken(token)}
+                key={captchaAttempt}
+                retryToken={captchaAttempt}
+                onSuccess={(token) => {
+                  setTurnstileToken(token);
+                  setTurnstileUnavailable(false);
+                }}
                 onError={() => setTurnstileToken("")}
                 onExpire={() => setTurnstileToken("")}
+                onUnavailable={() => setTurnstileUnavailable(true)}
               />
+
+              {turnstileUnavailable && (
+                <p className="text-xs text-destructive" role="alert">
+                  Security check failed to load. Refresh the page and try again.
+                </p>
+              )}
 
               <Button
                 type="submit"
                 variant="destructive"
                 className="h-11 w-full"
-                disabled={submitting || !reason || description.length < 10}
+                disabled={
+                  submitting || !reason || trimmedDescription.length < 10 || !turnstileToken
+                }
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

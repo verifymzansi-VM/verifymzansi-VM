@@ -50,7 +50,7 @@ export const CATEGORY_SHOWROOMS = {
     eyebrow: "Mzansi Market",
     headline: "Buy and sell with people near you.",
     intro:
-      "Local classified ads for cars, property, phones, furniture and everyday goods, posted by members whose ID we've reviewed.",
+      "Cars, property, phones, furniture and everyday goods from people whose ID we've reviewed.",
     chips: [
       chip("/mzansi-market", "Vehicles", "category=vehicles"),
       chip("/mzansi-market", "Property", "category=property"),
@@ -70,9 +70,9 @@ export const CATEGORY_SHOWROOMS = {
     vertical: "business",
     path: "/mzansi-business",
     eyebrow: "Mzansi Business",
-    headline: "Find local businesses you can trust.",
+    headline: "Find local businesses near you.",
     intro:
-      "Shops, trades, services and professionals across South Africa. Each profile is posted by a representative whose ID we've reviewed.",
+      "Shops, trades, services and professionals across South Africa — every profile is run by an ID-reviewed representative.",
     chips: [
       chip("/mzansi-business", "Food & dining", "category=food_dining"),
       chip("/mzansi-business", "Trades", "category=trade_maintenance"),
@@ -94,7 +94,7 @@ export const CATEGORY_SHOWROOMS = {
     eyebrow: "Tourism & Events",
     headline: "Discover where to go and what's on.",
     intro:
-      "Places to stay, things to do, food, venues and live events across South Africa, from hosts and organisers whose ID we've reviewed.",
+      "Stays, experiences, venues and live events across South Africa, from hosts and organisers whose ID we've reviewed.",
     chips: [
       chip("/tourism-events", "Tourism", "tab=tourism"),
       chip("/tourism-events", "Events", "tab=events"),

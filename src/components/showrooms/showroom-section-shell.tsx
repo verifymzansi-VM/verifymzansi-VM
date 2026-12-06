@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { preload } from "react-dom";
+import { BRAND_SHIELD_LARGE_SRC } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
 /** Screens that get the mobile artwork: everything the <picture> source does not cover. */
@@ -9,6 +10,10 @@ const DESKTOP_ARTWORK_MEDIA = "(min-width: 768px), (orientation: landscape)";
 // React sends high-priority image preloads as a Link header, where it escapes
 // commas; this is the same query as DESKTOP_ARTWORK_MEDIA without one.
 const DESKTOP_ARTWORK_PRELOAD_MEDIA = `not all and ${MOBILE_ARTWORK_MEDIA}`;
+/** Tablets (768–1023 px) when a desktop welcome covers the showroom from 1024 px up. */
+const TABLET_ARTWORK_PRELOAD_MEDIA = "(min-width: 768px) and (max-width: 1023.98px)";
+const BELOW_DESKTOP_WIDE_ARTWORK_MEDIA =
+  "(min-width: 768px) and (max-width: 1023.98px), (max-width: 767.98px) and (orientation: landscape)";
 
 export type ShowroomBackgroundOverlayPreset = "market" | "business" | "tourism";
 
@@ -70,15 +75,20 @@ export function getBackgroundOverlayClasses(preset: ShowroomBackgroundOverlayPre
 /**
  * Starts the showroom artwork (the LCP element) downloading before a page
  * finishes loading its showroom data. Call it before the page's first await.
+ * Pass `hideOnDesktop: true` when an opaque desktop welcome covers the room
+ * from 1024 px up, so desktop browsers do not waste a high-priority download.
  */
-export function preloadShowroomBackground(background: ShowroomDecorativeBackground): void {
+export function preloadShowroomBackground(
+  background: ShowroomDecorativeBackground,
+  options?: { hideOnDesktop?: boolean }
+): void {
   const mobileSrc = background.mobileSrc ?? background.src;
   // A single shared image is a next/image with `preload`; it hints itself.
   if (!background.src || mobileSrc === background.src) return;
   preload(background.src, {
     as: "image",
     fetchPriority: "high",
-    media: DESKTOP_ARTWORK_PRELOAD_MEDIA,
+    media: options?.hideOnDesktop ? TABLET_ARTWORK_PRELOAD_MEDIA : DESKTOP_ARTWORK_PRELOAD_MEDIA,
   });
   preload(mobileSrc, { as: "image", fetchPriority: "high", media: MOBILE_ARTWORK_MEDIA });
 }
@@ -113,6 +123,8 @@ export function ShowroomSectionShell({
   const mobilePosition = background?.mobileObjectPosition ?? desktopPosition;
   const usesSameResponsiveBackground = backgroundSrc === mobileBackgroundSrc;
 
+  const hideBackgroundOnDesktop = Boolean(aside);
+
   return (
     <section
       ref={sectionRef}
@@ -128,7 +140,10 @@ export function ShowroomSectionShell({
     >
       {hasBackground ? (
         <div
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          className={cn(
+            "pointer-events-none absolute inset-0 z-0 overflow-hidden",
+            hideBackgroundOnDesktop && "lg:hidden"
+          )}
           aria-hidden="true"
         >
           {usesSameResponsiveBackground ? (
@@ -137,15 +152,26 @@ export function ShowroomSectionShell({
               alt=""
               fill
               sizes="100vw"
-              preload
-              fetchPriority="high"
+              preload={!hideBackgroundOnDesktop}
+              fetchPriority={hideBackgroundOnDesktop ? "auto" : "high"}
               className="object-cover scale-[1.12] md:scale-[1.08] lg:scale-[1.04]"
               style={{ objectPosition: mobilePosition, filter: backgroundFilter }}
               data-showroom-background="shared"
             />
           ) : (
             <picture>
-              <source media={DESKTOP_ARTWORK_MEDIA} srcSet={backgroundSrc} />
+              {hideBackgroundOnDesktop ? (
+                <>
+                  {/* Desktop (>=1024px) is covered by the opaque welcome surface.
+                      Pointing that media query at the shield asset already loaded by
+                      HomeWelcome avoids downloading hidden showroom photos while
+                      staying within the strict img-src 'self' CSP (no data: URIs). */}
+                  <source media="(min-width: 1024px)" srcSet={BRAND_SHIELD_LARGE_SRC} />
+                  <source media={BELOW_DESKTOP_WIDE_ARTWORK_MEDIA} srcSet={backgroundSrc} />
+                </>
+              ) : (
+                <source media={DESKTOP_ARTWORK_MEDIA} srcSet={backgroundSrc} />
+              )}
               {/* Precompressed local artwork: picture selects one file before downloading.
                   It is the LCP element on showroom pages, so fetch it at high priority. */}
               <img

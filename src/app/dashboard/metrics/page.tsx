@@ -10,8 +10,8 @@ import {
 } from "@/lib/foundation/server-session";
 
 export const metadata = {
-  title: "Metrics",
-  description: "Track your listing views, leads, and performance metrics on VerifyMzansi.",
+  title: "Performance",
+  description: "Track your post views, enquiries, and performance on VerifyMzansi.",
 };
 
 const ENGAGEMENT_METRICS: ReadonlyArray<[string, string]> = [

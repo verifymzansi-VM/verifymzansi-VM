@@ -98,7 +98,7 @@ export function HeaderAccountMenu({
           ) : (
             <LogOut className="mr-2 h-4 w-4" />
           )}
-          {signingOut ? "Signing out…" : "Sign Out"}
+          {signingOut ? "Signing out…" : "Sign out"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

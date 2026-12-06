@@ -52,25 +52,24 @@ export function HomeWelcome() {
       </div>
 
       <div className="pointer-events-none absolute inset-y-0 left-0 z-[11] hidden w-[42%] [align-items:safe_center] lg:flex">
-        {/* On short windows (laptops with browser bars) everything tightens and,
-            below 580 px, the patch row goes, so the text never runs under
-            the header or past the flag stripe. */}
-        <div className="pointer-events-auto w-full py-6 pl-12 pr-6 xl:pl-20 xl:pr-10 2xl:pl-28">
+        {/* On short laptop windows spacing tightens while keeping the logo and
+            all three client verification badges clearly visible above the flag stripe. */}
+        <div className="pointer-events-auto w-full py-6 pl-12 pr-6 xl:pl-20 xl:pr-10 2xl:pl-28 [@media(max-height:760px)]:py-3">
           <ShieldOverText />
-          <p className="mt-6 text-[13px] font-semibold uppercase tracking-[0.22em] text-brand-gold-300 xl:mt-8 [@media(max-height:820px)]:mt-3 [@media(max-height:820px)]:text-xs">
+          <p className="mt-5 text-[13px] font-semibold uppercase tracking-[0.22em] text-brand-gold-300 xl:mt-7 [@media(max-height:820px)]:mt-3 [@media(max-height:820px)]:text-xs">
             <span lang="zu">Sawubona</span> <Dot /> <span lang="xh">Molo</span> <Dot />{" "}
             <span lang="tn">Dumela</span> <Dot /> <span lang="af">Welkom</span>
           </p>
           {/* The approved positioning statement, as headline and one sentence. */}
-          <p className="mt-4 font-display text-[2.25rem] font-bold leading-[1.06] tracking-[-0.03em] text-white xl:text-[3.1rem] [@media(max-height:820px)]:mt-2 [@media(max-height:820px)]:text-[2rem]">
+          <p className="mt-3.5 font-display text-[2.25rem] font-bold leading-[1.06] tracking-[-0.03em] text-white xl:text-[3.1rem] [@media(max-height:820px)]:mt-2 [@media(max-height:820px)]:text-[1.95rem]">
             Discover, connect and do business{" "}
             <span className="gold-shine text-brand-gold-300">with confidence.</span>
           </p>
-          <p className="mt-5 max-w-[34rem] text-[1.0625rem] leading-7 text-white/75 xl:text-lg xl:leading-8 [@media(max-height:820px)]:mt-3 [@media(max-height:820px)]:text-base [@media(max-height:820px)]:leading-6">
+          <p className="mt-4 max-w-[34rem] text-[1.0625rem] leading-7 text-white/75 xl:text-lg xl:leading-8 [@media(max-height:820px)]:mt-2.5 [@media(max-height:820px)]:text-[15px] [@media(max-height:820px)]:leading-6">
             VerifyMzansi is a trusted South African platform connecting people with businesses,
             products, services, tourism and events from ID-reviewed posters.
           </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3 xl:mt-8 [@media(max-height:820px)]:mt-4">
+          <div className="mt-5 flex flex-wrap items-center gap-3 xl:mt-7 [@media(max-height:820px)]:mt-3.5">
             {/* Gold outline, not filled: the footer band's gold "Post for free" is
                 Home's one main button (group 66). */}
             <Button
@@ -103,12 +102,16 @@ export function HomeWelcome() {
           <ul
             aria-label="Patches on posts"
             data-shield-ignore
-            className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-5 xl:mt-10 [@media(max-height:820px)]:mt-4 [@media(max-height:820px)]:pt-3 [@media(max-height:580px)]:hidden"
+            className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-white/10 pt-5 xl:mt-8 [@media(max-height:820px)]:mt-4 [@media(max-height:820px)]:pt-3 [@media(max-height:680px)]:mt-3 [@media(max-height:680px)]:pt-2.5"
           >
             {PATCHES.map((kind) => (
-              <li key={kind} className="flex items-center gap-2">
-                <TrustPatchArt kind={kind} size="md" className="h-9 w-9 drop-shadow-md" />
-                <span className="whitespace-nowrap text-xs font-semibold text-white/85">
+              <li key={kind} className="flex items-center gap-2.5">
+                <TrustPatchArt
+                  kind={kind}
+                  size="lg"
+                  className="h-12 w-12 drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] xl:h-14 xl:w-14 [@media(max-height:820px)]:h-11 [@media(max-height:820px)]:w-11"
+                />
+                <span className="whitespace-nowrap text-[13px] font-semibold text-white/90">
                   {TRUST_PATCH_COPY[kind].name}
                 </span>
               </li>

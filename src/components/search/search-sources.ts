@@ -215,7 +215,11 @@ const PAGES = [
     title: "Verification help",
     description: "Help with identity verification and documents.",
   },
-  { href: "/pricing", title: "Pricing", description: "Plans, subscriptions, fees and payments." },
+  {
+    href: "/pricing",
+    title: "Pricing",
+    description: "Posting slots, once-off plans, fees and payments.",
+  },
   { href: "/advertise", title: "Advertise", description: "Promote your business and posts." },
   {
     href: "/post/create",

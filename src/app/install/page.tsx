@@ -21,7 +21,7 @@ export default function InstallPage() {
           <div className="container-page pb-9 pt-6 sm:pb-11 sm:pt-8">
             <PageHeader
               title="Get the app"
-              description="Install from your browser. No app store, no download."
+              description="Add it straight from your browser — no app store needed."
               tone="inverse"
             />
           </div>

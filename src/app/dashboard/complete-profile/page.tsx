@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
 import { useToast } from "@/hooks/use-toast";
+import { useAuthStore } from "@/stores/auth-store";
 import {
   getRestoredFoundationBrowserClient as createClient,
   readRestoredOwnProfile,
@@ -206,8 +207,15 @@ export default function CompleteProfilePage() {
         return;
       }
 
+      const currentProfile = useAuthStore.getState().profile;
+      if (currentProfile) {
+        useAuthStore.getState().setProfile({ ...currentProfile, phone });
+      }
       setOtpCode("");
       setStep("verified");
+      if (typeof router.refresh === "function") {
+        router.refresh();
+      }
       toast({ title: "Phone number verified!", variant: "success" });
     } catch {
       showFieldError("Could not check the code. Check your connection and try again.");
@@ -380,7 +388,7 @@ export default function CompleteProfilePage() {
             </>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-lg border border-brand-green/30 bg-brand-green-50 p-4 text-sm text-brand-green-950">
+              <div className="rounded-lg border border-brand-green/30 bg-brand-green-50 p-4 text-sm text-brand-green-950 dark:border-brand-green-500/30 dark:bg-brand-green-950/40 dark:text-brand-green-100">
                 <div className="flex items-start gap-3">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 text-meaning-ok" />
                   <div className="space-y-1">

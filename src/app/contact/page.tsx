@@ -81,6 +81,7 @@ export default function ContactPage() {
     "general_support";
   const [message, setMessage] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [turnstileUnavailable, setTurnstileUnavailable] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -92,18 +93,23 @@ export default function ContactPage() {
 
   const handleTurnstileSuccess = useCallback((token: string) => {
     setTurnstileToken(token);
+    setTurnstileUnavailable(false);
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
     // Client-side validation
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
     const errors: Record<string, string> = {};
-    if (!name.trim()) errors.name = "Name is required";
-    if (!email.trim()) errors.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Enter a valid email";
-    if (!message.trim()) errors.message = "Message is required";
-    else if (message.trim().length < 10) errors.message = "Message must be at least 10 characters";
+    if (!trimmedName) errors.name = "Name is required";
+    else if (trimmedName.length < 2) errors.name = "Name must be at least 2 characters";
+    if (!trimmedEmail) errors.email = "Email is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) errors.email = "Enter a valid email";
+    if (!trimmedMessage) errors.message = "Message is required";
+    else if (trimmedMessage.length < 10) errors.message = "Message must be at least 10 characters";
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -117,10 +123,10 @@ export default function ContactPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
+          name: trimmedName,
+          email: trimmedEmail,
           category,
-          message: message.trim(),
+          message: trimmedMessage,
           turnstileToken: turnstileToken || undefined,
         }),
       });
@@ -133,6 +139,8 @@ export default function ContactPage() {
       setReceipt(await res.json());
       setIsSubmitted(true);
     } catch (err) {
+      setTurnstileToken("");
+      setCaptchaAttempt((attempt) => attempt + 1);
       toast({
         title: "Failed to send message",
         description:
@@ -175,7 +183,8 @@ export default function ContactPage() {
                 </h2>
                 <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
                   Your request is saved in our support inbox. Our team will review it and reply to{" "}
-                  <strong className="text-foreground">{email}</strong>. {selectedCategory?.response}
+                  <strong className="text-foreground">{email.trim()}</strong>.{" "}
+                  {selectedCategory?.response}
                 </p>
                 {receipt.reference && (
                   <p className="mx-auto mt-5 w-fit max-w-full break-all rounded-xl bg-muted px-4 py-2.5 font-mono text-sm font-semibold text-foreground">
@@ -198,6 +207,7 @@ export default function ContactPage() {
                     setCategory("general_support");
                     setMessage("");
                     setTurnstileToken("");
+                    setCaptchaAttempt((attempt) => attempt + 1);
                   }}
                 >
                   Send another message
@@ -211,7 +221,12 @@ export default function ContactPage() {
                 >
                   Send us a message
                 </h2>
-                <form data-testid="contact-form" onSubmit={handleSubmit} className="mt-6 space-y-5">
+                <form
+                  noValidate
+                  data-testid="contact-form"
+                  onSubmit={handleSubmit}
+                  className="mt-6 space-y-5"
+                >
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="name">Name *</Label>
@@ -224,9 +239,10 @@ export default function ContactPage() {
                           if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: "" }));
                         }}
                         required
+                        maxLength={100}
                         placeholder="Your full name"
                         autoComplete="name"
-                        className="h-11"
+                        className={fieldErrors.name ? "h-11 border-destructive" : "h-11"}
                         aria-invalid={fieldErrors.name ? "true" : undefined}
                         aria-describedby={fieldErrors.name ? "name-error" : undefined}
                       />
@@ -250,9 +266,10 @@ export default function ContactPage() {
                           if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: "" }));
                         }}
                         required
+                        maxLength={254}
                         placeholder="you@example.com"
                         autoComplete="email"
-                        className="h-11"
+                        className={fieldErrors.email ? "h-11 border-destructive" : "h-11"}
                         aria-invalid={fieldErrors.email ? "true" : undefined}
                         aria-describedby={fieldErrors.email ? "email-error" : undefined}
                       />
@@ -274,7 +291,7 @@ export default function ContactPage() {
                         setCategory(e.target.value as (typeof contactCategories)[number]["value"])
                       }
                       aria-describedby="category-hint"
-                      className="h-11 w-full rounded-xl border border-input bg-muted px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="h-11 w-full rounded-xl border border-input bg-muted px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm"
                     >
                       {contactCategories.map((item) => (
                         <option key={item.value} value={item.value}>
@@ -304,8 +321,11 @@ export default function ContactPage() {
                         if (fieldErrors.message) setFieldErrors((p) => ({ ...p, message: "" }));
                       }}
                       required
+                      maxLength={2000}
                       rows={5}
-                      className="min-h-[132px]"
+                      className={
+                        fieldErrors.message ? "min-h-[132px] border-destructive" : "min-h-[132px]"
+                      }
                       placeholder="Tell us what happened. Include listing links or references if you have them."
                       aria-invalid={fieldErrors.message ? "true" : undefined}
                       aria-describedby={fieldErrors.message ? "message-error" : "message-hint"}
@@ -322,6 +342,8 @@ export default function ContactPage() {
                   </div>
 
                   <TurnstileWidget
+                    key={captchaAttempt}
+                    retryToken={captchaAttempt}
                     onSuccess={handleTurnstileSuccess}
                     onError={() => setTurnstileToken("")}
                     onExpire={() => setTurnstileToken("")}

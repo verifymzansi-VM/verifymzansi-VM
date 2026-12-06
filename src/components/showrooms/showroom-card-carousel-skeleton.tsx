@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { ShowroomSectionShell, type ShowroomDecorativeBackground } from "./showroom-section-shell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 /**
  * Loading skeleton for ShowroomCardCarousel – rendered while hero data streams in via Suspense.
@@ -8,25 +10,36 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function ShowroomCardCarouselSkeleton({
   background,
   className,
+  desktopAside,
 }: {
   background?: ShowroomDecorativeBackground;
   className?: string;
+  desktopAside?: ReactNode;
 }) {
+  const split = Boolean(desktopAside);
+
   return (
     <ShowroomSectionShell
       sectionClassName="showroom-viewport"
       extraClassName={className}
       background={background}
+      aside={desktopAside}
     >
       <div
         role="status"
         aria-busy="true"
         aria-label="Loading"
-        className="relative z-10 mx-auto flex w-full items-center justify-center overflow-hidden px-4 lg:h-full"
+        className={cn(
+          "relative z-10 mx-auto flex w-full items-center justify-center overflow-hidden px-4 lg:h-full",
+          split && "lg:ml-[42%] lg:mr-0 lg:w-[58%] lg:max-w-none"
+        )}
       >
         {/* Left card (scaled down) */}
         <div
-          className="showroom-card-frame absolute left-[3%] origin-center scale-[0.82] sm:left-[8%] lg:left-[15%]"
+          className={cn(
+            "showroom-card-frame absolute left-[3%] origin-center scale-[0.82] sm:left-[8%]",
+            split ? "lg:left-[10%]" : "lg:left-[15%]"
+          )}
           aria-hidden="true"
         >
           <CardSkeleton />
@@ -39,7 +52,10 @@ export function ShowroomCardCarouselSkeleton({
 
         {/* Right card (scaled down) */}
         <div
-          className="showroom-card-frame absolute right-[3%] origin-center scale-[0.82] sm:right-[8%] lg:right-[15%]"
+          className={cn(
+            "showroom-card-frame absolute right-[3%] origin-center scale-[0.82] sm:right-[8%]",
+            split ? "lg:right-[10%]" : "lg:right-[15%]"
+          )}
           aria-hidden="true"
         >
           <CardSkeleton />

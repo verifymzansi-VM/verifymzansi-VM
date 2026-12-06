@@ -68,11 +68,11 @@ describe("DSAR page", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<DsarPage />);
-    fireEvent.change(screen.getByLabelText("Full Name *"), { target: { value: "Nomsa Dlamini" } });
-    fireEvent.change(screen.getByLabelText("Email Address *"), {
+    fireEvent.change(screen.getByLabelText("Full name *"), { target: { value: "Nomsa Dlamini" } });
+    fireEvent.change(screen.getByLabelText("Email address *"), {
       target: { value: "nomsa@example.com" },
     });
-    fireEvent.change(screen.getByLabelText("SA ID Number *"), {
+    fireEvent.change(screen.getByLabelText("SA ID number *"), {
       target: { value: "8001015009087" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Complete captcha" }));
@@ -86,11 +86,11 @@ describe("DSAR page", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: false });
     vi.stubGlobal("fetch", fetchMock);
     render(<DsarPage />);
-    fireEvent.change(screen.getByLabelText("Full Name *"), { target: { value: "Nomsa Dlamini" } });
-    fireEvent.change(screen.getByLabelText("Email Address *"), {
+    fireEvent.change(screen.getByLabelText("Full name *"), { target: { value: "Nomsa Dlamini" } });
+    fireEvent.change(screen.getByLabelText("Email address *"), {
       target: { value: "nomsa@example.com" },
     });
-    fireEvent.change(screen.getByLabelText("SA ID Number *"), {
+    fireEvent.change(screen.getByLabelText("SA ID number *"), {
       target: { value: "8001015009087" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Complete captcha" }));
@@ -116,11 +116,11 @@ describe("DSAR page", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<DsarPage />);
-    fireEvent.change(screen.getByLabelText("Full Name *"), { target: { value: "Nomsa Dlamini" } });
-    fireEvent.change(screen.getByLabelText("Email Address *"), {
+    fireEvent.change(screen.getByLabelText("Full name *"), { target: { value: "Nomsa Dlamini" } });
+    fireEvent.change(screen.getByLabelText("Email address *"), {
       target: { value: "nomsa@example.com" },
     });
-    fireEvent.change(screen.getByLabelText("SA ID Number *"), {
+    fireEvent.change(screen.getByLabelText("SA ID number *"), {
       target: { value: "8001015009087" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Complete captcha" }));
@@ -136,16 +136,16 @@ describe("DSAR page", () => {
   it("renders the server-issued reference after a successful submission", async () => {
     render(<DsarPage />);
 
-    fireEvent.change(screen.getByLabelText("Full Name *"), {
+    fireEvent.change(screen.getByLabelText("Full name *"), {
       target: { value: "Nomsa Dlamini" },
     });
-    fireEvent.change(screen.getByLabelText("Email Address *"), {
+    fireEvent.change(screen.getByLabelText("Email address *"), {
       target: { value: "nomsa@example.com" },
     });
-    fireEvent.change(screen.getByLabelText("SA ID Number *"), {
+    fireEvent.change(screen.getByLabelText("SA ID number *"), {
       target: { value: "8001015009087" },
     });
-    fireEvent.change(screen.getByLabelText("Additional Details"), {
+    fireEvent.change(screen.getByLabelText("Additional details"), {
       target: { value: "Please send me a copy of my stored data." },
     });
 
@@ -175,13 +175,13 @@ describe("DSAR page", () => {
 
     render(<DsarPage />);
 
-    fireEvent.change(screen.getByLabelText("Full Name *"), {
+    fireEvent.change(screen.getByLabelText("Full name *"), {
       target: { value: "Nomsa Dlamini" },
     });
-    fireEvent.change(screen.getByLabelText("Email Address *"), {
+    fireEvent.change(screen.getByLabelText("Email address *"), {
       target: { value: "nomsa@example.com" },
     });
-    fireEvent.change(screen.getByLabelText("SA ID Number *"), {
+    fireEvent.change(screen.getByLabelText("SA ID number *"), {
       target: { value: "8001015009087" },
     });
 

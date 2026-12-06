@@ -148,6 +148,7 @@ export default function ProfilePage() {
   const [phoneCooldownUntil, setPhoneCooldownUntil] = useState<Date | null>(null);
   const [emailCooldownUntil, setEmailCooldownUntil] = useState<Date | null>(null);
   const [newEmail, setNewEmail] = useState("");
+  const [newEmailError, setNewEmailError] = useState<string | null>(null);
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [isChangingEmail, setIsChangingEmail] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -202,14 +203,15 @@ export default function ProfilePage() {
     }
   }
 
-  const initials = displayName
-    ? displayName
-        .split(" ")
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2)
-    : "U";
+  const initials =
+    (savedDisplayName || displayName)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || "U";
 
   const passwordRequirements = [
     { label: `${PASSWORD_MIN_LENGTH}+ characters`, met: newPassword.length >= PASSWORD_MIN_LENGTH },
@@ -513,6 +515,8 @@ export default function ProfilePage() {
     }
 
     setIsChangingPassword(true);
+    setPasswordMfaRequired(false);
+    setPasswordSignInRequired(false);
     try {
       const res = await fetch("/api/auth/change-password", {
         method: "POST",
@@ -594,7 +598,7 @@ export default function ProfilePage() {
 
       toast({
         title: "Password setup email sent",
-        description: "Check your Gmail inbox for the secure password setup link.",
+        description: "Check your email inbox for the secure password setup link.",
         variant: "success",
       });
     } catch {
@@ -606,7 +610,16 @@ export default function ProfilePage() {
 
   async function handleEmailChange(e: React.FormEvent) {
     e.preventDefault();
-    if (!newEmail) return;
+    const trimmedEmail = newEmail.trim();
+    if (!trimmedEmail) {
+      setNewEmailError("Enter your new email address.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setNewEmailError("Enter a valid email address.");
+      return;
+    }
+    setNewEmailError(null);
     setIsChangingEmail(true);
     setEmailMfaRequired(false);
     setEmailSignInRequired(false);
@@ -614,7 +627,7 @@ export default function ProfilePage() {
       const res = await fetch("/api/account/email/change", {
         method: "POST",
         headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ newEmail }),
+        body: JSON.stringify({ newEmail: trimmedEmail }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -925,7 +938,7 @@ export default function ProfilePage() {
                   <Label htmlFor="bio">Bio</Label>
                   <textarea
                     id="bio"
-                    className="flex min-h-[72px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
+                    className="flex min-h-[72px] w-full rounded-xl border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none sm:text-sm"
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     placeholder="Tell people about yourself..."
@@ -976,7 +989,7 @@ export default function ProfilePage() {
                     <select
                       id="province"
                       title="Select province"
-                      className="flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-foreground"
+                      className="flex h-11 w-full rounded-xl border border-input bg-muted px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-foreground sm:text-sm"
                       value={province}
                       onChange={(e) => {
                         setProvince(e.target.value);
@@ -996,7 +1009,7 @@ export default function ProfilePage() {
                     <select
                       id="city"
                       title="Select city"
-                      className="flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-foreground"
+                      className="flex h-11 w-full rounded-xl border border-input bg-muted px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-foreground sm:text-sm"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       disabled={!province}
@@ -1114,6 +1127,7 @@ export default function ProfilePage() {
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder="Create a strong password"
+                          className="pr-12"
                         />
                         <button
                           type="button"
@@ -1257,14 +1271,29 @@ export default function ProfilePage() {
                 </div>
                 {showEmailForm && (
                   <form noValidate onSubmit={handleEmailChange} className="space-y-2">
+                    <Label htmlFor="new-email-input" className="sr-only">
+                      New email address
+                    </Label>
                     <Input
+                      id="new-email-input"
                       type="email"
                       value={newEmail}
-                      onChange={(e) => setNewEmail(e.target.value)}
+                      onChange={(e) => {
+                        setNewEmail(e.target.value);
+                        if (newEmailError) setNewEmailError(null);
+                      }}
                       placeholder="New email address"
                       autoComplete="email"
+                      aria-invalid={newEmailError ? true : undefined}
+                      aria-describedby={newEmailError ? "new-email-error" : undefined}
+                      className={newEmailError ? "border-destructive" : undefined}
                       required
                     />
+                    {newEmailError && (
+                      <p id="new-email-error" role="alert" className="text-xs text-destructive">
+                        {newEmailError}
+                      </p>
+                    )}
                     {emailMfaRequired && (
                       <PasswordMfaChallenge onVerified={() => setEmailMfaRequired(false)} />
                     )}
@@ -1303,6 +1332,7 @@ export default function ProfilePage() {
                         onClick={() => {
                           setShowEmailForm(false);
                           setNewEmail("");
+                          setNewEmailError(null);
                           setEmailMfaRequired(false);
                           setEmailSignInRequired(false);
                         }}
@@ -1487,15 +1517,29 @@ export default function ProfilePage() {
                           </button>
                         </p>
                       )}
-                      <p className="text-sm text-muted-foreground">
-                        Type <strong>{ACCOUNT_CLOSURE_WORD}</strong> to continue.
-                      </p>
-                      <Input
-                        value={deleteConfirmation}
-                        onChange={(e) => setDeleteConfirmation(e.target.value)}
-                        placeholder={`Type ${ACCOUNT_CLOSURE_WORD}`}
-                        aria-label={`Type ${ACCOUNT_CLOSURE_WORD} to confirm`}
-                      />
+                      <form
+                        className="space-y-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          if (!isDeleteVerifying && confirmsAccountClosure(deleteConfirmation)) {
+                            void handleStartDeleteRequest();
+                          }
+                        }}
+                      >
+                        <Label
+                          htmlFor="delete-account-confirmation"
+                          className="block text-sm font-normal text-muted-foreground"
+                        >
+                          Type <strong>{ACCOUNT_CLOSURE_WORD}</strong> to continue.
+                        </Label>
+                        <Input
+                          id="delete-account-confirmation"
+                          value={deleteConfirmation}
+                          onChange={(e) => setDeleteConfirmation(e.target.value)}
+                          placeholder={`Type ${ACCOUNT_CLOSURE_WORD}`}
+                          aria-label={`Type ${ACCOUNT_CLOSURE_WORD} to confirm`}
+                        />
+                      </form>
                     </div>
 
                     <DialogFooter>

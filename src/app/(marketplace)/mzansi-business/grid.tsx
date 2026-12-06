@@ -180,6 +180,7 @@ export function MzansiBusinessGrid() {
     filters.businessCategory,
     filters.businessSubcategory,
     filters.businessType,
+    filters.organisation,
     filters.query,
     filters.province,
     filters.city,

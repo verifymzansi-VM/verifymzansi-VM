@@ -391,6 +391,7 @@ export function TourismDetailsCard({ details }: { details: TourismCategoryDetail
     details.number_of_rooms ||
     details.accommodation_types?.length ||
     details.check_in_time ||
+    details.check_out_time ||
     details.price_range ||
     details.amenities?.length ||
     details.meal_options?.length ||

@@ -233,7 +233,7 @@ export default function PaymentStatusPanel({
               label: "Sign in",
             }
           : status === "needs_reconciliation"
-            ? { href: "/contact?topic=billing", label: "Contact support" }
+            ? { href: "/contact?topic=payment_refund", label: "Contact support" }
             : status === "complete" || status === "pending"
               ? { href: "/dashboard", label: "Go to dashboard" }
               : { href: "/billing", label: "Back to billing" }

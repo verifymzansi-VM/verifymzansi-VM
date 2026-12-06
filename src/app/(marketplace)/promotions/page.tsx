@@ -6,6 +6,7 @@ import { CategoryShowroom } from "@/components/showrooms/category-showroom";
 import { DisableMobileAutoplay } from "@/contexts/autoplay-policy-context";
 
 import { OfficialSocialLinks } from "@/components/shared/official-social-links";
+import { ListingGridSkeleton } from "@/components/listings/listing-skeleton";
 import { getServerPublicRuntimeConfig } from "@/lib/public-runtime-config";
 import { PromotionsExplorer } from "./client";
 import { getRequiredVerifyMzansiCategorySeo } from "@/lib/seo/public-categories";
@@ -57,7 +58,13 @@ export default async function PromotionsPage() {
           <HomeProgrammeShowcase placement="tourism" />
         </Suspense>
 
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div className="container-page py-8">
+              <ListingGridSkeleton count={6} />
+            </div>
+          }
+        >
           <PromotionsExplorer />
         </Suspense>
 

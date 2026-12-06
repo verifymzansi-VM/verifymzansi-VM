@@ -16,6 +16,7 @@ import {
   TURNSTILE_UNAVAILABLE_MESSAGE,
   getTurnstileClientState,
 } from "@/lib/turnstile-client";
+import { TURNSTILE_AUTH_PAGE_LOAD_TIMEOUT_MS } from "@/lib/turnstile-constants";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "@/lib/validations/auth";
 import { useToast } from "@/hooks/use-toast";
 import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
@@ -25,6 +26,7 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [sentTo, setSentTo] = useState("");
   const [turnstileError, setTurnstileError] = useState(false);
+  const [turnstileExpired, setTurnstileExpired] = useState(false);
   const [turnstileLoaded, setTurnstileLoaded] = useState(false);
   const [turnstileRetryToken, setTurnstileRetryToken] = useState(0);
   const [turnstileUnavailableMessage, setTurnstileUnavailableMessage] = useState<string | null>(
@@ -66,38 +68,41 @@ export default function ForgotPasswordPage() {
     timeoutRef.current = setTimeout(() => {
       setTurnstileError(true);
       setValue("turnstileToken", "", { shouldValidate: false });
-    }, 15000);
+    }, TURNSTILE_AUTH_PAGE_LOAD_TIMEOUT_MS);
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
   }, [skipTurnstileTimeout, turnstileLoaded, turnstileRetryToken, setValue]);
 
-  const handleTurnstileSuccess = useCallback(
-    (token: string) => {
-      setTurnstileUnavailableMessage(null);
-      setTurnstileError(false);
-      setTurnstileLoaded(true);
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      setValue("turnstileToken", token, { shouldValidate: true });
-    },
-    [setValue]
-  );
-
-  const handleTurnstileLoad = useCallback(() => {
+  const markTurnstileReady = useCallback(() => {
     setTurnstileUnavailableMessage(null);
-    setTurnstileLoaded(true);
     setTurnstileError(false);
+    setTurnstileExpired(false);
+    setTurnstileLoaded(true);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
   }, []);
 
+  const handleTurnstileSuccess = useCallback(
+    (token: string) => {
+      markTurnstileReady();
+      setValue("turnstileToken", token, { shouldValidate: true });
+    },
+    [markTurnstileReady, setValue]
+  );
+
+  const handleTurnstileLoad = markTurnstileReady;
+
   const handleTurnstileError = useCallback(() => {
     setTurnstileUnavailableMessage(null);
+    setTurnstileExpired(false);
     setTurnstileError(true);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     setValue("turnstileToken", "", { shouldValidate: false });
   }, [setValue]);
 
   const handleTurnstileExpire = useCallback(() => {
+    setTurnstileExpired(true);
+    setTurnstileError(true);
     setValue("turnstileToken", "", { shouldValidate: false });
   }, [setValue]);
 
@@ -106,6 +111,7 @@ export default function ForgotPasswordPage() {
       setTurnstileUnavailableMessage(message || TURNSTILE_UNAVAILABLE_MESSAGE);
       setTurnstileLoaded(false);
       setTurnstileError(false);
+      setTurnstileExpired(false);
       setValue("turnstileToken", "", { shouldValidate: false });
     },
     [setValue]
@@ -114,6 +120,7 @@ export default function ForgotPasswordPage() {
   const handleRetry = useCallback(() => {
     setTurnstileUnavailableMessage(null);
     setTurnstileError(false);
+    setTurnstileExpired(false);
     setTurnstileLoaded(false);
     setValue("turnstileToken", "", { shouldValidate: false });
     TurnstileWidget.retry();
@@ -182,7 +189,11 @@ export default function ForgotPasswordPage() {
   const turnstileFeedback = {
     tokenErrorMessage: errors.turnstileToken?.message,
     unavailableMessage: captchaUnavailable ? turnstileUnavailableMessage : null,
-    errorMessage: turnstileError ? "Security check failed to load. Please try again." : null,
+    errorMessage: turnstileError
+      ? turnstileExpired
+        ? "Security check expired. Please try again."
+        : "Security check failed to load. Please try again."
+      : null,
     canRetryUnavailable: canRetryUnavailableCaptcha,
     canRetryError: turnstileError,
     onRetry: handleRetry,

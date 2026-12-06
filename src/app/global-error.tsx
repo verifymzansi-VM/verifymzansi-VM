@@ -45,7 +45,7 @@ export default function GlobalError({
     });
   }, [error]);
   return (
-    <html lang="en">
+    <html lang="en-ZA">
       <body className="flex min-h-screen items-center justify-center bg-background px-4 py-12 font-body text-foreground antialiased">
         <main id="main-content" className="w-full max-w-md">
           <div className="hero-panel px-6 py-10 text-center sm:px-10">
