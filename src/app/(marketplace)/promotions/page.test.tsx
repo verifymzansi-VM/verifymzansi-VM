@@ -1,29 +1,20 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PromotionsPage from "./page";
-import {
-  ShowroomWithData,
-  type StreamedShowroomProps,
-} from "@/components/showrooms/streamed-showroom";
-import type * as StreamedShowroomModule from "@/components/showrooms/streamed-showroom";
 
-const { streamedShowroomSpy } = vi.hoisted(() => ({
-  streamedShowroomSpy: vi.fn(),
+const { categoryShowroomSpy } = vi.hoisted(() => ({
+  categoryShowroomSpy: vi.fn(),
 }));
 
-vi.mock("@/components/showrooms/streamed-showroom", async (importOriginal) => ({
-  ...(await importOriginal<typeof StreamedShowroomModule>()),
-  StreamedShowroom: (props: StreamedShowroomProps) => {
-    streamedShowroomSpy(props);
-    return null;
+vi.mock("@/components/showrooms/category-showroom", () => ({
+  CategoryShowroom: (props: { vertical: string }) => {
+    categoryShowroomSpy(props);
+    return <section data-testid="category-showroom" />;
   },
 }));
 
-/** Renders the page, then the showroom it streams in after its shell. */
 async function renderPage() {
   render(await PromotionsPage());
-  const [showroomProps] = streamedShowroomSpy.mock.calls.at(-1) as [StreamedShowroomProps];
-  render(await ShowroomWithData(showroomProps));
 }
 
 const { mockCookies, mockGetOwnerColumn } = vi.hoisted(() => ({
@@ -31,8 +22,7 @@ const { mockCookies, mockGetOwnerColumn } = vi.hoisted(() => ({
   mockGetOwnerColumn: vi.fn(),
 }));
 
-const { carouselSpy, mockLoadShowroomItems } = vi.hoisted(() => ({
-  carouselSpy: vi.fn(),
+const { mockLoadShowroomItems } = vi.hoisted(() => ({
   mockLoadShowroomItems: vi.fn(),
 }));
 
@@ -42,18 +32,6 @@ vi.mock("@/lib/showroom/feed", () => ({
 
 vi.mock("next/headers", () => ({
   cookies: mockCookies,
-}));
-
-vi.mock("@/components/showrooms/showroom-card-carousel", () => ({
-  ShowroomCardCarousel: (props: {
-    items: Array<{ id: string; type: string }>;
-    emptyTitle?: string;
-    emptyDescription?: string;
-    background?: { src?: string; overlayPreset?: string };
-  }) => {
-    carouselSpy(props);
-    return <div data-testid="showroom-card-carousel" />;
-  },
 }));
 
 vi.mock("./client", () => ({
@@ -85,54 +63,26 @@ describe("PromotionsPage", () => {
     mockLoadShowroomItems.mockResolvedValue([]);
   });
 
-  it("shows tourism businesses and events from the showroom feed", async () => {
-    const items = [
-      { id: "event-1", type: "promotion", href: "/tourism-events/event-1", title: "Event" },
-      { id: "lodge-1", type: "business", href: "/tourism-events/lodge-1", title: "Lodge" },
-    ];
-    mockLoadShowroomItems.mockResolvedValue(items);
-
+  it("opens with the Tourism & Events welcome instead of the swiping showroom", async () => {
     await renderPage();
 
-    expect(mockLoadShowroomItems).toHaveBeenCalledWith("tourism");
-    expect(carouselSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items,
-        surface: "showroom:tourism",
-      })
-    );
+    expect(categoryShowroomSpy).toHaveBeenCalledWith({ vertical: "tourism" });
+    expect(screen.getByTestId("category-showroom")).toBeInTheDocument();
   });
 
-  it("passes the tourism-led decorative background into the showroom", async () => {
-    await renderPage();
-
-    expect(carouselSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        background: expect.objectContaining({
-          src: "/images/showrooms/tourism-v2-desktop.avif",
-          overlayPreset: "tourism",
-        }),
-      })
-    );
-  });
-
-  it("shows no trust strip under the tourism showroom", async () => {
+  it("shows no trust strip under the tourism welcome", async () => {
     await renderPage();
 
     expect(screen.queryByText("Phone & ID checked")).not.toBeInTheDocument();
   });
 
-  it("renders the tourism empty state when owner detection and hero queries fail", async () => {
+  it("still shows the welcome and the explorer when owner detection fails", async () => {
     mockGetOwnerColumn.mockRejectedValue(new Error("Supabase probe failed"));
 
     await renderPage();
 
-    expect(screen.getByTestId("showroom-card-carousel")).toBeInTheDocument();
-    expect(carouselSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: expect.arrayContaining([expect.objectContaining({ id: "tourism-events-empty" })]),
-      })
-    );
+    expect(screen.getByTestId("category-showroom")).toBeInTheDocument();
+    expect(screen.getByTestId("promotions-explorer")).toBeInTheDocument();
     expect(screen.queryByText("Phone & ID checked")).not.toBeInTheDocument();
   });
 });

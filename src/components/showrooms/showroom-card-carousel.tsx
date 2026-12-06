@@ -69,6 +69,13 @@ export interface ShowroomCardCarouselProps {
    * "showroom:home", "showroom:business", "showroom:market", "showroom:tourism".
    */
   surface?: string;
+  /**
+   * Most cards shown on each side of the front card. Left out, the screen
+   * width decides (1 on phones, 2 on tablets, 3 on desktop), as on the home page.
+   */
+  sideCards?: number;
+  /** Told which post is at the front each time it changes. */
+  onActiveItemChange?: (item: CarouselItem | undefined) => void;
 }
 
 /* ── Constants ─────────────────────────────────────────────── */
@@ -109,8 +116,14 @@ function lerp(start: number, end: number, progress: number): number {
 
 // Share geometry between server-rendered CSS and interactive animation.
 // CSS selects the initial responsive frame before hydration measures the viewport.
-function getSlideFrame(index: number, position: number, count: number, width: number) {
-  const maxDepth = width < 768 ? 1 : width < 1024 ? 2 : 3;
+function getSlideFrame(
+  index: number,
+  position: number,
+  count: number,
+  width: number,
+  sideCards?: number
+) {
+  const maxDepth = sideCards ?? (width < 768 ? 1 : width < 1024 ? 2 : 3);
   const xStops = [0, width < 768 ? 23 : 39, 72, 106, 140];
   const scales = [1, width < 1024 ? 0.91 : 0.86, 0.72, 0.55, 0.45];
   const yStops = [0, width >= 1024 ? -8 : 0, 8, 16, 20];
@@ -135,14 +148,14 @@ function getSlideFrame(index: number, position: number, count: number, width: nu
   };
 }
 
-function getInitialSlideStyle(index: number, count: number): CSSProperties {
+function getInitialSlideStyle(index: number, count: number, sideCards?: number): CSSProperties {
   const style: Record<string, string> = {};
   for (const [breakpoint, width] of [
     ["mobile", 0],
     ["tablet", 768],
     ["desktop", 1024],
   ] as const) {
-    const frame = getSlideFrame(index, 0, count, width);
+    const frame = getSlideFrame(index, 0, count, width, sideCards);
     style[`--slide-${breakpoint}-transform`] = frame.transform;
     style[`--slide-${breakpoint}-opacity`] = frame.opacity;
     style[`--slide-${breakpoint}-visibility`] = frame.visibility;
@@ -230,6 +243,8 @@ export function ShowroomCardCarousel({
   emptyDescription = "Explore business profiles, listings, tourism, and events.",
   background,
   surface = "showroom",
+  sideCards,
+  onActiveItemChange,
 }: ShowroomCardCarouselProps) {
   const carouselItems = items.slice(0, DESKTOP_SHOWROOM_ITEM_LIMIT);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -783,6 +798,10 @@ export function ShowroomCardCarousel({
 
   const displayIndex = normalizedActiveIndex;
   const activeIsVideo = isVideoItem(carouselItems[displayIndex]);
+  const activeItem = carouselItems[displayIndex];
+  useEffect(() => {
+    onActiveItemChange?.(activeItem);
+  }, [onActiveItemChange, activeItem]);
 
   useEffect(() => {
     videoEndedRef.current = false;
@@ -878,7 +897,8 @@ export function ShowroomCardCarousel({
           Number(card.dataset.showroomIndex),
           current,
           count,
-          viewportWidth
+          viewportWidth,
+          sideCards
         );
         const previous = painted.get(card);
         for (const key of Object.keys(frame) as (keyof typeof frame)[]) {
@@ -898,7 +918,7 @@ export function ShowroomCardCarousel({
       unsubscribe();
       window.removeEventListener("resize", handleResize);
     };
-  }, [position, count, displayIndex]);
+  }, [position, count, displayIndex, sideCards]);
 
   useEffect(() => () => position.stop(), [position]);
 
@@ -1023,7 +1043,7 @@ export function ShowroomCardCarousel({
                 // GPU memory and causes jank.
                 "showroom-slide absolute left-1/2 top-0"
               )}
-              style={getInitialSlideStyle(i, count)}
+              style={getInitialSlideStyle(i, count, sideCards)}
               data-showroom-index={i}
               data-showroom-layer={
                 offset === 0 ? "active" : Math.abs(offset) <= 3 ? "stack" : "offscreen"

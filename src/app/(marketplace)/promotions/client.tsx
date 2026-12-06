@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { CATEGORY_LISTINGS_ID } from "@/components/showrooms/category-showroom-content";
 import { feedSourceAttribute } from "@/lib/feed/session";
 import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
 import Link from "next/link";
@@ -572,7 +573,10 @@ export function PromotionsExplorer() {
   const emptyTitle = emptyTitles[activeTab];
 
   return (
-    <div className="container-page py-8 space-y-7 lg:py-10">
+    <div
+      id={CATEGORY_LISTINGS_ID}
+      className="container-page scroll-mt-36 py-8 space-y-7 lg:scroll-mt-24 lg:py-10"
+    >
       <AnalyticsImpressions
         items={promotions.map((promotion) => ({ table: "promotions" as const, id: promotion.id }))}
         surface="tourism_list"

@@ -576,6 +576,109 @@
     }
   }
 
+  /* Category welcome (area pages): the artwork drifts slowly so the scene
+     feels alive; each area moves in its own way. Reduced motion keeps it still. */
+  .category-showroom-art {
+    object-position: var(--showroom-mobile-position, center);
+    transform: scale(1.06);
+    transform-origin: center;
+    will-change: transform;
+  }
+
+  @media (min-width: 768px), (orientation: landscape) {
+    .category-showroom-art {
+      object-position: var(--showroom-desktop-position, center);
+    }
+  }
+
+  .category-showroom-light {
+    background: linear-gradient(
+      105deg,
+      transparent 30%,
+      rgba(255, 236, 190, 0.16) 45%,
+      transparent 60%
+    );
+    background-size: 250% 100%;
+    background-position: 120% 0;
+  }
+
+  /* Desktop area welcome: the home showroom carousel, smaller (one card on
+     each side), on the welcome's own background. */
+  .category-deck {
+    --category-deck-card: 190px;
+    width: calc(var(--category-deck-card) * 2.64 + 96px);
+  }
+
+  @media (min-width: 1280px) {
+    .category-deck {
+      --category-deck-card: 220px;
+    }
+  }
+
+  .category-deck .showroom-viewport {
+    --showroom-card-width: var(--category-deck-card);
+    padding-block: 0;
+  }
+
+  /* The home page's light washes and glows are made for its pale room; here
+     the welcome's own background shows through. */
+  .category-deck .showroom-viewport > div[aria-hidden="true"],
+  .category-deck .showroom-viewport > div > div[aria-hidden="true"] {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-category-theme="market"] .category-showroom-art {
+      animation: category-drift-market 24s ease-in-out infinite alternate;
+    }
+    [data-category-theme="business"] .category-showroom-art {
+      animation: category-drift-business 32s ease-in-out infinite alternate;
+    }
+    [data-category-theme="tourism"] .category-showroom-art {
+      animation: category-drift-tourism 28s ease-in-out infinite alternate;
+    }
+    .category-showroom-light {
+      animation: category-light 11s ease-in-out infinite;
+    }
+  }
+
+  @keyframes category-drift-market {
+    from {
+      transform: scale(1.08) translate3d(-1.5%, 0, 0);
+    }
+    to {
+      transform: scale(1.14) translate3d(1.5%, -1%, 0);
+    }
+  }
+
+  @keyframes category-drift-business {
+    from {
+      transform: scale(1.04);
+    }
+    to {
+      transform: scale(1.12) translate3d(0, -1%, 0);
+    }
+  }
+
+  @keyframes category-drift-tourism {
+    from {
+      transform: scale(1.12) translate3d(0, 2%, 0);
+    }
+    to {
+      transform: scale(1.06) translate3d(-1%, -1.5%, 0);
+    }
+  }
+
+  @keyframes category-light {
+    0%,
+    35% {
+      background-position: 120% 0;
+    }
+    100% {
+      background-position: -60% 0;
+    }
+  }
+
   .showroom-viewport {
     /* Header, floating mobile navigation pill (74px incl. bottom offset),
        section padding, controls, and metadata. */

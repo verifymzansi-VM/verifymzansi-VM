@@ -27,7 +27,7 @@ import { Header } from "@/components/layout/header";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { Reveal } from "@/components/marketing/reveal";
 import { SpotlightCard } from "@/components/marketing/spotlight-card";
-import { VideoShowcase } from "@/components/marketing/video-showcase";
+import { LiveVideoShowcase } from "@/components/marketing/live-video-showcase";
 import {
   BrandSurface,
   VerificationEmblem,
@@ -584,7 +584,7 @@ export default async function AdvertisePage() {
               </div>
             </Reveal>
             <Reveal delay={150}>
-              <VideoShowcase />
+              <LiveVideoShowcase />
             </Reveal>
           </div>
         </section>

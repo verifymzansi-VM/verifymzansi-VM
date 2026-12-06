@@ -1,44 +1,24 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MzansiMarketPage from "./page";
-import {
-  ShowroomWithData,
-  type StreamedShowroomProps,
-} from "@/components/showrooms/streamed-showroom";
-import type * as StreamedShowroomModule from "@/components/showrooms/streamed-showroom";
 
-const { streamedShowroomSpy } = vi.hoisted(() => ({
-  streamedShowroomSpy: vi.fn(),
+const { categoryShowroomSpy } = vi.hoisted(() => ({
+  categoryShowroomSpy: vi.fn(),
 }));
 
-vi.mock("@/components/showrooms/streamed-showroom", async (importOriginal) => ({
-  ...(await importOriginal<typeof StreamedShowroomModule>()),
-  StreamedShowroom: (props: StreamedShowroomProps) => {
-    streamedShowroomSpy(props);
-    return null;
+vi.mock("@/components/showrooms/category-showroom", () => ({
+  CategoryShowroom: (props: { vertical: string }) => {
+    categoryShowroomSpy(props);
+    return <section data-testid="category-showroom" />;
   },
 }));
 
-/** Renders the page, then the showroom it streams in after its shell. */
 async function renderPage() {
   render(await MzansiMarketPage());
-  const [showroomProps] = streamedShowroomSpy.mock.calls.at(-1) as [StreamedShowroomProps];
-  render(await ShowroomWithData(showroomProps));
 }
 
-const { carouselSpy, pageHeaderSpy } = vi.hoisted(() => ({
-  carouselSpy: vi.fn(),
+const { pageHeaderSpy } = vi.hoisted(() => ({
   pageHeaderSpy: vi.fn(),
-}));
-
-vi.mock("@/components/showrooms/showroom-card-carousel", () => ({
-  ShowroomCardCarousel: (props: {
-    items: Array<{ id: string; type: string }>;
-    background?: { src?: string; overlayPreset?: string };
-  }) => {
-    carouselSpy(props);
-    return <div data-testid="showroom-card-carousel" />;
-  },
 }));
 
 vi.mock("./grid", () => ({
@@ -82,20 +62,14 @@ describe("MzansiMarketPage", () => {
     vi.clearAllMocks();
   });
 
-  it("passes the market decorative background into the showroom", async () => {
+  it("opens with the Mzansi Market welcome instead of the swiping showroom", async () => {
     await renderPage();
 
-    expect(carouselSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        background: expect.objectContaining({
-          src: "/images/showrooms/market-v2-desktop.avif",
-          overlayPreset: "market",
-        }),
-      })
-    );
+    expect(categoryShowroomSpy).toHaveBeenCalledWith({ vertical: "market" });
+    expect(screen.getByTestId("category-showroom")).toBeInTheDocument();
   });
 
-  it("shows no trust strip under the market showroom", async () => {
+  it("shows no trust strip under the market welcome", async () => {
     await renderPage();
 
     expect(screen.queryByText("Phone & ID checked")).not.toBeInTheDocument();

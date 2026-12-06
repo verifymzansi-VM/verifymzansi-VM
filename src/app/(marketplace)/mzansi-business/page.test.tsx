@@ -1,51 +1,28 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MzansiBusinessPage from "./page";
-import {
-  ShowroomWithData,
-  type StreamedShowroomProps,
-} from "@/components/showrooms/streamed-showroom";
-import type * as StreamedShowroomModule from "@/components/showrooms/streamed-showroom";
 
-const { streamedShowroomSpy } = vi.hoisted(() => ({
-  streamedShowroomSpy: vi.fn(),
+const { categoryShowroomSpy } = vi.hoisted(() => ({
+  categoryShowroomSpy: vi.fn(),
 }));
 
-vi.mock("@/components/showrooms/streamed-showroom", async (importOriginal) => ({
-  ...(await importOriginal<typeof StreamedShowroomModule>()),
-  StreamedShowroom: (props: StreamedShowroomProps) => {
-    streamedShowroomSpy(props);
-    return null;
+vi.mock("@/components/showrooms/category-showroom", () => ({
+  CategoryShowroom: (props: { vertical: string }) => {
+    categoryShowroomSpy(props);
+    return <section data-testid="category-showroom" />;
   },
 }));
 
-/** Renders the page, then the showroom it streams in after its shell. */
 async function renderPage() {
   render(await MzansiBusinessPage());
-  const [showroomProps] = streamedShowroomSpy.mock.calls.at(-1) as [StreamedShowroomProps];
-  render(await ShowroomWithData(showroomProps));
 }
 
 const { mockCookies } = vi.hoisted(() => ({
   mockCookies: vi.fn(),
 }));
 
-const { carouselSpy } = vi.hoisted(() => ({
-  carouselSpy: vi.fn(),
-}));
-
 vi.mock("next/headers", () => ({
   cookies: mockCookies,
-}));
-
-vi.mock("@/components/showrooms/showroom-card-carousel", () => ({
-  ShowroomCardCarousel: (props: {
-    items: Array<{ id: string; type: string }>;
-    background?: { src?: string; overlayPreset?: string };
-  }) => {
-    carouselSpy(props);
-    return <div data-testid="showroom-card-carousel" />;
-  },
 }));
 
 vi.mock("./grid", () => ({
@@ -88,20 +65,14 @@ describe("MzansiBusinessPage", () => {
     });
   });
 
-  it("passes the business decorative background into the showroom", async () => {
+  it("opens with the Mzansi Business welcome instead of the swiping showroom", async () => {
     await renderPage();
 
-    expect(carouselSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        background: expect.objectContaining({
-          src: "/images/showrooms/business-v2-desktop.avif",
-          overlayPreset: "business",
-        }),
-      })
-    );
+    expect(categoryShowroomSpy).toHaveBeenCalledWith({ vertical: "business" });
+    expect(screen.getByTestId("category-showroom")).toBeInTheDocument();
   });
 
-  it("shows no trust strip under the business showroom", async () => {
+  it("shows no trust strip under the business welcome", async () => {
     await renderPage();
 
     expect(screen.queryByText("Phone & ID checked")).not.toBeInTheDocument();

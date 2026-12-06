@@ -39,7 +39,9 @@ test.use({ serviceWorkers: "block" });
 
 test.describe("area showrooms", () => {
   for (const area of areas) {
-    test(`${area.name} renders its showroom without runtime errors`, async ({ page }, testInfo) => {
+    test(`${area.name} welcomes visitors without filling the screen`, async ({
+      page,
+    }, testInfo) => {
       test.skip(testInfo.project.name !== "chromium", "This smoke runs in Chromium only.");
       const consoleErrors: string[] = [];
       const pageErrors: string[] = [];
@@ -52,17 +54,31 @@ test.describe("area showrooms", () => {
       await expect(page.getByRole("heading", { name: area.heading }).first()).toBeVisible();
       await page.waitForLoadState("networkidle").catch(() => {});
 
-      const showroom = page.locator("section[aria-roledescription='carousel']").first();
-      await expect(showroom).toBeVisible();
-      const card = showroom.getByRole("link").first();
-      await expect(card).toBeVisible();
-      const [cardBox, viewportHeight] = await Promise.all([
-        card.boundingBox(),
+      // Area pages welcome visitors; the showroom carousel is only the small
+      // desktop one inside the welcome.
+      const welcome = page.getByTestId("category-showroom");
+      await expect(welcome).toBeVisible();
+      await expect(welcome.getByRole("heading", { level: 2 })).toBeVisible();
+      // Desktop: Explore opens the front live post in the post viewer.
+      const explore = welcome.getByRole("link", { name: /^explore /i });
+      await expect(explore).toBeVisible();
+      await expect(explore).toHaveAttribute(
+        "href",
+        /^\/(listing|mzansi-business|tourism-events)\//
+      );
+      await expect(welcome.getByRole("link", { name: /^swipe through /i })).toBeHidden();
+      const [welcomeBox, viewportHeight] = await Promise.all([
+        welcome.boundingBox(),
         page.evaluate(() => window.innerHeight),
       ]);
-      expect(cardBox).not.toBeNull();
-      expect(cardBox!.y).toBeGreaterThanOrEqual(0);
-      expect(cardBox!.y + cardBox!.height).toBeLessThanOrEqual(viewportHeight);
+      expect(welcomeBox).not.toBeNull();
+      // The listings start on the first screen.
+      expect(welcomeBox!.y + welcomeBox!.height).toBeLessThan(viewportHeight);
+      // Desktop: the home showroom carousel, smaller, with one card each side.
+      const deck = welcome.getByTestId("category-showroom-deck");
+      await expect(deck).toBeVisible();
+      await expect(page.locator("section[aria-roledescription='carousel']")).toHaveCount(1);
+      await expect(deck.locator("section[aria-roledescription='carousel']")).toHaveCount(1);
 
       expect(
         consoleErrors.filter((message) =>
@@ -76,15 +92,18 @@ test.describe("area showrooms", () => {
   }
 
   for (const area of areas) {
-    test(`${area.name} showroom card stays touch-friendly`, async ({ page }, testInfo) => {
+    test(`${area.name} welcome stays touch-friendly`, async ({ page }, testInfo) => {
       test.skip(!isMobileProject(testInfo.project.name), "Runs only on mobile projects.");
       await page.goto(area.path, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("networkidle").catch(() => {});
-      const showroom = page.locator("section[aria-roledescription='carousel']").first();
-      await expect(showroom).toBeVisible();
-      const card = showroom.getByRole("link").first();
-      await expect(card).toBeVisible();
-      const box = await card.boundingBox();
+      const welcome = page.getByTestId("category-showroom");
+      await expect(welcome).toBeVisible();
+      // Phones: no carousel; the swipe button (Video mode) is the one main button.
+      await expect(welcome.getByTestId("category-showroom-deck")).toBeHidden();
+      await expect(welcome.getByRole("link", { name: /^explore /i })).toBeHidden();
+      const videoMode = welcome.getByRole("link", { name: /^swipe through /i });
+      await expect(videoMode).toBeVisible();
+      const box = await videoMode.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.height).toBeGreaterThanOrEqual(44);
     });
@@ -102,9 +121,9 @@ test.describe("area showrooms", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Tourism & Events" })).toBeVisible();
     await page.waitForLoadState("networkidle").catch(() => {});
 
-    const showroom = page.locator("section[aria-roledescription='carousel']").first();
-    await expect(showroom).toBeVisible();
-    await expect(showroom.getByRole("link").first()).toBeVisible();
+    const welcome = page.getByTestId("category-showroom");
+    await expect(welcome).toBeVisible();
+    await expect(welcome.getByRole("link", { name: "Events", exact: true })).toBeVisible();
 
     const tablist = page.getByRole("tablist", { name: "Tourism & Events sections" });
     await expect(tablist).toBeVisible();
