@@ -5,9 +5,8 @@ It follows the social media plan the owner approved on 5 December 2026. The
 legal points are research-based recommendations the owner accepted, not legal
 advice. Sharing questions go to the Information Officer.
 
-The images, sizes, approved profile copy and caption templates are in the social
-media kit (`public/social/social-media-export.html`, served at
-`/social/social-media-export.html` and hidden from search).
+The posts we may share are listed on the staff page `/admin/social-sharing`
+(admins only).
 
 ## Our accounts
 
