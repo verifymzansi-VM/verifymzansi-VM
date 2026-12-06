@@ -46,7 +46,7 @@ export const CHECKS: Check[] = [
     ],
     minutes: 5,
     install:
-      "gitleaks is not installed. Install version 8.30.1 (the one CI uses): `winget install Gitleaks.Gitleaks` on Windows, `brew install gitleaks` on macOS, or a release from https://github.com/gitleaks/gitleaks/releases, then open a new terminal.",
+      "gitleaks is not installed, so this scan was skipped here; CI's Secret scan (Gitleaks) job runs it on the pull request. To run it locally too, install version 8.30.1 (the one CI uses): `winget install Gitleaks.Gitleaks` on Windows, `brew install gitleaks` on macOS, or a release from https://github.com/gitleaks/gitleaks/releases.",
   },
   // CI foundation-replay: the schema rebuild, its fingerprint and the
   // production record (fingerprint.json productionCheck).
@@ -147,13 +147,17 @@ async function main() {
       process.stdout.write(`\n${check.install ?? `${tool} could not be started.`}\n`);
     results.push({ label, outcome, seconds: Math.round((Date.now() - start) / 1000), check });
   }
-  const failed = results.filter((result) => result.outcome !== "PASS");
+  // An optional program (one with an install note) that is missing does not
+  // block the push: CI runs the same check.
+  const failed = results.filter(
+    ({ outcome, check }) => outcome !== "PASS" && !(outcome === "NOT INSTALLED" && check.install)
+  );
   process.stdout.write("\ncheck:push summary\n");
   for (const { label, outcome, seconds, check } of results) {
     const note = outcome === "TIMED OUT" ? `, limit ${check.minutes} min` : "";
     process.stdout.write(`  ${outcome.padEnd(13)} ${label} (${seconds}s${note})\n`);
   }
-  for (const { outcome, check } of failed)
+  for (const { outcome, check } of results)
     if (outcome === "NOT INSTALLED" && check.install) process.stdout.write(`\n${check.install}\n`);
   process.stdout.write(
     `${failed.length ? `${failed.length} failed` : "All passed"} in ${Math.round((Date.now() - started) / 1000)}s\n`
