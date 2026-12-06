@@ -3115,7 +3115,9 @@ try {
       job();
       assert.equal(exists(event), false);
       assert.equal(outbox(event, "post_expired"), 0);
-      assert.equal(outbox(event, "post_deleted"), 1);
+      // 20261205222536_event_ended_notice.sql: its owner is told it ended.
+      assert.equal(outbox(event, "post_deleted"), 0);
+      assert.equal(outbox(event, "event_ended"), 1);
       assert.equal(place(event), "kept");
     }
   );

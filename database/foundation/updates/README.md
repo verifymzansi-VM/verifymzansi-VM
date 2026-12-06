@@ -179,6 +179,28 @@ Rollback: `../rollback/20261205214600_posting_terms_v8.down.sql` (makes
 posting-v7 current again; sharing is then no longer offered). Behaviour test:
 `scripts/test-foundation-posting-terms-v8.mjs`.
 
+## Event ended notice, 6 December 2026
+
+`20261205222536_event_ended_notice.sql` is pending (see the applied register).
+An event the minute clean-up (`internal.run_post_lifecycle`) deletes because it
+has ended now queues the new outbox kind `event_ended` (dedupe key
+`event_ended:<post id>`) instead of `post_deleted`, so its owner gets "Your
+event has ended" by email and "Event ended" in the bell rather than "Post
+deleted". Every other deletion keeps `post_deleted`. The outbox and notification
+kind checks gain the kind; `internal.claim_supported_notification_outbox`
+accepts it (35 kinds) and `internal.notify_member_of_outbox_event` mirrors it
+like `post_deleted` (the deleted post's id as subject only). Three replaced
+function bodies, no new API command; nothing removed or renamed (expand only).
+
+Apply-first (safe in either order: an earlier website never claims the kind and
+leaves its bell notices out; a later website drops the kind until the update is
+applied). Read-only preflight:
+`../preflight/20261205222536_event_ended_notice.check.sql` (expect one summary
+row reading "update not applied" and "event ended notices: 0"); rollback:
+`../rollback/20261205222536_event_ended_notice.down.sql` (refuses once any event
+ended notice is recorded: fix forward). Behaviour test:
+`scripts/test-foundation-event-ended-notice.mjs`.
+
 ## Partner programme, 4 December 2026
 
 `20261204101513_partner_programme.sql` is pending (see the applied register).
@@ -10040,5 +10062,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   production before its pull request merges)
 - `20261205214600_posting_terms_v8.sql`: pending; website-first (apply straight
   after the website release with posting-v8.json is deployed)
+- `20261205222536_event_ended_notice.sql`: pending; apply-first (before its pull
+  request merges)
 
 <!-- applied-register:end -->
