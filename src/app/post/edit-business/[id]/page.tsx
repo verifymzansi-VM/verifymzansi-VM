@@ -42,7 +42,7 @@ import {
   type UploadSlotStatus,
 } from "@/components/ui/upload-progress-panel";
 import { FocalPointPicker, type FocalPoint } from "@/components/ui/focal-point-picker";
-import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { useToast } from "@/hooks/use-toast";
 import { UseRegisteredOffice } from "@/components/business-verification/use-registered-office";
 import { LocationSelector } from "@/components/ui/location-selector";
@@ -1700,7 +1700,7 @@ export default function EditBusinessPage() {
                     existingCoverVideo && !removeVideo
                       ? [
                           {
-                            url: normalizeMediaUrl(existingCoverVideo),
+                            url: normalizeVideoUrl(existingCoverVideo),
                             isVideo: true,
                             label: "Current video",
                           },

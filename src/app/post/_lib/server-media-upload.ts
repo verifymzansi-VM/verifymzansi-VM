@@ -35,17 +35,18 @@ export async function uploadMediaViaServer({
   videoReport?: VideoReport;
 }): Promise<string[]> {
   // An MP4, or a MOV the phone could not convert (the server converts it).
-  const video =
-    files.length === 1 && (files[0].type === "video/mp4" || files[0].type === "video/quicktime")
-      ? files[0]
-      : null;
+  // Strip MIME parameters (e.g. `video/mp4; codecs=...`) so mobile browsers
+  // still take the single-buffer raw-body path instead of FormData.
+  const firstType =
+    files.length === 1 ? (files[0].type.split(";")[0]?.trim().toLowerCase() ?? "") : "";
+  const video = firstType === "video/mp4" || firstType === "video/quicktime" ? files[0] : null;
   let body: BodyInit;
   let headers: Headers;
   if (video) {
     // A video goes as the whole body: the server reads it once into one
     // buffer (no multipart copy), with its report in headers.
     body = video;
-    headers = withCsrfHeaders({ "Content-Type": video.type, ...videoReportHeaders(videoReport) });
+    headers = withCsrfHeaders({ "Content-Type": firstType, ...videoReportHeaders(videoReport) });
   } else {
     const uploadData = new FormData();
     uploadData.append("area", area);
@@ -54,13 +55,29 @@ export async function uploadMediaViaServer({
     headers = withCsrfHeaders();
   }
 
-  const response = await fetchWithRetry(
-    "/api/media/upload",
-    { method: "POST", headers, body },
-    undefined,
-    timeoutMs ?? mediaUploadTimeoutMs(files.reduce((total, file) => total + file.size, 0)),
-    onProgress ? (input, init) => xhrFetch(input, init, onProgress) : undefined
-  );
+  const effectiveTimeout =
+    timeoutMs ?? mediaUploadTimeoutMs(files.reduce((total, file) => total + file.size, 0));
+  const fetcher = onProgress
+    ? (input: RequestInfo | URL, init: RequestInit) => xhrFetch(input, init, onProgress)
+    : undefined;
+
+  let response: Response;
+  for (let busyAttempt = 0; ; busyAttempt++) {
+    response = await fetchWithRetry(
+      "/api/media/upload",
+      { method: "POST", headers, body },
+      undefined,
+      effectiveTimeout,
+      fetcher
+    );
+    // When a Cloudflare Worker isolate is holding concurrent large video
+    // uploads near its 128 MB memory ceiling it responds 503 with Retry-After
+    // before reading the body, letting the retry land on a free isolate.
+    const retryAfter = response.status === 503 ? response.headers?.get("retry-after") : null;
+    if (!retryAfter || busyAttempt >= 2) break;
+    const waitSeconds = Math.min(5, Math.max(1, Number(retryAfter) || 2));
+    await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+  }
 
   const payload = await parseUploadJson(response);
   const { urls, errors } = parseUploadResponse(payload);

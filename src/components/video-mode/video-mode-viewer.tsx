@@ -60,6 +60,7 @@ import { useVideoMuteStore } from "@/stores/video-mute-store";
 import { cn } from "@/lib/utils";
 import { VideoQualityButton } from "@/components/ui/video-quality-button";
 import { useVideoSource } from "@/hooks/use-video-source";
+import { prefetchVideoStart } from "@/lib/media/video-prefetch";
 
 /** Movement before a gesture picks an axis, and the edge strip left to the system's back gesture. */
 const AXIS_LOCK_PX = 10;
@@ -401,6 +402,20 @@ export function VideoModeViewer({
      them back ── */
   const [videoPlaying, setVideoPlaying] = useState(false);
   const autoHide = useAutoHide(Boolean(activeSlide) && !ended && !held && videoPlaying);
+
+  // Pre-warm only the first 256 KB of the immediate next post's video once the
+  // active clip is playing (skipping Data Saver, slow links, reduced motion,
+  // and fixture previews) so swipes start cleanly without extra decoders.
+  const nextVideoUrl = !ended
+    ? posts[activeIndex + 1]?.slide?.media.find((entry) => entry.kind === "video")?.url
+    : undefined;
+  const nextVideoSrc = useVideoSource(nextVideoUrl).src;
+  useEffect(() => {
+    if (preview || !videoPlaying || constrained || reducedMotion || ended || !nextVideoSrc) return;
+    const controller = new AbortController();
+    void prefetchVideoStart(nextVideoSrc, controller.signal);
+    return () => controller.abort();
+  }, [preview, videoPlaying, constrained, reducedMotion, ended, nextVideoSrc]);
   const cleanView = autoHide.hidden;
   const noteActivity = autoHide.noteActivity;
   // Dragging the seek bar is activity too, so the controls never step aside mid-drag.

@@ -1,13 +1,17 @@
 /** @vitest-environment node */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, type NextResponse } from "next/server";
-import { uploadFoundationMediaRequest } from "./foundation";
+import { resetIsolateVideoUploadBudgetForTests, uploadFoundationMediaRequest } from "./foundation";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { FoundationMediaError, uploadFoundationMedia } from "@/lib/foundation/media-upload";
 import { VIDEO_RULE_MESSAGE } from "@/lib/media/video-rule";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { readBoundedRequestFormData, RequestBodyTooLargeError } from "@/lib/utils/request-body";
+import {
+  readBoundedRequestBytes,
+  readBoundedRequestFormData,
+  RequestBodyTooLargeError,
+} from "@/lib/utils/request-body";
 import type * as RequestBody from "@/lib/utils/request-body";
 
 vi.mock("@/lib/foundation/runtime-connection", () => ({
@@ -25,13 +29,17 @@ vi.mock("@/lib/utils/rate-limit", () => ({
 }));
 vi.mock("@/lib/utils/request-body", async (original) => ({
   ...(await original<typeof RequestBody>()),
+  readBoundedRequestBytes: vi.fn(),
   readBoundedRequestFormData: vi.fn(),
 }));
 
-const { actualReadForm } = await vi.hoisted(async () => ({
-  actualReadForm: (await vi.importActual<typeof RequestBody>("@/lib/utils/request-body"))
-    .readBoundedRequestFormData,
-}));
+const { actualReadBytes, actualReadForm } = await vi.hoisted(async () => {
+  const actual = await vi.importActual<typeof RequestBody>("@/lib/utils/request-body");
+  return {
+    actualReadBytes: actual.readBoundedRequestBytes,
+    actualReadForm: actual.readBoundedRequestFormData,
+  };
+});
 const api = { marker: "caller" };
 const service = { marker: "service" };
 const authenticateCaller = vi.fn();
@@ -84,7 +92,9 @@ const json = async (response: NextResponse) => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  resetIsolateVideoUploadBudgetForTests();
   vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
+  vi.mocked(readBoundedRequestBytes).mockImplementation(actualReadBytes);
   vi.mocked(readBoundedRequestFormData).mockImplementation(actualReadForm);
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false });
   authenticateCaller.mockResolvedValue({ accountId: object(0).object_id, api });
@@ -323,5 +333,68 @@ describe("uploadFoundationMediaRequest", () => {
       status,
       body: { success: false, urls: [], objects: [] },
     });
+  });
+
+  it("accepts parameterized mobile video Content-Type on the raw-body fast path", async () => {
+    const response = await uploadFoundationMediaRequest(
+      videoRequest(new Uint8Array([1, 2, 3]), {
+        "content-type": 'video/mp4; codecs="avc1.42E01E"',
+      })
+    );
+    expect(response.status).toBe(200);
+    expect(readBoundedRequestFormData).not.toHaveBeenCalled();
+    expect(vi.mocked(uploadFoundationMedia).mock.calls[0]![2]).toEqual({
+      type: "video/mp4",
+      size: 3,
+      bytes: new Uint8Array([1, 2, 3]),
+    });
+  });
+
+  it("sheds excess concurrent large video uploads with 503 Retry-After to prevent isolate OOM", async () => {
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    vi.mocked(readBoundedRequestBytes).mockResolvedValueOnce(new Uint8Array([1]));
+    vi.mocked(uploadFoundationMedia).mockImplementationOnce(async () => {
+      await firstGate;
+      return object(1);
+    });
+
+    const first = uploadFoundationMediaRequest(
+      new NextRequest("https://verifymzansi.com/api/media/upload", {
+        method: "POST",
+        body: new Blob([new Uint8Array([1])]),
+        headers: {
+          ...headers,
+          "content-type": "video/mp4",
+          // Simulate a 45 MB upload reserved in-flight on this isolate.
+          "content-length": String(45 * 1024 * 1024),
+        },
+      })
+    );
+    // Allow first request to reach uploadFoundationMedia and reserve its isolate budget.
+    await vi.waitFor(() => expect(uploadFoundationMedia).toHaveBeenCalledTimes(1));
+
+    const second = await uploadFoundationMediaRequest(
+      new NextRequest("https://verifymzansi.com/api/media/upload", {
+        method: "POST",
+        body: new Blob([new Uint8Array([2])]),
+        headers: {
+          ...headers,
+          "content-type": "video/mp4",
+          "content-length": String(45 * 1024 * 1024),
+        },
+      })
+    );
+    expect(second.status).toBe(503);
+    expect(second.headers.get("retry-after")).toBe("2");
+
+    releaseFirst();
+    await first;
+
+    // Once the first upload completes, the isolate budget is released cleanly.
+    const third = await uploadFoundationMediaRequest(videoRequest(new Uint8Array([3])));
+    expect(third.status).toBe(200);
   });
 });

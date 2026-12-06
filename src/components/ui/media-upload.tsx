@@ -593,9 +593,10 @@ export function MediaUpload({
   const renderMedia = (tile: Tile, fit: "cover" | "contain" = "cover") => {
     const fitClass = fit === "cover" ? "object-cover" : "object-contain";
     if (tile.isVideo) {
-      // Appending #t=0.001 nudges iOS Safari to decode and paint the first frame
-      // instead of showing a black box before playback.
-      const previewSrc = tile.url.includes("#") ? tile.url : `${tile.url}#t=0.001`;
+      // Strip #light (not a media fragment) and append #t=0.001 so iOS Safari
+      // decodes and paints the first frame instead of showing a black box.
+      const baseUrl = tile.url.replace(/#light$/i, "");
+      const previewSrc = baseUrl.includes("#") ? baseUrl : `${baseUrl}#t=0.001`;
       return (
         <div className="relative h-full w-full bg-black">
           <video
