@@ -6398,7 +6398,7 @@ Decision: approved in words, pending owner confirmation.
 
 Launch checklist item 53 (plan of 5 December 2026 for items 45, 53, 54, 24 and
 55, approved in outline; the screens below wait for the owner's approval in
-words). Database update `20261206090000_session_limits_and_member_second_step.sql`
+words). Database update `20261206090400_session_limits_and_member_second_step.sql`
 (pending, website-first): sessions end 90 days after sign-in or after 30 days
 unused; an account with an authenticator app needs its code at sign-in; an
 organisation administrator or a business with a live sticker must set one up

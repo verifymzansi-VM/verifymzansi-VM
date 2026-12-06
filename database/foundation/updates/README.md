@@ -222,7 +222,7 @@ Behaviour tests: `scripts/test-foundation-money-follow-ups.mjs`.
 
 ## Sessions end; second sign-in step, 5 December 2026
 
-`20261206090000_session_limits_and_member_second_step.sql` is pending (see the
+`20261206090400_session_limits_and_member_second_step.sql` is pending (see the
 applied register). Launch checklist item 53. One new internal function
 (`internal.member_second_step`, executable by no API role) and five replaced
 bodies; no API command, argument, table, trigger or grant is added or removed.
@@ -10330,8 +10330,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   after: "already applied", counts 0; production fingerprint after it
   (fingerprint.sql, read-only, after all three updates) matched the full replay
   (except the known schema grant difference)
-- `20261206090000_session_limits_and_member_second_step.sql`: pending;
-  website-first (apply straight after its pull request merges and deploys)
 - `20261206090100_money_lost_days_packages_follow_ups.sql`: pending; apply-first
   (apply in production, then merge)
 - `20261206090200_staff_governance_accounts_alerts_retention.sql`: pending;
@@ -10339,5 +10337,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
 - `20261206090300_moderation_queue_checks_reviewer_once.sql`: pending;
   apply-first (before its pull request merges; it adds nothing the live website
   could reject)
+- `20261206090400_session_limits_and_member_second_step.sql`: pending;
+  website-first (apply straight after its pull request merges and deploys)
 
 <!-- applied-register:end -->

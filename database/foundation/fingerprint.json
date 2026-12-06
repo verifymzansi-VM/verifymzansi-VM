@@ -34,10 +34,10 @@
       "triggers": "422b386d7f4523d58a6b50ef88476192"
     },
     "pendingApplication": [
-      "20261206090000_session_limits_and_member_second_step.sql",
       "20261206090100_money_lost_days_packages_follow_ups.sql",
       "20261206090200_staff_governance_accounts_alerts_retention.sql",
-      "20261206090300_moderation_queue_checks_reviewer_once.sql"
+      "20261206090300_moderation_queue_checks_reviewer_once.sql",
+      "20261206090400_session_limits_and_member_second_step.sql"
     ]
   },
   "knownDifferences": [
@@ -45,7 +45,7 @@
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
   "updateCount": 157,
-  "lastUpdate": "20261206090300_moderation_queue_checks_reviewer_once.sql",
+  "lastUpdate": "20261206090400_session_limits_and_member_second_step.sql",
   "categories": {
     "column_grants": {
       "items": 10,

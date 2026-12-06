@@ -487,7 +487,7 @@ export function openRpcHarness(database, { q, json }) {
       v_before jsonb; v_after jsonb; v_changed text[]:='{}';
     begin
       -- Once the second sign-in step exists
-      -- (20261206090000_session_limits_and_member_second_step.sql), a member
+      -- (20261206090400_session_limits_and_member_second_step.sql), a member
       -- who must have an authenticator app (an organisation administrator or a
       -- live business sticker) has set one up and entered its code, as the
       -- website makes them: a verified app, an aal2 session and token. Staff
