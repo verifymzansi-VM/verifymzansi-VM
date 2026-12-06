@@ -8,10 +8,27 @@ import { expect, test, type Locator } from "@playwright/test";
 // mode (showroom-desktop-drag, rail-desktop-drag, showroom-loading-stability,
 // mobile-loading-scroll). Nothing here writes to the test copy.
 
+// The test copy seeds a business and two events (fixture/posts.json), so
+// Mzansi Market has no showroom posts.
 const areas = [
-  { name: "mzansi-market", path: "/mzansi-market", heading: /^mzansi market$/i },
-  { name: "mzansi-business", path: "/mzansi-business", heading: /mzansi business/i },
-  { name: "tourism-events", path: "/tourism-events", heading: /tourism & events/i },
+  {
+    name: "mzansi-market",
+    path: "/mzansi-market",
+    heading: /^mzansi market$/i,
+    hasShowroomPosts: false,
+  },
+  {
+    name: "mzansi-business",
+    path: "/mzansi-business",
+    heading: /mzansi business/i,
+    hasShowroomPosts: true,
+  },
+  {
+    name: "tourism-events",
+    path: "/tourism-events",
+    heading: /tourism & events/i,
+    hasShowroomPosts: true,
+  },
 ] as const;
 
 const isMobileProject = (name: string) => name === "mobile-chrome" || name === "mobile-safari";
@@ -59,13 +76,22 @@ test.describe("area showrooms", () => {
       const welcome = page.getByTestId("category-showroom");
       await expect(welcome).toBeVisible();
       await expect(welcome.getByRole("heading", { level: 2 })).toBeVisible();
-      // Desktop: Explore opens the front live post in the post viewer.
-      const explore = welcome.getByRole("link", { name: /^explore /i });
-      await expect(explore).toBeVisible();
-      await expect(explore).toHaveAttribute(
-        "href",
-        /^\/(listing|mzansi-business|tourism-events)\//
-      );
+      if (area.hasShowroomPosts) {
+        // Desktop: Explore opens the carousel's front post in the post viewer.
+        const explore = welcome.getByRole("link", { name: /^explore /i });
+        await expect(explore).toBeVisible();
+        await expect(explore).toHaveAttribute(
+          "href",
+          /^\/(listing|mzansi-business|tourism-events)\//
+        );
+      } else {
+        // No posts yet: no carousel, and the main button goes to the listings.
+        await expect(welcome.getByTestId("category-showroom-deck")).toHaveCount(0);
+        await expect(welcome.getByRole("link", { name: /^browse /i })).toHaveAttribute(
+          "href",
+          "#listings"
+        );
+      }
       await expect(welcome.getByRole("link", { name: /^swipe through /i })).toBeHidden();
       const [welcomeBox, viewportHeight] = await Promise.all([
         welcome.boundingBox(),
@@ -74,11 +100,16 @@ test.describe("area showrooms", () => {
       expect(welcomeBox).not.toBeNull();
       // The listings start on the first screen.
       expect(welcomeBox!.y + welcomeBox!.height).toBeLessThan(viewportHeight);
-      // Desktop: the home showroom carousel, smaller, with one card each side.
-      const deck = welcome.getByTestId("category-showroom-deck");
-      await expect(deck).toBeVisible();
-      await expect(page.locator("section[aria-roledescription='carousel']")).toHaveCount(1);
-      await expect(deck.locator("section[aria-roledescription='carousel']")).toHaveCount(1);
+      if (area.hasShowroomPosts) {
+        // Desktop: the home showroom carousel, smaller, with one card each side.
+        const deck = welcome.getByTestId("category-showroom-deck");
+        await expect(deck).toBeVisible();
+        await expect(page.locator("section[aria-roledescription='carousel']")).toHaveCount(1);
+        await expect(deck.locator("section[aria-roledescription='carousel']")).toHaveCount(1);
+        await expect(deck.getByRole("link").first()).toBeVisible();
+      } else {
+        await expect(page.locator("section[aria-roledescription='carousel']")).toHaveCount(0);
+      }
 
       expect(
         consoleErrors.filter((message) =>

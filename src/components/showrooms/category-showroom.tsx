@@ -123,6 +123,9 @@ function Chips({
           <li key={chip.href} className="shrink-0">
             <Link
               href={chip.href}
+              // The area pages share a per-visitor request limit; six chips
+              // prefetching would spend it on every visit.
+              prefetch={false}
               className={cn(
                 "inline-flex h-11 items-center rounded-full px-4 text-sm font-semibold text-white ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
                 THEMES[vertical].chip
