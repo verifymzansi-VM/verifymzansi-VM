@@ -222,7 +222,7 @@ test.describe("posting form keeps the focused field in view (WCAG 2.4.11)", () =
 test.describe("social media sharing question", () => {
   test("the My posts sharing control has no serious a11y violations", async ({ context, page }) => {
     test.setTimeout(120_000);
-    const member = await registerVerifiedMember("sharea11y");
+    const member = await registerVerifiedMember("sharecheck");
     const session = await browserSessionCookies(readTestCopy(), member);
     await context.addCookies(session.cookies.map((cookie) => ({ ...cookie, url: APP_ORIGIN })));
     await page.goto("/dashboard");
