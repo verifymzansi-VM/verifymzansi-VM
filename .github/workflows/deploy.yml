@@ -334,7 +334,11 @@ jobs:
       - name: Roll back every staging Worker
         id: staging-rollback
         if: (failure() || cancelled()) && steps.staging-offload.outcome != 'skipped'
-        timeout-minutes: 10
+        # About 8.5 min at 10 s per wrangler call: 3 Workers, each read, rolled
+        # back and read up to 6 times 5 s apart, then 30 s and the home page
+        # check (2.5 min). Each wrangler call may take up to 120 s, so this is
+        # no hard bound.
+        timeout-minutes: 15
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -671,10 +675,15 @@ jobs:
       - name: Post-deploy health check
         id: health-check
         # The live checks through just-deployed Workers retry for a cold start:
-        # at most 6 attempts, 10 s apart, 10-15 s each (about 2.5 min per
-        # check, four such checks). Bound the step well above that worst case
-        # so a hang cannot hold the deploy group; a timeout still fails it.
-        timeout-minutes: 20
+        # at most 6 attempts of up to 10-15 s each. The three checks that go
+        # through the site monitor (both deep readiness checks and the live
+        # HTML check) start a full smoke run per attempt, so they wait 30, 30,
+        # 45, 60 then 60 s between attempts (about 5.3 min each at worst); the
+        # rate limiter check waits 10 s (about 1.8 min). With the 30 s
+        # propagation wait and the other live reads, the worst case is about
+        # 19 min. Bound the step well above that so a hang cannot hold the
+        # deploy group; a timeout still fails it.
+        timeout-minutes: 30
         env:
           DEPLOY_HEALTHCHECK_URL: ${{ secrets.DEPLOY_HEALTHCHECK_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -701,7 +710,12 @@ jobs:
       - name: Roll back every Worker
         id: rollback
         if: (failure() || cancelled()) && steps.deploy-monitor.outcome != 'skipped'
-        timeout-minutes: 15
+        # Per Worker a read, the rollback and up to 6 confirming reads 5 s
+        # apart (under 2 min each at 10 s per wrangler call, 7 Workers), 30 s,
+        # then the readiness check again (about 5.3 min): about 18 min. That
+        # assumes typical wrangler calls; each may take up to 120 s, so this is
+        # no hard bound. A timeout here may leave Workers half rolled back.
+        timeout-minutes: 25
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

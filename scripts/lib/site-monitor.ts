@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   LiveCheckError,
   PermanentLiveCheckError,
+  SMOKE_RUN_WAITS_MS,
   readLiveJson,
   retryLiveCheck,
   type LiveRetryOptions,
@@ -107,18 +108,25 @@ async function checkPublicHomepage(expectedHostname: string, fetchImpl: typeof f
 }
 
 /** Run the homepage identity check with the bounded cold-start retry. The
- * credential still goes only through the pinned monitor transport. */
+ * credential still goes only through the pinned monitor transport. Through the
+ * monitor every attempt starts a full smoke run, so attempts are spaced by
+ * SMOKE_RUN_WAITS_MS; the public homepage read keeps retryLiveCheck's flat
+ * wait. A caller's own `delayMs` replaces either. */
 export function waitForLiveHomepage(
   env: Readonly<Record<string, string | undefined>>,
   expectedHostname: string,
-  { fetchImpl = fetch, ...retry }: LiveRetryOptions & { fetchImpl?: typeof fetch } = {}
+  {
+    fetchImpl = fetch,
+    delayMs = env.SITE_MONITOR_API_KEY ? SMOKE_RUN_WAITS_MS : undefined,
+    ...retry
+  }: LiveRetryOptions & { fetchImpl?: typeof fetch } = {}
 ): Promise<number> {
   return retryLiveCheck(
     () =>
       env.SITE_MONITOR_API_KEY
         ? checkSiteMonitorHomepage(env, expectedHostname, fetchImpl)
         : checkPublicHomepage(expectedHostname, fetchImpl),
-    retry
+    { ...retry, delayMs }
   );
 }
 

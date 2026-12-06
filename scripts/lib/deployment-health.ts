@@ -1,4 +1,10 @@
-import { LiveCheckError, readLiveJson, retryLiveCheck, type LiveRetryOptions } from "./live-retry";
+import {
+  LiveCheckError,
+  SMOKE_RUN_WAITS_MS,
+  readLiveJson,
+  retryLiveCheck,
+  type LiveRetryOptions,
+} from "./live-retry";
 
 export function readinessUrl(baseUrl: string, override?: string): URL {
   const url = override ? new URL(override) : new URL("/api/health", baseUrl);
@@ -80,10 +86,20 @@ export async function checkDeploymentHealth(
  * in-route timeout on the first requests (observed: 503 at ~2.5s cold, 200 at
  * ~0.5s warm). Retry a bounded number of times so a cold start does not roll
  * back a healthy deploy, while a persistently degraded deploy still fails.
+ *
+ * Attempts are spaced by SMOKE_RUN_WAITS_MS: through the site monitor each
+ * attempt starts a full smoke run on a deployment that may still be cold, and
+ * every wait is past the deep check's 30 s memory of a failed gateway check, so
+ * each attempt reads a fresh answer (also without the monitor). A caller's own
+ * `delayMs`, a number or a schedule, replaces that schedule.
  */
 export async function waitForDeploymentHealth(
   url: URL,
-  { fetchImpl = fetch, ...retry }: LiveRetryOptions & { fetchImpl?: typeof fetch } = {}
+  {
+    fetchImpl = fetch,
+    delayMs = SMOKE_RUN_WAITS_MS,
+    ...retry
+  }: LiveRetryOptions & { fetchImpl?: typeof fetch } = {}
 ): Promise<number> {
-  return retryLiveCheck(() => checkDeploymentHealth(url, fetchImpl), retry);
+  return retryLiveCheck(() => checkDeploymentHealth(url, fetchImpl), { ...retry, delayMs });
 }

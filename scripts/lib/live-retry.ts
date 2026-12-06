@@ -34,10 +34,22 @@ export async function readLiveJson(response: Response, malformed: string): Promi
 
 export type LiveRetryOptions = {
   attempts?: number;
-  delayMs?: number;
+  /** One wait used before every new attempt, or a schedule: the n-th wait is
+   * the n-th entry, and the last entry repeats if there are more attempts. */
+  delayMs?: number | readonly number[];
   sleep?: (ms: number) => Promise<void>;
   onRetry?: (attempt: number, error: unknown) => void;
 };
+
+/**
+ * Waits between attempts of a check that goes through the site monitor, where
+ * every attempt starts a full smoke run (every page plus deep readiness) on a
+ * deployment that may still be cold. The attempts are spaced out, and every
+ * wait is at least the deep check's 30 s memory of a failed gateway check
+ * (OPENAPI_RETRY_INTERVAL_MS), so each new attempt reads a fresh answer rather
+ * than a remembered failure. 225 s of waiting with the default 6 attempts.
+ */
+export const SMOKE_RUN_WAITS_MS: readonly number[] = [30_000, 30_000, 45_000, 60_000, 60_000];
 
 /**
  * Workers deployed moments earlier start cold, and their first requests can
@@ -57,7 +69,11 @@ export async function retryLiveCheck(
 ): Promise<number> {
   if (!Number.isInteger(attempts) || attempts < 1 || attempts > 10)
     throw new Error("Live check attempts must be between 1 and 10");
-  if (!Number.isFinite(delayMs) || delayMs < 0 || delayMs > 60_000)
+  const waits = typeof delayMs === "number" ? [delayMs] : [...delayMs];
+  if (
+    waits.length === 0 ||
+    waits.some((ms) => typeof ms !== "number" || !Number.isFinite(ms) || ms < 0 || ms > 60_000)
+  )
     throw new Error("Live check delay must be between 0 and 60 seconds");
   let lastError: unknown;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
@@ -69,7 +85,7 @@ export async function retryLiveCheck(
       if (error instanceof PermanentLiveCheckError) break;
       if (attempt < attempts) {
         onRetry?.(attempt, error);
-        await sleep(delayMs);
+        await sleep(waits[Math.min(attempt, waits.length) - 1]);
       }
     }
   }

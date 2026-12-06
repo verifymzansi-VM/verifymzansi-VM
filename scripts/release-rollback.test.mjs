@@ -4,7 +4,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { parse as parseToml } from "smol-toml";
-import { WORKERS, record, recordFile, restore, wranglerRunner } from "./release-rollback.mjs";
+import {
+  CONFIRM_READS,
+  CONFIRM_WAIT_MS,
+  WORKERS,
+  record,
+  recordFile,
+  restore,
+  wranglerRunner,
+} from "./release-rollback.mjs";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -13,9 +21,11 @@ const OLD = Object.fromEntries(names.map((name, i) => [name, id(i + 1)]));
 const NEW = Object.fromEntries(names.map((name, i) => [name, id(i + 101)]));
 
 // world.active: each Worker's active version (null: never deployed);
-// refuse / unreadable / noEffect / secretsChanged / split: Worker names.
+// refuse / unreadable / unreadableAfterRollback / noEffect / secretsChanged /
+// split: Worker names.
 function fakeWrangler(world) {
   const calls = [];
+  const rolledBack = new Set();
   const workerOf = (args) => {
     const config = args[args.indexOf("--config") + 1];
     const env = args.includes("--env") ? args[args.indexOf("--env") + 1] : undefined;
@@ -27,16 +37,24 @@ function fakeWrangler(world) {
     calls.push(args);
     const name = workerOf(args);
     if (args[0] === "deployments") {
-      if (world.unreadable?.includes(name))
+      if (
+        world.unreadable?.includes(name) ||
+        (world.unreadableAfterRollback?.includes(name) && rolledBack.has(name))
+      )
         return { code: 1, stdout: "", stderr: "✘ [ERROR] Authentication error [code: 10000]" };
       if (world.active[name] === null)
         return { code: 1, stdout: "", stderr: `✘ [ERROR] The Worker ${name} has no deployments.` };
+      // world.lag[name]: reads that still list world.replaced[name], the version
+      // the last change replaced (set by a rollback, or by a test for a deploy).
+      const stale = world.replaced?.[name] !== undefined && world.lag?.[name] > 0;
+      if (stale) world.lag[name]--;
+      const shown = stale ? world.replaced[name] : world.active[name];
       const versions = world.split?.includes(name)
         ? [
-            { version_id: world.active[name], percentage: 50 },
+            { version_id: shown, percentage: 50 },
             { version_id: id(999), percentage: 50 },
           ]
-        : [{ version_id: world.active[name], percentage: 100 }];
+        : [{ version_id: shown, percentage: 100 }];
       return {
         code: 0,
         stdout: JSON.stringify({ id: "d", created_on: "2026-12-05T10:00:00Z", versions }),
@@ -51,7 +69,11 @@ function fakeWrangler(world) {
           stderr:
             "\x1b[31m✘ [ERROR] Cannot roll back | across a migration\x1b[0m\n\n🪵  Logs were written to /x.log",
         };
-      if (!world.noEffect?.includes(name)) world.active[name] = args[1];
+      rolledBack.add(name);
+      if (!world.noEffect?.includes(name)) {
+        world.replaced = { ...world.replaced, [name]: world.active[name] };
+        world.active[name] = args[1];
+      }
       const secrets = world.secretsChanged?.includes(name)
         ? "? The following secrets have changed since version x was deployed.\n"
         : "";
@@ -219,6 +241,94 @@ describe("restore", () => {
     const text = h.out.join("\n");
     assert.match(text, /verifymzansi-offload \(still on 0+-0000-4000-8000-0+102\)/);
     assert.match(text, /verifymzansi \(older secret values restored: RUNBOOK step 4\)/);
+    // It read the offload Worker CONFIRM_READS times, CONFIRM_WAIT_MS apart.
+    assert.deepEqual(
+      h.sleeps.filter((ms) => ms === CONFIRM_WAIT_MS),
+      Array(CONFIRM_READS - 1).fill(CONFIRM_WAIT_MS)
+    );
+  });
+
+  it("waits for Cloudflare's deployment list to catch up before calling a rollback not taken", async () => {
+    // The list can still name the replaced version for a few seconds after a
+    // rollback that worked.
+    const h = harness(
+      {
+        active: { ...NEW },
+        lag: { verifymzansi: 2, "verifymzansi-rate-limiter": 2, "verifymzansi-site-monitor": 1 },
+      },
+      { file: recorded() }
+    );
+    assert.equal(await restore("production", h.io), 1);
+    const text = h.out.join("\n");
+    assert.doesNotMatch(text, /Partial rollback/);
+    assert.match(text, /::error title=Release rolled back::7 Worker\(s\) are back/);
+    assert.deepEqual(h.sleeps, [...Array(5).fill(CONFIRM_WAIT_MS), 30_000]);
+    // Every rollback ran before any was confirmed (one read and one rollback per
+    // Worker first), so a lagging list does not delay the website's rollback.
+    assert.equal(
+      h.calls.findLastIndex((args) => args[0] === "rollback"),
+      2 * names.length - 1
+    );
+  });
+
+  it("reads a Worker that seems unchanged once more, and rolls it back if it was just deployed", async () => {
+    // The ops jobs Worker was deployed just before the failure; the list still
+    // names the recorded version on the first read.
+    const h = harness(
+      {
+        active: { ...NEW },
+        replaced: { "verifymzansi-ops-jobs": OLD["verifymzansi-ops-jobs"] },
+        lag: { "verifymzansi-ops-jobs": 1 },
+      },
+      { file: recorded() }
+    );
+    assert.equal(await restore("production", h.io), 1);
+    assert.equal(rollbacks(h).length, 7);
+    // Read again only after the 6 changed Workers were rolled back.
+    assert.equal(rollbacks(h).at(-1)[1], OLD["verifymzansi-ops-jobs"]);
+    assert.deepEqual(h.sleeps, [CONFIRM_WAIT_MS, 30_000]);
+    assert.match(h.out.join("\n"), /::error title=Release rolled back::7 Worker\(s\) are back/);
+    assert.match(
+      h.summary.join("\n"),
+      /\| verifymzansi-ops-jobs \| 0+-0000-4000-8000-0+107 \| 0+-0000-4000-8000-0+7 \| rolled back \|/
+    );
+  });
+
+  it("reads a Worker that cannot be read after its rollback CONFIRM_READS times, then reports it", async () => {
+    const h = harness(
+      { active: { ...NEW }, unreadableAfterRollback: ["verifymzansi-offload"] },
+      { file: recorded() }
+    );
+    assert.equal(await restore("production", h.io), 1);
+    const reads = h.calls.filter(
+      (args) => args[0] === "deployments" && args.includes("wrangler.offload.toml")
+    );
+    assert.equal(reads.length, 1 + CONFIRM_READS);
+    assert.deepEqual(h.sleeps, [...Array(CONFIRM_READS - 1).fill(CONFIRM_WAIT_MS), 30_000]);
+    assert.match(
+      h.out.join("\n"),
+      /::error title=Partial rollback::.*verifymzansi-offload \(still on unknown \(could not read its active version \(✘ \[ERROR\] Authentication error/
+    );
+    assert.match(
+      h.summary.join("\n"),
+      /\| verifymzansi-offload \| .* \| rollback did not take effect \(live: unknown/
+    );
+  });
+
+  it("writes the table and the rollback result before the health re-check, even if it never passes", async () => {
+    const h = harness({ active: { ...NEW } }, { file: recorded() });
+    let seen;
+    h.io.checkHealth = async () => {
+      seen = { summary: h.summary.join("\n"), out: h.out.join("\n") };
+      throw new Error("cancelled");
+    };
+    assert.equal(await restore("production", h.io), 1);
+    assert.match(seen.summary, /\| verifymzansi \| .* \| rolled back \|/);
+    assert.match(seen.summary, /Database updates are not undone/);
+    assert.match(seen.out, /::error title=Release rolled back::7 Worker\(s\) are back/);
+    assert.doesNotMatch(seen.summary, /Health after the rollback/);
+    assert.match(h.summary.join("\n"), /Health after the rollback: \*\*still failing\*\*/);
+    assert.match(h.out.join("\n"), /::error title=Still unhealthy after rollback::/);
   });
 
   it("says so when health still fails after the rollback", async () => {
@@ -235,7 +345,10 @@ describe("restore", () => {
     );
     assert.equal(await restore("production", h.io), 1);
     assert.equal(rollbacks(h).length, 0);
-    assert.deepEqual(h.sleeps, []);
+    // The 6 unchanged Workers are read once more, after one wait, before they
+    // are trusted.
+    assert.deepEqual(h.sleeps, [CONFIRM_WAIT_MS]);
+    assert.equal(h.calls.length, 7 + 6);
     assert.equal(h.healthChecks, 1);
     assert.match(h.out.join("\n"), /::error title=Release failed::No Worker had changed/);
     assert.match(h.summary.join("\n"), /left in place: new in this release/);
