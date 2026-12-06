@@ -229,6 +229,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 993. The 'launching soon' pop-up for signed-in members too (no file rows: the group 993 part of 2 rows elsewhere) | approved by owner 2026-12-06 (answer: 'Show to everyone signed in') | Signed-in members see the 'We're launching soon.' pop-up too, once per visit like visitors (reverses the group 972 part that hid it from them). It still stays off the dashboard, staff, posting and video mode pages. |
 | 992. The internal social media kit is deleted (no file rows: the group 992 part of 1 row elsewhere) | approved by owner 2026-12-06 (answer: 'Delete the kit page') | Visitors see nothing new. The internal kit page `/social/social-media-export.html` is deleted: the owner does not need it. Posts to share stay on the staff page `/admin/social-sharing`. |
 | 981. "Your event has ended" notice (no file rows: email and bell wording only) | approved by owner 2026-12-06 (answer: 'Yes, change it') | When the clean-up removes an event because it has ended, its owner gets "Event ended" in the bell and the email "Your event has ended" instead of "Post deleted". Every other deletion keeps "Post deleted". |
+| 994. Staff social sharing tool: post to our accounts (and the group 994 part of 2 rows elsewhere) | approved by owner 2026-12-06 (staff social sharing tool plan, approved in words) | Admins' Social sharing page: each 'May be shared' post becomes a card with its public photos and videos to download (a line under videos: post them only once the Film and Publication Board registration is in place), a ready caption with 'Copy caption' (link for the account chosen), 'Copy link' for Facebook, Instagram, TikTok and YouTube, and 'Mark as posted' per account ('Posted on Facebook, Sun 6 Dec, by Thabo M.'; 'Removed from Facebook' clears it). Twelve cards a page. 'Take down' shows the accounts each post is still on, with 'Removed from …' buttons, and lists posts still on our accounts that may no longer be shared. Never the poster's phone, ID, address or contact details; captions never say verified, trusted, guaranteed or safe. |
 | 991. Video system audit fixes (direct CDN delivery, mobile upload OOM & iOS/Android playback reliability) | awaiting owner | Nothing on screen: direct R2 CDN video delivery, FFmpeg WASM caching, mobile upload OOM prevention, iOS/Android playback and cover-frame fixes, and hardware decoder cleanup. |
 
 Questions for the owner:
@@ -6139,8 +6140,8 @@ their tests; the browser tests answer the question.
 | `src/components/post/social-share-question.tsx` | visual | Group 990: the sharing question as a fieldset: legend, the plan's help text with 'How sharing works (opens in a new tab)', two radio choices, nothing preselected, and the error named by the group (social media plan 6.3). | The question on the create forms and in My posts: 'Share this post on our social media?', the help text and link, 'Yes, you may share it' and 'No, keep it on VerifyMzansi only' in the form's accent colour. | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | 1c715e2f2896 |
 | `src/components/listings/social-share-control.tsx` | wording-behaviour | Group 990: the My posts line and its change panel; it saves through `/api/foundation/social-share` and, for a yes while the current posting terms are not accepted, asks for the terms first. Review fix: a failed load of the posting terms after Yes shows a recoverable error. | My posts cards: 'Shared on social: Yes / No / Not answered' and 'Change'; the panel holds the question, the posting terms tick when needed, 'Save choice' and 'Cancel'; after a save the line shows the new answer. Review fix: if the Terms cannot be loaded after choosing Yes, the panel says 'We couldn't load the Terms.' with a 'Try again' link (Save choice stays disabled until they load), instead of a silently disabled Save choice. | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | bca2b635dc47 |
 | `src/components/listings/social-share-control.test.tsx` | test | Group 990: the My posts line shows the answer, nothing while sharing is not offered, and a recoverable error when the Terms cannot be loaded after Yes. | Nothing (test). | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | 6cb4ef45efeb |
-| `src/app/admin/social-sharing/page.tsx` | wording-behaviour | Group 990: the staff page of the social media plan: posts whose posters said yes, and the shares to take down, read only, behind the admins' social:share capability (`api.list_shareable_posts`). | New staff page Social sharing (sidebar, Marketplace areas, admins only): 'Take down' lists posts changed to no in the last 30 days (post, area, 'Yes since', 'Changed to no'; a deleted post shows its reference); 'May be shared' lists live posts whose poster said yes, without an open report or a restricted account (post title linking to the public post in a new tab, area, 'Yes since'), with the reminder to share only what the post shows publicly and to wait with videos until the Film and Publication Board registration. Never shows the poster or their contact details. | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | b6fb71c76f63 |
-| `src/app/admin/social-sharing/page.test.tsx` | test | Group 990: the page's capability, its two lists and links, the limit note, the authenticator redirect and the failed read. | Nothing (test). | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words) | 2026-12-05 | 24f467d7b6c7 |
+| `src/app/admin/social-sharing/page.tsx` | wording-behaviour | Group 990: the staff page of the social media plan: posts whose posters said yes, and the shares to take down, read only, behind the admins' social:share capability (`api.list_shareable_posts`). Group 994: the posting tool: a card per post that may be shared, the accounts each post is on, and the take-down buttons (`api.list_social_share_postings`, `/api/admin/social-sharing`). | New staff page Social sharing (sidebar, Marketplace areas, admins only): 'Take down' lists posts changed to no in the last 30 days (post, area, 'Yes since', 'Changed to no'; a deleted post shows its reference); 'May be shared' lists live posts whose poster said yes, without an open report or a restricted account (post title linking to the public post in a new tab, area, 'Yes since'), with the reminder to share only what the post shows publicly and to wait with videos until the Film and Publication Board registration. Never shows the poster or their contact details. Group 994: each 'May be shared' post is a card (photos and videos with Download, the video line, the caption with 'Caption link for' and 'Copy caption', four 'Copy … link' buttons, 'Mark as posted on …' and 'Removed from …'), twelve a page with Previous and Next; 'Take down' gains the column 'On our accounts' with 'Removed from …' buttons and, when there are any, 'Still on our accounts' for posts that may no longer be shared. | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words); group 994 part approved by owner 2026-12-06 (staff social sharing tool plan, approved in words) | 2026-12-06 | ff8f66c22c2b |
+| `src/app/admin/social-sharing/page.test.tsx` | test | Group 990: the page's capability, its two lists and links, the limit note, the authenticator redirect and the failed read. Group 994: the card (downloads, video line, caption, links, marks), a post whose details cannot be read, words left out of a caption, the accounts on the take-down list, paging and both limit notes. | Nothing (test). | keep | approved by owner 2026-12-05 (social media plan of 5 December, approved in words); group 994 part approved by owner 2026-12-06 (staff social sharing tool plan, approved in words) | 2026-12-06 | 972dbbb8fa56 |
 
 Decision: approved by owner 2026-12-05 (social media plan of 5 December, approved in words).
 
@@ -6197,6 +6198,55 @@ Button 'View your account' (to `/dashboard`), as for 'Post deleted'. Every
 other deletion keeps 'Post deleted'.
 
 Decision: approved by owner 2026-12-06 (answer: 'Yes, change it').
+
+### 994. Staff social sharing tool: post to our accounts
+
+The owner approved the staff social sharing tool plan in words on 6 December
+2026. There is no picture sign-off (`AGENTS.md`, "Changing the frontend", rule
+4). The admins' Social sharing page (group 990) helps staff post each shared
+post on our Facebook, Instagram, TikTok and YouTube accounts and keeps track of
+where it went, so the take-down list says exactly where a share must come down.
+
+- **Photos and videos.** The same media the post's public page shows (through
+  the public post read; never the poster's phone, ID, address or contact
+  details), each with a Download button served from this site
+  (`/api/media/serve/…`). Next to videos: 'Post videos only once the Film and
+  Publication Board registration is in place.'
+- **Caption.** Title · area · city · price as the post's page words it ('R850',
+  'From R850 per night', 'Free'; nothing for price on request), then 'Listed on
+  VerifyMzansi: <link>' with the account chosen under 'Caption link for'
+  (Facebook first), and 'Copy caption'. Words that would call the post
+  verified, trusted, guaranteed or safe are left out, and the card says so.
+- **Links.** 'Copy Facebook link', 'Copy Instagram link', 'Copy TikTok link'
+  and 'Copy YouTube link': the post's public address with
+  `utm_source=<account>&utm_medium=social&utm_campaign=customer-post`.
+- **Mark as posted.** One button per account; a posted account shows 'Posted on
+  Facebook, Sun 6 Dec, by Thabo M.' (or 'by you') and 'Removed from Facebook'
+  clears it. The take-down list shows the accounts each post is still on, with
+  'Removed from …' buttons, and 'Still on our accounts' lists marked posts that
+  may no longer be shared for another reason (deleted, hidden, reported).
+- Twelve cards a page (each reads its post's public page), with Previous and
+  Next. Every button is at least 44 px tall and names its post for screen
+  readers (for example 'Copy Facebook link for Jazz on the lawn').
+
+Database update `20261206092356_social_share_postings.sql` (pending,
+apply-first) records the marks. Also changed, outside the checked scope:
+`src/lib/admin/social-sharing.ts` (links and caption),
+`src/lib/foundation/social-share-kit.ts` (photos, videos, city and price),
+`src/lib/foundation/social-share-postings.ts`,
+`src/app/api/admin/social-sharing/route.ts`, `workers/rate-limiter.ts`
+(`admin:social-sharing`), `src/lib/foundation/error-reasons.ts`, and their
+tests.
+
+The group 994 part of 2 rows elsewhere: `src/app/admin/social-sharing/page.tsx`
+and `src/app/admin/social-sharing/page.test.tsx` (group 990).
+
+| File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `src/app/admin/social-sharing/social-sharing-client.tsx` | wording-behaviour | Group 994: the card's buttons: 'Copy … link' and 'Copy caption' (with 'Caption link for'), and 'Mark as posted on …' / 'Removed from …' per account through `/api/admin/social-sharing`, then the page reloads its lists; a refusal shows its message, an expired authenticator code goes to the staff verify page. | The card's copy buttons ('Copied' for a moment, 'Copy failed' if the browser refuses), the caption box, the posted line per account and the mark buttons, with 'Marked as posted on TikTok.' or 'Removed from Facebook.' after a save. | keep | approved by owner 2026-12-06 (staff social sharing tool plan, approved in words) | 2026-12-06 | 7a71ff0785fb |
+| `src/app/admin/social-sharing/social-sharing-client.test.tsx` | test | Group 994: copying, the caption's account, marking and clearing, refusals, the verify redirect and the 44 px buttons. | Nothing (test). | keep | approved by owner 2026-12-06 (staff social sharing tool plan, approved in words) | 2026-12-06 | 06e4cf6880b6 |
+
+Decision: approved by owner 2026-12-06 (staff social sharing tool plan, approved in words).
 
 ### 991. Video system audit fixes (direct CDN delivery, mobile upload OOM & iOS/Android playback reliability)
 

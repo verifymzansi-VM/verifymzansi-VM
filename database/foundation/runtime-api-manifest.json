@@ -7592,6 +7592,73 @@
         "service_role": false
       },
       "authority": "Staff with social:share: up to p_limit (1 to 500) live public original posts whose owner's latest answer is yes and that have no open report (id, kind, area, title, public path, yes since), and the posts whose owner changed to no in the last 30 days after an earlier yes (the same, with when; kind, title and path null once the post is gone). No owner, contact, account or media."
+    },
+    {
+      "name": "mark_social_share_posting",
+      "updates": ["updates/20261206092356_social_share_postings.sql"],
+      "arguments": [
+        {
+          "name": "p_post_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_platform",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with social:share: records that they posted a post on one of VerifyMzansi's social media accounts (facebook, instagram, tiktok or youtube), only while the post may be shared (live, public, its owner's latest answer yes, no open report). Marking it again records nothing. Answers the post, account, posted and when; no owner, contact or account data."
+    },
+    {
+      "name": "clear_social_share_posting",
+      "updates": ["updates/20261206092356_social_share_postings.sql"],
+      "arguments": [
+        {
+          "name": "p_post_id",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_platform",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with social:share: records that a post came down from one of VerifyMzansi's social media accounts, for any post (also a withdrawn or deleted one). Clearing an unmarked post records nothing. Answers the post, account, posted and when; no owner, contact or account data."
+    },
+    {
+      "name": "list_social_share_postings",
+      "updates": ["updates/20261206092356_social_share_postings.sql"],
+      "arguments": [
+        {
+          "name": "p_limit",
+          "sqlType": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with social:share: up to p_limit (1 to 2000) posts and accounts currently marked as posted, newest first: post id, account, when, whether the caller marked it and the marking staff member's short public name, the post's kind, area, title and public path (null once the post is gone) and whether it may still be shared. No owner, contact or account data of the poster."
     }
   ]
 }

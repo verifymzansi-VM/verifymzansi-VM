@@ -300,6 +300,8 @@ export const FOUNDATION_ERROR_REASONS = {
   social_share_invalid: ["22023"],
   social_share_limit: ["PT429"],
   social_share_not_on_edit: ["22023"],
+  social_share_not_shareable: ["PT409"],
+  social_share_posting_invalid: ["22023"],
   social_share_terms_required: ["PT409"],
   social_share_unavailable: ["22023", "PT409"],
   sole_organisation_owner: ["PT409"],

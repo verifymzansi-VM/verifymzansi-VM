@@ -859,6 +859,12 @@ export type FoundationRuntimeAuthenticatedDatabase = {
         Returns: Json;
       };
       list_shareable_posts: { Args: { p_limit: number }; Returns: Json };
+      mark_social_share_posting: { Args: { p_post_id: string; p_platform: string }; Returns: Json };
+      clear_social_share_posting: {
+        Args: { p_post_id: string; p_platform: string };
+        Returns: Json;
+      };
+      list_social_share_postings: { Args: { p_limit: number }; Returns: Json };
     };
   };
 };

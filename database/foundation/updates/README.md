@@ -83,6 +83,52 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Staff social sharing tool, 6 December 2026
+
+`20261206092356_social_share_postings.sql` is pending (see the applied
+register). One new table (`private.social_share_posting_events`), three new API
+commands for staff with `social:share` (administrators) and one replaced
+function body (`internal.retention_social_share`); nothing removed or renamed
+(expand only), and no existing command's response changes.
+
+- **The marks.** Each time staff mark a post as posted on one of our four
+  accounts (`facebook`, `instagram`, `tiktok`, `youtube`) or clear that mark, a
+  new row records the post, the account, `posted` or `removed`, the staff member
+  and when. The latest row per post and account is the current state; rows are
+  never changed (append-only). `post_id` has no foreign key, so a deleted post
+  keeps its marks and the staff page still says where its share must come down;
+  `staff_id` has none either (like `private.partner_payouts.paid_by`), so a
+  staff member's account erasure is never blocked.
+- **The commands.** `api.mark_social_share_posting(p_post_id, p_platform)`
+  records a mark only while the post may be shared (live, public, its owner's
+  latest answer yes, no open report: `internal.post_social_shareable`, the rule
+  of `api.list_shareable_posts`; otherwise PT409 `social_share_not_shareable`).
+  `api.clear_social_share_posting(p_post_id, p_platform)` records that the share
+  came down, for any post. A repeat records nothing and answers
+  `repeated: true`; a missing post or unknown account is 22023
+  `social_share_posting_invalid`. `api.list_social_share_postings(p_limit)` (1
+  to 2000) lists every current mark, newest first, with who made it (short
+  public name, and whether it was the caller), the post's kind, area, title and
+  public path (null once the post is gone) and whether it may still be shared.
+  All three go through `internal.staff_actor('social:share')`.
+- **Keep-for.** `internal.retention_social_share` (already in
+  `internal.run_retention`, whose `social_share` count now includes them)
+  deletes marks 2 years after they were recorded, except the latest mark of a
+  post that is still on an account. The rows hold no member data, so the privacy
+  export and member erasure are unchanged, as for the other staff action
+  records.
+
+**Order: apply-first.** Apply it in production, then merge: the live website
+calls none of the new commands, and the replaced retention body keeps its
+integer result (the retention job reads the counts leniently). Read-only
+preflight: `../preflight/20261206092356_social_share_postings.check.sql` (expect
+one summary row reading "social share postings: update not applied; shareable
+answers table: present; marks: 0 (table absent)"; after: "social share postings:
+already applied"). Rollback:
+`../rollback/20261206092356_social_share_postings.down.sql`; it drops the marks,
+so note every post the staff page lists as posted first. Behaviour test:
+`scripts/test-foundation-social-share-postings.mjs`.
+
 ## Sharing posts on our social media, 5 December 2026
 
 Two updates for the social media plan (WP5 and WP6), in this order.
@@ -10079,5 +10125,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   after: "already applied", counts 0; production fingerprint after it
   (fingerprint.sql, read-only, after all three updates) matched the full replay
   (except the known schema grant difference)
+- `20261206092356_social_share_postings.sql`: pending; apply-first (apply in
+  production before its pull request merges)
 
 <!-- applied-register:end -->

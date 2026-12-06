@@ -224,6 +224,9 @@ const OWNER_TABLES = [
   ["business_details", ownPosts],
   ["communication_choice_events", "account_id=$1"],
   ["post_social_share_events", "account_id=$1"],
+  // Staff marks of where a post is on our social media accounts
+  // (20261206092356_social_share_postings.sql): A's posts, or marks A made as staff.
+  ["social_share_posting_events", `${ownPosts} or staff_id=$1`],
   ["customer_invoices", "account_id=$1"],
   ["customer_invoice_payments", ownPayments],
   ["decisions", ownCases],
