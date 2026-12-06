@@ -18,8 +18,11 @@ export type SocialShareFile = {
   kind: "photo" | "video";
   /** 1, 2, 3… within its kind. */
   position: number;
-  /** Same-origin address (the media route), so the download attribute works. */
+  /** Same-origin address (the media route), for the preview. */
   href: string;
+  /** The same file sent as an attachment named after the post
+   * (`?download=<downloadName>`; the route adds the file type's extension). */
+  downloadHref: string;
   downloadName: string;
   width: number | null;
   height: number | null;
@@ -78,14 +81,18 @@ export async function readSocialShareKit(
     .sort((a, b) => a.position - b.position);
   const file =
     (kind: SocialShareFile["kind"]) =>
-    (row: (typeof detail.media)[number], index: number): SocialShareFile => ({
-      kind,
-      position: index + 1,
-      href: `${MEDIA_ROUTE}${row.object_key}`,
-      downloadName: socialDownloadName(detail.title, kind, index + 1),
-      width: row.width,
-      height: row.height,
-    });
+    (row: (typeof detail.media)[number], index: number): SocialShareFile => {
+      const downloadName = socialDownloadName(detail.title, kind, index + 1);
+      return {
+        kind,
+        position: index + 1,
+        href: `${MEDIA_ROUTE}${row.object_key}`,
+        downloadHref: `${MEDIA_ROUTE}${row.object_key}?download=${downloadName}`,
+        downloadName,
+        width: row.width,
+        height: row.height,
+      };
+    };
   return {
     title: detail.title,
     city: detail.locality || null,

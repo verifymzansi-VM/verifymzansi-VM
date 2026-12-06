@@ -21,15 +21,18 @@ begin
       'posted_by_name', internal.profile_public_name((select f.display_name from private.profiles f
         where f.account_id = x.staff_id)),
       'kind', x.kind, 'area', x.area, 'title', x.title,
-      'public_path', case when x.kind is null then null when x.kind = 'listing' then '/listing/'
+      'public_path', case when x.kind is null or not (x.shareable
+          or exists(select 1 from private.public_eligible_posts v where v.id = x.post_id)) then null
+        when x.kind = 'listing' then '/listing/'
         when x.area = 'business' then '/mzansi-business/' else '/tourism-events/' end || x.post_id::text,
-      'shareable', internal.post_social_shareable(x.post_id))
-      order by x.recorded_at desc, x.post_id, x.platform), '[]'::jsonb)
+      'shareable', x.shareable)
+      order by x.shareable, x.recorded_at desc, x.post_id, x.platform), '[]'::jsonb)
     into items
-    from (select l.post_id, l.platform, l.staff_id, l.recorded_at, p.kind, p.area, p.title
+    from (select y.* from (select l.post_id, l.platform, l.staff_id, l.recorded_at, p.kind, p.area,
+        p.title, internal.post_social_shareable(l.post_id) as shareable
       from latest l left join private.posts p on p.id = l.post_id
-      where l.action = 'posted'
-      order by l.recorded_at desc, l.post_id, l.platform limit p_limit) x;
+      where l.action = 'posted') y
+      order by y.shareable, y.recorded_at desc, y.post_id, y.platform limit p_limit) x;
   actor:=internal.staff_actor('social:share');
   return jsonb_build_object('items', items);
 end;

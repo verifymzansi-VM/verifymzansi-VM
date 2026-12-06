@@ -31,7 +31,13 @@ describe("CopyButton", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: `Copy Facebook link for ${TITLE}` }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://x"));
-    expect(await screen.findAllByText("Copied")).not.toHaveLength(0);
+    // The button's name says so, and the status beside it is announced once.
+    expect(
+      await screen.findByRole("button", { name: `Copied: Copy Facebook link for ${TITLE}` })
+    ).toBeVisible();
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Copied");
+    expect(screen.getByRole("button").contains(status)).toBe(false);
   });
 
   it("says when the browser refuses", async () => {
@@ -67,7 +73,7 @@ describe("PostingButtons", () => {
   it("offers a mark per account, at least 44 px tall, and records one", async () => {
     postStaffCommand.mockResolvedValue({ ok: true, data: {} });
     render(<PostingButtons postId={ID} title={TITLE} marks={{ facebook }} mode="share" />);
-    expect(screen.getByText("Posted on Facebook, Sun 6 Dec, by Thabo M.")).toBeVisible();
+    expect(screen.getByText("Posted on Facebook, Sun 6 Dec 2026, by Thabo M.")).toBeVisible();
     const buttons = screen.getAllByRole("button");
     expect(buttons).toHaveLength(4);
     for (const button of buttons) expect(button.className).toContain("min-h-11");
@@ -83,11 +89,21 @@ describe("PostingButtons", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("clears a mark: Removed from Facebook", async () => {
+  it("clears a mark after a confirm: Removed from Facebook", async () => {
     postStaffCommand.mockResolvedValue({ ok: true, data: {} });
     render(<PostingButtons postId={ID} title={TITLE} marks={{ facebook }} mode="take-down" />);
     expect(screen.getAllByRole("button")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: `Removed from Facebook: ${TITLE}` }));
+    expect(postStaffCommand).not.toHaveBeenCalled();
+    // Cancel keeps the mark.
+    fireEvent.click(screen.getByRole("button", { name: `Cancel: ${TITLE} is still on Facebook` }));
+    expect(postStaffCommand).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: `Removed from Facebook: ${TITLE}` }));
+    const confirm = screen.getByRole("button", {
+      name: `Confirm removed from Facebook: ${TITLE}`,
+    });
+    expect(confirm.className).toContain("min-h-11");
+    fireEvent.click(confirm);
     await waitFor(() =>
       expect(postStaffCommand).toHaveBeenCalledWith(
         "/api/admin/social-sharing",
@@ -96,6 +112,31 @@ describe("PostingButtons", () => {
       )
     );
     expect(await screen.findByText("Removed from Facebook.")).toBeVisible();
+  });
+
+  it("clears a mark straight away on the share card", async () => {
+    postStaffCommand.mockResolvedValue({ ok: true, data: {} });
+    render(<PostingButtons postId={ID} title={TITLE} marks={{ facebook }} mode="share" />);
+    fireEvent.click(screen.getByRole("button", { name: `Removed from Facebook: ${TITLE}` }));
+    await waitFor(() =>
+      expect(postStaffCommand).toHaveBeenCalledWith(
+        "/api/admin/social-sharing",
+        { action: "clear", postId: ID, platform: "facebook" },
+        expect.any(String)
+      )
+    );
+  });
+
+  it("keeps every button disabled while a change is saved", async () => {
+    let finish: (value: unknown) => void = () => {};
+    postStaffCommand.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<PostingButtons postId={ID} title={TITLE} marks={{}} mode="share" />);
+    fireEvent.click(screen.getByRole("button", { name: `Mark as posted on TikTok: ${TITLE}` }));
+    await waitFor(() =>
+      screen.getAllByRole("button").forEach((button) => expect(button).toBeDisabled())
+    );
+    finish({ ok: true, data: {} });
+    expect(await screen.findByText("Marked as posted on TikTok.")).toBeVisible();
   });
 
   it("shows a refusal, and sends staff to verify their authenticator again", async () => {

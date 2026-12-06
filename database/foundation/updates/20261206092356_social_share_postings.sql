@@ -16,23 +16,28 @@
 --    post whose latest sharing answer is yes, without an open report.
 -- 3. api.mark_social_share_posting(post, platform), staff with social:share
 --    (admins, the 12-hour authenticator rule): records the post as posted on
---    that account. Refused (PT409 social_share_not_shareable) when the post
---    may not be shared now, and (22023 social_share_posting_invalid) for a
---    missing post or an unknown account. Marking a post that is already marked
---    records nothing and answers repeated: true.
+--    that account. Refused with 22023 social_share_posting_invalid when the
+--    post or account is missing or the account is not one of the four, and
+--    with PT409 social_share_not_shareable when the post may not be shared
+--    now (also a post id that does not exist). Marking a post that is already
+--    marked records nothing and answers repeated: true.
 -- 4. api.clear_social_share_posting(post, platform), the same staff: records
 --    that the share came down; allowed for any post, also a withdrawn or
 --    deleted one. Clearing an unmarked post records nothing (repeated: true).
 -- 5. api.list_social_share_postings(limit 1 to 2000), the same staff: every
---    post and account currently marked as posted, newest first, with who
+--    post and account currently marked as posted, those whose post may no
+--    longer be shared first (so the limit never hides a share to take down),
+--    then the rest; each group newest first, with who
 --    marked it (posted_by_name, the short public name; posted_by_me), the
---    post's kind, area, title and public path (null once the post is gone)
+--    post's kind, area, title and public path (null once the post is gone or
+--    no longer publicly shown, so the page never links to a missing page)
 --    and whether it may still be shared. Never the poster or their contact
 --    details.
 -- 6. Retention (internal.retention_social_share, already in
---    internal.run_retention) also deletes marks 2 years after they were
---    recorded, except the latest mark of a post still on an account. Its
---    result stays one count. The rows name staff only, so the privacy export
+--    internal.run_retention) also deletes a post and account's rows 12 months
+--    after the share was removed (the removal and every earlier row for that
+--    post and account; social media guide, "Publication log"). A current
+--    posted mark is never deleted. Its result stays one count. The rows name staff only, so the privacy export
 --    and member erasure are unchanged, as for the other staff action records.
 --
 -- ORDER: apply-first (it adds API commands no live reader calls, and the one
@@ -46,20 +51,16 @@ begin;
 set local lock_timeout='5s';
 
 do $$
-declare body record; reviewed integer:=0; applied integer:=0;
+declare body record;
 begin
   for body in select * from (values
-      ('internal.retention_social_share(integer)', 'db14d7b3967eb6f0ded8176a1890b15a', '26e30ab9166bb8dbf53156f594f04bf4')
+      ('internal.retention_social_share(integer)', 'db14d7b3967eb6f0ded8176a1890b15a', 'b44f3e70aef47486fb49095b2ebd9fe2')
     ) v(sig, reviewed, applied) loop
     case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
-      when body.reviewed then reviewed:=reviewed+1;
-      when body.applied then applied:=applied+1;
+      when body.reviewed, body.applied then null;
       else raise exception 'social share postings precondition: % is not the reviewed body', body.sig using errcode='55000';
     end case;
   end loop;
-  if reviewed not in (0, 1) then
-    raise exception 'social share postings precondition: % of 1 functions are in place', applied using errcode='55000';
-  end if;
 end$$;
 
 -- ------------------------------------------------------------------ table
@@ -88,7 +89,7 @@ create trigger social_share_posting_events_append_only before delete or update o
 drop trigger if exists social_share_posting_events_no_truncate on private.social_share_posting_events;
 create trigger social_share_posting_events_no_truncate before truncate on private.social_share_posting_events
   for each statement execute function internal.append_only_guard();
-comment on table private.social_share_posting_events is 'Where staff posted shared posts on our social media accounts (20261206092356_social_share_postings.sql): one row per mark (posted) or cleared mark (removed), with the staff member and when. Append-only; the latest row per post and account is the current state; deleted by retention 2 years after it was recorded, except the latest mark of a post still on an account.';
+comment on table private.social_share_posting_events is 'Where staff posted shared posts on our social media accounts (20261206092356_social_share_postings.sql): one row per mark (posted) or cleared mark (removed), with the staff member and when. Append-only; the latest row per post and account is the current state; retention deletes a removal and the earlier rows for its post and account 12 months after the removal, never a current posted mark.';
 
 -- ---------------------------------------------------------- new functions
 
@@ -166,15 +167,18 @@ begin
       'posted_by_name', internal.profile_public_name((select f.display_name from private.profiles f
         where f.account_id = x.staff_id)),
       'kind', x.kind, 'area', x.area, 'title', x.title,
-      'public_path', case when x.kind is null then null when x.kind = 'listing' then '/listing/'
+      'public_path', case when x.kind is null or not (x.shareable
+          or exists(select 1 from private.public_eligible_posts v where v.id = x.post_id)) then null
+        when x.kind = 'listing' then '/listing/'
         when x.area = 'business' then '/mzansi-business/' else '/tourism-events/' end || x.post_id::text,
-      'shareable', internal.post_social_shareable(x.post_id))
-      order by x.recorded_at desc, x.post_id, x.platform), '[]'::jsonb)
+      'shareable', x.shareable)
+      order by x.shareable, x.recorded_at desc, x.post_id, x.platform), '[]'::jsonb)
     into items
-    from (select l.post_id, l.platform, l.staff_id, l.recorded_at, p.kind, p.area, p.title
+    from (select y.* from (select l.post_id, l.platform, l.staff_id, l.recorded_at, p.kind, p.area,
+        p.title, internal.post_social_shareable(l.post_id) as shareable
       from latest l left join private.posts p on p.id = l.post_id
-      where l.action = 'posted'
-      order by l.recorded_at desc, l.post_id, l.platform limit p_limit) x;
+      where l.action = 'posted') y
+      order by y.shareable, y.recorded_at desc, y.post_id, y.platform limit p_limit) x;
   actor:=internal.staff_actor('social:share');
   return jsonb_build_object('items', items);
 end;
@@ -220,9 +224,9 @@ grant execute on function api.list_social_share_postings(integer) to authenticat
 
 -- ------------------------------------------------- replaced functions
 
--- Also deletes the marks of where a post was posted on our accounts, 2 years
--- after they were recorded, except the latest mark of a post that is still on
--- an account (it says where a share must come down).
+-- Also deletes the record of a share on our accounts 12 months after it was
+-- removed: the removal and every earlier row for that post and account. A
+-- current posted mark (no removal after it) is never deleted.
 CREATE OR REPLACE FUNCTION internal.retention_social_share(p_limit integer)
  RETURNS integer
  LANGUAGE plpgsql
@@ -242,9 +246,10 @@ begin
   -- 20261206092356_social_share_postings.sql: staff marks.
   delete from private.social_share_posting_events e where e.id in (
     select s.id from private.social_share_posting_events s
-    where s.recorded_at < statement_timestamp() - interval '2 years'
-      and (s.action = 'removed' or exists(select 1 from private.social_share_posting_events y
-        where y.post_id = s.post_id and y.platform = s.platform and (y.recorded_at, y.id) > (s.recorded_at, s.id)))
+    where exists(select 1 from private.social_share_posting_events r
+        where r.post_id = s.post_id and r.platform = s.platform and r.action = 'removed'
+          and r.recorded_at < statement_timestamp() - interval '12 months'
+          and (r.recorded_at, r.id) >= (s.recorded_at, s.id))
     order by s.recorded_at, s.id limit p_limit);
   get diagnostics marks = row_count;
   return n + marks;

@@ -20,9 +20,10 @@ begin
   -- 20261206092356_social_share_postings.sql: staff marks.
   delete from private.social_share_posting_events e where e.id in (
     select s.id from private.social_share_posting_events s
-    where s.recorded_at < statement_timestamp() - interval '2 years'
-      and (s.action = 'removed' or exists(select 1 from private.social_share_posting_events y
-        where y.post_id = s.post_id and y.platform = s.platform and (y.recorded_at, y.id) > (s.recorded_at, s.id)))
+    where exists(select 1 from private.social_share_posting_events r
+        where r.post_id = s.post_id and r.platform = s.platform and r.action = 'removed'
+          and r.recorded_at < statement_timestamp() - interval '12 months'
+          and (r.recorded_at, r.id) >= (s.recorded_at, s.id))
     order by s.recorded_at, s.id limit p_limit);
   get diagnostics marks = row_count;
   return n + marks;

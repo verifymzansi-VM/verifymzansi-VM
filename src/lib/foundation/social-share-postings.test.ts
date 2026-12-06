@@ -190,10 +190,37 @@ describe("changeSocialSharePosting", () => {
       status: 403,
       code: "step_up_required",
       redirectUrl: "/staff/two-step",
+      error: "Verify your authenticator again, then reload this page.",
     });
     rpc.mockResolvedValueOnce({ data: { ...saved, post_id: gone }, error: null });
     await expect(
       changeSocialSharePosting(api, { action: "mark", postId: live, platform: "instagram" })
     ).rejects.toThrow("Social share posting answer changed");
+  });
+
+  it("words the database's refusals for this page, never a queue", async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "22023",
+        message: "post and social media account required",
+        details: "social_share_posting_invalid",
+      },
+    });
+    const invalid = await changeSocialSharePosting(api, {
+      action: "clear",
+      postId: live,
+      platform: "facebook",
+    }).catch((e: unknown) => e);
+    expect(socialSharePostingRefusal(invalid)).toEqual({
+      status: 422,
+      error: "This post or account could not be recognised. Reload this page and try again.",
+      reason: "social_share_posting_invalid",
+    });
+    for (const error of [
+      new FoundationStaffCommandError(503, "The item could not be confirmed. Reload the queue."),
+      new FoundationStaffCommandError(403, "Staff access or the claim changed. Reload the queue."),
+    ])
+      expect(socialSharePostingRefusal(error)?.error).not.toMatch(/queue/);
   });
 });

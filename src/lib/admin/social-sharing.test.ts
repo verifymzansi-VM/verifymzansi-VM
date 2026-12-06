@@ -1,12 +1,14 @@
 /** @vitest-environment node */
 import { describe, expect, it } from "vitest";
 import {
-  CAPTION_FORBIDDEN_WORDS,
+  CAPTION_CAUTION_WORDS,
   SOCIAL_PLATFORMS,
   buildSocialCaption,
+  captionCautionNote,
+  cautionWords,
+  postedLine,
   socialDownloadName,
   socialPostLink,
-  withoutForbiddenWords,
 } from "./social-sharing";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -31,8 +33,10 @@ describe("socialPostLink", () => {
 
 describe("buildSocialCaption", () => {
   const link = socialPostLink(`/tourism-events/${ID}`, "facebook", SITE);
+  // 06:30 on 6 December in South Africa.
+  const priceOn = "2026-12-06T04:30:00Z";
 
-  it("joins title, area, city and price, then the link", () => {
+  it("joins title, area, town and the dated price, then the link", () => {
     expect(
       buildSocialCaption(
         {
@@ -40,72 +44,110 @@ describe("buildSocialCaption", () => {
           area: "tourism_events",
           city: "Richards Bay",
           price: "From R850 per night",
+          priceOn,
         },
         link
       )
     ).toEqual({
-      caption: `Ridges Village - cabin stay · Tourism & Events · Richards Bay · From R850 per night. Listed on VerifyMzansi: ${link}`,
-      removed: [],
+      caption: `Ridges Village - cabin stay · Tourism & Events · Richards Bay · From R850 per night (price as at 6 Dec 2026). Listed on VerifyMzansi: ${link}`,
+      cautions: [],
     });
   });
 
-  it("leaves out a missing city or price (price on request)", () => {
+  it("dates the price in South African time", () => {
+    const { caption } = buildSocialCaption(
+      {
+        title: "Bicycle",
+        area: "market",
+        city: null,
+        price: "R850",
+        priceOn: "2026-12-31T22:30:00Z",
+      },
+      link
+    );
+    expect(caption).toContain("R850 (price as at 1 Jan 2027)");
+  });
+
+  it("leaves out a missing town or price (price on request)", () => {
     expect(
       buildSocialCaption(
-        { title: "Nomsa Fashion", area: "business", city: null, price: null },
+        { title: "Nomsa Fashion", area: "business", city: null, price: null, priceOn },
         link
       ).caption
     ).toBe(`Nomsa Fashion · Mzansi Business. Listed on VerifyMzansi: ${link}`);
     expect(
-      buildSocialCaption({ title: "Bicycle", area: "market", city: "Durban", price: "Free" }, link)
-        .caption
-    ).toBe(`Bicycle · Mzansi Market · Durban · Free. Listed on VerifyMzansi: ${link}`);
+      buildSocialCaption(
+        { title: "Bicycle", area: "market", city: "Durban", price: "Free", priceOn },
+        link
+      ).caption
+    ).toBe(
+      `Bicycle · Mzansi Market · Durban · Free (price as at 6 Dec 2026). Listed on VerifyMzansi: ${link}`
+    );
   });
 
-  it("never calls a post verified, trusted, guaranteed or safe, and says what it left out", () => {
+  it("never edits the poster's words, but notes a word we never use about a post", () => {
     const result = buildSocialCaption(
-      {
-        title: "VERIFIED Trusted plumber - Guaranteed and SAFE work",
-        area: "business",
-        city: "Safe Town",
-        price: "R150",
-      },
+      { title: "Gun safe for sale", area: "market", city: "Safe Town", price: "R1,500", priceOn },
       link
     );
-    for (const word of CAPTION_FORBIDDEN_WORDS)
-      expect(result.caption.toLowerCase()).not.toMatch(new RegExp(`\\b${word}\\b`));
     expect(result.caption).toBe(
-      `plumber - and work · Mzansi Business · Town · R150. Listed on VerifyMzansi: ${link}`
+      `Gun safe for sale · Mzansi Market · Safe Town · R1,500 (price as at 6 Dec 2026). Listed on VerifyMzansi: ${link}`
     );
-    expect(result.removed.sort()).toEqual(["guaranteed", "safe", "trusted", "verified"]);
+    expect(result.cautions).toEqual([
+      { field: "title", word: "safe" },
+      { field: "town", word: "safe" },
+    ]);
+    expect(captionCautionNote(result.cautions[0])).toBe(
+      "This title uses 'safe'. We never call a business or post safe ourselves: check the caption reads as the poster's words, or write your own."
+    );
   });
 
-  it("keeps the VerifyMzansi name and words that only contain a forbidden word", () => {
-    const result = buildSocialCaption(
-      { title: "Safety boots", area: "market", city: "Pretoria", price: "R450" },
+  it("notes every caution word and its variants, in any case", () => {
+    expect(
+      cautionWords("VERIFIED Trusted plumber - Guaranteed, SAFEST and trustworthy; a guarantee")
+    ).toEqual(["verified", "trusted", "guaranteed", "safest", "trustworthy", "guarantee"]);
+    for (const word of CAPTION_CAUTION_WORDS)
+      expect(cautionWords(`A ${word} post`)).toEqual([word]);
+    expect(cautionWords("Safety boots and a fire-resistant cabinet")).toEqual([]);
+    expect(cautionWords(null)).toEqual([]);
+  });
+
+  it("only our own wording is fixed: it never calls a post verified, trusted, guaranteed or safe", () => {
+    const { caption } = buildSocialCaption(
+      { title: "Jazz", area: "tourism_events", city: "Durban", price: "R150", priceOn },
       link
     );
-    expect(result.removed).toEqual([]);
-    expect(result.caption).toContain("Safety boots");
-    expect(result.caption).toContain("Listed on VerifyMzansi:");
+    expect(caption.replace(link, "")).not.toMatch(/\b(verified|trusted|guaranteed|safe)\b/i);
   });
 
-  it("never uses a forbidden word in any caption it builds", () => {
-    const titles = ["Verified", "trusted!", "100% guaranteed", "safe-house", "Is it safe?"];
-    for (const title of titles)
-      for (const area of ["market", "business", "tourism_events"] as const) {
-        const { caption } = buildSocialCaption({ title, area, city: "safe", price: null }, link);
-        expect(caption).not.toMatch(/\b(verified|trusted|guaranteed|safe)\b/i);
-      }
+  it("drops trailing punctuation before a separator", () => {
+    expect(
+      buildSocialCaption(
+        { title: "Fire cabinet.", area: "market", city: "Durban, ", price: null, priceOn },
+        link
+      ).caption
+    ).toBe(`Fire cabinet · Mzansi Market · Durban. Listed on VerifyMzansi: ${link}`);
+    expect(
+      buildSocialCaption(
+        { title: "Is it here?", area: "market", city: null, price: null, priceOn },
+        link
+      ).caption
+    ).toBe(`Is it here? · Mzansi Market. Listed on VerifyMzansi: ${link}`);
   });
 });
 
-describe("withoutForbiddenWords", () => {
-  it("returns the text unchanged when it has none", () => {
-    expect(withoutForbiddenWords("  Jazz on the lawn ")).toEqual({
-      text: "Jazz on the lawn",
-      removed: [],
-    });
+describe("postedLine", () => {
+  it("names the account, the day with its year and who marked it", () => {
+    const postedAt = "2026-12-06T08:00:00+00:00";
+    expect(postedLine("facebook", { postedAt, by: "Thabo M.", byMe: false })).toBe(
+      "Posted on Facebook, Sun 6 Dec 2026, by Thabo M."
+    );
+    expect(postedLine("youtube", { postedAt, by: "Thabo M.", byMe: true })).toBe(
+      "Posted on YouTube, Sun 6 Dec 2026, by you"
+    );
+    expect(postedLine("tiktok", { postedAt, by: null, byMe: false })).toBe(
+      "Posted on TikTok, Sun 6 Dec 2026"
+    );
   });
 });
 
@@ -115,5 +157,6 @@ describe("socialDownloadName", () => {
       "ridges-village-cabin-stay-photo-2"
     );
     expect(socialDownloadName("***", "video", 1)).toBe("verifymzansi-post-video-1");
+    expect(socialDownloadName("Ünïcode Çafé", "photo", 1)).toBe("unicode-cafe-photo-1");
   });
 });

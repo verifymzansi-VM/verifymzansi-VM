@@ -46,11 +46,14 @@ export type SocialSharePosting = {
 };
 export type SocialSharePostings = {
   items: SocialSharePosting[];
-  /** The read reached its limit: more marks may exist. */
+  /** The read reached its limit: more marks of posts that may still be
+   * shared may exist. */
   truncated: boolean;
 };
 
-/** Every post and account currently marked as posted, newest first. */
+/** Every post and account currently marked as posted: those whose post may no
+ * longer be shared first (the limit never hides a share to take down), then
+ * the rest, each newest first. */
 export async function readSocialSharePostings(
   api: FoundationAuthenticatedApi
 ): Promise<SocialSharePostings> {
@@ -110,6 +113,11 @@ export async function changeSocialSharePosting(api: FoundationAuthenticatedApi, 
         "This post may not be shared now: its poster changed their answer, or it is no longer public. Reload the page.",
       reason: "social_share_not_shareable",
     });
+  if (
+    result.error?.code === "22023" &&
+    hasDatabaseReason(result.error, "social_share_posting_invalid")
+  )
+    throw new PostingRefused(INVALID);
   const saved = await settleStaffCommand(Promise.resolve(result), changed);
   if (saved.post_id !== request.postId || saved.platform !== request.platform)
     throw new Error("Social share posting answer changed");
@@ -121,14 +129,25 @@ export async function changeSocialSharePosting(api: FoundationAuthenticatedApi, 
   };
 }
 
+const INVALID: FoundationRefusal = {
+  status: 422,
+  error: "This post or account could not be recognised. Reload this page and try again.",
+  reason: "social_share_posting_invalid",
+};
+
+/** The staff command refusals, worded for this page rather than a queue. */
+function pageWording(refusal: FoundationRefusal): string {
+  if (refusal.reason === "staff_mfa_required")
+    return "Verify your authenticator again, then reload this page.";
+  if (refusal.status === 403)
+    return "Your staff access changed. Reload this page before continuing.";
+  return "This could not be confirmed. Reload this page before trying again.";
+}
+
 /** Route refusals: this page's own, then the staff command refusals. */
 export function socialSharePostingRefusal(error: unknown): FoundationRefusal | null {
   if (error instanceof PostingRefused) return error.refusal;
-  if (error instanceof z.ZodError)
-    return {
-      status: 422,
-      error: "This request could not be read. Reload the page and try again.",
-      reason: "social_share_posting_invalid",
-    };
-  return staffCommandRefusal(error);
+  if (error instanceof z.ZodError) return INVALID;
+  const refusal = staffCommandRefusal(error);
+  return refusal && { ...refusal, error: pageWording(refusal) };
 }

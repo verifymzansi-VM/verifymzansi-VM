@@ -186,7 +186,8 @@ export const ADMIN_NAV: readonly NavItem[] = [
     capability: "queue:view",
     nativeCapability: "queue:claim",
   },
-  // Posts whose posters said we may share them on our social media (read only).
+  // Posts whose posters said we may share them on our social media, and where
+  // staff posted them on our accounts.
   {
     href: "/admin/social-sharing",
     label: "Social sharing",

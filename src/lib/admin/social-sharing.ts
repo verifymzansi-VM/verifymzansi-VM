@@ -4,6 +4,7 @@
  * VerifyMzansi's own Facebook, Instagram, TikTok and YouTube accounts.
  * Browser-safe: no secrets, no reads.
  */
+import { formatSaLongDate, formatSaShortDate } from "@/lib/utils/format";
 
 /** Our four accounts, in the order the page shows them. The ids are the
  * database's (20261206092356_social_share_postings.sql) and the utm_source. */
@@ -58,22 +59,43 @@ export function socialPostLink(
 }
 
 /**
- * Words a caption never uses about a business or post: VerifyMzansi does not
- * vouch for posts on its social media. Matched as whole words, in any case.
+ * Words VerifyMzansi never uses about a business or post (social media guide,
+ * "Wording"): it does not vouch for posts on its social media. A caption
+ * keeps the poster's own title and town exactly as posted; when they use one
+ * of these words, the card asks staff to check the caption reads as the
+ * poster's words. Matched as whole words, in any case.
  */
-export const CAPTION_FORBIDDEN_WORDS = ["verified", "trusted", "guaranteed", "safe"] as const;
-const FORBIDDEN = new RegExp(`\\b(?:${CAPTION_FORBIDDEN_WORDS.join("|")})\\b`, "gi");
+export const CAPTION_CAUTION_WORDS = [
+  "verified",
+  "trusted",
+  "trustworthy",
+  "guaranteed",
+  "guarantee",
+  "guarantees",
+  "safe",
+  "safer",
+  "safest",
+] as const;
+const CAUTION = new RegExp(`\\b(?:${CAPTION_CAUTION_WORDS.join("|")})\\b`, "gi");
 
-/** The text without the forbidden words, and which ones were left out. */
-export function withoutForbiddenWords(text: string): { text: string; removed: string[] } {
-  const removed = [...new Set((text.match(FORBIDDEN) ?? []).map((word) => word.toLowerCase()))];
-  if (!removed.length) return { text: text.trim(), removed };
-  const cleaned = text
-    .replace(FORBIDDEN, " ")
-    .replace(/\s+/g, " ")
-    .replace(/^[\s\-–—:·,|]+|[\s\-–—:·,|]+$/g, "")
-    .trim();
-  return { text: cleaned, removed };
+/** The caution words a text uses, lower case, each once, in order. */
+export function cautionWords(text: string | null): string[] {
+  if (!text) return [];
+  return [...new Set((text.match(CAUTION) ?? []).map((word) => word.toLowerCase()))];
+}
+
+/** "6 Dec 2026", in South African time. */
+function saDayMonthYear(date: Date | string): string {
+  const short = formatSaShortDate(date);
+  if (!short) return "";
+  return `${short.split(" ").slice(1).join(" ")} ${formatSaLongDate(date).split(" ").pop()}`;
+}
+
+/** Ends a part without trailing spaces or punctuation that would sit before a
+ * separator (". ·"); a question or exclamation mark stays. */
+function tidy(value: string | null): string | null {
+  const text = value?.replace(/[\s.,;:·|\-–—]+$/u, "").trim();
+  return text || null;
 }
 
 export type SocialCaptionInput = {
@@ -84,41 +106,57 @@ export type SocialCaptionInput = {
   /** The price as the post's page words it ("R850", "From R850 per night",
    * "Free"), or null when it shows none or "Price on request". */
   price: string | null;
+  /** The day the price was read: captions date their prices ("Price as at"). */
+  priceOn: Date | string;
 };
 
+export type CaptionCaution = { field: "title" | "town"; word: string };
+
 /**
- * The ready caption: title · area · city · price, then
- * "Listed on VerifyMzansi: <link>". Words that would call the post verified,
- * trusted, guaranteed or safe are left out (`removed` names them, so the page
- * can say so).
+ * The ready caption: title · area · town · price (as at the day), then
+ * "Listed on VerifyMzansi: <link>". The poster's title and town are used
+ * exactly as posted, never edited; `cautions` names any word in them that
+ * VerifyMzansi never uses about a post, so the card can ask staff to check.
  */
 export function buildSocialCaption(input: SocialCaptionInput, link: string) {
-  const removed = new Set<string>();
-  const clean = (value: string | null) => {
-    if (!value) return null;
-    const result = withoutForbiddenWords(value);
-    result.removed.forEach((word) => removed.add(word));
-    return result.text || null;
-  };
+  const price = tidy(input.price);
   const parts = [
-    clean(input.title),
+    tidy(input.title),
     SOCIAL_AREA_LABELS[input.area],
-    clean(input.city),
-    clean(input.price),
+    tidy(input.city),
+    price && `${price} (price as at ${saDayMonthYear(input.priceOn)})`,
   ].filter((part): part is string => Boolean(part));
-  return {
-    caption: `${parts.join(" · ")}. Listed on VerifyMzansi: ${link}`,
-    removed: [...removed],
-  };
+  const cautions: CaptionCaution[] = [
+    ...cautionWords(input.title).map((word) => ({ field: "title" as const, word })),
+    ...cautionWords(input.city).map((word) => ({ field: "town" as const, word })),
+  ];
+  return { caption: `${parts.join(" · ")}. Listed on VerifyMzansi: ${link}`, cautions };
+}
+
+/** The card's note for one caution word. */
+export function captionCautionNote({ field, word }: CaptionCaution) {
+  return `This ${field} uses '${word}'. We never call a business or post ${word} ourselves: check the caption reads as the poster's words, or write your own.`;
+}
+
+/** Where a post was marked as posted on one of our accounts. */
+export type PostingMark = { postedAt: string; by: string | null; byMe: boolean };
+
+/** "Posted on Facebook, Sun 6 Dec 2026, by you". */
+export function postedLine(platform: SocialPlatform, mark: PostingMark) {
+  const by = mark.byMe ? "you" : mark.by;
+  const day = `${formatSaShortDate(mark.postedAt)} ${formatSaLongDate(mark.postedAt).split(" ").pop()}`;
+  return `Posted on ${socialPlatformLabel(platform)}, ${day}${by ? `, by ${by}` : ""}`;
 }
 
 /** A download name for one of the post's files, without an extension (the
- * browser adds the file type's own): "ridges-village-cabin-stay-photo-1". */
+ * media route adds the file type's own, `?download=`):
+ * "ridges-village-cabin-stay-photo-1". */
 export function socialDownloadName(title: string, kind: "photo" | "video", position: number) {
   const slug =
     title
       .toLowerCase()
       .normalize("NFKD")
+      .replace(/\p{M}+/gu, "")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 60)

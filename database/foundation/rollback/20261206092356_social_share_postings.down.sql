@@ -15,7 +15,7 @@ do $$
 declare body record;
 begin
   for body in select * from (values
-      ('internal.retention_social_share(integer)', 'db14d7b3967eb6f0ded8176a1890b15a', '26e30ab9166bb8dbf53156f594f04bf4')
+      ('internal.retention_social_share(integer)', 'db14d7b3967eb6f0ded8176a1890b15a', 'b44f3e70aef47486fb49095b2ebd9fe2')
     ) v(sig, reviewed, applied) loop
     if (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig)) is distinct from body.applied then
       raise exception 'social share postings rollback precondition: % is not the update''s body', body.sig using errcode='55000';

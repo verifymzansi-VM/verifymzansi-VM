@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { staffGuard } from "@/test/staff-guard";
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import SocialSharingPage from "./page";
@@ -74,6 +75,8 @@ const kit = {
       kind: "photo",
       position: 1,
       href: "/api/media/serve/media/00000001-0000-4000-8000-000000000000",
+      downloadHref:
+        "/api/media/serve/media/00000001-0000-4000-8000-000000000000?download=ridges-village-cabin-stay-photo-1",
       downloadName: "ridges-village-cabin-stay-photo-1",
       width: 1080,
       height: 1350,
@@ -84,6 +87,8 @@ const kit = {
       kind: "video",
       position: 1,
       href: "/api/media/serve/media/00000002-0000-4000-8000-000000000000",
+      downloadHref:
+        "/api/media/serve/media/00000002-0000-4000-8000-000000000000?download=ridges-village-cabin-stay-video-1",
       downloadName: "ridges-village-cabin-stay-video-1",
       width: null,
       height: null,
@@ -92,7 +97,10 @@ const kit = {
 };
 
 describe("SocialSharingPage", () => {
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T08:00:00Z"));
     staffGuard.reset();
     vi.clearAllMocks();
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
@@ -133,11 +141,16 @@ describe("SocialSharingPage", () => {
 
     // Photos and videos, downloaded from this site; the video waits for the FPB.
     const photo = within(share).getByRole("link", { name: `Download photo 1 of ${title}` });
-    expect(photo).toHaveAttribute("href", kit.photos[0].href);
-    expect(photo).toHaveAttribute("download", kit.photos[0].downloadName);
+    expect(photo).toHaveAttribute("href", kit.photos[0].downloadHref);
+    expect(photo).toHaveAttribute("download");
     expect(
       within(share).getByRole("link", { name: `Download video 1 of ${title}` })
-    ).toHaveAttribute("download", kit.videos[0].downloadName);
+    ).toHaveAttribute("href", kit.videos[0].downloadHref);
+    expect(
+      within(share).getByText(
+        "Before posting, check every photo and video frame for phone numbers, ID documents, number plates and addresses."
+      )
+    ).toBeVisible();
     expect(within(share).getByAltText(`Photo 1 of ${title}`)).toBeVisible();
     expect(
       within(share).getByText(
@@ -147,7 +160,7 @@ describe("SocialSharingPage", () => {
 
     // The caption, with the Facebook link by default.
     expect(within(share).getByLabelText(`Caption for ${title}`)).toHaveValue(
-      `${title} · Tourism & Events · Richards Bay · From R850 per night. Listed on VerifyMzansi: https://verifymzansi.com/tourism-events/${live}?utm_source=facebook&utm_medium=social&utm_campaign=customer-post`
+      `${title} · Tourism & Events · Richards Bay · From R850 per night (price as at 6 Dec 2026). Listed on VerifyMzansi: https://verifymzansi.com/tourism-events/${live}?utm_source=facebook&utm_medium=social&utm_campaign=customer-post`
     );
     for (const platform of ["Facebook", "Instagram", "TikTok", "YouTube"])
       expect(
@@ -156,7 +169,7 @@ describe("SocialSharingPage", () => {
 
     // Posted on Facebook; the other three can be marked.
     expect(
-      within(share).getAllByText("Posted on Facebook, Sun 6 Dec, by Thabo M.")
+      within(share).getAllByText("Posted on Facebook, Sun 6 Dec 2026, by Thabo M.")
     ).not.toHaveLength(0);
     expect(
       within(share).getByRole("button", { name: `Removed from Facebook: ${title}` })
@@ -183,7 +196,7 @@ describe("SocialSharingPage", () => {
     ).toBeVisible();
   });
 
-  it("says what a caption left out of the title", async () => {
+  it("keeps the poster's title as posted and asks staff to check a word we never use", async () => {
     readShareablePosts.mockResolvedValue({
       shareable: [shareable(live, "Trusted plumber")],
       withdrawnRecently: [],
@@ -193,8 +206,12 @@ describe("SocialSharingPage", () => {
     render(await SocialSharingPage());
     expect(
       (screen.getByLabelText("Caption for Trusted plumber") as HTMLTextAreaElement).value
-    ).toMatch(/^plumber · Tourism & Events/);
-    expect(screen.getByText(/Left out of the caption: trusted\./)).toBeVisible();
+    ).toMatch(/^Trusted plumber · Tourism & Events/);
+    expect(
+      screen.getByText(
+        "This title uses 'trusted'. We never call a business or post trusted ourselves: check the caption reads as the poster's words, or write your own."
+      )
+    ).toBeVisible();
     expect(
       screen.queryByText(
         "Post videos only once the Film and Publication Board registration is in place."
@@ -244,18 +261,62 @@ describe("SocialSharingPage", () => {
     expect(headings).toEqual(["Take down", "May be shared"]);
     const takeDown = screen.getByRole("region", { name: "Take down" });
     expect(within(takeDown).getByText(`The post is gone. Reference ${gone}`)).toBeVisible();
-    expect(within(takeDown).getByText("Posted on Instagram, Sun 6 Dec, by Thabo M.")).toBeVisible();
-    expect(within(takeDown).getByText("Posted on TikTok, Sun 6 Dec, by Thabo M.")).toBeVisible();
     expect(
-      within(takeDown).getByRole("button", { name: "Removed from Instagram: Untitled post" })
+      within(takeDown).getByText("Posted on Instagram, Sun 6 Dec 2026, by Thabo M.")
     ).toBeVisible();
+    expect(
+      within(takeDown).getByText("Posted on TikTok, Sun 6 Dec 2026, by Thabo M.")
+    ).toBeVisible();
+    // A deleted post's buttons are named by its reference.
+    expect(
+      within(takeDown).getByRole("button", {
+        name: `Removed from Instagram: Deleted post ${gone}`,
+      })
+    ).toBeVisible();
+    expect(
+      within(takeDown).getByRole("button", {
+        name: `Removed from YouTube: Deleted post ${deleted}`,
+      })
+    ).toBeVisible();
+    expect(screen.queryByText("Nothing to take down.")).toBeNull();
+    for (const header of within(takeDown).getAllByRole("columnheader"))
+      expect(header).toHaveAttribute("scope", "col");
     expect(within(takeDown).queryByRole("button", { name: /Facebook/ })).toBeNull();
     expect(within(takeDown).getByText("Not posted on our accounts")).toBeVisible();
 
     // A post still marked that may no longer be shared for another reason.
     expect(within(takeDown).getByRole("heading", { name: "Still on our accounts" })).toBeVisible();
     expect(within(takeDown).getByText(`The post is gone. Reference ${deleted}`)).toBeVisible();
-    expect(within(takeDown).getByText("Posted on YouTube, Sun 6 Dec, by you")).toBeVisible();
+    expect(within(takeDown).getByText("Posted on YouTube, Sun 6 Dec 2026, by you")).toBeVisible();
+  });
+
+  it("never links to a post that is no longer public, and says when only older shares are left", async () => {
+    readSocialSharePostings.mockResolvedValue({
+      items: [mark(other, "facebook", { title: "Bicycle", publicPath: null, shareable: false })],
+      truncated: false,
+    });
+    render(await SocialSharingPage());
+    const takeDown = screen.getByRole("region", { name: "Take down" });
+    expect(within(takeDown).queryByRole("link")).toBeNull();
+    expect(
+      within(takeDown).getByText(`The post is no longer public. Reference ${other}`)
+    ).toBeVisible();
+    expect(within(takeDown).getByText(/deleted, hidden, ended or expired/)).toBeVisible();
+    expect(
+      within(takeDown).getByText("No poster changed their answer to no in the last 30 days.")
+    ).toBeVisible();
+    expect(screen.queryByText("Nothing to take down.")).toBeNull();
+  });
+
+  it("takes from the client module only components (server pages cannot call its functions)", () => {
+    const source = readFileSync("src/app/admin/social-sharing/page.tsx", "utf8");
+    const names = source
+      .match(/import \{([^}]*)\} from "\.\/social-sharing-client"/)![1]
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean);
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) expect(name).toMatch(/^[A-Z]/);
   });
 
   it("shows 12 cards a page", async () => {
@@ -281,7 +342,7 @@ describe("SocialSharingPage", () => {
     readSocialSharePostings.mockResolvedValue({ items: [], truncated: true });
     render(await SocialSharingPage());
     expect(screen.getByText(/Showing the newest 500/)).toBeVisible();
-    expect(screen.getByText(/Showing the newest 2,000/)).toBeVisible();
+    expect(screen.getByText(/every share to take down first/)).toBeVisible();
   });
 
   it("sends staff to verify their authenticator again, then back here", async () => {

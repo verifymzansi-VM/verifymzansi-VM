@@ -9,10 +9,11 @@ import { postStaffCommand } from "@/lib/admin/post-staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import {
   SOCIAL_PLATFORMS,
+  postedLine,
   socialPlatformLabel,
+  type PostingMark,
   type SocialPlatform,
 } from "@/lib/admin/social-sharing";
-import { formatSaShortDate } from "@/lib/utils/format";
 
 const PATH = "/admin/social-sharing";
 const ENDPOINT = "/api/admin/social-sharing";
@@ -30,7 +31,8 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** A button that copies `text` and says so for a moment. */
+/** A button that copies `text` and says so for a moment. The live region sits
+ * beside the button, so screen readers hear the result once. */
 export function CopyButton({
   text,
   label,
@@ -42,30 +44,38 @@ export function CopyButton({
 }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   return (
-    <Button
-      type="button"
-      variant="outline"
-      className={TOUCH}
-      aria-label={accessibleLabel}
-      onClick={async () => {
-        setState((await copyText(text)) ? "copied" : "failed");
-        window.setTimeout(() => setState("idle"), 2500);
-      }}
-    >
-      {state === "copied" ? (
-        <Check className="h-4 w-4" aria-hidden="true" />
-      ) : (
-        <Copy className="h-4 w-4" aria-hidden="true" />
-      )}
-      {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : label}
-      <span className="sr-only" aria-live="polite">
+    <span className="inline-flex">
+      <Button
+        type="button"
+        variant="outline"
+        className={TOUCH}
+        aria-label={
+          state === "copied"
+            ? `Copied: ${accessibleLabel}`
+            : state === "failed"
+              ? `Copy failed: ${accessibleLabel}`
+              : accessibleLabel
+        }
+        onClick={async () => {
+          setState((await copyText(text)) ? "copied" : "failed");
+          window.setTimeout(() => setState("idle"), 2500);
+        }}
+      >
+        {state === "copied" ? (
+          <Check className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Copy className="h-4 w-4" aria-hidden="true" />
+        )}
+        {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : label}
+      </Button>
+      <span className="sr-only" role="status" aria-live="polite">
         {state === "copied"
           ? "Copied"
           : state === "failed"
             ? "Copy failed; select and copy it"
             : ""}
       </span>
-    </Button>
+    </span>
   );
 }
 
@@ -120,17 +130,11 @@ export function CaptionBox({
   );
 }
 
-export type PostingMark = { postedAt: string; by: string | null; byMe: boolean };
-
-/** "Posted on Facebook, Sat 6 Dec, by you". */
-export function postedLine(platform: SocialPlatform, mark: PostingMark) {
-  const by = mark.byMe ? "you" : mark.by;
-  return `Posted on ${socialPlatformLabel(platform)}, ${formatSaShortDate(mark.postedAt)}${by ? `, by ${by}` : ""}`;
-}
-
 /**
  * Mark-as-posted buttons, one per account (`mode` "share"), or only the
- * accounts a post is still on, to record that it came down ("take-down").
+ * accounts a post is still on, to record that it came down ("take-down"; a
+ * second click confirms, since a post that may no longer be shared cannot be
+ * marked again).
  */
 export function PostingButtons({
   postId,
@@ -145,16 +149,19 @@ export function PostingButtons({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<SocialPlatform | null>(null);
+  const [confirming, setConfirming] = useState<SocialPlatform | null>(null);
   const [notice, setNotice] = useState<{ error: boolean; message: string } | null>(null);
-  const [, startTransition] = useTransition();
+  const [refreshing, startTransition] = useTransition();
   const platforms = SOCIAL_PLATFORMS.filter((item) => mode === "share" || marks[item.id]);
+  const disabled = busy !== null || refreshing;
 
   async function change(platform: SocialPlatform, action: "mark" | "clear") {
     setBusy(platform);
+    setConfirming(null);
     setNotice(null);
     const answer = await postStaffCommand(ENDPOINT, { action, postId, platform }, UNCONFIRMED);
-    setBusy(null);
     if (!answer.ok) {
+      setBusy(null);
       if (answer.verifyUrl) {
         router.push(staffVerifyHref(answer.verifyUrl, PATH));
         return;
@@ -167,7 +174,11 @@ export function PostingButtons({
       error: false,
       message: action === "mark" ? `Marked as posted on ${label}.` : `Removed from ${label}.`,
     });
-    startTransition(() => router.refresh());
+    // The buttons stay disabled until the page shows the change.
+    startTransition(() => {
+      setBusy(null);
+      router.refresh();
+    });
   }
 
   if (!platforms.length) return null;
@@ -176,6 +187,31 @@ export function PostingButtons({
       <ul className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {platforms.map(({ id, label }) => {
           const mark = marks[id];
+          if (mode === "take-down" && confirming === id)
+            return (
+              <li key={id} className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="tinted"
+                  className={TOUCH}
+                  disabled={disabled}
+                  aria-label={`Confirm removed from ${label}: ${title}`}
+                  onClick={() => change(id, "clear")}
+                >
+                  Confirm removed from {label}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={TOUCH}
+                  disabled={disabled}
+                  aria-label={`Cancel: ${title} is still on ${label}`}
+                  onClick={() => setConfirming(null)}
+                >
+                  Cancel
+                </Button>
+              </li>
+            );
           return (
             <li key={id} className="flex flex-col gap-1">
               {mark && mode === "share" && (
@@ -185,11 +221,15 @@ export function PostingButtons({
                 type="button"
                 variant={mark ? "outline" : "tinted"}
                 className={TOUCH}
-                disabled={busy !== null}
+                disabled={disabled}
                 aria-label={
                   mark ? `Removed from ${label}: ${title}` : `Mark as posted on ${label}: ${title}`
                 }
-                onClick={() => change(id, mark ? "clear" : "mark")}
+                onClick={() =>
+                  mark && mode === "take-down"
+                    ? setConfirming(id)
+                    : change(id, mark ? "clear" : "mark")
+                }
               >
                 {busy === id && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 {mark ? `Removed from ${label}` : `Mark as posted on ${label}`}

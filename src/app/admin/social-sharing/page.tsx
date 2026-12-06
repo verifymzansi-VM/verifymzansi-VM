@@ -29,16 +29,13 @@ import {
   SOCIAL_AREA_LABELS,
   SOCIAL_PLATFORMS,
   buildSocialCaption,
+  captionCautionNote,
+  postedLine,
   socialPostLink,
+  type PostingMark,
   type SocialPlatform,
 } from "@/lib/admin/social-sharing";
-import {
-  CaptionBox,
-  CopyButton,
-  PostingButtons,
-  postedLine,
-  type PostingMark,
-} from "./social-sharing-client";
+import { CaptionBox, CopyButton, PostingButtons } from "./social-sharing-client";
 
 export const metadata = {
   title: "Social sharing — Admin",
@@ -49,6 +46,8 @@ const PATH = "/admin/social-sharing";
 /** Cards per page: each card reads its post's public page (two reads). */
 const PAGE_SIZE = 12;
 const VIDEO_NOTE = "Post videos only once the Film and Publication Board registration is in place.";
+const CHECK_NOTE =
+  "Before posting, check every photo and video frame for phone numbers, ID documents, number plates and addresses.";
 
 type Marks = Partial<Record<SocialPlatform, PostingMark>>;
 
@@ -82,7 +81,10 @@ export default async function SocialSharingPage({
   }
 
   const marks = new Map<string, Marks>();
+  // The marks' public path is null once a post is no longer publicly shown.
+  const markedPath = new Map<string, string | null>();
   for (const item of postings.items) {
+    markedPath.set(item.postId, item.publicPath);
     const post = marks.get(item.postId) ?? {};
     post[item.platform] = {
       postedAt: item.postedAt,
@@ -125,33 +127,36 @@ export default async function SocialSharingPage({
       )}
       {postings.truncated && (
         <p className="text-sm text-muted-foreground">
-          Showing the newest 2,000 posts and accounts marked as posted; older marks are not shown.
+          Showing 2,000 posts and accounts marked as posted: every share to take down first, then
+          the newest. Older marks of posts that may still be shared are not shown.
         </p>
       )}
       <ShareList
         id="take-down"
         title="Take down"
         intro="The poster changed their answer to no in the last 30 days. Remove any share of these posts from the accounts named, then record it."
-        empty="Nothing to take down."
+        empty={
+          stillUp.size
+            ? "No poster changed their answer to no in the last 30 days."
+            : "Nothing to take down."
+        }
         headers={["Post", "Area", "Yes since", "Changed to no", "On our accounts"]}
         rows={posts.withdrawnRecently.map((post) => ({
           key: post.postId,
           cells: [
-            <span key="post">
-              <PostName title={post.title} path={post.publicPath} />
-              {post.publicPath === null && (
-                <span className="block text-muted-foreground">
-                  The post is gone. Reference {post.postId}
-                </span>
-              )}
-            </span>,
+            <TakeDownPost
+              key="post"
+              postId={post.postId}
+              title={post.title}
+              path={markedPath.has(post.postId) ? markedPath.get(post.postId)! : post.publicPath}
+            />,
             post.area ? SOCIAL_AREA_LABELS[post.area] : "—",
             formatSaShortDate(post.sharedSince),
             formatSaShortDate(post.withdrawnAt),
             <StillOn
               key="accounts"
               postId={post.postId}
-              title={post.title ?? "Untitled post"}
+              title={postLabel(post.postId, post.title)}
               marks={marks.get(post.postId) ?? {}}
             />,
           ],
@@ -161,27 +166,25 @@ export default async function SocialSharingPage({
           <div className="space-y-3">
             <h3 className="font-semibold">Still on our accounts</h3>
             <p className="text-sm text-muted-foreground">
-              These posts may no longer be shared: deleted, hidden, under review, or changed to no
-              earlier. Remove them from the accounts named, then record it.
+              These posts may no longer be shared: deleted, hidden, ended or expired, under review,
+              or changed to no earlier. Remove them from the accounts named, then record it.
             </p>
             <Table
               headers={["Post", "Area", "On our accounts"]}
               rows={[...stillUp.values()].map((item) => ({
                 key: item.postId,
                 cells: [
-                  <span key="post">
-                    <PostName title={item.title} path={item.publicPath} />
-                    {item.publicPath === null && (
-                      <span className="block text-muted-foreground">
-                        The post is gone. Reference {item.postId}
-                      </span>
-                    )}
-                  </span>,
+                  <TakeDownPost
+                    key="post"
+                    postId={item.postId}
+                    title={item.title}
+                    path={item.publicPath}
+                  />,
                   item.area ? SOCIAL_AREA_LABELS[item.area] : "—",
                   <StillOn
                     key="accounts"
                     postId={item.postId}
-                    title={item.title ?? "Untitled post"}
+                    title={postLabel(item.postId, item.title)}
                     marks={marks.get(item.postId) ?? {}}
                   />,
                 ],
@@ -238,10 +241,11 @@ function ShareCard({
   const links = Object.fromEntries(
     SOCIAL_PLATFORMS.map((platform) => [platform.id, socialPostLink(post.publicPath, platform.id)])
   ) as Record<SocialPlatform, string>;
+  const priceOn = new Date();
   const built = kit
     ? SOCIAL_PLATFORMS.map((platform) =>
         buildSocialCaption(
-          { title: kit.title, area: post.area, city: kit.city, price: kit.price },
+          { title: kit.title, area: post.area, city: kit.city, price: kit.price, priceOn },
           links[platform.id]
         )
       )
@@ -252,7 +256,7 @@ function ShareCard({
       <CardContent className="space-y-5 py-4">
         <div className="space-y-1">
           <h3 className="text-base font-semibold">
-            <PostName title={title} path={post.publicPath} />
+            <PostName title={title} path={post.publicPath} touch />
           </h3>
           <p className="text-sm text-muted-foreground">
             {SOCIAL_AREA_LABELS[post.area]} · Yes since {formatSaShortDate(post.sharedSince)}
@@ -282,12 +286,14 @@ function ShareCard({
                   ) as Record<SocialPlatform, string>
                 }
               />
-              {built![0].removed.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Left out of the caption: {built![0].removed.join(", ")}. Our captions never call a
-                  post verified, trusted, guaranteed or safe.
+              {built![0].cautions.map((caution) => (
+                <p
+                  key={`${caution.field}-${caution.word}`}
+                  className="text-sm text-amber-800 dark:text-amber-300"
+                >
+                  {captionCautionNote(caution)}
                 </p>
-              )}
+              ))}
             </div>
           </>
         )}
@@ -322,14 +328,15 @@ function Files({ title, kit }: { title: string; kit: SocialShareKit }) {
   return (
     <div className="space-y-2">
       <h4 className="text-sm font-medium">Photos and videos</h4>
+      <p className="text-sm text-muted-foreground">{CHECK_NOTE}</p>
       {kit.videos.length > 0 && <p className="text-sm text-muted-foreground">{VIDEO_NOTE}</p>}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {[...kit.photos, ...kit.videos].map((file) => (
           <li key={`${file.kind}-${file.position}`} className="space-y-2">
             <Preview title={title} file={file} />
             <a
-              href={file.href}
-              download={file.downloadName}
+              href={file.downloadHref}
+              download
               aria-label={`Download ${file.kind} ${file.position} of ${title}`}
               className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -450,7 +457,7 @@ function Table({
           <thead className="text-left text-muted-foreground">
             <tr>
               {headers.map((header) => (
-                <th key={header} className="py-1 pr-3 font-medium">
+                <th key={header} scope="col" className="py-1 pr-3 font-medium">
                   {header}
                 </th>
               ))}
@@ -473,7 +480,45 @@ function Table({
   );
 }
 
-function PostName({ title, path }: { title: string | null; path: string | null }) {
+/** A post's name in the take-down lists: a deleted post has no title, so its
+ * buttons are named by its reference. */
+function postLabel(postId: string, title: string | null) {
+  return title ?? `Deleted post ${postId}`;
+}
+
+/** A post to take down: its link while it is public, otherwise why not. */
+function TakeDownPost({
+  postId,
+  title,
+  path,
+}: {
+  postId: string;
+  title: string | null;
+  path: string | null;
+}) {
+  return (
+    <span>
+      <PostName title={title} path={path} />
+      {path === null && (
+        <span className="block text-muted-foreground">
+          {title === null ? "The post is gone." : "The post is no longer public."} Reference{" "}
+          {postId}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function PostName({
+  title,
+  path,
+  touch = false,
+}: {
+  title: string | null;
+  path: string | null;
+  /** At least 44 px tall, for a link that stands alone. */
+  touch?: boolean;
+}) {
   const name = title ?? "Untitled post";
   if (!path) return <span>{name}</span>;
   return (
@@ -481,7 +526,7 @@ function PostName({ title, path }: { title: string | null; path: string | null }
       href={path}
       target="_blank"
       rel="noopener"
-      className="font-medium text-primary underline underline-offset-2"
+      className={`font-medium text-primary underline underline-offset-2${touch ? " inline-flex min-h-11 items-center" : ""}`}
     >
       {name} <span className="sr-only">(opens in a new tab)</span>
     </Link>

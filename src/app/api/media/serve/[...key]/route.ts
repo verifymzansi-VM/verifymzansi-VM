@@ -12,6 +12,7 @@ import {
   type ByteRangeAnswer,
 } from "@/lib/media/byte-range";
 import { detectMimeFromMagicBytes } from "@/lib/utils/file-validation";
+import { downloadDisposition, requestedDownloadName } from "@/lib/media/download-name";
 
 const logger = createLogger("MediaServe");
 
@@ -657,11 +658,23 @@ async function getMediaResponse(
   return response;
 }
 
+function downloadParam(request: NextRequest): string | null {
+  if (request.nextUrl) return request.nextUrl.searchParams.get("download");
+  return request.url ? new URL(request.url).searchParams.get("download") : null;
+}
+
 export async function GET(request: NextRequest, context: { params: Promise<{ key: string[] }> }) {
   const response = await getMediaResponse(request, context);
   // Errors, throttling and redirects must not inherit immutable asset caching.
   if (!response.headers.has("Cache-Control")) {
     response.headers.set("Cache-Control", "private, no-store");
+  }
+  // Opt-in `?download=<name>` (the staff social sharing tool): a photo or video
+  // is sent as an attachment with that name and its type's extension.
+  const name = requestedDownloadName(downloadParam(request));
+  if (name && (response.status === 200 || response.status === 206)) {
+    const disposition = downloadDisposition(name, response.headers.get("Content-Type"));
+    if (disposition) response.headers.set("Content-Disposition", disposition);
   }
   return response;
 }

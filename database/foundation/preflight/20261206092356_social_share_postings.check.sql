@@ -14,7 +14,7 @@ with bodies as (
   select v.sig, v.reviewed, v.updated,
     (select md5(replace(p.prosrc, E'\r\n', E'\n')) from pg_proc p where p.oid = to_regprocedure(v.sig)) as body
   from (values
-    ('internal.retention_social_share(integer)', 'db14d7b3967eb6f0ded8176a1890b15a', '26e30ab9166bb8dbf53156f594f04bf4')
+    ('internal.retention_social_share(integer)', 'db14d7b3967eb6f0ded8176a1890b15a', 'b44f3e70aef47486fb49095b2ebd9fe2')
   ) v(sig, reviewed, updated)
 ),
 state as (

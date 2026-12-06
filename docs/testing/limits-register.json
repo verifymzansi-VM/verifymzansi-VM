@@ -67,14 +67,14 @@
     },
     {
       "id": "LIM-F-retention_social_share-postings",
-      "title": "internal.retention_social_share: staff marks of where a post was posted on our social media accounts are deleted 2 years after they were recorded, except the latest mark of a post still on an account",
-      "value": "2 years",
+      "title": "internal.retention_social_share: the record of a share on our social media accounts (its removal and every earlier mark for that post and account) is deleted 12 months after the share was removed; a current posted mark is kept",
+      "value": "12 months",
       "category": "retention",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/retention_social_share.sql",
           "symbol": "internal.retention_social_share",
-          "contains": "where s.recorded_at < statement_timestamp() - interval '2 years'"
+          "contains": "and r.recorded_at < statement_timestamp() - interval '12 months'"
         }
       ],
       "tests": [

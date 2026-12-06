@@ -105,18 +105,23 @@ function body (`internal.retention_social_share`); nothing removed or renamed
   of `api.list_shareable_posts`; otherwise PT409 `social_share_not_shareable`).
   `api.clear_social_share_posting(p_post_id, p_platform)` records that the share
   came down, for any post. A repeat records nothing and answers
-  `repeated: true`; a missing post or unknown account is 22023
-  `social_share_posting_invalid`. `api.list_social_share_postings(p_limit)` (1
-  to 2000) lists every current mark, newest first, with who made it (short
-  public name, and whether it was the caller), the post's kind, area, title and
-  public path (null once the post is gone) and whether it may still be shared.
-  All three go through `internal.staff_actor('social:share')`.
+  `repeated: true`; a missing post or account argument, or an account other than
+  the four, is 22023 `social_share_posting_invalid` (marking a post id that does
+  not exist is PT409 `social_share_not_shareable`).
+  `api.list_social_share_postings(p_limit)` (1 to 2000) lists every current
+  mark, those whose post may no longer be shared first (so the limit never hides
+  a share to take down), each group newest first, with who made it (short public
+  name, and whether it was the caller), the post's kind, area, title and public
+  path (null once the post is gone or no longer publicly shown, so the page
+  never links to a missing page) and whether it may still be shared. All three
+  go through `internal.staff_actor('social:share')`.
 - **Keep-for.** `internal.retention_social_share` (already in
   `internal.run_retention`, whose `social_share` count now includes them)
-  deletes marks 2 years after they were recorded, except the latest mark of a
-  post that is still on an account. The rows hold no member data, so the privacy
-  export and member erasure are unchanged, as for the other staff action
-  records.
+  deletes the record of a share 12 months after it was removed: the removal and
+  every earlier row for that post and account (social media guide, "Publication
+  log"). A current posted mark is never deleted. The rows hold no member data,
+  so the privacy export and member erasure are unchanged, as for the other staff
+  action records.
 
 **Order: apply-first.** Apply it in production, then merge: the live website
 calls none of the new commands, and the replaced retention body keeps its

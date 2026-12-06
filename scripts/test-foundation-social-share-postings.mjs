@@ -6,8 +6,8 @@
 // marked; a mark can always be cleared, also for a withdrawn or deleted post;
 // repeats record nothing; the list shows every current mark with who made it
 // and whether the post may still be shared; a deleted post keeps its marks;
-// a staff member's account erasure is never blocked; retention deletes marks
-// after 2 years except the latest mark of a post still on an account; the
+// a staff member's account erasure is never blocked; retention deletes a
+// share's record 12 months after it was removed, never a current mark; the
 // marks are append-only; the preflight is read only; drift is refused; apply
 // -> rollback -> apply is clean; the live website's commands are unchanged.
 //
@@ -287,6 +287,21 @@ await runTwoAdminUpdateCheck(
       assert.deepEqual(onAccounts(gone), []);
     });
 
+    await check("a post no longer shown publicly keeps its mark, without a link", () => {
+      const paused = q(`select vmtest.live('${ana.id}');`);
+      share(ana, paused, true);
+      mark(admin, paused, "facebook");
+      assert.equal(list().find((r) => r.post_id === paused).public_path, `/listing/${paused}`);
+      q(
+        `set session_replication_role=replica; update private.posts set status='paused' where id='${paused}';`
+      );
+      const row = list().find((r) => r.post_id === paused);
+      assert.equal(row.public_path, null);
+      assert.equal(row.shareable, false);
+      assert.ok(row.title);
+      assert.equal(clear(admin, paused, "facebook").repeated, false);
+    });
+
     await check("bad input, moderators, members and signed-out callers are refused", () => {
       for (const platform of [null, "twitter", "Facebook", ""])
         fails(markSql(admin, shared, platform), "22023", /post and social media account required/);
@@ -319,7 +334,7 @@ await runTwoAdminUpdateCheck(
     });
 
     await check(
-      "the list holds 1 to 2000 marks, newest first (LIM-F-list_social_share_postings)",
+      "the list holds 1 to 2000 marks, shares to take down first, then newest first (LIM-F-list_social_share_postings)",
       () => {
         for (const limit of [0, 2001, "null"])
           fails(
@@ -327,15 +342,33 @@ await runTwoAdminUpdateCheck(
             "22023",
             /limit 1 to 2000/
           );
-        const all = list();
-        assert.equal(list(admin, 1).length, 1);
-        assert.deepEqual(list(admin, 1)[0], all[0]);
-        for (let i = 1; i < all.length; i++) assert.ok(all[i - 1].posted_at >= all[i].posted_at);
-        // At most 2000 when more are marked.
+        // An old mark of a post that may no longer be shared comes first.
+        const oldGone = randomUUID();
         q(`insert into private.social_share_posting_events(post_id,platform,action,staff_id,recorded_at)
-        select gen_random_uuid(),'facebook','posted','${admin.id}',now()-interval '1 hour'
+          values('${oldGone}','youtube','posted','${admin.id}',now()-interval '5 years');`);
+        const all = list();
+        assert.equal(all[0].post_id, oldGone);
+        assert.equal(all[0].shareable, false);
+        assert.deepEqual(list(admin, 1), [all[0]]);
+        const firstShareable = all.findIndex((row) => row.shareable);
+        assert.ok(firstShareable > 0);
+        assert.ok(all.slice(firstShareable).every((row) => row.shareable));
+        for (let i = 1; i < all.length; i++)
+          if (all[i - 1].shareable === all[i].shareable)
+            assert.ok(all[i - 1].posted_at >= all[i].posted_at);
+        // At most 2000 when more are marked; the limit drops shareable posts
+        // before any share still to take down.
+        const BULK = "2020-02-02 02:02:02+00";
+        q(`insert into private.social_share_posting_events(post_id,platform,action,staff_id,recorded_at)
+        select gen_random_uuid(),'facebook','posted','${admin.id}','${BULK}'
         from generate_series(1,2001);`);
-        assert.equal(list(admin, 2000).length, 2000);
+        const capped = list(admin, 2000);
+        assert.equal(capped.length, 2000);
+        assert.ok(capped.every((row) => !row.shareable));
+        assert.equal(capped[0].post_id, oldGone);
+        q(`select set_config('vm.retention','on',false);
+          delete from private.social_share_posting_events where recorded_at='${BULK}' or post_id='${oldGone}';`);
+        assert.ok(list().some((row) => row.post_id === shared));
       }
     );
 
@@ -392,17 +425,23 @@ await runTwoAdminUpdateCheck(
     });
 
     await check(
-      "retention deletes marks after 2 years, except the latest mark of a post still on an account (LIM-F-retention_social_share-postings)",
+      "retention deletes a share's record 12 months after its removal, never a current mark (LIM-F-retention_social_share-postings)",
       () => {
-        const [stillUp, takenDown, recent] = [randomUUID(), randomUUID(), randomUUID()];
+        const [reposted, takenDown, recent, stillUp] = [
+          randomUUID(),
+          randomUUID(),
+          randomUUID(),
+          randomUUID(),
+        ];
         q(`insert into private.social_share_posting_events(post_id,platform,action,staff_id,recorded_at) values
-          ('${stillUp}','facebook','posted','${admin.id}',now()-interval '4 years'),
-          ('${stillUp}','facebook','removed','${admin.id}',now()-interval '3 years'),
-          ('${stillUp}','facebook','posted','${admin.id}',now()-interval '30 months'),
+          ('${reposted}','facebook','posted','${admin.id}',now()-interval '4 years'),
+          ('${reposted}','facebook','removed','${admin.id}',now()-interval '3 years'),
+          ('${reposted}','facebook','posted','${admin.id}',now()-interval '30 months'),
           ('${takenDown}','youtube','posted','${admin.id}',now()-interval '3 years'),
-          ('${takenDown}','youtube','removed','${admin.id}',now()-interval '25 months'),
+          ('${takenDown}','youtube','removed','${admin.id}',now()-interval '13 months'),
           ('${recent}','tiktok','posted','${admin.id}',now()-interval '3 years'),
-          ('${recent}','tiktok','removed','${admin.id}',now()-interval '23 months');`);
+          ('${recent}','tiktok','removed','${admin.id}',now()-interval '11 months'),
+          ('${stillUp}','instagram','posted','${admin.id}',now()-interval '6 years');`);
         const deleted = Number(
           q(
             "select set_config('vm.retention','on',false); select internal.retention_social_share(5000);"
@@ -410,22 +449,27 @@ await runTwoAdminUpdateCheck(
             .split("\n")
             .at(-1)
         );
-        assert.ok(deleted >= 5, String(deleted));
-        // The latest mark of a post still on an account stays, however old.
+        assert.ok(deleted >= 4, String(deleted));
+        // Re-posted after a removal over 12 months ago: the removal and the
+        // mark it cleared go; the current mark stays.
         assert.deepEqual(
           json(
-            `select jsonb_agg(action) from private.social_share_posting_events where post_id='${stillUp}';`
+            `select jsonb_agg(action) from private.social_share_posting_events where post_id='${reposted}';`
           ),
           ["posted"]
         );
+        // Removed over 12 months ago: the whole record goes.
         assert.equal(count(`post_id='${takenDown}'`), 0);
-        // Less than 2 years old: kept with the mark it cleared.
+        // Removed less than 12 months ago: the removal and the mark it
+        // cleared both stay.
         assert.deepEqual(
           json(
             `select jsonb_agg(action order by recorded_at) from private.social_share_posting_events where post_id='${recent}';`
           ),
-          ["removed"]
+          ["posted", "removed"]
         );
+        // Still on an account: kept however old.
+        assert.equal(count(`post_id='${stillUp}'`), 1);
         assert.ok(count(`post_id='${shared}'`) > 0, "recent marks stay");
         // The daily retention run includes it in its social_share count.
         assert.ok("social_share" in json("select internal.run_retention(100);"));
