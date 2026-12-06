@@ -40,7 +40,7 @@ function createBaseProductionEnv(): EnvSource {
     NODE_ENV: "production",
     NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test-key-long-enough",
-    FOUNDATION_SUPABASE_SECRET_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service-role-key", // secret-scan: allow
+    FOUNDATION_SUPABASE_SECRET_KEY: "test-foundation-server-key-not-real",
     NEXT_PUBLIC_APP_URL: "https://verifymzansi.com",
     AFRICASTALKING_API_KEY: "real-api-key-value",
     AFRICASTALKING_USERNAME: "verifymzansi",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { before, test } from "node:test";
@@ -94,7 +94,11 @@ test("prepare points core.hooksPath at the main checkout's hooks, also from a wo
       stdio: "ignore",
     });
     const hooksPath = git(path.join(dir, "work"), "config", "core.hooksPath");
-    assert.equal(path.resolve(hooksPath), path.resolve(main, ".husky", "_"));
+    // Windows can give the same temporary folder a short and a long name.
+    assert.equal(
+      realpathSync.native(hooksPath),
+      realpathSync.native(path.join(main, ".husky", "_"))
+    );
     assert.ok(path.isAbsolute(hooksPath));
     assert.ok(existsSync(path.join(main, ".husky", "_", "pre-push")));
   } finally {
