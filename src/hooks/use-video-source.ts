@@ -7,6 +7,7 @@ import {
   prefersLightCopy,
   type ConnectionHint,
 } from "@/lib/media/video-copies";
+import { useVideoMuteStore } from "@/stores/video-mute-store";
 
 /**
  * Which file a posted video plays (video plan, phase 3): the light copy on
@@ -94,14 +95,33 @@ function onMetadata(event: Event) {
   const resume = key ? resumeAt.get(key) : undefined;
   if (!key || !resume) return;
   resumeAt.delete(key);
-  video.currentTime = resume.time;
-  if (resume.playing) void video.play().catch(() => {});
+  const maxTime =
+    Number.isFinite(video.duration) && video.duration > 0
+      ? Math.max(0, video.duration - 0.1)
+      : null;
+  video.currentTime = maxTime === null ? resume.time : Math.min(resume.time, maxTime);
+  if (resume.playing) {
+    void video.play().catch((error: unknown) => {
+      // On iOS Safari / Android Chrome, loadedmetadata runs outside the HD button's
+      // tap gesture; unmuted play() can reject with NotAllowedError. Fall back to
+      // muted playback rather than freezing the video mid-watch.
+      if (error instanceof DOMException && error.name === "NotAllowedError" && !video.muted) {
+        video.muted = true;
+        useVideoMuteStore.getState().setMuted(true);
+        void video.play().catch(() => {});
+      }
+    });
+  }
 }
 
 /** A light copy failed to load: its video plays in HD from now on. */
 function onMediaError(event: Event) {
   const video = event.target;
   if (!(video instanceof HTMLVideoElement)) return;
+  // Ignore aborted loads (e.g. fast scrolling or decoder release) so transient
+  // cancellations never permanently disable the mobile light copy.
+  if (video.error?.code === 1) return;
+  if (!video.hasAttribute("src") && !video.currentSrc) return;
   const url = video.currentSrc || video.src;
   if (isLightCopyUrl(url) && !missingCopies.has(url)) {
     missingCopies.add(url);

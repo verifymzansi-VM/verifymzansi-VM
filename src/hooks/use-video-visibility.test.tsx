@@ -217,4 +217,54 @@ describe("useVideoVisibility", () => {
     vi.advanceTimersByTime(100);
     expect(playSpy).not.toHaveBeenCalled();
   });
+
+  it("releases off-screen video decoders after the grace period and reloads on re-entry", () => {
+    const { container } = renderProbe("https://example.com/demo.mp4");
+    const video = container.querySelector("video")!;
+    const loadSpy = vi.spyOn(video, "load").mockImplementation(() => {});
+
+    observerCallback?.(
+      [
+        {
+          isIntersecting: true,
+          intersectionRatio: 0.75,
+          target: video,
+        } as unknown as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver
+    );
+    expect(video.getAttribute("src")).toBe("https://example.com/demo.mp4");
+
+    observerCallback?.(
+      [
+        {
+          isIntersecting: false,
+          intersectionRatio: 0,
+          target: video,
+        } as unknown as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver
+    );
+    // Short scroll bounce does not immediately drop the source.
+    vi.advanceTimersByTime(1000);
+    expect(video.getAttribute("src")).toBe("https://example.com/demo.mp4");
+
+    // Staying off-screen frees the mobile hardware decoder slot.
+    vi.advanceTimersByTime(5000);
+    expect(video.hasAttribute("src")).toBe(false);
+    expect(loadSpy).toHaveBeenCalled();
+
+    // Scrolling back into view re-attaches the source cleanly.
+    observerCallback?.(
+      [
+        {
+          isIntersecting: true,
+          intersectionRatio: 0.75,
+          target: video,
+        } as unknown as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver
+    );
+    expect(video.getAttribute("src")).toBe("https://example.com/demo.mp4");
+  });
 });

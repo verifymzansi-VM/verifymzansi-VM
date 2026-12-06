@@ -17,13 +17,14 @@ import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import { VideoQualityButton } from "@/components/ui/video-quality-button";
 import { cn } from "@/lib/utils";
 import cloudflareImageLoader from "@/lib/image-loader";
-import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { useGlobalMute } from "@/hooks/use-global-mute";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
 import { useVideoSource } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
+import { releaseVideoElement } from "@/lib/media/video-element";
 import { phoneVideoFullscreen, toggleFullscreen } from "@/lib/utils/fullscreen";
 
 interface ProfileVideoPlayerProps {
@@ -80,9 +81,10 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     useImperativeHandle(forwardedRef, () => localVideoRef.current as HTMLVideoElement, []);
 
     const manager = useVideoPlaybackManager();
+    const directSrc = normalizeVideoUrl(postedSrc) || postedSrc;
     // The light copy on mobile data, HD otherwise (or after the HD button).
-    const playback = useVideoSource(postedSrc);
-    const src = playback.src ?? postedSrc;
+    const playback = useVideoSource(directSrc);
+    const src = playback.src ?? directSrc;
     const containerRef = useRef<HTMLDivElement>(null);
     const isPausedByUserRef = useRef(
       !autoPlay ||
@@ -137,6 +139,14 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
         manager.unregister(video);
       };
     }, [manager, retryKey, autoplayBlocked]);
+
+    // Release decoder buffers when this <video> unmounts (or remounts on retry).
+    useEffect(() => {
+      const video = localVideoRef.current;
+      return () => {
+        releaseVideoElement(video);
+      };
+    }, [retryKey]);
 
     const handleLoadedMetadata = useCallback(() => {
       const video = localVideoRef.current;

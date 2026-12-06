@@ -16,6 +16,7 @@ vi.mock("@aws-sdk/client-s3", () => {
     S3Client: class {
       send = mockSend;
     },
+    CopyObjectCommand: Command,
     PutObjectCommand: Command,
     DeleteObjectCommand: Command,
     GetObjectCommand: Command,

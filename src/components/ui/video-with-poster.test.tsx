@@ -69,4 +69,22 @@ describe("VideoWithPoster", () => {
     expect(screen.getByText("Video failed to load")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry playing video" })).toBeTruthy();
   });
+
+  it("renders playsInline for iOS and streams foundation videos directly from R2 CDN", async () => {
+    const { VideoWithPoster } = await import("@/components/ui/video-with-poster");
+    const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+
+    render(
+      <VideoWithPoster
+        src={`/api/media/serve/media/${id}`}
+        posterUrl="https://example.com/poster.jpg"
+      />,
+      { wrapper: Wrapper }
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Play video" }));
+    const video = screen.getByLabelText("Video player") as HTMLVideoElement;
+    expect(video).toHaveAttribute("playsinline");
+    expect(video.getAttribute("src")).toBe(`https://media.verifymzansi.com/media/${id}`);
+  });
 });

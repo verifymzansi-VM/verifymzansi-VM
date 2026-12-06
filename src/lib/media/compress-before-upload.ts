@@ -140,7 +140,8 @@ async function serverConverts(file: File, error: unknown): Promise<PreparedVideo
 
 /** Whether the file is an MP4 (or `type`) by its type and by its first bytes, as the server checks. */
 async function isMp4(file: Blob, type = "video/mp4"): Promise<boolean> {
-  if (file.type !== type) return false;
+  const declared = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (declared && declared !== type) return false;
   const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   return detectMimeFromMagicBytes(head) === type;
 }

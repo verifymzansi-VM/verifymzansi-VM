@@ -833,6 +833,12 @@ function VideoCardPlayerInner({
       }
     };
     const onLoadedData = () => setHasVideoFrame(true);
+    const onEmptied = () => {
+      if (!el.hasAttribute("src")) {
+        setVideoReady(false);
+        setHasVideoFrame(false);
+      }
+    };
     const onEndedNative = () => onEnded?.();
 
     el.addEventListener("playing", onPlaying);
@@ -840,6 +846,7 @@ function VideoCardPlayerInner({
     el.addEventListener("pause", onPause);
     el.addEventListener("loadedmetadata", onLoadedMetadata);
     el.addEventListener("loadeddata", onLoadedData);
+    el.addEventListener("emptied", onEmptied);
     el.addEventListener("ended", onEndedNative);
     return () => {
       el.removeEventListener("playing", onPlaying);
@@ -847,6 +854,7 @@ function VideoCardPlayerInner({
       el.removeEventListener("pause", onPause);
       el.removeEventListener("loadedmetadata", onLoadedMetadata);
       el.removeEventListener("loadeddata", onLoadedData);
+      el.removeEventListener("emptied", onEmptied);
       el.removeEventListener("ended", onEndedNative);
     };
   }, [aspectRatioKey, videoRef, onEnded]);
@@ -1365,14 +1373,22 @@ function HoverVideoPlayer({
       }
     };
     const onLoadedData = () => setHasVideoFrame(true);
+    const onEmptied = () => {
+      if (!el.hasAttribute("src")) {
+        setVideoReady(false);
+        setHasVideoFrame(false);
+      }
+    };
 
     el.addEventListener("playing", onPlaying);
     el.addEventListener("loadedmetadata", onLoadedMetadata);
     el.addEventListener("loadeddata", onLoadedData);
+    el.addEventListener("emptied", onEmptied);
     return () => {
       el.removeEventListener("playing", onPlaying);
       el.removeEventListener("loadedmetadata", onLoadedMetadata);
       el.removeEventListener("loadeddata", onLoadedData);
+      el.removeEventListener("emptied", onEmptied);
     };
   }, [aspectRatioKey, videoRef]);
 
@@ -1710,17 +1726,25 @@ function FeedVideoPlayer({
       }
     };
     const onLoadedData = () => setHasVideoFrame(true);
+    const onEmptied = () => {
+      if (!el.hasAttribute("src")) {
+        setVideoReady(false);
+        setHasVideoFrame(false);
+      }
+    };
 
     const onEndedNative = () => onEnded?.();
 
     el.addEventListener("playing", onPlaying);
     el.addEventListener("loadedmetadata", onLoadedMetadata);
     el.addEventListener("loadeddata", onLoadedData);
+    el.addEventListener("emptied", onEmptied);
     el.addEventListener("ended", onEndedNative);
     return () => {
       el.removeEventListener("playing", onPlaying);
       el.removeEventListener("loadedmetadata", onLoadedMetadata);
       el.removeEventListener("loadeddata", onLoadedData);
+      el.removeEventListener("emptied", onEmptied);
       el.removeEventListener("ended", onEndedNative);
     };
   }, [aspectRatioKey, videoRef, onEnded]);

@@ -50,11 +50,15 @@ const OUTPUT = [
   // At most the platform's 2 minutes (120 999 ms) and the stored-file cap.
   "-t", "121", "-fs", "52428800",
   "-pix_fmt", "yuv420p", "-fpsmax", "30",
+  // 2-second keyframes at 30 fps for responsive mobile seeking (matches client encoders).
+  "-g", "60",
   "-movflags", "+faststart",
 ];
 const SCALE = {
+  // Short side at most 540, long side capped at 1280 so tall phone screen recordings
+  // stay inside H.264 Level 3.1 macroblock limits; never enlarges.
   light:
-    "scale=w='if(gte(iw,ih),-2,trunc(min(540,iw)/2)*2)':h='if(gte(iw,ih),trunc(min(540,ih)/2)*2,-2)'",
+    "scale=w='min(iw,if(gte(iw,ih),1280,540))':h='min(ih,if(gte(iw,ih),540,1280))':force_original_aspect_ratio=decrease:force_divisible_by=2",
   hd: "scale=w='min(iw,if(gte(iw,ih),1920,1080))':h='min(ih,if(gte(iw,ih),1080,1920))':force_original_aspect_ratio=decrease:force_divisible_by=2",
   cover: "scale=w='min(iw,1080)':h='min(ih,1080)':force_original_aspect_ratio=decrease",
 };
@@ -75,9 +79,25 @@ const MODES = {
 };
 
 /** HDR to SDR BT.709 (Hable), when this FFmpeg build has the filters. */
-const TONE_MAP =
-  "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv";
+function toneMapFilter(mode, source) {
+  const inputFallback = [
+    source.needsPrimaries ? "pin=bt2020" : "",
+    source.needsMatrix ? "min=bt2020nc" : "",
+  ]
+    .filter(Boolean)
+    .join(":");
+  const linear = inputFallback
+    ? `zscale=${inputFallback}:t=linear:npl=100`
+    : "zscale=t=linear:npl=100";
+  // JPEG covers expect full (PC) range; H.264 MP4 output uses standard TV range.
+  const out =
+    mode === "cover"
+      ? "zscale=t=bt709:m=bt709:r=pc,format=yuvj420p"
+      : "zscale=t=bt709:m=bt709:r=tv";
+  return `${linear},format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,${out}`;
+}
 const BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
+const UNSPECIFIED_COLOR = /^(?:|unknown|reserved|unspecified)$/;
 const canToneMap = (() => {
   const filters =
     spawnSync("ffmpeg", ["-hide_banner", "-filters"], { encoding: "utf8" }).stdout ?? "";
@@ -87,7 +107,7 @@ const canToneMap = (() => {
   return found;
 })();
 
-/** The first video stream's transfer (HDR: PQ or HLG) and frame rate. */
+/** The first video stream's transfer (HDR: PQ or HLG), color tags and frame rate. */
 function probeVideo(input) {
   const probe = spawnSync(
     "ffprobe",
@@ -97,7 +117,7 @@ function probeVideo(input) {
       "-select_streams",
       "v:0",
       "-show_entries",
-      "stream=color_transfer,avg_frame_rate",
+      "stream=color_transfer,color_primaries,color_space,avg_frame_rate",
       "-of",
       "default=noprint_wrappers=1",
       input,
@@ -105,9 +125,12 @@ function probeVideo(input) {
     { encoding: "utf8", timeout: 30_000 }
   );
   const out = probe.stdout ?? "";
+  const field = (name) => new RegExp(`^${name}=(.*)$`, "m").exec(out)?.[1]?.trim() ?? "";
   const [num, den] = (/avg_frame_rate=(\d+)\/(\d+)/.exec(out) ?? []).slice(1).map(Number);
   return {
     hdr: /color_transfer=(smpte2084|arib-std-b67)/.test(out),
+    needsPrimaries: UNSPECIFIED_COLOR.test(field("color_primaries")),
+    needsMatrix: UNSPECIFIED_COLOR.test(field("color_space")),
     fps: num > 0 && den > 0 ? num / den : 0,
   };
 }
@@ -119,8 +142,12 @@ function videoFilters(mode, input) {
   if (!source.hdr) return ["-vf", SCALE[mode]];
   // Smaller (and at most 30 fps, for a faster source) first: tone mapping
   // works on every pixel, so a 4K 60 fps source would cost several times more.
-  const fps = source.fps > 30.5 ? "fps=30," : "";
-  return ["-vf", `${SCALE[mode]},${fps}${TONE_MAP}`, ...BT709];
+  const fps = mode !== "cover" && source.fps > 30.5 ? "fps=30," : "";
+  return [
+    "-vf",
+    `${SCALE[mode]},${fps}${toneMapFilter(mode, source)}`,
+    ...(mode === "cover" ? [] : BT709),
+  ];
 }
 
 let busy = false;

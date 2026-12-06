@@ -21,6 +21,9 @@ vi.mock("@aws-sdk/client-s3", () => {
   }
   return {
     S3Client: MockS3Client,
+    CopyObjectCommand: class {
+      constructor(public params: unknown) {}
+    },
     PutObjectCommand: class {
       constructor(public params: unknown) {}
     },
@@ -42,6 +45,7 @@ vi.mock("@aws-sdk/client-s3", () => {
 
 import {
   uploadToR2,
+  copyR2Object,
   deleteFromR2,
   deleteManyFromR2,
   hasR2WriteAccess,
@@ -386,6 +390,83 @@ describe("storage service", () => {
       // Should not throw for valid key
       const object = await getR2ObjectBytes("b", "evidence/case-1/object-1");
       expect(object?.bytes).toEqual(new Uint8Array([1, 2, 3]));
+    });
+  });
+
+  describe("Workers S3 handler, 404 reads, and server-side video copies", () => {
+    it("configures FetchHttpHandler on the S3 client for Cloudflare Workers compatibility", async () => {
+      process.env.R2_ACCOUNT_ID = "workers-handler-account";
+      mockSendClientConfigs.length = 0;
+      await deleteFromR2("my-bucket", "media/test");
+      expect(mockSendClientConfigs[0]).toMatchObject({
+        requestHandler: expect.any(Object),
+      });
+    });
+
+    it("returns null from getR2ObjectBytes on 404 / NoSuchKey instead of throwing", async () => {
+      mockSend.mockRejectedValueOnce(
+        Object.assign(new Error("NoSuchKey"), {
+          name: "NoSuchKey",
+          $metadata: { httpStatusCode: 404 },
+        })
+      );
+      await expect(getR2ObjectBytes("my-bucket", "media/missing")).resolves.toBeNull();
+    });
+
+    it("copies objects server-side via CopyObjectCommand and returns false when missing", async () => {
+      mockSend.mockResolvedValueOnce({});
+      await expect(
+        copyR2Object("pub-bucket", "priv-bucket", "media/clip", {
+          contentType: "video/mp4",
+          cacheControl: "private, no-store",
+        })
+      ).resolves.toBe(true);
+      const [command] = mockSend.mock.calls[0] as [{ params: Record<string, unknown> }];
+      expect(command.params).toMatchObject({
+        Bucket: "priv-bucket",
+        Key: "media/clip",
+        CopySource: "pub-bucket/media/clip",
+        MetadataDirective: "REPLACE",
+        ContentType: "video/mp4",
+        CacheControl: "private, no-store",
+      });
+
+      mockSend.mockRejectedValueOnce(
+        Object.assign(new Error("NoSuchKey"), {
+          name: "NoSuchKey",
+          $metadata: { httpStatusCode: 404 },
+        })
+      );
+      await expect(
+        copyR2Object("pub-bucket", "priv-bucket", "media/already-moved", {
+          contentType: "video/mp4",
+          cacheControl: "private, no-store",
+        })
+      ).resolves.toBe(false);
+    });
+
+    it("streams directly between native R2 bindings without arrayBuffer buffering", async () => {
+      const body = new ReadableStream();
+      const get = vi.fn().mockResolvedValue({
+        body,
+        httpMetadata: { contentType: "video/mp4" },
+      });
+      const put = vi.fn().mockResolvedValue({ etag: "copied" });
+      (globalThis as Record<string, unknown>).__env__ = {
+        PUBLIC_BUCKET: { get, put: vi.fn(), head: vi.fn(), delete: vi.fn() },
+        PRIVATE_BUCKET: { get: vi.fn(), put, head: vi.fn(), delete: vi.fn() },
+      };
+
+      await expect(
+        copyR2Object("verifymzansi-public", "verifymzansi-private", "media/clip", {
+          contentType: "video/mp4",
+          cacheControl: "private, no-store",
+        })
+      ).resolves.toBe(true);
+      expect(put).toHaveBeenCalledWith("media/clip", body, {
+        httpMetadata: { contentType: "video/mp4", cacheControl: "private, no-store" },
+      });
+      expect(mockSend).not.toHaveBeenCalled();
     });
   });
 });

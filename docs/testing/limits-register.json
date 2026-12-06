@@ -16313,6 +16313,16 @@
       "file": "database/foundation/current/functions/internal/decide_organisation_registration.sql",
       "contains": "if length(base)<3 then base:='institution'; end if;",
       "reason": "the fallback address of a new institution whose name gives fewer than 3 letters; not a limit on anyone"
+    },
+    {
+      "file": "src/components/ui/media-upload.tsx",
+      "contains": "const FULL_BUFFER_STABILISE_MAX_BYTES = 10 * 1024 * 1024;",
+      "reason": "internal mobile RAM safety threshold deciding when stabiliseFile copies into RAM vs slice-probing; does not reject any file"
+    },
+    {
+      "file": "src/components/ui/media-upload.tsx",
+      "contains": "const PROBE_SLICE_BYTES = 64;",
+      "reason": "number of header bytes read to verify Android file-handle readability without buffering large videos; not a user-facing limit"
     }
   ]
 }
