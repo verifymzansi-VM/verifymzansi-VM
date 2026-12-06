@@ -15,6 +15,14 @@ import { ShieldOverText } from "./shield-over-text";
 
 const PATCHES: TrustPatchKind[] = ["id", "cipc", "seen"];
 
+function Dot() {
+  return (
+    <span aria-hidden="true" className="text-white/35">
+      ·
+    </span>
+  );
+}
+
 /**
  * Desktop-only welcome for the home showroom (owner approved 6 Dec 2026). The
  * showroom sits on the deep-green brand surface; the cards keep their size and
@@ -47,28 +55,33 @@ export function HomeWelcome() {
         <SaFlagStripe className="absolute inset-x-0 bottom-0" />
       </div>
 
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-[11] hidden w-[42%] items-center lg:flex">
-        <div className="pointer-events-auto w-full pl-12 pr-6 xl:pl-20 xl:pr-10 2xl:pl-28">
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-[11] hidden w-[42%] [align-items:safe_center] lg:flex">
+        {/* On short windows (laptops with browser bars) everything tightens and,
+            below 580 px, the patch row goes, so the text never runs under
+            the header or past the flag stripe. */}
+        <div className="pointer-events-auto w-full py-6 pl-12 pr-6 xl:pl-20 xl:pr-10 2xl:pl-28">
           <ShieldOverText />
-          <p className="mt-6 text-[13px] font-semibold uppercase tracking-[0.22em] text-brand-gold-300 xl:mt-8">
-            Sawubona <span className="text-white/35">·</span> Molo{" "}
-            <span className="text-white/35">·</span> Dumela <span className="text-white/35">·</span>{" "}
-            Welkom
+          <p className="mt-6 text-[13px] font-semibold uppercase tracking-[0.22em] text-brand-gold-300 xl:mt-8 [@media(max-height:760px)]:mt-3 [@media(max-height:760px)]:text-xs">
+            <span lang="zu">Sawubona</span> <Dot /> <span lang="xh">Molo</span> <Dot />{" "}
+            <span lang="tn">Dumela</span> <Dot /> <span lang="af">Welkom</span>
           </p>
           {/* The approved positioning statement, as headline and one sentence. */}
-          <p className="mt-4 font-display text-[2.25rem] font-bold leading-[1.06] tracking-[-0.03em] text-white xl:text-[3.1rem]">
+          <p className="mt-4 font-display text-[2.25rem] font-bold leading-[1.06] tracking-[-0.03em] text-white xl:text-[3.1rem] [@media(max-height:760px)]:mt-2 [@media(max-height:760px)]:text-[2rem]">
             Discover, connect and do business{" "}
             <span className="gold-shine text-brand-gold-300">with confidence.</span>
           </p>
-          <p className="mt-5 max-w-[34rem] text-[1.0625rem] leading-7 text-white/75 xl:text-lg xl:leading-8">
+          <p className="mt-5 max-w-[34rem] text-[1.0625rem] leading-7 text-white/75 xl:text-lg xl:leading-8 [@media(max-height:760px)]:mt-3 [@media(max-height:760px)]:text-base [@media(max-height:760px)]:leading-6">
             VerifyMzansi is a trusted South African platform connecting people with businesses,
             products, services, tourism and events from ID-reviewed posters.
           </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3 xl:mt-8">
+          <div className="mt-6 flex flex-wrap items-center gap-3 xl:mt-8 [@media(max-height:760px)]:mt-4">
             <Button
               asChild
               size="lg"
-              className={cn("h-12 rounded-full px-7 font-bold", brandGoldButtonClassName)}
+              className={cn(
+                "h-12 rounded-full px-7 font-bold [@media(max-height:760px)]:h-11",
+                brandGoldButtonClassName
+              )}
             >
               <a href="#latest-posts">
                 Start exploring
@@ -79,7 +92,10 @@ export function HomeWelcome() {
               asChild
               size="lg"
               variant="outline"
-              className={cn("h-12 rounded-full px-6", brandOutlineButtonClassName)}
+              className={cn(
+                "h-12 rounded-full px-6 [@media(max-height:760px)]:h-11",
+                brandOutlineButtonClassName
+              )}
             >
               <Link href="/help/business-verification" prefetch={false}>
                 <ShieldCheck aria-hidden="true" className="mr-1 h-4 w-4" />
@@ -91,7 +107,7 @@ export function HomeWelcome() {
           <ul
             aria-label="Patches on posts"
             data-shield-ignore
-            className="mt-8 flex items-center gap-x-4 border-t border-white/10 pt-5 xl:mt-10"
+            className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-5 xl:mt-10 [@media(max-height:760px)]:mt-4 [@media(max-height:760px)]:pt-3 [@media(max-height:580px)]:hidden"
           >
             {PATCHES.map((kind) => (
               <li key={kind} className="flex items-center gap-2">

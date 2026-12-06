@@ -49,7 +49,10 @@ export function ShieldOverText() {
   }, []);
 
   return (
-    <div ref={ref} className="relative mx-auto h-24 w-24 xl:h-28 xl:w-28">
+    <div
+      ref={ref}
+      className="relative mx-auto h-24 w-24 xl:h-28 xl:w-28 [@media(max-height:760px)]:h-16 [@media(max-height:760px)]:w-16"
+    >
       {/* A soft gold halo sets the shield apart from the green. */}
       <div
         aria-hidden="true"
@@ -61,7 +64,6 @@ export function ShieldOverText() {
         width={352}
         height={352}
         unoptimized
-        priority
         className="relative h-full w-full object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.4)]"
       />
     </div>
