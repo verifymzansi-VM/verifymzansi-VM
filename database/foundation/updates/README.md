@@ -10381,17 +10381,44 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   after: "already applied", counts 0; production fingerprint after it
   (fingerprint.sql, read-only, after all three updates) matched the full replay
   (except the known schema grant difference)
-- `20261206090100_money_lost_days_packages_follow_ups.sql`: pending; apply-first
-  (apply in production, then merge)
-- `20261206090200_staff_governance_accounts_alerts_retention.sql`: pending;
-  apply-first (apply in production, then merge)
-- `20261206090300_moderation_queue_checks_reviewer_once.sql`: pending;
-  apply-first (before its pull request merges; it adds nothing the live website
-  could reject)
-- `20261206090400_session_limits_and_member_second_step.sql`: pending;
-  website-first (apply straight after its pull request merges and deploys)
-- `20261206092356_social_share_postings.sql`: pending; apply-first (applied in
-  production on 2026-12-06, ahead of the four earlier pending updates; recorded
-  once they are applied too)
+- `20261206090100_money_lost_days_packages_follow_ups.sql`: applied 2026-12-06
+  11:38 UTC; apply-first, owner-approved, before PR #498 merged; Supabase SQL
+  editor (built-in browser); file from raw GitHub at 117578e0 with sha256
+  checked in the page (update f3e4372a4b28e5738efc4fd5); result "Success";
+  production fingerprint after it (fingerprint.sql, read-only, after all five
+  updates of 6 December) matched the full replay (except the known schema grant
+  difference)
+- `20261206090200_staff_governance_accounts_alerts_retention.sql`: applied
+  2026-12-06 11:38 UTC; apply-first, owner-approved, before PR #498 merged;
+  Supabase SQL editor (built-in browser); file from raw GitHub at 117578e0 with
+  sha256 checked in the page (update 666220c44a415ffad3567a57); result
+  "Success"; production fingerprint after it (fingerprint.sql, read-only, after
+  all five updates of 6 December) matched the full replay (except the known
+  schema grant difference)
+- `20261206090300_moderation_queue_checks_reviewer_once.sql`: applied 2026-12-06
+  11:39 UTC; apply-first, owner-approved, before PR #498 merged; Supabase SQL
+  editor (built-in browser); file from raw GitHub at 117578e0 with sha256
+  checked in the page (update ed1af7787b7a8f2b4f12d409); preflight before:
+  "update not applied; posts waiting for review: 0"; after: "already applied", 0
+  waiting; production fingerprint after it (fingerprint.sql, read-only, after
+  all five updates of 6 December) matched the full replay (except the known
+  schema grant difference)
+- `20261206090400_session_limits_and_member_second_step.sql`: applied 2026-12-06
+  14:15 UTC; website-first, owner-approved, after the website release with PR
+  #498 was deployed (13:20 UTC run); Supabase SQL editor (built-in browser);
+  file from raw GitHub at e30acecf with sha256 checked in the page (update
+  421b9868218daa02f46d8b95); read-only check before: internal.member_second_step
+  absent, the five replaced functions had their reviewed bodies, 5 sessions,
+  none past the limits; after: internal.member_second_step exists and the five
+  bodies changed, 5 sessions; production fingerprint after it (fingerprint.sql,
+  read-only, 14:17 UTC, after all five updates of 6 December) matched the full
+  replay (except the known schema grant difference)
+- `20261206092356_social_share_postings.sql`: applied 2026-12-06 12:27 UTC;
+  exact apply time not recorded, this is the latest possible time (absent at the
+  11:39 production capture, and PR #499 merged at 12:27); apply-first, applied
+  by the session that built PR #499; confirmed read-only afterwards
+  (private.social_share_posting_events exists); production fingerprint after it
+  (fingerprint.sql, read-only, 14:17 UTC, after all five updates of 6 December)
+  matched the full replay (except the known schema grant difference)
 
 <!-- applied-register:end -->
