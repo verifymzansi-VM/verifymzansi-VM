@@ -6,7 +6,8 @@ legal points are research-based recommendations the owner accepted, not legal
 advice. Sharing questions go to the Information Officer.
 
 The posts we may share are listed on the staff page `/admin/social-sharing`
-(admins only).
+(admins only). For each one it gives the photos and videos to download, a ready
+caption and the tagged link for each account, and records where staff posted it.
 
 ## Our accounts
 
@@ -56,8 +57,7 @@ in their dashboard. Nothing is preselected, and a missing answer counts as no.
 - **Share only posts whose answer is Yes and that are live and approved.** Check
   the staff page Social sharing (`/admin/social-sharing`, admins only; it reads
   `api.list_shareable_posts`) on the day you share, and take down every post in
-  its "Take down" list. Until that page is live, share a customer's post only
-  with their written consent.
+  its "Take down" list.
 - **Never add** a phone number, email address, ID number, selfie, home address
   or special personal information (for example health, religion or biometric
   details).
@@ -77,7 +77,11 @@ in their dashboard. Nothing is preselected, and a missing answer counts as no.
   and "Seen by VerifyMzansi".
 - Never use "verified", "trusted", "guaranteed" or "safe" about a business.
 - Every customer share says "Listed on VerifyMzansi".
-- **Prices:** "Price as at [date]", or leave them out.
+- The staff page's caption uses the poster's title and town exactly as posted.
+  When they contain one of the words above, the page says so: check the caption
+  reads as the poster's words, or write your own.
+- **Prices:** "Price as at [date]", or leave them out. The staff page's caption
+  dates the price, for example "R850 (price as at 6 Dec 2026)".
 - **Labels:** add "#ad" or the platform's paid-partnership label whenever the
   customer paid anything for that share, interview or programme. If in doubt,
   add "#ad".
@@ -86,20 +90,24 @@ in their dashboard. Nothing is preselected, and a missing answer counts as no.
 
 ## Publication log
 
-Keep a log of every share. Only admins can open it (where it lives is still open
-with the owner).
+The log lives on the staff page `/admin/social-sharing` (admins only). After
+posting a post on one of our accounts, press "Mark as posted on [account]";
+after taking it down, press "Removed from [account]".
 
-- Record the post id, platform, URL, date published and date removed. No account
-  id.
-- Delete entries 12 months after the share is removed.
-- For a data request, search the log by the member's post ids.
+- Each mark records the post, the account, the staff member and the time. It
+  holds no share URL and no member's account id.
+- The record of a share is deleted 12 months after the share was removed. A
+  share still on an account is kept.
+- For a data request, search the page by the member's posts.
 
 ## Removals
 
 - When a poster switches to No, asks for removal, the post ends or the account
   closes, remove the share within 5 working days and log it.
-- **Twice a week**, compare the log with `api.list_shareable_posts`, remove
-  anything no longer listed, and act on every `withdrawn_recently` entry.
+- **Twice a week**, open the staff page and work through its "Take down" list:
+  it names each account a post is still on, also posts that ended, were hidden
+  or deleted, or changed to no more than 30 days ago ("Still on our accounts").
+  Remove each share, then press "Removed from [account]".
 - Restricted members object through `/dsar`; staff remove their shares within 5
   working days.
 

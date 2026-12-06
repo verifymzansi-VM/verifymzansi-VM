@@ -2,6 +2,89 @@
   "about": "Every limit the system enforces, where it is enforced and the test that proves it. Checked by scripts/check-limits-register.mjs (CI job foundation-replay); see docs/testing/limits-register.md.",
   "limits": [
     {
+      "id": "LIM-APP-admin-social-sharing",
+      "title": "Request body cap for /api/admin/social-sharing",
+      "value": 1024,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/app/api/admin/social-sharing/route.ts",
+          "contains": "maxBytes: 1024"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/__tests__/limits/route-body-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-social-sharing",
+      "title": "Shared rate limit for \"admin:social-sharing\"",
+      "value": "60 per minute",
+      "category": "rate",
+      "action": "admin:social-sharing",
+      "tiers": [
+        {
+          "limit": 60,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:social-sharing\": [{ limit: 60, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-list_social_share_postings",
+      "title": "internal.list_social_share_postings: limit 1 to 2000",
+      "value": "1 to 2000",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/list_social_share_postings.sql",
+          "symbol": "internal.list_social_share_postings",
+          "contains": "if p_limit is null or p_limit not between 1 and 2000 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share-postings.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-retention_social_share-postings",
+      "title": "internal.retention_social_share: the record of a share on our social media accounts (its removal and every earlier mark for that post and account) is deleted 12 months after the share was removed; a current posted mark is kept",
+      "value": "12 months",
+      "category": "retention",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/retention_social_share.sql",
+          "symbol": "internal.retention_social_share",
+          "contains": "and r.recorded_at < statement_timestamp() - interval '12 months'"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share-postings.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-APP-foundation-social-share",
       "title": "Request body cap for /api/foundation/social-share",
       "value": 1024,
@@ -16585,6 +16668,11 @@
       "file": "src/app/admin/governance/roles/page.tsx",
       "contains": "const STAFF_PAGE_SIZE = 50;",
       "reason": "display page size, not an enforced limit"
+    },
+    {
+      "file": "src/app/admin/social-sharing/page.tsx",
+      "contains": "const PAGE_SIZE = 12;",
+      "reason": "display page size (post cards per page, each reading its photos and videos), not an enforced limit"
     },
     {
       "file": "src/app/admin/payments/page.tsx",
