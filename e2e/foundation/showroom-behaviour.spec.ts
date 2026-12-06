@@ -129,10 +129,16 @@ test.describe("area showrooms", () => {
       await page.waitForLoadState("networkidle").catch(() => {});
       const welcome = page.getByTestId("category-showroom");
       await expect(welcome).toBeVisible();
-      // Phones: no carousel; the swipe button (Video mode) is the one main button.
+      // Phones: no carousel; the swipe button (Video mode) is the one main button
+      // when the area has posts.
       await expect(welcome.getByTestId("category-showroom-deck")).toBeHidden();
       await expect(welcome.getByRole("link", { name: /^explore /i })).toBeHidden();
       const videoMode = welcome.getByRole("link", { name: /^swipe through /i });
+      if (!area.hasShowroomPosts) {
+        // Nothing to swipe through: the listings' empty box carries the main button.
+        await expect(videoMode).toHaveCount(0);
+        return;
+      }
       await expect(videoMode).toBeVisible();
       const box = await videoMode.boundingBox();
       expect(box).not.toBeNull();

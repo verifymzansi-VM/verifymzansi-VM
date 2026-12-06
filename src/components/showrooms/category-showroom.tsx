@@ -1,4 +1,4 @@
-import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { cache, Suspense, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { feedSourceAttribute } from "@/lib/feed/session";
@@ -13,6 +13,9 @@ import { CategoryExploreButton } from "./category-explore-button";
 import { CategoryVideoModeButton } from "./category-video-mode-button";
 import { CategoryShowroomDeck } from "./category-showroom-deck";
 import { preloadShowroomBackground } from "./showroom-section-shell";
+
+/** One read of the area's posts per request, shared by the deck and the swipe button. */
+const loadAreaItems = cache((vertical: CategoryShowroomVertical) => loadShowroomItems(vertical));
 
 /** Same split as the showroom artwork: portrait phones get the mobile file, the rest this one. */
 const DESKTOP_ARTWORK_MEDIA = "(min-width: 768px), (orientation: landscape)";
@@ -151,7 +154,11 @@ function Actions({
   return (
     <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
       {/* Phones and tablets: Video mode is the one thing to press. */}
-      <CategoryVideoModeButton label={content.swipeLabel} className={primary} />
+      <Suspense
+        fallback={<CategoryVideoModeButton label={content.swipeLabel} className={primary} />}
+      >
+        <SwipeButton vertical={vertical} label={content.swipeLabel} className={primary} />
+      </Suspense>
       {/* Desktop: open the post viewer on the deck's front post. */}
       <CategoryExploreButton
         frontKey={vertical}
@@ -171,8 +178,27 @@ function Actions({
   );
 }
 
+/**
+ * The phone's main button, shown while the area's posts load. An area with no
+ * posts has nothing to swipe through, so the button goes and the listings'
+ * empty box ("Post a listing") is the screen's one main button (group 66).
+ */
+async function SwipeButton({
+  vertical,
+  label,
+  className,
+}: {
+  vertical: CategoryShowroomVertical;
+  label: string;
+  className: string;
+}) {
+  const items = await loadAreaItems(vertical);
+  if (items.length === 0) return null;
+  return <CategoryVideoModeButton label={label} className={className} />;
+}
+
 export async function ShowroomDeck({ vertical }: { vertical: CategoryShowroomVertical }) {
-  const items = await loadShowroomItems(vertical);
+  const items = await loadAreaItems(vertical);
   if (items.length === 0) return null;
   return (
     <CategoryShowroomDeck items={items} surface={`showroom:${vertical}`} frontKey={vertical} />

@@ -19,7 +19,7 @@ const routes: MediaRoute[] = [
   {
     name: "mzansi-market",
     path: "/mzansi-market",
-    readySelector: 'a[href^="/listing/"]',
+    readySelector: 'a[href^="/listing/"]:visible',
     apiPattern: "**/api/listings**",
     apiPath: "/api/listings",
     body: {
@@ -62,7 +62,7 @@ const routes: MediaRoute[] = [
   {
     name: "mzansi-business",
     path: "/mzansi-business",
-    readySelector: 'a[href^="/mzansi-business/"]',
+    readySelector: 'a[href^="/mzansi-business/"]:visible',
     apiPattern: "**/api/businesses**",
     apiPath: "/api/businesses",
     body: {
@@ -96,7 +96,7 @@ const routes: MediaRoute[] = [
   {
     name: "promotions",
     path: "/tourism-events?tab=events&type=event",
-    readySelector: 'a[href^="/tourism-events/"]',
+    readySelector: 'a[href^="/tourism-events/"]:visible',
     apiPattern: "**/api/promotions**",
     apiPath: "/api/promotions",
     body: {
@@ -168,6 +168,7 @@ async function gotoReady(page: Page, route: MediaRoute) {
   });
 
   await page.goto(route.path, { waitUntil: "domcontentloaded" });
+  // :visible skips the area welcome's desktop deck, which phones keep hidden.
   await page.locator(route.readySelector).first().waitFor({ state: "visible" });
   await page.waitForLoadState("networkidle").catch(() => {});
 }
