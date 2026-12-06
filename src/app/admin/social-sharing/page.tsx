@@ -57,8 +57,8 @@ type Marks = Partial<Record<SocialPlatform, PostingMark>>;
 export default async function SocialSharingPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ page?: string | string[] }>;
-} = {}) {
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
   await requireStaff("social:share");
   let posts: ShareablePosts;
   let postings: SocialSharePostings;
@@ -103,7 +103,7 @@ export default async function SocialSharingPage({
     if (!item.shareable && !withdrawnIds.has(item.postId) && !shareableIds.has(item.postId))
       stillUp.set(item.postId, stillUp.get(item.postId) ?? item);
 
-  const raw = (await searchParams)?.page;
+  const raw = (await searchParams).page;
   const pages = Math.max(1, Math.ceil(posts.shareable.length / PAGE_SIZE));
   const requested = Number(Array.isArray(raw) ? raw[0] : raw);
   const page = Number.isInteger(requested) && requested >= 1 && requested <= pages ? requested : 1;

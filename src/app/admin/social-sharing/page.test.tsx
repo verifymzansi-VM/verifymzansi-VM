@@ -96,6 +96,8 @@ const kit = {
   ],
 };
 
+const noParams = { searchParams: Promise.resolve({}) };
+
 describe("SocialSharingPage", () => {
   afterEach(() => vi.useRealTimers());
   beforeEach(() => {
@@ -114,7 +116,7 @@ describe("SocialSharingPage", () => {
   });
 
   it("needs social:share (admins only)", async () => {
-    render(await SocialSharingPage());
+    render(await SocialSharingPage(noParams));
     expect(staffGuard.requireStaff).toHaveBeenCalledWith("social:share");
     expect(screen.getByRole("heading", { level: 1, name: "Social sharing" })).toBeVisible();
     expect(screen.getByText("Nothing to take down.")).toBeVisible();
@@ -132,7 +134,7 @@ describe("SocialSharingPage", () => {
       items: [mark(live, "facebook")],
       truncated: false,
     });
-    render(await SocialSharingPage());
+    render(await SocialSharingPage(noParams));
     const share = screen.getByRole("region", { name: "May be shared" });
     const title = "Ridges Village - cabin stay";
     expect(
@@ -188,7 +190,7 @@ describe("SocialSharingPage", () => {
       truncated: false,
     });
     readSocialShareKit.mockRejectedValue(new Error("down"));
-    render(await SocialSharingPage());
+    render(await SocialSharingPage(noParams));
     expect(screen.getByText(/Photos, videos and the caption could not be loaded/)).toBeVisible();
     expect(screen.getByText("Not posted on our accounts yet.")).toBeVisible();
     expect(
@@ -203,7 +205,7 @@ describe("SocialSharingPage", () => {
       truncated: false,
     });
     readSocialShareKit.mockResolvedValue({ ...kit, title: "Trusted plumber", videos: [] });
-    render(await SocialSharingPage());
+    render(await SocialSharingPage(noParams));
     expect(
       (screen.getByLabelText("Caption for Trusted plumber") as HTMLTextAreaElement).value
     ).toMatch(/^Trusted plumber · Tourism & Events/);
@@ -256,7 +258,7 @@ describe("SocialSharingPage", () => {
       ],
       truncated: false,
     });
-    render(await SocialSharingPage());
+    render(await SocialSharingPage(noParams));
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Take down", "May be shared"]);
     const takeDown = screen.getByRole("region", { name: "Take down" });
@@ -295,7 +297,7 @@ describe("SocialSharingPage", () => {
       items: [mark(other, "facebook", { title: "Bicycle", publicPath: null, shareable: false })],
       truncated: false,
     });
-    render(await SocialSharingPage());
+    render(await SocialSharingPage(noParams));
     const takeDown = screen.getByRole("region", { name: "Take down" });
     expect(within(takeDown).queryByRole("link")).toBeNull();
     expect(
@@ -340,7 +342,7 @@ describe("SocialSharingPage", () => {
   it("says when a list reached its limit", async () => {
     readShareablePosts.mockResolvedValue({ shareable: [], withdrawnRecently: [], truncated: true });
     readSocialSharePostings.mockResolvedValue({ items: [], truncated: true });
-    render(await SocialSharingPage());
+    render(await SocialSharingPage(noParams));
     expect(screen.getByText(/Showing the newest 500/)).toBeVisible();
     expect(screen.getByText(/every share to take down first/)).toBeVisible();
   });
@@ -349,13 +351,13 @@ describe("SocialSharingPage", () => {
     readShareablePosts.mockRejectedValue(
       new FoundationStaffCommandError(403, "Verify again", true)
     );
-    await expect(SocialSharingPage()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(SocialSharingPage(noParams)).rejects.toThrow("NEXT_REDIRECT");
     expect(redirectMock).toHaveBeenCalledWith("/staff/two-step?next=%2Fadmin%2Fsocial-sharing");
   });
 
   it("does not claim an empty list when a read fails", async () => {
     readSocialSharePostings.mockRejectedValue(new Error("down"));
-    render(await SocialSharingPage());
+    render(await SocialSharingPage(noParams));
     expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
     expect(screen.queryByText("No posts may be shared right now.")).toBeNull();
   });
