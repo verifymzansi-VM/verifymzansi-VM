@@ -2,6 +2,189 @@
   "about": "Every limit the system enforces, where it is enforced and the test that proves it. Checked by scripts/check-limits-register.mjs (CI job foundation-replay); see docs/testing/limits-register.md.",
   "limits": [
     {
+      "id": "LIM-APP-foundation-social-share",
+      "title": "Request body cap for /api/foundation/social-share",
+      "value": 1024,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/lib/foundation/social-share-choices.ts",
+          "contains": "maxBytes: 1024"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/__tests__/limits/route-body-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-account-social-share",
+      "title": "Shared rate limit for \"account:social-share\"",
+      "value": "30 per minute, 500 per day",
+      "category": "rate",
+      "action": "account:social-share",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        },
+        {
+          "limit": 500,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"account:social-share\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-list_shareable_posts-withdrawn",
+      "title": "internal.list_shareable_posts: a change to no after a yes stays on the staff list for 30 days",
+      "value": "30 days",
+      "category": "expiry",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/list_shareable_posts.sql",
+          "symbol": "internal.list_shareable_posts",
+          "contains": "where not l.granted and l.recorded_at > statement_timestamp() - interval '30 days'"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-retention_social_share-closed",
+      "title": "internal.retention_social_share: social media sharing choices are deleted 30 days after the account closes, unless a legal hold is open",
+      "value": "30 days",
+      "category": "retention",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/retention_social_share.sql",
+          "symbol": "internal.retention_social_share",
+          "contains": "where x.closed_at <= statement_timestamp() - interval '30 days'"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-set_my_post_social_share_choice",
+      "title": "internal.set_my_post_social_share_choice: at most 200 dashboard yeses to social media sharing per account in 24 hours",
+      "value": 200,
+      "unit": "per 24 hours",
+      "category": "rate",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/set_my_post_social_share_choice.sql",
+          "symbol": "internal.set_my_post_social_share_choice",
+          "contains": "if recent >= 200 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-list_shareable_posts",
+      "title": "internal.list_shareable_posts: limit 1 to 500",
+      "value": "1 to 500",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/list_shareable_posts.sql",
+          "symbol": "internal.list_shareable_posts",
+          "contains": "if p_limit is null or p_limit not between 1 and 500 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-export_social_share",
+      "title": "internal.frontend_privacy_export_data: social_share_choices holds the latest answer of at most 2000 posts",
+      "value": "limit 2000",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/frontend_privacy_export_data.sql",
+          "symbol": "internal.frontend_privacy_export_data",
+          "contains": "order by l.recorded_at desc,l.id limit 2000) c$q$),"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-export_social_share-history",
+      "title": "internal.frontend_privacy_export_data: social_share_history holds the 2000 most recent answers",
+      "value": "limit 2000",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/frontend_privacy_export_data.sql",
+          "symbol": "internal.frontend_privacy_export_data",
+          "contains": "where account_id=$1 order by recorded_at desc,id limit 2000) h$q$),"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-retention_social_share",
+      "title": "internal.retention_social_share: limit 1 to 5000",
+      "value": "1 to 5000",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/retention_social_share.sql",
+          "symbol": "internal.retention_social_share",
+          "contains": "if p_limit is null or p_limit not between 1 and 5000 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-social-share.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-APP-foundation-partner-code",
       "title": "Request body cap for /api/foundation/partner/code",
       "value": 1024,
@@ -1933,13 +2116,13 @@
     {
       "id": "LIM-F-claim_supported_notification_outbox",
       "title": "internal.claim_supported_notification_outbox: supported mail kinds required",
-      "value": "1 to 34",
+      "value": "1 to 35",
       "category": "cap",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/claim_supported_notification_outbox.sql",
           "symbol": "internal.claim_supported_notification_outbox",
-          "contains": "if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 34 or coalesce(array_ndims(p_supported_kinds),0)<>1"
+          "contains": "if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 35 or coalesce(array_ndims(p_supported_kinds),0)<>1"
         }
       ],
       "tests": [

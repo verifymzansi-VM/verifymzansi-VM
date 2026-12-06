@@ -1,4 +1,4 @@
-// The public site must not promise what the Terms (posting-v7) or the live
+// The public site must not promise what the Terms (posting-v8) or the live
 // product do not: paid add-ons were removed (item 37), the sponsor offer can be
 // hidden (src/lib/hidden-features.ts), and the free first post is described as
 // the Terms' "Free first post & visibility" section describes it.
@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { BillingFaq } from "@/components/billing/billing-faq";
 import { PricingOffers } from "@/components/billing/pricing-offers";
 import { INDIVIDUAL_SLOT_LIMIT, POSTS_PER_SLOT_PER_30_DAYS } from "@/lib/billing/slot-checkout";
-import postingTermsV7 from "@/lib/legal/terms-documents/posting-v7.json";
+import postingTermsV8 from "@/lib/legal/terms-documents/posting-v8.json";
 import { TrialPolicy } from "@/components/billing/trial-policy";
 import { getPlanFeatureItems, PLANS, RETAIL_OFFERS } from "@/lib/constants/pricing";
 import type { PublicSponsor } from "@/lib/organisations/sponsors";
@@ -111,7 +111,7 @@ describe("paid add-ons (removed, item 37)", () => {
 });
 
 describe("the pricing page's offers (Terms: Pricing)", () => {
-  const terms = JSON.stringify(postingTermsV7);
+  const terms = JSON.stringify(postingTermsV8);
   const offers = RETAIL_OFFERS.map((offer) => ({
     ...offer,
     planIds: { MZANSI_MARKET: "p", MZANSI_BUSINESS: "p", PROMOTIONS_EVENTS: "p" },

@@ -5,7 +5,9 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { BRAND_SHIELD_LARGE_SRC, BrandMark } from "@/components/brand/brand-mark";
 import { SaFlagStripe } from "@/components/brand/sa-flag-stripe";
+import { OfficialSocialLinks } from "@/components/shared/official-social-links";
 import { Button } from "@/components/ui/button";
+import { getPublicRuntimeConfig } from "@/lib/public-runtime-config";
 
 interface PrelaunchBannerDialogProps {
   open: boolean;
@@ -13,6 +15,10 @@ interface PrelaunchBannerDialogProps {
 }
 
 export function PrelaunchBannerDialog({ open, onClose }: PrelaunchBannerDialogProps) {
+  // Browser only (loaded with ssr: false, opened after hydration), so the
+  // links come from the page's runtime config without a hydration mismatch.
+  const { officialSocialLinks } = getPublicRuntimeConfig();
+
   return (
     // Not modal: a modal marks the rest of the page aria-hidden, which breaks the
     // hydration of streamed sections that arrive while it is open. The overlay
@@ -74,6 +80,13 @@ export function PrelaunchBannerDialog({ open, onClose }: PrelaunchBannerDialogPr
               Or press{" "}
               <kbd className="rounded border border-white/25 px-1.5 py-0.5 font-sans">Esc</kbd>
             </p>
+
+            <OfficialSocialLinks
+              links={officialSocialLinks}
+              variant="row"
+              title="Follow us for launch news and updates"
+              className="mt-6 w-full"
+            />
           </div>
 
           <DialogPrimitive.Close

@@ -90,6 +90,7 @@ docs/*
 !docs/playbooks/
 !docs/playbooks/sentry-bug-finding.md
 !docs/admin-access-inventory.md
+!docs/social-media-guide.md
 !docs/runbooks/
 !docs/runbooks/admin-provisioning.md
 !docs/testing/

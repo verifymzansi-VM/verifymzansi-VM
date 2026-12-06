@@ -315,6 +315,11 @@ test.describe("showroom to contact the seller", () => {
           body: JSON.stringify({
             postRequestId: crypto.randomUUID(),
             postingTerms: { version: terms.version, document_hash: terms.document_hash },
+            // The social media sharing answer the create forms require while
+            // the terms offer sharing (src/lib/social-share.ts).
+            ...(["posting-v8"].includes(terms.version)
+              ? { socialShare: { granted: false, wording_version: "social-share-2026-12" } }
+              : {}),
             title,
             description:
               "Synthetic open day at the workshop, used by the foundation browser tests.",

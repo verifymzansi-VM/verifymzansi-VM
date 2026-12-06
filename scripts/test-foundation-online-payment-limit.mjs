@@ -407,10 +407,11 @@ try {
   if (later.length) {
     applySteps(database, later);
     await check("later updates keep the limit and posting-v5 (or a later version)", () => {
-      // 20261123225900_posting_terms_v6.sql makes posting-v6 current, and
-      // 20261203225627_posting_terms_v7.sql posting-v7.
+      // 20261123225900_posting_terms_v6.sql makes posting-v6 current,
+      // 20261203225627_posting_terms_v7.sql posting-v7 and
+      // 20261205214600_posting_terms_v8.sql posting-v8.
       const terms = currentTerms();
-      if (terms.version === "posting-v6" || terms.version === "posting-v7")
+      if (["posting-v6", "posting-v7", "posting-v8"].includes(terms.version))
         assert.equal(terms.document_hash, CATALOGUE.versions[terms.version]);
       else assert.deepEqual(terms, V5);
     });

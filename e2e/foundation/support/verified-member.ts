@@ -327,6 +327,11 @@ export async function submitBusiness(
         body: JSON.stringify({
           postRequestId: crypto.randomUUID(),
           postingTerms: { version: ticked.version, document_hash: ticked.document_hash },
+          // The social media sharing answer the create forms require while
+          // the terms offer sharing (src/lib/social-share.ts).
+          ...(["posting-v8"].includes(ticked.version)
+            ? { socialShare: { granted: false, wording_version: "social-share-2026-12" } }
+            : {}),
           business_name: name,
           slug,
           business_type: "online_only",

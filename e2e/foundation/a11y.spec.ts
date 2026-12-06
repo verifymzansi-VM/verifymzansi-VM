@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { E2E_FIXTURE } from "../../scripts/lib/foundation-e2e-target.mjs";
 import { registerKeyboardA11yChecks } from "../support/keyboard-a11y";
 import { browserSessionCookies, readTestCopy } from "./support/test-copy";
-import { registerVerifiedMember } from "./support/verified-member";
+import { registerVerifiedMember, submitBusiness } from "./support/verified-member";
 
 // axe-core (WCAG 2.1 A/AA) on the public pages of the restored website in
 // foundation mode, moved from the stub suite's e2e/a11y.spec.ts (PORTING.md).
@@ -38,10 +38,14 @@ const darkModePages = publicPages.filter((page) =>
   ["homepage", "mzansi-market", "mzansi-business", "tourism-events"].includes(page.name)
 );
 
-async function expectNoSeriousViolations(page: Page, name: string): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-    .analyze();
+async function expectNoSeriousViolations(
+  page: Page,
+  name: string,
+  include?: string
+): Promise<void> {
+  let builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]);
+  if (include) builder = builder.include(include);
+  const results = await builder.analyze();
 
   for (const v of results.violations) {
     console.warn(`${name}: [${v.impact}] ${v.id}: ${v.description} (${v.nodes.length} instances)`);
@@ -212,5 +216,34 @@ test.describe("posting form keeps the focused field in view (WCAG 2.4.11)", () =
     }
     expect(checked).toBeGreaterThan(5);
     expect(obscured).toEqual([]);
+  });
+});
+
+test.describe("social media sharing question", () => {
+  test("the My posts sharing control has no serious a11y violations", async ({ context, page }) => {
+    test.setTimeout(120_000);
+    const member = await registerVerifiedMember("sharecheck");
+    const session = await browserSessionCookies(readTestCopy(), member);
+    await context.addCookies(session.cookies.map((cookie) => ({ ...cookie, url: APP_ORIGIN })));
+    await page.goto("/dashboard");
+    const ref = member.id.slice(0, 8);
+    const submitted = await submitBusiness(
+      page,
+      `Sharing Check Studio ${ref}`,
+      `share-a11y-${ref}`
+    );
+    expect(submitted.status).toBe(200);
+
+    await page.goto("/dashboard/listings");
+    await page.getByRole("tab", { name: /In review/ }).click();
+    await page
+      .getByRole("button", { name: /^Change social media sharing for/ })
+      .first()
+      .click();
+    const question = page.getByRole("group", { name: "Share this post on our social media?" });
+    await expect(question).toBeVisible();
+    await expect(question.getByRole("radio")).toHaveCount(2);
+    // Only the sharing control: the rest of My posts is not part of this change.
+    await expectNoSeriousViolations(page, "My posts sharing control", "[data-social-share-line]");
   });
 });
