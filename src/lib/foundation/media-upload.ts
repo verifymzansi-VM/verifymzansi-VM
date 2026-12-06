@@ -339,7 +339,9 @@ async function uploadCheckedMedia(
     try {
       scrubVideoLocationMetadata(bytes);
     } catch {
-      throw new FoundationMediaError(400);
+      // A file the location scrub cannot read (a damaged or hand-made MP4,
+      // which log and convert modes let past the rule) is told what to do.
+      throw new FoundationMediaError(400, "video_format", VIDEO_RULE_MESSAGE);
     }
   }
   const dimensions = kind === "image" ? getImageDimensions(bytes) : null;

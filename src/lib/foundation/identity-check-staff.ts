@@ -55,6 +55,7 @@ const caseResult = z.object({
         "with_staff",
         "declined",
       ]),
+      submission_id: z.uuid().nullable(),
       reasons: z.array(z.string().max(40)).max(20),
       created_at: timestamp,
       finished_at: timestamp.nullable(),
@@ -173,12 +174,15 @@ export function identityCheckSettingRefusal(error: unknown): FoundationRefusal |
 }
 
 /**
- * The latest automatic check of a case the caller holds (null when the case
- * had none). Best effort: the case view works without it.
+ * The latest automatic check of a case the caller holds, when it is the check
+ * of the submission under review (null when the case had none, or the latest
+ * check belongs to another submission or never made one). Best effort: the
+ * case view works without it.
  */
 export async function readIdentityCheckForCase(
   api: FoundationAuthenticatedApi,
-  caseId: string
+  caseId: string,
+  submissionId: string
 ): Promise<IdentityCheckForCase | null> {
   const { data, error } = await api.rpc(
     "get_identity_check_for_case",
@@ -187,7 +191,7 @@ export async function readIdentityCheckForCase(
   );
   if (error) throw Object.assign(new Error("Identity check read failed"), { cause: error });
   const check = parse(caseResult, data).check;
-  return check
+  return check && check.submission_id === submissionId
     ? {
         status: check.status,
         reasons: check.reasons,

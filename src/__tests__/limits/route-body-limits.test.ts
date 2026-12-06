@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as HiddenFeatures from "@/lib/hidden-features";
 import type * as RequestBody from "@/lib/utils/request-body";
 import type * as RateLimit from "@/lib/utils/rate-limit";
 import type * as RecoveryBinding from "@/lib/foundation/recovery-binding";
@@ -40,7 +39,6 @@ import { POST as partnerCode } from "@/app/api/foundation/partner/code/route";
 import { POST as socialShare } from "@/app/api/foundation/social-share/route";
 import { POST as postingTerms } from "@/app/api/foundation/posting-terms/route";
 import { POST as foundationReports } from "@/app/api/foundation/reports/route";
-import { POST as verificationReview } from "@/app/api/foundation/verification/review/route";
 import { POST as bindingsVerify } from "@/app/api/internal/bindings/verify/route";
 import { handleFoundationBillingRoute } from "@/lib/foundation/billing-route";
 import { handleNativeCipcStaffAction } from "@/lib/foundation/cipc-commands";
@@ -139,11 +137,6 @@ vi.mock("@/lib/utils/rate-limit", async (importOriginal) => ({
   checkRateLimit: async () => ({ limited: false }),
   checkLocalRateLimit: () => ({ limited: false }),
   getClientRateLimitIdentity: () => ({ key: "client" }),
-}));
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  SHOW_ENGAGEMENT_TOTALS: true,
-  SHOW_ACCOUNT_DELETION: true,
 }));
 vi.mock("@opennextjs/cloudflare", () => {
   const context = { env: { HEALTH_DIAGNOSTIC_TOKEN: "d".repeat(32) } };
@@ -267,7 +260,6 @@ const ROUTES: Array<[string, number, Route]> = [
     131072,
     (r) => handleRestoredPostMutation(r, "listings"),
   ],
-  ["LIM-APP-foundation-verification-review", 4096, verificationReview],
   ["LIM-APP-internal-bindings-verify", 8192, bindingsVerify],
 ];
 

@@ -41,7 +41,8 @@ export function HomeAboutSection() {
             >
               Know who you&rsquo;re dealing with.
             </h2>
-            <p className="mt-3 text-[15px] leading-7 text-muted-foreground sm:text-base">
+            {/* Desktop leaves this out: the welcome at the top already says it (group 982). */}
+            <p className="mt-3 text-[15px] leading-7 text-muted-foreground sm:text-base lg:hidden">
               VerifyMzansi connects people with businesses, products, services, tourism and events
               from ID-reviewed posters. Discover, connect and do business with confidence.
             </p>
@@ -60,7 +61,8 @@ export function HomeAboutSection() {
           </Button>
         </div>
 
-        <ul aria-label="Verification patches" className="grid gap-4 sm:grid-cols-3">
+        {/* Desktop leaves the patches out: the welcome at the top shows them. */}
+        <ul aria-label="Verification patches" className="grid gap-4 sm:grid-cols-3 lg:hidden">
           {BUSINESS_STICKER_SUMMARIES.map(({ key, name, summary }) => (
             <li
               key={key}

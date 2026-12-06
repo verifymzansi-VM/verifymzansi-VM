@@ -162,6 +162,36 @@ describe("usePostDraftAutosave", () => {
     expect(methods().slice(-2)).toEqual(["PUT", "DELETE"]);
   });
 
+  it("leaving the page sends a delete still waiting behind a save at once, and only once (finding 235)", async () => {
+    let finishSave: () => void = () => {};
+    mockFetch.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === "PUT"
+        ? new Promise((resolve) => {
+            finishSave = () => resolve({ ok: true, json: async () => ({}) });
+          })
+        : Promise.resolve({ ok: true, json: async () => ({ draft: null }) })
+    );
+    const { result } = renderHook(() => usePostDraftAutosave("listing", "user-1", true));
+    await act(async () => {
+      await result.current.restore();
+    });
+    await act(async () => {
+      result.current.save(1, { title: "Closing tab" });
+      result.current.discard();
+    });
+    const deletes = () => mockFetch.mock.calls.filter(([, init]) => init?.method === "DELETE");
+    expect(deletes()).toHaveLength(0);
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(deletes()).toHaveLength(1);
+    expect(deletes()[0][1]).toMatchObject({ keepalive: true });
+    await act(async () => {
+      finishSave();
+    });
+    expect(deletes()).toHaveLength(1);
+  });
+
   it("a stalled save gives up after the time limit, so the delete still goes out", async () => {
     vi.useFakeTimers();
     try {

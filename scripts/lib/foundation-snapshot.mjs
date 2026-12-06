@@ -11,6 +11,8 @@ const APP_SCHEMAS = ["api", "internal", "private"];
 const HEADER =
   "-- Generated from the replay of database/foundation by `pnpm db:foundation:snapshot`.\n" +
   "-- Do not edit; change the schema with a reviewed file in database/foundation/updates/.\n";
+const HEADER_NOTE =
+  "Generated from the replay of database/foundation by `pnpm db:foundation:snapshot`. Do not edit.";
 const SAFE_NAME = /^[a-z_][a-z0-9_]*$/;
 const schemaList = APP_SCHEMAS.map((name) => `'${name}'`).join(",");
 
@@ -160,6 +162,18 @@ const SNAPSHOT_QUERIES = {
     join pg_proc p on p.oid = tg.tgfoid
     join pg_namespace pn on pn.oid = p.pronamespace
     where not tg.tgisinternal and n.nspname not in (${schemaList}) and pn.nspname in (${schemaList})`,
+  // Facts the website reads instead of keeping its own copy (facts.json).
+  facts: `select json_build_object(
+      'planVersions', coalesce((select json_agg(json_build_object(
+          'code', v.plan_code, 'version', v.version, 'priceCents', v.price_cents,
+          'durationDays', v.duration_days, 'slotCapacity', v.slot_capacity
+        ) order by v.plan_code collate "C", v.version)
+        from private.plan_versions v where v.retired_at is null), '[]'::json),
+      'staffCapabilities', coalesce((select json_agg(json_build_object(
+          'role', s.role, 'capability', s.capability, 'requiresRecentMfa', s.requires_recent_mfa
+        ) order by s.role collate "C", s.capability collate "C")
+        from private.staff_capabilities s), '[]'::json)
+    ) as v`,
 };
 
 /**
@@ -360,6 +374,10 @@ and fails on any difference.
   constraints, indexes, triggers, row level security, policies and grants.
 - \`schemas.sql\`, \`sequences.sql\`, \`platform-hooks.sql\` (foundation triggers
   on Supabase platform tables such as \`auth.users\`).
+- \`facts.json\`: the prices on sale (\`private.plan_versions\`, not retired) and
+  every staff power (\`private.staff_capabilities\`). The website reads its
+  prices from it, and \`src/lib/constants/facts.test.ts\` fails when a staff
+  power or a price written in page text differs from it.
 
 Platform stand-ins from \`replay/platform-prelude.sql\` are not included.
 `;
@@ -392,6 +410,11 @@ export function renderSnapshot(catalogue) {
     catalogue.platformHooks.length
       ? catalogue.platformHooks.map((t) => `${t};`).join("\n")
       : "-- none"
+  );
+  // JSON has no comments, so the generated notice is a field.
+  files.set(
+    "facts.json",
+    `${JSON.stringify({ generated: HEADER_NOTE, ...catalogue.facts }, null, 2)}\n`
   );
   const sorted = new Map([...files.entries()].sort(([a], [b]) => byBytes(a, b)));
   sorted.set("README.md", README);

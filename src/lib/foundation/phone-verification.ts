@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import type { FoundationServiceApi } from "./service-api";
-import { hasDatabaseReason, type FoundationErrorReason } from "./error-reasons";
+import { hasDatabaseMessage, hasDatabaseReason, type FoundationErrorReason } from "./error-reasons";
 import { sendOtpSms } from "../services/sms";
 import {
   foundationPhoneSendSchema,
@@ -199,7 +199,17 @@ export async function verifyFoundationPhoneChallenge(
   // PT409 phone_banned: the number was banned after its code was sent.
   if (finalized.error?.code === "PT409" && hasDatabaseReason(finalized.error, "phone_banned"))
     throw new FoundationPhoneError(refusalStatus("phone_banned"), "phone_banned");
-  // Other PT409: this code was superseded, or the change stopped being allowed.
+  // PT409 "contact change not eligible": the change stopped being allowed
+  // after the code was sent (usually the ID review was revoked meanwhile).
+  if (
+    finalized.error?.code === "PT409" &&
+    hasDatabaseMessage(finalized.error, "contactChangeNotEligible")
+  )
+    throw new FoundationPhoneError(
+      refusalStatus("phone_change_identity_required"),
+      "phone_change_identity_required"
+    );
+  // Other PT409: this code was superseded.
   if (finalized.error?.code === "PT409") throw new FoundationPhoneError(400);
   if (finalized.error) failed(finalized.error);
   if (!proof.safeParse(finalized.data).success) throw new FoundationPhoneError(503);

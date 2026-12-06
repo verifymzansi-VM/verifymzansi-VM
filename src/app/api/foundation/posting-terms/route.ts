@@ -38,7 +38,7 @@ async function handle(request: NextRequest, mutate: boolean) {
     const limit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
       action: "account:posting-terms",
-      degradedMode: "block",
+      degradedMode: mutate ? "block" : "open",
     });
     if (limit.limited)
       return context.respond(

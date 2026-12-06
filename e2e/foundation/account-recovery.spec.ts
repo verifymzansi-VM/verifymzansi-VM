@@ -92,8 +92,8 @@ import {
 //
 // "Delete my account" (M1.6c, which fixed SEC-02) closes the account through
 // the foundation: the member is signed out everywhere and cannot sign in
-// again; the erasure follows 30 days later. It is shown in every build
-// (SHOW_ACCOUNT_DELETION is on), so the full flow runs in both lanes. The
+// again; the erasure follows 30 days later. It is shown in every build,
+// so the full flow runs in both lanes. The
 // tests run in order; a failure
 // skips the rest, so it comes last.
 //

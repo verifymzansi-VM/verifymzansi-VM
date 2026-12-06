@@ -281,6 +281,27 @@ describe("BusinessDetailPage", () => {
     expect(screen.getByText("Live offers")).toBeInTheDocument();
   });
 
+  it("reads the storefront with the business, not after it", async () => {
+    let finishBusinessRead!: (value: unknown) => void;
+    businessDetail.mockReturnValueOnce(new Promise((resolve) => (finishBusinessRead = resolve)));
+    storefrontRead.mockClear();
+    const rendering = BusinessDetailPage({
+      params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }),
+    });
+    await vi.waitFor(() =>
+      expect(storefrontRead).toHaveBeenCalledWith("11111111-1111-4111-8111-111111111111")
+    );
+    finishBusinessRead({
+      business: SAMPLE_MOTORS,
+      ownerProfile: { display_name: "Nomsa", account_verification_status: "verified" },
+      promotions: [],
+      isOwnerPreview: false,
+    });
+    render(await rendering);
+    expect(storefrontRead).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Live offers")).toBeInTheDocument();
+  });
+
   it("returns notFound when the business is not public", async () => {
     businessDetail.mockResolvedValue(null);
 

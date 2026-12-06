@@ -3,15 +3,14 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "./route";
 import { restoredOrganisationDirectory } from "@/lib/foundation/marketplace-server";
-import { checkLocalRateLimit } from "@/lib/utils/rate-limit";
+import { checkPublicReadLimit } from "@/lib/utils/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/foundation/marketplace-server", () => ({
   restoredOrganisationDirectory: vi.fn(),
 }));
 vi.mock("@/lib/utils/rate-limit", () => ({
-  checkLocalRateLimit: vi.fn(() => ({ limited: false })),
-  getClientRateLimitKey: () => "client",
+  checkPublicReadLimit: vi.fn(() => ({ limited: false })),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(() => {
@@ -40,7 +39,7 @@ beforeEach(() => {
 });
 
 it("rate limits before reading the directory", async () => {
-  vi.mocked(checkLocalRateLimit).mockReturnValueOnce({ limited: true } as never);
+  vi.mocked(checkPublicReadLimit).mockReturnValueOnce({ limited: true } as never);
   const res = await GET(new NextRequest(url));
   expect(res.status).toBe(429);
   expect(restoredOrganisationDirectory).not.toHaveBeenCalled();

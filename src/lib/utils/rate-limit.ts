@@ -1,13 +1,39 @@
 /**
  * Generic rate-limit check against the Cloudflare rate-limiter worker.
  *
- * Uses a local fallback, or fails closed for sensitive actions.
+ * When the worker is down or slow: reads go ahead (`open`), writes use a local
+ * fallback (`local`) or are refused (`block`), and one alert goes out.
  */
 
 import { createLogger } from "@/lib/utils/logger";
 import { recordSecurityEvent } from "@/lib/security/security-events";
 
 const logger = createLogger("rate-limit");
+
+/** The longest a read waits for the shared limiter before going ahead. */
+const READ_TIMEOUT_MS = 500;
+/** At most one limiter-down alert per isolate in this time (Sentry groups
+ * them into one issue; the deep health check also turns 503 for the uptime
+ * monitor, which emails once per outage). */
+const LIMITER_ALERT_INTERVAL_MS = 15 * 60_000;
+let lastLimiterAlertAt = Number.NEGATIVE_INFINITY;
+
+function alertLimiterUnavailable(action: string, reason: string): void {
+  const now = Date.now();
+  if (now - lastLimiterAlertAt < LIMITER_ALERT_INTERVAL_MS) return;
+  lastLimiterAlertAt = now;
+  logger.error("ALERT shared rate limiter unavailable", { action, reason });
+  void import("@sentry/nextjs")
+    .then((Sentry) =>
+      Sentry.captureMessage("Shared rate limiter unavailable", {
+        level: "error",
+        tags: { limiter_action: action, limiter_reason: reason },
+      })
+    )
+    .catch(() => {
+      // Reporting must never affect the request.
+    });
+}
 
 // ── In-memory fallback rate limiter ─────────────────────────
 // Used when the Cloudflare rate-limiter worker is unreachable.
@@ -90,8 +116,9 @@ interface RateLimitOptions {
    * How to behave when the shared rate-limiter worker is unavailable.
    * `local` preserves availability with a per-instance fallback.
    * `block` fails closed for sensitive flows that should not continue without shared abuse controls.
+   * `open` is for reads: the request goes ahead, and waits at most READ_TIMEOUT_MS for the limiter.
    */
-  degradedMode?: "local" | "block";
+  degradedMode?: "local" | "block" | "open";
   /** When true, check the counter without incrementing (read-only). */
   readOnly?: boolean;
   /**
@@ -113,8 +140,11 @@ export interface ClientRateLimitIdentity {
   ip?: string;
 }
 
-function degradedBlockResult(retryAfter = 60): RateLimitResult {
-  return { limited: true, retryAfter, degraded: true };
+/** The answer while the shared limiter is unavailable, by degraded mode. */
+function degradedResult(opts: RateLimitOptions): RateLimitResult {
+  if (opts.degradedMode === "block") return { limited: true, retryAfter: 60, degraded: true };
+  if (opts.degradedMode === "open") return { limited: false, degraded: true };
+  return { ...checkLocalRateLimit(opts.key, opts.action), degraded: true };
 }
 
 function readHeaderValue(request: Request, headerName: string): string | null {
@@ -189,6 +219,35 @@ export function getClientRateLimitKey(request: Request): string {
   return getClientRateLimitIdentity(request).key;
 }
 
+/** A shared address's ceiling on a public read: this many visitors' allowances. */
+export const SHARED_ADDRESS_READ_FACTOR = 10;
+
+/**
+ * Per-minute limit of a public read (pages, cards, images), fair to visitors
+ * who share one address: mobile networks put many phones behind one IP. Each
+ * browser on the address (address plus browser fingerprint) gets `perVisitor`;
+ * the address as a whole gets SHARED_ADDRESS_READ_FACTOR times that, so new
+ * browser headers cannot lift a scraper past that ceiling. Per server copy,
+ * like checkLocalRateLimit. Reads only: writes keep their per-address limits.
+ * An address already at its ceiling is refused before any per-browser bucket
+ * is made, so new browser ids from it add no buckets.
+ */
+export function checkPublicReadLimit(
+  request: Request,
+  action: string,
+  perVisitor: number
+): { limited: boolean; retryAfter?: number } {
+  const address = getClientRateLimitKey(request);
+  const ceiling = perVisitor * SHARED_ADDRESS_READ_FACTOR;
+  const shared = LOCAL_BUCKETS.get(`${action}:address:${address}`);
+  if (shared && shared.expiresAt > Date.now() && shared.count >= ceiling)
+    return checkLocalRateLimit(address, `${action}:address`, ceiling);
+  const browser = buildClientFingerprint(request) ?? "fp:none";
+  const visitor = checkLocalRateLimit(`${address}|${browser}`, action, perVisitor);
+  if (visitor.limited) return visitor;
+  return checkLocalRateLimit(address, `${action}:address`, ceiling);
+}
+
 /**
  * Check the external rate-limiter worker.
  *
@@ -224,15 +283,16 @@ async function checkSharedRateLimit(opts: RateLimitOptions): Promise<RateLimitRe
       logger.error("Shared rate limiter is not configured for a fail-closed action", {
         action: opts.action,
       });
-      return degradedBlockResult();
     }
 
-    // No external rate-limiter configured — fall back to in-memory limiter
-    // instead of failing open with no protection.
-    return { ...checkLocalRateLimit(opts.key, opts.action), degraded: true };
+    // No external rate-limiter configured: in-memory limiter for `local`,
+    // refusal for `block`, nothing for reads.
+    return degradedResult(opts);
   }
 
-  const timeout = Number(process.env.OTP_RATE_LIMITER_TIMEOUT_MS) || 2500;
+  const configuredTimeout = Number(process.env.OTP_RATE_LIMITER_TIMEOUT_MS) || 2500;
+  const timeout =
+    opts.degradedMode === "open" ? Math.min(configuredTimeout, READ_TIMEOUT_MS) : configuredTimeout;
   const apiKey = process.env.RATE_LIMITER_API_KEY;
 
   try {
@@ -275,10 +335,8 @@ async function checkSharedRateLimit(opts: RateLimitOptions): Promise<RateLimitRe
           action: opts.action,
           status: res.status,
         });
-        if (opts.degradedMode === "block") {
-          return degradedBlockResult();
-        }
-        return { ...checkLocalRateLimit(opts.key, opts.action), degraded: true };
+        alertLimiterUnavailable(opts.action, `http_${res.status}`);
+        return degradedResult(opts);
       }
 
       return { limited: false };
@@ -286,20 +344,17 @@ async function checkSharedRateLimit(opts: RateLimitOptions): Promise<RateLimitRe
       clearTimeout(timer);
     }
   } catch (err) {
-    if (opts.degradedMode === "block") {
-      logger.error("Rate limiter worker unreachable for fail-closed action", {
-        action: opts.action,
-        error: err instanceof Error ? err.message : "unknown",
-      });
-      return degradedBlockResult();
-    }
-
-    // Fail degraded — use local in-memory rate limiter as fallback
-    logger.error("Rate limiter worker unreachable, using local fallback", {
+    // Unreachable or slower than the timeout (the abort lands here).
+    logger.error("Rate limiter worker unreachable", {
       action: opts.action,
+      degradedMode: opts.degradedMode ?? "local",
       error: err instanceof Error ? err.message : "unknown",
     });
-    return { ...checkLocalRateLimit(opts.key, opts.action), degraded: true };
+    alertLimiterUnavailable(
+      opts.action,
+      err instanceof Error && err.name === "AbortError" ? "timeout" : "unreachable"
+    );
+    return degradedResult(opts);
   }
 }
 

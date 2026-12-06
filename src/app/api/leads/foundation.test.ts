@@ -104,7 +104,7 @@ it("returns owned native enquiries in the existing card contract", async () => {
   expect(checkRateLimit).toHaveBeenCalledWith({
     key: "fixture",
     action: "inbox:read",
-    degradedMode: "block",
+    degradedMode: "open",
   });
 });
 it("uses the count RPC without loading buyer data for badges", async () => {
@@ -124,5 +124,7 @@ it("retains CSRF, input bounds and fail-closed protection", async () => {
   expect((await GET(request("?limit=51"))).status).toBe(400);
   expect((await PATCH(request("", { id, status: "read", owner_id: owner }))).status).toBe(400);
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false, degraded: true });
-  expect((await GET(request())).status).toBe(503);
+  expect((await PATCH(request("", { id, status: "read" }))).status).toBe(503);
+  // A read goes ahead while the shared limiter is down.
+  expect((await GET(request())).status).toBe(200);
 });

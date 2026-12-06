@@ -80,7 +80,7 @@ deployed Cloudflare/Wrangler runtime secrets:
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
+- `FOUNDATION_SUPABASE_SECRET_KEY`
 - `NEXT_PUBLIC_APP_URL=https://...`
 - `AFRICASTALKING_API_KEY`
 - `AFRICASTALKING_USERNAME` using the real production account, not `sandbox`

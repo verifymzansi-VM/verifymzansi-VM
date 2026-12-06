@@ -1,17 +1,9 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { EnterprisePricing } from "./enterprise-pricing";
-import type * as HiddenFeatures from "@/lib/hidden-features";
-
-// Tested with the sponsor offer switched off, the branch kept for turning it
-// off again. It is on in production (owner's decision of 22 November 2026).
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  SHOW_SPONSOR_OFFER: false,
-}));
 
 describe("EnterprisePricing", () => {
-  it("offers Individual and Multi-listing, each linking to its full details on the advertise page", () => {
+  it("offers Individual, Multi-listing and Business Sponsor, each linking to its full details on the advertise page", () => {
     render(<EnterprisePricing checkoutEnabled retailFromCents={5000} />);
 
     expect(screen.getByText("From R50")).toBeInTheDocument();
@@ -25,17 +17,19 @@ describe("EnterprisePricing", () => {
       "href",
       "/advertise#multi-listing"
     );
-    // The sponsor offer is on hold (src/lib/hidden-features.ts).
-    expect(screen.queryByRole("link", { name: /Full details of Business Sponsor/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /Full details of Business Sponsor/ })).toHaveAttribute(
+      "href",
+      "/advertise#programmes"
+    );
   });
 
-  it("shows the multi-listing prices and no sponsor fee table while the sponsor offer is on hold", () => {
+  it("shows the multi-listing prices and the sponsor fee table", () => {
     const { container } = render(<EnterprisePricing checkoutEnabled retailFromCents={5000} />);
 
-    expect(container.querySelector("#programme-prices")).toBeNull();
+    expect(container.querySelector("#programme-prices")).not.toBeNull();
     expect(container.querySelector("#multi-listing-prices")).not.toBeNull();
-    expect(screen.queryByText("Sponsor fee (total for the term)")).toBeNull();
-    expect(screen.queryByRole("link", { name: "Request a sponsor proposal" })).toBeNull();
+    expect(screen.getByText("Sponsor fee (total for the term)")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Request a sponsor proposal" })).toBeInTheDocument();
   });
 
   it("lets people choose a multi-listing package straight to the package checkout", () => {

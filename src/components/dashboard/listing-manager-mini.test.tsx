@@ -1,14 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ListingManagerMini } from "@/components/dashboard/listing-manager-mini";
-import type * as HiddenFeatures from "@/lib/hidden-features";
-
-// These tests check the view and like display with SHOW_ENGAGEMENT_TOTALS
-// switched off, the branch kept for turning it off again. It is on in production (owner's decision of 22 November 2026).
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  SHOW_ENGAGEMENT_TOTALS: false,
-}));
 
 vi.mock("next/link", () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -28,7 +20,7 @@ describe("ListingManagerMini", () => {
   });
 
   // Roadmap M2.8: views are not stored by the live backend, so no count is shown.
-  it("shows no view count, not even zero", () => {
+  it("shows the view count, zero included", () => {
     render(
       <ListingManagerMini
         posts={[
@@ -47,8 +39,8 @@ describe("ListingManagerMini", () => {
     );
 
     expect(screen.getByText("Starter listing")).toBeInTheDocument();
-    expect(screen.queryByText("0")).not.toBeInTheDocument();
-    expect(screen.queryByText("views")).not.toBeInTheDocument();
+    expect(screen.getByText("0")).toBeInTheDocument();
+    expect(screen.getByText("views")).toBeInTheDocument();
   });
 
   it("shows a countdown when a live post is close to expiry", () => {

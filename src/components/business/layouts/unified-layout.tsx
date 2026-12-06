@@ -66,7 +66,6 @@ import {
   getTourismSpotlightFacts,
 } from "@/lib/presentation/business-facts";
 import { placeLine } from "@/lib/utils/place-line";
-import { SHOW_ENGAGEMENT_TOTALS } from "@/lib/hidden-features";
 import { BusinessStickers } from "@/components/trust/business-stickers";
 import {
   CaptionPlace,
@@ -605,12 +604,10 @@ export function UnifiedLayout({
         <p className="text-sm text-muted-foreground">{business.location_address}</p>
       ) : null}
 
-      {SHOW_ENGAGEMENT_TOTALS ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Eye className="h-4 w-4 text-brand-blue" />
-          <span>{viewCountLabel}</span>
-        </div>
-      ) : null}
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Eye className="h-4 w-4 text-brand-blue" />
+        <span>{viewCountLabel}</span>
+      </div>
 
       {business.description ? (
         <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">

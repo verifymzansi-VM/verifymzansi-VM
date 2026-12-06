@@ -91,9 +91,12 @@ vi.mock("@/lib/constants/sa-provinces", () => ({
 }));
 
 vi.mock("@/components/billing/plan-gate", () => ({
-  usePlanMaxPhotos: () => planGateMock.maxPhotos,
-  usePlanMaxVideos: () => planGateMock.maxVideos,
-  usePlanVideoAllowed: () => planGateMock.videoAllowed,
+  usePlanEntitlements: () => ({
+    maxPhotos: planGateMock.maxPhotos,
+    maxVideos: planGateMock.maxVideos,
+    videoAllowed: planGateMock.videoAllowed,
+    packageRunning: false,
+  }),
 }));
 
 describe("EditPromotionPage", () => {
@@ -251,7 +254,10 @@ describe("EditPromotionPage", () => {
     expect(screen.getByText("Promotion Detail Preview")).toBeInTheDocument();
     expect(screen.getAllByText("Nomsa Kitchen").length).toBeGreaterThan(0);
     expect(promotionDetailPreviewSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({ layoutMode: "review" })
+      expect.objectContaining({
+        layoutMode: "review",
+        advertiserProfile: expect.objectContaining({ account_verification_status: "verified" }),
+      })
     );
 
     fireEvent.change(screen.getByLabelText(/Tickets URL/), {

@@ -2,18 +2,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readReportsPage } from "./report-page";
 import { readFoundationServerSession } from "../foundation/server-session";
-import { createAdminClient } from "../supabase/admin";
 const { redirect } = vi.hoisted(() => ({
   redirect: vi.fn((url: string): never => {
     throw new Error(`Redirect:${url}`);
   }),
 }));
 vi.mock("../foundation/server-session", () => ({ readFoundationServerSession: vi.fn() }));
-vi.mock("../supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired report query used");
-  }),
-}));
 vi.mock("next/navigation", () => ({ redirect }));
 const actor = "11111111-1111-4111-8111-111111111111",
   id = "22222222-2222-4222-8222-222222222222",
@@ -52,7 +46,6 @@ it("loads minimal report summaries from the native caller with actual waiting co
   expect(view.reports[0]).toMatchObject({ id, category: "fake_listing", status: "open" });
   expect(view.reports[0]).not.toHaveProperty("description");
   expect(view.reports[0]).not.toHaveProperty("reporter_ip_hash");
-  expect(createAdminClient).not.toHaveBeenCalled();
   expect(rpc).toHaveBeenCalledExactlyOnceWith(
     "get_frontend_report_review_queue",
     {},

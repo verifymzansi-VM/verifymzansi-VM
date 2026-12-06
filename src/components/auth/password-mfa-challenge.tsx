@@ -7,7 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 /** Verify an already enrolled factor without leaving a password/recovery form. */
-export function PasswordMfaChallenge({ onVerified }: { onVerified: () => void }) {
+export function PasswordMfaChallenge({
+  onVerified,
+  prompt = "Verify your authenticator, then submit your password again.",
+}: {
+  onVerified: () => void;
+  /** The line above the code box. */
+  prompt?: string;
+}) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +52,7 @@ export function PasswordMfaChallenge({ onVerified }: { onVerified: () => void })
 
   return (
     <div className="space-y-2 rounded-lg border p-3">
-      <p className="text-sm">Verify your authenticator, then submit your password again.</p>
+      <p className="text-sm">{prompt}</p>
       <Label htmlFor="password-authenticator-code">Authenticator code</Label>
       <Input
         id="password-authenticator-code"

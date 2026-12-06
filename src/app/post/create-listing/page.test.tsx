@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import CreateListingPage from "./page";
 import { prepareVideoUpload } from "@/lib/media/compress-before-upload";
 import { extractVideoFrame } from "@/lib/media/video-frame";
-import type * as HiddenFeatures from "@/lib/hidden-features";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -17,20 +16,9 @@ import {
   installFoundationPostFetch,
 } from "@/test/foundation-post-transport";
 
-const switches = vi.hoisted(() => ({ SHOW_POST_TEMPLATES: false, SHOW_POST_COPY: false }));
 // Uploads with a progress bar use XHR; these tests stub fetch, so send them there.
 vi.mock("@/lib/utils/xhr-upload", () => ({
   xhrFetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
-}));
-
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  get SHOW_POST_TEMPLATES() {
-    return switches.SHOW_POST_TEMPLATES;
-  },
-  get SHOW_POST_COPY() {
-    return switches.SHOW_POST_COPY;
-  },
 }));
 
 type MockAuthState = {
@@ -124,9 +112,12 @@ vi.mock("next/link", () => ({
 
 vi.mock("@/components/billing/plan-gate", () => ({
   PlanGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  usePlanMaxPhotos: () => 5,
-  usePlanMaxVideos: () => 1,
-  usePlanVideoAllowed: () => true,
+  usePlanEntitlements: () => ({
+    maxPhotos: 5,
+    maxVideos: 1,
+    videoAllowed: true,
+    packageRunning: false,
+  }),
 }));
 
 vi.mock("@/components/layout/header", () => ({
@@ -1368,7 +1359,6 @@ describe("CreateListingPage", () => {
           ? Promise.resolve(new Response(JSON.stringify(list), { status: 200 }))
           : base(input, init)
       ) as typeof fetch;
-      switches.SHOW_POST_TEMPLATES = true;
       seedDraft();
       window.history.replaceState(null, "", `/post/create-listing?template=${id}`);
       try {
@@ -1388,7 +1378,6 @@ describe("CreateListingPage", () => {
         );
         expect(window.location.search).toBe("");
       } finally {
-        switches.SHOW_POST_TEMPLATES = false;
         global.fetch = base;
         window.history.replaceState(null, "", "/");
       }
@@ -1420,7 +1409,6 @@ describe("CreateListingPage", () => {
           ? templateFetch(input, init)
           : base(input, init)
       ) as typeof fetch;
-      switches.SHOW_POST_TEMPLATES = true;
       seedDraft();
       window.history.replaceState(null, "", `/post/create-listing?template=${id}`);
       try {
@@ -1455,7 +1443,6 @@ describe("CreateListingPage", () => {
           { timeout: 3000 }
         );
       } finally {
-        switches.SHOW_POST_TEMPLATES = false;
         global.fetch = base;
         window.history.replaceState(null, "", "/");
       }
@@ -1485,9 +1472,7 @@ describe("CreateListingPage", () => {
             )
           : base(input, init)
       ) as typeof fetch;
-      switches.SHOW_POST_TEMPLATES = true;
       return () => {
-        switches.SHOW_POST_TEMPLATES = false;
         global.fetch = base;
         window.history.replaceState(null, "", "/");
       };
@@ -1696,7 +1681,6 @@ describe("CreateListingPage", () => {
           ? Promise.resolve(new Response("{}", { status: 503 }))
           : base(input, init)
       ) as typeof fetch;
-      switches.SHOW_POST_TEMPLATES = true;
       seedDraft();
       window.history.replaceState(
         null,
@@ -1715,7 +1699,6 @@ describe("CreateListingPage", () => {
           expect.objectContaining({ title: "Draft restored" })
         );
       } finally {
-        switches.SHOW_POST_TEMPLATES = false;
         global.fetch = base;
         window.history.replaceState(null, "", "/");
       }
@@ -1792,7 +1775,6 @@ describe("CreateListingPage", () => {
         .filter((call) => call[0] === `/api/listings/${copyId}` && call[1]?.method === "PUT")
         .map((call) => JSON.parse(call[1].body as string));
     beforeEach(() => {
-      switches.SHOW_POST_COPY = true;
       useAuthMock.mockReturnValue({ user: { id: "owner-1" }, profile: null, isLoading: false });
       vi.mocked(useSearchParams).mockReturnValue(
         new URLSearchParams(`copy=${copyId}`) as unknown as ReturnType<typeof useSearchParams>
@@ -1800,7 +1782,6 @@ describe("CreateListingPage", () => {
       serveTerms("2026-11-01T10:00:00.000Z");
     });
     afterEach(() => {
-      switches.SHOW_POST_COPY = false;
       vi.mocked(useSearchParams).mockImplementation(
         () =>
           new URLSearchParams(window.location.search) as unknown as ReturnType<
@@ -1934,17 +1915,6 @@ describe("CreateListingPage", () => {
       expect(first.expectedRevision).toBe(1);
       expect(second.expectedRevision).toBe(2);
       expect(second.postRequestId).not.toBe(first.postRequestId);
-    });
-
-    it("ignores ?copy= while the switch is off", async () => {
-      switches.SHOW_POST_COPY = false;
-      serveCopy(draft("electronics", {}));
-      render(<CreateListingPage />);
-      await termsReady();
-      expect(screen.queryByText(/Copy of/)).toBeNull();
-      expect(
-        fetchMock.mock.calls.some((call) => String(call[0]).startsWith("/api/listings/"))
-      ).toBe(false);
     });
 
     it("goes back to My posts when the copy is no longer a draft", async () => {

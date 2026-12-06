@@ -16,7 +16,7 @@ import { searchFoundationPostIds } from "./post-search";
 import { restoredPostEngagement, restoredPublicDetailWithoutTotals } from "./marketplace-server";
 
 export async function foundationFeedSlides(refs: FeedRef[]) {
-  // One totals read for every slide (SHOW_ENGAGEMENT_TOTALS), not one per post,
+  // One totals read for every slide, not one per post,
   // and one CIPC/Seen sticker read for the refs that can be businesses.
   const businessIds = [
     ...new Set(refs.filter((ref) => ref.kind === "b" || ref.kind === "t").map((ref) => ref.id)),
@@ -49,8 +49,7 @@ export async function foundationFeedSlides(refs: FeedRef[]) {
           (channel) => channel === "call" || channel === "whatsapp"
         ),
       };
-      // Totals while SHOW_ENGAGEMENT_TOTALS is on; the like button reads the
-      // browser's own likes itself.
+      // Totals; the like button reads the browser's own likes itself.
       const engagement = {
         views: totals.get(post.id)?.views ?? 0,
         likes: totals.get(post.id)?.likes ?? 0,

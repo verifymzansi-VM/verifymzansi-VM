@@ -14,7 +14,6 @@ import {
   type ActivityCounter,
 } from "@/lib/foundation/post-performance";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
-import { SHOW_ENGAGEMENT_TOTALS } from "@/lib/hidden-features";
 import { parseJsonRequest } from "@/lib/utils/api";
 import { createLogger } from "@/lib/utils/logger";
 import { enforceSameOriginMutation } from "@/lib/utils/mutation-origin";
@@ -83,12 +82,8 @@ const SHOWROOM_VIEWER_MIN_AGE_MS = 24 * 60 * 60 * 1000;
  * appearance once per page load. Nothing about the visitor is sent to the database except the
  * GoTrue-verified account, which only decides whether the event counts, and
  * that identifier when the request holds a showroom appearance.
- *
- * While SHOW_ENGAGEMENT_TOTALS is off the route answers 204 No Content without
- * reading the request, calling a database or setting a cookie.
  */
 export async function POST(request: NextRequest) {
-  if (!SHOW_ENGAGEMENT_TOTALS) return accepted();
   const blocked = enforceSameOriginMutation(request, log);
   if (blocked) return blocked;
   if (!isCountableRequest(request)) return accepted();

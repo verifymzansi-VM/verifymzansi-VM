@@ -53,7 +53,6 @@ import {
 import { LocationSelector } from "@/components/ui/location-selector";
 import { CameraCapture } from "@/components/ui/camera-capture";
 import { isValidSaPhone, sanitizeSaPhoneInput } from "@/lib/utils/phone";
-import { SHOW_LOCATION_DETECTION } from "@/lib/hidden-features";
 import { identityCheckView } from "@/lib/verification/identity-check-view";
 import { IDENTITY_REVIEW_CONSENT_VERSION } from "@/lib/verification/identity-check-consent";
 import {
@@ -63,9 +62,11 @@ import {
   IndependentCheckDeclined,
   IndependentCheckFrame,
   IndependentCheckLoading,
+  IndependentCheckReadFailed,
   IndependentCheckStart,
   IndependentCheckWithStaff,
   StaffReviewConsent,
+  readReloadChoice,
   useCheckDocument,
   useIdentityCheck,
   useIdentityCheckPolling,
@@ -644,7 +645,8 @@ export default function VerificationPage() {
   // opens. On the Manual setting the view stays "manual", today's camera route.
   const identityCheck = useIdentityCheck(step === "id_doc");
   const [checkFinished, setCheckFinished] = useState(false);
-  const [checkTryAgain, setCheckTryAgain] = useState(false);
+  // Kept across the one reload of useCheckDocument.
+  const [checkTryAgain, setCheckTryAgain] = useState(readReloadChoice);
   const [verifiedNames, setVerifiedNames] = useState<{
     full: string;
     public: string | null;
@@ -669,18 +671,27 @@ export default function VerificationPage() {
       (idStepStatus === undefined ||
         idStepStatus === "rejected" ||
         idStepStatus === "needs_resubmission"),
+    idStepApproved: idStepStatus === "approved",
   });
-  useIdentityCheckPolling(step === "id_doc" ? checkView : null, identityCheck.refresh);
+  const checkPolling = useIdentityCheckPolling(
+    step === "id_doc" ? checkView : null,
+    latestCheck?.id ?? null,
+    identityCheck.refresh
+  );
   // The check's frame needs this page loaded as a document (useCheckDocument).
   const checkDocument = useCheckDocument(
-    step === "id_doc" && (checkView.kind === "start" || checkView.kind === "frame")
+    step === "id_doc" && (checkView.kind === "start" || checkView.kind === "frame"),
+    checkTryAgain
   );
   // What the ID step shows: a short loading line until the route is known (or
-  // while the page loads itself again for the frame), then the view.
+  // while the page loads itself again for the frame), Try again when the first
+  // read failed, then the view.
   const idView =
-    identityCheck.availability === undefined || checkDocument !== "ready"
-      ? { kind: "loading" as const, blocked: checkDocument === "blocked" }
-      : checkView;
+    identityCheck.availability === undefined && identityCheck.failed
+      ? { kind: "failed" as const }
+      : identityCheck.availability === undefined || checkDocument !== "ready"
+        ? { kind: "loading" as const, blocked: checkDocument === "blocked" }
+        : checkView;
   const persistedPhoneVerified = ["approved", "pending"].includes(
     serverStepMap.get("phone")?.status ?? ""
   );
@@ -744,9 +755,11 @@ export default function VerificationPage() {
     return true;
   }, []);
 
-  const syncVerificationStatus = useCallback(async () => {
+  // A read given a signal writes nothing once that signal is aborted.
+  const syncVerificationStatus = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await fetch("/api/verification/status", { cache: "no-store" });
+      const res = await fetch("/api/verification/status", { cache: "no-store", signal });
+      if (signal?.aborted) return null;
       if (!res.ok) {
         if (res.status === 404) {
           // No verification service answers here: say so and keep the steps
@@ -760,6 +773,7 @@ export default function VerificationPage() {
       }
 
       const payload = await res.json();
+      if (signal?.aborted) return null;
       const nextSteps = Array.isArray(payload.steps)
         ? (payload.steps as StepStatusEntry[]).filter((stepEntry) =>
             REVIEWABLE_STEP_ORDER.includes(stepEntry.step_type)
@@ -878,21 +892,28 @@ export default function VerificationPage() {
   // verified name.
   useEffect(() => {
     if (!checkResult) return;
-    let cancelled = false;
+    // Aborted when the result changes or the page closes: no read writes
+    // after that, and the wait between tries is cleared.
+    const controller = new AbortController();
+    const { signal } = controller;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     async function showResult() {
-      for (let attempt = 0; attempt < STEP_READ_TRIES && !cancelled; attempt += 1) {
-        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, attempt * 1_000));
-        if (cancelled) return;
-        if (await syncVerificationStatus()) {
-          if (!cancelled) setStepsReadFor(checkResult);
+      for (let attempt = 0; attempt < STEP_READ_TRIES && !signal.aborted; attempt += 1) {
+        if (attempt > 0)
+          await new Promise((resolve) => {
+            retryTimer = setTimeout(resolve, attempt * 1_000);
+          });
+        if (signal.aborted) return;
+        if (await syncVerificationStatus(signal)) {
+          if (!signal.aborted) setStepsReadFor(checkResult);
           break;
         }
       }
-      if (cancelled || !checkResult?.endsWith(":approved")) return;
+      if (signal.aborted || !checkResult?.endsWith(":approved")) return;
       await readVerifiedNames();
     }
     async function readVerifiedNames() {
-      await fetch("/api/foundation/profile", { cache: "no-store" })
+      await fetch("/api/foundation/profile", { cache: "no-store", signal })
         .then((res) => (res.ok ? res.json() : null))
         .then(
           (
@@ -902,7 +923,7 @@ export default function VerificationPage() {
               public_name?: string | null;
             } | null
           ) => {
-            if (cancelled || !profile?.legal_first_name || !profile.legal_last_name) return;
+            if (signal.aborted || !profile?.legal_first_name || !profile.legal_last_name) return;
             setVerifiedNames({
               full: `${profile.legal_first_name} ${profile.legal_last_name}`,
               public: profile.public_name ?? null,
@@ -913,7 +934,8 @@ export default function VerificationPage() {
     }
     void showResult();
     return () => {
-      cancelled = true;
+      controller.abort();
+      clearTimeout(retryTimer);
     };
   }, [checkResult, syncVerificationStatus]);
 
@@ -1951,10 +1973,14 @@ export default function VerificationPage() {
                   >
                     {(idView.kind === "manual" ||
                       idView.kind === "start" ||
-                      idView.kind === "loading") &&
+                      idView.kind === "loading" ||
+                      idView.kind === "failed") &&
                       renderStepStatusNotice(true)}
                     {idView.kind === "loading" && (
                       <IndependentCheckLoading blocked={idView.blocked} />
+                    )}
+                    {idView.kind === "failed" && (
+                      <IndependentCheckReadFailed onRetry={identityCheck.retry} />
                     )}
                     {idView.kind === "manual" && idView.fallback && <AutomaticCheckFallbackNote />}
 
@@ -2042,7 +2068,12 @@ export default function VerificationPage() {
                     {idView.kind === "frame" && (
                       <IndependentCheckFrame url={idView.url} onFinished={handleCheckFinished} />
                     )}
-                    {idView.kind === "checking" && <IndependentCheckChecking />}
+                    {idView.kind === "checking" && (
+                      <IndependentCheckChecking
+                        stopped={checkPolling.stopped}
+                        onCheckAgain={checkPolling.checkAgain}
+                      />
+                    )}
                     {idView.kind === "approved" && (
                       <IndependentCheckApproved
                         fullName={verifiedNames?.full ?? null}
@@ -2334,33 +2365,26 @@ export default function VerificationPage() {
                       </p>
                       {!locationSubmissionLocked && (
                         <>
-                          {/* Hidden until it works (src/lib/hidden-features.ts). */}
-                          {SHOW_LOCATION_DETECTION && (
-                            <>
-                              <Button
-                                onClick={handleDetectLocation}
-                                variant="outline"
-                                disabled={
-                                  detectingLocation ||
-                                  manualSubmitting ||
-                                  verificationSubmissionBlocked
-                                }
-                              >
-                                {detectingLocation ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                                ) : (
-                                  <Navigation className="h-4 w-4" aria-hidden="true" />
-                                )}
-                                {detectingLocation
-                                  ? "Detecting location..."
-                                  : "Detect province and city"}
-                              </Button>
-                              <p className="text-sm text-muted-foreground" role="status">
-                                {locationDetectionMessage ||
-                                  "Detection is approximate. You can also select your location manually."}
-                              </p>
-                            </>
-                          )}
+                          <Button
+                            onClick={handleDetectLocation}
+                            variant="outline"
+                            disabled={
+                              detectingLocation || manualSubmitting || verificationSubmissionBlocked
+                            }
+                          >
+                            {detectingLocation ? (
+                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Navigation className="h-4 w-4" aria-hidden="true" />
+                            )}
+                            {detectingLocation
+                              ? "Detecting location..."
+                              : "Detect province and city"}
+                          </Button>
+                          <p className="text-sm text-muted-foreground" role="status">
+                            {locationDetectionMessage ||
+                              "Detection is approximate. You can also select your location manually."}
+                          </p>
                           <LocationSelector
                             value={{ province, city }}
                             onChange={(value) => {

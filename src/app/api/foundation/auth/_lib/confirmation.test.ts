@@ -10,7 +10,12 @@ import { readRecoveryBinding } from "@/lib/foundation/recovery-binding";
 import { handleFoundationGoogleOAuth } from "./google-oauth";
 import { googleLandingPath, googleRefusalPath, handleFoundationConfirmation } from "./confirmation";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { recordSecurityEvent } from "@/lib/security/security-events";
 
+vi.mock("@/lib/security/security-events", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  recordSecurityEvent: vi.fn(),
+}));
 vi.mock("@/lib/security/pwned-passwords", () => ({
   isPwnedPassword: async () => false,
   PWNED_PASSWORD_ERROR: "Known breached password",
@@ -659,4 +664,42 @@ it("google landing and refusal reasons never come from untrusted text", () => {
   expect(googleRefusalPath(query({ oauth: "google", error: "server_error" }))).toBeNull();
   expect(googleRefusalPath(query({ error: "access_denied" }))).toBeNull();
   expect(googleRefusalPath(query({ oauth: "google" }))).toBeNull();
+});
+
+it("logs each Google sign-in once: the account on success, a failure without one", async () => {
+  const jar = new Map([["vm_csrf", csrf]]);
+  const callback = await beginGoogle(jar);
+  googleUsers.add(1);
+  await GET(new NextRequest(callback, { headers: headers(jar) }));
+  expect(vi.mocked(recordSecurityEvent).mock.calls.map(([input]) => input)).toEqual([
+    expect.objectContaining({
+      event: "auth.sign_in.succeeded",
+      accountId: uuid(1),
+      reason: "google",
+      route: "/auth/callback",
+    }),
+  ]);
+  googleUsers.clear();
+  vi.mocked(recordSecurityEvent).mockClear();
+  const second = await beginGoogle(jar);
+  const refused = await GET(new NextRequest(second, { headers: headers(jar) }));
+  expect(refused.headers.get("location")).toContain("auth_callback_failed");
+  expect(vi.mocked(recordSecurityEvent).mock.calls.map(([input]) => input)).toEqual([
+    expect.objectContaining({
+      event: "auth.sign_in.failed",
+      accountId: undefined,
+      reason: "google",
+    }),
+  ]);
+  const logged = JSON.stringify(vi.mocked(recordSecurityEvent).mock.calls);
+  expect(logged).not.toContain("synthetic_google_code");
+  expect(logged).not.toContain(second.searchParams.get("sb_flow_id"));
+});
+
+it("logs no sign-in for a link refused before any code exchange", async () => {
+  const jar = new Map([["vm_csrf", csrf]]);
+  const callback = await beginGoogle(jar);
+  callback.searchParams.append("code", "second");
+  await GET(new NextRequest(callback, { headers: headers(jar) }));
+  expect(recordSecurityEvent).not.toHaveBeenCalled();
 });

@@ -3,22 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RETAIL_OFFERS } from "@/lib/constants/pricing";
 import AdvertisePage from "./page";
 import type * as HiddenFeatures from "@/lib/hidden-features";
-import type * as Pricing from "@/lib/constants/pricing";
 
-// Package sales switched off too (see above).
-vi.mock("@/lib/constants/pricing", async (importOriginal) => ({
-  ...(await importOriginal<typeof Pricing>()),
-  PACKAGES_ON_SALE: false,
-}));
-
-// These tests check Advertise with the sponsor offer and package sales
-// switched off, the branch kept for turning them off again. Both are on in
-// production (owner's decision of 22 November 2026); the
-// launch-configuration and foundation browser tests check the page as served.
 const switches = vi.hoisted(() => ({ youtubeLine: false }));
 vi.mock("@/lib/hidden-features", async (importOriginal) => ({
   ...(await importOriginal<typeof HiddenFeatures>()),
-  SHOW_SPONSOR_OFFER: false,
   get SHOW_ADVERTISE_YOUTUBE_LINE() {
     return switches.youtubeLine;
   },
@@ -122,7 +110,7 @@ describe("AdvertisePage", () => {
     ).toBeInTheDocument();
   });
 
-  it("explains the Individual package only, with no chooser for a single choice", async () => {
+  it("explains the three packages, with a chooser", async () => {
     const { container } = render(await AdvertisePage());
 
     expect(
@@ -138,23 +126,24 @@ describe("AdvertisePage", () => {
     expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
 
     expect(container.querySelector("#individual")).not.toBeNull();
-    // Multi-listing is hidden while it is not on sale; the sponsor programme is on hold.
-    expect(container.querySelector("#multi-listing")).toBeNull();
-    expect(container.querySelector("#programmes")).toBeNull();
-    // With one package left there is nothing to choose between.
-    expect(container.querySelector("#packages")).toBeNull();
-    expect(screen.queryByRole("link", { name: /^Full details of/ })).toBeNull();
-    expect(screen.getAllByText("Who can use it")).toHaveLength(1);
+    expect(container.querySelector("#multi-listing")).not.toBeNull();
+    expect(container.querySelector("#programmes")).not.toBeNull();
+    expect(container.querySelector("#packages")).not.toBeNull();
+    expect(screen.getAllByRole("link", { name: /^Full details of/ })).toHaveLength(3);
+    expect(screen.getByRole("link", { name: /Talk to us about sponsoring/ })).toHaveAttribute(
+      "href",
+      "/contact?topic=organisation_proposal"
+    );
   });
 
   it("states the live edit allowance (over the post's life, by slot length)", async () => {
     const { container } = render(await AdvertisePage());
 
     expect(
-      screen.getByText(
+      screen.getAllByText(
         "Each live post: up to 2, 6 or 12 approved edits for a 30-, 90- or 180-day slot"
-      )
-    ).toBeInTheDocument();
+      ).length
+    ).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/Up to 2 approved edits|for every 30 days/);
   });
 
@@ -209,27 +198,11 @@ describe("AdvertisePage", () => {
       "href",
       "/pricing#plans"
     );
-    expect(screen.queryByRole("link", { name: "See multi-listing prices" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "See sponsor fees" })).toBeNull();
     expect(screen.getByText("Individual slots (price per slot)")).toBeInTheDocument();
-    expect(screen.queryByText("Multi-listing price (total for the term)")).toBeNull();
-    expect(screen.queryByText("By written proposal")).toBeNull();
+    expect(screen.getByText("Multi-listing price (total for the term)")).toBeInTheDocument();
+    expect(screen.getByText("Sponsor fee (total for the term)")).toBeInTheDocument();
     expect(container.textContent).toMatch(/R69/);
     expect(container.textContent).toMatch(/Paid slots open soon/);
-    expect(container.textContent).not.toMatch(
-      /R1\s200|R15\s000|from R50|R50 for|R140|R250|while launch/
-    );
-  });
-
-  it("hides the sponsor offer while the programme is on hold and sells no multi-listing", async () => {
-    const { container } = render(await AdvertisePage());
-
-    expect(screen.queryByRole("link", { name: "Request a sponsor proposal" })).toBeNull();
-    expect(screen.queryByRole("link", { name: /Talk to us about sponsoring/ })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Choose a multi-listing plan" })).toBeNull();
-    expect(screen.queryByText("Example — not real results")).toBeNull();
-    expect(screen.queryByText("Founding pilots")).toBeNull();
-    expect(container.textContent).not.toMatch(/Business Sponsor|Supported by|B-BBEE|sponsor/i);
-    expect(container.textContent).not.toMatch(/12 months|12-month|6 months|annual/i);
+    expect(container.textContent).not.toMatch(/from R50|R50 for|R140|R250|while launch/);
   });
 });

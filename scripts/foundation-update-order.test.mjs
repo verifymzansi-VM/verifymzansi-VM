@@ -426,7 +426,19 @@ function probeRepository(mutate, steps = [], options = {}) {
     git("init", "-q");
     git("add", "-A");
     git("commit", "-q", "-m", "base");
-    const base = git("rev-parse", "HEAD").trim();
+    let base = git("rev-parse", "HEAD").trim();
+    if (options.remote) {
+      // A remote whose main is the base commit; the local origin/main starts
+      // missing (reachable remote) or one commit behind (unreachable remote).
+      const remote = `${dir}-remote.git`;
+      execFileSync("git", ["init", "-q", "--bare", remote], { windowsHide: true });
+      git("push", "-q", remote, "HEAD:refs/heads/main");
+      if (options.remote === "unreachable") {
+        git("update-ref", "refs/remotes/origin/main", "HEAD");
+        git("remote", "add", "origin", `${dir}-missing.git`);
+      } else git("remote", "add", "origin", remote);
+      base = "origin/main";
+    }
     const [b, r] = API_MANIFESTS.map((file) =>
       JSON.parse(readFileSync(path.join(dir, file), "utf8"))
     );
@@ -437,14 +449,19 @@ function probeRepository(mutate, steps = [], options = {}) {
     options.head?.(dir);
     git("add", "-A");
     git("commit", "-q", "-m", "head");
-    return spawnSync(process.execPath, [cli, "--base", base], {
-      cwd: dir,
-      encoding: "utf8",
-      windowsHide: true,
-      env: { ...process.env, GITHUB_ACTIONS: "" },
-    });
+    return spawnSync(
+      process.execPath,
+      [cli, "--base", base, ...(options.remote ? ["--fetch"] : [])],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        windowsHide: true,
+        env: { ...process.env, GITHUB_ACTIONS: "" },
+      }
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(`${dir}-remote.git`, { recursive: true, force: true });
   }
 }
 const victim = clone(
@@ -506,6 +523,25 @@ test("probe: the CLI passes an addition, and a removal with a recorded second st
   );
   assert.equal(contracted.status, 0, contracted.stderr);
   assert.match(contracted.stdout, /1 caller-breaking API change\(s\).*1 recorded second step/);
+});
+
+test("probe: --fetch refreshes origin/main first, and offline compares with the local copy", () => {
+  const removeVictim = (_b, r) => {
+    r.functions = r.functions.filter((item) => item.name !== victim.name);
+  };
+  // origin/main exists only after the fetch: the check needs it to find the removal.
+  const fetched = probeRepository(removeVictim, [], { remote: "reachable" });
+  assert.equal(fetched.status, 1, fetched.stdout);
+  assert.doesNotMatch(fetched.stderr, /WARN could not fetch/);
+  assert.match(fetched.stderr, new RegExp(`command ${victim.name} removed`));
+
+  const offline = probeRepository(removeVictim, [], { remote: "unreachable" });
+  assert.equal(offline.status, 1, offline.stdout);
+  assert.match(
+    offline.stderr,
+    /WARN could not fetch origin main .*comparing with the local origin\/main/
+  );
+  assert.match(offline.stderr, new RegExp(`command ${victim.name} removed`));
 });
 
 test("the staging check is inert until configured and never points at production", () => {

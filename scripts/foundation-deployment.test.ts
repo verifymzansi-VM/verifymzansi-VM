@@ -17,7 +17,6 @@ const env = {
   FOUNDATION_SUPABASE_SECRET_KEY: "sb_secret_synthetic_deployment_key",
   NEXT_PUBLIC_SUPABASE_URL: "https://gntzjtuncsyefujajmjy.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_synthetic_deployment",
-  SUPABASE_SERVICE_ROLE_KEY: "sb_secret_synthetic_deployment_key",
 };
 test("deployment uses one approved London connection for browser and server", () => {
   assert.equal(
@@ -39,10 +38,20 @@ for (const [label, change] of [
     { FOUNDATION_SUPABASE_PUBLISHABLE_KEY: "sb_secret_synthetic_deployment_key" },
   ],
   ["different browser key", { NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_another_synthetic" }],
-  ["different server alias", { SUPABASE_SERVICE_ROLE_KEY: "sb_secret_different_synthetic_key" }],
+  ["missing server credential", { FOUNDATION_SUPABASE_SECRET_KEY: undefined }],
+  ["malformed server credential", { FOUNDATION_SUPABASE_SECRET_KEY: "not-a-secret-key" }],
 ] as const)
   test(`refuses ${label} before network activity`, () =>
     assert.throws(() => verifyFoundationDeploymentConnection({ ...env, ...change })));
+test("the retired service key name is neither required nor compared", () => {
+  assert.equal(
+    verifyFoundationDeploymentConnection({
+      ...env,
+      SUPABASE_SERVICE_ROLE_KEY: "sb_secret_different_synthetic_key",
+    }).expectedProjectRef,
+    "gntzjtuncsyefujajmjy"
+  );
+});
 test("configuration errors never include supplied credential values", () => {
   const value = "sb_secret_private_marker_not_a_real_key";
   try {

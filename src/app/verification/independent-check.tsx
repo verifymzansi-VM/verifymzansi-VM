@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ChevronRight,
@@ -24,6 +24,7 @@ import {
   IDENTITY_CHECK_CONSENT_VERSION,
 } from "@/lib/verification/identity-check-consent";
 import {
+  IDENTITY_CHECK_POLL_LIMIT_MS,
   IDENTITY_CHECK_POLL_MS,
   formatAskByDate,
   identityCheckAvailabilitySchema,
@@ -44,20 +45,22 @@ import { FieldGroupHeading, StatusCallout, StepActions } from "./verification-ui
 const LINK = "font-semibold text-link underline underline-offset-2";
 
 /**
- * The member's route and latest check, read when the ID step opens and every
- * 15 seconds while a check waits for its result (only while the page is
- * visible). `undefined` until the first answer; a failed read keeps the last
- * good answer, and with none the step is the camera route (null).
+ * The member's route and latest check, read when the ID step opens (and again
+ * through `refresh`, see useIdentityCheckPolling). `undefined` until the first
+ * good answer; a failed later read keeps the last good answer. When the first
+ * read fails, `failed` is true and the step offers Retry: the camera route
+ * cannot be assumed (the photo routes ask the same question and refuse too).
  */
 export function useIdentityCheck(active: boolean) {
-  const [availability, setAvailability] = useState<IdentityCheckAvailability | null | undefined>(
+  const [availability, setAvailability] = useState<IdentityCheckAvailability | undefined>(
     undefined
   );
-  const keep = useCallback(
-    (next: IdentityCheckAvailability | null) =>
-      setAvailability((previous) => next ?? previous ?? null),
-    []
-  );
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  const keep = useCallback((next: IdentityCheckAvailability | null) => {
+    if (next) setAvailability(next);
+    setFailed(next === null);
+  }, []);
   const refresh = useCallback(async () => {
     const next = await readIdentityCheck();
     keep(next);
@@ -65,31 +68,76 @@ export function useIdentityCheck(active: boolean) {
   }, [keep]);
   useEffect(() => {
     if (!active) return;
-    let cancelled = false;
+    const controller = new AbortController();
     async function load() {
-      const next = await readIdentityCheck();
-      if (!cancelled) keep(next);
+      const next = await readIdentityCheck(controller.signal);
+      if (!controller.signal.aborted) keep(next);
     }
     void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [active, keep]);
-  return { availability, refresh };
+    return () => controller.abort();
+  }, [active, keep, round]);
+  const retry = useCallback(() => {
+    setFailed(false);
+    setRound((value) => value + 1);
+  }, []);
+  return { availability, failed: failed && availability === undefined, refresh, retry };
 }
 
-async function readIdentityCheck(): Promise<IdentityCheckAvailability | null> {
+/** A read that has not answered after this long counts as failed. */
+const READ_TIMEOUT_MS = 15_000;
+
+async function readIdentityCheck(signal?: AbortSignal): Promise<IdentityCheckAvailability | null> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, READ_TIMEOUT_MS);
+  signal?.addEventListener("abort", abort);
   try {
-    const res = await fetch("/api/verification/identity-check", { cache: "no-store" });
+    const res = await fetch("/api/verification/identity-check", {
+      cache: "no-store",
+      signal: controller.signal,
+    });
     const parsed = identityCheckAvailabilitySchema.safeParse(res.ok ? await res.json() : null);
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
   }
+}
+
+/** When the first read of the ID step failed or did not answer. */
+export function IndependentCheckReadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <StatusCallout tone="attention" role="alert">
+      <p>The ID step didn&apos;t load. Check your connection, then try again.</p>
+      <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
+        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+        Try again
+      </Button>
+    </StatusCallout>
+  );
 }
 
 /** The query marker of the one reload below. */
 const RELOAD_MARK = "check-reload";
+/** The member's "Try the ID check again", kept across that reload (the only
+ * choice the ID step can hold when it loads itself again). */
+const RELOAD_CHOICE = "verification:check-reload-choice";
+
+/** Whether the member chose "Try the ID check again" just before the page
+ * loaded itself again: only with the reload's own marker in the address. */
+export function readReloadChoice(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return (
+      new URL(window.location.href).searchParams.has(RELOAD_MARK) &&
+      window.sessionStorage.getItem(RELOAD_CHOICE) === "try-again"
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** Whether this document was loaded at /verification; null when the browser
  * cannot tell. */
@@ -108,23 +156,50 @@ function loadedAtVerification(): boolean | null {
  * stay those of the document it was loaded as. After an in-app link to Get
  * verified the frame would be refused, so before anything starts (and before
  * an unfinished check is shown) the page loads itself once more, with a query
- * marker so it never loops. "blocked" (still not a document load after that
- * reload) keeps the check closed.
+ * marker so it never loops. A browser that cannot tell how the page was
+ * loaded also loads it once more. "blocked" (still not a document load of
+ * /verification after that reload) keeps the check closed.
+ *
+ * The marker is taken out of the address as soon as the page has read it, so
+ * it is never bookmarked, shared or carried into a return link. `tryAgain`
+ * (the member's "Try the ID check again") is kept for the reloaded page.
  */
-export function useCheckDocument(active: boolean): "ready" | "reloading" | "blocked" {
+export function useCheckDocument(
+  active: boolean,
+  tryAgain = false
+): "ready" | "reloading" | "blocked" {
   const [loaded] = useState(() => (typeof window === "undefined" ? null : loadedAtVerification()));
   const [marked] = useState(
     () =>
       typeof window !== "undefined" && new URL(window.location.href).searchParams.has(RELOAD_MARK)
   );
   useEffect(() => {
-    if (!active || loaded !== false || marked) return;
+    if (!marked) return;
+    try {
+      window.sessionStorage.removeItem(RELOAD_CHOICE);
+      const url = new URL(window.location.href);
+      url.searchParams.delete(RELOAD_MARK);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    } catch {
+      // The marker stays in the address; nothing else depends on removing it.
+    }
+  }, [marked]);
+  useEffect(() => {
+    if (!active || loaded === true || marked) return;
+    try {
+      if (tryAgain) window.sessionStorage.setItem(RELOAD_CHOICE, "try-again");
+    } catch {
+      // Without storage the member chooses "Try again" once more.
+    }
     const url = new URL(window.location.href);
     url.searchParams.set(RELOAD_MARK, "1");
     window.location.replace(url.toString());
-  }, [active, loaded, marked]);
-  if (!active || loaded !== false) return "ready";
-  return marked ? "blocked" : "reloading";
+  }, [active, loaded, marked, tryAgain]);
+  if (!active || loaded === true) return "ready";
+  if (!marked) return "reloading";
+  // After the one reload: refused only when the browser says it was still not
+  // a document load of /verification.
+  return loaded === false ? "blocked" : "ready";
 }
 
 /** While the step's route is read, or the page loads itself again. */
@@ -141,19 +216,38 @@ export function IndependentCheckLoading({ blocked = false }: { blocked?: boolean
   );
 }
 
-/** Asks for the result every 15 seconds while `waiting`, only while visible. */
+/**
+ * Asks for the result every 15 seconds while a check runs (`checkId`), only
+ * while visible, for at most 30 minutes per screen; then `stopped` is true
+ * until the member chooses `checkAgain`.
+ */
 export function useIdentityCheckPolling(
   view: IdentityCheckView | null,
+  checkId: string | null,
   refresh: () => Promise<unknown>
 ) {
-  const waiting = identityCheckWaiting(view);
+  const [round, setRound] = useState(0);
+  const [stoppedFor, setStoppedFor] = useState<string | null>(null);
+  const current =
+    identityCheckWaiting(view) && view ? `${round}:${checkId ?? ""}:${view.kind}` : null;
   useEffect(() => {
-    if (!waiting) return;
+    if (!current) return;
+    const startedAt = Date.now();
     const timer = window.setInterval(() => {
+      if (Date.now() - startedAt >= IDENTITY_CHECK_POLL_LIMIT_MS) {
+        window.clearInterval(timer);
+        setStoppedFor(current);
+        return;
+      }
       if (document.visibilityState === "visible") void refresh();
     }, IDENTITY_CHECK_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [waiting, refresh]);
+  }, [current, refresh]);
+  const checkAgain = useCallback(() => {
+    setRound((value) => value + 1);
+    void refresh();
+  }, [refresh]);
+  return { stopped: current !== null && stoppedFor === current, checkAgain };
 }
 
 /* ── 02: start ─────────────────────────────────────────────────────────── */
@@ -379,9 +473,10 @@ export function IndependentCheckFrame({
   url: string;
   onFinished: () => void;
 }) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     function listen(event: MessageEvent) {
-      if (!isIdentityCheckFrameMessage(event)) return;
+      if (!isIdentityCheckFrameMessage(event, frameRef.current?.contentWindow)) return;
       if (frameEvent(event.data) === "didit:completed") onFinished();
     }
     window.addEventListener("message", listen);
@@ -390,6 +485,7 @@ export function IndependentCheckFrame({
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card">
       <iframe
+        ref={frameRef}
         src={url}
         title="Independent ID check"
         allow="camera"
@@ -401,7 +497,14 @@ export function IndependentCheckFrame({
 
 /* ── 03: checking ─────────────────────────────────────────────────────── */
 
-export function IndependentCheckChecking() {
+export function IndependentCheckChecking({
+  stopped = false,
+  onCheckAgain,
+}: {
+  /** The page stopped asking by itself (after 30 minutes). */
+  stopped?: boolean;
+  onCheckAgain?: () => void;
+}) {
   return (
     <div role="status" className="space-y-3 px-2 py-6 text-center">
       <span
@@ -411,9 +514,22 @@ export function IndependentCheckChecking() {
         <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
       </span>
       <h3 className="font-display text-2xl font-bold text-foreground">Checking your ID</h3>
-      <p className="text-sm leading-6 text-muted-foreground">
-        We have your photos. This usually takes less than a minute, and this page updates by itself.
-      </p>
+      {stopped ? (
+        <>
+          <p className="text-sm leading-6 text-muted-foreground">
+            This is taking longer than usual.
+          </p>
+          <Button variant="outline" onClick={onCheckAgain}>
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            Check again
+          </Button>
+        </>
+      ) : (
+        <p className="text-sm leading-6 text-muted-foreground">
+          We have your photos. This usually takes less than a minute, and this page updates by
+          itself.
+        </p>
+      )}
       <p className="text-xs leading-5 text-muted-foreground">
         You can close this page. We&apos;ll show the result here.
       </p>

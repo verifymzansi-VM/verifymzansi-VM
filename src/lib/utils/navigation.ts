@@ -14,6 +14,8 @@ const ALLOWED_REDIRECT_PREFIXES = [
   "/banned",
   "/appeals",
   "/staff",
+  // The member two-step page (set up or enter an authenticator app code).
+  "/account/two-step",
   // Sponsor administrator invitation links (token in the query string).
   "/organisation-invite",
 ];

@@ -1,14 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { restoredOrganisationDirectory } from "@/lib/foundation/marketplace-server";
 import { publicProvinceLabel } from "@/lib/foundation/marketplace-read";
-import { checkLocalRateLimit, getClientRateLimitKey } from "@/lib/utils/rate-limit";
+import { checkPublicReadLimit } from "@/lib/utils/rate-limit";
 
 /**
  * GET /api/organisations/search?q=
  * Listed organisations accepting affiliation requests (public data only).
  */
 export async function GET(request: NextRequest) {
-  if (checkLocalRateLimit(getClientRateLimitKey(request), "organisations:search", 120).limited) {
+  if (checkPublicReadLimit(request, "organisations:search", 120).limited) {
     return NextResponse.json({ organisations: [] }, { status: 429 });
   }
   const q = (request.nextUrl.searchParams.get("q") ?? "")

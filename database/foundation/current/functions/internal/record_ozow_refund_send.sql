@@ -7,12 +7,18 @@ CREATE OR REPLACE FUNCTION internal.record_ozow_refund_send(p_request_id uuid, p
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare request private.payment_refund_requests; payment uuid; kind text; outcome text;
+declare request private.payment_refund_requests; payment uuid; kind text; outcome text; http_status integer;
 begin
   if p_request_id is null or jsonb_typeof(p_result) is distinct from 'object' then
     raise exception 'refund send result required' using errcode='22023';
   end if;
   kind := p_result->>'outcome';
+  -- 321: the HTTP status of a refused call, kept with the refund when the
+  -- worker sends one (an optional field; anything else is ignored).
+  if kind = 'refused' and jsonb_typeof(p_result->'http_status') = 'number'
+      and p_result->>'http_status' ~ '^[1-5][0-9][0-9]$' then
+    http_status := (p_result->>'http_status')::integer;
+  end if;
   if kind is null or kind not in ('accepted', 'refused', 'unknown')
       or (kind = 'accepted' and not internal.valid_ozow_refund_fact(p_result))
       or (kind = 'refused' and coalesce(p_result->>'failure_reason', '') not in ('ozow_refused', 'ozow_auth')) then
@@ -45,13 +51,15 @@ begin
   elsif kind = 'refused' and request.status = 'sent' and request.ozow_refund_id is null
       and request.send_outcome = 'unknown' and request.send_attempts = 1 then
     update private.payment_refund_requests set status = 'failed', failed_at = statement_timestamp(),
-      failure_reason = p_result->>'failure_reason', send_outcome = 'refused' where id = request.id;
+      failure_reason = p_result->>'failure_reason', send_outcome = 'refused', send_http_status = http_status
+      where id = request.id;
     perform internal.ozow_refund_problem(request.payment_id, 'refund_failed', 'refund_send', request.id::text);
     outcome := 'failed';
   elsif request.status = 'sent' and request.ozow_refund_id is null and request.send_outcome = 'unknown'
       and (kind = 'refused' or request.send_attempts >= 3) then
     if kind = 'refused' then
-      update private.payment_refund_requests set send_attempts = 3 where id = request.id;
+      update private.payment_refund_requests set send_attempts = 3, send_http_status = http_status
+        where id = request.id;
     end if;
     perform internal.ozow_refund_problem(request.payment_id, 'refund_stuck', 'refund_send', request.id::text);
     outcome := 'stuck';

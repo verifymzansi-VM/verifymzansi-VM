@@ -6,7 +6,6 @@ import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { foundationLatestSignIn } from "@/lib/foundation/sign-in-claims";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import type * as HiddenFeatures from "@/lib/hidden-features";
 
 // Through the real owner route (origin, CSRF, limits, session), with only the
 // session context, the limiter and the database call replaced.
@@ -18,15 +17,6 @@ vi.mock("@/lib/foundation/runtime-connection", () => ({
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "client" }),
-}));
-// The route is hidden until it works (src/lib/hidden-features.ts); these
-// tests switch it on to keep the code behind the switch checked.
-const hiddenFeature = vi.hoisted(() => ({ shown: true }));
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  get SHOW_ACCOUNT_DELETION() {
-    return hiddenFeature.shown;
-  },
 }));
 
 const account = "22222222-2222-4222-8222-222222222222";
@@ -81,17 +71,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
-  hiddenFeature.shown = true;
   vi.unstubAllEnvs();
-});
-
-it("answers 404 while account deletion is hidden, before any check or database call", async () => {
-  hiddenFeature.shown = false;
-  const response = await POST(request(confirm));
-  expect(response.status).toBe(404);
-  expect(checkRateLimit).not.toHaveBeenCalled();
-  expect(createFoundationRouteContext).not.toHaveBeenCalled();
-  expect(rpc).not.toHaveBeenCalled();
 });
 
 it("refuses a request from another site or without the CSRF token, before any database call", async () => {

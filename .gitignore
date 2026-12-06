@@ -97,6 +97,8 @@ docs/*
 !docs/testing/mutation-trial.md
 !docs/testing/limits-register.json
 !docs/testing/limits-register.md
+!docs/testing/capacity-model.md
+!docs/testing/journey-budgets.json
 # Publish implementation tools and prototypes; keep detailed audits private.
 !docs/backend-foundation/
 docs/backend-foundation/*

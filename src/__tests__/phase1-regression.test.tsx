@@ -62,7 +62,7 @@ vi.mock("@/lib/foundation/restored-browser-client", () => ({
 }));
 
 import { BannedPageContent } from "@/app/banned/banned-content";
-import { StaffTwoStepClient } from "@/app/staff/two-step/two-step-client";
+import { TwoStepClient } from "@/components/auth/two-step-client";
 import CompleteProfilePage from "@/app/dashboard/complete-profile/page";
 import { GET as authCallbackGet } from "@/app/(auth)/auth/callback/route";
 import { routeRequest } from "@/proxy-handler";
@@ -98,7 +98,7 @@ describe("Phase 1 reliability regressions", () => {
 
   it("recovers when listFactors or challengeAndVerify rejects on /staff/two-step", async () => {
     mockListFactors.mockRejectedValueOnce(new Error("network down"));
-    const { unmount } = render(<StaffTwoStepClient next="/admin" />);
+    const { unmount } = render(<TwoStepClient next="/admin" />);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /authenticator settings could not be loaded/i
     );
@@ -109,7 +109,7 @@ describe("Phase 1 reliability regressions", () => {
       error: null,
     });
     mockChallengeAndVerify.mockRejectedValueOnce(new Error("timeout"));
-    render(<StaffTwoStepClient next="/admin" />);
+    render(<TwoStepClient next="/admin" />);
 
     const input = await screen.findByLabelText(/6-digit code/i);
     fireEvent.change(input, { target: { value: "123456" } });

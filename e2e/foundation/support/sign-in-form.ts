@@ -54,3 +54,24 @@ export async function submitSignInForm(page: Page, email: string, password: stri
   await submit.click();
   await answered;
 }
+
+/**
+ * On the two-step page (/account/two-step or /staff/two-step): sets up an
+ * authenticator app with the key the page shows, as a person typing it into
+ * their app, and enters its first code. Returns the key, so a later sign-in
+ * can compute codes from it.
+ */
+export async function setUpAuthenticator(page: Page, totpCode: (secret: string) => string) {
+  const start = page.getByRole("button", { name: "Set up authenticator app" });
+  await hydrated(start);
+  await start.click();
+  const secret = (
+    await page
+      .locator("code")
+      .filter({ hasText: /^[A-Z2-7]{16,}$/ })
+      .innerText()
+  ).trim();
+  await page.getByLabel("6-digit code").fill(totpCode(secret));
+  await page.getByRole("button", { name: "Verify code" }).click();
+  return secret;
+}

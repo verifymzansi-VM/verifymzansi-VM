@@ -9,8 +9,8 @@ import {
 
 // Launch-configuration smoke (playwright.launch-config.config.ts only): the
 // test copy built as on launch day (LAUNCH_VALUES, src/lib/launch-config.ts).
-// The switches that hid features are on in every build since 22 November 2026
-// (apart from two whose features are not built: src/lib/hidden-features.ts);
+// The switches that hid built features were removed after 22 November 2026
+// (the one left, in src/lib/hidden-features.ts, hides what is not built);
 // this spec still visits each page that sat behind one. Each test opens one
 // such page, as the person who can see it, and checks that
 //   - the page answers without a server error and is not sent elsewhere (a
@@ -18,8 +18,8 @@ import {
 //   - no console error and no uncaught page error happen while it loads;
 //   - its key heading, and the switched-on part, render;
 //   - it shows no "coming soon" or "not available" placeholder.
-// Each route behind a switch is also called without a session: it must be
-// served (no 404, which is how a hidden route answers) and must not fail.
+// Each route that sat behind a switch is also called without a session: it
+// must be served (no 404, which is how a hidden route answered) and must not fail.
 // Pages and routes removed for launch must answer 404 even with every switch
 // on, as the staff member who could once open them.
 // Nothing here changes data, apart from the packages sales switch, which the
@@ -41,7 +41,7 @@ const PLACEHOLDER =
 type Viewer = "visitor" | PersonKey;
 
 type Page_ = {
-  /** Which switch the page sits behind (src/lib/hidden-features.ts, ...). */
+  /** Which (removed) switch the page sat behind. */
   feature: string;
   /** The address, or a function that finds it in the copy (a seeded post). */
   path: string | (() => string);

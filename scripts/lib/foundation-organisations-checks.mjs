@@ -1017,6 +1017,31 @@ export async function testOrganisationInvoicesAndRegistrations(world) {
     ),
     "active_paid:10"
   );
+  // Follow-up 318 (20261206090100): the new run marked invoice A's places
+  // ended, so a hand edit moving the run's start before A's end never takes
+  // A's places off B's run.
+  assert.equal(
+    sql(
+      "select count(*) from private.organisation_events where subject_id='" +
+        first.invoice_id +
+        "' and action='invoice_places_ended';"
+    ),
+    "1"
+  );
+  sql(
+    "update private.organisations set programme_starts_at=now()-interval '100 days' where id='" +
+      lapsed +
+      "';"
+  );
+  sql("select internal.sweep_sponsorships(100);");
+  assert.equal(
+    sql(
+      "select programme_status||':'||sponsored_capacity from private.organisations where id='" +
+        lapsed +
+        "';"
+    ),
+    "active_paid:10"
+  );
   record("organisations-sponsor-invoice-paid-after-the-programme-ended-keeps-its-places");
 
   stage("organisations institution self-registration");

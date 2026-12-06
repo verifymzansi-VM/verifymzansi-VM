@@ -36,11 +36,7 @@ import {
   brandOutlineButtonClassName,
 } from "@/components/brand";
 import { Button } from "@/components/ui/button";
-import {
-  SPONSOR_PROGRAMME_PRICES,
-  formatPlanPrice,
-  PACKAGES_ON_SALE,
-} from "@/lib/constants/pricing";
+import { SPONSOR_PROGRAMME_PRICES, formatPlanPrice } from "@/lib/constants/pricing";
 import { PLAN_SALES_PAUSED_NOTE } from "@/lib/billing/plan-sales";
 import { BILLING_EMAIL } from "@/lib/billing/slot-checkout";
 import {
@@ -55,16 +51,15 @@ import {
 } from "@/lib/billing/slot-packages";
 import { getCommercialCatalog } from "@/lib/commercial/plans";
 import { HELLO_CONTACT_EMAIL } from "@/lib/contact-email";
-import { SHOW_ADVERTISE_YOUTUBE_LINE, SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
+import { SHOW_ADVERTISE_YOUTUBE_LINE } from "@/lib/hidden-features";
 import { SLOT_EDIT_ALLOWANCE } from "@/lib/posting/package-rules";
 import { getServerPublicRuntimeConfig } from "@/lib/public-runtime-config";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Advertise",
-  description: SHOW_SPONSOR_OFFER
-    ? "Why advertise on VerifyMzansi, and which package fits: individual posts and Business Sponsor packages that support local businesses."
-    : "Why advertise on VerifyMzansi: individual posts in any section, from people whose ID we have reviewed.",
+  description:
+    "Why advertise on VerifyMzansi, and which package fits: individual posts and Business Sponsor packages that support local businesses.",
   alternates: { canonical: "https://verifymzansi.com/advertise" },
 };
 
@@ -111,7 +106,7 @@ const CHECKS = {
     "We only visit a business (in person or on live video) if it asks for the Seen patch",
     "We do not check property, vehicles or quality",
     "We do not hold money or guarantee transactions",
-    ...(SHOW_SPONSOR_OFFER ? ["“Supported by” is programme membership, not a verification"] : []),
+    "“Supported by” is programme membership, not a verification",
   ],
 } as const;
 
@@ -417,18 +412,14 @@ const FAQ = [
     q: "Will you share my post on social media?",
     a: "Only if you say yes. You choose yes or no when you submit your post, and you can change it in your dashboard. With your permission, we may share it on our Facebook, Instagram, TikTok and YouTube. Sharing is our editorial choice and isn't guaranteed.",
   },
-  ...(SHOW_SPONSOR_OFFER
-    ? [
-        {
-          q: "Does “Supported by” mean a business is verified?",
-          a: "No. It means the business is part of an organisation’s programme. VerifyMzansi reviews every poster’s identity separately, and the label is not a safety or quality endorsement.",
-        },
-        {
-          q: "Can sponsors claim B-BBEE or ESD points?",
-          a: "Recognition is assessed by your own B-BBEE verification agency. We provide your console's report of totals, but we cannot promise points.",
-        },
-      ]
-    : []),
+  {
+    q: "Does “Supported by” mean a business is verified?",
+    a: "No. It means the business is part of an organisation’s programme. VerifyMzansi reviews every poster’s identity separately, and the label is not a safety or quality endorsement.",
+  },
+  {
+    q: "Can sponsors claim B-BBEE or ESD points?",
+    a: "Recognition is assessed by your own B-BBEE verification agency. We provide your console's report of totals, but we cannot promise points.",
+  },
 ] as const;
 
 export default async function AdvertisePage() {
@@ -436,14 +427,6 @@ export default async function AdvertisePage() {
   const { officialSocialLinks } = getServerPublicRuntimeConfig();
   const retail = [...catalog.retail].sort((a, b) => a.durationDays - b.durationDays);
   const sponsorMax = SPONSOR_PROGRAMME_PRICES[SPONSOR_PROGRAMME_PRICES.length - 1]!;
-  // Multi-listing is not on sale under the current Terms and sponsor fees are agreed in
-  // writing until their new prices are published: hide both price lists. The sponsor
-  // programme itself is on hold (src/lib/hidden-features.ts).
-  const packages = PACKAGES.filter(
-    (pkg) =>
-      (PACKAGES_ON_SALE || pkg.id !== "multi-listing") &&
-      (SHOW_SPONSOR_OFFER || pkg.id !== "programmes")
-  );
 
   const sheets: Record<PackageDetail["id"], PriceSheetData> = {
     individual: {
@@ -469,23 +452,17 @@ export default async function AdvertisePage() {
       })),
       footnote: `${formatPlanPrice(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} per slot per 30 days, any number from ${PACKAGE_MIN_SLOTS} to ${PACKAGE_MAX_SLOTS}. Does not renew automatically.`,
     },
-    programmes: PACKAGES_ON_SALE
-      ? {
-          caption: "Sponsor fee (total for the term)",
-          columns: ["Businesses", "90 days", "180 days"],
-          rows: [
-            ...SPONSOR_PROGRAMME_PRICES.map((row) => ({
-              label: `Up to ${row.capacity}`,
-              cells: [formatPlanPrice(row.price90Cents), formatPlanPrice(row.price180Cents)],
-            })),
-            { label: `More than ${sponsorMax.capacity}`, cells: ["Custom proposal"] },
-          ],
-        }
-      : {
-          caption: "Sponsor fee",
-          columns: ["Businesses", "Fee"],
-          rows: [{ label: "Any number", cells: ["By written proposal"] }],
-        },
+    programmes: {
+      caption: "Sponsor fee (total for the term)",
+      columns: ["Businesses", "90 days", "180 days"],
+      rows: [
+        ...SPONSOR_PROGRAMME_PRICES.map((row) => ({
+          label: `Up to ${row.capacity}`,
+          cells: [formatPlanPrice(row.price90Cents), formatPlanPrice(row.price180Cents)],
+        })),
+        { label: `More than ${sponsorMax.capacity}`, cells: ["Custom proposal"] },
+      ],
+    },
   };
 
   return (
@@ -627,57 +604,48 @@ export default async function AdvertisePage() {
           </Reveal>
         </section>
 
-        {/* 3 ── Which one is for you (only when there is a choice) ── */}
-        {packages.length > 1 ? (
-          <section
-            id="packages"
-            aria-labelledby="advertise-ways-title"
-            className="scroll-mt-24 border-y border-border/60 bg-card/50"
-          >
-            <div className="container-page py-12 sm:py-16">
-              <h2 id="advertise-ways-title" className="section-title">
-                Which one is for you?
-              </h2>
-              <p className="section-lede">
-                {packages.length === 3 ? "Three" : "Two"} ways to advertise. Pick the one that
-                matches what you do, then read the full details below.
-              </p>
-              <Reveal>
-                <ul
-                  className={cn(
-                    "mt-8 grid gap-4",
-                    packages.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2"
-                  )}
-                >
-                  {packages.map(({ id, icon: Icon, name, who }) => (
-                    <SpotlightCard
-                      as="li"
-                      key={id}
-                      className="flex flex-col rounded-3xl border border-border/70 bg-background p-5 elev-xs sm:p-6"
-                    >
-                      <span className="icon-tile h-11 w-11 rounded-2xl area-business-tile">
-                        <Icon aria-hidden="true" className="h-5 w-5" />
-                      </span>
-                      <h3 className="mt-4 font-display text-xl font-bold text-foreground">
-                        {name}
-                      </h3>
-                      <p className="mt-1 flex-1 text-sm leading-6 text-muted-foreground">{who}</p>
-                      <Button asChild variant="outline" className="mt-5 h-11 w-full rounded-full">
-                        <Link href={`#${id}`}>
-                          Full details of {name}
-                          <ArrowRight aria-hidden="true" className="ml-1.5 h-4 w-4" />
-                        </Link>
-                      </Button>
-                    </SpotlightCard>
-                  ))}
-                </ul>
-              </Reveal>
-            </div>
-          </section>
-        ) : null}
+        {/* 3 ── Which one is for you ── */}
+        <section
+          id="packages"
+          aria-labelledby="advertise-ways-title"
+          className="scroll-mt-24 border-y border-border/60 bg-card/50"
+        >
+          <div className="container-page py-12 sm:py-16">
+            <h2 id="advertise-ways-title" className="section-title">
+              Which one is for you?
+            </h2>
+            <p className="section-lede">
+              Three ways to advertise. Pick the one that matches what you do, then read the full
+              details below.
+            </p>
+            <Reveal>
+              <ul className="mt-8 grid gap-4 lg:grid-cols-3">
+                {PACKAGES.map(({ id, icon: Icon, name, who }) => (
+                  <SpotlightCard
+                    as="li"
+                    key={id}
+                    className="flex flex-col rounded-3xl border border-border/70 bg-background p-5 elev-xs sm:p-6"
+                  >
+                    <span className="icon-tile h-11 w-11 rounded-2xl area-business-tile">
+                      <Icon aria-hidden="true" className="h-5 w-5" />
+                    </span>
+                    <h3 className="mt-4 font-display text-xl font-bold text-foreground">{name}</h3>
+                    <p className="mt-1 flex-1 text-sm leading-6 text-muted-foreground">{who}</p>
+                    <Button asChild variant="outline" className="mt-5 h-11 w-full rounded-full">
+                      <Link href={`#${id}`}>
+                        Full details of {name}
+                        <ArrowRight aria-hidden="true" className="ml-1.5 h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </SpotlightCard>
+                ))}
+              </ul>
+            </Reveal>
+          </div>
+        </section>
 
         {/* 4 ── The three packages in full ──────────────────── */}
-        {packages.map((pkg, index) => (
+        {PACKAGES.map((pkg, index) => (
           <PackageSection key={pkg.id} pkg={pkg} sheet={sheets[pkg.id]} shaded={index % 2 === 1} />
         ))}
 
@@ -803,45 +771,43 @@ export default async function AdvertisePage() {
           </Link>
         </section>
 
-        {/* 8 ── Sample report (sponsor programme, on hold) ──── */}
-        {SHOW_SPONSOR_OFFER ? (
-          <section aria-labelledby="advertise-report-title">
-            <div className="container-page py-12 sm:py-16">
-              <h2 id="advertise-report-title" className="section-title">
-                What a partner report looks like
-              </h2>
-              <figure className="mt-7 max-w-3xl rounded-2xl border border-border/70 bg-card p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="flex items-center gap-2 font-semibold">
-                    <BarChart3 aria-hidden="true" className="h-5 w-5 text-link" />
-                    Report of totals
-                  </p>
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-[13px] font-bold text-foreground">
-                    Example — not real results
-                  </span>
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {[
-                    ["Businesses activated", "21 of 25"],
-                    ["Live profiles", "19"],
-                    ["Profile views", "1,240"],
-                    ["Unique contact clicks", "86"],
-                  ].map(([label, value]) => (
-                    <div key={label} className="rounded-xl bg-muted/60 p-3">
-                      <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd className="font-display text-xl font-bold tabular-nums">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <figcaption className="mt-4 text-xs leading-5 text-muted-foreground">
-                  Known limitations: views and clicks are counted on VerifyMzansi only. A click on
-                  &ldquo;Call&rdquo; or &ldquo;WhatsApp&rdquo; is not a confirmed enquiry or sale,
-                  and visitors who block tracking are not counted.
-                </figcaption>
-              </figure>
-            </div>
-          </section>
-        ) : null}
+        {/* 8 ── Sample report (sponsor programme) ──── */}
+        <section aria-labelledby="advertise-report-title">
+          <div className="container-page py-12 sm:py-16">
+            <h2 id="advertise-report-title" className="section-title">
+              What a partner report looks like
+            </h2>
+            <figure className="mt-7 max-w-3xl rounded-2xl border border-border/70 bg-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-2 font-semibold">
+                  <BarChart3 aria-hidden="true" className="h-5 w-5 text-link" />
+                  Report of totals
+                </p>
+                <span className="rounded-full bg-muted px-2.5 py-1 text-[13px] font-bold text-foreground">
+                  Example — not real results
+                </span>
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  ["Businesses activated", "21 of 25"],
+                  ["Live profiles", "19"],
+                  ["Profile views", "1,240"],
+                  ["Unique contact clicks", "86"],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl bg-muted/60 p-3">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="font-display text-xl font-bold tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <figcaption className="mt-4 text-xs leading-5 text-muted-foreground">
+                Known limitations: views and clicks are counted on VerifyMzansi only. A click on
+                &ldquo;Call&rdquo; or &ldquo;WhatsApp&rdquo; is not a confirmed enquiry or sale, and
+                visitors who block tracking are not counted.
+              </figcaption>
+            </figure>
+          </div>
+        </section>
 
         {/* 9 ── How it works ────────────────────────────────── */}
         <section aria-labelledby="advertise-steps-title" className="container-page py-12 sm:py-16">
@@ -920,19 +886,17 @@ export default async function AdvertisePage() {
               >
                 <Link href="/post/create">Post for free</Link>
               </Button>
-              {SHOW_SPONSOR_OFFER ? (
-                <Button
-                  asChild
-                  size="lg"
-                  variant="outline"
-                  className={cn("h-12 rounded-full px-6", brandOutlineButtonClassName)}
-                >
-                  <Link href={PROPOSAL_HREF}>
-                    <Users aria-hidden="true" className="mr-1.5 h-4 w-4" />
-                    Talk to us about sponsoring
-                  </Link>
-                </Button>
-              ) : null}
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className={cn("h-12 rounded-full px-6", brandOutlineButtonClassName)}
+              >
+                <Link href={PROPOSAL_HREF}>
+                  <Users aria-hidden="true" className="mr-1.5 h-4 w-4" />
+                  Talk to us about sponsoring
+                </Link>
+              </Button>
             </div>
           </div>
         </BrandSurface>

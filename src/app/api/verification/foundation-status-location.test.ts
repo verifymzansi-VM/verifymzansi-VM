@@ -199,7 +199,7 @@ it("says when a place can change again after a change in the last 15 days", asyn
   const response = await POST(request({ province: "Gauteng", city: "Johannesburg" }));
   expect(response.status).toBe(409);
   expect((await response.json()).error).toBe(
-    "You can change your province and city again after 10 December 2026."
+    "You can change your province and city again from 10 December 2026."
   );
 });
 it("preserves the native confirmed-locality lock instead of overwriting it", async () => {

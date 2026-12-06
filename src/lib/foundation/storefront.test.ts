@@ -2,12 +2,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FoundationPublicApi } from "./public-api";
 
-const switches = vi.hoisted(() => ({ storefront: true }));
-vi.mock("../hidden-features", () => ({
-  get SHOW_BUSINESS_STOREFRONT() {
-    return switches.storefront;
-  },
-  SHOW_ENGAGEMENT_TOTALS: false,
+// Not about view and like totals: no totals read (post-engagement.test.ts tests it).
+vi.mock("./post-engagement", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  readFoundationPostEngagement: async () => new Map(),
 }));
 
 const { readFoundationStorefront } = await import("./storefront");
@@ -61,7 +59,6 @@ describe("api.get_public_storefront", () => {
 
 describe("the storefront filters of /api/listings", () => {
   it("sends the storefront, the make and number ranges to search", async () => {
-    switches.storefront = true;
     const rpc = vi.fn().mockResolvedValue({ data: emptyPage, error: null });
     await readRestoredCollection(
       apiWith(rpc),
@@ -88,21 +85,16 @@ describe("the storefront filters of /api/listings", () => {
     });
   });
 
-  it("refuses a malformed storefront, a make without one, and both while switched off", async () => {
+  it("refuses a malformed storefront and a make without one", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: emptyPage, error: null });
     const read = (params: Record<string, string>) =>
       readRestoredCollection(apiWith(rpc), "listings", new URLSearchParams(params));
-    switches.storefront = true;
     await expect(read({ storefront: "not-a-uuid" })).rejects.toBeInstanceOf(MarketplaceQueryError);
     await expect(read({ make: "Toyota" })).rejects.toBeInstanceOf(MarketplaceQueryError);
-    switches.storefront = false;
-    await expect(read({ storefront: BUSINESS })).rejects.toBeInstanceOf(MarketplaceQueryError);
     expect(rpc).not.toHaveBeenCalled();
-    switches.storefront = true;
   });
 
   it("refuses a bad make or range before it reaches the database (400, not 503)", async () => {
-    switches.storefront = true;
     const rpc = vi.fn().mockResolvedValue({ data: emptyPage, error: null });
     const read = (params: Record<string, string>) =>
       readRestoredCollection(
@@ -128,17 +120,5 @@ describe("the storefront filters of /api/listings", () => {
     expect(rpc).not.toHaveBeenCalled();
     await read({ make: "x".repeat(80) });
     expect(rpc).toHaveBeenCalledTimes(1);
-  });
-
-  it("leaves attr_<field>_min as an ordinary attribute while switched off", async () => {
-    switches.storefront = false;
-    const rpc = vi.fn().mockResolvedValue({ data: emptyPage, error: null });
-    await readRestoredCollection(
-      apiWith(rpc),
-      "listings",
-      new URLSearchParams({ category: "vehicles", attr_year_min: "1234567890" })
-    );
-    expect(rpc.mock.calls[0]?.[1].p_request.attributes).toEqual({ year_min: "1234567890" });
-    switches.storefront = true;
   });
 });

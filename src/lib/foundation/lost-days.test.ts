@@ -22,6 +22,7 @@ const input = {
   days: 7,
   reason: " Site down ",
   requestId: REQUEST,
+  expectedIds: [SLOT.toUpperCase(), PACKAGE],
 };
 
 describe("previewLostDays", () => {
@@ -127,9 +128,46 @@ describe("addLostDays", () => {
         p_days: 7,
         p_reason: "Site down",
         p_request_id: REQUEST,
+        p_expected_ids: [SLOT, PACKAGE],
       },
       { get: false }
     );
+  });
+
+  it("sends once more without the ids to a database without the expected-ids update", async () => {
+    for (const code of ["PGRST202", "42883"]) {
+      const rpc = vi
+        .fn()
+        .mockResolvedValueOnce({ data: null, error: { code, message: "function not found" } })
+        .mockResolvedValueOnce({ data: answer, error: null });
+      const api = { rpc } as unknown as Parameters<typeof addLostDays>[0];
+      await expect(addLostDays(api, input)).resolves.toMatchObject({ days: 7 });
+      expect(rpc).toHaveBeenCalledTimes(2);
+      expect(rpc.mock.calls[0][1]).toHaveProperty("p_expected_ids");
+      expect(rpc.mock.calls[1]).toEqual([
+        "add_lost_days",
+        {
+          p_email: "thandi@example.co.za",
+          p_days: 7,
+          p_reason: "Site down",
+          p_request_id: REQUEST,
+        },
+        { get: false },
+      ]);
+    }
+  });
+
+  it("never sends twice after a refusal of the 5-argument command", async () => {
+    const { api, rpc } = apiWith({
+      data: null,
+      error: { code: "PT409", details: "lost_days_changed", message: "lost days" },
+    });
+    const thrown = await refusal(addLostDays(api, input));
+    expect(thrown.status).toBe(409);
+    expect(thrown.message).toBe(
+      "The member's slots changed since you looked. Check them again, then retry."
+    );
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 
   it("refuses an answer for another request, other days or nothing moved", async () => {
@@ -147,7 +185,9 @@ describe("addLostDays", () => {
   it("words the database's refusals", async () => {
     const cases: Array<[string, string, number, RegExp]> = [
       ["PT409", "lost_days_nothing_running", 409, /refund instead/],
-      ["PT409", "lost_days_limit", 409, /at most 30 lost days in all/],
+      ["PT409", "lost_days_limit", 409, /A paid term can get at most 30 lost days in all/],
+      ["PT409", "remedy_already_given", 409, /one remedy only/],
+      ["42501", "staff_referred_customer", 403, /referred as a partner/],
       ["PT409", "lost_days_busy", 409, /changed just now/],
       ["PT409", "lost_days_request_reused", 409, /already sent/],
       ["22023", "lost_days_days_invalid", 422, /1 to 30 days/],
@@ -176,6 +216,7 @@ describe("the commercial route's bodies", () => {
       days: 30,
       reason: "Site down",
       requestId: REQUEST,
+      expectedIds: [SLOT],
     };
     expect(lostDaysAddInput.safeParse(body).success).toBe(true);
     for (const bad of [
@@ -185,6 +226,10 @@ describe("the commercial route's bodies", () => {
       { reason: "abcd" },
       { reason: "a".repeat(501) },
       { requestId: "not-a-uuid" },
+      { expectedIds: undefined },
+      { expectedIds: [] },
+      { expectedIds: ["not-a-uuid"] },
+      { expectedIds: Array.from({ length: 251 }, () => SLOT) },
       { accountEmail: "a\u0000@b.co" },
       { accountEmail: "a".repeat(255) },
     ])

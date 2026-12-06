@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { Ban, CheckCircle2, FileText, Gavel, RotateCcw, Scale, UserCog } from "lucide-react";
 import { formatRelativeTime, formatSaShortDate } from "@/lib/utils/format";
-import { SHOW_STAFF_OPERATIONS } from "@/lib/hidden-features";
 import type { StaffDashboard } from "@/lib/services/staff-dashboard";
 import { expiryJobStale } from "./attention";
 import { formatCount, MetricList, OldestLine, SectionHeading, StatCard } from "./home-cards";
 
-/** Operations health, or no link while it is hidden until it works. */
-const OPERATIONS_HREF = SHOW_STAFF_OPERATIONS ? "/admin/operations" : undefined;
+/** Operations health. */
+const OPERATIONS_HREF = "/admin/operations";
 
 /** "1 appeal", "3 appeals". */
 function plural(count: number, one: string, many: string): string {
@@ -153,9 +152,9 @@ export function DecisionsPanel({
         />
       ),
     },
-    // Retried from Operations health, hidden until it works.
+    // Retried from Operations health.
     // Only when the live backend reports it (no read for it yet).
-    ...(SHOW_STAFF_OPERATIONS && decisions?.failed_executions !== undefined
+    ...(decisions?.failed_executions !== undefined
       ? [
           {
             label: "Decisions not applied",

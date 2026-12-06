@@ -165,6 +165,9 @@ describe("Phase 3 performance regressions & benchmarks", () => {
     const noStore = [
       "/api/foundation/organisations/invites/preview",
       "/api/foundation/organisations/invites",
+      "/api/foundation/organisations/mine",
+      "/api/foundation/organisations/applications",
+      "/api/foundation/organisations/sponsorships",
       "/api/account",
       "/api/notifications",
       "/api/billing/checkout",

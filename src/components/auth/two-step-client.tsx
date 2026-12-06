@@ -25,7 +25,19 @@ function svgDataUriToBlobUrl(dataUri: string): string | null {
   return URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
 }
 
-export function StaffTwoStepClient({ next }: { next: string }) {
+/**
+ * Sets up or checks an authenticator app (Supabase TOTP), then goes to `next`.
+ * Used by the staff page (/staff/two-step) and the member page
+ * (/account/two-step); each page checks `next` before passing it here.
+ */
+export function TwoStepClient({
+  next,
+  factorName = "VerifyMzansi",
+}: {
+  next: string;
+  /** The name the authenticator app shows for this account. */
+  factorName?: string;
+}) {
   const router = useRouter();
   const [step, setStep] = useState<Step>({ kind: "loading" });
   const [code, setCode] = useState("");
@@ -76,7 +88,7 @@ export function StaffTwoStepClient({ next }: { next: string }) {
       }
       const { data, error: enrolError } = await supabase.auth.mfa.enroll({
         factorType: "totp",
-        friendlyName: "VerifyMzansi staff",
+        friendlyName: factorName,
       });
       if (enrolError || !data) throw enrolError ?? new Error("No enrolment data");
       setStep({
@@ -160,9 +172,9 @@ export function StaffTwoStepClient({ next }: { next: string }) {
         </div>
       )}
       <div className="space-y-2">
-        <Label htmlFor="staff-mfa-code">6-digit code</Label>
+        <Label htmlFor="two-step-code">6-digit code</Label>
         <Input
-          id="staff-mfa-code"
+          id="two-step-code"
           type="text"
           inputMode="numeric"
           pattern="[0-9]{6}"

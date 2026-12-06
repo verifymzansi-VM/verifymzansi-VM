@@ -25,11 +25,11 @@ export async function GET(
   const limit = await checkRateLimit({
     key: getClientRateLimitKey(request),
     action: "share-preview:render",
-    degradedMode: "block",
+    degradedMode: "open",
   });
   if (limit.limited) {
-    return new Response(limit.degraded ? "Preview temporarily unavailable" : "Too many requests", {
-      status: limit.degraded ? 503 : 429,
+    return new Response("Too many requests", {
+      status: 429,
       headers: { "Retry-After": String(limit.retryAfter ?? 60), "Cache-Control": "no-store" },
     });
   }

@@ -94,7 +94,6 @@ try {
   const expected = Object.fromEntries(
     [
       "HMAC_SECRET",
-      "SUPABASE_SERVICE_ROLE_KEY",
       "FOUNDATION_SUPABASE_SECRET_KEY",
       "INTERNAL_JOBS_SECRET",
       "FOUNDATION_PHONE_OTP_KEY",

@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { IdentityCheckPanel } from "./identity-check-panel";
+import { IdentityCheckPanel, IdentityCheckUnavailable } from "./identity-check-panel";
 
 describe("the Didit panel in the review case view", () => {
-  it("shows the result, why it did not pass, the typed names and the member's request", () => {
+  it("shows the result, why it did not pass and the member's request, not the typed names again", () => {
     render(
       <IdentityCheckPanel
         check={{
@@ -14,12 +14,11 @@ describe("the Didit panel in the review case view", () => {
           declinedAt: "2026-11-20T08:42:00Z",
           askedAt: "2026-11-21T07:00:00Z",
           askReason: "My ID book is old and the photo is faded.",
-          typedNames: "Thando Sipho Dlamini",
         }}
       />
     );
     expect(screen.getByText("Didit declined")).toBeTruthy();
-    expect(screen.getByText("Thando Sipho Dlamini")).toBeTruthy();
+    expect(screen.queryByText(/Names typed:/)).not.toBeInTheDocument();
     expect(screen.getByText("Names typed differ from the names on the ID")).toBeTruthy();
     expect(screen.getByText("Didit was unsure")).toBeTruthy();
     expect(screen.getByText("something new")).toBeTruthy();
@@ -38,12 +37,16 @@ describe("the Didit panel in the review case view", () => {
           declinedAt: null,
           askedAt: null,
           askReason: null,
-          typedNames: "Lerato Mokoena",
         }}
       />
     );
     expect(screen.getByText("Didit approved")).toBeTruthy();
     expect(screen.queryByRole("list", { name: /Why it did not pass/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Asked a person/)).not.toBeInTheDocument();
+  });
+
+  it("says when the check could not be loaded", () => {
+    render(<IdentityCheckUnavailable />);
+    expect(screen.getByRole("status")).toHaveTextContent("The Didit check couldn't be loaded");
   });
 });

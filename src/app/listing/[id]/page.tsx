@@ -51,7 +51,16 @@ export async function generateMetadata({ params }: ListingDetailPageProps): Prom
 
 export default async function ListingDetailPage({ params }: ListingDetailPageProps) {
   const { id } = await params;
-  // Fetch listing
+  // Reads that need only the address start with the post read, not after it
+  // (the proxy has already answered 404 for a missing post).
+  const sellerBusinessRead = restoredStorefrontSeller(id);
+  const affiliationsRead = Promise.resolve()
+    .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [id]))
+    .catch(() => []);
+  sellerBusinessRead.catch(() => {
+    // Only marks it handled: the page awaits it below and meets any error
+    // there; if notFound() leaves it unread, the failure has nothing to affect.
+  });
   const rawListing = await restoredListingDetail(id);
 
   const listing = rawListing ? normalizeOwnerRecord(rawListing) : null;
@@ -89,11 +98,10 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       }
     : null;
 
-  // Run independent detail-page secondary reads concurrently.
   const [sellerBusiness, similarCollection, affiliations] = await Promise.all([
     // A listing in a checked business's storefront names the business and
-    // links to its stock (item 17b; null while SHOW_BUSINESS_STOREFRONT is off).
-    restoredStorefrontSeller(id),
+    // links to its stock (item 17b).
+    sellerBusinessRead,
     // Fetch similar listings (same category, excluding current)
     readRestoredCollection(
       foundationServerPublicApi(),
@@ -102,9 +110,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       { withEngagement: false }
     ),
     // Organisation tags (paid posts only), in every section.
-    Promise.resolve()
-      .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [listing.id]))
-      .catch(() => []),
+    affiliationsRead,
   ]);
   const similarListings = similarCollection.rows.filter((row) => row.id !== id).slice(0, 4);
 

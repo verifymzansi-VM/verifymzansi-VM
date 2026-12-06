@@ -4,7 +4,7 @@ import { roleHasCapability } from "@/lib/auth/admin-access";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createLogger } from "@/lib/utils/logger";
-import { formatSaLongDate } from "@/lib/utils/format";
+import { formatSaLongDate, formatStaffPerson } from "@/lib/utils/format";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -87,14 +87,7 @@ async function readNativeStaffRoles(actorId: string, page: number, filter?: Role
     people: new Map<string, Person>(
       // The short name with the start of the account number, so two people
       // with the same short name can be told apart.
-      dto.people.map((r) => [
-        r.user_id,
-        {
-          name: r.display_name
-            ? `${r.display_name} (${r.user_id.slice(0, 8)})`
-            : `${r.user_id.slice(0, 8)}…`,
-        },
-      ])
+      dto.people.map((r) => [r.user_id, { name: formatStaffPerson(r.display_name, r.user_id) }])
     ),
   };
 }
@@ -137,7 +130,9 @@ export default async function GovernanceRolesPage({
     return qs ? `/admin/governance/roles?${qs}` : "/admin/governance/roles";
   };
   const person = (id: string | null): Person =>
-    id ? (people.get(id) ?? { name: `${id.slice(0, 8)}…` }) : { name: "Former staff member" };
+    id
+      ? (people.get(id) ?? { name: formatStaffPerson(null, id) })
+      : { name: "Former staff member" };
 
   return (
     <div className="space-y-6">

@@ -92,7 +92,7 @@ const PUBLIC_OPTIONAL = [
   ...BUSINESS_STICKERS,
   // Which business numbers "Show number" can ask for (never the numbers).
   "contact_available",
-  // Totals while SHOW_ENGAGEMENT_TOTALS is on; null while it is off.
+  // View and like totals (null when the read fails).
   "view_count",
   "like_count",
   "subcategory",

@@ -2,8 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The view, like and identifier routes with SHOW_ENGAGEMENT_TOTALS on (as at
-// launch), through the real signed-cookie code, with a real browser user
+// The view, like and identifier routes, through the real signed-cookie code, with a real browser user
 // agent. The database is a small in-memory stand-in that keeps the rules the
 // routes rely on (one view per browser and post, one like per liker); the SQL
 // rules themselves are proven by scripts/test-foundation-post-views-and-likes.mjs.
@@ -14,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   account: vi.fn(),
   captcha: vi.fn(),
 }));
-vi.mock("@/lib/hidden-features", () => ({ SHOW_ENGAGEMENT_TOTALS: true }));
 vi.mock("@/lib/utils/mutation-guard", () => ({ enforceMutationRequest: mocks.guard }));
 vi.mock("@/lib/utils/mutation-origin", () => ({ enforceSameOriginMutation: mocks.origin }));
 vi.mock("@/lib/utils/public-mutation-route", () => ({ verifyPublicTurnstile: mocks.captcha }));

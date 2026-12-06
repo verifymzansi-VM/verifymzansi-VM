@@ -29,6 +29,9 @@ const plan = z.strictObject({
   max_videos: z.number().int().min(0).max(10),
   // Paid add-ons were removed from the website (item 37). The add-on fields
   // are optional so that the database can drop them before or after this code.
+  // Keep them optional: the database no longer sends them, but the reviewed
+  // rollback of 20261125044115_retire_paid_addons.sql puts them back and
+  // relies on this reader accepting both shapes.
   addon_capabilities: z
     .array(addonKind)
     .max(3)

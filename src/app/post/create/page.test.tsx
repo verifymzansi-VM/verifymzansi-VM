@@ -1,16 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CreatePostPage from "./page";
-import type * as HiddenFeatures from "@/lib/hidden-features";
 import { readMyPostTemplates } from "@/lib/foundation/post-templates";
 
-const switches = vi.hoisted(() => ({ SHOW_POST_TEMPLATES: false }));
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  get SHOW_POST_TEMPLATES() {
-    return switches.SHOW_POST_TEMPLATES;
-  },
-}));
 vi.mock("@/lib/foundation/post-templates", () => ({ readMyPostTemplates: vi.fn() }));
 
 const { mockReadSession, mockRpc, SessionError, mockFetch, mockRedirect, mockPush } = vi.hoisted(
@@ -124,12 +116,12 @@ describe("CreatePostPage", () => {
       api: { rpc: mockRpc },
     });
     answerVerification(VERIFIED);
+    vi.mocked(readMyPostTemplates).mockResolvedValue({ package_running: false, templates: [] });
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    switches.SHOW_POST_TEMPLATES = false;
   });
 
   const template = {
@@ -144,8 +136,7 @@ describe("CreatePostPage", () => {
     updated_at: "2026-11-21T10:00:00Z",
   };
 
-  it("post templates: Start from a template while the switch is on and the package runs", async () => {
-    switches.SHOW_POST_TEMPLATES = true;
+  it("post templates: Start from a template while the package runs", async () => {
     vi.mocked(readMyPostTemplates).mockResolvedValue({
       package_running: true,
       templates: [template],
@@ -166,7 +157,6 @@ describe("CreatePostPage", () => {
   });
 
   it("post templates: after the package ends, the templates stay but Use is off", async () => {
-    switches.SHOW_POST_TEMPLATES = true;
     vi.mocked(readMyPostTemplates).mockResolvedValue({
       package_running: false,
       templates: [template],
@@ -181,8 +171,7 @@ describe("CreatePostPage", () => {
     expect(screen.getByRole("button", { name: "More actions for Used bakkie" })).toBeEnabled();
   });
 
-  it("post templates: nothing new without templates, when the read fails or with the switch off", async () => {
-    switches.SHOW_POST_TEMPLATES = true;
+  it("post templates: nothing new without templates or when the read fails", async () => {
     vi.mocked(readMyPostTemplates).mockResolvedValue({ package_running: true, templates: [] });
     const first = render(await CreatePostPage());
     expect(screen.queryByText("Start from a template")).not.toBeInTheDocument();
@@ -192,11 +181,6 @@ describe("CreatePostPage", () => {
     expect(screen.queryByText("Start from a template")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Mzansi Market" })).toBeInTheDocument();
     second.unmount();
-    switches.SHOW_POST_TEMPLATES = false;
-    vi.mocked(readMyPostTemplates).mockClear();
-    render(await CreatePostPage());
-    expect(readMyPostTemplates).not.toHaveBeenCalled();
-    expect(screen.queryByText("Start from a template")).not.toBeInTheDocument();
   });
 
   it("renders each area with the choices its form supports", async () => {
