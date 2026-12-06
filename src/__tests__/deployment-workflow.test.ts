@@ -568,6 +568,9 @@ describe("staging decision (the staging-config bash block, run for real)", () =>
       .slice(0, seconds ? 19 : 16)
       .concat("Z");
 
+  const gitBash = "C:\\Program Files\\Git\\bin\\bash.exe";
+  const bash = process.platform === "win32" && existsSync(gitBash) ? gitBash : "bash";
+
   function run(env: Record<string, string>) {
     const dir = mkdtempSync(path.join(tmpdir(), "vm-staging-decide-"));
     try {
@@ -575,10 +578,12 @@ describe("staging decision (the staging-config bash block, run for real)", () =>
       const output = path.join(dir, "output");
       writeFileSync(script, decide.run);
       writeFileSync(output, "");
-      const result = spawnSync("bash", [script], {
+      const result = spawnSync(bash, [script], {
         env: {
           NODE_ENV: "test",
           PATH: process.env.PATH,
+          ...(process.env.SYSTEMROOT ? { SYSTEMROOT: process.env.SYSTEMROOT } : {}),
+          ...(process.env.WINDIR ? { WINDIR: process.env.WINDIR } : {}),
           GITHUB_OUTPUT: output,
           GITHUB_STEP_SUMMARY: path.join(dir, "summary"),
           STAGING_ONLY: "false",

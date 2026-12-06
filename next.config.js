@@ -286,6 +286,15 @@ const nextConfig = {
           },
         ],
       },
+      {
+        source: "/vendor/ffmpeg-core/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=604800, s-maxage=604800, stale-while-revalidate=86400",
+          },
+        ],
+      },
       // Staging copy only (M0.15b; built with ENVIRONMENT=staging): keep every
       // page and API answer out of search results. Production builds add
       // nothing here.

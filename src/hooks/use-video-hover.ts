@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "./use-reduced-motion";
 import { useDataSaver } from "./use-data-saver";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
+import { OFFSCREEN_VIDEO_RELEASE_MS, releaseVideoElement } from "@/lib/media/video-element";
 
 /**
  * Hook that lazily loads a video on viewport visibility but only plays on hover.
@@ -27,6 +28,23 @@ export function useVideoHover(videoSrc?: string) {
   const [isPlaying, setIsPlaying] = useState(false);
   const manager = useVideoPlaybackManager();
   const manualPlaybackRef = useRef<"play" | "pause" | null>(null);
+  const inViewportRef = useRef(false);
+  const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearReleaseTimer = useCallback(() => {
+    if (releaseTimerRef.current !== null) {
+      clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    return () => {
+      clearReleaseTimer();
+      releaseVideoElement(el);
+    };
+  }, [clearReleaseTimer]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -45,6 +63,7 @@ export function useVideoHover(videoSrc?: string) {
     const el = videoRef.current;
     if (!el || !videoSrc) return;
     if (el.paused) {
+      clearReleaseTimer();
       manualPlaybackRef.current = "play";
       if (el.getAttribute("src") !== videoSrc) el.src = videoSrc;
       manager.requestPriority(el);
@@ -54,7 +73,7 @@ export function useVideoHover(videoSrc?: string) {
       manager.releasePriority(el);
       manager.updateVisibility(el, 0);
     }
-  }, [manager, videoSrc]);
+  }, [manager, videoSrc, clearReleaseTimer]);
 
   // Register with manager + lazy-load video src when scrolled into view
   useEffect(() => {
@@ -66,14 +85,24 @@ export function useVideoHover(videoSrc?: string) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && entry.intersectionRatio >= 0.15) {
+          inViewportRef.current = true;
+          clearReleaseTimer();
           if (el.getAttribute("src") !== videoSrc) {
             el.src = videoSrc;
           }
         } else {
+          inViewportRef.current = false;
           manualPlaybackRef.current = null;
           // Pause when out of viewport regardless of hover state
           el.pause();
           manager.updateVisibility(el, 0);
+          clearReleaseTimer();
+          releaseTimerRef.current = setTimeout(() => {
+            releaseTimerRef.current = null;
+            if (!inViewportRef.current && el.paused) {
+              releaseVideoElement(el);
+            }
+          }, OFFSCREEN_VIDEO_RELEASE_MS);
         }
       },
       { threshold: 0.15 }
@@ -81,10 +110,11 @@ export function useVideoHover(videoSrc?: string) {
 
     observer.observe(el);
     return () => {
+      clearReleaseTimer();
       observer.disconnect();
       manager.unregister(el);
     };
-  }, [videoSrc, manager]);
+  }, [videoSrc, manager, clearReleaseTimer]);
 
   // Play/pause based on hover — claims priority in the global manager
   const onMouseEnter = useCallback(() => {
@@ -92,11 +122,12 @@ export function useVideoHover(videoSrc?: string) {
     const el = videoRef.current;
     if (!el || autoplayBlocked || manualPlaybackRef.current) return;
     if (!videoSrc) return;
+    clearReleaseTimer();
     // A pointer can enter before IntersectionObserver delivers its first entry.
     // Load here too so the first hover always starts the preview.
     if (el.getAttribute("src") !== videoSrc) el.src = videoSrc;
     manager.requestPriority(el);
-  }, [autoplayBlocked, manager, videoSrc]);
+  }, [autoplayBlocked, manager, videoSrc, clearReleaseTimer]);
 
   const onMouseLeave = useCallback(() => {
     setIsHovering(false);

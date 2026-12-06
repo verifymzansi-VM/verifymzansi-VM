@@ -65,6 +65,7 @@ describe("convertedSize", () => {
     expect(convertedSize(640, 360)).toEqual({ width: 640, height: 360 });
     expect(convertedSize(1001, 1001)).toEqual({ width: 720, height: 720 });
     expect(convertedSize(853, 479)).toEqual({ width: 854, height: 480 });
+    expect(convertedSize(0, 1080)).toEqual({ width: 2, height: 2 });
   });
 });
 
@@ -73,7 +74,7 @@ describe("transcodeWithWebCodecs", () => {
     expect(webCodecsAvailable()).toBe(false);
   });
 
-  it("converts to H.264 and AAC at the given bitrate, with progress, as an MP4", async () => {
+  it("converts to H.264, copies AAC audio without re-encoding, and strips metadata", async () => {
     const work = conversion();
     media.init.mockResolvedValue(work);
     const onProgress = vi.fn();
@@ -87,7 +88,12 @@ describe("transcodeWithWebCodecs", () => {
     expect(onProgress).toHaveBeenCalledWith(50);
     const options = media.init.mock.calls[0]![0];
     expect(options.tracks).toBe("primary");
-    const video = options.video({ displayWidth: 1080, displayHeight: 1920 });
+    expect(options.tags).toEqual({});
+    expect(options.showWarnings).toBe(false);
+    const video = await options.video({
+      getDisplayWidth: async () => 1080,
+      getDisplayHeight: async () => 1920,
+    });
     expect(video).toMatchObject({
       width: 720,
       height: 1280,
@@ -97,17 +103,23 @@ describe("transcodeWithWebCodecs", () => {
       allowRotationMetadata: false,
       forceTranscode: true,
     });
+    expect(video.hardwareAcceleration).toBeUndefined();
     expect(video.quality.options).toEqual({ bitrate: 900_000 });
-    expect(options.audio).toMatchObject({ codec: "aac" });
+    expect(await options.audio({ getCodec: async () => "aac" })).toEqual({});
+    const nonAac = await options.audio({ getCodec: async () => "opus" });
+    expect(nonAac).toMatchObject({ codec: "aac" });
+    expect(nonAac.quality.options).toEqual({ bitrate: 128_000 });
     expect(media.disposed).toBe(1);
   });
 
-  it("copies the streams for a remux", async () => {
+  it("forces stream copying with shift tolerance for a remux", async () => {
     media.init.mockResolvedValue(conversion());
     await transcodeWithWebCodecs(picked, { mode: "remuxed", facts: null });
     const options = media.init.mock.calls[0]![0];
     expect(options.video).toBeUndefined();
     expect(options.audio).toBeUndefined();
+    expect(options.copy).toEqual({ mode: "forced", shiftTolerance: 0.5 });
+    expect(options.tags).toEqual({});
   });
 
   it("never drops the sound or the picture: it throws so FFmpeg can try", async () => {

@@ -142,4 +142,32 @@ describe("normalizeVideoUrl", () => {
       "https://other.example.com/vid.mp4"
     );
   });
+
+  it("serves extensionless foundation videos directly from R2 CDN and preserves #light across hosts", () => {
+    const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    expect(normalizeVideoUrl(`https://media.verifymzansi.com/media/${id}#light`)).toBe(
+      `https://media.verifymzansi.com/media/${id}#light`
+    );
+    expect(normalizeVideoUrl(`/api/media/serve/media/${id}#light`)).toBe(
+      `https://media.verifymzansi.com/media/${id}#light`
+    );
+    expect(extractMediaStorageKey(`https://media-staging.verifymzansi.com/media/${id}#light`)).toBe(
+      `media/${id}#light`
+    );
+    expect(
+      extractMediaStorageKey(`https://verifymzansi.com/api/media/serve/media/${id}#light`)
+    ).toBe(`media/${id}#light`);
+  });
+
+  it("falls back to the local media proxy when NEXT_PUBLIC_MEDIA_URL is a local test host", () => {
+    vi.stubEnv("NEXT_PUBLIC_MEDIA_URL", "http://127.0.0.1:3000/e2e-media");
+    try {
+      const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+      expect(normalizeVideoUrl(`http://127.0.0.1:3000/e2e-media/media/${id}#light`)).toBe(
+        `/api/media/serve/media/${id}#light`
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

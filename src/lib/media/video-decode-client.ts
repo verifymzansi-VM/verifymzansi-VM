@@ -38,6 +38,8 @@ export function canBrowserShowVideo(file: Blob, timeoutMs = DECODE_TIMEOUT_MS): 
     const timer = setTimeout(() => finish(true), timeoutMs);
     video.preload = "metadata";
     video.muted = true;
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
     video.onloadedmetadata = () => finish(video.videoWidth > 0 && video.videoHeight > 0);
     video.onerror = () => finish(false);
     video.src = url;

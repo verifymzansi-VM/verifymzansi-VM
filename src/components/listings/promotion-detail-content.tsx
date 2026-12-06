@@ -36,7 +36,7 @@ import { VerifiedPosition } from "@/components/trust/verified-position";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
 import { formatRandAmount, formatSaLongDate, formatZARShort } from "@/lib/utils/format";
-import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { cn } from "@/lib/utils";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import { PostLinks, postLinkItems } from "@/components/listings/post-links";
@@ -45,7 +45,6 @@ import {
   eventChecksId,
   eventEntryFacts,
 } from "@/lib/forms/event-entry-details";
-import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { type BusinessCategory, type AccountVerificationStatus } from "@/types/enums";
 import { getPromotionCategoryDisplayLabel } from "@/lib/utils/promotion-category";
 import { EVENT_AGE_RESTRICTIONS, EVENT_TYPES } from "@/lib/constants/categories";
@@ -312,7 +311,6 @@ export function PromotionDetailContent({
   const videoRef = useRef<HTMLVideoElement>(null);
   // Full screen shows this whole frame, with arrows to the photos, not the video alone.
   const mediaFrameRef = useRef<HTMLDivElement>(null);
-  const manager = useVideoPlaybackManager();
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const activeMedia = mediaItems[activeMediaIndex] ?? null;
   const [isDescExpanded, setIsDescExpanded] = useState(false);
@@ -353,32 +351,9 @@ export function PromotionDetailContent({
     }
   };
 
-  // Register hero video with global playback manager so it participates in
-  // single-video arbitration (pauses when a card video claims priority).
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el) return;
-
-    manager.register(el);
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          manager.updateVisibility(el, entry.intersectionRatio);
-        } else {
-          el.pause();
-          manager.updateVisibility(el, 0);
-        }
-      },
-      { threshold: [0, 0.25, 0.5, 0.75, 1] }
-    );
-
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      manager.unregister(el);
-    };
-  }, [manager, activeMediaIndex]);
+  // ProfileVideoPlayer registers the hero video with the global playback
+  // manager itself and respects autoPlayOnMobile, reduced motion, data saver
+  // and user pause.
   const contactMethods = promotion.contact_methods ?? [];
   const canCall =
     showContactActions &&
@@ -524,7 +499,7 @@ export function PromotionDetailContent({
                 >
                   <ProfileVideoPlayer
                     ref={videoRef}
-                    src={normalizeMediaUrl(activeMedia.url)}
+                    src={normalizeVideoUrl(activeMedia.url)}
                     poster={activeMedia.poster ? normalizeMediaUrl(activeMedia.poster) : undefined}
                     prioritizePoster={activeMediaIndex === 0}
                     posterSizes="(max-width: 640px) 320px, 320px"

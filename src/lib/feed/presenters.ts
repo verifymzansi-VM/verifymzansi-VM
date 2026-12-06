@@ -67,7 +67,7 @@ import {
   formatZARShort,
 } from "@/lib/utils/format";
 import { placeLine } from "@/lib/utils/place-line";
-import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { getPromotionCategoryDisplayLabel } from "@/lib/utils/promotion-category";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import {
@@ -164,7 +164,7 @@ export function presentListingSlide(
   const facts = buildListingFacts(listing);
   const price = describeListingPrice(listing);
   const photos = (listing.photos ?? []).map(normalizeMediaUrl).filter(Boolean);
-  const videos = (listing.videos ?? []).map(normalizeMediaUrl).filter(Boolean);
+  const videos = (listing.videos ?? []).map(normalizeVideoUrl).filter(Boolean);
   const poster = listing.video_thumbnail
     ? normalizeMediaUrl(listing.video_thumbnail)
     : (photos[0] ?? undefined);
@@ -271,7 +271,7 @@ function businessMedia(business: BusinessDetailRecord): FeedMediaItem[] {
       ? normalizeMediaUrl((business.video_thumbnail || business.cover_photo)!)
       : undefined;
   if (business.cover_video) {
-    items.push({ kind: "video", url: normalizeMediaUrl(business.cover_video), poster });
+    items.push({ kind: "video", url: normalizeVideoUrl(business.cover_video), poster });
   }
   const photos = [business.cover_photo, ...(business.gallery_photos ?? [])]
     .filter((photo): photo is string => Boolean(photo))
@@ -687,7 +687,7 @@ export function presentBusinessSlide(
 
 function eventMedia(promotion: PromotionDetailRecord): FeedMediaItem[] {
   const photos = (promotion.photos ?? []).map(normalizeMediaUrl).filter(Boolean);
-  const videos = (promotion.videos ?? []).map(normalizeMediaUrl).filter(Boolean);
+  const videos = (promotion.videos ?? []).map(normalizeVideoUrl).filter(Boolean);
   const poster = promotion.video_thumbnail
     ? normalizeMediaUrl(promotion.video_thumbnail)
     : photos[0];

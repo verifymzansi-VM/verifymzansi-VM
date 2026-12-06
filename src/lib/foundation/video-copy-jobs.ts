@@ -10,9 +10,9 @@ import { variantKeysFor } from "../media/photo-variants";
 import { getImageDimensions } from "../utils/image-dimensions";
 import { privateBucket, publicBucket } from "../services/bucket-names";
 import {
+  copyR2Object,
   deleteFromR2,
   deleteManyFromR2,
-  getR2ObjectBytes,
   getR2ObjectStream,
   putR2Bytes,
 } from "../services/storage";
@@ -412,12 +412,11 @@ export async function checkVideoCopiesHealth(service: FoundationServiceApi) {
 /** Copies `key` from one bucket to the other (when it is there), then deletes it from the first. */
 async function moveFile(key: string, from: string, to: string, cacheControl: string) {
   // Missing: moved by an earlier attempt that stopped before it was recorded.
-  const file = await getR2ObjectBytes(from, key);
-  if (!file) return;
-  await putR2Bytes(to, key, file.bytes, {
-    contentType: file.contentType ?? "video/mp4",
+  const copied = await copyR2Object(from, to, key, {
+    contentType: "video/mp4",
     cacheControl,
   });
+  if (!copied) return;
   await deleteFromR2(from, key);
 }
 

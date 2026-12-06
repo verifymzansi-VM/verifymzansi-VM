@@ -38,6 +38,7 @@ describe("the staging copy stays out of search results (M0.15b)", () => {
     expect(production.map((rule) => rule.source)).toEqual([
       "/api/:path((?!(?:media/serve/|share-preview/|profile/avatar/|organisations/affiliations$|foundation/organisations(?:/(?:badges|showcases|sponsored|(?!(?:invites|mine|applications|sponsorships)(?:/|$))[^/]+))?$)).*)",
       "/images/:path*",
+      "/vendor/ffmpeg-core/:path*",
     ]);
   }, 120_000);
 

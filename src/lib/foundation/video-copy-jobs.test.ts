@@ -7,11 +7,11 @@ import { MAX_KEPT_VIDEO_BITS_PER_SECOND } from "../media/video-rule";
 
 vi.mock("server-only", () => ({}));
 const storage = vi.hoisted(() => ({
+  copyR2Object: vi.fn(async (_from: string, _to: string, _file: string) => false),
   putR2Bytes: vi.fn(async () => undefined),
   getR2ObjectStream: vi.fn(async (_bucket: string, _key: string) => null as unknown),
   deleteFromR2: vi.fn(async () => undefined),
   deleteManyFromR2: vi.fn(async () => []),
-  getR2ObjectBytes: vi.fn(async (_bucket: string, _key: string) => null as unknown),
 }));
 vi.mock("../services/storage", () => storage);
 const edge = vi.hoisted(() => ({ purge: vi.fn(async () => undefined), on: true }));
@@ -185,6 +185,13 @@ describe("the container's encoder settings", () => {
     expect(hdMaxrateKbps(150_000_000, 120)).toBe(3000);
     // A length that cannot be read keeps the 3 Mbps cap.
     expect(hdMaxrateKbps(2_300_000, 0)).toBe(3000);
+  });
+
+  it("writes 2-second keyframes, caps light-copy long edge for Level 3.1, and tone-maps HDR covers to full range", () => {
+    expect(server).toContain('"-g", "60"');
+    expect(server).toContain("if(gte(iw,ih),1280,540)");
+    expect(server).toContain("r=pc,format=yuvj420p");
+    expect(server).toContain("pin=bt2020");
   });
 });
 
@@ -371,10 +378,8 @@ describe("moveWithheldVideos", () => {
   });
   /** Storage holding these bucket/key files. */
   const files = (...stored: string[]) => {
-    storage.getR2ObjectBytes.mockImplementation(async (bucket, file) =>
-      stored.includes(`${bucket}/${file}`)
-        ? { bytes: new Uint8Array(4), contentType: "video/mp4" }
-        : null
+    storage.copyR2Object.mockImplementation(async (from: string, _to: string, file: string) =>
+      stored.includes(`${from}/${file}`)
     );
   };
   const moves = (rows: unknown[], status = "withheld") =>
@@ -389,14 +394,14 @@ describe("moveWithheldVideos", () => {
     expect(await moveWithheldVideos(api, env)).toBe(1);
     expect(rpc).toHaveBeenCalledWith("claim_withheld_video_moves", { p_limit: 2 });
     for (const file of [key, light]) {
-      expect(storage.putR2Bytes).toHaveBeenCalledWith("priv", file, expect.any(Uint8Array), {
+      expect(storage.copyR2Object).toHaveBeenCalledWith("pub", "priv", file, {
         contentType: "video/mp4",
         cacheControl: "private, no-store",
       });
       expect(storage.deleteFromR2).toHaveBeenCalledWith("pub", file);
     }
     // Copied before deleted: nothing is lost when a step fails.
-    expect(storage.putR2Bytes.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(storage.copyR2Object.mock.invocationCallOrder[0]).toBeLessThan(
       storage.deleteFromR2.mock.invocationCallOrder[0]!
     );
     expect(edge.purge).toHaveBeenCalledWith([key, light], expect.any(AbortSignal));
@@ -411,10 +416,10 @@ describe("moveWithheldVideos", () => {
     files(`priv/${key}`, `priv/${light}`);
     const { api } = moves([moveRow("restore", { held: true })], "restored");
     expect(await moveWithheldVideos(api, env)).toBe(1);
-    expect(storage.putR2Bytes).toHaveBeenCalledExactlyOnceWith(
+    expect(storage.copyR2Object).toHaveBeenCalledExactlyOnceWith(
+      "priv",
       "pub",
       light,
-      expect.any(Uint8Array),
       expect.objectContaining({ contentType: "video/mp4" })
     );
     expect(storage.deleteFromR2).toHaveBeenCalledExactlyOnceWith("priv", light);
@@ -426,7 +431,7 @@ describe("moveWithheldVideos", () => {
     files();
     const { api, rpc } = moves([moveRow("withhold", { held: true, light: false })]);
     expect(await moveWithheldVideos(api, env)).toBe(1);
-    expect(storage.putR2Bytes).not.toHaveBeenCalled();
+    expect(storage.copyR2Object).not.toHaveBeenCalled();
     expect(edge.purge).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith(
       "record_withheld_video_move",

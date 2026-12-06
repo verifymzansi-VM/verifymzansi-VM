@@ -21,10 +21,12 @@ export const MIME_EXTENSION_MAP: Record<string, string> = {
   "image/avif": "avif",
   "video/mp4": "mp4",
   "video/webm": "webm",
+  "video/quicktime": "mov",
 };
 
 export function getExtensionForMimeType(contentType: string): string | null {
-  return MIME_EXTENSION_MAP[contentType] ?? null;
+  const base = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  return MIME_EXTENSION_MAP[base] ?? null;
 }
 
 function sanitizeUploadStem(filename: string): string {

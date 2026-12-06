@@ -76,13 +76,20 @@ export function pnpmInvocation(
 // leads its own process group.
 export function killTree(child: ChildProcess) {
   if (!child.pid) return;
-  if (process.platform === "win32")
-    spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+  if (process.platform === "win32") {
+    const killed = spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
       windowsHide: true,
       timeout: 10_000,
       stdio: "ignore",
     });
-  else {
+    if (killed.error || killed.status !== 0) {
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        // Child already exited between taskkill and kill.
+      }
+    }
+  } else {
     try {
       process.kill(-child.pid, "SIGKILL");
     } catch {

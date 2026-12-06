@@ -9,6 +9,7 @@ import type { FeedMediaItem, FeedSlide } from "@/lib/feed/types";
 import { cn } from "@/lib/utils";
 import { useVideoSource } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
+import { releaseVideoElement } from "@/lib/media/video-element";
 
 const RESUME_KEY = "vm:video:resume";
 
@@ -303,8 +304,10 @@ function ActiveVideo({
       save();
       video.removeEventListener("pause", save);
       window.removeEventListener("pagehide", save);
+      // Free the slide's hardware decoder immediately on swipe-away or unmount.
+      releaseVideoElement(video);
     };
-  }, [slide.id, index]);
+  }, [slide.id, index, attempt]);
 
   // A slow connection shows a spinner only when waiting is noticeable.
   const bufferTimer = useRef<number | null>(null);
