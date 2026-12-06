@@ -6215,11 +6215,14 @@ The owner then asked to trim the repeat further down the home page ('Trim the
 lower one'): on desktop the Why VerifyMzansi section leaves out the
 positioning sentence and the patch cards.
 
+"Start exploring" is a gold outline, not filled gold: the footer band's gold
+"Post for free" stays Home's one main button (group 66).
+
 Decision: approved by owner 2026-12-06 (Option C, approved in words: 'Yes, finish it').
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `src/components/home/home-welcome.tsx` | visual | Group 982: new desktop-only welcome for the home showroom: brand-green surface with the Mzansi pattern, a faint shield, a warm light behind the cards and the flag stripe; the shield logo, the greeting "Sawubona · Molo · Dumela · Welkom", the positioning statement, two buttons and the three patches. On short windows the text tightens and, below 580 px tall, the patch row is left out, so nothing is cut off. | Desktop home showroom: green surface and welcome text on the left. | keep | approved by owner 2026-12-06 (Option C, approved in words: 'Yes, finish it') | 2026-12-06 | 61de706aaee8 |
+| `src/components/home/home-welcome.tsx` | visual | Group 982: new desktop-only welcome for the home showroom: brand-green surface with the Mzansi pattern, a faint shield, a warm light behind the cards and the flag stripe; the shield logo, the greeting "Sawubona · Molo · Dumela · Welkom", the positioning statement, two buttons and the three patches. On short windows the text tightens and, below 580 px tall, the patch row is left out, so nothing is cut off. | Desktop home showroom: green surface and welcome text on the left. | keep | approved by owner 2026-12-06 (Option C, approved in words: 'Yes, finish it') | 2026-12-06 | e33ed923eabd |
 | `src/components/home/shield-over-text.tsx` | visual | Group 982: the shield logo measures the welcome text under it and centres itself on it (the right edge of the text is ragged and moves with the screen width). | The shield sits centred over the welcome text; on short windows it is smaller. | keep | approved by owner 2026-12-06 (Option C, approved in words: 'Yes, finish it') | 2026-12-06 | 476933f88130 |
 | `src/components/home/home-welcome.test.tsx` | test | Group 982: tests for the welcome text, links, shield logo, patches and desktop-only layers. | Nothing on screen. | keep | approved by owner 2026-12-06 (Option C, approved in words: 'Yes, finish it') | 2026-12-06 | 3c27b42a9604 |
 | `src/components/home/home-about-section.test.tsx` | test | Group 982: tests that desktop leaves out the repeated sentence and patch cards and keeps the heading, steps and links. | Nothing on screen. | keep | approved by owner 2026-12-06 (answer: 'Trim the lower one') | 2026-12-06 | 86baf86aa9fd |

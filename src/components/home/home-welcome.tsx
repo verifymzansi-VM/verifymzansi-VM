@@ -2,11 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  BRAND_SHIELD_LARGE_SRC,
-  brandGoldButtonClassName,
-  brandOutlineButtonClassName,
-} from "@/components/brand";
+import { BRAND_SHIELD_LARGE_SRC, brandOutlineButtonClassName } from "@/components/brand";
 import { SaFlagStripe } from "@/components/brand/sa-flag-stripe";
 import { TrustPatchArt, type TrustPatchKind } from "@/components/trust/trust-patch";
 import { TRUST_PATCH_COPY } from "@/components/trust/trust-patch-copy";
@@ -75,13 +71,13 @@ export function HomeWelcome() {
             products, services, tourism and events from ID-reviewed posters.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3 xl:mt-8 [@media(max-height:820px)]:mt-4">
+            {/* Gold outline, not filled: the footer band's gold "Post for free" is
+                Home's one main button (group 66). */}
             <Button
               asChild
               size="lg"
-              className={cn(
-                "h-12 rounded-full px-7 font-bold [@media(max-height:820px)]:h-11",
-                brandGoldButtonClassName
-              )}
+              variant="outline"
+              className="h-12 rounded-full border-brand-gold-300/80 bg-brand-gold-300/10 px-7 font-bold text-brand-gold-200 hover:border-brand-gold-200 hover:bg-brand-gold-300/20 hover:text-brand-gold-200 focus-visible:ring-white [@media(max-height:820px)]:h-11"
             >
               <a href="#latest-posts">
                 Start exploring
