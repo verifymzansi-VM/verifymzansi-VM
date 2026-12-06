@@ -85,12 +85,10 @@ test.describe("area showrooms", () => {
           /^\/(listing|mzansi-business|tourism-events)\//
         );
       } else {
-        // No posts yet: no carousel, and the main button goes to the listings.
+        // No posts yet: no carousel and no main button in the welcome; the
+        // listings' empty box below carries the screen's main button.
         await expect(welcome.getByTestId("category-showroom-deck")).toHaveCount(0);
-        await expect(welcome.getByRole("link", { name: /^browse /i })).toHaveAttribute(
-          "href",
-          "#listings"
-        );
+        await expect(welcome.getByRole("link", { name: /^(browse|explore) /i })).toHaveCount(0);
       }
       await expect(welcome.getByRole("link", { name: /^swipe through /i })).toBeHidden();
       const [welcomeBox, viewportHeight] = await Promise.all([

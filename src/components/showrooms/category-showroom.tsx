@@ -150,23 +150,12 @@ function Actions({
   content: CategoryShowroomContent;
   vertical: CategoryShowroomVertical;
 }) {
-  const primary = THEMES[vertical].browse;
   return (
     <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
-      {/* Phones and tablets: Video mode is the one thing to press. */}
-      <Suspense
-        fallback={<CategoryVideoModeButton label={content.swipeLabel} className={primary} />}
-      >
-        <SwipeButton vertical={vertical} label={content.swipeLabel} className={primary} />
+      {/* Phones and tablets: Video mode. Desktop: the post viewer on the deck's front post. */}
+      <Suspense fallback={<MainButtons content={content} vertical={vertical} />}>
+        <AreaMainButtons content={content} vertical={vertical} />
       </Suspense>
-      {/* Desktop: open the post viewer on the deck's front post. */}
-      <CategoryExploreButton
-        frontKey={vertical}
-        label={content.exploreLabel}
-        fallbackHref={`#${CATEGORY_LISTINGS_ID}`}
-        fallbackLabel={content.browseLabel}
-        className={primary}
-      />
       <Link
         href={content.postHref}
         className="hidden h-11 items-center gap-1 px-1 text-sm font-semibold text-white underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:inline-flex"
@@ -178,23 +167,44 @@ function Actions({
   );
 }
 
-/**
- * The phone's main button, shown while the area's posts load. An area with no
- * posts has nothing to swipe through, so the button goes and the listings'
- * empty box ("Post a listing") is the screen's one main button (group 66).
- */
-async function SwipeButton({
+function MainButtons({
+  content,
   vertical,
-  label,
-  className,
 }: {
+  content: CategoryShowroomContent;
   vertical: CategoryShowroomVertical;
-  label: string;
-  className: string;
+}) {
+  const primary = THEMES[vertical].browse;
+  return (
+    <>
+      <CategoryVideoModeButton label={content.swipeLabel} className={primary} />
+      <CategoryExploreButton
+        frontKey={vertical}
+        label={content.exploreLabel}
+        fallbackHref={`#${CATEGORY_LISTINGS_ID}`}
+        fallbackLabel={content.browseLabel}
+        className={primary}
+      />
+    </>
+  );
+}
+
+/**
+ * The welcome's main buttons, shown while the area's posts load. An area with
+ * no posts has nothing to swipe through or explore, so they go and the
+ * listings' empty box ("Post a listing") is the screen's one main button
+ * (group 66).
+ */
+async function AreaMainButtons({
+  content,
+  vertical,
+}: {
+  content: CategoryShowroomContent;
+  vertical: CategoryShowroomVertical;
 }) {
   const items = await loadAreaItems(vertical);
   if (items.length === 0) return null;
-  return <CategoryVideoModeButton label={label} className={className} />;
+  return <MainButtons content={content} vertical={vertical} />;
 }
 
 export async function ShowroomDeck({ vertical }: { vertical: CategoryShowroomVertical }) {
