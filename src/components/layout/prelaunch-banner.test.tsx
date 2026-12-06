@@ -30,12 +30,10 @@ describe("PrelaunchBanner", () => {
     auth.isAuthenticated = false;
   });
 
-  it("never shows to a signed-in member", async () => {
+  it("shows to a signed-in member too", async () => {
     auth.isAuthenticated = true;
-    vi.useFakeTimers();
     render(<PrelaunchBanner />);
-    passPopUpDelay();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByRole("dialog")).toHaveTextContent("We're launching soon.");
   });
 
   afterEach(() => {
