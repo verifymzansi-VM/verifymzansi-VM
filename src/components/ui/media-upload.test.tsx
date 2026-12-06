@@ -366,4 +366,38 @@ describe("MediaUpload", () => {
       expect(screen.getByRole("button", { name: "Remove clip.mp4" })).toBeInTheDocument();
     });
   });
+
+  it("probes large phone videos with a tiny slice instead of buffering up to 300 MB in RAM", async () => {
+    render(<SingleVideoHarness />);
+    const input = screen.getByLabelText("Video");
+    const bigVideo = new File([new Uint8Array(128)], "4k-clip.mp4", { type: "video/mp4" });
+    Object.defineProperty(bigVideo, "size", { value: 120 * 1024 * 1024 });
+    const fullBufferSpy = vi.spyOn(bigVideo, "arrayBuffer");
+
+    fireEvent.change(input, { target: { files: [bigVideo] } });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Remove 4k-clip.mp4" })).toBeInTheDocument();
+    });
+    expect(fullBufferSpy).not.toHaveBeenCalled();
+  });
+
+  it("accepts Android picker videos with empty or parameterized MIME types and paints iOS preview frame", async () => {
+    const { container } = render(<SingleVideoHarness />);
+    const input = screen.getByLabelText("Video");
+    const emptyMimeVideo = new File(["video"], "whatsapp-clip.mp4", { type: "" });
+    fireEvent.change(input, { target: { files: [emptyMimeVideo] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Remove whatsapp-clip.mp4" })).toBeInTheDocument();
+    });
+    expect(container.querySelector("video")?.getAttribute("src")).toBe("blob:preview-url#t=0.001");
+
+    const paramMimeVideo = new File(["video"], "camera.mp4", {
+      type: "video/mp4; codecs=avc1.64001f",
+    });
+    fireEvent.change(input, { target: { files: [paramMimeVideo] } });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Remove camera.mp4" })).toBeInTheDocument();
+    });
+  });
 });

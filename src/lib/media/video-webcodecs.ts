@@ -27,6 +27,7 @@ export function webCodecsAvailable(): boolean {
 
 /** The output size for a picture of this size: within 1280 x 720 either way, even, never larger. */
 export function convertedSize(width: number, height: number) {
+  if (!(width > 0 && height > 0)) return { width: 2, height: 2 };
   const long = Math.max(width, height);
   const short = Math.min(width, height);
   const scale = Math.min(1, MAX_CONVERTED_LONG_EDGE / long, MAX_CONVERTED_SHORT_EDGE / short);
@@ -55,23 +56,44 @@ export async function transcodeWithWebCodecs(file: File, options: TranscodeOptio
       input,
       output,
       tracks: "primary",
+      // Strip camera/device metadata (GPS, model, timestamps), matching FFmpeg -map_metadata -1.
+      tags: {},
+      showWarnings: false,
       ...(convert
         ? {
-            video: (track) => ({
-              ...convertedSize(track.displayWidth, track.displayHeight),
-              fit: "fill" as const,
-              codec: "avc" as const,
-              quality: new Quality({ bitrate: options.bitrate ?? MAX_CONVERTED_BITS_PER_SECOND }),
-              keyFrameInterval: 2,
-              // 30 fps only when the source is faster (or its rate is unknown).
-              ...(fps > 0 && fps <= 30.5 ? {} : { frameRate: 30 }),
-              allowRotationMetadata: false,
-              hardwareAcceleration: "prefer-hardware" as const,
-              forceTranscode: true,
-            }),
-            audio: { codec: "aac" as const, quality: new Quality({ bitrate: 128_000 }) },
+            video: async (track) => {
+              const width =
+                typeof track.getDisplayWidth === "function"
+                  ? await track.getDisplayWidth()
+                  : track.displayWidth;
+              const height =
+                typeof track.getDisplayHeight === "function"
+                  ? await track.getDisplayHeight()
+                  : track.displayHeight;
+              return {
+                ...convertedSize(width, height),
+                fit: "fill" as const,
+                codec: "avc" as const,
+                quality: new Quality({ bitrate: options.bitrate ?? MAX_CONVERTED_BITS_PER_SECOND }),
+                keyFrameInterval: 2,
+                // 30 fps only when the source is faster (or its rate is unknown).
+                ...(fps > 0 && fps <= 30.5 ? {} : { frameRate: 30 }),
+                allowRotationMetadata: false,
+                forceTranscode: true,
+              };
+            },
+            // Copy AAC packets directly without touching AudioEncoder (many Android/desktop
+            // browsers lack an AAC AudioEncoder); only re-encode non-AAC audio.
+            audio: async (track) =>
+              (await track.getCodec()) === "aac"
+                ? {}
+                : { codec: "aac" as const, quality: new Quality({ bitrate: 128_000 }) },
           }
-        : {}),
+        : {
+            // Force packet copying in remux mode (with small shift tolerance for iPhone MOV
+            // B-frame/edit-list offsets) so remux never silently runs a full transcode.
+            copy: { mode: "forced" as const, shiftTolerance: 0.5 },
+          }),
     });
     // The picture and, when the file has one, the sound must both be in the
     // output: a track the browser cannot decode or encode is never dropped.

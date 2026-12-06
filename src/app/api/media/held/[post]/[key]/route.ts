@@ -83,6 +83,7 @@ export async function GET(
             "Accept-Ranges": "bytes",
             "Content-Length": String(file.size),
             "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
           },
         })
       );
@@ -115,6 +116,7 @@ export async function GET(
           "Content-Length": String(partial ? partial.length : size),
           ...(partial ? { "Content-Range": `bytes ${partial.start}-${partial.end}/${size}` } : {}),
           "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
         },
       })
     );

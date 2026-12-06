@@ -24,8 +24,6 @@ export function mediaBaseUrl() {
   );
 }
 
-const MEDIA_BASE = mediaBaseUrl();
-
 const PROXY_PREFIX = "/api/media/serve/";
 const KNOWN_MEDIA_HOSTS = new Set(["media.verifymzansi.com", "media-staging.verifymzansi.com"]);
 
@@ -36,13 +34,13 @@ const VIDEO_EXTENSIONS = new Set(["mp4", "webm", "ogg", "mov"]);
  * local test copy (media under the app's own /e2e-media, which serves no
  * files uploaded after its build) plays them through the media route.
  */
-const DIRECT_VIDEO = (() => {
+function isDirectVideoHost(base: string): boolean {
   try {
-    return KNOWN_MEDIA_HOSTS.has(new URL(MEDIA_BASE).hostname);
+    return KNOWN_MEDIA_HOSTS.has(new URL(base).hostname);
   } catch {
     return false;
   }
-})();
+}
 
 /**
  * Returns true when a URL points to a platform-controlled media host.
@@ -96,25 +94,29 @@ export function extractMediaStorageKey(url: string): string | null {
   }
 
   // Custom-domain media URL
-  if (url.startsWith(MEDIA_BASE + "/")) {
-    return url.slice(MEDIA_BASE.length + 1);
+  const mediaBase = mediaBaseUrl();
+  if (url.startsWith(mediaBase + "/")) {
+    return url.slice(mediaBase.length + 1);
   }
 
   // Absolute URL handling for app/proxy/media/R2 hosts
   try {
     const parsed = new URL(url);
     const pathname = parsed.pathname.replace(/^\/+/, "");
+    // Preserve fragments (notably #light on posted videos) consistently across
+    // prefix-matched and URL-parsed hosts.
+    const hash = parsed.hash;
 
     if (parsed.pathname.startsWith(PROXY_PREFIX)) {
-      return parsed.pathname.slice(PROXY_PREFIX.length);
+      return parsed.pathname.slice(PROXY_PREFIX.length) + hash;
     }
 
     if (KNOWN_MEDIA_HOSTS.has(parsed.hostname)) {
-      return pathname || null;
+      return pathname ? pathname + hash : null;
     }
 
     if (parsed.hostname.endsWith(".r2.cloudflarestorage.com")) {
-      return pathname || null;
+      return pathname ? pathname + hash : null;
     }
   } catch {
     // Not an absolute URL format we can parse.
@@ -141,7 +143,7 @@ export function normalizeMediaUrl(url: string | null | undefined): string {
   if (key === null) return url;
 
   if (isVideoUrl(key)) {
-    return `${MEDIA_BASE}/${key}`;
+    return `${mediaBaseUrl()}/${key}`;
   }
 
   return `${PROXY_PREFIX}${key}`;
@@ -158,7 +160,8 @@ export function normalizeVideoUrl(url: string | null | undefined): string {
   const key = extractMediaStorageKey(url);
   if (key === null) return url;
 
-  return DIRECT_VIDEO ? `${MEDIA_BASE}/${key}` : `${PROXY_PREFIX}${key}`;
+  const base = mediaBaseUrl();
+  return isDirectVideoHost(base) ? `${base}/${key}` : `${PROXY_PREFIX}${key}`;
 }
 
 /**
@@ -177,5 +180,5 @@ export function normalizeMediaUrls(urls: string[]): string[] {
 export function getMediaCdnUrl(keyOrUrl: string): string {
   const key = extractMediaStorageKey(keyOrUrl);
   if (!key) return keyOrUrl;
-  return `https://${MEDIA_BASE.replace(/^https?:\/\//, "")}/${key}`;
+  return `https://${mediaBaseUrl().replace(/^https?:\/\//, "")}/${key}`;
 }
