@@ -1,10 +1,11 @@
 import { ShowroomCardCarousel } from "@/components/showrooms/showroom-card-carousel";
 import { generatedMzansiShowroomBackground } from "@/components/showrooms/showroom-backgrounds";
 import { loadShowroomItems } from "@/lib/showroom/feed";
+import { HomeWelcome } from "@/components/home/home-welcome";
 
 /**
  * Async server component that fetches the home showroom and renders the
- * carousel. Designed to be wrapped
+ * carousel, with the desktop welcome beside the cards. Designed to be wrapped
  * in <Suspense> so the rest of the homepage streams immediately.
  */
 export async function HeroBannerWithData() {
@@ -18,6 +19,7 @@ export async function HeroBannerWithData() {
       emptyDescription="Explore business profiles, listings, tourism, and events across South Africa."
       background={generatedMzansiShowroomBackground}
       className="showroom-fill"
+      desktopAside={<HomeWelcome />}
     />
   );
 }

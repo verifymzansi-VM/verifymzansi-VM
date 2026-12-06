@@ -90,6 +90,7 @@ export function ShowroomSectionShell({
   extraClassName,
   background,
   hasListings = false,
+  aside,
 }: {
   children: ReactNode;
   sectionRef?: Ref<HTMLDivElement>;
@@ -97,6 +98,8 @@ export function ShowroomSectionShell({
   extraClassName?: string;
   background?: ShowroomDecorativeBackground;
   hasListings?: boolean;
+  /** Layers placed over the whole section (the desktop home welcome). */
+  aside?: ReactNode;
 }) {
   const hasBackground = Boolean(background?.src);
   const overlayClasses = getBackgroundOverlayClasses(background?.overlayPreset);
@@ -204,6 +207,7 @@ export function ShowroomSectionShell({
         )}
         aria-hidden="true"
       />
+      {aside}
       {/* Keep cards above the decorative lighting layers. */}
       <div className="relative z-10">{children}</div>
     </section>
