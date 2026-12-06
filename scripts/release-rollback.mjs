@@ -14,9 +14,13 @@
 // restore: after a failed or cancelled release, for each Worker (the last
 // deployed first) whose active version differs from the record, runs
 // `wrangler rollback <recorded id> --message "Automatic rollback of <sha>" --yes`
-// and reads the active version again to confirm it. It goes on when one Worker
-// is refused, re-runs the health check, writes a table to the step summary, and
-// always exits 1 so the run stays red and the failure alert reaches a person.
+// (a Worker that reads as unchanged is read once more, 5 s after the others are
+// rolled back, and rolled back if it did change). It goes on when one Worker is
+// refused. Once every rollback has run, it reads each rolled-back
+// Worker's active version again to confirm it (up to 6 reads, 5 s apart, as
+// Cloudflare's deployment list can lag behind a change). It writes a table to
+// the step summary, then re-runs the health check, and always exits 1 so the
+// run stays red and the failure alert reaches a person.
 // Database updates are never undone: they only add pieces, so the earlier code
 // works with the database the release left behind.
 //
@@ -145,6 +149,10 @@ function readRecord(target, io) {
 }
 
 const MANUAL = "docs/RUNBOOK.md, 'Manual rollback (all Workers)'";
+/** Reads of a Worker's active version after its rollback, CONFIRM_WAIT_MS
+ * apart, before a version that has not changed is reported. */
+export const CONFIRM_READS = 6;
+export const CONFIRM_WAIT_MS = 5_000;
 
 /** Rolls back every changed Worker; always returns 1 (the release failed). */
 export async function restore(target, io) {
@@ -157,31 +165,35 @@ export async function restore(target, io) {
     io.summary(`**Release failed; nothing rolled back** (${saved.problem}). Follow ${MANUAL}.`);
     return 1;
   }
+  // Cloudflare's deployment list can name the replaced version for a few
+  // seconds after a change: a Worker deployed just before the failure can still
+  // read as its recorded version, and a Worker just rolled back can still read
+  // as the failed one. So a Worker that reads as unchanged is read once more
+  // after the changed ones are rolled back, and every rollback runs before any
+  // is confirmed, so a lagging list never delays another Worker's rollback.
   const rows = [];
-  const problems = [];
-  let rolledBack = 0;
-  for (const worker of [...WORKERS[target]].reverse()) {
-    const goal = saved.workers[worker.name];
-    const row = { name: worker.name, from: "?", to: goal ?? "(new)", result: "" };
-    rows.push(row);
-    let current;
+  const confirming = [];
+  const recheck = [];
+  const message = `Automatic rollback of ${sha}`;
+  const readInto = async (worker, row) => {
     try {
-      current = await readActive(worker, io.run);
+      return { current: await readActive(worker, io.run) };
     } catch (error) {
       row.result = `not rolled back: ${error.message}`;
-      problems.push(`${worker.name} (${error.message})`);
-      continue;
+      row.problem = `${worker.name} (${error.message})`;
+      return null;
     }
+  };
+  const rollBack = async (worker, row, goal, current) => {
     row.from = current ?? "(none)";
     if (current === goal) {
       row.result = "unchanged";
-      continue;
+      return;
     }
     if (goal === null) {
       row.result = "left in place: new in this release, no earlier version";
-      continue;
+      return;
     }
-    const message = `Automatic rollback of ${sha}`;
     const result = await io.run([
       "rollback",
       goal,
@@ -192,18 +204,40 @@ export async function restore(target, io) {
     ]);
     if (result.code !== 0) {
       row.result = `refused: ${reason(result)}`;
-      problems.push(`${worker.name} (refused: ${reason(result)})`);
-      continue;
+      row.problem = `${worker.name} (refused: ${reason(result)})`;
+      return;
     }
+    confirming.push({ worker, goal, row, result });
+  };
+  for (const worker of [...WORKERS[target]].reverse()) {
+    const goal = saved.workers[worker.name];
+    const row = { name: worker.name, from: "?", to: goal ?? "(new)", result: "", problem: "" };
+    rows.push(row);
+    const read = await readInto(worker, row);
+    if (!read) continue;
+    if (read.current === goal) recheck.push({ worker, goal, row });
+    else await rollBack(worker, row, goal, read.current);
+  }
+  if (recheck.length > 0) await io.sleep(CONFIRM_WAIT_MS);
+  for (const { worker, goal, row } of recheck) {
+    const read = await readInto(worker, row);
+    if (read) await rollBack(worker, row, goal, read.current);
+  }
+  let rolledBack = 0;
+  for (const { worker, goal, row, result } of confirming) {
     let after;
-    try {
-      after = await readActive(worker, io.run);
-    } catch (error) {
-      after = `unknown (${error.message})`;
+    for (let read = 1; read <= CONFIRM_READS; read++) {
+      try {
+        after = await readActive(worker, io.run);
+      } catch (error) {
+        after = `unknown (${error.message})`;
+      }
+      if (after === goal || read === CONFIRM_READS) break;
+      await io.sleep(CONFIRM_WAIT_MS);
     }
     if (after !== goal) {
       row.result = `rollback did not take effect (live: ${after})`;
-      problems.push(`${worker.name} (still on ${after})`);
+      row.problem = `${worker.name} (still on ${after})`;
       continue;
     }
     rolledBack++;
@@ -212,12 +246,13 @@ export async function restore(target, io) {
     // the recorded version, which puts the older secret values back.
     if (/secrets have changed/i.test(`${result.stdout}\n${result.stderr}`)) {
       row.result = "rolled back; older secret values restored, check them";
-      problems.push(`${worker.name} (older secret values restored: RUNBOOK step 4)`);
+      row.problem = `${worker.name} (older secret values restored: RUNBOOK step 4)`;
     }
   }
-  if (rolledBack > 0) await io.sleep(30_000);
-  const healthy = await io.checkHealth();
+  const problems = rows.flatMap((row) => (row.problem ? [row.problem] : []));
 
+  // The table and the rollback result are written before the health re-check,
+  // which can take minutes: a cancelled run stops this step soon after.
   io.summary(`### Automatic rollback (${target})`);
   io.summary("");
   io.summary("| Worker | Live after the failed release | Rolled back to | Result |");
@@ -226,7 +261,6 @@ export async function restore(target, io) {
   for (const row of rows)
     io.summary(`| ${row.name} | ${cell(row.from)} | ${row.to} | ${cell(row.result)} |`);
   io.summary("");
-  io.summary(`Health after the rollback: **${healthy ? "healthy" : "still failing"}**.`);
   io.summary(
     "Database updates are not undone: the database stays ahead of the restored code, which works with it because updates only add pieces."
   );
@@ -242,6 +276,16 @@ export async function restore(target, io) {
     io.log(
       `::error title=Release rolled back::${rolledBack} Worker(s) are back on the versions live before this release. Revert the pull request; re-run Deploy only after the revert is green.`
     );
+
+  if (rolledBack > 0) await io.sleep(30_000);
+  let healthy = false;
+  try {
+    healthy = await io.checkHealth();
+  } catch {
+    // A health check that cannot finish is not a pass.
+  }
+  io.summary("");
+  io.summary(`Health after the rollback: **${healthy ? "healthy" : "still failing"}**.`);
   if (!healthy)
     io.log(
       "::error title=Still unhealthy after rollback::The health check still fails after the rollback; the cause may not be the code (see docs/RUNBOOK.md, 'When an alert arrives')."

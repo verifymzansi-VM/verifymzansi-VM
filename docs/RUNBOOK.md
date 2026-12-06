@@ -1054,9 +1054,11 @@ release now records the exact versions first and restores all of them:
 2. **Roll back.** When any later step fails or the run is cancelled (a Worker
    deploy, the health check), "Roll back every Worker" runs
    `wrangler rollback <recorded version>` for each Worker whose live version
-   changed, the last deployed first, confirms each one, and re-runs the health
-   check. It writes a table (Worker, version after the failed release, version
-   restored, result) to the run summary.
+   changed, the last deployed first, then confirms each one (up to 6 reads, 5 s
+   apart, as Cloudflare's deployment list can lag a few seconds; a Worker that
+   first reads as unchanged is read once more). It writes a table (Worker,
+   version after the failed release, version restored, result) to the run
+   summary, then re-runs the health check.
 3. **Tell a person.** The step always fails, so the run stays red and the
    failure alert (`failure-alert.yml`) opens or comments on the owner's GitHub
    issue, which is emailed. "Release rolled back" means every changed Worker is

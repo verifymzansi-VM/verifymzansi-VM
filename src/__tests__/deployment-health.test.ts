@@ -4,6 +4,8 @@ import {
   readinessUrl,
   waitForDeploymentHealth,
 } from "../../scripts/lib/deployment-health";
+import { SMOKE_RUN_WAITS_MS } from "../../scripts/lib/live-retry";
+import { OPENAPI_RETRY_INTERVAL_MS } from "../lib/foundation/gateway-readiness";
 
 const HEALTH_URL = new URL("https://example.com/api/health?deep=1");
 const noSleep = () => Promise.resolve();
@@ -29,6 +31,46 @@ describe("deployment readiness retries", () => {
     ).rejects.toThrow("Readiness returned HTTP 503");
     expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it("spaces attempts past the deep check's 30 s failure memory", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => Response.json({ status: "degraded" }, { status: 503 }));
+    const sleep = vi.fn((_ms: number) => Promise.resolve());
+    await expect(waitForDeploymentHealth(HEALTH_URL, { fetchImpl, sleep })).rejects.toThrow(
+      "Readiness returned HTTP 503"
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(6);
+    const waits = sleep.mock.calls.map(([ms]) => ms);
+    expect(waits).toEqual([...SMOKE_RUN_WAITS_MS]);
+    expect(waits).toEqual([30_000, 30_000, 45_000, 60_000, 60_000]);
+    expect(waits.every((ms) => ms >= OPENAPI_RETRY_INTERVAL_MS)).toBe(true);
+  });
+
+  it("repeats the last wait for more attempts; a caller's own delay replaces the schedule", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => Response.json({ status: "degraded" }, { status: 503 }));
+    const sleep = vi.fn((_ms: number) => Promise.resolve());
+    await expect(
+      waitForDeploymentHealth(HEALTH_URL, { attempts: 8, fetchImpl, sleep })
+    ).rejects.toThrow("Readiness returned HTTP 503");
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([
+      30_000, 30_000, 45_000, 60_000, 60_000, 60_000, 60_000,
+    ]);
+
+    sleep.mockClear();
+    await expect(
+      waitForDeploymentHealth(HEALTH_URL, { attempts: 3, delayMs: 1_000, fetchImpl, sleep })
+    ).rejects.toThrow("Readiness returned HTTP 503");
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([1_000, 1_000]);
+
+    fetchImpl.mockClear();
+    await expect(
+      waitForDeploymentHealth(HEALTH_URL, { delayMs: 60_001, fetchImpl, sleep })
+    ).rejects.toThrow("Live check delay must be between 0 and 60 seconds");
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
 

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   LiveCheckError,
   PermanentLiveCheckError,
+  SMOKE_RUN_WAITS_MS,
   liveCheckFailureReason,
   readLiveJson,
   retryLiveCheck,
@@ -19,7 +20,7 @@ import {
 const key = "synthetic-site-monitor-credential-only-".repeat(2);
 const approved = "gntzjtuncsyefujajmjy.supabase.co";
 const retired = "tnygdgormnofpgjknlhr.supabase.co";
-const noSleep = () => Promise.resolve();
+const noSleep = (_ms: number) => Promise.resolve();
 
 const monitorReport = (
   ok: boolean,
@@ -70,6 +71,13 @@ describe("bounded live retry", () => {
     expect(sleep).toHaveBeenCalledWith(10_000);
   });
 
+  it("follows a wait schedule, repeating its last entry", async () => {
+    const run = vi.fn().mockRejectedValue(new LiveCheckError("still degraded"));
+    const sleep = vi.fn(noSleep);
+    await expect(retryLiveCheck(run, { delayMs: [1, 2], sleep })).rejects.toThrow();
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([1, 2, 2, 2, 2]);
+  });
+
   it("stops at the first permanent failure", async () => {
     const run = vi.fn().mockRejectedValue(new PermanentLiveCheckError("wrong backend"));
     const sleep = vi.fn(noSleep);
@@ -84,7 +92,7 @@ describe("bounded live retry", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it.each([-1, 60_001, Number.POSITIVE_INFINITY, Number.NaN])(
+  it.each([-1, 60_001, Number.POSITIVE_INFINITY, Number.NaN, [], [30_000, 60_001], [Number.NaN]])(
     "refuses an unbounded delay %s",
     async (delayMs) => {
       const run = vi.fn();
@@ -228,6 +236,8 @@ describe("live homepage project references with retry", () => {
     );
     expect(fetchImpl).toHaveBeenCalledTimes(6);
     expect(sleep).toHaveBeenCalledTimes(5);
+    // Every attempt through the monitor is a full smoke run: spaced like deep readiness.
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([...SMOKE_RUN_WAITS_MS]);
   });
 
   it.each([
@@ -318,6 +328,12 @@ describe("live homepage project references with retry", () => {
       waitForLiveHomepage({}, approved, { fetchImpl: none, sleep: noSleep })
     ).rejects.toThrow("names no backend project");
     expect(none).toHaveBeenCalledTimes(6);
+    // The public homepage read is no smoke run: it keeps the flat 10 s wait.
+    const sleep = vi.fn(noSleep);
+    await expect(waitForLiveHomepage({}, approved, { fetchImpl: none, sleep })).rejects.toThrow(
+      "names no backend project"
+    );
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual(Array(5).fill(10_000));
   });
 });
 
