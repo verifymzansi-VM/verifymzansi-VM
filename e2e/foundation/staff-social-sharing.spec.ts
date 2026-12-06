@@ -8,7 +8,7 @@ import {
   type Person,
 } from "./support/test-copy";
 
-// Staff social sharing tool (ledger group 994), on the restored website in
+// Staff social sharing tool (ledger group 1000), on the restored website in
 // foundation mode against the private test copy:
 // - an admin sees a shared post's card: the caption with its tagged link, a
 //   copy button per account, and photo downloads named after the post
