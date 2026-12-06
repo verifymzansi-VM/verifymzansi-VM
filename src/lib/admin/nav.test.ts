@@ -99,15 +99,11 @@ describe("admin navigation registry", () => {
     expect(hrefs).not.toContain("/admin/payments");
   });
 
-  it("gives admins every page that is not hidden", () => {
+  it("gives admins every page", () => {
     const hrefs = navFor("admin", { kyc_evidence_desk: true }).flatMap((s) =>
       s.items.map((i) => i.href)
     );
-    expect(hrefs.sort()).toEqual(
-      ADMIN_NAV.filter((i) => i.shown !== false)
-        .map((i) => i.href)
-        .sort()
-    );
+    expect(hrefs.sort()).toEqual(ADMIN_NAV.map((i) => i.href).sort());
   });
 
   it("groups the admin menu into the plan's sections, rare tools under Settings", () => {
@@ -144,7 +140,7 @@ describe("admin navigation registry", () => {
     expect(hrefs).not.toContain("/admin/house-slots");
   });
 
-  it("lists Operations health, which is shown (SHOW_STAFF_OPERATIONS)", () => {
+  it("lists Operations health", () => {
     const hrefs = navFor("admin", { kyc_evidence_desk: true }).flatMap((s) =>
       s.items.map((i) => i.href)
     );

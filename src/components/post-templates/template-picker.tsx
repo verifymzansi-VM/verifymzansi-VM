@@ -34,8 +34,8 @@ import type { AccountVerificationStatus } from "@/types/enums";
 type Change = { kind: "rename" | "delete"; template: PostTemplate };
 
 /**
- * "Start from a template" on Create Post (business tools plan picture bt-08,
- * SHOW_POST_TEMPLATES): one card per template with "Use", which opens the
+ * "Start from a template" on Create Post (business tools plan picture bt-08):
+ * one card per template with "Use", which opens the
  * "Post an item" form filled in, and its own menu with Rename and Delete.
  * Shown only once a template exists. After the Multi-listing package ends, Use
  * is off (a template is part of the package) but Rename and Delete still work.

@@ -130,26 +130,6 @@ describe("legacy_client_in_foundation log line", () => {
 });
 
 describe("retired client factories", () => {
-  it("createAdminClient logs once and otherwise behaves exactly as before", async () => {
-    mocks.getStore.mockReturnValue({ route: "/api/engagement/like" });
-    vi.resetModules();
-    const { createAdminClient } = await import("./admin");
-
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
-    expect(() => createAdminClient()).toThrow("Missing Supabase admin credentials");
-
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-fixture");
-    expect(createAdminClient()).toEqual({ marker: "legacy-client" });
-
-    expect(entries()).toEqual([
-      expect.objectContaining({
-        message: "legacy_client_in_foundation",
-        meta: { route: "/api/engagement/like", client: "admin" },
-      }),
-    ]);
-  });
-
   it("createPublicClient logs once per route", async () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-fixture");

@@ -681,13 +681,13 @@ export function VideoModeViewer({
   const trackRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const lastGestureAt = useRef(0);
-  // While the controls are hidden, a tap on the video brings them back instead of pausing.
-  // A keyboard or screen reader press of "Pause video" always pauses.
+  // While the controls are hidden, a press of the video brings them back instead of pausing,
+  // from a finger, a keyboard or a screen reader alike (the button is then "Show controls").
   const { revealOnTap } = autoHide;
-  /** True when a tap on the video is used up: a swipe just ended, or it showed the controls. */
+  /** True when a press of the video is used up: a swipe just ended, or it showed the controls. */
   const ignoreTap = useCallback(
     (fromPointer: boolean) =>
-      performance.now() - lastGestureAt.current < TAP_GUARD_MS || (fromPointer && revealOnTap()),
+      (fromPointer && performance.now() - lastGestureAt.current < TAP_GUARD_MS) || revealOnTap(),
     [revealOnTap]
   );
 
@@ -906,6 +906,7 @@ export function VideoModeViewer({
                     constrained={constrained}
                     analytics={analytics}
                     ignoreTap={ignoreTap}
+                    controlsHidden={isActive && cleanView}
                     onPlayingChange={isActive ? setVideoPlaying : noop}
                     onUserPause={showControls}
                     onSoundBlocked={() => setMuted(true)}

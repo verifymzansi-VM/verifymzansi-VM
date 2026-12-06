@@ -10,7 +10,7 @@ let checkCriticalEnvVars: () => string[];
 const VALID_ENV: Record<string, string> = {
   NEXT_PUBLIC_SUPABASE_URL: "https://xxx.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.1234567890",
-  SUPABASE_SERVICE_ROLE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service-role", // secret-scan: allow
+  FOUNDATION_SUPABASE_SECRET_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service-role", // secret-scan: allow
   R2_ACCOUNT_ID: "test-account-id",
   R2_ACCESS_KEY_ID: "test-access-key",
   R2_SECRET_ACCESS_KEY: "test-secret-key",
@@ -77,7 +77,7 @@ describe("env config", () => {
       vi.resetModules();
       stubNoBypassFlags();
       vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
-      vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+      vi.stubEnv("FOUNDATION_SUPABASE_SECRET_KEY", "");
       const mod = await import("./env");
 
       expect(() => mod.validateEnv()).toThrow("Environment Configuration Error");
@@ -239,7 +239,7 @@ describe("env config", () => {
       vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://localhost:3000");
       delete process.env.NEXT_PUBLIC_SUPABASE_URL;
       delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      delete process.env.FOUNDATION_SUPABASE_SECRET_KEY;
       const mod = await import("./env");
 
       expect(mod.env("NEXT_PUBLIC_APP_URL")).toBe("http://localhost:3000");
@@ -346,7 +346,10 @@ describe("env config", () => {
         "NEXT_PUBLIC_SUPABASE_ANON_KEY",
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.1234567890"
       );
-      vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service-role");
+      vi.stubEnv(
+        "FOUNDATION_SUPABASE_SECRET_KEY",
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service-role"
+      );
       // Remove encryption keys to force fallback
       delete process.env.KYC_ENCRYPTION_KEY;
       delete process.env.ID_ENCRYPTION_KEY;
@@ -369,7 +372,7 @@ describe("env config", () => {
       vi.stubEnv("CI", "false");
       delete process.env.NEXT_PUBLIC_SUPABASE_URL;
       delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      delete process.env.FOUNDATION_SUPABASE_SECRET_KEY;
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       const mod = await import("./env");
 

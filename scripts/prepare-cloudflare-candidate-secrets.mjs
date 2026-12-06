@@ -10,7 +10,6 @@ const args = process.argv.slice(2);
 if (args.length > 1 || args.some((arg) => arg !== "--include-workers"))
   throw new Error("Unsupported secret preparation argument");
 const names = [
-  "SUPABASE_SERVICE_ROLE_KEY",
   "FOUNDATION_SUPABASE_SECRET_KEY",
   "FOUNDATION_PHONE_OTP_KEY",
   "INTERNAL_JOBS_SECRET",
@@ -26,8 +25,6 @@ for (const name of names) {
     throw new Error(`Missing or malformed candidate binding: ${name}`);
   values[name] = value;
 }
-if (values.SUPABASE_SERVICE_ROLE_KEY !== values.FOUNDATION_SUPABASE_SECRET_KEY)
-  throw new Error("Candidate Supabase aliases differ");
 if (values.HEALTH_DIAGNOSTIC_TOKEN.length < 32)
   throw new Error("Candidate diagnostic credential is too short");
 // The video copies job's own key: the app accepts it on the video copies

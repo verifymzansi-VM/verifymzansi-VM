@@ -4,7 +4,8 @@ import { scheduleBackgroundTask } from "@/lib/utils/background-task";
 import { createLogger } from "@/lib/utils/logger";
 
 /**
- * Security events: one fixed record per sign-in, refusal or protection hit.
+ * Security events: one fixed record per sign-in, role change, refusal or
+ * protection hit.
  *
  * Records never hold emails, phone numbers, names, codes, tokens, raw IP
  * addresses, request bodies or query strings. An IP, email or rate-limit key
@@ -12,8 +13,9 @@ import { createLogger } from "@/lib/utils/logger";
  * attacker can be followed across accounts without storing who they are; with
  * no key configured, fingerprints are left out. Each record goes to the Worker
  * log and, when the dedicated bucket and its own write token are configured, to
- * a private R2 bucket that keeps 30 days (lifecycle rule and bucket lock are
- * set on the bucket, not here).
+ * a private R2 bucket that keeps 180 days, as GitHub's organisation audit log
+ * does (lifecycle rule and bucket lock are set on the bucket, not here). With
+ * no bucket configured the Worker log is the only copy.
  */
 
 export const SECURITY_EVENTS = [
@@ -28,6 +30,8 @@ export const SECURITY_EVENTS = [
   "request.permission_denied",
   "staff.second_factor_required",
   "payment.callback_rejected",
+  "staff.role_changed",
+  "organisation.admin_changed",
 ] as const;
 
 export type SecurityEventName = (typeof SECURITY_EVENTS)[number];
@@ -45,6 +49,10 @@ export interface SecurityEventInput {
   route?: string | null;
   /** Short stable code, for example "invalid_credentials" or "auth:login". */
   reason?: string | null;
+  /** Role changes: the account whose role changed, when known (UUID only). */
+  targetAccountId?: string | null;
+  /** Staff role changes: the role decision row, which holds the full history. */
+  decisionId?: string | null;
 }
 
 export interface SecurityEventRecord {
@@ -59,6 +67,8 @@ export interface SecurityEventRecord {
   client?: string;
   route?: string;
   reason?: string;
+  target_account_id?: string;
+  decision_id?: string;
 }
 
 const log = createLogger("SecurityEvent");
@@ -139,7 +149,8 @@ const ROUTE_SEGMENTS = new Set(
     "foundation organisations organisation partner partners commissions programmes showcases " +
     "posting-terms contacts inbox notifications enquiries verification admin business-verification " +
     "evidence files media upload posts post create edit delete billing payments webhooks ozow " +
-    "otp send verify resend accept status read dismiss settings reports flags staff dashboard contact"
+    "otp send verify resend accept status read dismiss settings reports flags staff dashboard contact " +
+    "invites governance roles commercial callback"
   ).split(" ")
 );
 
@@ -179,8 +190,14 @@ export async function buildSecurityEvent(
     fingerprint(key, "key", input.rateLimitKey),
   ]);
   const record: SecurityEventRecord = { v: 1, event: input.event, at: now.toISOString() };
-  if (input.accountId && UUID.test(input.accountId))
-    record.account_id = input.accountId.toLowerCase();
+  const id = (value: string | null | undefined) =>
+    value && UUID.test(value) ? value.toLowerCase() : undefined;
+  const accountId = id(input.accountId);
+  if (accountId) record.account_id = accountId;
+  const targetAccountId = id(input.targetAccountId);
+  if (targetAccountId) record.target_account_id = targetAccountId;
+  const decisionId = id(input.decisionId);
+  if (decisionId) record.decision_id = decisionId;
   if (ipFp) record.ip_fp = ipFp;
   if (emailFp) record.email_fp = emailFp;
   if (keyFp) record.key_fp = keyFp;
@@ -244,13 +261,20 @@ export function securityEventObjectKey(record: SecurityEventRecord): string {
   return `events/${hour}/${at.replace(/[:.]/g, "")}-${crypto.randomUUID()}.json`;
 }
 
-// Repeated rate-limit hits from one source are recorded once a minute per
-// isolate, so a flood cannot exhaust the free storage operations.
+// Repeated rate-limit hits, and repeated failed sign-ins, from one source are
+// recorded once a minute per isolate, so a flood or password guessing cannot
+// exhaust the free storage operations. A failed sign-in with no fingerprint
+// (no hash key yet) is never suppressed: it would hide every other source.
 const recentRateLimits = new Map<string, number>();
 
 function suppressRepeat(record: SecurityEventRecord, now: number): boolean {
-  if (record.event !== "request.rate_limited") return false;
-  const signature = `${record.reason ?? ""}:${record.key_fp ?? record.ip_fp ?? ""}`;
+  const source = record.key_fp ?? record.email_fp ?? record.ip_fp;
+  if (
+    record.event !== "request.rate_limited" &&
+    !(record.event === "auth.sign_in.failed" && source)
+  )
+    return false;
+  const signature = `${record.event}:${record.reason ?? ""}:${source ?? ""}`;
   const last = recentRateLimits.get(signature);
   if (last !== undefined && now - last < 60_000) return true;
   if (recentRateLimits.size >= 2000) recentRateLimits.clear();
@@ -277,5 +301,9 @@ export async function writeSecurityEvent(input: SecurityEventInput): Promise<voi
 
 /** Fire-and-forget: never delays or fails the request it describes. */
 export function recordSecurityEvent(input: SecurityEventInput): void {
-  scheduleBackgroundTask(writeSecurityEvent(input), "security event");
+  try {
+    scheduleBackgroundTask(writeSecurityEvent(input), "security event");
+  } catch {
+    // The security log must never break the sign-in or change it records.
+  }
 }

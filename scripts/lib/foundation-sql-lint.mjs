@@ -5,7 +5,7 @@
 // reached only through `docker exec` on its own Unix socket. No connection
 // string, host or port is accepted, and the PG* environment of the caller is
 // never passed in, so it cannot be pointed at a hosted project.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -198,6 +198,19 @@ export function applySteps(database, steps) {
       ?.slice(marker.length);
     throw new Error(`Replay failed at ${label ?? "an unknown step"}: ${result.stderr.trim()}`);
   }
+}
+
+/** A long-lived psql process (unaligned, tuples only) in the lint container
+ * `name`, its output read as text; callers write statements to its stdin. */
+export function spawnPsqlSession(name) {
+  const child = spawn(
+    "docker",
+    ["exec", "-i", name, "psql", "-X", "-q", "-A", "-t", "-U", "postgres", "-d", "postgres"],
+    { windowsHide: true }
+  );
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  return child;
 }
 
 /**

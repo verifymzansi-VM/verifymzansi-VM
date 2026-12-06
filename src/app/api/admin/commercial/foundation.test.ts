@@ -14,6 +14,12 @@ import {
   revokeFrontendStaffOrganisationInvite,
   saveFrontendStaffOrganisation,
 } from "@/lib/foundation/staff-organisation-commands";
+import { recordSecurityEvent } from "@/lib/security/security-events";
+
+vi.mock("@/lib/security/security-events", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  recordSecurityEvent: vi.fn(),
+}));
 
 vi.mock("@/lib/foundation/owner-route", async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -177,5 +183,37 @@ describe("POST /api/admin/commercial on foundation", () => {
         name: "ZodError",
       });
     await expect(run(api, { action: "payment.reverse", paymentId: id, reason })).rejects.toThrow();
+  });
+});
+
+describe("organisation administrator changes in the security log", () => {
+  const staff = { accountId: "00000000-0000-4000-8000-0000000000aa", sessionId: "s" };
+  const manage = (operation: string) => ({
+    action: "organisation.manage",
+    organisationId: id,
+    operation,
+    values: { userId: id },
+    reason,
+  });
+
+  it("logs a removed administrator with who removed them, after the command succeeds", async () => {
+    const run = await command();
+    await run(api, manage("remove_admin"), staff);
+    expect(vi.mocked(recordSecurityEvent).mock.calls.map(([input]) => input)).toEqual([
+      expect.objectContaining({
+        event: "organisation.admin_changed",
+        accountId: staff.accountId,
+        targetAccountId: id,
+        reason: "removed_by_staff",
+      }),
+    ]);
+  });
+
+  it("logs nothing when the removal is refused or for other operations", async () => {
+    const run = await command();
+    vi.mocked(manageFrontendStaffOrganisation).mockRejectedValueOnce(new Error("refused"));
+    await expect(run(api, manage("remove_admin"), staff)).rejects.toThrow("refused");
+    await run(api, manage("note"), staff);
+    expect(recordSecurityEvent).not.toHaveBeenCalled();
   });
 });

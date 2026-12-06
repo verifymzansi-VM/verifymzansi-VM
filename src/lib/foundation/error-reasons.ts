@@ -118,6 +118,7 @@ export const FOUNDATION_ERROR_REASONS = {
   house_slots_same_person: ["42501"],
   house_slots_self_approval: ["42501"],
   house_slots_term_invalid: ["22023"],
+  identity_check_consent_fixed: ["55000"],
   identity_check_consent_required: ["PT409"],
   identity_check_limit: ["PT409"],
   identity_check_mode: ["PT409"],
@@ -163,6 +164,7 @@ export const FOUNDATION_ERROR_REASONS = {
   location_invalid: ["22023"],
   logo_unavailable: ["22023"],
   lost_days_busy: ["PT409"],
+  lost_days_changed: ["PT409"],
   lost_days_days_invalid: ["22023"],
   lost_days_limit: ["PT409"],
   lost_days_member_not_found: ["PT409"],
@@ -203,6 +205,7 @@ export const FOUNDATION_ERROR_REASONS = {
   package_invoice_unpaid: ["PT409"],
   package_keep_invalid: ["22023"],
   package_member_unavailable: ["22023"],
+  package_order_open: ["PT409"],
   package_renewal_closed: ["PT409"],
   package_renewal_not_waiting: ["PT409"],
   package_required: ["PT402"],
@@ -281,10 +284,13 @@ export const FOUNDATION_ERROR_REASONS = {
   registration_open: ["PT409"],
   registration_state: ["PT409"],
   registration_unavailable: ["PT404"],
+  remedy_already_given: ["PT409"],
   renewal_already_started: ["PT409"],
   renewal_not_open: ["PT409"],
   renewal_queued: ["PT409"],
   request_unavailable: ["PT404"],
+  second_step_required: ["42501"],
+  second_step_setup_required: ["42501"],
   self_approval: ["42501", "PT403"],
   self_partner: ["42501"],
   self_sponsorship: ["42501"],
@@ -365,6 +371,10 @@ export const FOUNDATION_ERROR_MESSAGES = {
   // name@domain.tld, and a staff member's 201st invitation in 24 hours.
   memberInvitationEmailInvalid: "member_invitation_email_invalid",
   memberInvitationLimit: "member_invitation_limit",
+  // A phone change confirmed after it stopped being allowed
+  // (internal.finalize_verification_phone): the ID review was revoked, or the
+  // number changed meanwhile, after the code was sent.
+  contactChangeNotEligible: "contact change not eligible",
 } as const;
 
 /**
@@ -445,6 +455,17 @@ export function hasDatabaseMessage(
   key: keyof typeof FOUNDATION_ERROR_MESSAGES
 ): boolean {
   return error?.message === FOUNDATION_ERROR_MESSAGES[key];
+}
+
+/**
+ * The second sign-in step a member check refuses for
+ * (internal.member_second_step): "setup" when the account must add an
+ * authenticator app, "code" when the session must enter its code; else null.
+ */
+export function memberSecondStepOf(error: DatabaseError): "setup" | "code" | null {
+  if (error?.code !== "42501") return null;
+  if (hasDatabaseReason(error, "second_step_setup_required")) return "setup";
+  return hasDatabaseReason(error, "second_step_required") ? "code" : null;
 }
 
 /** True for a refusal that asks staff to verify their authenticator again. */

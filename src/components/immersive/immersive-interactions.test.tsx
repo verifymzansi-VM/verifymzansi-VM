@@ -10,6 +10,7 @@ import {
   useViewerAppearance,
 } from "@/components/providers/viewer-appearance";
 import { defaultBrowse } from "@/lib/feed/browse";
+import { VIEWER_CHECK_EVENT } from "@/lib/engagement";
 import type { FeedSlide } from "@/lib/feed/types";
 
 vi.mock("@/components/listings/content-like-button", () => ({ ContentLikeButton: () => null }));
@@ -158,6 +159,33 @@ describe("the end of a browsed section", () => {
     expect(screen.getByText("Nothing here yet")).toBeInTheDocument();
     expect(screen.queryByText("You’re all caught up")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Next|Previous) profile$/ })).toBeNull();
+    // Screen readers hear it through the live region already on the page (not "Loading profile").
+    const live = document.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toMatch(/^Nothing here yet\. No posts match .+\.$/);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("leaves full screen when a robot check needs a click, so Tab can reach it", () => {
+    feed.current = sequence([{ type: "end", terminal: "exhausted" }]);
+    const exit = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(document, "exitFullscreen", { configurable: true, value: exit });
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      value: document.body,
+    });
+    try {
+      render(<ImmersiveViewer initialSlide={opened} />);
+      act(() => {
+        window.dispatchEvent(new CustomEvent(VIEWER_CHECK_EVENT, { detail: { pending: false } }));
+      });
+      expect(exit).not.toHaveBeenCalled();
+      act(() => {
+        window.dispatchEvent(new CustomEvent(VIEWER_CHECK_EVENT, { detail: { pending: true } }));
+      });
+      expect(exit).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
+    }
   });
 
   it("rolls on from the last Business post into Market, keeping the province", async () => {

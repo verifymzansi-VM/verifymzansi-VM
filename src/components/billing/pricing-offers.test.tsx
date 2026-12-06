@@ -24,11 +24,13 @@ const offers: RetailPricingOffer[] = RETAIL_OFFERS.map((offer) => {
 });
 
 describe("PricingOffers", () => {
-  it("shows Individual slots and free events without a tab row while only they are on sale", () => {
-    const { container } = render(<PricingOffers offers={offers} onSale showMultiListing={false} />);
+  it("shows Individual slots and free events first, the Individual tab selected", () => {
+    const { container } = render(<PricingOffers offers={offers} onSale />);
 
-    expect(screen.queryByRole("tablist")).toBeNull();
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Individual" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
     // What a slot includes, on each term's card.
     for (const tier of ["month", "quarter", "half_year"] as const) {
       const card = screen.getByTestId(`retail-offer-${tier}`);
@@ -54,12 +56,11 @@ describe("PricingOffers", () => {
     // "How billing works" and the ZAR note, once.
     expect(screen.getAllByRole("link", { name: "How billing works" })).toHaveLength(1);
     expect(container.textContent?.match(/Prices in ZAR/g)).toHaveLength(1);
-    expect(container.textContent).not.toMatch(/Where will you post|Need 5 or more|sponsor/i);
-    expect(container.textContent).not.toMatch(/R100|Multi-listing|renews automatically/);
+    expect(container.textContent).not.toMatch(/Where will you post|renews automatically/);
   });
 
   it("links each term to the section-free Individual slot checkout, the 90-day term highlighted", () => {
-    render(<PricingOffers offers={offers} onSale showMultiListing={false} />);
+    render(<PricingOffers offers={offers} onSale />);
 
     for (const [tier, days, price] of [
       ["month", 30, "R69"],
@@ -89,7 +90,7 @@ describe("PricingOffers", () => {
   });
 
   it("offers free events as a card beside the slots", () => {
-    render(<PricingOffers offers={offers} onSale showMultiListing={false} />);
+    render(<PricingOffers offers={offers} onSale />);
     const events = screen.getByTestId("free-events");
     expect(within(events).getByTestId("retail-offer-price")).toHaveTextContent("Free");
     expect(within(events).getByText("No slot needed")).toBeInTheDocument();
@@ -101,22 +102,26 @@ describe("PricingOffers", () => {
   });
 
   it("shows prices without a way to buy while paid slots are off sale", () => {
-    render(<PricingOffers offers={offers} onSale={false} showMultiListing={false} />);
+    render(<PricingOffers offers={offers} onSale={false} />);
     expect(screen.getAllByRole("button", { name: "Opens soon" })).toHaveLength(3);
     expect(screen.queryByRole("link", { name: /^Choose / })).toBeNull();
     expect(screen.getByText(/Paid slots open soon/)).toBeInTheDocument();
   });
 
   it("says nothing renews automatically only where asked (the billing page)", () => {
-    render(<PricingOffers offers={offers} onSale showMultiListing={false} renewalNote />);
+    render(<PricingOffers offers={offers} onSale renewalNote />);
     expect(screen.getByText(/Nothing renews automatically\./)).toBeInTheDocument();
   });
 
-  it("adds a Multi-listing tab with one card per term while packages are on sale", () => {
-    render(<PricingOffers offers={offers} onSale showMultiListing />);
+  it("shows a Multi-listing tab with one card per term", () => {
+    render(<PricingOffers offers={offers} onSale />);
 
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Individual", "Multi-listing"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Individual",
+      "Multi-listing",
+      "Business Sponsors",
+    ]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", tabs[0]!.id);
 
@@ -149,7 +154,7 @@ describe("PricingOffers", () => {
   });
 
   it("opens the Multi-listing tab from 'Need 5 or more?' and moves with the arrow keys", () => {
-    render(<PricingOffers offers={offers} onSale showMultiListing />);
+    render(<PricingOffers offers={offers} onSale />);
 
     fireEvent.click(screen.getByRole("button", { name: "Need 5 or more?" }));
     const multi = screen.getByRole("tab", { name: "Multi-listing" });
@@ -160,15 +165,15 @@ describe("PricingOffers", () => {
     expect(multi).toHaveAttribute("aria-controls", screen.getByRole("tabpanel").id);
     expect(screen.getByRole("tab", { name: "Individual" })).not.toHaveAttribute("aria-controls");
 
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Multi-listing" }), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Multi-listing" }), { key: "ArrowLeft" });
     const individual = screen.getByRole("tab", { name: "Individual" });
     expect(individual).toHaveAttribute("aria-selected", "true");
     expect(individual).toHaveFocus();
     expect(screen.getByTestId("retail-offer-month")).toBeInTheDocument();
   });
 
-  it("adds a Business Sponsors tab with the published programme fees", () => {
-    render(<PricingOffers offers={offers} onSale showMultiListing showSponsors />);
+  it("shows a Business Sponsors tab with the published programme fees", () => {
+    render(<PricingOffers offers={offers} onSale />);
 
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
@@ -204,22 +209,5 @@ describe("PricingOffers", () => {
     );
     // Nothing the sponsor offer does not include.
     expect(panel.textContent).not.toMatch(/site visit|guarantee|B-BBEE/i);
-  });
-
-  it("shows the sponsor programme as price on request while package prices are not published", () => {
-    render(<PricingOffers offers={offers} onSale showMultiListing={false} showSponsors />);
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Individual",
-      "Business Sponsors",
-    ]);
-    fireEvent.click(screen.getByRole("tab", { name: "Business Sponsors" }));
-    const panel = screen.getByRole("tabpanel");
-    expect(within(panel).getByTestId("retail-offer-price")).toHaveTextContent("Price on request");
-    expect(within(panel).getByRole("link", { name: "Request a proposal" })).toHaveAttribute(
-      "href",
-      "/contact?topic=organisation_proposal"
-    );
-    for (const row of SPONSOR_PROGRAMME_PRICES)
-      expect(panel.textContent).not.toContain(formatPlanPrice(row.price90Cents));
   });
 });

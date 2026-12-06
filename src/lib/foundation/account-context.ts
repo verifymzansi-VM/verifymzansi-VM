@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 import { foundationAccountProfileSchema } from "./account-profile";
+import { memberSecondStepOf } from "./error-reasons";
+import type { MemberSecondStep } from "./auth-navigation";
 
 const context = z
   .strictObject({
@@ -26,7 +28,12 @@ const context = z
 export type FoundationAccountContext = z.infer<typeof context>;
 export class FoundationAccountContextError extends Error {
   override name = "FoundationAccountContextError";
-  constructor(readonly reason: "forbidden" | "unavailable") {
+  constructor(
+    readonly reason: "forbidden" | "unavailable",
+    /** A forbidden read the second sign-in step would allow
+     * (internal.member_second_step). */
+    readonly secondStep: MemberSecondStep | null = null
+  ) {
     super("Current account details are unavailable");
   }
 }
@@ -45,7 +52,10 @@ export async function readFoundationAccountContext(api: FoundationAuthenticatedA
   try {
     const { data, error } = await api.rpc("get_my_account_context", {}, { get: false });
     if (error)
-      throw new FoundationAccountContextError(error.code === "42501" ? "forbidden" : "unavailable");
+      throw new FoundationAccountContextError(
+        error.code === "42501" ? "forbidden" : "unavailable",
+        memberSecondStepOf(error)
+      );
     return parseFoundationAccountContext(data);
   } catch (error) {
     if (error instanceof FoundationAccountContextError) throw error;

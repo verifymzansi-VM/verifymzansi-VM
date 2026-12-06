@@ -7,7 +7,11 @@ CREATE OR REPLACE FUNCTION internal.enquiry_guard()
  SET search_path TO 'pg_catalog'
 AS $function$
 begin
-  if (new.id,new.request_id,new.post_id,new.owner_id,new.buyer_name,new.buyer_email,new.email_confirmed,
+  -- 292: a post moving to the package owner (internal.manage_plan_member
+  -- sets vm.post_owner_move to "<from>:<to>") takes its enquiries along.
+  if (new.id,new.request_id,new.post_id,
+      case when current_setting('vm.post_owner_move', true) = old.owner_id::text||':'||new.owner_id::text
+        then old.owner_id else new.owner_id end,new.buyer_name,new.buyer_email,new.email_confirmed,
       new.buyer_phone,new.message,new.created_at,new.retain_until)
     is distinct from (old.id,old.request_id,old.post_id,old.owner_id,old.buyer_name,old.buyer_email,old.email_confirmed,
       old.buyer_phone,old.message,old.created_at,old.retain_until)

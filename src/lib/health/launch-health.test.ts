@@ -15,7 +15,6 @@ const VALID_PRODUCTION_ENV = {
   VERIFYMZANSI_RUNTIME_MODE: "production",
   NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key-value-1234567890",
-  SUPABASE_SERVICE_ROLE_KEY: "service-role-key-1234567890", // secret-scan: allow deterministic fixture
   NEXT_PUBLIC_APP_URL: "https://verifymzansi.com",
   AFRICASTALKING_API_KEY: "africas-talking-key",
   AFRICASTALKING_USERNAME: "verifymzansi",
@@ -190,13 +189,13 @@ describe("getLaunchHealthSnapshot", () => {
   });
 
   it("returns degraded when critical env vars are missing", async () => {
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.stubEnv("FOUNDATION_SUPABASE_SECRET_KEY", "");
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const snapshot = await getLaunchHealthSnapshot();
 
     expect(snapshot.status).toBe("degraded");
     expect(snapshot.checks.criticalEnv.status).toBe("degraded");
-    expect(snapshot.checks.criticalEnv.failedChecks).toContain("SUPABASE_SERVICE_ROLE_KEY");
+    expect(snapshot.checks.criticalEnv.failedChecks).toContain("FOUNDATION_SUPABASE_SECRET_KEY");
     errorSpy.mockRestore();
   });
 

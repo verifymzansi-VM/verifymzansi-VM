@@ -194,9 +194,9 @@ export function IdentityCheckSettingsCard({
       )}
 
       <p className="text-xs leading-5 text-muted-foreground">
-        Only admins can change this, with a 2-step check in the last 15 minutes. If Didit is paused
-        or over the spending limit, members take photos with the in-page camera and staff decide.
-        Every change is logged with its reason.
+        Only admins can change this, after entering an authenticator code in the last 15 minutes.
+        Each change needs a reason and is logged. While Didit is paused or over the spending limit,
+        new checks use the in-page camera and staff decide; a check already open can be finished.
       </p>
 
       {settings.recentChanges.length > 0 && (

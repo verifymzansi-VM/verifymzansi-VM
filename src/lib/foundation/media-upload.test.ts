@@ -9,6 +9,8 @@ import { IMAGES_ALLOWANCE_EXHAUSTED_MESSAGE, uploadFoundationMedia } from "./med
 import { getR2ObjectSize, putImmutableR2Bytes } from "../services/storage";
 import { ImageReencodeError, reencodeImage } from "../utils/image-reencode";
 import type * as ImageReencode from "../utils/image-reencode";
+import type * as IsobmffMetadata from "../utils/isobmff-metadata";
+import { scrubVideoLocationMetadata } from "../utils/isobmff-metadata";
 import { openImagesAllowance, type ImagesAllowance } from "../media/images-allowance";
 
 vi.mock("server-only", () => ({}));
@@ -23,6 +25,10 @@ vi.mock("../utils/image-reencode", async (original) => {
 /** The monthly Images count: open (copies allowed) unless a test says otherwise. */
 const allowance = { allowsCopies: vi.fn(), add: vi.fn(), save: vi.fn(), markUsedUp: vi.fn() };
 vi.mock("../media/images-allowance", () => ({ openImagesAllowance: vi.fn() }));
+vi.mock("../utils/isobmff-metadata", async (original) => {
+  const actual = await original<typeof IsobmffMetadata>();
+  return { ...actual, scrubVideoLocationMetadata: vi.fn(actual.scrubVideoLocationMetadata) };
+});
 beforeEach(() => {
   allowance.allowsCopies.mockReset().mockResolvedValue(true);
   allowance.markUsedUp.mockReset().mockResolvedValue(undefined);
@@ -538,6 +544,28 @@ describe("video length and stored size at upload (M4.4)", () => {
         }),
       })
     );
+  });
+
+  it("in log mode tells the member what to do when the location scrub cannot read the file (finding 223)", async () => {
+    vi.mocked(scrubVideoLocationMetadata).mockImplementationOnce(() => {
+      throw new Error("Malformed atom");
+    });
+    await expect(
+      uploadFoundationMedia(
+        { rpc: videoIntent() } as unknown as FoundationAuthenticatedApi,
+        { rpc: attested() } as unknown as FoundationServiceApi,
+        new File([syntheticMp4(30, { audioSeconds: 30 }).slice().buffer], "clip.mp4", {
+          type: "video/mp4",
+        }),
+        vi.fn(),
+        { VIDEO_UPLOAD_RULE: "log" } as unknown as NodeJS.ProcessEnv
+      )
+    ).rejects.toMatchObject({
+      status: 400,
+      reason: "video_format",
+      detail:
+        "This video can't be stored as it is. Refresh the page and choose it again, or export it as MP4 (H.264, up to 1080p).",
+    });
   });
 
   describe("convert mode keeps a video the server converts private", () => {

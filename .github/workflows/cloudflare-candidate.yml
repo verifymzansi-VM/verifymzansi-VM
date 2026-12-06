@@ -77,12 +77,11 @@ jobs:
           FOUNDATION_PROJECT_REF: ${{ secrets.FOUNDATION_PROJECT_REF }}
           FOUNDATION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_PUBLISHABLE_KEY }}
           FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
         run: pnpm exec tsx scripts/check-foundation-candidate.ts
       - name: Validate production configuration
         id: validate-launch-env
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
+          FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
           FOUNDATION_PHONE_OTP_KEY: ${{ secrets.FOUNDATION_PHONE_OTP_KEY }}
           AFRICASTALKING_API_KEY: ${{ secrets.AFRICASTALKING_API_KEY }}
           AFRICASTALKING_USERNAME: ${{ secrets.AFRICASTALKING_USERNAME }}
@@ -116,7 +115,6 @@ jobs:
       - name: Prepare additive scoped bindings
         id: prepare-bindings
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
           FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.FOUNDATION_SUPABASE_SECRET_KEY }}
           FOUNDATION_PHONE_OTP_KEY: ${{ secrets.FOUNDATION_PHONE_OTP_KEY }}
           INTERNAL_JOBS_SECRET: ${{ secrets.INTERNAL_JOBS_SECRET }}

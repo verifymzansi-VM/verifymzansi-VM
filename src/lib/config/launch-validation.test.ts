@@ -9,7 +9,7 @@ import {
 const BASE_ENV: EnvSource = {
   NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key-value-1234567890",
-  SUPABASE_SERVICE_ROLE_KEY: "service-role-key-1234567890", // secret-scan: allow deterministic fixture
+  FOUNDATION_SUPABASE_SECRET_KEY: "service-role-key-1234567890", // secret-scan: allow deterministic fixture
   NEXT_PUBLIC_APP_URL: "https://verifymzansi.com",
   AFRICASTALKING_API_KEY: "africas-talking-key",
   AFRICASTALKING_USERNAME: "verifymzansi",
@@ -366,7 +366,7 @@ describe("launch validation", () => {
     });
 
     it("never excuses other production secrets", () => {
-      const { SUPABASE_SERVICE_ROLE_KEY: _omitted, ...rest } = withoutRuntimeOnly;
+      const { FOUNDATION_SUPABASE_SECRET_KEY: _omitted, ...rest } = withoutRuntimeOnly;
       void _omitted;
       const summary = validateLaunchConfiguration(rest, {
         mode: "production",
@@ -374,7 +374,7 @@ describe("launch validation", () => {
       });
       expect(summary.isValid).toBe(false);
       expect(summary.errors.find((error) => error.name === "Launch env")?.detail).toContain(
-        "SUPABASE_SERVICE_ROLE_KEY"
+        "FOUNDATION_SUPABASE_SECRET_KEY"
       );
     });
   });

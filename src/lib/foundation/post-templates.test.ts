@@ -10,8 +10,6 @@ import {
 import { createFoundationRouteContext } from "./request-route";
 import { checkRateLimit } from "../utils/rate-limit";
 
-const switches = vi.hoisted(() => ({ SHOW_POST_TEMPLATES: true }));
-vi.mock("../hidden-features", () => switches);
 vi.mock("./request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("./runtime-connection", () => ({ readFoundationRuntimeConnection: () => ({}) }));
 vi.mock("../utils/rate-limit", () => ({
@@ -41,7 +39,6 @@ function request(method: string, body?: unknown, valid = true) {
 }
 beforeEach(() => {
   vi.clearAllMocks();
-  switches.SHOW_POST_TEMPLATES = true;
   vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false });
   vi.mocked(createFoundationRouteContext).mockReturnValue({
@@ -144,15 +141,6 @@ describe("/api/post-templates", () => {
     );
     rpc.mockClear();
     expect((await handleDeletePostTemplate(request("DELETE", {}), "not-an-id")).status).toBe(404);
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("is not there while the switch is off", async () => {
-    switches.SHOW_POST_TEMPLATES = false;
-    expect((await handleListPostTemplates(request("GET"))).status).toBe(404);
-    expect((await handleSavePostTemplate(request("POST", { name: "A", data }))).status).toBe(404);
-    expect((await handleRenamePostTemplate(request("PATCH", { name: "A" }), id)).status).toBe(404);
-    expect((await handleDeletePostTemplate(request("DELETE", {}), id)).status).toBe(404);
     expect(rpc).not.toHaveBeenCalled();
   });
 });

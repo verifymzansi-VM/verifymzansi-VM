@@ -42,11 +42,7 @@ import {
 import { LocationSelector } from "@/components/ui/location-selector";
 import { type BusinessCategory, type PromotionType } from "@/types/enums";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
-import {
-  usePlanMaxPhotos,
-  usePlanMaxVideos,
-  usePlanVideoAllowed,
-} from "@/components/billing/plan-gate";
+import { usePlanEntitlements } from "@/components/billing/plan-gate";
 import { normalizeCreatePostRuntimeError } from "@/app/post/_lib/create-post-errors";
 import { validatePromotionForm } from "@/lib/forms/promotion-form";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
@@ -178,9 +174,8 @@ export default function EditPromotionPage() {
   const [groupDiscountAvailable, setGroupDiscountAvailable] = useState(false);
   const [newVideoThumbnailFile, setNewVideoThumbnailFile] = useState<File[]>([]);
 
-  const maxPhotos = usePlanMaxPhotos("PROMOTIONS_EVENTS");
-  const maxVideos = usePlanMaxVideos("PROMOTIONS_EVENTS");
-  const videoAllowed = usePlanVideoAllowed("PROMOTIONS_EVENTS");
+  // One allowance read gives every media limit (finding 221).
+  const { maxPhotos, maxVideos, videoAllowed } = usePlanEntitlements("PROMOTIONS_EVENTS");
   const effectiveMaxVideos = Math.max(maxVideos, existingVideos.length);
   // Call and WhatsApp use the account's verified number; without one they stay off.
   const verifiedPhone = profile?.phone?.trim() ?? "";
@@ -1430,7 +1425,8 @@ export default function EditPromotionPage() {
                   }}
                   advertiserProfile={{
                     display_name: "You",
-                    account_verification_status: null,
+                    // Posts are made by ID-verified members: the preview shows that badge.
+                    account_verification_status: "verified",
                     phone: null,
                     masked_phone_public: null,
                   }}

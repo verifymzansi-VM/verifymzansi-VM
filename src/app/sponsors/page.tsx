@@ -15,7 +15,6 @@ import {
   organisationTypeLabel,
   sponsorArea,
 } from "@/lib/organisations/sponsors";
-import { SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -42,17 +41,14 @@ export default async function SponsorsPage() {
               <Button asChild variant="trust-verified" size="lg" className="h-12 rounded-full">
                 <Link href="/mzansi-business">Browse Mzansi Business</Link>
               </Button>
-              {/* The sponsor offer is on hold (src/lib/hidden-features.ts). */}
-              {SHOW_SPONSOR_OFFER ? (
-                <Button
-                  asChild
-                  variant="outline"
-                  size="lg"
-                  className={cn("h-12 rounded-full", brandOutlineButtonClassName)}
-                >
-                  <Link href="/advertise#programmes">Become a Business Sponsor</Link>
-                </Button>
-              ) : null}
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className={cn("h-12 rounded-full", brandOutlineButtonClassName)}
+              >
+                <Link href="/advertise#programmes">Become a Business Sponsor</Link>
+              </Button>
             </>
           }
         />
@@ -130,32 +126,30 @@ export default async function SponsorsPage() {
           />
         </section>
 
-        {SHOW_SPONSOR_OFFER ? (
-          <section aria-labelledby="sponsors-cta" className="container-page pb-14 sm:pb-20">
-            <div className="flex flex-col gap-5 rounded-3xl bg-muted/70 p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
-              <div className="max-w-2xl">
-                <h2
-                  id="sponsors-cta"
-                  className="font-display text-2xl font-bold tracking-tight text-foreground"
-                >
-                  Run a programme or a membership body?
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
-                  Pay R150 per place per 30 days to give the businesses you choose a live post.
-                  Chambers and associations list their members for free.
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-                <Button asChild variant="outline" className="h-11 rounded-full px-5">
-                  <Link href="/advertise#programmes">Become a Business Sponsor</Link>
-                </Button>
-                <Button asChild variant="outline" className="h-11 rounded-full px-5">
-                  <Link href="/organisations/register">Register your institution</Link>
-                </Button>
-              </div>
+        <section aria-labelledby="sponsors-cta" className="container-page pb-14 sm:pb-20">
+          <div className="flex flex-col gap-5 rounded-3xl bg-muted/70 p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-2xl">
+              <h2
+                id="sponsors-cta"
+                className="font-display text-2xl font-bold tracking-tight text-foreground"
+              >
+                Run a programme or a membership body?
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
+                Pay R150 per place per 30 days to give the businesses you choose a live post.
+                Chambers and associations list their members for free.
+              </p>
             </div>
-          </section>
-        ) : null}
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+              <Button asChild variant="outline" className="h-11 rounded-full px-5">
+                <Link href="/advertise#programmes">Become a Business Sponsor</Link>
+              </Button>
+              <Button asChild variant="outline" className="h-11 rounded-full px-5">
+                <Link href="/organisations/register">Register your institution</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
       </main>
       <Footer />
     </div>

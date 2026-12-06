@@ -13,6 +13,7 @@ declare
   submitters uuid[];
   room bigint;
 begin
+ begin
   if needed is null then raise exception 'unknown staff email kind' using errcode='22023'; end if;
   -- A staff duplicate-event report: the staff member raised it.
   if email_kind='staff_report' and item->>'report_origin' is distinct from 'public' then return null; end if;
@@ -70,6 +71,10 @@ begin
   limit room
   on conflict (dedupe_key) do nothing;
   return null;
+ exception when others then
+  raise warning 'staff deadline emails not queued (%)', sqlstate;
+  return null;
+ end;
 end;
 $function$;
 alter function internal.queue_staff_deadline_emails() owner to postgres;

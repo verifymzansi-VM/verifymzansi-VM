@@ -1014,6 +1014,7 @@ export function CaseReview({
               ownerLegalName={detail.owner.legalName}
               viewerId={viewerId}
               blocked={blocked}
+              open={open}
               onDone={refresh}
             />
           </Section>

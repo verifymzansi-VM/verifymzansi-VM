@@ -100,10 +100,20 @@ export function handleRestoredIdentityMetadata(request: NextRequest) {
         capture.selfie_artifact_id !== context.selfie_artifact_id
       )
         throw new FoundationStaffCommandError(409, "The evidence changed. Reload the queue.");
-      // The case's latest automatic (Didit) check, for the case view. Best
-      // effort: the review works without it.
-      const identityCheck = await readIdentityCheckForCase(api, fence.case_id).catch(() => {
-        log.warn("Identity check for case unavailable");
+      // The latest automatic (Didit) check of the submission under review, for
+      // the case view. Best effort: the review works without it, and the view
+      // says when it could not be read (not the same as "no check").
+      let identityCheckUnavailable = false;
+      const identityCheck = await readIdentityCheckForCase(
+        api,
+        fence.case_id,
+        context.submission_id
+      ).catch((error: unknown) => {
+        const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+        log.warn("Identity check for case unavailable", {
+          code: typeof cause?.code === "string" ? cause.code : "unknown",
+        });
+        identityCheckUnavailable = true;
         return null;
       });
       const foundation = nativeIdentityScopeSchema.parse({
@@ -144,12 +154,8 @@ export function handleRestoredIdentityMetadata(request: NextRequest) {
         review_subject_label: label,
         artifacts,
         providerResults: [],
-        identityCheck: identityCheck
-          ? {
-              ...identityCheck,
-              typedNames: `${context.claimed_names.first_name} ${context.claimed_names.last_name}`,
-            }
-          : null,
+        identityCheck,
+        identityCheckUnavailable,
         riskSignals: [
           {
             id: context.submission_id,

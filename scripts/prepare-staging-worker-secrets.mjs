@@ -60,8 +60,6 @@ export function collectStagingSecrets(env) {
   if (/^[0-9a-f]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? ""))
     secrets.R2_ACCOUNT_ID = env.CLOUDFLARE_ACCOUNT_ID;
   else problems.push("CLOUDFLARE_ACCOUNT_ID is missing or malformed");
-  if (secrets.FOUNDATION_SUPABASE_SECRET_KEY)
-    secrets.SUPABASE_SERVICE_ROLE_KEY = secrets.FOUNDATION_SUPABASE_SECRET_KEY; // secret-scan: allow runtime alias, no credential literal
   // Cloudflare's published always-pass Turnstile test secret (the pair of the
   // test site key in wrangler.toml [env.staging]); public documentation, not a
   // credential. Built from parts so no scanner mistakes it for one.

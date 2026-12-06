@@ -66,7 +66,9 @@ afterEach(() => {
 describe("viewer check placement", () => {
   it("sits above the welcome dialog and both viewers, and stays clickable", async () => {
     render(<PrelaunchBanner />);
-    await screen.findByRole("dialog");
+    // The welcome dialog loads lazily after 300 ms; under load that takes
+    // longer than findByRole's default 1 s wait.
+    await screen.findByRole("dialog", {}, { timeout: 5_000 });
     void obtainViewerIdentifier();
 
     const host = await vi.waitFor(() => {

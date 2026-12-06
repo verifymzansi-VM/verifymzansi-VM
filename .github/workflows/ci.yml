@@ -307,7 +307,9 @@ jobs:
     name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci')) && 'foundation-sql-lint (draft, not run)' || 'foundation-sql-lint' }}
     runs-on: ubuntu-latest
     needs: [foundation-sql-scope, foundation-sql-plpgsql, foundation-sql-behaviour]
-    if: ${{ !cancelled() }}
+    # Also in a cancelled run, so the required check fails instead of showing
+    # as skipped (which a branch rule counts as passed).
+    if: ${{ always() }}
     timeout-minutes: 5
     steps:
       - name: The database lint and both behaviour halves passed

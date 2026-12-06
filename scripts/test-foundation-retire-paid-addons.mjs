@@ -30,6 +30,7 @@ import {
   openUpdateCheck,
 } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
+import { parseFoundationBillingCatalogue } from "../src/lib/foundation/billing-catalogue.ts";
 
 const UPDATE = "20261125044115_retire_paid_addons.sql";
 const [PREFLIGHT, ROLLBACK] = [
@@ -64,6 +65,7 @@ const {
   json,
   fails,
   member,
+  staff,
   service,
   fingerprint,
   bodyMd5,
@@ -78,6 +80,10 @@ try {
   const addon = (kind) =>
     q(`select id from private.addon_versions where kind='${kind}' and version=1;`);
   const [boost, featured, urgent] = ["boost", "featured", "urgent"].map(addon);
+  // Written directly with triggers off (session_replication_role=replica), so
+  // none of the checkout's guards ran: no live post, no capability check, no
+  // Ozow request. The checks below only read these rows, refund the paid one
+  // and expire the unpaid one, which need none of those guards.
   const world = json(`begin;
     set local session_replication_role=replica;
     with post as (
@@ -118,6 +124,8 @@ try {
   await check("before the update: reviewed bodies, three add-ons on sale and returned", () => {
     for (const [sig, md5] of Object.entries(REVIEWED)) assert.equal(bodyMd5(sig), md5, sig);
     before = { catalogue: catalogue(), billing: billing(), postManager: postManager() };
+    // The website's reader accepts the reply with add-ons.
+    assert.equal(parseFoundationBillingCatalogue(before.catalogue).addons?.length, 3);
     assert.deepEqual(before.catalogue.addons.map((a) => a.kind).sort(), [
       "boost",
       "featured",
@@ -169,6 +177,18 @@ try {
       appliedSummary: new RegExp(`^${summary("already applied", 0, 1, 1, 0, 0, 1)}$`),
     })
   );
+  await check("the website reads the price list after a rollback too, then applies again", () => {
+    q(ROLLBACK);
+    // The add-on fields are back (the versions stay retired: they are
+    // immutable, so the list is empty) and the reader accepts them.
+    const rolledBack = catalogue();
+    assert.deepEqual(parseFoundationBillingCatalogue(rolledBack), rolledBack);
+    assert.deepEqual(rolledBack.addons, []);
+    assert.deepEqual(rolledBack.plans, before.catalogue.plans);
+    applySteps(database, [step]);
+    assert.equal(q("select count(*) from private.addon_versions where retired_at is null;"), "0");
+  });
+
   await check("after the update: the update's bodies, every add-on version retired once", () => {
     for (const [sig, md5] of Object.entries(UPDATED)) assert.equal(bodyMd5(sig), md5, sig);
     assert.equal(q("select count(*) from private.addon_versions;"), "3");
@@ -183,6 +203,8 @@ try {
   await check("the public price list: no add-ons, plans otherwise unchanged", () => {
     const after = catalogue();
     assert.deepEqual(Object.keys(after), ["plans"]);
+    // The website's reader accepts the reply without add-ons.
+    assert.deepEqual(parseFoundationBillingCatalogue(after), after);
     assert.deepEqual(
       after.plans,
       before.catalogue.plans.map(({ addon_capabilities: _dropped, ...plan }) => plan)
@@ -237,6 +259,75 @@ try {
       assert.equal("addons" in catalogue(), false);
       assert.equal("addons" in postManager(), false);
     });
+
+    // A staff member who reads payments (an authenticator app, an AAL2 session).
+    const accountant = syntheticMember("accountant");
+    q(`update auth.sessions set aal='aal2' where id='${accountant.session}';
+      insert into auth.mfa_factors(user_id,factor_type,status) values('${accountant.id}','totp','verified');
+      insert into private.staff_roles(user_id,role) values('${accountant.id}','admin');`);
+    const staffList = () => json(staff(accountant, "select api.get_staff_payment_list(1);")).items;
+
+    await check("an old add-on payment still reads on its receipt and the staff list", () => {
+      const receipt = json(service(`select api.get_payment_receipt('${world.paid}');`));
+      assert.equal(receipt.payment_id, world.paid);
+      assert.equal(receipt.product_kind, "addon");
+      assert.equal(receipt.label, "Urgent add-on");
+      assert.equal(receipt.status, "refunded");
+      const listed = staffList().find((p) => p.id === world.paid);
+      assert.ok(listed, "the staff list shows the add-on payment");
+      assert.equal(listed.description, "Urgent add-on");
+      assert.equal(listed.reversed, true);
+    });
+
+    await check(
+      "an add-on checkout sent to Ozow before the update and paid after: kept for staff, never delivered",
+      () => {
+        const sent = json(`begin;
+          set local session_replication_role=replica;
+          insert into private.payments(owner_id,product_kind,addon_version_id,target_post_id,amount_cents,currency,
+            snapshot,provider_request_id,checkout_url)
+          values('${thando.id}','addon','${featured}','${world.post}',2000,'ZAR',
+            '{"kind":"addon","addon":"featured","version":1,"days":7,"price_cents":2000}',
+            'req-synthetic-featured','https://one.ozow.com/checkout/req-synthetic-featured')
+          returning to_jsonb(payments.*);
+          commit;`);
+        const event = {
+          payload_sha256: "a".repeat(64),
+          merchant_reference: sent.merchant_reference,
+          provider_request_id: "req-synthetic-featured",
+          provider_transaction_id: "tx-synthetic-featured",
+          status: "complete",
+          amount_cents: 2000,
+          currency: "ZAR",
+        };
+        json(service(`select api.apply_provider_event($e$${JSON.stringify(event)}$e$::jsonb);`));
+        assert.equal(
+          q(`select status||'|'||fulfillment_status from private.payments where id='${sent.id}';`),
+          "complete|needs_reconciliation"
+        );
+        assert.equal(
+          q(`select count(*) from private.post_addon_windows where payment_id='${sent.id}';`),
+          "0"
+        );
+        // Staff see the money to refund it; activating it delivers nothing.
+        const listed = staffList().find((p) => p.id === sent.id);
+        assert.equal(listed?.fulfillment_status, "needs_reconciliation");
+        assert.equal(listed.description, "Featured add-on");
+        const activated = database.psql(
+          staff(
+            accountant,
+            `select api.activate_staff_paid_payment('${sent.id}','Synthetic activation check');`
+          ),
+          ["-A", "-t"]
+        );
+        assert.notEqual(activated.status, 0, "activation of a retired add-on is refused");
+        assert.equal(
+          q(`select count(*) from private.post_addon_windows where payment_id='${sent.id}';`),
+          "0"
+        );
+        assert.equal("addons" in postManager(), false);
+      }
+    );
   }
 } catch (error) {
   console.error(`FAIL ${current()}`);

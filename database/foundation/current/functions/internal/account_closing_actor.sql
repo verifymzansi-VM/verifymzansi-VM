@@ -16,6 +16,7 @@ begin
         and s.id::text = claims->>'session_id' and (s.not_after is null or s.not_after > clock_timestamp())) then
     raise exception 'live confirmed member session required' using errcode = '42501';
   end if;
+  perform internal.member_second_step(actor, claims);
   select max((a->>'timestamp')::bigint) into signed_in_at
   from jsonb_array_elements(case when jsonb_typeof(claims->'amr') = 'array' then claims->'amr' else '[]'::jsonb end) a
   -- Only a sign-in by the member counts: a password or Google (oauth), as

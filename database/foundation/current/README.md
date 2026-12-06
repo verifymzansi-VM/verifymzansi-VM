@@ -12,5 +12,9 @@ and fails on any difference.
   constraints, indexes, triggers, row level security, policies and grants.
 - `schemas.sql`, `sequences.sql`, `platform-hooks.sql` (foundation triggers
   on Supabase platform tables such as `auth.users`).
+- `facts.json`: the prices on sale (`private.plan_versions`, not retired) and
+  every staff power (`private.staff_capabilities`). The website reads its
+  prices from it, and `src/lib/constants/facts.test.ts` fails when a staff
+  power or a price written in page text differs from it.
 
 Platform stand-ins from `replay/platform-prelude.sql` are not included.

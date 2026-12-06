@@ -8,15 +8,22 @@ CREATE OR REPLACE FUNCTION internal.get_frontend_staff_moderation_queue(p_area t
  SET search_path TO 'pg_catalog'
 AS $function$
 declare actor uuid:=internal.staff_actor('queue:view');r record;rows jsonb:='[]'::jsonb;review jsonb;live jsonb;claim jsonb;total bigint;held bigint;
+  unverified boolean;single_admin boolean;
 begin
   if p_limit is null or p_limit not between 1 and 50 or (p_area is not null and p_area not in('market','business','tourism_events')) then
     raise exception 'bounded moderation queue required' using errcode='22023';end if;
+  -- internal.queue_conflict(actor,post,null) for every post, with the
+  -- reviewer's facts read once: no accepted ID review of their own, or their
+  -- own post outside single-administrator mode.
+  unverified:=internal.current_verified_identity(actor) is null;
+  single_admin:=internal.single_administrator(actor);
   select count(*) into total from private.posts p where p.status='pending_moderation'
-    and (p_area is null or p.area=p_area) and not internal.queue_conflict(actor,p.id,null);
+    and (p_area is null or p.area=p_area) and not (unverified or (p.owner_id=actor and not single_admin));
   select count(*) into held from private.queue_claims q where q.post_id is not null and q.claimed_by=actor and q.claim_expires_at>clock_timestamp();
   for r in
     with ranked as(select p.id,row_number() over(partition by case when p.edit_of is not null then 'edit' else p.kind end order by p.submitted_at,p.id) as n
-      from private.posts p where p.status='pending_moderation' and (p_area is null or p.area=p_area) and not internal.queue_conflict(actor,p.id,null))
+      from private.posts p where p.status='pending_moderation' and (p_area is null or p.area=p_area)
+        and not (unverified or (p.owner_id=actor and not single_admin)))
     select p.*,q.claimed_by,q.claim_generation,q.claim_nonce,q.claim_expires_at from ranked x join private.posts p on p.id=x.id
       left join private.queue_claims q on q.post_id=p.id and q.claim_expires_at>clock_timestamp()
       where x.n<=p_limit or q.claimed_by=actor order by p.submitted_at,p.id

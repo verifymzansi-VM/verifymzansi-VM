@@ -159,10 +159,12 @@ const ALLOWED: Record<string, Allow> = {
       steps: {
         "staging-secrets": ["CLOUDFLARE_ACCOUNT_ID", ...STAGING_WORKER],
         "staging-build": ["STAGING_FOUNDATION_SUPABASE_SECRET_KEY"],
+        "staging-record": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
         "staging-offload": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
         "staging-website": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
         "staging-limiter": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
         "staging-version": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
+        "staging-rollback": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
       },
     },
     deploy: {
@@ -188,6 +190,7 @@ const ALLOWED: Record<string, Allow> = {
           "SITE_MONITOR_API_KEY",
           "VIDEO_COPIES_SECRET",
         ],
+        "record-versions": CLOUDFLARE,
         "deploy-monitor": CLOUDFLARE,
         "deploy-offload": CLOUDFLARE,
         "deploy-website": CLOUDFLARE,
@@ -202,7 +205,11 @@ const ALLOWED: Record<string, Allow> = {
           "RATE_LIMITER_API_KEY",
           "SITE_MONITOR_API_KEY",
         ],
+        // Rolls every Worker back and re-runs the readiness check.
+        rollback: [...CLOUDFLARE, "DEPLOY_HEALTHCHECK_URL", "SITE_MONITOR_API_KEY"],
         "security-settings": ["FOUNDATION_SUPABASE_PUBLISHABLE_KEY", "FOUNDATION_SUPABASE_URL"],
+        // Read-only Management API check of the sign-in settings (GET only).
+        "auth-settings": ["SUPABASE_ACCESS_TOKEN"],
         // After the release checks, never failing them (video plan, phase 3):
         // the video copies Worker gets only its own job credential.
         "deploy-video-copies": [...CLOUDFLARE, "VIDEO_COPIES_SECRET"],
@@ -627,7 +634,6 @@ describe("release build", () => {
   it("replaces every private credential with a synthetic value and keeps public settings", () => {
     const names = privateBuildNames(createCloudflareStartupFixture({}), productionVars);
     for (const name of [
-      "SUPABASE_SERVICE_ROLE_KEY",
       "FOUNDATION_SUPABASE_SECRET_KEY",
       "FOUNDATION_PHONE_OTP_KEY",
       "INTERNAL_JOBS_SECRET",
@@ -668,6 +674,7 @@ describe("release build", () => {
         ...runnerEnv,
         ...publicFromWrangler,
         STAGING_FOUNDATION_SUPABASE_SECRET_KEY: "x",
+        SUPABASE_SERVICE_ROLE_KEY: "x",
         SENTRY_AUTH_TOKEN: "x",
         DATABASE_URL: "postgres://x",
         CF_API_TOKEN: "x",
@@ -686,6 +693,7 @@ describe("release build", () => {
     for (const name of Object.keys(environment!)) expect(allowed.has(name), name).toBe(true);
     for (const name of [
       "STAGING_FOUNDATION_SUPABASE_SECRET_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
       "SENTRY_AUTH_TOKEN",
       "DATABASE_URL",
       "CF_API_TOKEN",
@@ -696,7 +704,7 @@ describe("release build", () => {
     expect(environment!.PATH).toBe("/usr/bin");
     for (const [name, value] of Object.entries(productionVars))
       expect(environment![name], name).toBe(value);
-    expect(environment!.SUPABASE_SERVICE_ROLE_KEY).toMatch(/^sb_secret_[0-9a-f]{64}$/);
+    expect(environment!.FOUNDATION_SUPABASE_SECRET_KEY).toMatch(/^sb_secret_[0-9a-f]{64}$/);
   });
 
   it("refuses public settings that differ from wrangler.toml or hold a server key", () => {

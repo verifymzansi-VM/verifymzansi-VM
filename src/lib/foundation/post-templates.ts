@@ -1,9 +1,8 @@
 import "server-only";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { handleFoundationOwnerRoute, type FoundationRefusal } from "./owner-route";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
-import { SHOW_POST_TEMPLATES } from "../hidden-features";
 import { createLogger } from "../utils/logger";
 import { hasDatabaseReason } from "./error-reasons";
 import {
@@ -69,13 +68,12 @@ function refuse(error: DatabaseError): never {
 const name = postTemplateName;
 const templateId = z.uuid();
 
-/** One owner route for the template commands, off (404) while SHOW_POST_TEMPLATES is off. */
+/** One owner route for the template commands. */
 function templateRoute<T>(
   request: NextRequest,
   mutate: boolean,
   command: (api: FoundationAuthenticatedApi, input: unknown) => Promise<T>
 ) {
-  if (!SHOW_POST_TEMPLATES) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return handleFoundationOwnerRoute({
     request,
     log,

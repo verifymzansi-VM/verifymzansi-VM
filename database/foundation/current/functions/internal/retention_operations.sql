@@ -9,10 +9,22 @@ CREATE OR REPLACE FUNCTION internal.retention_operations(p_limit integer)
 AS $function$
 declare auth_audit integer; outbox integer; drafts integer; invites integer; applications integer;
   notes integer; events integer; tickets integer; owner_invites integer; flag_events integer; mode_events integer;
+  ended uuid[];
 begin
   delete from auth.audit_log_entries where id in(select a.id from auth.audit_log_entries a
     where a.created_at<statement_timestamp()-interval '30 days' order by a.created_at limit p_limit);
   get diagnostics auth_audit=row_count;
+  -- Sessions end 90 days after sign-in, or after 30 days unused (no refresh).
+  -- GoTrue stores refreshed_at without a time zone, in UTC.
+  with gone as(delete from auth.sessions s where s.id in(select x.id from auth.sessions x
+      where x.created_at<statement_timestamp()-interval '90 days'
+        or greatest(x.created_at,x.updated_at,x.refreshed_at at time zone 'UTC')<statement_timestamp()-interval '30 days'
+      order by x.created_at limit p_limit)
+    returning s.id)
+  select coalesce(array_agg(gone.id),'{}') into ended from gone;
+  if cardinality(ended)>0 and pg_catalog.to_regclass('auth.refresh_tokens') is not null then
+    execute 'delete from auth.refresh_tokens where session_id = any($1)' using ended;
+  end if;
   delete from private.outbox_events where id in(select o.id from private.outbox_events o
     where o.processed_at<statement_timestamp()-interval '30 days' order by o.processed_at limit p_limit for update skip locked);
   get diagnostics outbox=row_count;
@@ -59,7 +71,8 @@ begin
   delete from private.signup_mode_events where id in(select e.id from private.signup_mode_events e
     where e.changed_at<statement_timestamp()-interval '5 years' order by e.changed_at limit p_limit);
   get diagnostics mode_events=row_count;
-  return jsonb_build_object('auth_audit_log',auth_audit,'outbox_events',outbox,'listing_price_drafts',drafts,
+  return jsonb_build_object('auth_audit_log',auth_audit,'auth_sessions',cardinality(ended),
+    'outbox_events',outbox,'listing_price_drafts',drafts,
     'organisation_invites',invites,'organisation_applications',applications,'organisation_notes',notes,
     'organisation_events',events,'support_tickets',tickets,'owner_admin_invitations',owner_invites,
     'feature_flag_events',flag_events,'signup_mode_events',mode_events);

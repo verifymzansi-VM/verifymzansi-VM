@@ -5,6 +5,8 @@ import {
   supportReference,
 } from "@/lib/contact-email";
 import { createLogger } from "@/lib/utils/logger";
+import { scheduleBackgroundTask } from "@/lib/utils/background-task";
+import { EMAILS_DAILY_ALERT_AT } from "@/lib/monitoring/free-plan-limits";
 import {
   brandedEmail,
   detailList,
@@ -637,6 +639,16 @@ async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
         log.error("Resend returned no message ID");
         return { success: false, error: "Email provider returned no message ID" };
       }
+      // Today's sends on the free plan, from the provider; the 80 alert (owner
+      // decision Q6) fires once a day, after the response.
+      const sentToday = Number(result.headers?.["x-resend-daily-quota"]);
+      if (sentToday >= EMAILS_DAILY_ALERT_AT)
+        scheduleBackgroundTask(
+          import("@/lib/monitoring/cost-alerts").then((alerts) =>
+            alerts.noteEmailsSentToday(sentToday, new Date(), sendStaffOperationsEmail)
+          ),
+          "email cost alert"
+        );
       return {
         success: true,
         messageId: result.data?.id,

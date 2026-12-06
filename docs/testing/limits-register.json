@@ -1148,25 +1148,6 @@
       ]
     },
     {
-      "id": "LIM-APP-foundation-verification-review",
-      "title": "Request body cap for /api/foundation/verification/review",
-      "value": 4096,
-      "unit": "bytes",
-      "category": "size",
-      "enforcedAt": [
-        {
-          "file": "src/app/api/foundation/verification/review/route.ts",
-          "contains": "maxBytes: 4096"
-        }
-      ],
-      "tests": [
-        {
-          "kind": "behaviour",
-          "file": "src/__tests__/limits/route-body-limits.test.ts"
-        }
-      ]
-    },
-    {
       "id": "LIM-APP-internal-bindings-verify",
       "title": "Request body cap for /api/internal/bindings/verify",
       "value": 8192,
@@ -1882,7 +1863,7 @@
     },
     {
       "id": "LIM-F-claim_lost_email_alert-2",
-      "title": "internal.claim_lost_email_alert: an email or privacy notice is lost when unsent after its 8th attempt",
+      "title": "internal.claim_lost_email_alert: an email or privacy notice is lost when unsent after its 8th attempt (a privacy notice also when its address changed, a day to 30 days after queuing)",
       "value": ">= 8",
       "category": "attempts",
       "enforcedAt": [
@@ -1894,13 +1875,61 @@
         {
           "file": "database/foundation/current/functions/internal/claim_lost_email_alert.sql",
           "symbol": "internal.claim_lost_email_alert",
-          "contains": "where j.delivered_at is null and j.attempts>=8 and j.lost_alert_id is null"
+          "contains": "and (j.attempts>=8 or (j.created_at<now_at-interval '1 day' and j.created_at>=now_at-interval '30 days'"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/claim_lost_email_alert.sql",
+          "symbol": "internal.claim_lost_email_alert",
+          "contains": "'last_error',case when j.attempts<8 then 'address_changed' end) as item),"
         }
       ],
       "tests": [
         {
           "kind": "behaviour",
           "file": "scripts/test-foundation-lost-email-alert.mjs"
+        },
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-staff-governance-follow-ups.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-claim_lost_email_alert-3",
+      "title": "internal.claim_lost_email_alert: a lost-email alert is sent at most 3 times; then it holds nothing back and staff operations health lists it as stuck",
+      "value": 3,
+      "category": "attempts",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/claim_lost_email_alert.sql",
+          "symbol": "internal.claim_lost_email_alert",
+          "contains": "or (sent_at is null and send_tries>=3 and claimed_until<=now_at and created_at<now_at-interval '400 days');"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/claim_lost_email_alert.sql",
+          "symbol": "internal.claim_lost_email_alert",
+          "contains": "and x.send_tries<3"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/claim_lost_email_alert.sql",
+          "symbol": "internal.claim_lost_email_alert",
+          "contains": "where (x.sent_at is null and (x.send_tries<3 or x.claimed_until>now_at))"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/get_staff_operations_health.sql",
+          "symbol": "internal.get_staff_operations_health",
+          "contains": "and a.send_tries >= 3 and a.claimed_until <= now_at),"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/get_staff_operations_health.sql",
+          "symbol": "internal.get_staff_operations_health",
+          "contains": "and a.send_tries >= 3 and a.claimed_until <= now_at"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-staff-governance-follow-ups.mjs"
         }
       ]
     },
@@ -4057,6 +4086,16 @@
           "file": "database/foundation/current/functions/internal/get_staff_operations_health.sql",
           "symbol": "internal.get_staff_operations_health",
           "contains": "order by a.raised_at desc, a.id limit 50"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/get_staff_operations_health.sql",
+          "symbol": "internal.get_staff_operations_health",
+          "contains": "order by a.created_at, a.id limit 50)"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/get_staff_operations_health.sql",
+          "symbol": "internal.get_staff_operations_health",
+          "contains": "order by y.ord, y.created_at, y.id limit 50) x))),"
         }
       ],
       "tests": [
@@ -10767,6 +10806,63 @@
       ]
     },
     {
+      "id": "LIM-F-add_lost_days-expected-ids",
+      "title": "internal.add_lost_days: the slots shown to staff (expected ids) are at most 250, one-dimensional and without nulls",
+      "value": 250,
+      "category": "cap",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/add_lost_days.sql",
+          "symbol": "internal.add_lost_days",
+          "contains": "or cardinality(p_expected_ids) > 250 or array_position(p_expected_ids, null) is not null) then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "declaration",
+          "mechanism": "LIM-MECH-SQL-GUARD"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-propose_phone_number_release-visible-reason",
+      "title": "internal.propose_phone_number_release: the reason has at least 10 visible characters (spaces and invisible characters not counted)",
+      "value": ">= 10",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/propose_phone_number_release.sql",
+          "symbol": "internal.propose_phone_number_release",
+          "contains": "','','g'))<10 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "declaration",
+          "mechanism": "LIM-MECH-SQL-GUARD"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-queue_free_credit_reminders-attempts",
+      "title": "internal.queue_free_credit_reminders: a reminder skipped during a suspension is re-opened only while it has had fewer than 7 attempts",
+      "value": "< 7",
+      "category": "attempts",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/queue_free_credit_reminders.sql",
+          "symbol": "internal.queue_free_credit_reminders",
+          "contains": "and o.processed_at is not null and o.delivery_error='skipped' and o.delivery_attempts<7;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-staff-governance-follow-ups.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-SQL-phone-release-reason",
       "title": "Releasing a blocked phone number: a reason of 10 to 500 characters on one line",
       "value": "10 to 500",
@@ -13012,6 +13108,25 @@
       ]
     },
     {
+      "id": "LIM-T-lost_email_alerts_send_tries_check",
+      "title": "private.lost_email_alerts: send_tries >= 1 AND send_tries <= 3",
+      "value": "1 to 3",
+      "category": "attempts",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/lost_email_alerts.sql",
+          "symbol": "private.lost_email_alerts (lost_email_alerts_send_tries_check)",
+          "contains": "constraint lost_email_alerts_send_tries_check CHECK (send_tries >= 1 AND send_tries <= 3)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-T-identity_disclosures_lookup_value_check",
       "title": "private.identity_disclosures: search value 3 to 254 characters",
       "value": "3 to 254",
@@ -13781,6 +13896,25 @@
           "file": "database/foundation/current/tables/private/payment_refund_requests.sql",
           "symbol": "private.payment_refund_requests (payment_refund_requests_send_state)",
           "contains": "constraint payment_refund_requests_send_state CHECK (send_attempts >= 0 AND send_attempts <= 3 AND (send_attempts = 0) = (last_send_at IS NULL) AND (send_attempts = 0) = (send_outcome IS NULL) AND (send_outcome IS NULL OR (send_outcome = ANY (ARRAY['unknown'::text, 'accepted'::text, 'refused'::text]))))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-payment_refund_requests_send_http_status",
+      "title": "private.payment_refund_requests: send_http_status IS NULL OR send_http_status >= 100 AND send_http_status <= 599",
+      "value": "100 to 599",
+      "category": "range",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/payment_refund_requests.sql",
+          "symbol": "private.payment_refund_requests (payment_refund_requests_send_http_status)",
+          "contains": "constraint payment_refund_requests_send_http_status CHECK (send_http_status IS NULL OR send_http_status >= 100 AND send_http_status <= 599)"
         }
       ],
       "tests": [
@@ -15185,20 +15319,24 @@
     },
     {
       "id": "LIM-F-get_staff_packages",
-      "title": "internal.get_staff_packages: the latest 200 packages",
+      "title": "internal.get_staff_packages: 200 packages, those with a problem first, then the newest",
       "value": 200,
       "category": "batch",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/get_staff_packages.sql",
           "symbol": "internal.get_staff_packages",
-          "contains": "from (select p.* from private.slot_packages p order by p.created_at desc, p.id limit 200) k"
+          "contains": "order by cardinality(q.problems) > 0 desc, q.created_at desc, q.id limit 200) k"
         }
       ],
       "tests": [
         {
           "kind": "behaviour",
           "file": "scripts/test-foundation-b4-packages.mjs"
+        },
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-money-follow-ups.mjs"
         }
       ]
     },
@@ -15913,6 +16051,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"admin:dsar:deletion\": [{ limit: 10, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-admin-dsar-export-local",
+      "title": "Shared rate limit for \"admin:dsar:export:local\"",
+      "value": "10 per minute",
+      "category": "rate",
+      "action": "admin:dsar:export:local",
+      "tiers": [
+        {
+          "limit": 10,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"admin:dsar:export:local\": [{ limit: 10, ttl: 60 }],"
         }
       ],
       "tests": [

@@ -175,6 +175,18 @@ describe("the container's encoder settings", () => {
     }
   );
 
+  it("hd: a server conversion never targets more than the source's own bitrate (finding 268)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { hdMaxrateKbps } = await import("../../../containers/video-copies/server.mjs");
+    // A 2.3 MB, 11 s iPhone HEVC clip (about 1.7 Mbps) is capped at its own rate.
+    expect(hdMaxrateKbps(2_300_000, 11)).toBe(1673);
+    // A tiny original still gets a watchable 600 kbps; a large one the 3 Mbps cap.
+    expect(hdMaxrateKbps(900_000, 60)).toBe(600);
+    expect(hdMaxrateKbps(150_000_000, 120)).toBe(3000);
+    // A length that cannot be read keeps the 3 Mbps cap.
+    expect(hdMaxrateKbps(2_300_000, 0)).toBe(3000);
+  });
+
   it("writes 2-second keyframes, caps light-copy long edge for Level 3.1, uses CRF-capped VBR for light while preserving HD CRF 23, and tone-maps HDR covers to full range", () => {
     expect(server).toContain('"-g", "60"');
     expect(server).toContain("if(gte(iw,ih),1280,540)");

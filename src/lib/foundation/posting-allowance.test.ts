@@ -18,6 +18,7 @@ const facts = () =>
     tier: "free",
     trial_ends_at: null,
     trial_used: false,
+    package_running: false,
     trial_offer: {
       eligible: true,
       sevenDayAvailable: true,
@@ -117,10 +118,11 @@ it("shows only unambiguous native retail prices and features", () => {
   ).toEqual([]);
   expect(restoredPostingPlans({ plans: [plan], addons: [] }, "MZANSI_BUSINESS")).toEqual([]);
 });
-it("accepts package_running, and an answer without it (before 20261126202833)", () => {
+it("requires package_running now that 20261126202833 is applied (finding 221)", () => {
   expect(postingAllowanceSchema.parse({ ...facts(), package_running: true }).package_running).toBe(
     true
   );
-  expect(facts().package_running).toBeUndefined();
+  const { package_running: _dropped, ...withoutKey } = facts();
+  expect(() => postingAllowanceSchema.parse(withoutKey)).toThrow();
   expect(() => postingAllowanceSchema.parse({ ...facts(), package_running: "yes" })).toThrow();
 });

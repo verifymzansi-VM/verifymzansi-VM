@@ -189,4 +189,94 @@ describe("security events", () => {
     recordSecurityEvent({ event: "request.csrf_rejected" });
     expect(mockSchedule).toHaveBeenCalledWith(expect.any(Promise), "security event");
   });
+
+  it("never throws into the request, even when scheduling or storage fails", async () => {
+    vi.stubEnv("R2_ACCOUNT_ID", "account");
+    vi.stubEnv("SECURITY_LOG_BUCKET", "verifymzansi-security-logs");
+    vi.stubEnv("SECURITY_LOG_R2_ACCESS_KEY_ID", "id");
+    vi.stubEnv("SECURITY_LOG_R2_SECRET_ACCESS_KEY", "secret");
+    mockSend.mockRejectedValueOnce(new Error("R2 down"));
+    expect(() => recordSecurityEvent({ event: "auth.sign_in.failed" })).not.toThrow();
+    // scheduleBackgroundTask observes this rejection; it never reaches the request.
+    await expect(mockSchedule.mock.calls[0][0]).rejects.toThrow("R2 down");
+    // The Worker log line is written before the bucket is tried.
+    expect(mockInfo).toHaveBeenCalledWith(
+      "security_event",
+      expect.objectContaining({ event: "auth.sign_in.failed" })
+    );
+    mockSchedule.mockImplementationOnce(() => {
+      throw new Error("no request scope");
+    });
+    expect(() => recordSecurityEvent({ event: "auth.sign_in.succeeded" })).not.toThrow();
+  });
+
+  it("records role changes with the target account and decision ids only", async () => {
+    const decision = "6c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+    const record = await buildSecurityEvent({
+      event: "staff.role_changed",
+      accountId: ACCOUNT,
+      decisionId: decision.toUpperCase(),
+      email: EMAIL,
+      reason: "to_governance_controller",
+      route: "/api/admin/governance/roles",
+    });
+    expect(record).toMatchObject({
+      event: "staff.role_changed",
+      account_id: ACCOUNT,
+      decision_id: decision,
+      reason: "to_governance_controller",
+      route: "/api/admin/governance/roles",
+    });
+    expect(JSON.stringify(record)).not.toContain(EMAIL.toLowerCase());
+    const admin = await buildSecurityEvent({
+      event: "organisation.admin_changed",
+      targetAccountId: ACCOUNT,
+      route: "/api/foundation/organisations/invites/accept",
+    });
+    expect(admin.target_account_id).toBe(ACCOUNT);
+    expect(admin.route).toBe("/api/foundation/organisations/invites/accept");
+    const forged = await buildSecurityEvent({
+      event: "organisation.admin_changed",
+      targetAccountId: "x@example.com",
+      decisionId: "1; drop table",
+    });
+    expect(forged).toEqual({ v: 1, event: "organisation.admin_changed", at: forged.at });
+  });
+
+  it("cannot be used to write a line break or a secret into the log", async () => {
+    const NL = String.fromCharCode(10);
+    const CRLF = String.fromCharCode(13, 10);
+    const record = await buildSecurityEvent({
+      event: "auth.sign_in.failed",
+      email: `x@example.com${NL}{"event":"auth.sign_in.succeeded"}`,
+      userAgent: `Chrome/1${NL}{"admin":true}`,
+      reason: `invalid${NL}credentials`,
+      route: `/api/auth/login${CRLF}X: y`,
+      country: `ZA${NL}`,
+    });
+    const text = JSON.stringify(record);
+    // JSON.stringify writes a line break as a backslash and "n".
+    const escapedBreak = String.fromCharCode(92) + "n";
+    for (const raw of [NL, escapedBreak, "admin", "succeeded", "X: y"])
+      expect(text).not.toContain(raw);
+    expect(Object.keys(record).sort()).toEqual(
+      ["at", "client", "email_fp", "event", "route", "v"].sort()
+    );
+  });
+
+  it("records repeated failed sign-ins from one source once a minute", async () => {
+    for (const email of [EMAIL, EMAIL, "other@example.com"])
+      await writeSecurityEvent({
+        event: "auth.sign_in.failed",
+        email,
+        reason: "invalid_credentials",
+      });
+    expect(mockInfo).toHaveBeenCalledTimes(2);
+    // Without a hash key there is no source to tell apart: nothing is dropped.
+    vi.stubEnv("SECURITY_LOG_HASH_KEY", "");
+    mockInfo.mockClear();
+    for (let i = 0; i < 3; i++)
+      await writeSecurityEvent({ event: "auth.sign_in.failed", email: EMAIL });
+    expect(mockInfo).toHaveBeenCalledTimes(3);
+  });
 });

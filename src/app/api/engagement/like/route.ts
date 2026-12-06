@@ -9,7 +9,6 @@ import {
 } from "@/lib/engagement-route";
 import { FoundationEngagementError, setFoundationPostLike } from "@/lib/foundation/post-engagement";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
-import { SHOW_ENGAGEMENT_TOTALS } from "@/lib/hidden-features";
 import { parseJsonRequest } from "@/lib/utils/api";
 import { createLogger } from "@/lib/utils/logger";
 import { enforceMutationRequest } from "@/lib/utils/mutation-guard";
@@ -38,12 +37,8 @@ const likeRequest = z.object({
  * Origin and CSRF checks, crawlers and headless browsers refused, and
  * per-source limits: `engagement:like` per address and `engagement:like:post`
  * per address and post a day. Answers { liked, likeCount, counted }.
- *
- * While SHOW_ENGAGEMENT_TOTALS is off the route answers 204 No Content without
- * reading the request, calling a database or setting a cookie.
  */
 export async function POST(request: NextRequest) {
-  if (!SHOW_ENGAGEMENT_TOTALS) return new NextResponse(null, { status: 204 });
   const blocked = enforceMutationRequest(request, log);
   if (blocked) return blocked;
   if (!isCountableRequest(request))

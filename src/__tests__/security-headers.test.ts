@@ -337,3 +337,74 @@ describe("withSecurityHeaders", () => {
     );
   });
 });
+
+// Item 31: a page or answer that can differ per visitor is never kept by a
+// shared cache. Pages carry a per-visit CSP nonce and CSRF token and set the
+// CSRF cookie, so even a signed-out page is private.
+describe("cache policy for signed-out and signed-in visitors", () => {
+  const NO_STORE = "private, no-store, no-cache, must-revalidate";
+  const SESSION_COOKIE = "sb-project-auth-token=signed-in";
+
+  function visit(path: string, cookie?: string) {
+    return new NextRequest(`https://verifymzansi.com${path}`, {
+      headers: cookie ? { cookie } : {},
+    });
+  }
+
+  it("keeps a public post page private for a signed-out visitor (it sets the CSRF cookie)", () => {
+    const response = withSecurityHeaders(
+      visit("/listing/11111111-1111-4111-8111-111111111111"),
+      NextResponse.next()
+    );
+    expect(response.headers.get("Cache-Control")).toBe(NO_STORE);
+    expect(response.headers.get("set-cookie")).toContain("vm_csrf=");
+  });
+
+  it("gives the same page the same private policy for a signed-in visitor", () => {
+    const response = withSecurityHeaders(
+      visit("/listing/11111111-1111-4111-8111-111111111111", SESSION_COOKIE),
+      NextResponse.next()
+    );
+    expect(response.headers.get("Cache-Control")).toBe(NO_STORE);
+  });
+
+  it("keeps signed-in API reads private, including organisation addresses beside the public [slug] read", () => {
+    for (const path of [
+      "/api/notifications",
+      "/api/foundation/organisations/mine",
+      "/api/foundation/organisations/applications",
+      "/api/foundation/organisations/sponsorships",
+    ]) {
+      const response = withSecurityHeaders(visit(path, SESSION_COOKIE), NextResponse.next());
+      expect(response.headers.get("Cache-Control"), path).toBe(NO_STORE);
+    }
+  });
+
+  it("keeps a response that refreshes the session cookie private", () => {
+    const proxyResponse = NextResponse.next();
+    proxyResponse.cookies.set("sb-project-auth-token", "refreshed");
+    const response = withSecurityHeaders(visit("/mzansi-market", SESSION_COOKIE), proxyResponse);
+    expect(response.headers.get("set-cookie")).toContain("sb-project-auth-token=refreshed");
+    expect(response.headers.get("Cache-Control")).toBe(NO_STORE);
+  });
+
+  it("never lets an error page be kept: a missing post, a throttled page, a refused address", () => {
+    const missingPost = NextResponse.rewrite(
+      new URL("https://verifymzansi.com/listing/11111111-1111-4111-8111-111111111111"),
+      { status: 404 }
+    );
+    expect(
+      withSecurityHeaders(
+        visit("/listing/11111111-1111-4111-8111-111111111111"),
+        missingPost
+      ).headers.get("Cache-Control")
+    ).toBe(NO_STORE);
+    for (const status of [404, 429, 503]) {
+      const response = withSecurityHeaders(
+        visit("/mzansi-market"),
+        new NextResponse("error", { status })
+      );
+      expect(response.headers.get("Cache-Control"), String(status)).toBe(NO_STORE);
+    }
+  });
+});

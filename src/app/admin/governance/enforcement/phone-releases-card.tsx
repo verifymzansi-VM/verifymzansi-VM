@@ -12,6 +12,7 @@ import { formatPhone, formatSaLongDate } from "@/lib/utils/format";
 import { normalizeSaPhone } from "@/lib/utils/phone";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import type { PhoneReleases } from "@/lib/foundation/phone-releases";
+import { RELEASE_REASON, releaseReasonValid } from "@/lib/admin/phone-release-reason";
 
 type Action = "propose" | "approve" | "reject";
 const DONE: Record<Action, string> = {
@@ -73,8 +74,10 @@ export function PhoneReleasesCard({ data }: { data: PhoneReleases | null }) {
       setError("Enter a South African number, for example 082 123 4567.");
       return;
     }
-    if (reason.trim().length < 10) {
-      setError("Explain why in at least 10 characters.");
+    if (!releaseReasonValid(reason)) {
+      setError(
+        `Explain why on one line in at least ${RELEASE_REASON.min} characters, not counting spaces.`
+      );
       return;
     }
     void send("propose", number, { reason: reason.trim() });
@@ -159,7 +162,8 @@ export function PhoneReleasesCard({ data }: { data: PhoneReleases | null }) {
                       </div>
                       {item.conflicted ? (
                         <p className="text-xs text-muted-foreground">
-                          You verified this number, so someone else must decide.
+                          This number is linked to you or an account linked to your identity, so
+                          someone else must decide.
                         </p>
                       ) : (
                         <div className="flex flex-wrap items-center gap-2">

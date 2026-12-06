@@ -352,9 +352,12 @@ target commit, including tag and manual deploys.
 `actions: read`; missing, failed, cancelled, unrelated or unfinished CI fails
 closed. A newer failed attempt is not hidden by an older successful run. Rerun
 CI successfully before retrying deployment. A manual run (Actions → Deploy → Run
-workflow) gets the same check, before any credential is read or anything is
-built, for the one commit it checks out and deploys
-(`src/__tests__/deployment-workflow.test.ts`).
+workflow) gets the same check for the one commit it checks out and deploys
+(`src/__tests__/deployment-workflow.test.ts`). In each deploy job the check runs
+after checkout and dependency install, and before any step is given a provider
+credential or anything is built. The earlier "Staging configured" job runs
+before it: it only checks which staging secrets are set and that the staging
+secret key belongs to the staging project.
 
 The automatic `workflow_run` path additionally checks source repository, branch,
 event and conclusion. A release tag must target a commit already checked by main

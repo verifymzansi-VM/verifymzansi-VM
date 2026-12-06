@@ -1,7 +1,6 @@
 // Not server-only: the staff moderation queue (and its local probes) read it.
 import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
-import { SHOW_POST_COPY } from "../hidden-features";
 import { createLogger } from "../utils/logger";
 
 const log = createLogger("StaffCopyFacts");
@@ -32,7 +31,7 @@ export async function readStaffCopyFacts(
   postIds: string[]
 ): Promise<Map<string, StaffCopyFacts>> {
   const facts = new Map<string, StaffCopyFacts>();
-  if (!SHOW_POST_COPY || postIds.length === 0) return facts;
+  if (postIds.length === 0) return facts;
   try {
     const result = await api.rpc(
       "get_frontend_staff_copy_facts",

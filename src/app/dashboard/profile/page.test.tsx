@@ -7,17 +7,6 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useNotificationStore } from "@/stores/notification-store";
 import { summarizeVerification } from "@/lib/account/verification-summary";
 import type { AccountProfile } from "@/types/database";
-import type * as HiddenFeatures from "@/lib/hidden-features";
-
-// "Delete account" is hidden until it works (src/lib/hidden-features.ts); the
-// tests switch it on to keep the code behind the switch checked.
-const hiddenFeature = vi.hoisted(() => ({ shown: true }));
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  get SHOW_ACCOUNT_DELETION() {
-    return hiddenFeature.shown;
-  },
-}));
 
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
@@ -240,6 +229,75 @@ describe("ProfilePage", () => {
     expect(screen.getByLabelText("Province")).toBeEnabled();
   });
 
+  it("never sends the phone with a profile save (finding 180)", async () => {
+    render(<ProfilePage />);
+    await screen.findByRole("link", { name: "Change number" });
+    fireEvent.change(screen.getByLabelText("Bio"), { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith("/api/profile/update", expect.anything())
+    );
+    const call = vi.mocked(global.fetch).mock.calls.find(([url]) => url === "/api/profile/update")!;
+    const body = JSON.parse(String(call[1]?.body));
+    expect(body.bio).toBe("Hello");
+    expect(body).not.toHaveProperty("phone");
+  });
+
+  it("links a member without a number to the phone step (finding 181)", async () => {
+    const originalFrom = mockFrom.getMockImplementation()!;
+    mockFrom.mockImplementation((table: string) =>
+      table !== "account_profiles"
+        ? originalFrom(table)
+        : {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { display_name: "Nomsa", bio: "", phone: null },
+                  error: null,
+                }),
+              }),
+            }),
+          }
+    );
+    render(<ProfilePage />);
+    const add = await screen.findByRole("link", { name: "Add phone number" });
+    expect(add).toHaveAttribute(
+      "href",
+      "/dashboard/complete-profile?returnUrl=%2Fdashboard%2Fprofile"
+    );
+    expect(screen.queryByRole("link", { name: "Change number" })).not.toBeInTheDocument();
+  });
+
+  it("says nothing was saved and puts the place back when a place change is refused (finding 179)", async () => {
+    vi.mocked(global.fetch).mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        code: "LOCATION_COOLDOWN",
+        error: "You can change your province and city again from 10 December 2026.",
+      }),
+    } as Response);
+    render(<ProfilePage />);
+    await screen.findByRole("link", { name: "Change number" });
+    const province = screen.getByLabelText("Province") as HTMLSelectElement;
+    expect(province.value).toBe("Gauteng");
+    fireEvent.change(province, { target: { value: "Western Cape" } });
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Cape Town" } });
+    fireEvent.change(screen.getByLabelText("Bio"), { target: { value: "New bio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Nothing saved",
+          description: expect.stringContaining("again from 10 December 2026"),
+        })
+      )
+    );
+    expect((screen.getByLabelText("Province") as HTMLSelectElement).value).toBe("Gauteng");
+    expect((screen.getByLabelText("City") as HTMLSelectElement).value).toBe("Johannesburg");
+    expect(screen.getByLabelText("Bio")).toHaveValue("New bio");
+  });
+
   it("shows locked legal first name and surname fields when present", async () => {
     render(<ProfilePage />);
 
@@ -365,22 +423,6 @@ describe("ProfilePage", () => {
       );
     } finally {
       useAuthStore.getState().setProfile(null);
-    }
-  });
-
-  it("while account deletion is hidden, offers a data request instead of Delete", async () => {
-    window.location.hash = "#account";
-    hiddenFeature.shown = false;
-    try {
-      render(<ProfilePage />);
-      await waitFor(() => {
-        expect(screen.getByRole("heading", { name: "My profile" })).toBeInTheDocument();
-      });
-      expect(screen.getByRole("link", { name: "data request" })).toHaveAttribute("href", "/dsar");
-      expect(screen.queryByRole("button", { name: /^Delete$/i })).not.toBeInTheDocument();
-    } finally {
-      hiddenFeature.shown = true;
-      window.location.hash = "";
     }
   });
 

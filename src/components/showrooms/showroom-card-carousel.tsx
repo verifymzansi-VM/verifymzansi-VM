@@ -19,6 +19,7 @@ import {
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useAutoplayPolicy } from "@/contexts/autoplay-policy-context";
@@ -69,6 +70,11 @@ export interface ShowroomCardCarouselProps {
    * "showroom:home", "showroom:business", "showroom:market", "showroom:tourism".
    */
   surface?: string;
+  /**
+   * Desktop-only content on the left (the home welcome). The cards keep their
+   * size and move into the right part, with two side cards each way.
+   */
+  desktopAside?: ReactNode;
 }
 
 /* ── Constants ─────────────────────────────────────────────── */
@@ -109,8 +115,14 @@ function lerp(start: number, end: number, progress: number): number {
 
 // Share geometry between server-rendered CSS and interactive animation.
 // CSS selects the initial responsive frame before hydration measures the viewport.
-function getSlideFrame(index: number, position: number, count: number, width: number) {
-  const maxDepth = width < 768 ? 1 : width < 1024 ? 2 : 3;
+function getSlideFrame(
+  index: number,
+  position: number,
+  count: number,
+  width: number,
+  split = false
+) {
+  const maxDepth = width < 768 ? 1 : width < 1024 ? 2 : split ? 2 : 3;
   const xStops = [0, width < 768 ? 23 : 39, 72, 106, 140];
   const scales = [1, width < 1024 ? 0.91 : 0.86, 0.72, 0.55, 0.45];
   const yStops = [0, width >= 1024 ? -8 : 0, 8, 16, 20];
@@ -135,14 +147,14 @@ function getSlideFrame(index: number, position: number, count: number, width: nu
   };
 }
 
-function getInitialSlideStyle(index: number, count: number): CSSProperties {
+function getInitialSlideStyle(index: number, count: number, split = false): CSSProperties {
   const style: Record<string, string> = {};
   for (const [breakpoint, width] of [
     ["mobile", 0],
     ["tablet", 768],
     ["desktop", 1024],
   ] as const) {
-    const frame = getSlideFrame(index, 0, count, width);
+    const frame = getSlideFrame(index, 0, count, width, split);
     style[`--slide-${breakpoint}-transform`] = frame.transform;
     style[`--slide-${breakpoint}-opacity`] = frame.opacity;
     style[`--slide-${breakpoint}-visibility`] = frame.visibility;
@@ -177,8 +189,10 @@ function ShowroomArrowButton({
   onClick,
   onFocus,
   onBlur,
+  split = false,
 }: {
   direction: "prev" | "next";
+  split?: boolean;
   onClick: () => void;
   onFocus?: (event: ReactFocusEvent<HTMLButtonElement>) => void;
   onBlur?: (event: ReactFocusEvent<HTMLButtonElement>) => void;
@@ -195,7 +209,11 @@ function ShowroomArrowButton({
       className={cn(
         CONTROL_BUTTON_CLASSES,
         "top-1/2 hidden -translate-y-1/2 lg:flex",
-        isPrev ? "left-4 xl:left-10" : "right-4 xl:right-10"
+        isPrev
+          ? split
+            ? "left-[calc(42%+1rem)] xl:left-[calc(42%+2rem)]"
+            : "left-4 xl:left-10"
+          : "right-4 xl:right-10"
       )}
     >
       {isPrev ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
@@ -230,7 +248,9 @@ export function ShowroomCardCarousel({
   emptyDescription = "Explore business profiles, listings, tourism, and events.",
   background,
   surface = "showroom",
+  desktopAside,
 }: ShowroomCardCarouselProps) {
+  const split = Boolean(desktopAside);
   const carouselItems = items.slice(0, DESKTOP_SHOWROOM_ITEM_LIMIT);
   const [activeIndex, setActiveIndex] = useState(0);
   const reducedMotion = useReducedMotion();
@@ -878,7 +898,8 @@ export function ShowroomCardCarousel({
           Number(card.dataset.showroomIndex),
           current,
           count,
-          viewportWidth
+          viewportWidth,
+          split
         );
         const previous = painted.get(card);
         for (const key of Object.keys(frame) as (keyof typeof frame)[]) {
@@ -898,7 +919,7 @@ export function ShowroomCardCarousel({
       unsubscribe();
       window.removeEventListener("resize", handleResize);
     };
-  }, [position, count, displayIndex]);
+  }, [position, count, displayIndex, split]);
 
   useEffect(() => () => position.stop(), [position]);
 
@@ -938,6 +959,7 @@ export function ShowroomCardCarousel({
       extraClassName={className}
       background={background}
       hasListings
+      aside={desktopAside}
     >
       <div
         className={cn(
@@ -962,6 +984,7 @@ export function ShowroomCardCarousel({
         ref={coverflowRef}
         className={cn(
           "relative mx-auto w-full max-w-[1680px] overflow-x-clip overflow-y-visible select-none touch-pan-y",
+          split && "lg:ml-[42%] lg:mr-0 lg:w-[58%] lg:max-w-none",
           isDragging ? "cursor-grabbing" : "cursor-grab"
         )}
         onPointerDown={handlePointerDown}
@@ -1023,7 +1046,7 @@ export function ShowroomCardCarousel({
                 // GPU memory and causes jank.
                 "showroom-slide absolute left-1/2 top-0"
               )}
-              style={getInitialSlideStyle(i, count)}
+              style={getInitialSlideStyle(i, count, split)}
               data-showroom-index={i}
               data-showroom-layer={
                 offset === 0 ? "active" : Math.abs(offset) <= 3 ? "stack" : "offscreen"
@@ -1097,6 +1120,7 @@ export function ShowroomCardCarousel({
             }}
             onFocus={holdForArrowFocus}
             onBlur={releaseFocusHold}
+            split={split}
           />
           <ShowroomArrowButton
             direction="next"
@@ -1106,6 +1130,7 @@ export function ShowroomCardCarousel({
             }}
             onFocus={holdForArrowFocus}
             onBlur={releaseFocusHold}
+            split={split}
           />
         </>
       )}

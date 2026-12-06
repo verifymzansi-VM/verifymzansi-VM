@@ -33,11 +33,20 @@ begin
     then raise exception 'staff role change not authorized' using errcode='42501';end if;
   -- An admin lowers a moderator or a governor at once. Lowering another admin
   -- waits for a different admin's approval (review_frontend_staff_role), so
-  -- one admin cannot lock out another.
+  -- one admin cannot remove another alone; so does lowering, within 7 days,
+  -- someone whose admin role an approved proposal ended.
   direct_removal:=actor_role='admin' and before_role<>'admin'
-    and internal.frontend_staff_rank(p_role)<internal.frontend_staff_rank(before_role);
+    and internal.frontend_staff_rank(p_role)<internal.frontend_staff_rank(before_role)
+    and not exists(select 1 from private.frontend_staff_role_changes c where c.target_id=target
+      and c.status='applied' and c.from_role='admin' and c.decided_at>now_at-interval '7 days');
   update private.frontend_staff_role_changes set status='withdrawn',decided_at=now_at,note='Expired before another proposal'
     where target_id=target and status='proposed' and expires_at<=now_at;
+  update private.frontend_staff_role_changes c set status='withdrawn',decided_at=now_at,
+      note='Withdrawn: the proposer no longer has the authority'
+    where c.target_id=target and c.status='proposed'
+      and not exists(select 1 from private.staff_roles r join private.current_account_access a on a.id=r.user_id
+        where r.user_id=c.proposer_id and r.revoked_at is null
+          and (r.role='admin' or (r.role='governor' and c.from_role='moderator' and c.to_role='member')));
   if direct_removal then
     update private.frontend_staff_role_changes set status='withdrawn',decided_at=now_at,note='Superseded by the current removal'
       where target_id=target and status='proposed';

@@ -1,7 +1,6 @@
 import { hasCapability, type Capability } from "@/lib/auth/roles";
 import type { StaffRole } from "@/types/enums";
 import { nativeCapabilityFor } from "@/lib/auth/native-capabilities";
-import { SHOW_STAFF_OPERATIONS } from "@/lib/hidden-features";
 
 /**
  * The admin navigation registry: every admin page, the capability its page
@@ -73,8 +72,6 @@ export interface NavItem {
   badge?: NavBadge;
   /** Shown only while this feature flag is on. */
   flag?: "kyc_evidence_desk";
-  /** False while the page is hidden until it works (src/lib/hidden-features.ts). */
-  shown?: boolean;
 }
 
 const NAV_SECTION_LABELS: Record<NavSectionId, string> = {
@@ -292,7 +289,6 @@ export const ADMIN_NAV: readonly NavItem[] = [
   },
   {
     href: "/admin/operations",
-    shown: SHOW_STAFF_OPERATIONS,
     label: "Operations health",
     icon: "activity",
     section: "oversight",
@@ -376,7 +372,7 @@ export function navFor(
     const allowed = native
       ? capability === null || native.has(capability)
       : canSeeNavItem(role, item);
-    return allowed && item.shown !== false && (!item.flag || flags[item.flag] === true);
+    return allowed && (!item.flag || flags[item.flag] === true);
   });
   return SECTION_ORDER.map((id) => ({
     id,

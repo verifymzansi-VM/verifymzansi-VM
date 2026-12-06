@@ -62,6 +62,17 @@ begin
   -- own end date.
   running := o.programme_status='active_paid' and o.programme_ends_at>statement_timestamp();
   starts := case when running then o.programme_starts_at else statement_timestamp() end;
+  -- 318: a new run starts from no places, so the earlier paid invoices hold
+  -- none of them: they are marked ended now, and the sweep never takes their
+  -- places off this run, even when staff later edit the programme dates by hand.
+  if not running then
+    insert into private.organisation_events(organisation_id,actor_id,action,subject_id,reason)
+      select o.id, actor, 'invoice_places_ended', i.id, 'A new programme run started'
+      from private.customer_invoices i
+      where i.organisation_id=o.id and i.status='paid' and i.id<>inv.id
+        and not exists(select 1 from private.organisation_events v where v.organisation_id=o.id
+          and v.subject_id=i.id and v.action='invoice_places_ended');
+  end if;
   update private.organisations set programme_status='active_paid',
       sponsored_capacity=case when running then o.sponsored_capacity else 0 end+inv.slots,
       programme_starts_at=starts,

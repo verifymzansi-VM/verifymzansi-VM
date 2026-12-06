@@ -456,6 +456,8 @@ describe("PromotionDetailContent", () => {
             dress_code: "Smart casual",
             recurring: "monthly",
             group_discount_available: true,
+            parking_available: false,
+            food_drinks_available: true,
             website: "https://jazz.example.com",
             map_directions: "https://maps.app.goo.gl/jazz",
             social_links: {
@@ -487,6 +489,10 @@ describe("PromotionDetailContent", () => {
       expect(screen.getByText(value)).toBeInTheDocument();
     }
     expect(screen.getByText("ID will be checked at the door")).toBeInTheDocument();
+    // Unticked only means "not stated": no "Not available" (finding 121).
+    expect(screen.queryByText("Parking")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not available")).not.toBeInTheDocument();
+    expect(screen.getByText("Available")).toBeInTheDocument();
     // Removed fields are no longer shown.
     expect(screen.queryByText("Smart casual")).not.toBeInTheDocument();
     expect(screen.queryByText("Recurring")).not.toBeInTheDocument();

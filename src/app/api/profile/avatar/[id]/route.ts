@@ -22,7 +22,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const limit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
       action: "profile:avatar:read",
-      degradedMode: "local",
+      degradedMode: "open",
     });
     if (limit.limited) return context.respond(unavailable());
     const caller = await context.authenticateCaller(),

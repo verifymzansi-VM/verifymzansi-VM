@@ -4,14 +4,6 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type * as HiddenFeatures from "@/lib/hidden-features";
-
-// These tests check the view and like display with SHOW_ENGAGEMENT_TOTALS
-// switched off, the branch kept for turning it off again. It is on in production (owner's decision of 22 November 2026).
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  SHOW_ENGAGEMENT_TOTALS: false,
-}));
 
 const { trackViewState } = vi.hoisted(() => ({
   trackViewState: {
@@ -99,7 +91,7 @@ const { PromotionDetailContent } = await import("@/components/listings/promotion
 
 describe("PromotionDetailContent", () => {
   // Roadmap M2.8: views are not stored by the live backend, so no count is shown.
-  it("shows no view count in the details, even after a recorded view", async () => {
+  it("shows the view count in the details, and the recorded view", async () => {
     render(
       <PromotionDetailContent
         promotion={{
@@ -135,14 +127,14 @@ describe("PromotionDetailContent", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /details/i }));
     expect(screen.getByText("Type")).toBeTruthy();
-    expect(screen.queryByText("Views")).toBeNull();
-    expect(screen.queryByText("4")).toBeNull();
+    expect(screen.getByText("Views")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
 
     await act(async () => {
       trackViewState.lastArgs?.onRecorded?.();
     });
 
-    expect(screen.queryByText("5")).toBeNull();
+    expect(screen.getByText("5")).toBeInTheDocument();
   });
 
   it("renders event state and readable contact method labels", () => {

@@ -120,6 +120,7 @@ export function VideoModeMedia({
   constrained,
   analytics,
   ignoreTap,
+  controlsHidden = false,
   onVideoViewRecorded,
   onPlayingChange,
   onUserPause,
@@ -134,8 +135,11 @@ export function VideoModeMedia({
   /** Data saver or a slow connection. */
   constrained: boolean;
   analytics: boolean;
-  /** True right after a swipe, so the finger lifting is not taken as a tap. */
+  /** True when a press is used up: right after a swipe (the finger lifting is
+   * not a tap), or when it only brought the hidden controls back. */
   ignoreTap: (fromPointer: boolean) => boolean;
+  /** The controls are hidden: the first press of the video shows them. */
+  controlsHidden?: boolean;
   onVideoViewRecorded: () => void;
   /** The video on screen started or stopped (clean view hides the controls only while playing). */
   onPlayingChange: (playing: boolean) => void;
@@ -180,6 +184,7 @@ export function VideoModeMedia({
         held={held}
         constrained={constrained}
         ignoreTap={ignoreTap}
+        controlsHidden={controlsHidden}
         onPlayingChange={onPlayingChange}
         onUserPause={onUserPause}
         onSoundBlocked={onSoundBlocked}
@@ -196,6 +201,7 @@ function ActiveVideo({
   held,
   constrained,
   ignoreTap,
+  controlsHidden,
   onPlayingChange,
   onUserPause,
   onSoundBlocked,
@@ -207,6 +213,7 @@ function ActiveVideo({
   held: boolean;
   constrained: boolean;
   ignoreTap: (fromPointer: boolean) => boolean;
+  controlsHidden: boolean;
   onPlayingChange: (playing: boolean) => void;
   onUserPause: () => void;
   onSoundBlocked: () => void;
@@ -335,6 +342,8 @@ function ActiveVideo({
   }
 
   const showPlay = !failed && (paused || blocked || waitsForTap);
+  // While the controls are hidden, the first press only shows them (useAutoHide).
+  const showsControls = controlsHidden && !showPlay;
 
   return (
     <div className="absolute inset-0 bg-black">
@@ -378,8 +387,8 @@ function ActiveVideo({
         // A finger or mouse gives a click count; a keyboard or screen reader press gives 0.
         onClick={(event) => toggle(event.detail > 0)}
         className="absolute inset-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-gold-300"
-        aria-label={showPlay ? "Play video" : "Pause video"}
-        aria-pressed={!showPlay}
+        aria-label={showsControls ? "Show controls" : showPlay ? "Play video" : "Pause video"}
+        aria-pressed={showsControls ? undefined : !showPlay}
       >
         {showPlay ? (
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45">

@@ -440,7 +440,7 @@ test.describe("pricing and organisations", () => {
     await expect(main.getByRole("radio")).toHaveCount(0);
     await expect(main).toContainText("Market, Business or Tourism");
     await expect(main).toContainText("Up to 4 posts per 30 days");
-    // PACKAGES_ON_SALE and SHOW_SPONSOR_OFFER are on: Individual, Multi-listing
+    // Individual, Multi-listing
     // and Business Sponsors tabs; the Multi-listing tab shows one card per term
     // with the package price, each leading to the package page.
     const tabs = main.getByRole("tablist", { name: "Offers" });

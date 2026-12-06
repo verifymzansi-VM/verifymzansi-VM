@@ -720,7 +720,7 @@ export default function EditListingPage() {
                   <span className="inline-flex items-center rounded-full border border-brand-green-200 bg-brand-green-50 px-2.5 py-0.5 text-xs font-semibold text-link dark:border-border dark:bg-muted">
                     Mzansi Market
                   </span>
-                  {/* Post templates (SHOW_POST_TEMPLATES, running package only). */}
+                  {/* Post templates (running package only). */}
                   <SaveTemplateButton
                     defaultName={title}
                     packageRunning={packageRunning}
@@ -1088,7 +1088,8 @@ export default function EditListingPage() {
                     display_name: "You",
                     location_province: province || null,
                     location_city: city || null,
-                    account_verification_status: null,
+                    // Posts are made by ID-verified members: the preview shows that badge.
+                    account_verification_status: "verified",
                     phone: null,
                     masked_phone_public: null,
                   }}

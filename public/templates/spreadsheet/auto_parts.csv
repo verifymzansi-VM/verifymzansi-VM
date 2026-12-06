@@ -1,1 +1,2 @@
 Title *,Description *,Price (R) *,Negotiable,Province *,City or town *,Suburb,Contact by WhatsApp or call,Part Type *,Compatible Make(s),Compatible Model(s),OEM or Aftermarket,Condition *,Warranty Included,Fitment / Installation Included,Compatible Year Range,Photo file names
+EXAMPLE: delete this row,"What it is, its condition and what is included. One post per row.",12000,No,Gauteng,Johannesburg,,WhatsApp,engine,,,,New,,,,"photo-1.jpg, photo-2.jpg"

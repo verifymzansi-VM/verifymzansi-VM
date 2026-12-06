@@ -109,6 +109,12 @@ begin
       using errcode='PT409', detail='outside_refund_window';
   end if;
   amount := coalesce(line.amount_cents, pay.amount_cents);
+  -- 195: this path refunds the whole amount; after a part refund only what is
+  -- left may go back (the Refund form's path).
+  if internal.refund_left_cents(pay.id, line.id) < amount then
+    raise exception 'part of this payment was already refunded; refund only what is left' using errcode='PT409',
+      detail='refund_more_than_left';
+  end if;
   if p_ozow_fact is not null then
     if (p_ozow_fact->>'transaction_id')::uuid is distinct from transaction
         or (p_ozow_fact->>'amount_cents')::bigint is distinct from amount then

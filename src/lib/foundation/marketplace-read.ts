@@ -23,7 +23,6 @@ import {
   type FrontendPostPresentation,
 } from "./post-presentation";
 import { readFoundationPostEngagement, type PostEngagement } from "./post-engagement";
-import { SHOW_BUSINESS_STOREFRONT, SHOW_ENGAGEMENT_TOTALS } from "../hidden-features";
 import { z } from "zod";
 
 export type PublicCollection = "listings" | "businesses" | "promotions";
@@ -148,7 +147,7 @@ export function restoredPublicRow(
     boost_until: missing.boost_until,
     featured_until: missing.featured_until,
     featured: missing.featured,
-    // Totals while SHOW_ENGAGEMENT_TOTALS is on (readPublicEngagement), else null.
+    // Totals from readPublicEngagement, else null.
     view_count: engagement?.views ?? null,
     like_count: engagement?.likes ?? null,
     viewer_has_liked: missing.viewer_has_liked,
@@ -269,15 +268,14 @@ async function readCards(
 }
 
 /**
- * View and like totals for public cards and pages, only while
- * SHOW_ENGAGEMENT_TOTALS is on (no read otherwise). Counts are never worth a
+ * View and like totals for public cards and pages. Counts are never worth a
  * failed page: a failed read leaves them out (null).
  */
 export async function readPublicEngagement(
   api: FoundationPublicApi,
   ids: readonly string[]
 ): Promise<Map<string, PostEngagement>> {
-  if (!SHOW_ENGAGEMENT_TOTALS || ids.length === 0) return new Map();
+  if (ids.length === 0) return new Map();
   try {
     return await readFoundationPostEngagement(api, ids);
   } catch {
@@ -362,7 +360,7 @@ export function restoredCollectionSearch(
       if (!key.startsWith("attr_")) return;
       // The storefront's number ranges (item 17b): attr_<field>_min and
       // attr_<field>_max (year, bedrooms), whole numbers of up to 9 digits.
-      const range = SHOW_BUSINESS_STOREFRONT ? /^attr_(.+)_(min|max)$/.exec(key) : null;
+      const range = /^attr_(.+)_(min|max)$/.exec(key);
       if (range) {
         if (!/^\d{1,9}$/.test(value)) throw new MarketplaceQueryError("Invalid range");
         const bounds = (attributes[range[1]!] ?? {}) as Record<string, number>;
@@ -380,7 +378,7 @@ export function restoredCollectionSearch(
     const storefront = params.get("storefront");
     const make = params.get("make");
     if (storefront !== null || make !== null) {
-      if (!SHOW_BUSINESS_STOREFRONT || !storefront || !z.uuid().safeParse(storefront).success)
+      if (!storefront || !z.uuid().safeParse(storefront).success)
         throw new MarketplaceQueryError("Invalid storefront");
       input.storefront = storefront;
       if (make !== null) {

@@ -30,10 +30,11 @@ export async function settleStaffCommand<T>(
     }
     // A ban, suspension or emergency containment of a person who holds an
     // active admin role (20261125174942_end_admin_role_before_restriction.sql).
+    // Governors see it too, so it says who ends the role, not "end it".
     if (error.code === "PT409" && hasDatabaseReason(error, "subject_is_admin"))
       throw new FoundationStaffCommandError(
         409,
-        "End this person's admin role first. Another admin must approve that, then try again."
+        "This person holds an admin role. An admin must propose ending it and another admin approve that before you try again."
       );
     // Approving a post whose video the server still converts
     // (20261201160000_video_copy_retries.sql): it waits, like YouTube's processing.

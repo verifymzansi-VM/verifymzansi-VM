@@ -1,7 +1,8 @@
 /** @vitest-environment node */
 import { NextRequest, type NextResponse } from "next/server";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
-import { handleRestoredPostMutation } from "./restored-post-route";
+import { handleRestoredOwnBusinesses, handleRestoredPostMutation } from "./restored-post-route";
+import { listRestoredOwnerPosts } from "./restored-owner-posts";
 import { createFoundationRouteContext } from "./request-route";
 import { readFoundationAccountContext } from "./account-context";
 import { createFoundationServiceApi } from "./service-api";
@@ -13,6 +14,10 @@ vi.mock("./account-context", async (original) => ({
   readFoundationAccountContext: vi.fn(),
 }));
 vi.mock("./service-api", () => ({ createFoundationServiceApi: vi.fn() }));
+vi.mock("./restored-owner-posts", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  listRestoredOwnerPosts: vi.fn(),
+}));
 vi.mock("./marketplace-server", () => ({ restoredPublicDetail: vi.fn() }));
 vi.mock("../utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
@@ -215,4 +220,27 @@ it("returns an uncertain outcome without replaying either mutation", async () =>
   expect((await handleRestoredPostMutation(request(body()), "listings")).status).toBe(503);
   expect(serviceRpc).toHaveBeenCalledTimes(1);
   expect(rpc.mock.calls.filter((c) => c[0] === "consume_frontend_post_command")).toHaveLength(1);
+});
+
+it("lists only the member's own businesses for the Link to Business choice (finding 215)", async () => {
+  const row = (id: string, title: string, extra = {}) => ({
+    id,
+    status: "live",
+    edit_of: null,
+    content: { title },
+    ...extra,
+  });
+  vi.mocked(listRestoredOwnerPosts).mockResolvedValue([
+    row(post, "Nomsa Kitchen"),
+    row(receipt, "Old shop", { status: "archived" }),
+    row(mediaObject, "Pending edit", { edit_of: post }),
+  ] as unknown as Awaited<ReturnType<typeof listRestoredOwnerPosts>>);
+  const res = await handleRestoredOwnBusinesses(
+    new NextRequest("https://verifymzansi.com/api/businesses?mine=true")
+  );
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({
+    businesses: [{ id: post, business_name: "Nomsa Kitchen" }],
+  });
+  expect(listRestoredOwnerPosts).toHaveBeenCalledWith(expect.anything(), "business");
 });

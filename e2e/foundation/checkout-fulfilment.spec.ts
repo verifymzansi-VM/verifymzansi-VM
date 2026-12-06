@@ -1210,7 +1210,15 @@ test.describe("checkout to fulfilment", () => {
       // The post card: its Edit link stays while the delete confirmation shows.
       .filter({ has: page.getByRole("link", { name: "Edit", exact: true }) });
     await expect(item).toHaveCount(1);
-    await item.getByRole("button", { name: "Delete", exact: true }).click();
+    // A click before React has hydrated the button is lost (the page is
+    // server-rendered), so wait for its handler first.
+    const remove = item.getByRole("button", { name: "Delete", exact: true });
+    await expect
+      .poll(() =>
+        remove.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__react")))
+      )
+      .toBe(true);
+    await remove.click();
     await item
       .getByRole("group", { name: "Delete this post?" })
       .getByRole("button", { name: "Yes, delete" })
