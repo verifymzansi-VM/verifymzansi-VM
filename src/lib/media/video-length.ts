@@ -368,28 +368,40 @@ function isobmffMovieFacts(moov: Uint8Array): MovieFacts | null {
     const mdia = child(moov, trak, "mdia");
     const hdlr = child(moov, mdia, "hdlr");
     if (!hdlr || hdlr.data + 12 > hdlr.end) return null;
+    const handler = fourcc(moov, hdlr.data + 8);
     const stbl = child(moov, child(moov, mdia, "minf"), "stbl");
     const media = sampleTable(moov, stbl, timescaleOf(moov, child(moov, mdia, "mdhd")));
     const edits = editListSeconds(moov, trak, movieTimescale);
-    if (media === null || edits === null) return null;
-    const seconds = Math.max(media.seconds, edits);
-    const handler = fourcc(moov, hdlr.data + 8);
-    if (handler === "vide") {
-      video = Math.max(video, seconds);
-      if (!facts.videoTracks++) {
-        const entries = sampleEntries(moov, child(moov, stbl, "stsd"));
-        // An unreadable description leaves the length readable; the keep rule refuses it.
-        const entry = (entries && videoEntryFacts(moov, entries)) ?? UNKNOWN_VIDEO;
-        facts.video = { ...entry, fps: media.samples / media.seconds };
-      }
-    } else {
-      other = Math.max(other, seconds);
-      if (handler === "soun") {
+    if (edits === null) return null;
+    if (handler === "vide" || handler === "soun") {
+      if (media === null) return null;
+      const seconds = Math.max(media.seconds, edits);
+      if (handler === "vide") {
+        video = Math.max(video, seconds);
+        if (!facts.videoTracks++) {
+          const entries = sampleEntries(moov, child(moov, stbl, "stsd"));
+          // An unreadable description leaves the length readable; the keep rule refuses it.
+          const entry = (entries && videoEntryFacts(moov, entries)) ?? UNKNOWN_VIDEO;
+          facts.video = {
+            ...entry,
+            fps: media.seconds > 0 ? media.samples / media.seconds : 0,
+          };
+        }
+      } else {
+        other = Math.max(other, seconds);
         if (!facts.audioTracks++) {
           const entries = sampleEntries(moov, child(moov, stbl, "stsd"));
           facts.audio = entries?.length === 1 && isAacEntry(moov, entries[0]) ? "aac" : "other";
         }
-      } else facts.otherTracks++;
+      }
+    } else {
+      // Auxiliary non-media tracks (iPhone QuickTime `tmcd`/`meta`/`mebx`,
+      // Android timed metadata) often have 0 samples. Count them in
+      // `otherTracks` so the keep rule strips them via remux, without
+      // declaring the whole clip unreadable.
+      const seconds = Math.max(media?.seconds ?? 0, edits);
+      other = Math.max(other, seconds);
+      facts.otherTracks++;
     }
   }
   const seconds = video ? plausible(other > video + 1 ? other : video) : null;

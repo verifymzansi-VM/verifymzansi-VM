@@ -329,4 +329,26 @@ describe("presenters: tourism From price and event entry details", () => {
     expect(labels).not.toContain("Recurring");
     expect(labels).not.toContain("Group discounts");
   });
+
+  it("routes extensionless foundation videos straight to R2 CDN across listing, business, and event slides", () => {
+    const videoUrl =
+      "https://media.verifymzansi.com/media/0f8fad5b-d9cb-469f-a165-70867728950e#light";
+    const listingSlide = presentListingSlide({ ...listing, videos: [videoUrl] }, owner, engagement);
+    const businessSlide = presentBusinessSlide(
+      { ...business, cover_video: videoUrl } as unknown as BusinessDetailRecord,
+      owner,
+      [],
+      engagement
+    );
+    const eventSlide = presentEventSlide(
+      { ...event, videos: [videoUrl] } as PromotionDetailRecord,
+      owner,
+      null,
+      engagement
+    );
+
+    expect(listingSlide.media[0]).toMatchObject({ kind: "video", url: videoUrl });
+    expect(businessSlide.media[0]).toMatchObject({ kind: "video", url: videoUrl });
+    expect(eventSlide.media[0]).toMatchObject({ kind: "video", url: videoUrl });
+  });
 });

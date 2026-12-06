@@ -107,13 +107,20 @@ export async function execute(
     });
     const timer = setTimeout(() => {
       timedOut = true;
-      if (process.platform === "win32" && child.pid)
-        spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+      if (process.platform === "win32" && child.pid) {
+        const killed = spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
           windowsHide: true,
           timeout: 10_000,
           stdio: "ignore",
         });
-      else if (child.pid) {
+        if (killed.error || killed.status !== 0) {
+          try {
+            child.kill("SIGKILL");
+          } catch {
+            // Child already exited between taskkill and kill.
+          }
+        }
+      } else if (child.pid) {
         try {
           process.kill(-child.pid, "SIGKILL");
         } catch {

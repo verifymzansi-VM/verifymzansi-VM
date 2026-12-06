@@ -244,4 +244,34 @@ describe("crafted files stay cheap to read (a Worker has 128 MB and little CPU)"
     const file = faststartFile(rawBox("moov", [mvhd(), trackWithStsd(stsd), tinyBoxes(5000)]));
     expect(await readVideoBytesSeconds(file)).toBeCloseTo(10, 3);
   });
+
+  it("reads duration and counts otherTracks when iPhone/Android clips include an empty meta/tmcd track", async () => {
+    const u32 = (value: number) => {
+      const out = new Uint8Array(4);
+      new DataView(out.buffer).setUint32(0, value);
+      return out;
+    };
+    const full = (type: string, payload: number[]) =>
+      rawBox(type, [new Uint8Array([0, 0, 0, 0, ...payload])]);
+    const emptyMetaTrack = rawBox("trak", [
+      rawBox("mdia", [
+        full("mdhd", [...u32(0), ...u32(0), ...u32(600), ...u32(0), 0, 0, 0, 0]),
+        // Handler "meta" (iPhone/Android timed metadata or QuickTime "tmcd" timecode)
+        full("hdlr", [...u32(0), 0x6d, 0x65, 0x74, 0x61, ...new Array(12).fill(0)]),
+        rawBox("minf", [
+          rawBox("stbl", [
+            full("stsd", [...u32(0)]),
+            full("stts", [...u32(0)]),
+            full("stsz", [...u32(0), ...u32(0)]),
+          ]),
+        ]),
+      ]),
+    ]);
+    const stsd = rawBox("stsd", [new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0])]);
+    const file = faststartFile(rawBox("moov", [mvhd(), trackWithStsd(stsd), emptyMetaTrack]));
+    const facts = await readVideoBytesFacts(file);
+    expect(facts).not.toBeNull();
+    expect(facts?.seconds).toBeCloseTo(10, 3);
+    expect(facts?.otherTracks).toBe(1);
+  });
 });

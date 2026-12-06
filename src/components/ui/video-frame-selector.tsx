@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Camera, RotateCcw } from "lucide-react";
 import { needsServerCover, SERVER_COVER_NOTE } from "@/lib/media/video-decode-client";
+import { coverFrameSize, posterFileName, releaseVideoElement } from "@/lib/media/video-element";
 
 interface VideoFrameSelectorProps {
   /** Video File to scrub for a poster frame. */
@@ -112,6 +113,8 @@ function FrameScrubber({
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewBlobUrlRef = useRef<string | null>(null);
+  const captureSeqRef = useRef(0);
+  const mountedRef = useRef(true);
   const fileKey = `${file.name}:${file.size}:${file.lastModified}`;
   // Decided when this video's frames first show, so a frame picked by itself
   // never replaces a cover the poster chose while the video was prepared.
@@ -134,9 +137,16 @@ function FrameScrubber({
     revokePreviewBlobUrl();
   }, [file, revokePreviewBlobUrl]);
 
-  // Cleanup object URL
+  // Track mount lifetime and release decoder + object URLs on unmount.
   useEffect(() => {
-    return () => URL.revokeObjectURL(videoUrl);
+    mountedRef.current = true;
+    const video = videoRef.current;
+    return () => {
+      mountedRef.current = false;
+      captureSeqRef.current += 1;
+      releaseVideoElement(video);
+      URL.revokeObjectURL(videoUrl);
+    };
   }, [videoUrl]);
 
   useEffect(() => {
@@ -148,10 +158,11 @@ function FrameScrubber({
     const video = videoRef.current;
     if (!video) return;
     if (video.videoWidth === 0 && onUnplayable) return onUnplayable();
-    setDuration(video.duration);
-    if (autoSelect && autoSelectedForKey !== fileKey) {
-      const seekTarget = Math.min(1, video.duration * 0.1);
-      video.currentTime = Math.max(0, seekTarget);
+    const safeDuration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+    setDuration(safeDuration);
+    if (autoSelect && autoSelectedForKey !== fileKey && safeDuration > 0) {
+      const seekTarget = Math.max(0, Math.min(1, safeDuration * 0.1));
+      video.currentTime = seekTarget;
     }
   }, [autoSelect, autoSelectedForKey, fileKey, onUnplayable]);
 
@@ -159,27 +170,29 @@ function FrameScrubber({
   const captureFrame = useCallback(() => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas || video.videoWidth === 0) return;
+    if (!video || !canvas || video.videoWidth === 0 || video.videoHeight === 0) return;
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    const size = coverFrameSize(video.videoWidth, video.videoHeight);
+    if (size.width === 0 || size.height === 0) return;
+    canvas.width = size.width;
+    canvas.height = size.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     setCurrentTime(video.currentTime);
 
-    // Export as JPEG File
+    const seq = ++captureSeqRef.current;
+    // Export as JPEG File (ignore stale async toBlob callbacks from rapid scrubbing).
     canvas.toBlob(
       (blob) => {
-        if (!blob) return;
+        if (!blob || !mountedRef.current || seq !== captureSeqRef.current) return;
         revokePreviewBlobUrl();
         const blobUrl = URL.createObjectURL(blob);
         previewBlobUrlRef.current = blobUrl;
         setPreviewUrl(blobUrl);
         setPreviewForKey(fileKey);
-        const posterName = file.name.replace(/\.[^.]+$/, "_poster.jpg");
-        const posterFile = new File([blob], posterName, { type: "image/jpeg" });
+        const posterFile = new File([blob], posterFileName(file.name), { type: "image/jpeg" });
         onFrameSelect(posterFile);
       },
       "image/jpeg",

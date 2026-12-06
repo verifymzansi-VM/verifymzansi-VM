@@ -3,6 +3,7 @@ import { useReducedMotion } from "./use-reduced-motion";
 import { useDataSaver } from "./use-data-saver";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useAutoplayPolicy } from "@/contexts/autoplay-policy-context";
+import { OFFSCREEN_VIDEO_RELEASE_MS, releaseVideoElement } from "@/lib/media/video-element";
 
 /**
  * Hook that lazily loads and plays a video only when it scrolls into view.
@@ -57,14 +58,29 @@ export function useVideoVisibility(
 
   useEffect(() => {
     const el = videoRef.current;
+    return () => {
+      releaseVideoElement(el);
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = videoRef.current;
     if (!el || !videoSrc) return;
 
     manager.register(el);
+    let releaseTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearReleaseTimer = () => {
+      if (releaseTimer !== null) {
+        clearTimeout(releaseTimer);
+        releaseTimer = null;
+      }
+    };
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         visibilityRef.current = entry.isIntersecting ? entry.intersectionRatio : 0;
         if (entry.isIntersecting) {
+          clearReleaseTimer();
           // Lazily assign src the first time the element is visible
           if (el.getAttribute("src") !== videoSrc) {
             el.src = videoSrc;
@@ -80,6 +96,13 @@ export function useVideoVisibility(
         } else {
           el.pause();
           manager.updateVisibility(el, 0);
+          clearReleaseTimer();
+          releaseTimer = setTimeout(() => {
+            releaseTimer = null;
+            if (visibilityRef.current === 0 && el.paused) {
+              releaseVideoElement(el);
+            }
+          }, OFFSCREEN_VIDEO_RELEASE_MS);
         }
       },
       { threshold: [0, 0.15, 0.5, 0.75, 1] }
@@ -87,6 +110,7 @@ export function useVideoVisibility(
 
     observer.observe(el);
     return () => {
+      clearReleaseTimer();
       observer.disconnect();
       manager.unregister(el);
     };

@@ -183,4 +183,26 @@ describe("VideoFrameSelector", () => {
     fireEvent.loadedMetadata(video);
     expect(video.currentTime).toBe(seekedTo);
   });
+
+  it("caps 4K cover frame captures to 1080 px on the longest side and releases the decoder on unmount", () => {
+    const onFrameSelect = vi.fn();
+    const { container, unmount } = render(
+      <VideoFrameSelector file={makeVideoFile("iphone-4k")} onFrameSelect={onFrameSelect} />
+    );
+    const video = container.querySelector("video")!;
+    const canvas = container.querySelector("canvas")!;
+    Object.defineProperty(video, "videoWidth", { value: 3840, configurable: true });
+    Object.defineProperty(video, "videoHeight", { value: 2160, configurable: true });
+    Object.defineProperty(video, "duration", { value: 15, configurable: true });
+
+    fireEvent.seeked(video);
+    expect(canvas.width).toBe(1080);
+    expect(canvas.height).toBe(608);
+    expect(onFrameSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "iphone-4k_poster.jpg", type: "image/jpeg" })
+    );
+
+    unmount();
+    expect(video.hasAttribute("src")).toBe(false);
+  });
 });

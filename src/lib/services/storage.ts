@@ -1,11 +1,13 @@
 import {
   S3Client,
+  CopyObjectCommand,
   PutObjectCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
 } from "@aws-sdk/client-s3";
+import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 import type { R2Bucket } from "@cloudflare/workers-types";
 import { createLogger } from "@/lib/utils/logger";
 import { isPlaywrightFoundationCopy } from "@/lib/supabase/playwright-mode";
@@ -317,6 +319,9 @@ function getR2Client(attempts: R2ClientAttempts = "default"): S3Client {
       accessKeyId,
       secretAccessKey,
     },
+    // Explicitly use the Fetch HTTP handler for Cloudflare Workers compatibility:
+    // the default Node HTTP handler throws on Workers with IncomingMessage socket errors.
+    requestHandler: new FetchHttpHandler(),
     // R2 rejects the SDK ≥3.729 default flexible checksums: presigned URLs get
     // a hoisted empty-body CRC32 that breaks PUTs of non-empty files.
     requestChecksumCalculation: "WHEN_REQUIRED",
@@ -612,6 +617,16 @@ export async function deleteManyFromR2(
   return keys.filter((key) => !confirmed.has(key) || refused.has(key));
 }
 
+function isR2NotFound(error: unknown): boolean {
+  const err = error as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
+  return (
+    err?.$metadata?.httpStatusCode === 404 ||
+    err?.name === "NoSuchKey" ||
+    err?.name === "NotFound" ||
+    err?.Code === "NoSuchKey"
+  );
+}
+
 /**
  * Size of a stored object without downloading it, or null when it is missing.
  * Check this before reading an uploaded object into memory.
@@ -643,8 +658,7 @@ export async function getR2ObjectSize(bucket: string, key: string): Promise<numb
     );
     return response.ContentLength ?? null;
   } catch (error) {
-    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-    if (status === 404) return null;
+    if (isR2NotFound(error)) return null;
     throw error;
   }
 }
@@ -679,23 +693,97 @@ export async function getR2ObjectBytes(
   }
 
   const client = getR2Client();
-  const response = await client.send(
-    new GetObjectCommand({
-      Bucket: bucket,
-      Key: key,
-    }),
-    r2SendOptions(r2TransferTimeoutMs())
-  );
+  try {
+    const response = await client.send(
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: key,
+      }),
+      r2SendOptions(r2TransferTimeoutMs())
+    );
 
-  if (!response.Body) {
-    return null;
+    if (!response.Body) {
+      return null;
+    }
+
+    return {
+      bytes: new Uint8Array(await response.Body.transformToByteArray()),
+      contentType: response.ContentType,
+      contentLength: response.ContentLength,
+    };
+  } catch (error) {
+    if (isR2NotFound(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * Copies an object between buckets at the same key without buffering its
+ * contents into Worker memory (server-side S3 CopyObject, or direct stream
+ * piping between native R2 bindings). Returns false when the source object
+ * does not exist (404 / NoSuchKey).
+ */
+export async function copyR2Object(
+  fromBucket: string,
+  toBucket: string,
+  key: string,
+  metadata: { contentType: string; cacheControl: string }
+): Promise<boolean> {
+  assertSafeStorageKey(key);
+
+  const fromFixture = await playwrightStoragePath(fromBucket, key);
+  const toFixture = await playwrightStoragePath(toBucket, key);
+  if (fromFixture && toFixture) {
+    const fs = await import("node:fs/promises");
+    const path = await import("node:path");
+    try {
+      await fs.mkdir(path.dirname(toFixture), { recursive: true });
+      await fs.copyFile(fromFixture, toFixture);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      throw error;
+    }
   }
 
-  return {
-    bytes: new Uint8Array(await response.Body.transformToByteArray()),
-    contentType: response.ContentType,
-    contentLength: response.ContentLength,
-  };
+  const [fromBinding, toBinding] = await Promise.all([
+    getR2BucketBinding(fromBucket),
+    getR2BucketBinding(toBucket),
+  ]);
+  if (fromBinding && toBinding) {
+    const object = await fromBinding.get(key);
+    if (!object) return false;
+    const written = await toBinding.put(key, object.body, {
+      httpMetadata: {
+        contentType: object.httpMetadata?.contentType ?? metadata.contentType,
+        cacheControl: metadata.cacheControl,
+      },
+    });
+    if (!written) throw new Error("R2 copy was not confirmed");
+    return true;
+  }
+
+  const encodedKey = key
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  try {
+    await getR2Client().send(
+      new CopyObjectCommand({
+        Bucket: toBucket,
+        Key: key,
+        CopySource: `${fromBucket}/${encodedKey}`,
+        MetadataDirective: "REPLACE",
+        ContentType: metadata.contentType,
+        CacheControl: metadata.cacheControl,
+      }),
+      r2SendOptions(r2TransferTimeoutMs())
+    );
+    return true;
+  } catch (error) {
+    if (isR2NotFound(error)) return false;
+    throw error;
+  }
 }
 
 /**
@@ -786,8 +874,7 @@ export async function getR2ObjectStream(
       contentType: response.ContentType,
     };
   } catch (error) {
-    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-    if (status === 404) return null;
+    if (isR2NotFound(error)) return null;
     throw error;
   }
 }
