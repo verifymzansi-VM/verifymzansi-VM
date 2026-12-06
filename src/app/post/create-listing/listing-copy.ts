@@ -60,13 +60,17 @@ export function listingCopyFields(row: Record<string, unknown>) {
  * refusal as a response the form already knows how to show, or the
  * submission's response. `onAnswered` hears every definite answer to the
  * save (the saved revision, or null for a refusal) so a retry after a refused
- * submission is a new request at the current revision.
+ * submission is a new request at the current revision. `beforeSubmit` runs
+ * after the save and before the submission (the copy's social media sharing
+ * answer); a refusal there stops the submission and is returned as a 409 with
+ * the route's message.
  */
 export async function submitListingCopy(
   id: string,
   body: Record<string, unknown>,
   resubmitFields: (revision: number) => Record<string, unknown>,
-  onAnswered: (savedRevision: number | null) => void = () => {}
+  onAnswered: (savedRevision: number | null) => void = () => {},
+  beforeSubmit?: () => Promise<Response>
 ): Promise<Response> {
   const saved = await fetch(`/api/listings/${id}`, {
     method: "PUT",
@@ -81,6 +85,21 @@ export async function submitListingCopy(
   if (typeof revision !== "number")
     return Response.json({ error: "Reload your posts before trying again." }, { status: 409 });
   onAnswered(revision);
+  if (beforeSubmit) {
+    const shared = await beforeSubmit();
+    if (!shared.ok) {
+      const { error } = (await shared.json().catch(() => ({}))) as { error?: unknown };
+      return Response.json(
+        {
+          error:
+            typeof error === "string"
+              ? error
+              : "Your social media sharing choice could not be saved.",
+        },
+        { status: shared.status === 401 ? 401 : 409 }
+      );
+    }
+  }
   const submitted = await fetch("/api/content/resubmit", {
     method: "POST",
     headers: withCsrfHeaders({ "Content-Type": "application/json" }),

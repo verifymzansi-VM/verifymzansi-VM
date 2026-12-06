@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Footer } from "@/components/layout/footer";
+import { OfficialSocialLinks } from "@/components/shared/official-social-links";
 import { Header } from "@/components/layout/header";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { Reveal } from "@/components/marketing/reveal";
@@ -50,7 +51,9 @@ import {
 } from "@/lib/billing/slot-packages";
 import { getCommercialCatalog } from "@/lib/commercial/plans";
 import { HELLO_CONTACT_EMAIL } from "@/lib/contact-email";
+import { SHOW_ADVERTISE_YOUTUBE_LINE } from "@/lib/hidden-features";
 import { SLOT_EDIT_ALLOWANCE } from "@/lib/posting/package-rules";
+import { getServerPublicRuntimeConfig } from "@/lib/public-runtime-config";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -406,6 +409,10 @@ const FAQ = [
     a: "No. Buyers and guests contact you directly by phone or WhatsApp. We never take a cut of a sale or booking.",
   },
   {
+    q: "Will you share my post on social media?",
+    a: "Only if you say yes. You choose yes or no when you submit your post, and you can change it in your dashboard. With your permission, we may share it on our Facebook, Instagram, TikTok and YouTube. Sharing is our editorial choice and isn't guaranteed.",
+  },
+  {
     q: "Does “Supported by” mean a business is verified?",
     a: "No. It means the business is part of an organisation’s programme. VerifyMzansi reviews every poster’s identity separately, and the label is not a safety or quality endorsement.",
   },
@@ -417,6 +424,7 @@ const FAQ = [
 
 export default async function AdvertisePage() {
   const catalog = await getCommercialCatalog();
+  const { officialSocialLinks } = getServerPublicRuntimeConfig();
   const retail = [...catalog.retail].sort((a, b) => a.durationDays - b.durationDays);
   const sponsorMax = SPONSOR_PROGRAMME_PRICES[SPONSOR_PROGRAMME_PRICES.length - 1]!;
 
@@ -683,6 +691,46 @@ export default async function AdvertisePage() {
                 ))}
               </ul>
             </Reveal>
+          </div>
+        </section>
+
+        {/* 5b ── Our social media ────────────────────────────── */}
+        <section aria-labelledby="advertise-social-title" className="container-page py-12 sm:py-16">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-14">
+            <div className="max-w-2xl">
+              <h2 id="advertise-social-title" className="section-title">
+                Get seen on our social media too
+              </h2>
+              <p className="section-lede">
+                With your permission, we share posts on our Facebook, Instagram, TikTok and YouTube:
+                businesses, products and services, stays, tourism, events and markets.
+              </p>
+              <ul className="mt-5 list-disc space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
+                <li>
+                  You choose yes or no when you submit your post, and you can change it in your
+                  dashboard.
+                </li>
+                <li>Sharing is our editorial choice and isn&rsquo;t guaranteed.</li>
+                {SHOW_ADVERTISE_YOUTUBE_LINE ? (
+                  <li>
+                    On YouTube, our presenter interviews clients about their businesses, products
+                    and services, and we run programmes on tourism, business, events and markets.
+                  </li>
+                ) : null}
+              </ul>
+              <Link
+                href={PROPOSAL_HREF}
+                className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-link underline underline-offset-4"
+              >
+                Interviews and proposals: contact us
+              </Link>
+            </div>
+            <OfficialSocialLinks
+              links={officialSocialLinks}
+              tone="light"
+              headingLevel={3}
+              className="surface-card self-start p-5 sm:p-6"
+            />
           </div>
         </section>
 

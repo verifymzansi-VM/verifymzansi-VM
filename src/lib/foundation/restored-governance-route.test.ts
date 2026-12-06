@@ -95,7 +95,7 @@ it("accepts native withdrawal for the existing proposer control and rejects cont
   expect((await handleRestoredGovernanceDecision(request(input()))).status).toBe(503);
 });
 // Approving an identity ban while an account with the same ID holds an admin
-// role (20261205185608_staff_governance_accounts_alerts_retention.sql,
+// role (20261206090200_staff_governance_accounts_alerts_retention.sql,
 // internal.approve_decision): the approver is told who ends the role.
 it("tells the approver to end an admin role before an identity ban is approved", async () => {
   rpc.mockResolvedValueOnce({

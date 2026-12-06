@@ -59,7 +59,10 @@ export type Capability =
   /** Where members' ID checks go (database capability
    * identity_check:configure: admins, authenticator code from the last 15
    * minutes). */
-  | "identity_check:configure";
+  | "identity_check:configure"
+  /** Posts whose posters said we may share them on our social media
+   * (database capability social:share: admins). */
+  | "social:share";
 
 /** The website's copy of the staff powers. `facts.test.ts` checks every name
  * the database knows (through `nativeCapabilityFor`) against the database's
@@ -136,6 +139,8 @@ export const ROLE_CAPABILITIES: Record<StaffRole, ReadonlySet<Capability>> = {
     "free_credit:give",
     // Admin-exclusive: where members' ID checks go (manual or Didit).
     "identity_check:configure",
+    // Admin-exclusive: posts we may share on our social media.
+    "social:share",
   ]),
 };
 

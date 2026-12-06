@@ -234,6 +234,11 @@
     },
     {
       "role": "admin",
+      "capability": "social:share",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
       "capability": "support:update",
       "requiresRecentMfa": false
     },

@@ -99,7 +99,7 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Moderation queue checks the reviewer once, 5 December 2026
 
-`20261205201625_moderation_queue_checks_reviewer_once.sql` is pending (see the
+`20261206090300_moderation_queue_checks_reviewer_once.sql` is pending (see the
 applied register). One replaced body,
 `internal.get_frontend_staff_moderation_queue(text,integer)`: it reads the
 reviewer's accepted ID review and single-administrator mode once, instead of
@@ -109,12 +109,12 @@ outside single-administrator mode). Same total, items, order, reply and grants;
 no command, argument, table or index changes. With 1,500 posts waiting the queue
 fell from about 7 s to under 0.1 s on Postgres 17 (data-volume test,
 `docs/testing/capacity-model.md`). Read-only preflight:
-`../preflight/20261205201625_moderation_queue_checks_reviewer_once.check.sql`
+`../preflight/20261206090300_moderation_queue_checks_reviewer_once.check.sql`
 ("update not applied" before, "already applied" after).
 
 ## Staff governance, accounts, alerts and retention: review follow-ups, 5 December 2026
 
-`20261205185608_staff_governance_accounts_alerts_retention.sql` is pending (see
+`20261206090200_staff_governance_accounts_alerts_retention.sql` is pending (see
 the applied register). Launch checklist item 56, package DB-2. One new column
 (`lost_email_alerts.send_tries`), one new check constraint
 (`identity_checks_consent_pair_check`), one new trigger
@@ -175,7 +175,7 @@ Behaviour tests: `scripts/test-foundation-staff-governance-follow-ups.mjs`.
 
 ## Money, lost days and packages: review follow-ups, 5 December 2026
 
-`20261205181518_money_lost_days_packages_follow_ups.sql` is pending (see the
+`20261206090100_money_lost_days_packages_follow_ups.sql` is pending (see the
 applied register). One new column (`payment_refund_requests.send_http_status`),
 14 replaced function bodies and one new optional argument
 (`api.add_lost_days(..., p_expected_ids uuid[])`); nothing removed or renamed.
@@ -222,7 +222,7 @@ Behaviour tests: `scripts/test-foundation-money-follow-ups.mjs`.
 
 ## Sessions end; second sign-in step, 5 December 2026
 
-`20261205172924_session_limits_and_member_second_step.sql` is pending (see the
+`20261206090000_session_limits_and_member_second_step.sql` is pending (see the
 applied register). Launch checklist item 53. One new internal function
 (`internal.member_second_step`, executable by no API role) and five replaced
 bodies; no API command, argument, table, trigger or grant is added or removed.
@@ -254,6 +254,124 @@ leaves organisation administrators and sticker businesses without an app on an
 error page, and members with an app unable to enter their code, so fix forward
 instead of reverting the website. Behaviour tests:
 `scripts/test-foundation-member-second-step.mjs`.
+
+## Sharing posts on our social media, 5 December 2026
+
+Two updates for the social media plan (WP5 and WP6), in this order.
+
+### The sharing choice: `20261205214500_post_social_share_choice.sql`
+
+Pending (see the applied register). One new table
+(`private.post_social_share_events`), one new staff capability (`social:share`,
+administrators), three new API commands and 4 replaced function bodies; nothing
+removed or renamed (expand only).
+
+- **The answer.** Every answer a poster gives to "Share this post on our social
+  media?" for one of their own original posts is a new row: yes or no, the
+  wording version the form showed, the current posting terms version and where
+  it was given (`create_form`, `copy_form` or `dashboard`). The latest row is
+  the answer; no row reads as no. Rows are never changed (append-only consent
+  history).
+- **The rules.** `api.set_my_post_social_share_choice` (dashboard and copy
+  form): yes needs posting terms that offer sharing
+  (`internal.social_share_terms_versions()`, posting-v8 only; PT409
+  `social_share_unavailable`), the member's acceptance of them (PT409
+  `social_share_terms_required`) and an active account; no works for any
+  signed-in member, also while restricted. At most 200 dashboard yeses a day
+  (PT429 `social_share_limit`). The same answer again changes nothing. A copy's
+  first answer is recorded as `copy_form`.
+- **New posts.** `internal.consume_frontend_post_command` records a create
+  form's `social_share` answer with the new post (`create_form`); it refuses one
+  on an edit (22023 `social_share_not_on_edit`), a malformed one (22023
+  `social_share_invalid`) and one sent with posting terms that do not offer
+  sharing (22023 `social_share_unavailable`). A command without the answer
+  behaves as before.
+- **Reads.** `api.list_my_post_social_share_choices` (the dashboard: whether
+  sharing is offered, whether the current terms are accepted, the latest answer
+  per post) and `api.list_shareable_posts` (staff with `social:share`: live
+  public posts with a yes and no open report, and changes to no in the last 30
+  days).
+- **Privacy.** The privacy export adds `social_share_choices` (each post's
+  latest answer), `social_share_history` (the 2,000 most recent answers) with
+  `social_share_history_summary`, so frequent changes cannot push an export past
+  its 2,500-row limit, and `intro_trial_requests` (51 datasets); erasure deletes
+  the answers; retention deletes them 30 days after the account closes, unless a
+  legal hold is open.
+
+**Order: apply-first.** Apply it in production, then merge: the live website
+sends no answer and reads none of the new fields, so it is unaffected. Until
+posting-v8 is current, only no can be recorded. Read-only preflight:
+`../preflight/20261205214500_post_social_share_choice.check.sql` (expect one
+summary row reading "social share: update not applied; current posting terms:
+posting-v7; choices: 0 (table absent)"; after: "social share: already applied").
+Rollback: `../rollback/20261205214500_post_social_share_choice.down.sql`; it
+refuses once the current posting terms offer sharing (roll back
+`20261205214600_posting_terms_v8.sql` first) and deletes every recorded answer.
+Behaviour test: `scripts/test-foundation-social-share.mjs`.
+
+### Posting terms posting-v8: `20261205214600_posting_terms_v8.sql`
+
+Pending (see the applied register). Publishes posting terms `posting-v8`
+(`src/lib/legal/terms-documents/posting-v8.json`, canonical hash
+`g_BuVTpXt59Uq1obnIdX9g2Ni9-4uyKDp3kY1S3PFyk`, also in `catalogue.json`) and
+makes it current, in one transaction. posting-v8 is posting-v7 plus:
+
+- the licence paragraph of "Promotion & distribution rights" no longer covers
+  publishing a post, or a link to it, on our own social media accounts: that
+  needs the poster's yes for that post;
+- a new section "Sharing your post on our social media" (`social-share`): no
+  answer means no; what a yes covers (Facebook, Instagram, TikTok and YouTube,
+  with cropping, shortening and captions), what we never add, children who can
+  be identified, the consent of everyone shown, removal within 5 working days
+  after a change to no, and that sharing is our editorial choice, free and not
+  an endorsement.
+
+It changes only `private.posting_terms_versions` (one new row) and
+`private.posting_terms_current`, so the fingerprint does not change. It refuses
+(55000) unless posting-v7 (or posting-v8) is current, posting-v8 is absent or
+has the hash above, and `20261205214500_post_social_share_choice.sql` is
+applied. Every member then accepts posting-v8 once before their next submission
+or edit, and new payments record it with their cooling-off consent. Once it is
+current, the create forms ask the sharing question and the dashboard shows the
+answers. Run again, it changes nothing.
+
+**Order: website-first**, as posting-v6 and posting-v7 were. The full order:
+
+1. apply `20261205214500_post_social_share_choice.sql`;
+2. merge, which deploys the website with `posting-v8.json`;
+3. apply this update straight after.
+
+The earlier website knows no posting-v8 and would refuse the current terms, so
+no post could be submitted or edited. Preflight:
+`../preflight/20261205214600_posting_terms_v8.check.sql`. It should read
+"current posting-v7 (update not applied); posting-v8 not published; accounts
+that accepted posting-v8: 0" before, and "current posting-v8 (update already
+applied); posting-v8 published; accounts that accepted posting-v8: N" after.
+Rollback: `../rollback/20261205214600_posting_terms_v8.down.sql` (makes
+posting-v7 current again; sharing is then no longer offered). Behaviour test:
+`scripts/test-foundation-posting-terms-v8.mjs`.
+
+## Event ended notice, 6 December 2026
+
+`20261205222536_event_ended_notice.sql` is pending (see the applied register).
+An event the minute clean-up (`internal.run_post_lifecycle`) deletes because it
+has ended now queues the new outbox kind `event_ended` (dedupe key
+`event_ended:<post id>`) instead of `post_deleted`, so its owner gets "Your
+event has ended" by email and "Event ended" in the bell rather than "Post
+deleted". Every other deletion keeps `post_deleted`. The outbox and notification
+kind checks gain the kind; `internal.claim_supported_notification_outbox`
+accepts it (35 kinds) and `internal.notify_member_of_outbox_event` mirrors it
+like `post_deleted` (the deleted post's id as subject only). Three replaced
+function bodies, no new API command; nothing removed or renamed (expand only).
+
+Apply-first (safe in either order: an earlier website never claims the kind and
+leaves its bell notices out; a later website drops the kind until the update is
+applied). Read-only preflight:
+`../preflight/20261205222536_event_ended_notice.check.sql` (expect one summary
+row reading "update not applied" and "event ended notices: 0"); rollback:
+`../rollback/20261205222536_event_ended_notice.down.sql` (refuses once any event
+ended notice is recorded: fix forward). Behaviour test:
+`scripts/test-foundation-event-ended-notice.mjs`.
 
 ## Partner programme, 4 December 2026
 
@@ -10191,13 +10309,34 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   update and private.partner_payouts exists, partners still 0; production
   fingerprint after it (fingerprint.sql, read-only) matched the full replay
   (except the known schema grant difference)
-- `20261205172924_session_limits_and_member_second_step.sql`: pending;
+- `20261205214500_post_social_share_choice.sql`: applied 2026-12-06 02:46 UTC;
+  exact apply time not recorded, this is the latest possible time (absent at the
+  02:03 production capture, and PR #489 merged at 02:46); apply-first,
+  owner-approved; confirmed read-only afterwards (the share table exists and
+  internal.consume_frontend_post_command has the updated body); production
+  fingerprint after it (fingerprint.sql, read-only, 2026-12-06) matched the full
+  replay (except the known schema grant difference)
+- `20261205214600_posting_terms_v8.sql`: applied 2026-12-06 03:44 UTC; exact
+  apply time not recorded, this is the latest possible time (posting-v8
+  confirmed current at 03:44); website-first, owner-approved; confirmed
+  read-only afterwards (posting-v8 is current); production fingerprint after it
+  (fingerprint.sql, read-only, 2026-12-06) matched the full replay (except the
+  known schema grant difference)
+- `20261205222536_event_ended_notice.sql`: applied 2026-12-06 02:03 UTC;
+  apply-first, owner-approved, before PR #490 merged; Supabase SQL editor
+  (built-in browser); file from raw GitHub at 6fe7f6f5 with sha256 checked in
+  the page (update ad12aa2660e21a60db3266bc); preflight before: "event ended
+  notice: update not applied; ended events waiting: 0; event ended notices: 0";
+  after: "already applied", counts 0; production fingerprint after it
+  (fingerprint.sql, read-only, after all three updates) matched the full replay
+  (except the known schema grant difference)
+- `20261206090000_session_limits_and_member_second_step.sql`: pending;
   website-first (apply straight after its pull request merges and deploys)
-- `20261205181518_money_lost_days_packages_follow_ups.sql`: pending; apply-first
+- `20261206090100_money_lost_days_packages_follow_ups.sql`: pending; apply-first
   (apply in production, then merge)
-- `20261205185608_staff_governance_accounts_alerts_retention.sql`: pending;
+- `20261206090200_staff_governance_accounts_alerts_retention.sql`: pending;
   apply-first (apply in production, then merge)
-- `20261205201625_moderation_queue_checks_reviewer_once.sql`: pending;
+- `20261206090300_moderation_queue_checks_reviewer_once.sql`: pending;
   apply-first (before its pull request merges; it adds nothing the live website
   could reject)
 

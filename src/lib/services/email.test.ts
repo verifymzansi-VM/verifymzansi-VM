@@ -221,6 +221,19 @@ describe("email service", () => {
     expect(options.idempotencyKey).toBe("foundation-outbox/returned");
     vi.unstubAllEnvs();
   });
+  it("tells a member their event has ended, not that a post was deleted", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
+    await sendPlatformNotice("member@example.invalid", "event_ended", "foundation-outbox/event");
+    const [message, options] = mockSend.mock.calls.at(-1)!;
+    expect(message.subject).toBe("Your event has ended");
+    expect(message.text).toBe(
+      "Your event has ended\n\nYour event has ended, so it was removed from your account. You can post a new event from your dashboard.\n\nSign in to view the details: https://verifymzansi.com/dashboard"
+    );
+    expect(message.html).toContain("https://verifymzansi.com/dashboard");
+    expect(message.text).not.toMatch(/post deleted/i);
+    expect(options.idempotencyKey).toBe("foundation-outbox/event");
+    vi.unstubAllEnvs();
+  });
   it("reminds a member that a slot ends, with its date and a renew link (P3)", async () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
     const slot = "00000000-0000-4000-8000-0000000000a1";

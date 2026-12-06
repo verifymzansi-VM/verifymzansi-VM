@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Behaviour checks for 20261205181518_money_lost_days_packages_follow_ups.sql
+// Behaviour checks for 20261206090100_money_lost_days_packages_follow_ups.sql
 // (launch checklist item 56, package DB-1): lost days, one remedy per failure,
 // whole-amount refunds after a part refund, the Ozow refund call's HTTP
 // status, term-ending notices, package renewal, the staff Packages list and
@@ -34,7 +34,7 @@ import {
   sqlValue,
 } from "./lib/foundation-staff-payment-world.mjs";
 
-const UPDATE = "20261205181518_money_lost_days_packages_follow_ups.sql";
+const UPDATE = "20261206090100_money_lost_days_packages_follow_ups.sql";
 const FAILURE = "our_failure_after_fix_offered";
 const REASON = "Platform down for three days";
 /** The 30-day Multi-listing package term (20261114154823_slot_packages.sql). */

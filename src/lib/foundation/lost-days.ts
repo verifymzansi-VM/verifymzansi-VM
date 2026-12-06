@@ -162,7 +162,7 @@ const unknownCommand = (error: DatabaseError) =>
 
 /** Adds `days` to every running paid slot and package of the member.
  * `expectedIds` are the term ids the preview showed: with
- * 20261205181518_money_lost_days_packages_follow_ups.sql applied the database
+ * 20261206090100_money_lost_days_packages_follow_ups.sql applied the database
  * refuses (lost_days_changed) when the running terms are no longer exactly
  * those. Against a database without that update the 5-argument command is
  * unknown (nothing ran), so the same request is sent once more without the

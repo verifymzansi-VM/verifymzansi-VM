@@ -223,6 +223,7 @@ const OWNER_TABLES = [
   ],
   ["business_details", ownPosts],
   ["communication_choice_events", "account_id=$1"],
+  ["post_social_share_events", "account_id=$1"],
   ["customer_invoices", "account_id=$1"],
   ["customer_invoice_payments", ownPayments],
   ["decisions", ownCases],
@@ -1156,7 +1157,7 @@ try {
     sweepBodies(fn, {
       uuids: uuidCandidates,
       // add_lost_days' p_expected_ids (the previewed ids,
-      // 20261205181518_money_lost_days_packages_follow_ups.sql) is left out:
+      // 20261206090100_money_lost_days_packages_follow_ups.sql) is left out:
       // the sweep checks who may add days, not the preview match.
       uuidArray: (name) =>
         name === "p_expected_ids"

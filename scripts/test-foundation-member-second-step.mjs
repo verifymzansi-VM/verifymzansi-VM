@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Behaviour checks for 20261205172924_session_limits_and_member_second_step.sql
+// Behaviour checks for 20261206090000_session_limits_and_member_second_step.sql
 // (launch checklist item 53): sessions end 90 days after sign-in or after 30
 // days unused, and the member checks ask for a second sign-in step.
 //
@@ -30,7 +30,7 @@ import {
 import { applySteps, startLintDatabase } from "./lib/foundation-sql-lint.mjs";
 import { createPaymentWorld, functionBodyMd5 } from "./lib/foundation-staff-payment-world.mjs";
 
-const UPDATE = "20261205172924_session_limits_and_member_second_step.sql";
+const UPDATE = "20261206090000_session_limits_and_member_second_step.sql";
 const GATES = [
   "price_draft_actor",
   "consent_actor",

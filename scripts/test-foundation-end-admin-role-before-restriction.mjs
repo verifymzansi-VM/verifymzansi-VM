@@ -254,7 +254,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   if (later.length) {
     applySteps(database, later);
     await check("later updates keep the rule", () => {
-      // 20261205185608_staff_governance_accounts_alerts_retention.sql (190)
+      // 20261206090200_staff_governance_accounts_alerts_retention.sql (190)
       // replaces approve_decision: it keeps the rule and also refuses an
       // identity ban while the person is an admin.
       const LATER = { "internal.approve_decision(uuid)": "eeedd892b235596c972fcaa0b4d1e427" };

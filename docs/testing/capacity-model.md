@@ -260,7 +260,7 @@ Where the time goes (auto_explain plans, `--explain`):
    `internal.queue_conflict` for each of the 1,500 waiting posts, twice (total
    and page), and each call looked up the reviewer's own ID review and
    single-administrator mode again: about 1.2 ms a post. Fixed by
-   `20261205201625_moderation_queue_checks_reviewer_once.sql`, which reads the
+   `20261206090300_moderation_queue_checks_reviewer_once.sql`, which reads the
    reviewer's two facts once and applies the same rule; the same ids come back
    in the same order (`--before-after`; on the embedded Postgres the queue went
    from 354 ms to 36 ms in the same run), and the database behaviour suites of

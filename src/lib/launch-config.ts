@@ -20,9 +20,10 @@ export const LAUNCH_CONFIG_BUILD: boolean = process.env.VERIFYMZANSI_LAUNCH_CONF
  * table says.
  *
  * The switches that hid built features were removed (the owner's decision of
- * 22 November 2026: hide nothing before launch). The one left in
- * src/lib/hidden-features.ts (SHOW_PACKAGE_TEAMS) hides a feature that is not
- * built and is off in every build, so it is not listed here.
+ * 22 November 2026: hide nothing before launch). The two left in
+ * src/lib/hidden-features.ts (SHOW_PACKAGE_TEAMS, not built, and
+ * SHOW_ADVERTISE_YOUTUBE_LINE, no interviews published yet) hide features that
+ * do not exist yet and are off in every build, so they are not listed here.
  *
  * Changing a launch value here changes only that test build; changing what
  * production shows is a frontend change for the owner.

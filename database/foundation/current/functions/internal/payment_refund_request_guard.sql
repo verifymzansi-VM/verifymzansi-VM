@@ -22,7 +22,7 @@ begin
   -- API record is then sent once and settles once (applied, failed or
   -- returned). Only Ozow's facts and the send bookkeeping change in between
   -- (the send bookkeeping includes the HTTP status of a refused call,
-  -- 20261205181518_money_lost_days_packages_follow_ups.sql).
+  -- 20261206090100_money_lost_days_packages_follow_ups.sql).
   if tg_op = 'INSERT' then
     if new.account_id is distinct from (select p.owner_id from private.payments p where p.id = new.payment_id) then
       raise exception 'a refund is the paid amount, for the account that paid' using errcode='23514';

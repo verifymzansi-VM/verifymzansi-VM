@@ -1,5 +1,11 @@
 "use client";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
+import { SocialShareQuestion } from "@/components/post/social-share-question";
+import {
+  SOCIAL_SHARE_WORDING,
+  SOCIAL_SHARE_WORDING_VERSION,
+  socialShareOffered,
+} from "@/lib/social-share";
 import {
   BusinessContactFields,
   readContactMethods,
@@ -182,6 +188,7 @@ const FIELD_IDS: Record<string, string> = {
   cover_video: "business-cover-video",
   video_thumbnail: "business-video-thumbnail",
   termsAccepted: "business-terms-checkbox",
+  socialShare: "business-social-share-yes",
 };
 
 const STEP_CONTACT_FIELDS = ["phone", "whatsapp", "website"] as const;
@@ -226,6 +233,7 @@ const BUSINESS_FIELD_LABELS: Record<string, string> = {
   cover_video: "Cover video",
   video_thumbnail: "Video thumbnail",
   termsAccepted: "Posting terms",
+  socialShare: "Social media sharing",
   "business_details.mall_name": "Mall name",
   "business_details.street_address": "Street address",
   "business_details.suburb": "Suburb",
@@ -311,7 +319,9 @@ export default function CreateBusinessPage() {
 
 function CreateBusinessContent() {
   const router = useRouter();
-  const { fields: postFields } = usePostTransport();
+  const { fields: postFields, version: termsVersion } = usePostTransport();
+  // Asked while the loaded posting terms offer sharing.
+  const askSocialShare = socialShareOffered(termsVersion);
   const searchParams = useSearchParams();
   const { user, profile, isLoading } = useAuth();
   const rawType = searchParams.get("type");
@@ -374,6 +384,9 @@ function CreateBusinessContent() {
   const [focalPoint, setFocalPoint] = useState<CropPosition>({ x: 0.5, y: 0.5 });
   const [trialDays, setTrialDays] = useState<7 | 30>(7);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  // "Share this post on our social media?": never preselected, never saved in
+  // the autosaved draft.
+  const [socialShare, setSocialShare] = useState<boolean | null>(null);
   const [yearEstablished, setYearEstablished] = useState("");
   const [bbbeeLevel, setBbbeeLevel] = useState("");
   const [languagesSpoken, setLanguagesSpoken] = useState("");
@@ -690,7 +703,7 @@ function CreateBusinessContent() {
         ...STEP_SOCIAL_FIELDS,
         "category_details.booking_url",
       ],
-      ["gallery_photos", "cover_video", "termsAccepted"],
+      ["gallery_photos", "cover_video", "termsAccepted", "socialShare"],
     ][targetStep];
     const firstKey = orderByStep?.find((key) => errors[key]) ?? Object.keys(errors)[0];
     if (!firstKey) return;
@@ -791,6 +804,7 @@ function CreateBusinessContent() {
         errors.cover_video = "Video is not available on your current plan.";
       }
       if (!termsAccepted) errors.termsAccepted = "Accept the posting terms before submitting.";
+      if (askSocialShare && socialShare === null) errors.socialShare = SOCIAL_SHARE_WORDING.error;
     }
     return errors;
   }
@@ -1048,6 +1062,9 @@ function CreateBusinessContent() {
         load_shedding_ready: loadSheddingReady || undefined,
         number_of_employees: numberOfEmployees || undefined,
         termsAccepted,
+        ...(askSocialShare && socialShare !== null
+          ? { socialShare: { granted: socialShare, wording_version: SOCIAL_SHARE_WORDING_VERSION } }
+          : {}),
 
         trialDays,
       };
@@ -2189,6 +2206,18 @@ function CreateBusinessContent() {
                         subject="business post"
                         accent="blue"
                       />
+                      {askSocialShare && (
+                        <SocialShareQuestion
+                          id="business-social-share"
+                          value={socialShare}
+                          onChange={(granted) => {
+                            setSocialShare(granted);
+                            clearErrors("socialShare");
+                          }}
+                          error={fieldErrors.socialShare}
+                          accent="blue"
+                        />
+                      )}
                     </PostFormSection>
 
                     {renderReview()}

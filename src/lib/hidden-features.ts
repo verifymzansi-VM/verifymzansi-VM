@@ -4,8 +4,10 @@
  *
  * The switches that hid built features were removed once they were on in
  * production and every build (the owner's decision of 22 November 2026: hide
- * nothing while the site is pre-launch). One stays off because what it shows
- * is not built (the review of launch checklist item 71): SHOW_PACKAGE_TEAMS.
+ * nothing while the site is pre-launch). Two stay off because what they show
+ * does not exist yet: SHOW_PACKAGE_TEAMS (not built; the review of launch
+ * checklist item 71) and SHOW_ADVERTISE_YOUTUBE_LINE (no interviews published
+ * yet; social media plan owner decision 8.1 item 11).
  * Changing a switch is a frontend change that needs the owner's approval.
  *
  * Typed as `boolean`, not as the literal, so the code on both sides of each
@@ -18,3 +20,12 @@
  * package has one person.
  */
 export const SHOW_PACKAGE_TEAMS: boolean = false;
+
+/**
+ * The YouTube line in "Get seen on our social media too" on Advertise: our
+ * presenter's interviews with clients and our programmes on tourism, business,
+ * events and markets. Off until the first interviews are published (social
+ * media plan, owner decision 8.1 item 11); the rest of the section shows
+ * either way.
+ */
+export const SHOW_ADVERTISE_YOUTUBE_LINE: boolean = false;

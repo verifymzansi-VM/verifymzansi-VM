@@ -165,7 +165,7 @@ export default function PrivacyPolicyPage() {
         "Enquiries are deleted with the post, or 1 year after they were sent. Notices in your account are deleted after 90 days. Messages sent through the contact form are deleted 12 months after they are resolved.",
         evidenceRetention,
         "Staff access logs, moderation records and closed reports are kept for 2 years. Requests from authorities about you are logged and kept while your account exists and for 5 years after it closes. Sign-in and security records are kept for up to 180 days. For a data-rights request, your contact details are removed within 30 days after it is closed and the record of it is kept for 3 years.",
-        "When you close your account, you are signed out at once and your posts leave public view within minutes. Thirty days later your account, posts, enquiries and media are erased, and your home area, your records of accepting our Terms and your email choices are deleted. Payments and invoices are kept for tax and accounting, no longer linked to your account; an invoice made out to you keeps the name, address and registration number on it. Erasure waits while a payment, refund or invoice is unresolved, a report on your account or posts is open, or a fraud or legal hold applies. Limited records may remain where the law, abuse prevention or an unresolved dispute requires it.",
+        "When you close your account, you are signed out at once and your posts leave public view within minutes. Thirty days later your account, posts, enquiries and media are erased, and your home area, your records of accepting our Terms, your email choices and your social media sharing choices are deleted. Payments and invoices are kept for tax and accounting, no longer linked to your account; an invoice made out to you keeps the name, address and registration number on it. Erasure waits while a payment, refund or invoice is unresolved, a report on your account or posts is open, or a fraud or legal hold applies. Limited records may remain where the law, abuse prevention or an unresolved dispute requires it.",
         "Our database backups are kept for 35 days, so deleted information leaves them within 35 days.",
       ],
     },
@@ -210,6 +210,17 @@ export default function PrivacyPolicyPage() {
         "• Google: if you sign in with Google, and for the face guide of the selfie camera, which your browser downloads from Google, so Google sees your network address but never your photos (United States)",
         "Ozow receives your payment details when you pay and handles them under its own rules; we receive the payment result.",
         "Information may therefore go outside South Africa, to the United Kingdom, the European Union, the United States and Kenya. We use only providers bound by agreements that protect it to a standard substantially similar to POPIA (section 72).",
+      ],
+    },
+    {
+      id: "social-media",
+      navLabel: "Our social media",
+      title: "Our social media",
+      content: [
+        "We run official accounts on Facebook, Instagram, TikTok and YouTube. Links to them open those platforms, whose own privacy policies apply. Our website does not use their tracking pixels or embedded feeds.",
+        "Those platforms are not our service providers: we publish there only when you choose yes for a post. Then we publish its public parts, and those platforms store them outside South Africa under their own terms.",
+        "We record your choice, when you made it and the wording you saw, and we keep a log of what we published and when we removed it. We keep your choices while your account exists and delete them 30 days after it closes, unless a legal hold applies. We delete log entries 12 months after a share is removed.",
+        `You can change your choice in your dashboard; a change to no also starts removal. To ask about a share, contact our Information Officer at ${trustConfig.informationOfficerEmail}.`,
       ],
     },
   ] as const;
@@ -295,7 +306,7 @@ export default function PrivacyPolicyPage() {
       <main id="main-content" className="flex-1">
         <LegalDocument
           title="Privacy Policy"
-          meta="Updated November 2026"
+          meta="Updated December 2026"
           description="How we collect, use and protect your personal information under POPIA."
           breadcrumbs={[{ label: "Privacy Policy" }]}
           sections={sections}

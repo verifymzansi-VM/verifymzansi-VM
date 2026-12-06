@@ -115,7 +115,7 @@ export async function openLimitsDb({ db: given, through } = {}) {
   /**
    * A member with a verified authenticator app, signed in with its code: an
    * organisation administrator or a business with a live sticker must have one
-   * (20261205172924_session_limits_and_member_second_step.sql).
+   * (20261206090000_session_limits_and_member_second_step.sql).
    */
   async function withAuthenticator(user) {
     await db.exec(`insert into auth.mfa_factors(user_id,factor_type,status) values(${lit(user.id)},'totp','verified');

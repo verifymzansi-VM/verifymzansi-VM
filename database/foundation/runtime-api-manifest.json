@@ -6393,7 +6393,7 @@
       "name": "add_lost_days",
       "updates": [
         "updates/20261125113433_add_lost_days.sql",
-        "updates/20261205181518_money_lost_days_packages_follow_ups.sql"
+        "updates/20261206090100_money_lost_days_packages_follow_ups.sql"
       ],
       "arguments": [
         {
@@ -7539,6 +7539,67 @@
         "service_role": false
       },
       "authority": "Staff with partner:manage, a recent second factor and their own accepted ID review, never the partner, an account the partner referred or anyone sharing an accepted ID review with either: records one bank transfer to an active partner with a current ID review before it is made, paying every approved commission whose payment has no refund waiting and taking off every unrecovered clawback, once, only when the total equals the expected amount and is at least R100. The same request id returns the same payout."
+    },
+    {
+      "name": "list_my_post_social_share_choices",
+      "updates": ["updates/20261205214500_post_social_share_choice.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Signed-in member with a live session (also while restricted): whether the current posting terms offer social media sharing, whether they have accepted them, and their latest answer (yes or no, and when) for each of their own original posts; nothing else."
+    },
+    {
+      "name": "set_my_post_social_share_choice",
+      "updates": ["updates/20261205214500_post_social_share_choice.sql"],
+      "arguments": [
+        {
+          "name": "p_post",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_granted",
+          "sqlType": "boolean",
+          "optional": false
+        },
+        {
+          "name": "p_wording_version",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Signed-in member with a live session, for their own original post only: records a new answer to sharing it on VerifyMzansi's social media, with the wording version and the current posting terms version. Yes needs posting terms that offer sharing, the member's acceptance of them and an active account, at most 200 dashboard yeses a day; no is always allowed. The same answer again changes nothing."
+    },
+    {
+      "name": "list_shareable_posts",
+      "updates": ["updates/20261205214500_post_social_share_choice.sql"],
+      "arguments": [
+        {
+          "name": "p_limit",
+          "sqlType": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with social:share: up to p_limit (1 to 500) live public original posts whose owner's latest answer is yes and that have no open report (id, kind, area, title, public path, yes since), and the posts whose owner changed to no in the last 30 days after an earlier yes (the same, with when; kind, title and path null once the post is gone). No owner, contact, account or media."
     }
   ]
 }

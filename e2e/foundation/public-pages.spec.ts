@@ -629,3 +629,37 @@ test.describe("phone layout", () => {
     expect(titleRect!.y + titleRect!.height).toBeLessThanOrEqual(navTop);
   });
 });
+
+test.describe("Follow us block", () => {
+  test("fits a narrow phone on Contact and keeps its own footer column on desktop", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/contact");
+    const aside = page.getByRole("complementary", { name: "Other ways to reach us" });
+    await expect(aside.getByRole("heading", { name: "Follow us" })).toBeVisible();
+    const asideBox = await aside.boundingBox();
+    expect(asideBox).not.toBeNull();
+    // The block once widened the whole column past a 360 px screen. The
+    // column must end at the page's 16 px right gutter.
+    expect(asideBox!.x + asideBox!.width).toBeLessThanOrEqual(360 - 16);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/contact");
+    const footer = page.locator("footer");
+    const followColumn = footer.getByRole("heading", { name: "Follow us" }).locator("..");
+    const legalColumn = footer.getByRole("heading", { name: "Legal" }).locator("..");
+    const [followBox, legalBox] = await Promise.all([
+      followColumn.boundingBox(),
+      legalColumn.boundingBox(),
+    ]);
+    expect(followBox).not.toBeNull();
+    expect(legalBox).not.toBeNull();
+    // Its own column, no wider than its neighbours, one account per row.
+    expect(followBox!.width).toBeLessThanOrEqual(legalBox!.width + 1);
+    const tops = await followColumn
+      .getByRole("listitem")
+      .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(4);
+  });
+});

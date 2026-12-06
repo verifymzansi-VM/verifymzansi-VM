@@ -1,4 +1,4 @@
--- Read-only preflight for updates/20261205201625_moderation_queue_checks_reviewer_once.sql.
+-- Read-only preflight for updates/20261206090300_moderation_queue_checks_reviewer_once.sql.
 --
 -- Run this file unchanged in the Supabase SQL editor before applying the
 -- update, and again after it. It changes nothing: the first statement makes

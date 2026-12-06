@@ -123,7 +123,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   const row = (id) =>
     json(`select to_jsonb(p)-'description' from private.posts p where p.id='${id}';`);
   // `as` member claims; staff with an authenticator app use `staff` once the
-  // second sign-in step exists (20261205172924).
+  // second sign-in step exists (20261206090000).
   const submitted = (owner, as = member) => {
     const id = q(`select vmtest.draft('${owner.id}');`);
     const done = json(as(owner, `select api.submit_post('${id}',${row(id).revision});`));
@@ -537,7 +537,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       // A later update may make newer posting terms current (posting-v6).
       ready(admin);
       // The admin has a verified authenticator app: since
-      // 20261205172924_session_limits_and_member_second_step.sql their own
+      // 20261206090000_session_limits_and_member_second_step.sql their own
       // post is sent from a session that passed the second step.
       const post = submitted(admin, staff);
       const lease = claimOne(admin, post);

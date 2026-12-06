@@ -36,6 +36,7 @@ import { POST as foundationContact } from "@/app/api/foundation/contact/route";
 import { POST as foundationEnquiries } from "@/app/api/foundation/enquiries/route";
 import { POST as invitePreview } from "@/app/api/foundation/organisations/invites/preview/route";
 import { POST as partnerCode } from "@/app/api/foundation/partner/code/route";
+import { POST as socialShare } from "@/app/api/foundation/social-share/route";
 import { POST as postingTerms } from "@/app/api/foundation/posting-terms/route";
 import { POST as foundationReports } from "@/app/api/foundation/reports/route";
 import { POST as bindingsVerify } from "@/app/api/internal/bindings/verify/route";
@@ -253,6 +254,7 @@ const ROUTES: Array<[string, number, Route]> = [
     (r) => handlePrivacyStaffRoute(r, createLogger("LimitsProbe"), "decide", noCommand),
   ],
   ["LIM-APP-foundation-reports", 12288, foundationReports],
+  ["LIM-APP-foundation-social-share", 1024, socialShare],
   [
     "LIM-APP-foundation-restored-post-route",
     131072,

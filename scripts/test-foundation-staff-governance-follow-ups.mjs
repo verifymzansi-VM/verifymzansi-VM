@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Behaviour checks for 20261205185608_staff_governance_accounts_alerts_retention.sql
+// Behaviour checks for 20261206090200_staff_governance_accounts_alerts_retention.sql
 // (launch checklist item 56, package DB-2): staff role proposals, identity
 // bans of a person who is also an admin, ID check consent, gift reminders,
 // lost-email alerts, the staff deadline emails, phone release reasons,
@@ -30,7 +30,7 @@ import {
   sqlValue,
 } from "./lib/foundation-staff-payment-world.mjs";
 
-const UPDATE = "20261205185608_staff_governance_accounts_alerts_retention.sql";
+const UPDATE = "20261206090200_staff_governance_accounts_alerts_retention.sql";
 const REASON = "Thank you for helping us test";
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

@@ -110,6 +110,11 @@ const platformNotices = {
     "Post deleted",
     "A post was deleted from your account. You can review your remaining posts in the dashboard.",
   ],
+  // An event deleted because it ended (20261205222536_event_ended_notice.sql).
+  event_ended: [
+    "Your event has ended",
+    "Your event has ended, so it was removed from your account. You can post a new event from your dashboard.",
+  ],
   verification_phone_confirmed: [
     "Mobile number verified",
     "Your mobile verification has been recorded. Review any remaining verification steps.",

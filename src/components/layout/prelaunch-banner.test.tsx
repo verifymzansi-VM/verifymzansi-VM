@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockUsePathname, auth } = vi.hoisted(() => ({
@@ -14,6 +14,7 @@ vi.mock("@/hooks/use-auth", () => ({ useAuth: () => auth }));
 
 import { PrelaunchBanner } from "./prelaunch-banner";
 import { VIEWER_CHECK_EVENT } from "@/lib/engagement";
+import { OFFICIAL_SOCIAL_LINK_DEFAULTS } from "@/lib/official-social-links";
 
 /** Runs past the pop-up's opening delay (300 ms) without waiting in real time. */
 function passPopUpDelay() {
@@ -29,12 +30,10 @@ describe("PrelaunchBanner", () => {
     auth.isAuthenticated = false;
   });
 
-  it("never shows to a signed-in member", async () => {
+  it("shows to a signed-in member too", async () => {
     auth.isAuthenticated = true;
-    vi.useFakeTimers();
     render(<PrelaunchBanner />);
-    passPopUpDelay();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByRole("dialog")).toHaveTextContent("We're launching soon.");
   });
 
   afterEach(() => {
@@ -103,5 +102,52 @@ describe("PrelaunchBanner", () => {
       window.dispatchEvent(new CustomEvent(VIEWER_CHECK_EVENT, { detail: { pending: false } }));
     });
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("invites visitors to follow the four official accounts, between Explore and Close", async () => {
+    render(<PrelaunchBanner />);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Follow us for launch news and updates");
+
+    const expected: Array<[string, string]> = [
+      ["VerifyMzansi on Facebook (opens in a new tab)", OFFICIAL_SOCIAL_LINK_DEFAULTS.facebook],
+      ["@verify.mzansi on Instagram (opens in a new tab)", OFFICIAL_SOCIAL_LINK_DEFAULTS.instagram],
+      ["@verifymzansi on TikTok (opens in a new tab)", OFFICIAL_SOCIAL_LINK_DEFAULTS.tiktok],
+      ["@VerifyMzansi on YouTube (opens in a new tab)", OFFICIAL_SOCIAL_LINK_DEFAULTS.youtube],
+    ];
+    const links = within(dialog).getAllByRole("link");
+    expect(links).toEqual(expected.map(([name]) => within(dialog).getByRole("link", { name })));
+    links.forEach((link, index) => {
+      expect(link).toHaveAttribute("href", expected[index][1]);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      // A 44 px touch target with the pop-up's white focus ring, never a filled button.
+      expect(link.className).toMatch(/\bmin-h-11\b/);
+      expect(link.className).toMatch(/\bmin-w-11\b/);
+      expect(link.className).toMatch(/focus-visible:ring-white/);
+      expect(link.className).not.toMatch(/\bbg-/);
+      expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    });
+    expect(dialog.innerHTML).not.toMatch(/linkedin|twitter|x\.com/i);
+
+    // Tab order: Explore the site, the four accounts, then Close.
+    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>("a[href], button"));
+    expect(focusable.map((node) => node.getAttribute("aria-label") ?? node.textContent)).toEqual([
+      "Explore the site",
+      ...expected.map(([name]) => name),
+      "Close",
+    ]);
+  });
+
+  it("stays open when a visitor opens one of the accounts", async () => {
+    render(<PrelaunchBanner />);
+    const dialog = await screen.findByRole("dialog");
+    const instagram = within(dialog).getByRole("link", {
+      name: "@verify.mzansi on Instagram (opens in a new tab)",
+    });
+    // jsdom cannot open a new tab; stop the navigation and keep the click.
+    instagram.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(instagram);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

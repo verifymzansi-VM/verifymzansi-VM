@@ -1,6 +1,6 @@
 /**
  * The reason a staff member gives for releasing a blocked phone number, as
- * the database counts it (20261205185608_staff_governance_accounts_alerts_retention.sql,
+ * the database counts it (20261206090200_staff_governance_accounts_alerts_retention.sql,
  * internal.propose_phone_number_release): 10 to 500 characters on one line,
  * at least 10 of them visible. Spaces and invisible characters (no-break and
  * zero-width spaces, joiners, the byte order mark) do not count. Characters

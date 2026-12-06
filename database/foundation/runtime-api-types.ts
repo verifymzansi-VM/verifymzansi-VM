@@ -859,6 +859,12 @@ export type FoundationRuntimeAuthenticatedDatabase = {
         Returns: Json;
       };
       authorize_registration_letter: { Args: { p_registration: string }; Returns: Json };
+      list_my_post_social_share_choices: { Args: Record<never, never>; Returns: Json };
+      set_my_post_social_share_choice: {
+        Args: { p_post: string; p_granted: boolean; p_wording_version: string };
+        Returns: Json;
+      };
+      list_shareable_posts: { Args: { p_limit: number }; Returns: Json };
     };
   };
 };

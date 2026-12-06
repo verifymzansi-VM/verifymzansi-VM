@@ -1017,7 +1017,7 @@ export async function testOrganisationInvoicesAndRegistrations(world) {
     ),
     "active_paid:10"
   );
-  // Follow-up 318 (20261205181518): the new run marked invoice A's places
+  // Follow-up 318 (20261206090100): the new run marked invoice A's places
   // ended, so a hand edit moving the run's start before A's end never takes
   // A's places off B's run.
   assert.equal(

@@ -1,8 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  SOCIAL_SHARE_WORDING,
+  SOCIAL_SHARE_WORDING_VERSION,
+  socialShareOffered,
+} from "@/lib/social-share";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
   expectFoundationPostFields,
   installFoundationPostFetch,
+  SERVED_POSTING_TERMS,
 } from "@/test/foundation-post-transport";
 import CreateBusinessPage from "./page";
 import { prepareVideoUpload } from "@/lib/media/compress-before-upload";
@@ -195,8 +201,20 @@ describe("CreateBusinessPage", () => {
     } = installFoundationPostFetch(vi.fn()));
   });
 
+  // Ticks the terms and answers the social media sharing question, which the
+  // form asks while the served terms offer sharing (src/lib/social-share.ts).
   function acceptBusinessTerms() {
     fireEvent.click(screen.getByLabelText(/I accept the VerifyMzansi posting terms/i));
+    answerSharing();
+  }
+
+  // The question shows once the served terms have loaded and offer sharing.
+  function answerSharing(granted = false) {
+    if (!socialShareOffered(SERVED_POSTING_TERMS.version)) return;
+    const answer = screen.queryByLabelText(
+      granted ? SOCIAL_SHARE_WORDING.yes : SOCIAL_SHARE_WORDING.no
+    );
+    if (answer) fireEvent.click(answer);
   }
 
   function fillCoreBusinessFields({
@@ -424,6 +442,13 @@ describe("CreateBusinessPage", () => {
     expect(payload.video_thumbnail).toBeUndefined();
     expect(payload.termsAccepted).toBe(true);
     expectFoundationPostFields(payload);
+    // The sharing answer travels with the new post, with the wording version.
+    if (socialShareOffered(SERVED_POSTING_TERMS.version))
+      expect(payload.socialShare).toEqual({
+        granted: false,
+        wording_version: SOCIAL_SHARE_WORDING_VERSION,
+      });
+    else expect(payload).not.toHaveProperty("socialShare");
     expect(postingTermsFetch).toHaveBeenCalledTimes(1);
   });
 
