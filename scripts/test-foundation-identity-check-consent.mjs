@@ -363,8 +363,8 @@ try {
     );
     q(`set session_replication_role=replica;
       insert into private.identity_checks(owner_id,case_id,status,created_at,expires_at,finished_at,consent_version,consented_at)
-        values('${row.owner_id}','${caseRead}','unavailable',clock_timestamp()+interval '1 minute',
-          clock_timestamp()+interval '1 minute'+interval '24 hours',clock_timestamp()+interval '1 minute','${CONSENT}',clock_timestamp());`);
+        values('${row.owner_id}','${caseRead}','unavailable',statement_timestamp()+interval '1 minute',
+          statement_timestamp()+interval '1 minute'+interval '24 hours',statement_timestamp()+interval '1 minute','${CONSENT}',statement_timestamp());`);
     const forCase = json(
       staff(moderator, `select api.get_identity_check_for_case('${caseRead}');`)
     ).check;
