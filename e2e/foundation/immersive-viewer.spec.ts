@@ -381,7 +381,11 @@ test("failed browsing keeps the current profile and empty browsing offers recove
   await expect(active(page).getByRole("heading", { level: 1 })).toHaveText(slides[0].title);
   failed = false;
   await page.getByLabel("Show posts from").selectOption("Gauteng");
-  await expect(page.getByText("Nothing here yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing here yet" })).toBeVisible();
+  // Announced once, through the viewer's live region (item 56).
+  await expect(page.locator("[aria-live]").filter({ hasText: "Nothing here yet." })).toHaveText(
+    /^Nothing here yet\. No posts match .+\.$/
+  );
   await expect(page.getByRole("button", { name: "Show all of South Africa" })).toBeVisible();
 });
 
