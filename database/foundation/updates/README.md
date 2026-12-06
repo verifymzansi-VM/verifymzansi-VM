@@ -10058,11 +10058,26 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   update and private.partner_payouts exists, partners still 0; production
   fingerprint after it (fingerprint.sql, read-only) matched the full replay
   (except the known schema grant difference)
-- `20261205214500_post_social_share_choice.sql`: pending; apply-first (apply in
-  production before its pull request merges)
-- `20261205214600_posting_terms_v8.sql`: pending; website-first (apply straight
-  after the website release with posting-v8.json is deployed)
-- `20261205222536_event_ended_notice.sql`: pending; apply-first (before its pull
-  request merges)
+- `20261205214500_post_social_share_choice.sql`: applied 2026-12-06 02:46 UTC;
+  exact apply time not recorded, this is the latest possible time (absent at the
+  02:03 production capture, and PR #489 merged at 02:46); apply-first,
+  owner-approved; confirmed read-only afterwards (the share table exists and
+  internal.consume_frontend_post_command has the updated body); production
+  fingerprint after it (fingerprint.sql, read-only, 2026-12-06) matched the full
+  replay (except the known schema grant difference)
+- `20261205214600_posting_terms_v8.sql`: applied 2026-12-06 03:44 UTC; exact
+  apply time not recorded, this is the latest possible time (posting-v8
+  confirmed current at 03:44); website-first, owner-approved; confirmed
+  read-only afterwards (posting-v8 is current); production fingerprint after it
+  (fingerprint.sql, read-only, 2026-12-06) matched the full replay (except the
+  known schema grant difference)
+- `20261205222536_event_ended_notice.sql`: applied 2026-12-06 02:03 UTC;
+  apply-first, owner-approved, before PR #490 merged; Supabase SQL editor
+  (built-in browser); file from raw GitHub at 6fe7f6f5 with sha256 checked in
+  the page (update ad12aa2660e21a60db3266bc); preflight before: "event ended
+  notice: update not applied; ended events waiting: 0; event ended notices: 0";
+  after: "already applied", counts 0; production fingerprint after it
+  (fingerprint.sql, read-only, after all three updates) matched the full replay
+  (except the known schema grant difference)
 
 <!-- applied-register:end -->
