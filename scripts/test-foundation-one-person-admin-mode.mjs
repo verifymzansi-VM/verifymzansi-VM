@@ -122,9 +122,11 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   const single = (person) => q(`select internal.single_administrator('${person.id}');`);
   const row = (id) =>
     json(`select to_jsonb(p)-'description' from private.posts p where p.id='${id}';`);
-  const submitted = (owner) => {
+  // `as` member claims; staff with an authenticator app use `staff` once the
+  // second sign-in step exists (20261205172924).
+  const submitted = (owner, as = member) => {
     const id = q(`select vmtest.draft('${owner.id}');`);
-    const done = json(member(owner, `select api.submit_post('${id}',${row(id).revision});`));
+    const done = json(as(owner, `select api.submit_post('${id}',${row(id).revision});`));
     assert.equal(done.status, "pending_moderation");
     return id;
   };
@@ -534,7 +536,10 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       assert.notEqual(bodyMd5(SINGLE), "missing");
       // A later update may make newer posting terms current (posting-v6).
       ready(admin);
-      const post = submitted(admin);
+      // The admin has a verified authenticator app: since
+      // 20261205172924_session_limits_and_member_second_step.sql their own
+      // post is sent from a session that passed the second step.
+      const post = submitted(admin, staff);
       const lease = claimOne(admin, post);
       fails(
         decideSql(admin, post, lease, "approve", now() - 16 * MINUTE),
