@@ -322,7 +322,7 @@ function AttributeInput({
   error?: string;
 }) {
   const selectClass =
-    "flex h-10 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-foreground";
+    "flex h-11 w-full rounded-xl border border-input bg-muted px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground";
   // Stable ids: the create/edit forms focus `listing-attribute-<name>` on validation errors.
   const inputId = `listing-attribute-${field.name}`;
   const errorId = `${useId()}-error`;
@@ -411,7 +411,8 @@ function AttributeInput({
             id={inputId}
             data-listing-attribute={field.name}
             type="number"
-            inputMode="numeric"
+            inputMode="decimal"
+            step="any"
             min="0"
             placeholder={field.placeholder}
             value={value as string}
@@ -457,7 +458,7 @@ function AttributeInput({
               aria-describedby={describedBy}
               data-listing-attribute={field.name}
               className={cn(
-                "h-4 w-4 rounded border-input text-brand-green focus:ring-brand-green",
+                "h-4 w-4 rounded border-input accent-brand-green-600 focus:ring-brand-green",
                 error && "border-destructive"
               )}
               checked={value as boolean}
@@ -539,7 +540,7 @@ function AttributeInput({
                     type="checkbox"
                     checked={isChecked}
                     onChange={() => toggleItem(optionValue)}
-                    className="h-3.5 w-3.5 rounded border-input text-brand-green focus:ring-brand-green"
+                    className="h-3.5 w-3.5 rounded border-input accent-brand-green-600 focus:ring-brand-green"
                   />
                   <span className="capitalize">{optionLabel}</span>
                 </label>

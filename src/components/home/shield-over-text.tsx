@@ -51,12 +51,12 @@ export function ShieldOverText() {
   return (
     <div
       ref={ref}
-      className="relative mx-auto h-24 w-24 xl:h-28 xl:w-28 [@media(max-height:820px)]:h-16 [@media(max-height:820px)]:w-16"
+      className="relative mx-auto h-32 w-32 xl:h-36 xl:w-36 2xl:h-40 2xl:w-40 [@media(max-height:820px)]:h-28 [@media(max-height:820px)]:w-28 [@media(max-height:640px)]:h-24 [@media(max-height:640px)]:w-24"
     >
       {/* A soft gold halo sets the shield apart from the green. */}
       <div
         aria-hidden="true"
-        className="absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(255,194,77,0.28),transparent_68%)]"
+        className="absolute -inset-7 rounded-full bg-[radial-gradient(circle,rgba(255,194,77,0.30),transparent_68%)]"
       />
       <Image
         src={BRAND_SHIELD_LARGE_SRC}
@@ -64,7 +64,8 @@ export function ShieldOverText() {
         width={352}
         height={352}
         unoptimized
-        className="relative h-full w-full object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.4)]"
+        priority
+        className="relative h-full w-full object-contain drop-shadow-[0_16px_28px_rgba(0,0,0,0.42)]"
       />
     </div>
   );

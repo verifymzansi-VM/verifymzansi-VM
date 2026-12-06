@@ -343,8 +343,11 @@ export default async function OrganisationPage({
             <strong className="text-foreground">
               &ldquo;{org.sponsorship_wording} {org.name}&rdquo;
             </strong>{" "}
-            means this business is part of {org.name}&rsquo;s programme. It is not a verification,
-            safety or quality endorsement. VerifyMzansi reviews identities separately.
+            {org.sponsorship_wording.toLowerCase().startsWith("supported")
+              ? `means ${org.name} pays for that business’s place on VerifyMzansi.`
+              : `means this business is part of ${org.name}’s programme.`}{" "}
+            It is not a verification, safety or quality endorsement. VerifyMzansi reviews identities
+            separately.
           </p>
 
           {onboarding && !filtered ? (

@@ -6,10 +6,12 @@ import { Loader2, Play, RotateCcw } from "lucide-react";
 import { BrandShield } from "@/components/shared/brand-shield";
 import { VideoViewTracker } from "@/components/ui/video-view-tracker";
 import type { FeedMediaItem, FeedSlide } from "@/lib/feed/types";
+import cloudflareImageLoader from "@/lib/image-loader";
 import { cn } from "@/lib/utils";
 import { useVideoSource } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
 import { releaseVideoElement } from "@/lib/media/video-element";
+import { normalizeMediaUrl } from "@/lib/utils/media-url";
 
 const RESUME_KEY = "vm:video:resume";
 
@@ -72,27 +74,14 @@ function stillOf(item: FeedMediaItem | undefined) {
   return item.kind === "photo" ? item.url : (item.poster ?? null);
 }
 
+/**
+ * Full-screen still photo or video poster. Video mode is mobile-only, so we
+ * intentionally skip Gaussian-blurred backdrop duplicates — blurring three
+ * full-viewport images at once tanks mobile GPU frame rates during swipes.
+ */
 function Still({ src, alt, priority }: { src: string; alt: string; priority: boolean }) {
   return (
-    <>
-      {/* The same image, blurred and tiny, fills the space around a picture of another shape. */}
-      <Image
-        src={src}
-        alt=""
-        fill
-        sizes="96px"
-        className="scale-110 object-cover opacity-40 blur-2xl"
-        aria-hidden="true"
-      />
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        sizes="100vw"
-        priority={priority}
-        className="object-contain"
-      />
-    </>
+    <Image src={src} alt={alt} fill sizes="100vw" priority={priority} className="object-contain" />
   );
 }
 
@@ -155,41 +144,46 @@ export function VideoModeMedia({
     slide.media.length > 1 ? `${slide.title}, ${index + 1} of ${slide.media.length}` : slide.title;
 
   if (!item) return <Fallback slide={slide} />;
-  if (item.kind === "photo" || !active) {
-    return (
-      <div className="absolute inset-0 bg-black">
-        {still ? <Still src={still} alt={alt} priority={active} /> : <Fallback slide={slide} />}
-        {item.kind === "video" ? (
-          <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
-            <Play className="h-14 w-14 fill-white/80 text-white/80 drop-shadow" />
-          </span>
-        ) : null}
-      </div>
-    );
-  }
+  // Keep the still/poster mounted stably at the same tree position across
+  // inactive -> active transitions so swiping onto a video never unmounts
+  // the poster image or flashes black while the decoder starts.
   return (
-    <VideoViewTracker
-      targetId={slide.id}
-      targetType={slide.targetType}
-      surface={`video:${slide.vertical}`}
-      enabled={analytics}
-      onRecorded={onVideoViewRecorded}
-    >
-      <ActiveVideo
-        key={`${slide.key}:${index}`}
-        slide={slide}
-        item={item}
-        index={index}
-        muted={muted}
-        held={held}
-        constrained={constrained}
-        ignoreTap={ignoreTap}
-        controlsHidden={controlsHidden}
-        onPlayingChange={onPlayingChange}
-        onUserPause={onUserPause}
-        onSoundBlocked={onSoundBlocked}
-      />
-    </VideoViewTracker>
+    <div className="absolute inset-0 bg-black">
+      {still ? (
+        <Still src={still} alt={item.kind === "video" && active ? "" : alt} priority={active} />
+      ) : (
+        <Fallback slide={slide} />
+      )}
+      {item.kind === "video" && !active ? (
+        <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+          <Play className="h-14 w-14 fill-white/80 text-white/80 drop-shadow" />
+        </span>
+      ) : null}
+      {item.kind === "video" && active ? (
+        <VideoViewTracker
+          targetId={slide.id}
+          targetType={slide.targetType}
+          surface={`video:${slide.vertical}`}
+          enabled={analytics}
+          onRecorded={onVideoViewRecorded}
+        >
+          <ActiveVideo
+            key={`${slide.key}:${index}`}
+            slide={slide}
+            item={item}
+            index={index}
+            muted={muted}
+            held={held}
+            constrained={constrained}
+            ignoreTap={ignoreTap}
+            controlsHidden={controlsHidden}
+            onPlayingChange={onPlayingChange}
+            onUserPause={onUserPause}
+            onSoundBlocked={onSoundBlocked}
+          />
+        </VideoViewTracker>
+      ) : null}
+    </div>
   );
 }
 
@@ -344,15 +338,20 @@ function ActiveVideo({
   const showPlay = !failed && (paused || blocked || waitsForTap);
   // While the controls are hidden, the first press only shows them (useAutoHide).
   const showsControls = controlsHidden && !showPlay;
+  const normalizedPoster = item.poster ? normalizeMediaUrl(item.poster) : undefined;
+  // Match the 800 px WebP variant requested by <Image> so the browser reuses
+  // one cached poster instead of downloading the unresized original as well.
+  const nativePoster = normalizedPoster?.startsWith("/api/media/serve/")
+    ? cloudflareImageLoader({ src: normalizedPoster, width: 800 })
+    : normalizedPoster;
 
   return (
-    <div className="absolute inset-0 bg-black">
-      {item.poster ? <Still src={item.poster} alt="" priority /> : null}
+    <div className="absolute inset-0">
       <video
         key={attempt}
         ref={videoRef}
         src={src}
-        poster={item.poster}
+        poster={nativePoster}
         className="absolute inset-0 h-full w-full object-contain"
         data-vm-active-video
         playsInline

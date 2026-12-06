@@ -7,9 +7,15 @@
 .vm-stage {
   touch-action: none;
   overscroll-behavior: none;
+  contain: layout style paint;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+.vm-slide {
+  contain: layout style paint;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 .vm-actions .vm-like .viewer-action-label {
   display: none;

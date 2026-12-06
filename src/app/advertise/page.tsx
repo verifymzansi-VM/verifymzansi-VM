@@ -106,7 +106,7 @@ const CHECKS = {
     "We only visit a business (in person or on live video) if it asks for the Seen patch",
     "We do not check property, vehicles or quality",
     "We do not hold money or guarantee transactions",
-    "“Supported by” is programme membership, not a verification",
+    "“Supported by” means the sponsor pays for that business’s place, not a verification",
   ],
 } as const;
 
@@ -392,16 +392,29 @@ const FAQ = [
   {
     q: "Can I cancel?",
     a: (
-      <>
-        {`You can take your post down at any time. Apart from your first purchase, a change of mind is not a reason for a refund: before you pay, you agree that your slot starts as soon as your payment is confirmed, so the 7-day cooling-off does not apply. Your first purchase: if you email ${BILLING_EMAIL} from your account's email address within 5 business days after its payment is confirmed, we cancel it and refund it in full. A rejected post keeps its slot: correct it and submit it again. If we wrongly reject a post, a paid slot does not work, or the site is down for more than 24 hours in a row, we first add the days you lost; if you still ask, we refund a reasonable part of the price for those days. If you are an individual (sole traders included), you can cancel a slot or a Multi-listing package by emailing ${BILLING_EMAIL} from your account's email address. It runs for 20 more business days, then we credit its unused whole days, less a R50 fee; if that is R0 or less, nothing is paid, so cancelling a 30-day slot usually returns nothing. Closing your account counts as a request to cancel all your slots and your package. Companies and other organisations are not refunded for unused days. Billing errors and duplicate payments are refunded in full once we have checked them. Refunds are paid to the original payment method, through our payment provider's refund service, or by EFT into a bank account in your own name, within 30 days after we approve them. Your rights under the Consumer Protection Act are not affected. `}
-        <Link
-          href="/terms#refunds"
-          className="font-medium text-foreground underline underline-offset-2"
-        >
-          Refunds &amp; cancelling in the Terms
-        </Link>
-        .
-      </>
+      <div className="space-y-2.5">
+        <p>
+          You can take your post down at any time. Apart from your first purchase, a change of mind
+          is not a reason for a refund: before you pay, you agree that your slot starts as soon as
+          your payment is confirmed, so the 7-day cooling-off does not apply.
+        </p>
+        <p>
+          {`Your first purchase: if you email ${BILLING_EMAIL} from your account's email address within 5 business days after its payment is confirmed, we cancel it and refund it in full. A rejected post keeps its slot: correct it and submit it again. If we wrongly reject a post, a paid slot does not work, or the site is down for more than 24 hours in a row, we first add the days you lost; if you still ask, we refund a reasonable part of the price for those days.`}
+        </p>
+        <p>
+          {`If you are an individual (sole traders included), you can cancel a slot or a Multi-listing package by emailing ${BILLING_EMAIL} from your account's email address. It runs for 20 more business days, then we credit its unused whole days, less a R50 fee; if that is R0 or less, nothing is paid, so cancelling a 30-day slot usually returns nothing. Closing your account counts as a request to cancel all your slots and your package. Companies and other organisations are not refunded for unused days.`}
+        </p>
+        <p>
+          {`Billing errors and duplicate payments are refunded in full once we have checked them. Refunds are paid to the original payment method, through our payment provider's refund service, or by EFT into a bank account in your own name, within 30 days after we approve them. Your rights under the Consumer Protection Act are not affected. `}
+          <Link
+            href="/terms#refunds"
+            className="font-medium text-foreground underline underline-offset-2"
+          >
+            Refunds &amp; cancelling in the Terms
+          </Link>
+          .
+        </p>
+      </div>
     ),
   },
   {
@@ -414,7 +427,7 @@ const FAQ = [
   },
   {
     q: "Does “Supported by” mean a business is verified?",
-    a: "No. It means the business is part of an organisation’s programme. VerifyMzansi reviews every poster’s identity separately, and the label is not a safety or quality endorsement.",
+    a: "No. It means the sponsor pays for that business’s place on VerifyMzansi. We review every poster’s ID separately, and the label is never a safety or quality endorsement.",
   },
   {
     q: "Can sponsors claim B-BBEE or ESD points?",
@@ -775,7 +788,7 @@ export default async function AdvertisePage() {
         <section aria-labelledby="advertise-report-title">
           <div className="container-page py-12 sm:py-16">
             <h2 id="advertise-report-title" className="section-title">
-              What a partner report looks like
+              What a sponsor report looks like
             </h2>
             <figure className="mt-7 max-w-3xl rounded-2xl border border-border/70 bg-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -850,7 +863,7 @@ export default async function AdvertisePage() {
                     className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
                   />
                 </summary>
-                <p className="px-4 pb-4 text-sm leading-6 text-muted-foreground">{a}</p>
+                <div className="px-4 pb-4 text-sm leading-6 text-muted-foreground">{a}</div>
               </details>
             ))}
           </div>

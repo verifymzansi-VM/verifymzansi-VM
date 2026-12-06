@@ -233,8 +233,9 @@ const config: Config = {
 
       /* ── Typography Scale (Major Third 1.25) ──────────── */
       fontFamily: {
-        display: ["var(--font-display)", "system-ui", "sans-serif"],
-        body: ["var(--font-body)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "Cambria", "Times New Roman", "serif"],
+        body: ["var(--font-body)", "Segoe UI", "system-ui", "sans-serif"],
+        sans: ["var(--font-body)", "Segoe UI", "system-ui", "sans-serif"],
       },
       fontSize: {
         xs: ["0.75rem", { lineHeight: "1rem", letterSpacing: "0.025em" }],
@@ -246,6 +247,7 @@ const config: Config = {
         "2xl": ["1.875rem", { lineHeight: "2.25rem", letterSpacing: "-0.025em" }],
         "3xl": ["2.25rem", { lineHeight: "2.5rem", letterSpacing: "-0.025em" }],
         "4xl": ["3rem", { lineHeight: "3.25rem", letterSpacing: "-0.03em" }],
+        "5xl": ["3.5rem", { lineHeight: "1.06", letterSpacing: "-0.03em" }],
         hero: ["4rem", { lineHeight: "4.25rem", letterSpacing: "-0.035em" }],
       },
 

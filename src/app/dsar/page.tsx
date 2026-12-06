@@ -71,19 +71,23 @@ export default function DsarPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const cleanId = idNumber.replace(/\D/g, "");
+    const trimmedDetails = details.trim();
     const errors: Record<string, string> = {};
 
-    if (!name) errors.name = "Full name is required";
-    else if (name.trim().length < 2) errors.name = "Name must be at least 2 characters";
+    if (!trimmedName) errors.name = "Full name is required";
+    else if (trimmedName.length < 2) errors.name = "Name must be at least 2 characters";
 
-    if (!email) errors.email = "Email address is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    if (!trimmedEmail) errors.email = "Email address is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail))
       errors.email = "Enter a valid email address";
 
-    if (!idNumber) {
+    if (!cleanId) {
       errors.idNumber = "SA ID number is required";
     } else {
-      const idResult = saIdSchema.safeParse(idNumber);
+      const idResult = saIdSchema.safeParse(cleanId);
       if (!idResult.success) {
         errors.idNumber = idResult.error.issues[0].message;
       }
@@ -105,10 +109,10 @@ export default function DsarPage() {
         headers: withCsrfHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           type: requestType,
-          name,
-          email,
-          idNumber,
-          details: details || undefined,
+          name: trimmedName,
+          email: trimmedEmail,
+          idNumber: cleanId,
+          details: trimmedDetails || undefined,
           turnstileToken: turnstileToken || undefined,
         }),
       });
@@ -144,17 +148,17 @@ export default function DsarPage() {
     desc: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
-    { value: "access", label: "Access My Data", desc: "Get a copy of your data", icon: Download },
+    { value: "access", label: "Access my data", desc: "Get a copy of your data", icon: Download },
     {
       value: "correction",
-      label: "Correct My Data",
+      label: "Correct my data",
       desc: "Fix inaccurate information",
       icon: PencilLine,
     },
-    { value: "deletion", label: "Delete My Data", desc: "Delete data and account", icon: Trash2 },
+    { value: "deletion", label: "Delete my data", desc: "Delete data and account", icon: Trash2 },
     {
       value: "objection",
-      label: "Object to Processing",
+      label: "Object to processing",
       desc: "Object to data processing",
       icon: Hand,
     },
@@ -193,7 +197,7 @@ export default function DsarPage() {
                 <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
                   We&apos;ve received your request and will respond within 30 days as required by
                   POPIA. You&apos;ll receive a confirmation email at{" "}
-                  <strong className="text-foreground">{email}</strong>.
+                  <strong className="text-foreground">{email.trim()}</strong>.
                 </p>
                 {(submittedReference || submittedRequestId) && (
                   <div className="mx-auto mt-5 w-fit max-w-full space-y-1 rounded-xl bg-muted px-4 py-3 text-left font-mono text-sm text-foreground">
@@ -226,7 +230,7 @@ export default function DsarPage() {
                     Submit a request
                   </h2>
                 </div>
-                <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+                <form noValidate onSubmit={handleSubmit} className="mt-6 space-y-5">
                   <div className="space-y-2">
                     <p id="request-type-label" className="text-sm font-medium leading-none">
                       Request type
@@ -269,7 +273,7 @@ export default function DsarPage() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="name">Full Name *</Label>
+                    <Label htmlFor="name">Full name *</Label>
                     <Input
                       id="name"
                       value={name}
@@ -280,7 +284,8 @@ export default function DsarPage() {
                         }
                       }}
                       placeholder="Your full legal name"
-                      className="h-11"
+                      maxLength={100}
+                      className={fieldErrors.name ? "h-11 border-destructive" : "h-11"}
                       required
                       autoComplete="name"
                       aria-invalid={!!fieldErrors.name}
@@ -299,7 +304,7 @@ export default function DsarPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="email">Email Address *</Label>
+                    <Label htmlFor="email">Email address *</Label>
                     <Input
                       id="email"
                       type="email"
@@ -311,7 +316,8 @@ export default function DsarPage() {
                         }
                       }}
                       placeholder="your@email.com"
-                      className="h-11"
+                      maxLength={254}
+                      className={fieldErrors.email ? "h-11 border-destructive" : "h-11"}
                       required
                       autoComplete="email"
                       aria-invalid={!!fieldErrors.email}
@@ -330,21 +336,24 @@ export default function DsarPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="idNumber">SA ID Number *</Label>
+                    <Label htmlFor="idNumber">SA ID number *</Label>
                     <Input
                       id="idNumber"
                       name="idNumber"
                       value={idNumber}
                       onChange={(e) => {
-                        setIdNumber(e.target.value);
+                        setIdNumber(e.target.value.replace(/\D/g, "").slice(0, 13));
                         if (fieldErrors.idNumber) {
                           setFieldErrors((prev) => ({ ...prev, idNumber: "" }));
                         }
                       }}
                       placeholder="e.g. 8501015800083"
                       inputMode="numeric"
-                      className="h-11 font-mono"
-                      maxLength={13}
+                      className={
+                        fieldErrors.idNumber
+                          ? "h-11 font-mono border-destructive"
+                          : "h-11 font-mono"
+                      }
                       required
                       aria-invalid={!!fieldErrors.idNumber}
                       aria-describedby={
@@ -367,12 +376,13 @@ export default function DsarPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="details">Additional Details</Label>
+                    <Label htmlFor="details">Additional details</Label>
                     <textarea
                       id="details"
-                      className="flex min-h-[96px] w-full rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex min-h-[96px] w-full rounded-xl border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                       value={details}
                       onChange={(e) => setDetails(e.target.value)}
+                      maxLength={2000}
                       placeholder="Optional: tell us which data or which account this is about"
                       rows={3}
                     />

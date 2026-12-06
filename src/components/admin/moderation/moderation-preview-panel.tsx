@@ -12,7 +12,6 @@ import {
   CreditCard,
   Mail,
   MapPin,
-  MessageCircle,
   Package,
   Phone,
   Play,
@@ -22,6 +21,7 @@ import {
   User,
   Wrench,
 } from "lucide-react";
+import { WhatsAppBrandIcon } from "@/components/icons/social-brand-icons";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -815,7 +815,7 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
                 )}
                 {item.whatsapp && (
                   <BusinessInfoCard
-                    icon={<MessageCircle className="h-3.5 w-3.5" />}
+                    icon={<WhatsAppBrandIcon className="h-3.5 w-3.5" />}
                     label="WhatsApp"
                     value={item.whatsapp}
                   />

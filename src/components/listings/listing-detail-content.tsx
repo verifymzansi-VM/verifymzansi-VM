@@ -5,7 +5,8 @@ import { feedSourceAttribute } from "@/lib/feed/session";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Calendar, Eye, MapPin, Phone, MessageCircle } from "lucide-react";
+import { ArrowRight, Calendar, Eye, MapPin, Phone } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { BusinessStickers } from "@/components/trust/business-stickers";
 import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { initialsOf } from "@/lib/utils/initials";
@@ -660,8 +661,8 @@ export function ListingDetailContent({
               )}
             >
               <a href={sellerWhatsappUrl!} target="_blank" rel="noopener noreferrer nofollow ugc">
-                <MessageCircle
-                  className={cn("h-4 w-4", (revealable || canCall) && "text-meaning-ok")}
+                <WhatsAppIcon
+                  className={cn("h-4 w-4", (revealable || canCall) && "text-[#25D366]")}
                 />
                 WhatsApp
               </a>

@@ -4,8 +4,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { CommunicationHub } from "@/components/dashboard/communication-hub";
 
 export const metadata = {
-  title: "Communication",
-  description: "Manage your communication activity and preferences.",
+  title: "Notifications",
+  description: "View your notifications and choose what updates we send you.",
 };
 
 export default async function CommunicationPage() {

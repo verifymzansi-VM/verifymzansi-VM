@@ -46,15 +46,26 @@ export function PostingTermsConsent({
         onChange={(event) => onCheckedChange(event.target.checked)}
         className={`mt-1 h-4 w-4 shrink-0 rounded ${colours.box}`}
         aria-invalid={!!error}
+        aria-describedby={error ? `${id}-error` : undefined}
       />
       <span>
         I accept the VerifyMzansi posting terms, including the free-post visibility period and my
         responsibility for the accuracy and legality of{" "}
         {subject === "posts" ? "these posts" : `this ${subject}`}.{" "}
-        <a className={`font-semibold ${colours.link} underline underline-offset-2`} href="/terms">
+        <a
+          className={`font-semibold ${colours.link} underline underline-offset-2`}
+          href="/terms"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           View terms
         </a>
-        .{error && <span className="mt-1 block text-destructive">{error}</span>}
+        .
+        {error && (
+          <span id={`${id}-error`} className="mt-1 block text-destructive">
+            {error}
+          </span>
+        )}
       </span>
     </label>
   );

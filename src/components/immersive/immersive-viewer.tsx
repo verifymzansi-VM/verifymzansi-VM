@@ -14,6 +14,9 @@ import { defaultBrowse, describeBrowse, type FeedBrowse } from "@/lib/feed/brows
 import { AREA_ORDER, nextArea, rolloverBrowse, rolloverCue } from "@/lib/feed/rollover";
 import { useFeedSequence, type FeedItem } from "@/components/immersive/use-feed-sequence";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { useDataSaver } from "@/hooks/use-data-saver";
+import { useVideoSource } from "@/hooks/use-video-source";
+import { prefetchVideoStart } from "@/lib/media/video-prefetch";
 import { useDwellView } from "@/components/immersive/use-dwell-view";
 import type { FeedSlide, FeedVertical } from "@/lib/feed/types";
 import { cn } from "@/lib/utils";
@@ -128,12 +131,22 @@ function PostSlide({
       <SlideHeadline slide={slide} active={active} titleAs={active ? "h1" : "h2"} />
       {slide.left.length > 0 ? (
         <div className="mt-5 border-t border-[color:var(--viewer-border)] pt-5">
-          <SlideSections sections={slide.left} slide={slide} />
+          <SlideSections
+            sections={slide.left}
+            slide={slide}
+            onSelectMedia={(index) => changeMedia(index, "user")}
+          />
         </div>
       ) : null}
     </>
   );
-  const details = <SlideSections sections={slide.right} slide={slide} />;
+  const details = (
+    <SlideSections
+      sections={slide.right}
+      slide={slide}
+      onSelectMedia={(index) => changeMedia(index, "user")}
+    />
+  );
   // Panels are exactly as tall as the stage (same formula as its width × 16/9).
   const panelClass =
     "viewer-panel min-h-0 overflow-y-auto overscroll-contain rounded-[28px] border border-[color:var(--viewer-border)] bg-[var(--viewer-surface)] px-5 py-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--viewer-accent)]";
@@ -434,6 +447,7 @@ function ViewerContent({
   const preview = Boolean(fixtures);
   const router = useRouter();
   const reducedMotion = useReducedMotion();
+  const dataSaver = useDataSaver();
   const [ctx] = useState(() =>
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("ctx")
   );
@@ -481,11 +495,24 @@ function ViewerContent({
       ? `Nothing here yet. No posts match ${describeBrowse(feed.browse)}.`
       : onEnd
         ? tailItem?.type === "more-error"
-          ? "More profiles could not load. Try again."
+          ? "More posts could not load. Try again."
           : "You have reached the end of this browsing list."
         : activeSlide
           ? `Post ${activeIndex + 1}: ${activeSlide.title}`
-          : "Loading profile";
+          : "Loading post";
+
+  // Pre-warm the first 256 KB of the immediate next post's video so clicking
+  // Next or scrolling down starts playback without a cold network stall.
+  const nextVideoUrl = !onEnd
+    ? postItems[activeIndex + 1]?.slide?.media.find((entry) => entry.kind === "video")?.url
+    : undefined;
+  const nextVideoSrc = useVideoSource(nextVideoUrl).src;
+  useEffect(() => {
+    if (preview || onEnd || reducedMotion || dataSaver || !nextVideoSrc) return;
+    const controller = new AbortController();
+    void prefetchVideoStart(nextVideoSrc, controller.signal);
+    return () => controller.abort();
+  }, [preview, onEnd, reducedMotion, dataSaver, nextVideoSrc]);
 
   /* ── Roll-over: past an area's last post the next area carries on (and back) ── */
   const [browseBusy, setBrowseBusy] = useState<"section" | "province" | "filters" | null>(null);
@@ -729,10 +756,12 @@ function ViewerContent({
     }
   }, [activeId, onEnd]);
 
+  // Render only the active post and its immediate neighbours (3 slides instead
+  // of 5) to cut DOM nodes, memory, and off-screen image decoding on desktop.
   const rendered = useMemo(() => {
-    const from = Math.max(0, activeIndex - 2);
+    const from = Math.max(0, activeIndex - 1);
     return postItems
-      .slice(from, activeIndex + 3)
+      .slice(from, activeIndex + 2)
       .map((item, offset) => ({ item, index: from + offset }));
   }, [postItems, activeIndex]);
 

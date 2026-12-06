@@ -212,3 +212,18 @@ describe("Video mode first post (launch checklist item 42)", () => {
     expect(requested.some((url) => url.includes("/api/feed/slides"))).toBe(false);
   });
 });
+
+describe("Video mode swipe and mobile GPU performance", () => {
+  it("avoids heavy blur-2xl backdrops on mobile slides and slides smoothly on a single track axis", async () => {
+    await renderPlaying();
+    // No full-viewport mobile blur-2xl layers that kill mobile GPU frame rates.
+    expect(document.querySelectorAll(".blur-2xl")).toHaveLength(0);
+
+    // Individual slides stay positioned in fixed slots while only trackRef animates.
+    const slides = Array.from(document.querySelectorAll<HTMLElement>(".vm-slide"));
+    expect(slides.length).toBeGreaterThanOrEqual(2);
+    for (const slide of slides) {
+      expect(slide.style.transition).toBe("");
+    }
+  });
+});

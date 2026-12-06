@@ -23,9 +23,12 @@ const SCAM_TYPES = [
   {
     icon: UserX,
     title: "Fake profiles",
-    description: "Stolen photos and names to look trustworthy.",
-    redFlags: ["No trust badge, or Incomplete", "Name in chat doesn't match the profile"],
-    whatToDo: ["Check the trust badge first", "Ask for a fresh photo of the item"],
+    description: "Stolen photos and names used to look genuine.",
+    redFlags: [
+      "No ID reviewed badge, or still Incomplete",
+      "Name in chat doesn't match the profile",
+    ],
+    whatToDo: ["Check for the ID reviewed badge first", "Ask for a fresh photo of the item"],
   },
   {
     icon: MapPin,

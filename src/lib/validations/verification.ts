@@ -179,11 +179,12 @@ export function validateUploadedFile(
     }),
     name: z
       .string()
+      .trim()
       .min(2, "Name must be at least 2 characters")
       .max(100, "Name cannot exceed 100 characters"),
-    email: z.string().email("Enter a valid email address"),
+    email: z.string().trim().email("Enter a valid email address"),
     idNumber: saIdSchema,
-    details: z.string().max(2000, "Details cannot exceed 2000 characters").optional(),
+    details: z.string().trim().max(2000, "Details cannot exceed 2000 characters").optional(),
   });
 
 /** Inferred input type for {@link verificationPhoneSchema}. */

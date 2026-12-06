@@ -51,6 +51,7 @@ export const saIdSchema = z
 /** Zod schema for a valid email address (max 254 characters per RFC 5321). */
 export const emailSchema = z
   .string()
+  .trim()
   .email("Enter a valid email address")
   .max(254, "Email is too long");
 

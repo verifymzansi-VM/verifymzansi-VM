@@ -61,14 +61,24 @@ export function AppealForm({ decisionId }: { decisionId: string }) {
           value={reason}
           onChange={(e) => setReason(e.target.value.slice(0, MAX))}
           onBlur={() => setTouched(true)}
+          maxLength={MAX}
           rows={6}
+          className={touched && tooShort ? "border-destructive" : undefined}
           aria-describedby="appeal-reason-hint"
           aria-invalid={touched && tooShort}
         />
-        <p id="appeal-reason-hint" className="text-xs text-muted-foreground">
+        <p
+          id="appeal-reason-hint"
+          role={touched && tooShort ? "alert" : undefined}
+          className={
+            touched && tooShort
+              ? "text-xs font-medium text-destructive"
+              : "text-xs text-muted-foreground tabular-nums"
+          }
+        >
           {touched && tooShort
             ? `Write at least ${MIN} characters.`
-            : `${reason.length}/${MAX} characters`}
+            : `${reason.trim().length}/${MAX} characters`}
         </p>
       </div>
       {error && (

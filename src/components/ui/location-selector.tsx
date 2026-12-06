@@ -195,7 +195,9 @@ export function LocationSelector({
           <Input
             id={townId}
             aria-label="Town / Suburb"
+            aria-invalid={errors?.town ? true : undefined}
             aria-describedby={errors?.town ? errorId("town") : undefined}
+            className={cn(errors?.town && "border-destructive")}
             list={suggestTownOptions ? townListId : undefined}
             placeholder={value.city ? "Enter your town or suburb" : "Select city first"}
             value={value.town ?? ""}
@@ -232,13 +234,14 @@ export function LocationSelector({
           <Textarea
             id={addressId}
             aria-label="Detailed address"
+            aria-invalid={errors?.address ? true : undefined}
             aria-describedby={errors?.address ? errorId("address") : undefined}
             placeholder="e.g. 123 Main Street, Corner of 5th Avenue"
             value={value.address ?? ""}
             disabled={disabled || !value.city}
             maxLength={300}
             rows={2}
-            className="resize-none"
+            className={cn("resize-none", errors?.address && "border-destructive")}
             onChange={(e) => onChange({ ...value, address: e.target.value })}
           />
           {errors?.address && (

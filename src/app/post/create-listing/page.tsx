@@ -882,11 +882,19 @@ function CreateListingForm() {
       categoryAnswers.current[nextCategory] ??
         (nextCategory === "vehicles" ? { year: String(new Date().getFullYear()) } : {})
     );
-    clearErrors("category");
+    setFormError(null);
+    setFieldErrors((current) => {
+      const next: Record<string, string> = {};
+      for (const [key, msg] of Object.entries(current)) {
+        if (key !== "category" && !key.startsWith("attributes.")) next[key] = msg;
+      }
+      return next;
+    });
   }
 
   function handleAttributeChange(name: string, value: string | boolean | string[]) {
     setCategoryAttributes((prev) => ({ ...prev, [name]: value }));
+    clearErrors(`attributes.${name}`);
   }
 
   function changeContacts(next: string[]) {
@@ -1596,6 +1604,7 @@ function CreateListingForm() {
                         </div>
                         <Textarea
                           id="description"
+                          maxLength={DESC_MAX}
                           value={description}
                           onChange={(event) => {
                             setDescription(event.target.value.slice(0, DESC_MAX));
@@ -1678,7 +1687,7 @@ function CreateListingForm() {
                           setCity(v.city);
                           setTown(v.town ?? "");
                           setAddress(v.address ?? "");
-                          clearErrors("province", "city");
+                          clearErrors("province", "city", "town", "address");
                         }}
                         cityLabel="City"
                         showTown
@@ -1686,6 +1695,8 @@ function CreateListingForm() {
                         errors={{
                           province: fieldErrors.province,
                           city: fieldErrors.city,
+                          town: fieldErrors.town,
+                          address: fieldErrors.address,
                         }}
                       />
                     </PostFormSection>
@@ -1871,7 +1882,11 @@ function CreateListingForm() {
                       <ListingQualityHint
                         title={title}
                         description={description}
-                        priceCents={price === "" ? null : Math.round(Number(price) * 100)}
+                        priceCents={
+                          price.trim() !== "" && Number.isFinite(Number(price))
+                            ? Math.round(Number(price) * 100)
+                            : null
+                        }
                         priceExpected={category === "jobs_services" || priceMode === "amount"}
                         category={category || null}
                         location={city || null}

@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Phone, Share2, Flag, Loader2, CheckCircle, Check, type LucideIcon } from "lucide-react";
+import { WhatsAppBrandIcon } from "@/components/icons/social-brand-icons";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -266,7 +267,7 @@ function ContactActionsForTarget({
         {whatsappUrl && (
           <Button variant="outline" className="w-full gap-2" size="lg" asChild>
             <a href={whatsappUrl} target="_blank" rel="noopener noreferrer nofollow ugc">
-              <MessageIcon className="h-4 w-4" />
+              <WhatsAppBrandIcon className="h-4 w-4 shrink-0" />
               WhatsApp{whatsappNumberShown && whatsapp ? ` ${whatsapp}` : ""}
             </a>
           </Button>
@@ -350,7 +351,14 @@ function ContactActionsForTarget({
               </DialogClose>
             </div>
           ) : (
-            <div className="space-y-4">
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleReport();
+              }}
+              className="space-y-4"
+            >
               <div className="space-y-2">
                 <Label htmlFor="report-reason">Reason</Label>
                 <select
@@ -378,8 +386,10 @@ function ContactActionsForTarget({
                   onChange={(e) => setReportDescription(e.target.value)}
                   maxLength={2000}
                 />
-                <p className="text-xs text-muted-foreground text-right">
-                  {reportDescription.length}/2000
+                <p className="text-xs text-muted-foreground text-right tabular-nums">
+                  {reportDescription.trim().length < 10
+                    ? `${10 - reportDescription.trim().length} more characters needed`
+                    : `${reportDescription.trim().length}/2000`}
                 </p>
               </div>
 
@@ -391,6 +401,9 @@ function ContactActionsForTarget({
                   setReportTurnstile("");
                   setReportError(error);
                 }}
+                onUnavailable={() =>
+                  setReportError("Security check failed to load. Refresh the page and try again.")
+                }
                 size="compact"
               />
 
@@ -402,13 +415,13 @@ function ContactActionsForTarget({
 
               <DialogFooter>
                 <DialogClose asChild>
-                  <Button variant="ghost" size="sm" className="h-11 px-4 sm:h-10">
+                  <Button type="button" variant="ghost" size="sm" className="h-11 px-4 sm:h-10">
                     Cancel
                   </Button>
                 </DialogClose>
                 <Button
+                  type="submit"
                   variant="destructive"
-                  onClick={handleReport}
                   disabled={reportSending || !reportTurnstile}
                   className="gap-2"
                 >
@@ -416,7 +429,7 @@ function ContactActionsForTarget({
                   Send report
                 </Button>
               </DialogFooter>
-            </div>
+            </form>
           )}
         </DialogContent>
       </Dialog>

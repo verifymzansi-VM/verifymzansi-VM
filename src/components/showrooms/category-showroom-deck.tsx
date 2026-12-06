@@ -30,6 +30,7 @@ export function CategoryShowroomDeck({
         surface={surface}
         sideCards={1}
         onActiveItemChange={onActiveItemChange}
+        prioritizeActiveImage={false}
         className="bg-none dark:bg-none"
       />
     </div>

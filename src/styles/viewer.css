@@ -95,6 +95,7 @@
 }
 .viewer-panel {
   height: calc(var(--frame-height) - 16px);
+  contain: layout style;
   scrollbar-color: var(--viewer-border) transparent;
   scrollbar-width: thin;
 }

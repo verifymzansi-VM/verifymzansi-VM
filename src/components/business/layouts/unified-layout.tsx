@@ -1,7 +1,7 @@
 "use client";
 import { getBusinessVenuePhotoUrls } from "@/lib/business/venue-photos";
 import { CustomerAccessSummary } from "@/components/business/customer-access-summary";
-import { PostLinks } from "@/components/listings/post-links";
+import { PostLinks, postLinkItems } from "@/components/listings/post-links";
 import { isVisitOnlyDetails } from "@/lib/presentation/business-details-display";
 
 import { VideoViewTracker } from "@/components/ui/video-view-tracker";
@@ -895,43 +895,41 @@ export function UnifiedLayout({
             position={business.owner_position_title ?? null}
             positionSource={business.owner_verified_role ?? null}
           />
-          <Card className="surface-card elev-sm">
-            <CardContent className="space-y-4 p-5">
-              <h2 className="font-display text-lg font-semibold">Contact</h2>
+          {postLinkItems(business.website, business.social_links).length > 0 ||
+          business.email ||
+          business.map_directions ? (
+            <Card className="surface-card elev-sm">
+              <CardContent className="space-y-4 p-5">
+                <h2 className="font-display text-lg font-semibold">Contact</h2>
 
-              <PostLinks website={business.website} social={business.social_links} />
+                <PostLinks website={business.website} social={business.social_links} />
 
-              <div className="space-y-2 text-sm">
-                {business.email ? (
-                  <a
-                    href={`mailto:${business.email}`}
-                    className="block break-all rounded-xl border px-3 py-2"
-                  >
-                    {business.email}
-                  </a>
+                {business.email || business.map_directions ? (
+                  <div className="space-y-2 text-sm">
+                    {business.email ? (
+                      <a
+                        href={`mailto:${business.email}`}
+                        className="block break-all rounded-xl border px-3 py-2"
+                      >
+                        {business.email}
+                      </a>
+                    ) : null}
+                    {business.map_directions ? (
+                      <a
+                        href={safeExternalHref(business.map_directions)}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow ugc"
+                        className="flex items-center gap-2 rounded-xl border px-3 py-2"
+                      >
+                        <MapPin className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium">Open location</span>
+                      </a>
+                    ) : null}
+                  </div>
                 ) : null}
-                {business.map_directions ? (
-                  <a
-                    href={safeExternalHref(business.map_directions)}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow ugc"
-                    className="flex items-center gap-2 rounded-xl border px-3 py-2"
-                  >
-                    <MapPin className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">Open location</span>
-                  </a>
-                ) : null}
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {business.services_offered?.map((service, index) => (
-                  <Badge key={`${service}-${index}`} variant="outline">
-                    {service}
-                  </Badge>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          ) : null}
 
           {showPublicActions ? (
             <Card id="contact" className="scroll-mt-24">

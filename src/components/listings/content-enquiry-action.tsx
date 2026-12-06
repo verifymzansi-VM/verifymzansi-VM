@@ -182,7 +182,14 @@ export function ContentEnquiryAction({
               </DialogClose>
             </div>
           ) : (
-            <div className="space-y-3">
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSendMessage();
+              }}
+              className="space-y-3"
+            >
               <div className="space-y-2">
                 <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
                   <div className="space-y-1.5">
@@ -233,7 +240,11 @@ export function ContentEnquiryAction({
                   onChange={(e) => setMessage(e.target.value)}
                   maxLength={1000}
                 />
-                <p className="text-xs text-muted-foreground text-right">{message.length}/1000</p>
+                <p className="text-xs text-muted-foreground text-right tabular-nums">
+                  {message.trim().length < 10
+                    ? `${10 - message.trim().length} more characters needed`
+                    : `${message.trim().length}/1000`}
+                </p>
               </div>
 
               <TurnstileWidget
@@ -244,6 +255,9 @@ export function ContentEnquiryAction({
                   setMessageTurnstile("");
                   setMessageError(error);
                 }}
+                onUnavailable={() =>
+                  setMessageError("Security check failed to load. Refresh the page and try again.")
+                }
                 size="flexible"
               />
 
@@ -255,12 +269,12 @@ export function ContentEnquiryAction({
 
               <DialogFooter>
                 <DialogClose asChild>
-                  <Button variant="ghost" size="sm" className="h-11 px-4 sm:h-10">
+                  <Button type="button" variant="ghost" size="sm" className="h-11 px-4 sm:h-10">
                     Cancel
                   </Button>
                 </DialogClose>
                 <Button
-                  onClick={handleSendMessage}
+                  type="submit"
                   disabled={messageSending || !messageTurnstile}
                   className="gap-2"
                 >
@@ -268,7 +282,7 @@ export function ContentEnquiryAction({
                   {config.messageSubmitLabel}
                 </Button>
               </DialogFooter>
-            </div>
+            </form>
           )}
         </DialogContent>
       </Dialog>

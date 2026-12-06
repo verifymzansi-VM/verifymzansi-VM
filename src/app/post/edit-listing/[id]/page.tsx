@@ -769,7 +769,7 @@ export default function EditListingPage() {
                         <PostSelect
                           id="condition"
                           aria-label="Condition"
-                          className="flex h-11 w-full rounded-xl border border-input bg-card px-3.5 py-2 text-base shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 sm:h-10 sm:text-sm"
+                          className="flex h-11 w-full rounded-xl border border-input bg-muted px-3.5 py-2 text-base shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 sm:h-10 sm:text-sm"
                           value={condition}
                           onChange={(e) => setCondition(e.target.value as ListingCondition | "")}
                         >
@@ -806,6 +806,7 @@ export default function EditListingPage() {
                     <Label htmlFor="description">Description *</Label>
                     <Textarea
                       id="description"
+                      maxLength={DESC_MAX}
                       placeholder="Describe your listing..."
                       value={description}
                       onChange={(e) => {
@@ -883,7 +884,7 @@ export default function EditListingPage() {
                       setCity(newLocation.city);
                       setTown(newLocation.town || "");
                       setLocationAddress(newLocation.address || "");
-                      clearErrors("province", "city");
+                      clearErrors("province", "city", "town", "address");
                     }}
                     showTown={true}
                     showAddress={true}

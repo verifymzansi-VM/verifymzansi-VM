@@ -560,8 +560,8 @@ export default function EditPromotionPage() {
         negotiable,
         province,
         city,
-        location_town: locationTown || undefined,
-        location_address: locationAddress || undefined,
+        location_town: locationTown.trim() || undefined,
+        location_address: locationAddress.trim() || undefined,
         contact_methods: activeContactMethods,
         logo_url: uploadedLogoUrl || existingLogoUrl || undefined,
         images: photosWithVideoCover(
@@ -586,8 +586,9 @@ export default function EditPromotionPage() {
           event_type: eventType || undefined,
           venue_name: venueName || undefined,
           venue_capacity: venueCapacity ? parseInt(venueCapacity, 10) : undefined,
-          ticket_tiers: ticketTiers.length > 0 ? ticketTiers : undefined,
-          tickets_url: ticketsUrl ? normalizeUserEnteredUrl(ticketsUrl) : undefined,
+          ticket_tiers: isPaid && ticketTiers.length > 0 ? ticketTiers : undefined,
+          tickets_url:
+            isPaid && ticketsUrl.trim() ? normalizeUserEnteredUrl(ticketsUrl) : undefined,
           age_restriction: ageRestriction || undefined,
           dress_code: dressCode || undefined,
           doors_open: doorsOpen || undefined,
@@ -632,6 +633,15 @@ export default function EditPromotionPage() {
         }
         if (data?.details && typeof data.details === "object") {
           setFieldErrors(data.details as Record<string, string>);
+        } else if (Array.isArray(data?.issues)) {
+          const parsedErrors: Record<string, string> = {};
+          for (const issue of data.issues as Array<{ path?: unknown[]; message?: string }>) {
+            const key = Array.isArray(issue?.path) ? issue.path.join(".") : "";
+            if (key && typeof issue?.message === "string" && !parsedErrors[key]) {
+              parsedErrors[key] = issue.message;
+            }
+          }
+          if (Object.keys(parsedErrors).length > 0) setFieldErrors(parsedErrors);
         }
         return;
       }
@@ -863,7 +873,12 @@ export default function EditPromotionPage() {
                 }}
                 showTown={true}
                 showAddress={true}
-                errors={fieldErrors}
+                errors={{
+                  province: fieldErrors.province,
+                  city: fieldErrors.city,
+                  town: fieldErrors.location_town,
+                  address: fieldErrors.location_address,
+                }}
               />
 
               <OnlinePresenceFields
@@ -1031,93 +1046,101 @@ export default function EditPromotionPage() {
                   />
                 </div>
 
-                {/* Ticket tiers */}
-                <div className="space-y-2">
-                  <Label>Ticket Tiers</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Add pricing tiers (e.g. General, VIP, Early Bird). Up to 10.
-                  </p>
-                  {ticketTiers.map((tier, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <Input
-                        value={tier.name}
-                        onChange={(e) => {
-                          const next = [...ticketTiers];
-                          next[i] = { ...next[i], name: e.target.value };
-                          setTicketTiers(next);
-                        }}
-                        placeholder="Tier name"
-                        className="flex-1"
-                        maxLength={80}
-                      />
-                      <Input
-                        type="number"
-                        min="0"
-                        step="1"
-                        value={tier.price_cents != null ? (tier.price_cents / 100).toString() : ""}
-                        onChange={(e) => {
-                          const next = [...ticketTiers];
-                          next[i] = {
-                            ...next[i],
-                            price_cents: e.target.value
-                              ? Math.round(parseFloat(e.target.value) * 100)
-                              : null,
-                          };
-                          setTicketTiers(next);
-                        }}
-                        placeholder="Price (ZAR)"
-                        className="w-28"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setTicketTiers((prev) => prev.filter((_, idx) => idx !== i))}
-                        className="text-muted-foreground hover:text-destructive"
-                        aria-label="Remove tier"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
+                {isPaid && (
+                  <>
+                    {/* Ticket tiers */}
+                    <div className="space-y-2">
+                      <Label>Ticket Tiers</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Add pricing tiers (e.g. General, VIP, Early Bird). Up to 10.
+                      </p>
+                      {ticketTiers.map((tier, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <Input
+                            value={tier.name}
+                            onChange={(e) => {
+                              const next = [...ticketTiers];
+                              next[i] = { ...next[i], name: e.target.value };
+                              setTicketTiers(next);
+                            }}
+                            placeholder="Tier name"
+                            className="flex-1"
+                            maxLength={80}
+                          />
+                          <Input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={
+                              tier.price_cents != null ? (tier.price_cents / 100).toString() : ""
+                            }
+                            onChange={(e) => {
+                              const next = [...ticketTiers];
+                              next[i] = {
+                                ...next[i],
+                                price_cents: e.target.value
+                                  ? Math.round(parseFloat(e.target.value) * 100)
+                                  : null,
+                              };
+                              setTicketTiers(next);
+                            }}
+                            placeholder="Price (ZAR)"
+                            className="w-28"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTicketTiers((prev) => prev.filter((_, idx) => idx !== i))
+                            }
+                            className="text-muted-foreground hover:text-destructive"
+                            aria-label="Remove tier"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                      {ticketTiers.length < 10 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setTicketTiers((prev) => [...prev, { name: "", price_cents: null }])
+                          }
+                          className="gap-1"
+                        >
+                          <Plus className="h-3 w-3" /> Add Tier
+                        </Button>
+                      )}
                     </div>
-                  ))}
-                  {ticketTiers.length < 10 && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setTicketTiers((prev) => [...prev, { name: "", price_cents: null }])
-                      }
-                      className="gap-1"
-                    >
-                      <Plus className="h-3 w-3" /> Add Tier
-                    </Button>
-                  )}
-                </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="tickets_url">Tickets URL</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Link where attendees can purchase tickets online.
-                  </p>
-                  <Input
-                    id="tickets_url"
-                    type="url"
-                    value={ticketsUrl}
-                    onChange={(e) => {
-                      setTicketsUrl(e.target.value);
-                      setFieldErrors((current) => {
-                        const next = { ...current };
-                        delete next.tickets_url;
-                        return next;
-                      });
-                    }}
-                    maxLength={2000}
-                    placeholder="https://…"
-                    className={fieldErrors.tickets_url ? "border-destructive" : undefined}
-                  />
-                  {fieldErrors.tickets_url && (
-                    <p className="inline-form-error">{fieldErrors.tickets_url}</p>
-                  )}
-                </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="tickets_url">Tickets URL</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Link where attendees can purchase tickets online.
+                      </p>
+                      <Input
+                        id="tickets_url"
+                        type="url"
+                        value={ticketsUrl}
+                        onChange={(e) => {
+                          setTicketsUrl(e.target.value);
+                          setFieldErrors((current) => {
+                            const next = { ...current };
+                            delete next.tickets_url;
+                            return next;
+                          });
+                        }}
+                        maxLength={2000}
+                        placeholder="https://…"
+                        className={fieldErrors.tickets_url ? "border-destructive" : undefined}
+                      />
+                      {fieldErrors.tickets_url && (
+                        <p className="inline-form-error">{fieldErrors.tickets_url}</p>
+                      )}
+                    </div>
+                  </>
+                )}
 
                 {isPaid && (
                   <>
@@ -1478,6 +1501,8 @@ export default function EditPromotionPage() {
                     });
                   }}
                   error={fieldErrors.termsAccepted}
+                  subject="tourism or event post"
+                  accent="teal"
                 />
               )}
               <UploadProgressPanel

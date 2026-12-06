@@ -12,6 +12,7 @@ import {
 import { createPortal } from "react-dom";
 import { ClassicSuppressionProvider } from "@/components/immersive/classic-suppression";
 import dynamic from "next/dynamic";
+import { PostDetailLoading } from "@/components/immersive/post-detail-loading";
 import { IMMERSIVE_MIN_WIDTH_QUERY } from "@/lib/feed/session";
 import type { FeedSlide } from "@/lib/feed/types";
 import { trackContentViewAfterDwell } from "@/lib/views/content-views";
@@ -21,7 +22,7 @@ const ImmersiveViewer = dynamic(
   () => import("@/components/immersive/immersive-viewer").then((module) => module.ImmersiveViewer),
   {
     ssr: false,
-    loading: () => <div className="fixed inset-0 z-50 bg-[#111315]" aria-hidden="true" />,
+    loading: () => <PostDetailLoading desktopOnly />,
   }
 );
 

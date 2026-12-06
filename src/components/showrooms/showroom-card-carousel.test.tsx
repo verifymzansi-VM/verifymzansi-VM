@@ -700,6 +700,21 @@ describe("ShowroomCardCarousel desktop aside", () => {
     expect(desktopVisibility(split.container, 13)).toBe("visible");
   });
 
+  it("preserves the desktop aside and split layout in the empty state", () => {
+    const { container } = render(
+      <ShowroomCardCarousel
+        items={[]}
+        emptyTitle="No Items"
+        emptyDescription="Nothing to show"
+        desktopAside={<p>Welcome beside empty showroom</p>}
+      />
+    );
+
+    const section = screen.getByLabelText("Showroom carousel");
+    expect(section).toContainElement(screen.getByText("Welcome beside empty showroom"));
+    expect(container.querySelector(".lg\\:ml-\\[42\\%\\]")).not.toBeNull();
+  });
+
   it("leaves the layout unchanged without an aside", () => {
     render(<ShowroomCardCarousel items={mockItems} />);
 

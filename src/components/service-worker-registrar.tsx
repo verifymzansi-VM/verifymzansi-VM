@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { createLogger } from "@/lib/utils/logger";
 import { SERVICE_WORKER_VERSION } from "@/lib/service-worker-version";
+import { isPlaywrightTestMode } from "@/lib/supabase/playwright-mode";
 
 const log = createLogger("ServiceWorker");
 const DEV_SW_CLEANUP_SESSION_KEY = "vm-dev-sw-cleanup-v1";
@@ -75,7 +76,7 @@ export async function cleanupDevServiceWorkers({
  */
 export function ServiceWorkerRegistrar() {
   useEffect(() => {
-    if (process.env.PLAYWRIGHT_TEST_MODE === "1") {
+    if (isPlaywrightTestMode()) {
       return;
     }
 

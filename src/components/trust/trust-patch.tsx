@@ -29,6 +29,7 @@ export function TrustPatchArt({
   const px = PIXELS[size];
   return (
     // A fixed 192 px file shown at 22, 32 or 64 px; next/image adds nothing here.
+    // Lazy loading avoids fetching desktop-only patches on phones (and vice versa).
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={`/images/patches/${kind}.webp`}
@@ -37,6 +38,7 @@ export function TrustPatchArt({
       alt=""
       aria-hidden="true"
       draggable={false}
+      loading="lazy"
       decoding="async"
       className={cn("shrink-0 select-none object-contain", className)}
     />

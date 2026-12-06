@@ -577,7 +577,7 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
 
           {/* ---- thumbnail strip ---- */}
           {total > 1 && (
-            <div className="flex justify-center gap-2 px-4 pb-4 pt-2 safe-area-inset-bottom overflow-x-auto scrollbar-hide">
+            <div className="flex justify-center gap-2 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 overflow-x-auto scrollbar-hide">
               {items.map((it, i) => (
                 <button
                   key={i}

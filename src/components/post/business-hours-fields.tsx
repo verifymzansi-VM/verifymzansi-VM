@@ -56,13 +56,25 @@ export function BusinessHoursFields({
           id="hours-open-24"
           label="Open 24 hours"
           checked={value.open24}
-          onChange={(open24) => onChange({ ...value, open24 })}
+          onChange={(open24) =>
+            onChange({
+              ...value,
+              open24,
+              ...(open24 ? { byAppointment: false } : {}),
+            })
+          }
         />
         <Check
           id="hours-by-appointment"
           label="By appointment"
           checked={value.byAppointment}
-          onChange={(byAppointment) => onChange({ ...value, byAppointment })}
+          onChange={(byAppointment) =>
+            onChange({
+              ...value,
+              byAppointment,
+              ...(byAppointment ? { open24: false } : {}),
+            })
+          }
         />
       </div>
       {value.open24 ? null : (

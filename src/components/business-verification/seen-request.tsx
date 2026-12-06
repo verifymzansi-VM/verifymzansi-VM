@@ -32,22 +32,27 @@ export function SeenRequest({
   async function book() {
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/businesses/${businessId}/verification/seen`, {
-      method: "POST",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({
-        method,
-        address: method === "visit" ? address.trim() : undefined,
-        slots: filled,
-        consentScreenshots: consent,
-      }),
-    });
-    setBusy(false);
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      return setError(data.error ?? "We couldn't book that. Please try again.");
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/seen`, {
+        method: "POST",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          method,
+          address: method === "visit" ? address.trim() : undefined,
+          slots: filled,
+          consentScreenshots: consent,
+        }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        return setError(data.error ?? "We couldn't book that. Please try again.");
+      }
+      onBooked();
+    } catch {
+      setError("Network error. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    onBooked();
   }
 
   return (

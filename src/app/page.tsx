@@ -36,8 +36,9 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  // The showroom artwork is the LCP element; request it with the response headers.
-  preloadShowroomBackground(generatedMzansiShowroomBackground);
+  // The showroom artwork is the LCP element on phones and tablets; desktop is
+  // covered by HomeWelcome so skip preloading the hidden desktop photo.
+  preloadShowroomBackground(generatedMzansiShowroomBackground, { hideOnDesktop: true });
   const runtimeConfig = getServerPublicRuntimeConfig();
   const url = runtimeConfig.appUrl || "https://verifymzansi.com";
   const sameAs = getOfficialSocialSameAs(runtimeConfig.officialSocialLinks);

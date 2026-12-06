@@ -1,23 +1,23 @@
 import type { ComponentType, SVGProps } from "react";
 import { Globe } from "lucide-react";
 import {
-  FacebookIcon,
-  InstagramIcon,
-  TikTokIcon,
-  XIcon,
-  YouTubeIcon,
-} from "@/components/icons/social-icons";
+  FacebookBrandIcon,
+  InstagramBrandIcon,
+  TikTokBrandIcon,
+  XBrandIcon,
+  YouTubeBrandIcon,
+} from "@/components/icons/social-brand-icons";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 
 type LinkKey = "website" | "facebook" | "instagram" | "tiktok" | "youtube" | "twitter";
 
 const LINKS: { key: LinkKey; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { key: "website", label: "Website", icon: Globe },
-  { key: "facebook", label: "Facebook", icon: FacebookIcon },
-  { key: "instagram", label: "Instagram", icon: InstagramIcon },
-  { key: "tiktok", label: "TikTok", icon: TikTokIcon },
-  { key: "youtube", label: "YouTube", icon: YouTubeIcon },
-  { key: "twitter", label: "X", icon: XIcon },
+  { key: "facebook", label: "Facebook", icon: FacebookBrandIcon },
+  { key: "instagram", label: "Instagram", icon: InstagramBrandIcon },
+  { key: "tiktok", label: "TikTok", icon: TikTokBrandIcon },
+  { key: "youtube", label: "YouTube", icon: YouTubeBrandIcon },
+  { key: "twitter", label: "X", icon: XBrandIcon },
 ];
 
 /** The safe, filled links of a post, in display order. */

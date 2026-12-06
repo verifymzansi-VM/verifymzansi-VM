@@ -49,7 +49,7 @@ export default async function MzansiBusinessPage() {
       name: "VerifyMzansi",
       url: BASE_URL,
     },
-    about: ["business directory", "local services", "verified representatives", "South Africa"],
+    about: ["business directory", "local services", "ID-reviewed representatives", "South Africa"],
   };
 
   return (
@@ -59,7 +59,7 @@ export default async function MzansiBusinessPage() {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
-        <Suspense fallback={<div className="h-10" />}>
+        <Suspense fallback={null}>
           <MzansiBusinessFilterSync />
         </Suspense>
 

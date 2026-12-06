@@ -432,7 +432,7 @@ function HeaderInner({
                   ) : (
                     <LogOut className="h-4 w-4" />
                   )}
-                  {signingOut ? "Signing out…" : "Sign Out"}
+                  {signingOut ? "Signing out…" : "Sign out"}
                 </button>
               </>
             ) : (

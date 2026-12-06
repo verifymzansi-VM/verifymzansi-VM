@@ -249,17 +249,23 @@ export function InvoicePayPanel({
               </p>
             ) : null}
             {transferWaiting ? (
-              <p role="status" className="rounded-xl bg-muted/60 p-3 text-sm">
-                Your bank transfer to this invoice is being checked. You do not need to pay again;
-                your slots start once it is confirmed.
-              </p>
+              <>
+                <p role="status" className="rounded-xl bg-muted/60 p-3 text-sm">
+                  Your bank transfer to this invoice is being checked. You do not need to pay again;
+                  your slots start once it is confirmed.
+                </p>
+                {errorBlock}
+              </>
             ) : bankTransferOnly ? (
-              <p
-                data-testid="invoice-bank-transfer-only"
-                className="rounded-xl bg-muted/60 p-3 text-sm"
-              >
-                {`Ozow takes payments of up to ${formatPlanPrice(onlineMaxCents ?? 0)}, so pay this invoice by bank transfer. Use the bank details on the invoice and its number as your reference; your slots start once the money has cleared.`}
-              </p>
+              <>
+                <p
+                  data-testid="invoice-bank-transfer-only"
+                  className="rounded-xl bg-muted/60 p-3 text-sm"
+                >
+                  {`Ozow takes payments of up to ${formatPlanPrice(onlineMaxCents ?? 0)}, so pay this invoice by bank transfer. Use the bank details on the invoice and its number as your reference; your slots start once the money has cleared.`}
+                </p>
+                {errorBlock}
+              </>
             ) : (
               <>
                 <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5">

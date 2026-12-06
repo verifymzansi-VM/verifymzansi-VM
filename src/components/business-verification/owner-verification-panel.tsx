@@ -156,9 +156,13 @@ function renewDue(expiresAt: string | null) {
 async function fetchVerificationState(
   businessId: string
 ): Promise<{ state: State } | { error: string }> {
-  const res = await fetch(`/api/businesses/${businessId}/verification`, { cache: "no-store" });
-  if (!res.ok) return { error: await readError(res) };
-  return { state: (await res.json()) as State };
+  try {
+    const res = await fetch(`/api/businesses/${businessId}/verification`, { cache: "no-store" });
+    if (!res.ok) return { error: await readError(res) };
+    return { state: (await res.json()) as State };
+  } catch {
+    return { error: "Could not load verification status. Check your connection and try again." };
+  }
 }
 
 async function readError(res: Response) {
@@ -231,6 +235,7 @@ function Thread({
 }) {
   const [body, setBody] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = caseItem.status === "pending" || caseItem.status === "info_requested";
@@ -242,16 +247,22 @@ function Thread({
     form.set("caseId", caseItem.id);
     if (body.trim()) form.set("body", body.trim());
     if (file) form.set("file", file);
-    const res = await fetch(`/api/businesses/${businessId}/verification/messages`, {
-      method: "POST",
-      headers: withCsrfHeaders(),
-      body: form,
-    });
-    setBusy(false);
-    if (!res.ok) return setError(await readError(res));
-    setBody("");
-    setFile(null);
-    onSent();
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/messages`, {
+        method: "POST",
+        headers: withCsrfHeaders(),
+        body: form,
+      });
+      if (!res.ok) return setError(await readError(res));
+      setBody("");
+      setFile(null);
+      setFileInputKey((k) => k + 1);
+      onSent();
+    } catch {
+      setError("Could not send your message. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -289,6 +300,7 @@ function Thread({
               Attach a new document
             </Label>
             <Input
+              key={fileInputKey}
               id={`reply-file-${caseItem.id}`}
               type="file"
               accept={
@@ -348,16 +360,21 @@ function RepresentativeSteps({
   async function call(body: Record<string, unknown>) {
     setBusy(true);
     setMessage(null);
-    const res = await fetch(`/api/businesses/${businessId}/verification/work-email`, {
-      method: "POST",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ caseId: caseItem.id, ...body }),
-    });
-    setBusy(false);
-    if (!res.ok) return setMessage({ text: await readError(res), error: true });
-    if (body.action === "send")
-      setMessage({ text: "Code sent. Check your work inbox.", error: false });
-    onDone();
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/work-email`, {
+        method: "POST",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ caseId: caseItem.id, ...body }),
+      });
+      if (!res.ok) return setMessage({ text: await readError(res), error: true });
+      if (body.action === "send")
+        setMessage({ text: "Code sent. Check your work inbox.", error: false });
+      onDone();
+    } catch {
+      setMessage({ text: "Network error. Check your connection and try again.", error: true });
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (rep?.emailVerified) {
@@ -461,25 +478,31 @@ function CipcUpload({ businessId, onSubmitted }: { businessId: string; onSubmitt
     setBusy("reading");
     const form = new FormData();
     form.set("file", selected);
-    const res = await fetch(`/api/businesses/${businessId}/verification/cipc/preview`, {
-      method: "POST",
-      headers: withCsrfHeaders(),
-      body: form,
-    });
-    setBusy(null);
-    if (!res.ok) {
-      setError(await readError(res));
-      // If reading failed on our side (busy or down), the owner can still send
-      // the document; our team reads every file anyway. Upload errors (size,
-      // type) stay errors.
-      if (res.status === 429 || res.status >= 500) setPreview(UNREAD_PREVIEW);
-      return;
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/cipc/preview`, {
+        method: "POST",
+        headers: withCsrfHeaders(),
+        body: form,
+      });
+      if (!res.ok) {
+        setError(await readError(res));
+        // If reading failed on our side (busy or down), the owner can still send
+        // the document; our team reads every file anyway. Upload errors (size,
+        // type) stay errors.
+        if (res.status === 429 || res.status >= 500) setPreview(UNREAD_PREVIEW);
+        return;
+      }
+      const data = (await res.json()) as { preview: Preview };
+      setPreview(data.preview);
+      setNumber(data.preview.registrationNumber ?? "");
+      setRepresentative(data.preview.readable && !data.preview.ownerListedAs);
+      setUseOffice(data.preview.officeUsable && !data.preview.profileHasAddress);
+    } catch {
+      setError("Could not preview the PDF right now. You can still submit it for review.");
+      setPreview(UNREAD_PREVIEW);
+    } finally {
+      setBusy(null);
     }
-    const data = (await res.json()) as { preview: Preview };
-    setPreview(data.preview);
-    setNumber(data.preview.registrationNumber ?? "");
-    setRepresentative(data.preview.readable && !data.preview.ownerListedAs);
-    setUseOffice(data.preview.officeUsable && !data.preview.profileHasAddress);
   }
 
   // Drag a PDF onto the upload area; tapping it opens the file picker.
@@ -508,14 +531,19 @@ function CipcUpload({ businessId, onSubmitted }: { businessId: string; onSubmitt
     if (number.trim()) form.set("registrationNumber", number.trim());
     form.set("route", representative ? "representative" : "director");
     if (preview?.officeUsable && useOffice) form.set("useOfficeAsAddress", "1");
-    const res = await fetch(`/api/businesses/${businessId}/verification/cipc`, {
-      method: "POST",
-      headers: withCsrfHeaders(),
-      body: form,
-    });
-    setBusy(null);
-    if (!res.ok) return setError(await readError(res));
-    onSubmitted();
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/cipc`, {
+        method: "POST",
+        headers: withCsrfHeaders(),
+        body: form,
+      });
+      if (!res.ok) return setError(await readError(res));
+      onSubmitted();
+    } catch {
+      setError("Could not upload your document. Check your connection and try again.");
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
@@ -777,26 +805,35 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
   async function withdraw(caseId: string, what: string) {
     if (!window.confirm(`Cancel this ${what}? You can start again later.`)) return;
     setActionError(null);
-    const res = await fetch(`/api/businesses/${businessId}/verification/withdraw`, {
-      method: "POST",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ caseId }),
-    });
-    if (!res.ok) return setActionError(await readError(res));
-    void load();
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/withdraw`, {
+        method: "POST",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ caseId }),
+      });
+      if (!res.ok) return setActionError(await readError(res));
+      void load();
+    } catch {
+      setActionError("Network error. Check your connection and try again.");
+    }
   }
 
   async function renew() {
     setActionError(null);
     setRenewing(true);
-    const res = await fetch(`/api/businesses/${businessId}/verification/renew`, {
-      method: "POST",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: "{}",
-    });
-    setRenewing(false);
-    if (!res.ok) return setActionError(await readError(res));
-    void load();
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/renew`, {
+        method: "POST",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: "{}",
+      });
+      if (!res.ok) return setActionError(await readError(res));
+      void load();
+    } catch {
+      setActionError("Network error. Check your connection and try again.");
+    } finally {
+      setRenewing(false);
+    }
   }
 
   async function switchToRepresentative(caseId: string) {
@@ -807,38 +844,53 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
     )
       return;
     setActionError(null);
-    const res = await fetch(`/api/businesses/${businessId}/verification/route-switch`, {
-      method: "POST",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ caseId }),
-    });
-    if (!res.ok) return setActionError(await readError(res));
-    void load();
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/route-switch`, {
+        method: "POST",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ caseId }),
+      });
+      if (!res.ok) return setActionError(await readError(res));
+      void load();
+    } catch {
+      setActionError("Network error. Check your connection and try again.");
+    }
   }
 
   async function setOfficeVisibility(showFull: boolean) {
     setActionError(null);
     setSavingOffice(true);
-    const res = await fetch(`/api/businesses/${businessId}/verification/office-visibility`, {
-      method: "PATCH",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ showFull }),
-    }).finally(() => setSavingOffice(false));
-    if (!res.ok) return setActionError(await readError(res));
-    void load();
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/office-visibility`, {
+        method: "PATCH",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ showFull }),
+      });
+      if (!res.ok) return setActionError(await readError(res));
+      void load();
+    } catch {
+      setActionError("Network error. Check your connection and try again.");
+    } finally {
+      setSavingOffice(false);
+    }
   }
 
   async function link(sourceBusinessId: string) {
     setActionError(null);
     setLinking(sourceBusinessId);
-    const res = await fetch(`/api/businesses/${businessId}/verification/link`, {
-      method: "POST",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ sourceBusinessId }),
-    });
-    setLinking(null);
-    if (!res.ok) return setActionError(await readError(res));
-    void load();
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/verification/link`, {
+        method: "POST",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ sourceBusinessId }),
+      });
+      if (!res.ok) return setActionError(await readError(res));
+      void load();
+    } catch {
+      setActionError("Network error. Check your connection and try again.");
+    } finally {
+      setLinking(null);
+    }
   }
 
   if (loadError && !state) {

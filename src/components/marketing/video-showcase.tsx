@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, MapPin, MessageCircle, Pause, Phone, Play } from "lucide-react";
+import { BadgeCheck, MapPin, Pause, Phone, Play } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { cn } from "@/lib/utils";
 
 const LENGTH_SECONDS = 12;
@@ -145,7 +146,7 @@ export function VideoShowcase({ className }: { className?: string }) {
               Call
             </span>
             <span className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#25d366] py-2 text-brand-green-950">
-              <MessageCircle aria-hidden="true" className="h-3.5 w-3.5" />
+              <WhatsAppIcon aria-hidden="true" className="h-3.5 w-3.5" />
               WhatsApp
             </span>
           </div>

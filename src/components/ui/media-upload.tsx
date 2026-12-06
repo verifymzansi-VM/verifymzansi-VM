@@ -823,7 +823,7 @@ export function MediaUpload({
                     type="button"
                     disabled={disabled}
                     onClick={() => removeTile(tile)}
-                    className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white shadow-sm transition-colors hover:bg-brand-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
+                    className="absolute right-0.5 top-0.5 flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white shadow-sm transition-colors hover:bg-brand-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50 sm:right-1 sm:top-1 sm:h-8 sm:w-8"
                     aria-label={`Remove ${tile.name}`}
                     title="Remove"
                   >

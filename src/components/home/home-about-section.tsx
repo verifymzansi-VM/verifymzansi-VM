@@ -6,9 +6,9 @@ import { TrustPatchArt } from "@/components/trust/trust-patch";
 import { Button } from "@/components/ui/button";
 
 const STEPS = [
-  "Get your ID reviewed. Your first post is then free.",
-  "Post with photos or a short video. We review it before it goes live.",
-  "Buyers call, WhatsApp or send you an enquiry. No commission.",
+  "Get your ID reviewed once — your first post is free for 7 days.",
+  "Add photos or a short video. We review every post before it goes live.",
+  "Buyers call, WhatsApp or message you directly. We take zero commission.",
 ] as const;
 
 const LINKS = [

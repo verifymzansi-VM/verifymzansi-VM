@@ -142,66 +142,89 @@ export function CommunicationHub() {
   );
 
   async function markAllRead() {
-    const response = await fetch("/api/notifications", {
-      method: "PATCH",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ all: true }),
-    });
+    try {
+      const response = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ all: true }),
+      });
 
-    if (!response.ok) {
+      if (!response.ok) {
+        toast({
+          title: "Unable to mark all as read",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setNotifications((current) => current.map((item) => ({ ...item, read: true })));
+      setUnreadCount(0);
+    } catch {
       toast({
         title: "Unable to mark all as read",
+        description: "Check your connection and try again.",
         variant: "destructive",
       });
-      return;
     }
-
-    setNotifications((current) => current.map((item) => ({ ...item, read: true })));
-    setUnreadCount(0);
   }
 
   async function clearAll() {
-    const response = await fetch("/api/notifications", {
-      method: "DELETE",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ all: true }),
-    });
+    try {
+      const response = await fetch("/api/notifications", {
+        method: "DELETE",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ all: true }),
+      });
 
-    if (!response.ok) {
+      if (!response.ok) {
+        toast({
+          title: "Unable to clear activity",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setNotifications([]);
+      setUnreadCount(0);
+    } catch {
       toast({
         title: "Unable to clear activity",
+        description: "Check your connection and try again.",
         variant: "destructive",
       });
-      return;
     }
-
-    setNotifications([]);
-    setUnreadCount(0);
   }
 
   async function togglePreference(key: keyof OptionalPreferences, enabled: boolean) {
     setSavingKey(key);
+    try {
+      const response = await fetch("/api/communications/preferences", {
+        method: "PATCH",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ [key]: enabled }),
+      });
 
-    const response = await fetch("/api/communications/preferences", {
-      method: "PATCH",
-      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ [key]: enabled }),
-    });
+      const data = await response.json().catch(() => ({}) as Record<string, unknown>);
 
-    const data = await response.json().catch(() => ({}) as Record<string, unknown>);
+      if (!response.ok) {
+        toast({
+          title: "Unable to update preference",
+          description: (data.error as string) || "Please try again.",
+          variant: "destructive",
+        });
+        return;
+      }
 
-    if (!response.ok) {
+      setPreferences((current) => ({ ...current, [key]: enabled }));
+    } catch {
       toast({
         title: "Unable to update preference",
-        description: (data.error as string) || "Please try again.",
+        description: "Check your connection and try again.",
         variant: "destructive",
       });
+    } finally {
       setSavingKey(null);
-      return;
     }
-
-    setPreferences((current) => ({ ...current, [key]: enabled }));
-    setSavingKey(null);
   }
 
   return (

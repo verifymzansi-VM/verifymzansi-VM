@@ -82,6 +82,12 @@ export interface ShowroomCardCarouselProps {
    * size and move into the right part, with two side cards each way.
    */
   desktopAside?: ReactNode;
+  /**
+   * Preload the active card's image at high priority (default true). Set false
+   * when the carousel sits inside a desktop-only container (`hidden lg:block`)
+   * so phones do not waste bandwidth preloading hidden images.
+   */
+  prioritizeActiveImage?: boolean;
 }
 
 /* ── Constants ─────────────────────────────────────────────── */
@@ -264,6 +270,7 @@ export function ShowroomCardCarousel({
   sideCards,
   onActiveItemChange,
   desktopAside,
+  prioritizeActiveImage = true,
 }: ShowroomCardCarouselProps) {
   const split = Boolean(desktopAside);
   const carouselItems = items.slice(0, DESKTOP_SHOWROOM_ITEM_LIMIT);
@@ -951,8 +958,14 @@ export function ShowroomCardCarousel({
         sectionClassName={SECTION_SPACING}
         extraClassName={className}
         background={background}
+        aside={desktopAside}
       >
-        <div className="container-page flex items-center justify-center lg:h-full">
+        <div
+          className={cn(
+            "container-page flex items-center justify-center lg:h-full",
+            split && "lg:ml-[42%] lg:mr-0 lg:w-[58%] lg:max-w-none"
+          )}
+        >
           <div className="flex w-full max-w-5xl flex-col items-center gap-6 sm:gap-8 lg:flex-row lg:justify-center lg:gap-14">
             {/* No posts yet: the card's dark tile with the shield, never stand-in artwork. */}
             <div className={cn(CARD_W, "shrink-0")}>
@@ -1103,7 +1116,7 @@ export function ShowroomCardCarousel({
                 focalY={item.focalY}
                 mediaWidth={item.mediaWidth}
                 mediaHeight={item.mediaHeight}
-                priority={offset === 0}
+                priority={prioritizeActiveImage && offset === 0}
                 mediaSizes="(max-width: 767px) and (max-height: 650px) and (orientation: portrait) 200px, (max-width: 767px) 260px, (max-width: 1023px) 300px, 440px"
                 deferVideoLoadUntilPlay
                 videoMode={offset === 0 ? "ambient" : undefined}

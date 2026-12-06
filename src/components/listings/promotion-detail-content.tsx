@@ -16,7 +16,6 @@ import {
   Globe,
   MapPin,
   Maximize2,
-  MessageCircle,
   Music2,
   Phone,
   Play,
@@ -25,6 +24,7 @@ import {
   Users,
   UtensilsCrossed,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1291,7 +1291,7 @@ export function PromotionDetailContent({
                 target="_blank"
                 rel="noopener noreferrer nofollow ugc"
               >
-                <MessageCircle className="h-4 w-4" />
+                <WhatsAppIcon className="h-4 w-4" />
                 WhatsApp
               </a>
             </Button>

@@ -34,7 +34,7 @@ export default async function SponsorsPage() {
         <InfoHero
           title="Business Sponsors"
           accent="and who they support."
-          description="Chambers, municipalities, enterprise-development programmes and companies that support local businesses on VerifyMzansi."
+          description="Organisations that support local businesses on VerifyMzansi."
           breadcrumbs={[{ label: "Business Sponsors" }]}
           actions={
             <>

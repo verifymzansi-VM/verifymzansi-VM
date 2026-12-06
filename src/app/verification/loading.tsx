@@ -12,8 +12,8 @@ export default function VerificationLoading() {
           <Skeleton className="h-3.5 w-40" />
           <Skeleton className="h-9 w-56" />
           <Skeleton className="h-4 w-full max-w-md" />
-          <div className="grid grid-cols-5 gap-2 pt-2">
-            {Array.from({ length: 5 }, (_, index) => (
+          <div className="grid grid-cols-4 gap-2 pt-2">
+            {Array.from({ length: 4 }, (_, index) => (
               <div key={index} className="flex flex-col items-center gap-2">
                 <Skeleton className="h-9 w-9 rounded-full" />
                 <Skeleton className="h-3 w-12" />

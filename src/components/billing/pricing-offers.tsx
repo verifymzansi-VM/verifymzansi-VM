@@ -332,10 +332,11 @@ function MultiListingPanel() {
 function SponsorIncludes() {
   return (
     <>
-      <Bullet>A branded programme showcase</Bullet>
       <Bullet>A &ldquo;Supported by&rdquo; label, with your written permission</Bullet>
-      <Bullet>An activity summary every 30 days and a term-end report</Bullet>
-      <Bullet>{`Up to ${SPONSOR_PROGRAMME_ADMINS} administrators approve who joins`}</Bullet>
+      <Bullet>
+        A report of totals in your console: live posts, places used, views and enquiries
+      </Bullet>
+      <Bullet>{`Up to ${SPONSOR_PROGRAMME_ADMINS} administrators decide who joins`}</Bullet>
     </>
   );
 }
@@ -361,7 +362,7 @@ function SponsorsPanel() {
             subline={`${formatPlanPrice(row.price180Cents)} for 180 days`}
             bullets={
               <>
-                <Bullet>{`A free profile for up to ${row.capacity} businesses`}</Bullet>
+                <Bullet>{`Sponsored places for up to ${row.capacity} businesses`}</Bullet>
                 <SponsorIncludes />
               </>
             }
@@ -383,8 +384,8 @@ function SponsorsPanel() {
         />
       </div>
       <FootNote>
-        For chambers, municipalities, development programmes and companies. Each business owner
-        still passes our ID review.{" "}
+        For organisations supporting local businesses. Each business owner still passes our ID
+        review.{" "}
         <Link href="/advertise#programmes" className={linkClass}>
           What a programme includes
         </Link>

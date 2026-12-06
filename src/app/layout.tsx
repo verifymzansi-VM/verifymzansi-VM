@@ -61,8 +61,8 @@ const THEME_BOOTSTRAP = `
 // Paint the document canvas even before the body or external styles arrive.
 // Fallback colors match the --background tokens in globals.css.
 const THEME_CANVAS_CSS = `
-html { background-color: hsl(var(--background, 60 14% 96%)); }
-html.dark { background-color: hsl(var(--background, 156 20% 5%)); }
+html { background-color: hsl(var(--background, 60 11.1% 96.5%)); }
+html.dark { background-color: hsl(var(--background, 210 10.5% 7.5%)); }
 `;
 
 const TURBOPACK_NAME_POLYFILL =
@@ -232,9 +232,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Required on iOS Safari & standalone PWA so env(safe-area-inset-*) reports
+  // real notch, Dynamic Island, and Home Indicator insets instead of 0px.
+  viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f7f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#032820" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f7f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#111315" },
   ],
 };
 

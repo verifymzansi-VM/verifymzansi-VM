@@ -5,12 +5,12 @@ import { Globe, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  FacebookIcon,
-  InstagramIcon,
-  TikTokIcon,
-  XIcon,
-  YouTubeIcon,
-} from "@/components/icons/social-icons";
+  FacebookBrandIcon,
+  InstagramBrandIcon,
+  TikTokBrandIcon,
+  XBrandIcon,
+  YouTubeBrandIcon,
+} from "@/components/icons/social-brand-icons";
 import { cn } from "@/lib/utils";
 
 export type OnlinePresenceField =
@@ -31,7 +31,7 @@ type FieldConfig = {
   label: string;
   placeholder: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  iconClass: string;
+  iconClass?: string;
 };
 
 const LINK_FIELDS: FieldConfig[] = [
@@ -56,40 +56,35 @@ const LINK_FIELDS: FieldConfig[] = [
     errorKey: "socialFacebook",
     label: "Facebook",
     placeholder: "https://facebook.com/yourpage",
-    icon: FacebookIcon,
-    iconClass: "bg-[#1877F2] text-white",
+    icon: FacebookBrandIcon,
   },
   {
     field: "socialInstagram",
     errorKey: "socialInstagram",
     label: "Instagram",
     placeholder: "https://instagram.com/yourname",
-    icon: InstagramIcon,
-    iconClass: "bg-gradient-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white",
+    icon: InstagramBrandIcon,
   },
   {
     field: "socialTwitter",
     errorKey: "socialTwitter",
     label: "X (Twitter)",
     placeholder: "https://x.com/yourname",
-    icon: XIcon,
-    iconClass: "bg-black text-white dark:bg-white dark:text-black",
+    icon: XBrandIcon,
   },
   {
     field: "socialTiktok",
     errorKey: "socialTiktok",
     label: "TikTok",
     placeholder: "https://tiktok.com/@yourname",
-    icon: TikTokIcon,
-    iconClass: "bg-black text-white dark:bg-white dark:text-black",
+    icon: TikTokBrandIcon,
   },
   {
     field: "socialYoutube",
     errorKey: "socialYoutube",
     label: "YouTube",
     placeholder: "https://youtube.com/@yourchannel",
-    icon: YouTubeIcon,
-    iconClass: "bg-[#FF0000] text-white",
+    icon: YouTubeBrandIcon,
   },
 ];
 
@@ -141,15 +136,19 @@ export function OnlinePresenceFields({
               className={cn("space-y-1.5", field === "mapDirections" && "sm:col-span-2")}
             >
               <Label htmlFor={field} className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-                    iconClass
-                  )}
-                  aria-hidden="true"
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                </span>
+                {iconClass ? (
+                  <span
+                    className={cn(
+                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+                      iconClass
+                    )}
+                    aria-hidden="true"
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                ) : (
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                )}
                 {label}{" "}
                 <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
               </Label>

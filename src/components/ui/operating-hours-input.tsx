@@ -84,12 +84,15 @@ export function OperatingHoursInput({
   return (
     <div className="space-y-2 rounded-xl border border-border bg-card p-3">
       <div className="flex min-h-6 items-center justify-between gap-2">
-        <Label
-          htmlFor={`${id}-open`}
-          className={cn("text-sm font-semibold", closed && "text-muted-foreground")}
-        >
-          {label}
-        </Label>
+        {!closed && open !== "appointment" ? (
+          <Label htmlFor={`${id}-open`} className="text-sm font-semibold">
+            {label}
+          </Label>
+        ) : (
+          <span className={cn("text-sm font-semibold", closed && "text-muted-foreground")}>
+            {label}
+          </span>
+        )}
 
         {!hideClosed && (
           <label
@@ -101,7 +104,13 @@ export function OperatingHoursInput({
               type="checkbox"
               checked={closed}
               aria-label={`${label} closed`}
-              onChange={(e) => onClosedChange(e.target.checked)}
+              onChange={(e) => {
+                if (e.target.checked && open === "appointment") {
+                  onOpenChange("");
+                  onCloseChange("");
+                }
+                onClosedChange(e.target.checked);
+              }}
               className="h-4 w-4 rounded accent-foreground"
             />
             Closed
