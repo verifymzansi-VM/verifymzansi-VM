@@ -192,16 +192,6 @@ export function PostingButtons({
               <li key={id} className="flex flex-wrap gap-2">
                 <Button
                   type="button"
-                  variant="tinted"
-                  className={TOUCH}
-                  disabled={disabled}
-                  aria-label={`Confirm removed from ${label}: ${title}`}
-                  onClick={() => change(id, "clear")}
-                >
-                  Confirm removed from {label}
-                </Button>
-                <Button
-                  type="button"
                   variant="outline"
                   className={TOUCH}
                   disabled={disabled}
@@ -209,6 +199,16 @@ export function PostingButtons({
                   onClick={() => setConfirming(null)}
                 >
                   Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="tinted"
+                  className={TOUCH}
+                  disabled={disabled}
+                  aria-label={`Confirm removed from ${label}: ${title}`}
+                  onClick={() => change(id, "clear")}
+                >
+                  Confirm removed from {label}
                 </Button>
               </li>
             );

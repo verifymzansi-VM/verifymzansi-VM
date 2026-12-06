@@ -91,10 +91,11 @@ function saDayMonthYear(date: Date | string): string {
   return `${short.split(" ").slice(1).join(" ")} ${formatSaLongDate(date).split(" ").pop()}`;
 }
 
-/** Ends a part without trailing spaces or punctuation that would sit before a
- * separator (". ·"); a question or exclamation mark stays. */
+/** Ends a part without trailing spaces or separator-like punctuation that
+ * would sit before a separator (", ·"); a full stop (an abbreviation such as
+ * "Co."), question or exclamation mark stays, so the poster's words are kept. */
 function tidy(value: string | null): string | null {
-  const text = value?.replace(/[\s.,;:·|\-–—]+$/u, "").trim();
+  const text = value?.replace(/[\s,;:·|\-–—]+$/u, "").trim();
   return text || null;
 }
 
@@ -130,7 +131,9 @@ export function buildSocialCaption(input: SocialCaptionInput, link: string) {
     ...cautionWords(input.title).map((word) => ({ field: "title" as const, word })),
     ...cautionWords(input.city).map((word) => ({ field: "town" as const, word })),
   ];
-  return { caption: `${parts.join(" · ")}. Listed on VerifyMzansi: ${link}`, cautions };
+  const body = parts.join(" · ");
+  const stop = /[.!?]$/u.test(body) ? "" : ".";
+  return { caption: `${body}${stop} Listed on VerifyMzansi: ${link}`, cautions };
 }
 
 /** The card's note for one caution word. */

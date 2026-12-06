@@ -109,7 +109,7 @@ test.describe("staff social sharing", () => {
     await expect(card).toHaveCount(1);
 
     // The caption carries the Facebook link; each account has a copy button.
-    const caption = card.getByLabel(`Caption for ${post.title}`);
+    const caption = card.getByRole("textbox", { name: `Caption for ${post.title}` });
     await expect(caption).toHaveValue(
       new RegExp(
         `^${post.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} · .*Listed on VerifyMzansi: .*\\?utm_source=facebook&utm_medium=social&utm_campaign=customer-post$`
@@ -131,6 +131,15 @@ test.describe("staff social sharing", () => {
     expect(file.headers()["content-disposition"]).toMatch(
       /^attachment; filename="[a-z0-9-]+-photo-1\.(jpg|png|webp|avif|gif)"$/
     );
+
+    // A retry after a failed attempt finds the earlier Facebook mark: clear it
+    // first (on a share card the clear needs no confirm step).
+    if (latestMark("facebook") === "posted") {
+      const clear = card.getByRole("button", { name: `Removed from Facebook: ${post.title}` });
+      await hydrated(clear);
+      await clear.click();
+      await expect.poll(() => latestMark("facebook")).toBe("removed");
+    }
 
     // Mark as posted on Facebook.
     const markButton = card.getByRole("button", {

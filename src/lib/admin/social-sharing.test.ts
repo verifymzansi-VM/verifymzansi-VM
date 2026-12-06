@@ -120,13 +120,19 @@ describe("buildSocialCaption", () => {
     expect(caption.replace(link, "")).not.toMatch(/\b(verified|trusted|guaranteed|safe)\b/i);
   });
 
-  it("drops trailing punctuation before a separator", () => {
+  it("drops trailing separator-like punctuation but keeps the poster's full stops", () => {
     expect(
       buildSocialCaption(
         { title: "Fire cabinet.", area: "market", city: "Durban, ", price: null, priceOn },
         link
       ).caption
-    ).toBe(`Fire cabinet · Mzansi Market · Durban. Listed on VerifyMzansi: ${link}`);
+    ).toBe(`Fire cabinet. · Mzansi Market · Durban. Listed on VerifyMzansi: ${link}`);
+    expect(
+      buildSocialCaption(
+        { title: "Movers", area: "business", city: "Smith & Co.", price: null, priceOn },
+        link
+      ).caption
+    ).toBe(`Movers · Mzansi Business · Smith & Co. Listed on VerifyMzansi: ${link}`);
     expect(
       buildSocialCaption(
         { title: "Is it here?", area: "market", city: null, price: null, priceOn },
