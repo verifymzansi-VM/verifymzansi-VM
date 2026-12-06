@@ -125,7 +125,12 @@ function probeVideo(input) {
     { encoding: "utf8", timeout: 30_000 }
   );
   const out = probe.stdout ?? "";
-  const field = (name) => new RegExp(`^${name}=(.*)$`, "m").exec(out)?.[1]?.trim() ?? "";
+  const lines = out.split(/\r?\n/);
+  const field = (name) => {
+    const prefix = `${name}=`;
+    const line = lines.find((entry) => entry.startsWith(prefix));
+    return line ? line.slice(prefix.length).trim() : "";
+  };
   const [num, den] = (/avg_frame_rate=(\d+)\/(\d+)/.exec(out) ?? []).slice(1).map(Number);
   return {
     hdr: /color_transfer=(smpte2084|arib-std-b67)/.test(out),
