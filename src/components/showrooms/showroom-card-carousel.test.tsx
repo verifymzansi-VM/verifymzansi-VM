@@ -635,3 +635,53 @@ describe("auto-advance (autoplay)", () => {
     expect(screen.getByText("Slide 1 of 3")).toBeInTheDocument();
   });
 });
+
+describe("ShowroomCardCarousel desktop aside", () => {
+  it("renders the aside in the showroom and moves the cards right on desktop", () => {
+    render(
+      <ShowroomCardCarousel items={mockItems} desktopAside={<p>Welcome beside the cards</p>} />
+    );
+
+    const section = screen.getByLabelText("Showroom carousel");
+    expect(section).toContainElement(screen.getByText("Welcome beside the cards"));
+    const coverflow = screen.getByLabelText("Carousel slides");
+    expect(coverflow.className).toContain("lg:ml-[42%]");
+    expect(coverflow.className).toContain("lg:w-[58%]");
+    expect(screen.getByRole("button", { name: "Previous slide" }).className).toContain(
+      "left-[calc(42%+1rem)]"
+    );
+  });
+
+  it("keeps every card at the shared card size", () => {
+    render(<ShowroomCardCarousel items={expandedItems} desktopAside={<span />} />);
+
+    for (const slide of screen.getAllByRole("group", { hidden: true })) {
+      expect(slide.className).toContain("showroom-card-frame");
+    }
+  });
+
+  it("shows two side cards each way on desktop instead of three", () => {
+    // Desktop visibility of the slide at a given position, as the CSS reads it.
+    const desktopVisibility = (container: HTMLElement, index: number) =>
+      container
+        .querySelector<HTMLElement>(`[data-showroom-index="${index}"]`)
+        ?.style.getPropertyValue("--slide-desktop-visibility");
+
+    const plain = render(<ShowroomCardCarousel items={expandedItems} />);
+    expect(desktopVisibility(plain.container, 3)).toBe("visible");
+    plain.unmount();
+
+    const split = render(<ShowroomCardCarousel items={expandedItems} desktopAside={<span />} />);
+    expect(desktopVisibility(split.container, 2)).toBe("visible");
+    expect(desktopVisibility(split.container, 3)).toBe("hidden");
+    expect(desktopVisibility(split.container, 12)).toBe("hidden");
+    expect(desktopVisibility(split.container, 13)).toBe("visible");
+  });
+
+  it("leaves the layout unchanged without an aside", () => {
+    render(<ShowroomCardCarousel items={mockItems} />);
+
+    expect(screen.getByLabelText("Carousel slides").className).not.toContain("lg:ml-[42%]");
+    expect(screen.getByRole("button", { name: "Previous slide" }).className).toContain("left-4");
+  });
+});
