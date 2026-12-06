@@ -6209,7 +6209,7 @@ video posts playing muted in turn. Also changed, outside the checked scope:
 `e2e/foundation/showroom-behaviour.spec.ts` and
 `e2e/foundation/public-pages.spec.ts` (the welcome instead of the carousel).
 
-Decision: approved by owner 2026-12-06 (category welcome plan approved in words: "I think your approach is good"; final design approved after three preview rounds, phone button "Swipe through …").
+Decision: approved by owner 2026-12-06 (category welcome plan approved in words: "I think your approach is good"; final design approved after three preview rounds, phone button "Swipe through …"). The two changes made while fixing CI, an area with no posts shows no main button in its welcome so the listings' empty box is the one main button, and a taller Business sample video in the media-fit browser test, were approved by the owner on 2026-12-06 (answer: "Approve both").
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
