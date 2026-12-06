@@ -365,7 +365,7 @@ function Preview({ title, file }: { title: string; file: SocialShareFile }) {
       width={file.width ?? 400}
       height={file.height ?? 400}
       sizes="(min-width: 1024px) 200px, 45vw"
-      className="aspect-square w-full rounded-lg bg-muted object-cover"
+      className="aspect-square w-full rounded-lg bg-muted object-contain"
     />
   );
 }
