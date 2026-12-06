@@ -85,7 +85,9 @@ const routes: MediaRoute[] = [
           featured_until: null,
           service_areas: null,
           media_width: 720,
-          media_height: 1600,
+          // Clearly tall: the phone card's 9:16 frame would crop it by 29%, past
+          // the player's 20% smart-fit threshold, so it must be shown whole.
+          media_height: 1800,
         },
       ],
       total: 1,
