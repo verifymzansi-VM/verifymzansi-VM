@@ -613,9 +613,7 @@ test.describe("phone layout", () => {
     await expect(page.getByRole("heading", { level: 1, name: /^mzansi market$/i })).toBeVisible();
     const bottomNav = page.getByRole("navigation", { name: "Main", exact: true });
     await expect(bottomNav).toBeVisible();
-    const showroomTitle = page
-      .locator('section[aria-roledescription="carousel"] h3:visible')
-      .first();
+    const showroomTitle = page.locator('[data-testid="category-showroom"] h2:visible').first();
     await showroomTitle.scrollIntoViewIfNeeded();
     await expect(showroomTitle).toBeVisible();
     const headerBottom = await page

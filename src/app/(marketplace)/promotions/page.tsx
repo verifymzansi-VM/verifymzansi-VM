@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import { HomeProgrammeShowcase } from "@/components/home/home-programme-showcase";
 import { Suspense } from "react";
-import { tourismEventsShowroomBackground } from "@/components/showrooms/showroom-backgrounds";
-import { StreamedShowroom } from "@/components/showrooms/streamed-showroom";
+import { CategoryShowroom } from "@/components/showrooms/category-showroom";
 import { DisableMobileAutoplay } from "@/contexts/autoplay-policy-context";
 
 import { OfficialSocialLinks } from "@/components/shared/official-social-links";
@@ -51,22 +50,8 @@ export default async function PromotionsPage() {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
-        {/* ── Card Carousel Showroom: tourism businesses and events share one fair rotation ── */}
-        <StreamedShowroom
-          feed="tourism"
-          surface="showroom:tourism"
-          emptyTitle="Tourism & Events"
-          emptyDescription={categorySeo.description}
-          emptyItem={{
-            id: "tourism-events-empty",
-            type: "promotion",
-            href: "/post/create-tourism",
-            title: "Tourism & Events",
-            description: categorySeo.description,
-            location: "South Africa",
-          }}
-          background={tourismEventsShowroomBackground}
-        />
+        {/* ── Category welcome (the swiping showroom stays on the home page) ── */}
+        <CategoryShowroom vertical="tourism" />
 
         <Suspense fallback={null}>
           <HomeProgrammeShowcase placement="tourism" />

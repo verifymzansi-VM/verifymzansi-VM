@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import { HomeProgrammeShowcase } from "@/components/home/home-programme-showcase";
 import { Suspense } from "react";
-import { mzansiMarketShowroomBackground } from "@/components/showrooms/showroom-backgrounds";
-import { StreamedShowroom } from "@/components/showrooms/streamed-showroom";
+import { CategoryShowroom } from "@/components/showrooms/category-showroom";
+import { CATEGORY_LISTINGS_ID } from "@/components/showrooms/category-showroom-content";
 import { PageHeader } from "@/components/layout";
 import { DisableMobileAutoplay } from "@/contexts/autoplay-policy-context";
 import { ListingFilterSidebar } from "@/components/listings/listing-filter-sidebar";
@@ -59,21 +59,18 @@ export default async function MzansiMarketPage() {
           <MarketplaceUrlFilterSync />
         </Suspense>
 
-        {/* ── Card Carousel Showroom ─────────────── */}
-        <StreamedShowroom
-          feed="market"
-          surface="showroom:market"
-          emptyTitle="Mzansi Market"
-          emptyDescription={categorySeo.description}
-          background={mzansiMarketShowroomBackground}
-        />
+        {/* ── Category welcome (the swiping showroom stays on the home page) ── */}
+        <CategoryShowroom vertical="market" />
 
         <Suspense fallback={null}>
           <HomeProgrammeShowcase placement="market" />
         </Suspense>
 
         {/* ── Main Content ─────────────────────────────────── */}
-        <div className="container-page py-8 space-y-7 lg:py-10">
+        <div
+          id={CATEGORY_LISTINGS_ID}
+          className="container-page scroll-mt-36 py-8 space-y-7 lg:scroll-mt-24 lg:py-10"
+        >
           {/* Compact mobile header */}
           <div className="flex items-center justify-between lg:hidden">
             <h1 className="font-display text-lg font-bold tracking-tight">

@@ -71,6 +71,13 @@ export interface ShowroomCardCarouselProps {
    */
   surface?: string;
   /**
+   * Most cards shown on each side of the front card. Left out, the screen
+   * width decides (1 on phones, 2 on tablets, 3 on desktop), as on the home page.
+   */
+  sideCards?: number;
+  /** Told which post is at the front each time it changes. */
+  onActiveItemChange?: (item: CarouselItem | undefined) => void;
+  /**
    * Desktop-only content on the left (the home welcome). The cards keep their
    * size and move into the right part, with two side cards each way.
    */
@@ -120,9 +127,10 @@ function getSlideFrame(
   position: number,
   count: number,
   width: number,
+  sideCards?: number,
   split = false
 ) {
-  const maxDepth = width < 768 ? 1 : width < 1024 ? 2 : split ? 2 : 3;
+  const maxDepth = sideCards ?? (width < 768 ? 1 : width < 1024 ? 2 : split ? 2 : 3);
   const xStops = [0, width < 768 ? 23 : 39, 72, 106, 140];
   const scales = [1, width < 1024 ? 0.91 : 0.86, 0.72, 0.55, 0.45];
   const yStops = [0, width >= 1024 ? -8 : 0, 8, 16, 20];
@@ -147,14 +155,19 @@ function getSlideFrame(
   };
 }
 
-function getInitialSlideStyle(index: number, count: number, split = false): CSSProperties {
+function getInitialSlideStyle(
+  index: number,
+  count: number,
+  sideCards?: number,
+  split = false
+): CSSProperties {
   const style: Record<string, string> = {};
   for (const [breakpoint, width] of [
     ["mobile", 0],
     ["tablet", 768],
     ["desktop", 1024],
   ] as const) {
-    const frame = getSlideFrame(index, 0, count, width, split);
+    const frame = getSlideFrame(index, 0, count, width, sideCards, split);
     style[`--slide-${breakpoint}-transform`] = frame.transform;
     style[`--slide-${breakpoint}-opacity`] = frame.opacity;
     style[`--slide-${breakpoint}-visibility`] = frame.visibility;
@@ -248,6 +261,8 @@ export function ShowroomCardCarousel({
   emptyDescription = "Explore business profiles, listings, tourism, and events.",
   background,
   surface = "showroom",
+  sideCards,
+  onActiveItemChange,
   desktopAside,
 }: ShowroomCardCarouselProps) {
   const split = Boolean(desktopAside);
@@ -803,6 +818,10 @@ export function ShowroomCardCarousel({
 
   const displayIndex = normalizedActiveIndex;
   const activeIsVideo = isVideoItem(carouselItems[displayIndex]);
+  const activeItem = carouselItems[displayIndex];
+  useEffect(() => {
+    onActiveItemChange?.(activeItem);
+  }, [onActiveItemChange, activeItem]);
 
   useEffect(() => {
     videoEndedRef.current = false;
@@ -899,6 +918,7 @@ export function ShowroomCardCarousel({
           current,
           count,
           viewportWidth,
+          sideCards,
           split
         );
         const previous = painted.get(card);
@@ -919,7 +939,7 @@ export function ShowroomCardCarousel({
       unsubscribe();
       window.removeEventListener("resize", handleResize);
     };
-  }, [position, count, displayIndex, split]);
+  }, [position, count, displayIndex, sideCards, split]);
 
   useEffect(() => () => position.stop(), [position]);
 
@@ -1046,7 +1066,7 @@ export function ShowroomCardCarousel({
                 // GPU memory and causes jank.
                 "showroom-slide absolute left-1/2 top-0"
               )}
-              style={getInitialSlideStyle(i, count, split)}
+              style={getInitialSlideStyle(i, count, sideCards, split)}
               data-showroom-index={i}
               data-showroom-layer={
                 offset === 0 ? "active" : Math.abs(offset) <= 3 ? "stack" : "offscreen"

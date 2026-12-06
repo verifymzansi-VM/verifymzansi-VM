@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import { HomeProgrammeShowcase } from "@/components/home/home-programme-showcase";
 import { SponsorStrip } from "@/components/organisations/sponsor-strip";
-import { mzansiBusinessShowroomBackground } from "@/components/showrooms/showroom-backgrounds";
-import { StreamedShowroom } from "@/components/showrooms/streamed-showroom";
+import { CategoryShowroom } from "@/components/showrooms/category-showroom";
+import { CATEGORY_LISTINGS_ID } from "@/components/showrooms/category-showroom-content";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout";
 import { DisableMobileAutoplay } from "@/contexts/autoplay-policy-context";
@@ -63,22 +63,8 @@ export default async function MzansiBusinessPage() {
           <MzansiBusinessFilterSync />
         </Suspense>
 
-        {/* ── Card Carousel Showroom ─────────────── */}
-        <StreamedShowroom
-          feed="business"
-          surface="showroom:business"
-          emptyTitle="Mzansi Business"
-          emptyDescription={categorySeo.description}
-          emptyItem={{
-            id: "mzansi-business-empty",
-            type: "business",
-            href: "/post/create-business",
-            title: "Mzansi Business",
-            description: categorySeo.description,
-            location: "South Africa",
-          }}
-          background={mzansiBusinessShowroomBackground}
-        />
+        {/* ── Category welcome (the swiping showroom stays on the home page) ── */}
+        <CategoryShowroom vertical="business" />
 
         {/* Business Sponsors: a separate band after the showroom, never inside it. */}
         <Suspense fallback={null}>
@@ -90,7 +76,10 @@ export default async function MzansiBusinessPage() {
         </Suspense>
 
         {/* ── Main Content ─────────────────────────────────── */}
-        <div className="container-page py-8 space-y-7 lg:py-10">
+        <div
+          id={CATEGORY_LISTINGS_ID}
+          className="container-page scroll-mt-36 py-8 space-y-7 lg:scroll-mt-24 lg:py-10"
+        >
           {/* Compact mobile header */}
           <div className="flex items-center justify-between lg:hidden">
             <h1 className="font-display text-lg font-bold tracking-tight">Mzansi Business</h1>

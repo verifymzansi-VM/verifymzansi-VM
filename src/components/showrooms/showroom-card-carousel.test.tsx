@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { AutoplayPolicyProvider } from "@/contexts/autoplay-policy-context";
 import {
@@ -159,6 +159,28 @@ describe("ShowroomCardCarousel", () => {
 
     const centerSlide = screen.getByRole("group", { name: "1 of 3" });
     expect(centerSlide.className).toContain("showroom-card-frame");
+  });
+
+  it("shows three cards on each side on desktop unless told to show fewer", () => {
+    const desktopVisibility = (container: HTMLElement, index: number) =>
+      container
+        .querySelector<HTMLElement>(`[data-showroom-index="${index}"]`)!
+        .style.getPropertyValue("--slide-desktop-visibility");
+    const homepage = render(<ShowroomCardCarousel items={expandedItems} />);
+    expect(desktopVisibility(homepage.container, 3)).toBe("visible");
+    homepage.unmount();
+
+    const area = render(<ShowroomCardCarousel items={expandedItems} sideCards={1} />);
+    expect(desktopVisibility(area.container, 1)).toBe("visible");
+    expect(desktopVisibility(area.container, 3)).toBe("hidden");
+  });
+
+  it("reports the post at the front as it changes", async () => {
+    const onActiveItemChange = vi.fn();
+    render(<ShowroomCardCarousel items={mockItems} onActiveItemChange={onActiveItemChange} />);
+    expect(onActiveItemChange).toHaveBeenLastCalledWith(mockItems[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+    await waitFor(() => expect(onActiveItemChange).toHaveBeenLastCalledWith(mockItems[1]));
   });
 
   it("renders slide groups with positional labels", () => {
