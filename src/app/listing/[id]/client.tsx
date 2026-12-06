@@ -7,7 +7,7 @@ import Image from "next/image";
 import { ChevronLeft, ChevronRight, Maximize2, Play, RotateCcw, AlertTriangle } from "lucide-react";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { cn } from "@/lib/utils";
-import { normalizeMediaUrls } from "@/lib/utils/media-url";
+import { normalizeMediaUrls, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { ProfileVideoPlayer } from "@/components/ui/profile-video-player";
 import { leaveFullscreen } from "@/lib/utils/fullscreen";
 import { useHorizontalSwipeNavigation } from "@/hooks/use-horizontal-swipe-navigation";
@@ -85,7 +85,7 @@ export function ListingDetailClient({
 }: ListingDetailClientProps) {
   useTrackContentView(listingId, "listing", trackView, onViewRecorded);
   const normalizedPhotos = normalizeMediaUrls(photos).filter(Boolean);
-  const normalizedVideos = normalizeMediaUrls(videos).filter(Boolean);
+  const normalizedVideos = videos.map(normalizeVideoUrl).filter(Boolean);
   const orderedMedia = useMemo(() => {
     const sourceOrderedMedia: MediaItem[] =
       photoCount != null

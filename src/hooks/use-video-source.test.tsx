@@ -146,4 +146,55 @@ describe("useVideoSource", () => {
     });
     expect(renderHook(() => useVideoSource(undefined)).result.current.src).toBeUndefined();
   });
+
+  it("ignores MEDIA_ERR_ABORTED so transient scroll/abort cancellations never disable light copy", async () => {
+    setConnection({ type: "cellular" });
+    const { useVideoSource } = await load();
+    const hook = renderHook(() => useVideoSource(video));
+    const element = document.createElement("video");
+    element.src = light;
+    Object.defineProperty(element, "error", { configurable: true, value: { code: 1 } });
+    document.body.append(element);
+    act(() => {
+      element.dispatchEvent(new Event("error"));
+    });
+    expect(hook.result.current).toEqual({ src: light, canChoose: true, hd: false });
+    element.remove();
+  });
+
+  it("clamps resume time and mutes on NotAllowedError when switching quality while unmuted", async () => {
+    setConnection({ type: "cellular" });
+    const { chooseVideoQuality, useVideoSource } = await load();
+    renderHook(() => useVideoSource(video));
+    const element = document.createElement("video");
+    element.src = light;
+    element.muted = false;
+    Object.defineProperty(element, "currentTime", {
+      configurable: true,
+      writable: true,
+      value: 45,
+    });
+    Object.defineProperty(element, "duration", { configurable: true, value: 30 });
+    Object.defineProperty(element, "paused", { configurable: true, value: false });
+    const play = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("gesture required", "NotAllowedError"))
+      .mockResolvedValueOnce(undefined);
+    element.play = play;
+    document.body.append(element);
+
+    act(() => chooseVideoQuality("hd"));
+    element.src = video;
+    element.currentTime = 0;
+    await act(async () => {
+      element.dispatchEvent(new Event("loadedmetadata"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(element.currentTime).toBeCloseTo(29.9, 2);
+    expect(element.muted).toBe(true);
+    expect(play).toHaveBeenCalledTimes(2);
+    element.remove();
+  });
 });

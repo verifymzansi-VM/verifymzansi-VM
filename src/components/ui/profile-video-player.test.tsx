@@ -337,4 +337,13 @@ describe("ProfileVideoPlayer", () => {
       }
     }
   });
+
+  it("normalizes proxied foundation video URLs to direct R2 CDN playback", () => {
+    const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    render(<ProfileVideoPlayer src={`/api/media/serve/media/${id}`} title="Profile clip" />);
+    expect(screen.getByLabelText("Profile clip video")).toHaveAttribute(
+      "src",
+      `https://media.verifymzansi.com/media/${id}`
+    );
+  });
 });

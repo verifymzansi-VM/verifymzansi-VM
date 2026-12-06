@@ -4,6 +4,7 @@ import { useDataSaver } from "./use-data-saver";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useAutoplayPolicy } from "@/contexts/autoplay-policy-context";
 import { useVideoAutoplayStore } from "@/stores/video-autoplay-store";
+import { OFFSCREEN_VIDEO_RELEASE_MS, releaseVideoElement } from "@/lib/media/video-element";
 
 /** Share of a card that must be on screen before it plays by itself. */
 const AUTOPLAY_MIN_RATIO = 0.5;
@@ -44,8 +45,24 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
   // True while this card plays because the visitor pressed its play button.
   const previewingRef = useRef(false);
   const ratioRef = useRef(0);
+  const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const followsIntentRef = useRef(followsIntent);
   const eligibleRef = useRef(isPreviewEligible);
+
+  const clearReleaseTimer = useCallback(() => {
+    if (releaseTimerRef.current !== null) {
+      clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    return () => {
+      clearReleaseTimer();
+      releaseVideoElement(el);
+    };
+  }, [clearReleaseTimer]);
 
   // Track playing state for the play / pause controls
   const [isPlaying, setIsPlaying] = useState(false);
@@ -115,6 +132,17 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         ratioRef.current = entry.isIntersecting ? entry.intersectionRatio : 0;
+        if (ratioRef.current > 0) {
+          clearReleaseTimer();
+        } else {
+          clearReleaseTimer();
+          releaseTimerRef.current = setTimeout(() => {
+            releaseTimerRef.current = null;
+            if (ratioRef.current === 0 && el.paused) {
+              releaseVideoElement(el);
+            }
+          }, OFFSCREEN_VIDEO_RELEASE_MS);
+        }
         sync(el);
       },
       { threshold: [0, 0.25, 0.5, 0.75, 1] }
@@ -122,10 +150,11 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
 
     observer.observe(el);
     return () => {
+      clearReleaseTimer();
       observer.disconnect();
       manager.unregister(el);
     };
-  }, [videoSrc, manager, sync]);
+  }, [videoSrc, manager, sync, clearReleaseTimer]);
 
   // Re-check when the shared intent or the card's focus in its rail changes:
   // pause anywhere stops every card; focus moving on hands playback over.
@@ -143,6 +172,7 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
     if (!el || !videoSrc) return;
 
     if (el.paused) {
+      clearReleaseTimer();
       if (el.getAttribute("src") !== videoSrc) {
         el.src = videoSrc;
       }
@@ -153,7 +183,7 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
       setAutoplayEnabled(false);
       stopPlayback(el);
     }
-  }, [videoSrc, manager, stopPlayback, setAutoplayEnabled]);
+  }, [videoSrc, manager, stopPlayback, setAutoplayEnabled, clearReleaseTimer]);
 
   return { videoRef, isPlaying, togglePlayback, reducedMotion: quietByPreference };
 }

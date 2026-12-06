@@ -15,6 +15,7 @@ import {
   markServerCoverVideo,
   UNSUPPORTED_VIDEO_FORMAT_MESSAGE,
 } from "@/lib/media/video-decode-client";
+import { detectMimeFromMagicBytes } from "@/lib/utils/file-validation";
 import { cn } from "@/lib/utils";
 
 const IMAGE_TYPES = [
@@ -109,15 +110,66 @@ function normalizeFileName(file: File): File {
   return new File([file], file.name + ext, { type: file.type, lastModified: file.lastModified });
 }
 
+/** Map file extensions to canonical MIME types when mobile pickers omit `file.type`. */
+const EXT_TO_MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  heic: "image/heic",
+  heif: "image/heif",
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+};
+
 /**
- * Read a File into a stable in-memory copy so Android scoped-storage can't
- * revoke the handle later.  Retries once after a short delay because some
- * Android browsers need a tick after the picker closes before the content
- * URI becomes readable.
+ * Full-memory copy cap for `stabiliseFile`. Small files (all images up to 5 MB
+ * and small clips) are copied into RAM so Android scoped-storage cannot revoke
+ * the handle later; larger videos (up to 300 MB) are probed with a tiny header
+ * slice so picking a 4K phone video does not crash mobile browsers with OOM.
+ */
+const FULL_BUFFER_STABILISE_MAX_BYTES = 10 * 1024 * 1024;
+const PROBE_SLICE_BYTES = 64;
+
+/**
+ * Resolve a picked file's canonical MIME type: strips parameters like
+ * `; codecs=...` and falls back to magic bytes + filename extension when
+ * Android/WhatsApp/Samsung pickers supply an empty `file.type`.
+ */
+async function resolvePickedFileType(file: File): Promise<string> {
+  const declared = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (declared) return declared;
+
+  try {
+    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    const detected = detectMimeFromMagicBytes(head);
+    if (detected) return detected;
+  } catch {
+    // Fall back to extension if the first slice cannot be read yet; stabiliseFile will retry.
+  }
+
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return EXT_TO_MIME[ext] ?? "";
+}
+
+/**
+ * Ensure a picked file is readable and, for small files, copy it into stable
+ * memory so Android scoped-storage can't revoke the handle later. Large videos
+ * only probe a 64-byte slice to avoid allocating up to 300 MB in mobile RAM.
+ * Retries once after a short delay because some Android browsers need a tick
+ * after the picker closes before the content URI becomes readable.
  */
 async function stabiliseFile(file: File): Promise<File | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
+      if (file.size > FULL_BUFFER_STABILISE_MAX_BYTES) {
+        await file.slice(0, PROBE_SLICE_BYTES).arrayBuffer();
+        return file;
+      }
       const buf = await file.arrayBuffer();
       return new File([buf], file.name, {
         type: file.type,
@@ -308,7 +360,16 @@ export function MediaUpload({
         });
       };
 
-      for (const file of incomingArr) {
+      for (const rawFile of incomingArr) {
+        const resolvedType = await resolvePickedFileType(rawFile);
+        const file =
+          resolvedType && resolvedType !== rawFile.type
+            ? new File([rawFile], rawFile.name, {
+                type: resolvedType,
+                lastModified: rawFile.lastModified,
+              })
+            : rawFile;
+
         // If specific accept is passed (e.g. image/*) do a loose check, else strict check
         if (accept && accept.startsWith("image/") && !IMAGE_TYPES.includes(file.type)) {
           rejectFile(
@@ -532,10 +593,13 @@ export function MediaUpload({
   const renderMedia = (tile: Tile, fit: "cover" | "contain" = "cover") => {
     const fitClass = fit === "cover" ? "object-cover" : "object-contain";
     if (tile.isVideo) {
+      // Appending #t=0.001 nudges iOS Safari to decode and paint the first frame
+      // instead of showing a black box before playback.
+      const previewSrc = tile.url.includes("#") ? tile.url : `${tile.url}#t=0.001`;
       return (
         <div className="relative h-full w-full bg-black">
           <video
-            src={tile.url}
+            src={previewSrc}
             className={cn("h-full w-full", fitClass)}
             muted
             playsInline

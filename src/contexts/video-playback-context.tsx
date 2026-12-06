@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import { useVideoMuteStore } from "@/stores/video-mute-store";
 
 /**
  * Global video playback manager — ensures only **one** video plays at a time,
@@ -107,32 +108,53 @@ export function VideoPlaybackProvider({ children }: { children: React.ReactNode 
 
     // Play the winner
     if (winner && winner.paused && winner.src) {
-      winner.play().catch(() => {
-        // Video src may have just been assigned (deferred load) and the
-        // browser hasn't buffered enough data yet.  Retry once on canplay,
-        // but only if this element is still the active winner when the
-        // event fires (another arbitration may have elected a new winner).
-        if (winner && winner.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
-          const target = winner;
-          target.addEventListener(
-            "canplay",
-            () => {
-              if (
-                activeRef.current === target &&
-                videosRef.current.has(target) &&
-                (priorityRef.current === target || (videosRef.current.get(target) ?? 0) >= 0.25) &&
-                !exclusiveRef.current &&
-                !document.hidden
-              ) {
-                target.play().catch(() => {
-                  /* autoplay policy */
-                });
-              }
-            },
-            { once: true }
-          );
-        }
-      });
+      const target = winner;
+      const isNotAllowed = (error: unknown) =>
+        error instanceof DOMException && error.name === "NotAllowedError";
+      const playWithMuteFallback = () =>
+        target.play().catch((error: unknown) => {
+          // Returning mobile visitors who previously unmuted can hit autoplay
+          // NotAllowedError on iOS Safari / Android Chrome. Mute and retry so
+          // autoplay keeps working instead of stalling silently.
+          if (isNotAllowed(error) && !target.muted) {
+            target.muted = true;
+            useVideoMuteStore.getState().setMuted(true);
+            return target.play().catch(() => {
+              /* still blocked by browser policy */
+            });
+          }
+          // Video src may have just been assigned (deferred load) and the
+          // browser hasn't buffered enough data yet. Retry once on canplay,
+          // but only if this element is still the active winner when the
+          // event fires (another arbitration may have elected a new winner).
+          if (!isNotAllowed(error) && target.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+            target.addEventListener(
+              "canplay",
+              () => {
+                if (
+                  activeRef.current === target &&
+                  videosRef.current.has(target) &&
+                  (priorityRef.current === target ||
+                    (videosRef.current.get(target) ?? 0) >= 0.25) &&
+                  !exclusiveRef.current &&
+                  !document.hidden
+                ) {
+                  target.play().catch((retryError: unknown) => {
+                    if (isNotAllowed(retryError) && !target.muted) {
+                      target.muted = true;
+                      useVideoMuteStore.getState().setMuted(true);
+                      target.play().catch(() => {
+                        /* autoplay policy */
+                      });
+                    }
+                  });
+                }
+              },
+              { once: true }
+            );
+          }
+        });
+      void playWithMuteFallback();
     }
 
     // Pause all non-winners that are still playing
