@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
   expectFoundationPostFields,
   installFoundationPostFetch,
+  SERVED_POSTING_TERMS,
 } from "@/test/foundation-post-transport";
 import CreateTourismPage from "./page";
+import { SOCIAL_SHARE_WORDING, socialShareOffered } from "@/lib/social-share";
 import { fetchWithRetry } from "@/lib/utils/fetch-retry";
 import { prepareVideoUpload, VideoTranscodeError } from "@/lib/media/compress-before-upload";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
@@ -306,11 +308,16 @@ vi.mock("@/lib/utils/media-metadata", () => ({
   readMediaDimensions: vi.fn().mockResolvedValue(null),
 }));
 
-/** Tick the posting-terms checkbox shown on the review step before submitting. */
+/** Tick the posting-terms checkbox shown on the review step before submitting,
+ * and answer the social media sharing question, which the form asks once the
+ * served terms have loaded and offer sharing (src/lib/social-share.ts). */
 function acceptPostingTerms() {
   fireEvent.click(
     screen.getByRole("checkbox", { name: /I accept the VerifyMzansi posting terms/i })
   );
+  if (!socialShareOffered(SERVED_POSTING_TERMS.version)) return;
+  const answer = screen.queryByLabelText(SOCIAL_SHARE_WORDING.no);
+  if (answer) fireEvent.click(answer);
 }
 
 describe("CreateTourismPage type switch behavior", () => {

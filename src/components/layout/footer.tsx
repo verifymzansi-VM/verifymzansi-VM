@@ -163,11 +163,12 @@ export function Footer({ showPostBand = true }: FooterProps = {}) {
             </div>
           ))}
 
+          {/* Full row on phones and tablets (two accounts per row); own column on desktop. */}
           <OfficialSocialLinks
             links={runtimeConfig.officialSocialLinks}
-            className="space-y-2"
-            titleClassName="text-sm font-semibold text-white/85"
-            linkClassName="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/75 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            tone="dark"
+            headingLevel={3}
+            className="col-span-2 sm:col-span-4 lg:col-span-1"
           />
         </div>
 

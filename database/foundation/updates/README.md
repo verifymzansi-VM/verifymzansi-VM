@@ -83,6 +83,102 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Sharing posts on our social media, 5 December 2026
+
+Two updates for the social media plan (WP5 and WP6), in this order.
+
+### The sharing choice: `20261205214500_post_social_share_choice.sql`
+
+Pending (see the applied register). One new table
+(`private.post_social_share_events`), one new staff capability (`social:share`,
+administrators), three new API commands and 4 replaced function bodies; nothing
+removed or renamed (expand only).
+
+- **The answer.** Every answer a poster gives to "Share this post on our social
+  media?" for one of their own original posts is a new row: yes or no, the
+  wording version the form showed, the current posting terms version and where
+  it was given (`create_form`, `copy_form` or `dashboard`). The latest row is
+  the answer; no row reads as no. Rows are never changed (append-only consent
+  history).
+- **The rules.** `api.set_my_post_social_share_choice` (dashboard and copy
+  form): yes needs posting terms that offer sharing
+  (`internal.social_share_terms_versions()`, posting-v8 only; PT409
+  `social_share_unavailable`), the member's acceptance of them (PT409
+  `social_share_terms_required`) and an active account; no works for any
+  signed-in member, also while restricted. At most 200 dashboard yeses a day
+  (PT429 `social_share_limit`). The same answer again changes nothing. A copy's
+  first answer is recorded as `copy_form`.
+- **New posts.** `internal.consume_frontend_post_command` records a create
+  form's `social_share` answer with the new post (`create_form`); it refuses one
+  on an edit (22023 `social_share_not_on_edit`), a malformed one (22023
+  `social_share_invalid`) and one sent with posting terms that do not offer
+  sharing (22023 `social_share_unavailable`). A command without the answer
+  behaves as before.
+- **Reads.** `api.list_my_post_social_share_choices` (the dashboard: whether
+  sharing is offered, whether the current terms are accepted, the latest answer
+  per post) and `api.list_shareable_posts` (staff with `social:share`: live
+  public posts with a yes and no open report, and changes to no in the last 30
+  days).
+- **Privacy.** The privacy export adds `social_share_choices` (each post's
+  latest answer), `social_share_history` (the 2,000 most recent answers) with
+  `social_share_history_summary`, so frequent changes cannot push an export past
+  its 2,500-row limit, and `intro_trial_requests` (51 datasets); erasure deletes
+  the answers; retention deletes them 30 days after the account closes, unless a
+  legal hold is open.
+
+**Order: apply-first.** Apply it in production, then merge: the live website
+sends no answer and reads none of the new fields, so it is unaffected. Until
+posting-v8 is current, only no can be recorded. Read-only preflight:
+`../preflight/20261205214500_post_social_share_choice.check.sql` (expect one
+summary row reading "social share: update not applied; current posting terms:
+posting-v7; choices: 0 (table absent)"; after: "social share: already applied").
+Rollback: `../rollback/20261205214500_post_social_share_choice.down.sql`; it
+refuses once the current posting terms offer sharing (roll back
+`20261205214600_posting_terms_v8.sql` first) and deletes every recorded answer.
+Behaviour test: `scripts/test-foundation-social-share.mjs`.
+
+### Posting terms posting-v8: `20261205214600_posting_terms_v8.sql`
+
+Pending (see the applied register). Publishes posting terms `posting-v8`
+(`src/lib/legal/terms-documents/posting-v8.json`, canonical hash
+`g_BuVTpXt59Uq1obnIdX9g2Ni9-4uyKDp3kY1S3PFyk`, also in `catalogue.json`) and
+makes it current, in one transaction. posting-v8 is posting-v7 plus:
+
+- the licence paragraph of "Promotion & distribution rights" no longer covers
+  publishing a post, or a link to it, on our own social media accounts: that
+  needs the poster's yes for that post;
+- a new section "Sharing your post on our social media" (`social-share`): no
+  answer means no; what a yes covers (Facebook, Instagram, TikTok and YouTube,
+  with cropping, shortening and captions), what we never add, children who can
+  be identified, the consent of everyone shown, removal within 5 working days
+  after a change to no, and that sharing is our editorial choice, free and not
+  an endorsement.
+
+It changes only `private.posting_terms_versions` (one new row) and
+`private.posting_terms_current`, so the fingerprint does not change. It refuses
+(55000) unless posting-v7 (or posting-v8) is current, posting-v8 is absent or
+has the hash above, and `20261205214500_post_social_share_choice.sql` is
+applied. Every member then accepts posting-v8 once before their next submission
+or edit, and new payments record it with their cooling-off consent. Once it is
+current, the create forms ask the sharing question and the dashboard shows the
+answers. Run again, it changes nothing.
+
+**Order: website-first**, as posting-v6 and posting-v7 were. The full order:
+
+1. apply `20261205214500_post_social_share_choice.sql`;
+2. merge, which deploys the website with `posting-v8.json`;
+3. apply this update straight after.
+
+The earlier website knows no posting-v8 and would refuse the current terms, so
+no post could be submitted or edited. Preflight:
+`../preflight/20261205214600_posting_terms_v8.check.sql`. It should read
+"current posting-v7 (update not applied); posting-v8 not published; accounts
+that accepted posting-v8: 0" before, and "current posting-v8 (update already
+applied); posting-v8 published; accounts that accepted posting-v8: N" after.
+Rollback: `../rollback/20261205214600_posting_terms_v8.down.sql` (makes
+posting-v7 current again; sharing is then no longer offered). Behaviour test:
+`scripts/test-foundation-posting-terms-v8.mjs`.
+
 ## Event ended notice, 6 December 2026
 
 `20261205222536_event_ended_notice.sql` is pending (see the applied register).
@@ -9962,6 +10058,10 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   update and private.partner_payouts exists, partners still 0; production
   fingerprint after it (fingerprint.sql, read-only) matched the full replay
   (except the known schema grant difference)
+- `20261205214500_post_social_share_choice.sql`: pending; apply-first (apply in
+  production before its pull request merges)
+- `20261205214600_posting_terms_v8.sql`: pending; website-first (apply straight
+  after the website release with posting-v8.json is deployed)
 - `20261205222536_event_ended_notice.sql`: pending; apply-first (before its pull
   request merges)
 

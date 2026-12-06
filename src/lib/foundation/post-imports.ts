@@ -102,7 +102,8 @@ export function importRowPayload(
     },
     undefined,
     false,
-    phone
+    phone,
+    { imported: true }
   );
   return { ...normalized, media: [], presentation_media: [] };
 }
