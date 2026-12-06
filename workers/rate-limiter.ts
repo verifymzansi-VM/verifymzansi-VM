@@ -469,6 +469,8 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "admin:ozow-refunds": [{ limit: 20, ttl: 60 }],
   "admin:queue": [{ limit: 60, ttl: 60 }],
   "admin:role:review": [{ limit: 20, ttl: 60 }],
+  // Marking a post as posted on, or removed from, one of our social media accounts.
+  "admin:social-sharing": [{ limit: 60, ttl: 60 }],
   "admin:support:update": [{ limit: 30, ttl: 60 }],
   "admin:verification:decide": [{ limit: 30, ttl: 60 }],
 };

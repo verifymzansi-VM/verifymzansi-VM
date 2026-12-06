@@ -53,6 +53,7 @@ const DESKTOP_ONLY_SPECS = [
   "staff-bank-transfer.spec.ts",
   "staff-lost-days.spec.ts",
   "staff-member-invitations.spec.ts",
+  "staff-social-sharing.spec.ts",
   "staff-payments.spec.ts",
   // Desktop-only by design.
   "capture-handoff.spec.ts",
