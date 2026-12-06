@@ -69,4 +69,34 @@ describe("deployment readiness gate", () => {
       checkDeploymentHealth(new URL("https://example.com/api/health?deep=1"), fetchImpl)
     ).rejects.toThrow();
   });
+  it("names the site monitor's failing checks, and nothing else from the report", async () => {
+    const report = {
+      status: "degraded",
+      readiness: "degraded",
+      scope: "live-service-smoke",
+      checks: [
+        { name: "Homepage", status: "PASS", httpStatus: 200, projectHosts: ["x.supabase.co"] },
+        { name: "Advertising page", status: "FAIL", httpStatus: 500 },
+        { name: "Deep readiness", status: "FAIL", httpStatus: 503 },
+        { name: "<script>secret</script>", status: "FAIL", httpStatus: 500 },
+      ],
+    };
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json(report, { status: 503 }));
+    await expect(
+      checkDeploymentHealth(new URL("https://example.test/"), fetchImpl)
+    ).rejects.toThrow(
+      "Readiness returned HTTP 503; failing checks: Advertising page (HTTP 500), Deep readiness (HTTP 503)"
+    );
+  });
+
+  it("keeps the plain reason when the failed body is not a monitor report", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(
+        new Response("<html>oops</html>", { status: 503, headers: { "content-type": "text/html" } })
+      );
+    await expect(
+      checkDeploymentHealth(new URL("https://example.test/"), fetchImpl)
+    ).rejects.toThrow(/^Readiness returned HTTP 503$/);
+  });
 });
