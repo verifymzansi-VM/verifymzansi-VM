@@ -89,6 +89,9 @@ const GRANT_LATER = [
 const LIFECYCLE = "internal.run_post_lifecycle(integer)";
 const LIFECYCLE_BEFORE = "cb5770e3e71e9e6ed31d1eff3e06e3fc";
 const LIFECYCLE_AFTER = "9496376abcf65c764efe02d4971bba5e";
+// Later bodies that keep step 0 (releasing ended house slots) unchanged:
+// 20261205222536_event_ended_notice.sql (an ended event's own notice kind).
+const LIFECYCLE_LATER = [LIFECYCLE_AFTER, "12100a6294f9277df802cb15f5137941"];
 const NONE = { anon: false, authenticated: false, service_role: false };
 const REASON = "Owner-approved house slot for real offers";
 const NOT_APPLIED =
@@ -822,7 +825,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
         q(`select prosrc from pg_proc where oid='${EXPORT}'::regprocedure;`),
         /'house_slot_events'/
       );
-      assert.equal(bodyMd5(LIFECYCLE), LIFECYCLE_AFTER);
+      assert.ok(LIFECYCLE_LATER.includes(bodyMd5(LIFECYCLE)), bodyMd5(LIFECYCLE));
     });
   }
 });

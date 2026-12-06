@@ -112,7 +112,7 @@ const platformNotices = {
   // An event deleted because it ended (20261205222536_event_ended_notice.sql).
   event_ended: [
     "Your event has ended",
-    "Your event has ended and was removed from VerifyMzansi. You can post a new event from your dashboard.",
+    "Your event has ended, so it was removed from your account. You can post a new event from your dashboard.",
   ],
   verification_phone_confirmed: [
     "Mobile number verified",

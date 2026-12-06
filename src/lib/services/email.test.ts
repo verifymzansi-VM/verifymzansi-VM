@@ -187,7 +187,7 @@ describe("email service", () => {
     const [message, options] = mockSend.mock.calls.at(-1)!;
     expect(message.subject).toBe("Your event has ended");
     expect(message.text).toBe(
-      "Your event has ended\n\nYour event has ended and was removed from VerifyMzansi. You can post a new event from your dashboard.\n\nSign in to view the details: https://verifymzansi.com/dashboard"
+      "Your event has ended\n\nYour event has ended, so it was removed from your account. You can post a new event from your dashboard.\n\nSign in to view the details: https://verifymzansi.com/dashboard"
     );
     expect(message.html).toContain("https://verifymzansi.com/dashboard");
     expect(message.text).not.toMatch(/post deleted/i);
