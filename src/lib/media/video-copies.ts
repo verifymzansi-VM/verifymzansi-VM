@@ -1,4 +1,4 @@
-import { extractMediaStorageKey, mediaBaseUrl } from "../utils/media-url";
+import { extractMediaStorageKey, normalizeVideoUrl } from "../utils/media-url";
 
 /**
  * A posted video's copies (video plan, phase 3), stored beside it so media
@@ -43,7 +43,7 @@ export const LIGHT_COPY_MARK = "#light";
 export function lightCopyUrl(url: string | null | undefined): string | null {
   if (!url?.endsWith(LIGHT_COPY_MARK)) return null;
   const key = extractMediaStorageKey(url.slice(0, -LIGHT_COPY_MARK.length));
-  return key && VIDEO_KEY.test(key) ? `${mediaBaseUrl()}/${key}${LIGHT_SUFFIX}` : null;
+  return key && VIDEO_KEY.test(key) ? normalizeVideoUrl(`${key}${LIGHT_SUFFIX}`) : null;
 }
 
 export function isLightCopyUrl(url: string | null | undefined): boolean {

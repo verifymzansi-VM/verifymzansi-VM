@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useEffect } from "react";
 import { VideoPlaybackProvider, useVideoPlaybackManager } from "@/contexts/video-playback-context";
+import { useVideoMuteStore } from "@/stores/video-mute-store";
 
 /* ------------------------------------------------------------------ */
 /*  HTMLMediaElement stubs                                             */
@@ -389,5 +390,34 @@ describe("VideoPlaybackContext", () => {
 
     // Even after waiting, a should not play because exclusive was claimed before arbitration ran
     expect(a.play).not.toHaveBeenCalled();
+  });
+
+  it("mutes and retries autoplay when an unmuted mobile video rejects with NotAllowedError", async () => {
+    useVideoMuteStore.setState({ isMuted: false });
+    const { result } = renderHook(() => useVideoPlaybackManager(), { wrapper });
+    const manager = result.current;
+    const video = makeVideo("unmuted-mobile");
+    video.muted = false;
+
+    const play = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("Autoplay requires gesture", "NotAllowedError"))
+      .mockResolvedValueOnce(undefined);
+    video.play = play;
+
+    act(() => {
+      manager.register(video);
+      manager.updateVisibility(video, 0.9);
+    });
+    vi.advanceTimersByTime(100);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(video.muted).toBe(true);
+    expect(useVideoMuteStore.getState().isMuted).toBe(true);
+    expect(play).toHaveBeenCalledTimes(2);
+    useVideoMuteStore.setState({ isMuted: true });
   });
 });

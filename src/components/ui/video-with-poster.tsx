@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState, type VideoHTMLAttributes } fr
 import { Play, RotateCcw, AlertTriangle, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
+import { useVideoSource } from "@/hooks/use-video-source";
+import { isLightCopyUrl } from "@/lib/media/video-copies";
+import { releaseVideoElement } from "@/lib/media/video-element";
+import { normalizeVideoUrl } from "@/lib/utils/media-url";
 
 /* ------------------------------------------------------------------ */
 /*  Props                                                              */
@@ -63,6 +67,9 @@ export function VideoWithPoster({
   const posterError = Boolean(posterUrl && posterErrorForSrc === posterUrl);
   const manager = useVideoPlaybackManager();
   const mediaFitClassName = getMediaFitClassName(mediaFit);
+  const directSrc = normalizeVideoUrl(src) || src;
+  const playback = useVideoSource(directSrc);
+  const resolvedSrc = playback.src ?? directSrc;
 
   /* ---- Register with global playback manager when video is active ---- */
   useEffect(() => {
@@ -75,6 +82,7 @@ export function VideoWithPoster({
     return () => {
       manager.releasePriority(video);
       manager.unregister(video);
+      releaseVideoElement(video);
     };
   }, [activated, manager, retryCount]);
 
@@ -82,11 +90,11 @@ export function VideoWithPoster({
   const mountVideo = useCallback(
     (node: HTMLVideoElement | null) => {
       videoRef.current = node;
-      if (node && src) {
-        node.src = src;
+      if (node && resolvedSrc && node.getAttribute("src") !== resolvedSrc) {
+        node.src = resolvedSrc;
       }
     },
-    [src]
+    [resolvedSrc]
   );
 
   /** Reset error state and try again */
@@ -98,9 +106,11 @@ export function VideoWithPoster({
 
   /** Video error handler — fall back to poster + retry UI */
   const handleError = useCallback(() => {
+    // A missing light copy switches to HD automatically via useVideoSource.
+    if (isLightCopyUrl(resolvedSrc)) return;
     setHasError(true);
     setActivated(false);
-  }, []);
+  }, [resolvedSrc]);
 
   const handlePosterError = useCallback(() => {
     setPosterErrorForSrc(posterUrl ?? null);
@@ -178,6 +188,7 @@ export function VideoWithPoster({
         ref={mountVideo}
         autoPlay
         controls
+        playsInline
         aria-label="Video player"
         className={cn(mediaFitClassName, className)}
         onError={handleError}

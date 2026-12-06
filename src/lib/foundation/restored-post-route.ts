@@ -12,6 +12,7 @@ import { readFoundationOwnerDashboard } from "./owner-dashboard";
 import { createFoundationServiceApi } from "./service-api";
 import { buildRestoredPostInput, RestoredPostInputError } from "./restored-post-input";
 import { LocalityInputError } from "./restored-locality";
+import { SOCIAL_SHARE_WORDING } from "../social-share";
 import { resolveOwnedMedia, OwnedMediaError } from "./owned-media";
 import { readHeldVideos, withHeldVideos } from "./held-videos";
 import { readRestoredOwnerPost, restoredOwnerPostRow } from "./restored-owner-posts";
@@ -99,6 +100,27 @@ function fail(
       status: 422,
       error: "Events can start at most 12 months ahead.",
       reason: "event_too_far_ahead",
+    });
+  // The social media sharing answer (20261205214500_post_social_share_choice.sql):
+  // the forms send it only on a new post whose terms offer sharing, so these
+  // are only for a stale or altered form.
+  if (error.code === "22023" && hasDatabaseReason(error, "social_share_unavailable"))
+    throw new PostRefusal({
+      status: 409,
+      error: "Reload the page to see the current posting terms",
+      reason: "social_share_unavailable",
+    });
+  if (error.code === "22023" && hasDatabaseReason(error, "social_share_not_on_edit"))
+    throw new PostRefusal({
+      status: 422,
+      error: "Choose social media sharing for a saved post in your dashboard",
+      reason: "social_share_not_on_edit",
+    });
+  if (error.code === "22023" && hasDatabaseReason(error, "social_share_invalid"))
+    throw new PostRefusal({
+      status: 422,
+      error: SOCIAL_SHARE_WORDING.error,
+      reason: "social_share_invalid",
     });
   if (error.code === "22023" || error.code === "23514")
     throw new PostRefusal({

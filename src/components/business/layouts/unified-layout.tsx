@@ -24,7 +24,7 @@ import { businessContactConfig } from "@/components/listings/contact-action-conf
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { CATEGORY_CTA_CONFIG } from "@/lib/business/category-layout-map";
 import { getPromotionCategoryDisplayLabel } from "@/lib/utils/promotion-category";
 import {
@@ -147,7 +147,7 @@ function MediaColumn({
       items.push({
         kind: "video",
         key: "video",
-        url: normalizeMediaUrl(business.cover_video),
+        url: normalizeVideoUrl(business.cover_video),
         poster: normalizedPoster,
         label: "profile video",
       });

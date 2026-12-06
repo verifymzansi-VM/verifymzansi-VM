@@ -73,6 +73,8 @@ begin
   delete from private.frontend_post_action_receipts r where r.owner_id = p_user;
   delete from private.account_acquisitions a where a.account_id = p_user;
   delete from private.communication_choice_events c where c.account_id = p_user;
+  -- 20261205214500: the member's social media sharing choices.
+  delete from private.post_social_share_events s where s.account_id = p_user;
   delete from private.signup_terms_acceptances a where a.account_id = p_user;
   delete from private.posting_terms_acceptances a where a.owner_id = p_user;
   -- Member invitations (20261120040242_signup_mode_member_invitations.sql):

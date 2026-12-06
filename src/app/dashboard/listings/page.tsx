@@ -53,6 +53,8 @@ import { readFoundationMySlotPackage } from "@/lib/foundation/billing-runtime";
 import { readMyCopyDrafts } from "@/lib/foundation/post-copy";
 import { PostMoreMenu } from "@/components/listings/post-more-menu";
 import { PostBulkProvider, PostSelectBox } from "@/components/listings/post-bulk-actions";
+import { SocialShareLine, SocialShareProvider } from "@/components/listings/social-share-control";
+import { readMySocialShareChoices } from "@/lib/foundation/social-share-choices";
 import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
 
 export const metadata = {
@@ -242,7 +244,7 @@ export default async function ListingsPage({
     throw error;
   }
 
-  const [nativeData, canCopy, copyDrafts] = await Promise.all([
+  const [nativeData, canCopy, copyDrafts, shareChoices] = await Promise.all([
     readRestoredPostManager(nativeSession.api, nativeSession.account.account_id),
     // Copy a post (SHOW_POST_COPY): only while the member's Multi-listing package runs.
     SHOW_POST_COPY
@@ -252,6 +254,8 @@ export default async function ListingsPage({
       : Promise.resolve(false),
     // The member's unfinished copies and when each is deleted (SHOW_POST_COPY).
     readMyCopyDrafts(nativeSession.api),
+    // Social media sharing answers, read once for every card (null hides them).
+    readMySocialShareChoices(nativeSession.api),
   ]);
   const [listingResponse, businessResponse, promotionResponse] = nativeData.responses;
 
@@ -380,85 +384,91 @@ export default async function ListingsPage({
       <SlotUsageCard entries={slotUsage} />
       <PlanAdministratorsCard plans={planAdmins} />
 
-      <PostBulkProvider>
-        <div className="space-y-4">
-          <Suspense>
-            <AreaFilter />
-          </Suspense>
+      <SocialShareProvider
+        available={shareChoices?.available ?? false}
+        termsAccepted={shareChoices?.termsAccepted ?? false}
+        answers={shareChoices?.answers ?? {}}
+      >
+        <PostBulkProvider>
+          <div className="space-y-4">
+            <Suspense>
+              <AreaFilter />
+            </Suspense>
 
-          <Tabs defaultValue="active" className="min-w-0 max-w-full">
-            <div className="-mx-4 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:px-0">
-              <TabsList className="h-auto w-max max-w-none rounded-2xl p-1">
-                <TabsTrigger value="active" className="h-10 rounded-xl px-3.5">
-                  Live ({filteredActive.length})
-                </TabsTrigger>
-                <TabsTrigger value="pending" className="h-10 rounded-xl px-3.5">
-                  In review ({filteredPending.length})
-                </TabsTrigger>
-                <TabsTrigger value="rejected" className="h-10 rounded-xl px-3.5">
-                  Rejected ({filteredRejected.length})
-                </TabsTrigger>
-                <TabsTrigger value="expired" className="h-10 rounded-xl px-3.5">
-                  Ended ({filteredExpired.length})
-                </TabsTrigger>
-                {filteredDrafts.length > 0 ? (
-                  <TabsTrigger value="drafts" className="h-10 rounded-xl px-3.5">
-                    Drafts ({filteredDrafts.length})
+            <Tabs defaultValue="active" className="min-w-0 max-w-full">
+              <div className="-mx-4 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:px-0">
+                <TabsList className="h-auto w-max max-w-none rounded-2xl p-1">
+                  <TabsTrigger value="active" className="h-10 rounded-xl px-3.5">
+                    Live ({filteredActive.length})
                   </TabsTrigger>
-                ) : null}
-              </TabsList>
-            </div>
+                  <TabsTrigger value="pending" className="h-10 rounded-xl px-3.5">
+                    In review ({filteredPending.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="rejected" className="h-10 rounded-xl px-3.5">
+                    Rejected ({filteredRejected.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="expired" className="h-10 rounded-xl px-3.5">
+                    Ended ({filteredExpired.length})
+                  </TabsTrigger>
+                  {filteredDrafts.length > 0 ? (
+                    <TabsTrigger value="drafts" className="h-10 rounded-xl px-3.5">
+                      Drafts ({filteredDrafts.length})
+                    </TabsTrigger>
+                  ) : null}
+                </TabsList>
+              </div>
 
-            <TabsContent value="active" className="mt-4">
-              <ListingList
-                listings={filteredActive}
-                canCopy={canCopy}
-                empty={
-                  hasAnyItems
-                    ? {
-                        title: `No live posts${inArea}`,
-                        description: "Approved posts show here.",
-                      }
-                    : {
-                        title: "You haven't posted yet",
-                        description: "We check each post, then it goes live here.",
-                        showCta: true,
-                      }
-                }
-              />
-            </TabsContent>
-            <TabsContent value="pending" className="mt-4">
-              <ListingList
-                listings={filteredPending}
-                canCopy={canCopy}
-                empty={{
-                  title: `Nothing in review${inArea}`,
-                  description: "Posts waiting for a check show here.",
-                }}
-              />
-            </TabsContent>
-            <TabsContent value="rejected" className="mt-4">
-              <RejectedListingList listings={filteredRejected} />
-            </TabsContent>
-            <TabsContent value="expired" className="mt-4">
-              <ListingList
-                listings={filteredExpired}
-                canCopy={canCopy}
-                empty={{
-                  title: `No ended posts${inArea}`,
-                  description:
-                    "Sold, expired and paused posts. Sold and expired posts are deleted after 3 days.",
-                }}
-              />
-            </TabsContent>
-            {filteredDrafts.length > 0 ? (
-              <TabsContent value="drafts" className="mt-4">
-                <DraftList drafts={filteredDrafts} deletesAt={copyDrafts} />
+              <TabsContent value="active" className="mt-4">
+                <ListingList
+                  listings={filteredActive}
+                  canCopy={canCopy}
+                  empty={
+                    hasAnyItems
+                      ? {
+                          title: `No live posts${inArea}`,
+                          description: "Approved posts show here.",
+                        }
+                      : {
+                          title: "You haven't posted yet",
+                          description: "We check each post, then it goes live here.",
+                          showCta: true,
+                        }
+                  }
+                />
               </TabsContent>
-            ) : null}
-          </Tabs>
-        </div>
-      </PostBulkProvider>
+              <TabsContent value="pending" className="mt-4">
+                <ListingList
+                  listings={filteredPending}
+                  canCopy={canCopy}
+                  empty={{
+                    title: `Nothing in review${inArea}`,
+                    description: "Posts waiting for a check show here.",
+                  }}
+                />
+              </TabsContent>
+              <TabsContent value="rejected" className="mt-4">
+                <RejectedListingList listings={filteredRejected} />
+              </TabsContent>
+              <TabsContent value="expired" className="mt-4">
+                <ListingList
+                  listings={filteredExpired}
+                  canCopy={canCopy}
+                  empty={{
+                    title: `No ended posts${inArea}`,
+                    description:
+                      "Sold, expired and paused posts. Sold and expired posts are deleted after 3 days.",
+                  }}
+                />
+              </TabsContent>
+              {filteredDrafts.length > 0 ? (
+                <TabsContent value="drafts" className="mt-4">
+                  <DraftList drafts={filteredDrafts} deletesAt={copyDrafts} />
+                </TabsContent>
+              ) : null}
+            </Tabs>
+          </div>
+        </PostBulkProvider>
+      </SocialShareProvider>
     </div>
   );
 }
@@ -612,6 +622,7 @@ function RejectedListingList({ listings }: { listings: DashboardItem[] }) {
                   />
                 </div>
               </div>
+              <SocialShareLine postId={listing.id} title={listing.title} />
             </CardContent>
           </Card>
         </li>
@@ -688,6 +699,7 @@ function DraftList({
                     />
                   </div>
                 </div>
+                <SocialShareLine postId={draft.id} title={draft.title} />
               </CardContent>
             </Card>
           </li>
@@ -795,6 +807,7 @@ function ListingList({
                     contentType={listing.source}
                   />
                 </div>
+                <SocialShareLine postId={listing.id} title={listing.title} />
               </CardContent>
             </Card>
           </li>

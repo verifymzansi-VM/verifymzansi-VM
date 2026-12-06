@@ -2453,8 +2453,10 @@ try {
   });
   await check("events: the member's privacy export includes their submissions", () => {
     const exported = json(`select internal.frontend_privacy_export_data('${cara.id}');`);
-    // 47 datasets since 20261204101513_partner_programme.sql added
-    // partner_payouts (46 since 20261203200027_sponsors_and_institutions.sql added
+    // 51 datasets since 20261205214500_post_social_share_choice.sql added
+    // social_share_choices, social_share_history, social_share_history_summary
+    // and intro_trial_requests (47 since
+    // 20261204101513_partner_programme.sql added partner_payouts; 46 since 20261203200027_sponsors_and_institutions.sql added
     // institution_registrations; 45 since 20261125161326_change_verified_place.sql
     // added locality_changes; 44 since 20261125113433_add_lost_days.sql added
     // lost_day_additions; 43 since 20261122191646_post_templates.sql added post_templates;
@@ -2465,7 +2467,7 @@ try {
     // slot_packages; 37 since 20261114041000_customer_invoice_pay_now.sql added
     // customer_invoices; 36 since 20261113223806 added communication_choices,
     // signup_terms and bank_transfers).
-    assert.equal(Object.keys(exported).length, 47);
+    assert.equal(Object.keys(exported).length, 51);
     const rows = exported.event_submissions;
     assert.equal(
       rows.length,

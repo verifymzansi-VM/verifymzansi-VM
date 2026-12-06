@@ -13,8 +13,9 @@ const section = (id: string) => v7.sections.find((entry) => entry.id === id)!.co
 const text = v7.sections.flatMap((entry) => entry.content).join("\n");
 
 describe("posting-v7", () => {
-  it("is the site's one set of Terms, with its pinned hash", () => {
-    expect(manifest.active_version).toBe("posting-v7");
+  it("is published with its pinned hash", () => {
+    // posting-v8 (social media sharing) replaces it as the active version.
+    expect(Object.hasOwn(manifest.versions, "posting-v7")).toBe(true);
     expect(v7.document_hash).toBe("LSR8LKX3bez0ozupjL1O6x3PJqULYSjl3KoIj3BJ7PY");
     expect(text).not.toMatch(/version/i);
   });

@@ -52,6 +52,7 @@ export const BUSINESS_FIELD_STEPS: FieldSteps = {
     "video_thumbnail",
     "layout_template",
     "termsAccepted",
+    "socialShare",
   ]),
 };
 
@@ -74,7 +75,7 @@ export const LISTING_FIELD_STEPS: FieldSteps = {
     "socialTiktok",
     "socialYoutube",
   ]),
-  ...onStep(2, ["logo_url", "videoThumbnail", "images", "videos", "termsAccepted"]),
+  ...onStep(2, ["logo_url", "videoThumbnail", "images", "videos", "termsAccepted", "socialShare"]),
 };
 
 /** Keys after the tourism form's aliases (start_date → startDate, …). */
@@ -138,6 +139,7 @@ export const TOURISM_FIELD_STEPS: FieldSteps = {
     "cover_video",
     "gallery_photos",
     "termsAccepted",
+    "socialShare",
   ]),
 };
 
