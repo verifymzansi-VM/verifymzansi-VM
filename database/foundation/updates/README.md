@@ -83,6 +83,28 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Event ended notice, 6 December 2026
+
+`20261205222536_event_ended_notice.sql` is pending (see the applied register).
+An event the minute clean-up (`internal.run_post_lifecycle`) deletes because it
+has ended now queues the new outbox kind `event_ended` (dedupe key
+`event_ended:<post id>`) instead of `post_deleted`, so its owner gets "Your
+event has ended" by email and "Event ended" in the bell rather than "Post
+deleted". Every other deletion keeps `post_deleted`. The outbox and notification
+kind checks gain the kind; `internal.claim_supported_notification_outbox`
+accepts it (35 kinds) and `internal.notify_member_of_outbox_event` mirrors it
+like `post_deleted` (the deleted post's id as subject only). Three replaced
+function bodies, no new API command; nothing removed or renamed (expand only).
+
+Apply-first (safe in either order: an earlier website never claims the kind and
+leaves its bell notices out; a later website drops the kind until the update is
+applied). Read-only preflight:
+`../preflight/20261205222536_event_ended_notice.check.sql` (expect one summary
+row reading "update not applied" and "event ended notices: 0"); rollback:
+`../rollback/20261205222536_event_ended_notice.down.sql` (refuses once any event
+ended notice is recorded: fix forward). Behaviour test:
+`scripts/test-foundation-event-ended-notice.mjs`.
+
 ## Partner programme, 4 December 2026
 
 `20261204101513_partner_programme.sql` is pending (see the applied register).
@@ -9932,13 +9954,15 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   production fingerprint after it (fingerprint.sql, read-only) matched the full
   replay (except the known schema grant difference)
 - `20261204101513_partner_programme.sql`: applied 2026-12-04 18:45 UTC;
-  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor (Claude
-  in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in the page
-  (update 0100028b5cb6c430810ebffe);
-  preflight before: "partner programme: update not applied; partners: 0, active
-  partners: 0, commissions: 0, referred accounts: 0"; after: all 9 reviewed
-  function bodies match the update and private.partner_payouts exists, partners
-  still 0; production fingerprint after it (fingerprint.sql, read-only) matched
-  the full replay (except the known schema grant difference)
+  apply-first, owner-approved, before PR #482 merged; Supabase SQL editor
+  (Claude in Chrome); file from raw GitHub at a9950ec0 with sha256 checked in
+  the page (update 0100028b5cb6c430810ebffe); preflight before: "partner
+  programme: update not applied; partners: 0, active partners: 0, commissions:
+  0, referred accounts: 0"; after: all 9 reviewed function bodies match the
+  update and private.partner_payouts exists, partners still 0; production
+  fingerprint after it (fingerprint.sql, read-only) matched the full replay
+  (except the known schema grant difference)
+- `20261205222536_event_ended_notice.sql`: pending; apply-first (before its pull
+  request merges)
 
 <!-- applied-register:end -->

@@ -60,6 +60,7 @@ const kind = z.enum([
   "organisation_membership_ended",
   "organisation_membership_ending",
   "organisation_registration_decided",
+  "event_ended",
 ]);
 type Kind = z.infer<typeof kind>;
 // Emails to staff about a new privacy request, appeal or report, with its
@@ -81,6 +82,8 @@ const otherKinds = kind.options.filter((k) => !paymentKinds.includes(k));
 // such a database the job drops them one update at a time until the claim is
 // accepted, and keeps that list.
 const laterKinds: ReadonlyArray<ReadonlySet<Kind>> = [
+  // 20261205222536_event_ended_notice.sql
+  new Set<Kind>(["event_ended"]),
   // 20261203200027_sponsors_and_institutions.sql
   new Set<Kind>([
     "organisation_application_received",
