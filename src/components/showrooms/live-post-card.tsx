@@ -116,8 +116,8 @@ function FrontMedia({
         alt={item.title}
         sizes={sizes}
         className="absolute inset-0 h-full w-full"
-        mediaFitClassName="object-cover"
-        fitStrategy="cover"
+        // A member's upload is shown whole: it fills the frame only when the crop is small.
+        fitStrategy="smart"
         mode="ambient"
         muteControlVisibility="hidden"
         hoverScale={false}
