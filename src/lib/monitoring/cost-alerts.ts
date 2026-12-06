@@ -2,10 +2,11 @@ import "server-only";
 import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
 import {
   counterStore,
+  EMAILS_DAILY_ALERT_AT,
   IMAGES_FREE_MONTHLY_TRANSFORMATIONS,
   PHOTOS_MONTHLY_ALERT_AT,
-} from "@/lib/media/images-allowance";
-import { EMAILS_DAILY_ALERT_AT, sendStaffOperationsEmail } from "@/lib/services/email";
+} from "@/lib/monitoring/free-plan-limits";
+import type { sendStaffOperationsEmail } from "@/lib/services/email";
 import { createLogger } from "@/lib/utils/logger";
 
 /**
@@ -26,7 +27,12 @@ import { createLogger } from "@/lib/utils/logger";
  * namespace OTP_RATE_LIMITS remembers it across copies (40 days), and the
  * email's key is the day or month, so copies racing within the same minute
  * still deliver one email. Never throws.
+ *
+ * The caller passes the email service's sendStaffOperationsEmail, so this
+ * module does not import the email service, which calls it.
  */
+
+type SendStaffEmail = typeof sendStaffOperationsEmail;
 
 const EMAILS_DAILY_FREE_LIMIT = 100;
 
@@ -36,7 +42,7 @@ const raisedHere = new Set<string>();
 
 type CostAlert = { key: string; subject: string; title: string; intro: string; used: string };
 
-async function raiseOnce(alert: CostAlert): Promise<boolean> {
+async function raiseOnce(alert: CostAlert, send: SendStaffEmail): Promise<boolean> {
   if (raisedHere.has(alert.key)) return false;
   raisedHere.add(alert.key);
   try {
@@ -58,7 +64,7 @@ async function raiseOnce(alert: CostAlert): Promise<boolean> {
       // Reporting must never affect the caller.
     });
   try {
-    const sent = await sendStaffOperationsEmail({
+    const sent = await send({
       to: [SUPPORT_CONTACT_EMAIL],
       idempotencyKey: alert.key,
       subject: alert.subject,
@@ -81,30 +87,44 @@ async function raiseOnce(alert: CostAlert): Promise<boolean> {
 
 /** After a send: Resend's count of emails sent today (UTC). True when this
  * call raised the day's alert. */
-export async function noteEmailsSentToday(count: number, now = new Date()): Promise<boolean> {
+export async function noteEmailsSentToday(
+  count: number,
+  now: Date,
+  send: SendStaffEmail
+): Promise<boolean> {
   if (!Number.isSafeInteger(count) || count < EMAILS_DAILY_ALERT_AT) return false;
-  return raiseOnce({
-    key: `cost-alert/emails/${now.toISOString().slice(0, 10)}`,
-    subject: `VerifyMzansi: ${count} of ${EMAILS_DAILY_FREE_LIMIT} free emails sent today`,
-    title: "Daily email allowance nearly used",
-    intro: `The email provider counts ${count} emails sent today. The email provider's free plan sends ${EMAILS_DAILY_FREE_LIMIT} a day; after that, emails fail until the daily allowance resets, sign-in links and payment receipts included.`,
-    used: `${count} of ${EMAILS_DAILY_FREE_LIMIT} today`,
-  });
+  return raiseOnce(
+    {
+      key: `cost-alert/emails/${now.toISOString().slice(0, 10)}`,
+      subject: `VerifyMzansi: ${count} of ${EMAILS_DAILY_FREE_LIMIT} free emails sent today`,
+      title: "Daily email allowance nearly used",
+      intro: `The email provider counts ${count} emails sent today. The email provider's free plan sends ${EMAILS_DAILY_FREE_LIMIT} a day; after that, emails fail until the daily allowance resets, sign-in links and payment receipts included.`,
+      used: `${count} of ${EMAILS_DAILY_FREE_LIMIT} today`,
+    },
+    send
+  );
 }
 
 /** After the photo counter is saved: this month's (UTC) transformations.
  * True when this call raised the month's alert. */
-export async function notePhotoTransformations(count: number, now = new Date()): Promise<boolean> {
+export async function notePhotoTransformations(
+  count: number,
+  now: Date,
+  send: SendStaffEmail
+): Promise<boolean> {
   if (!Number.isSafeInteger(count) || count < PHOTOS_MONTHLY_ALERT_AT) return false;
   const shown = Math.min(count, IMAGES_FREE_MONTHLY_TRANSFORMATIONS).toLocaleString("en-ZA");
   const limit = IMAGES_FREE_MONTHLY_TRANSFORMATIONS.toLocaleString("en-ZA");
-  return raiseOnce({
-    key: `cost-alert/photos/${now.toISOString().slice(0, 7)}`,
-    subject: `VerifyMzansi: about ${shown} of ${limit} free photo transformations used this month`,
-    title: "Monthly photo allowance nearly used",
-    intro: `About ${shown} photo transformations are counted this month (UTC). The free plan includes ${limit}; after that, photo copies stop and new photo uploads fail until the 1st.`,
-    used: `about ${shown} of ${limit} this month`,
-  });
+  return raiseOnce(
+    {
+      key: `cost-alert/photos/${now.toISOString().slice(0, 7)}`,
+      subject: `VerifyMzansi: about ${shown} of ${limit} free photo transformations used this month`,
+      title: "Monthly photo allowance nearly used",
+      intro: `About ${shown} photo transformations are counted this month (UTC). The free plan includes ${limit}; after that, photo copies stop and new photo uploads fail until the 1st.`,
+      used: `about ${shown} of ${limit} this month`,
+    },
+    send
+  );
 }
 
 /** Forgets the alerts this server copy raised (unit tests only). */

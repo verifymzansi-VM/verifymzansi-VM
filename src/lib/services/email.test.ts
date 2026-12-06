@@ -71,7 +71,13 @@ describe("email service", () => {
       reason: "r",
       tone: "info",
     });
-    await vi.waitFor(() => expect(noteEmailsSentToday).toHaveBeenCalledWith(80));
+    await vi.waitFor(() =>
+      expect(noteEmailsSentToday).toHaveBeenCalledWith(
+        80,
+        expect.any(Date),
+        sendStaffOperationsEmail
+      )
+    );
   });
   it("sends the full escaped account-warning reason with the durable event key", async () => {
     const reason = "Review <script>not executable</script> & keep the complete explanation.";

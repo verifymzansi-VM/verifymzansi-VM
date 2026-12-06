@@ -8,6 +8,8 @@ const cloudflare = vi.hoisted(() => ({
 const costAlerts = vi.hoisted(() => ({ notePhotoTransformations: vi.fn(async () => true) }));
 vi.mock("server-only", () => ({}));
 vi.mock("../monitoring/cost-alerts", () => costAlerts);
+const email = vi.hoisted(() => ({ sendStaffOperationsEmail: vi.fn() }));
+vi.mock("../services/email", () => email);
 vi.mock("@opennextjs/cloudflare", () => ({
   getCloudflareContext: async () => {
     if (!cloudflare.inWorker) throw new Error("not in a Worker");
@@ -15,9 +17,9 @@ vi.mock("@opennextjs/cloudflare", () => ({
   },
 }));
 
+import { IMAGES_FREE_MONTHLY_TRANSFORMATIONS } from "../monitoring/free-plan-limits";
 import {
   imagesUsageKey,
-  IMAGES_FREE_MONTHLY_TRANSFORMATIONS,
   openImagesAllowance,
   PHOTO_COPY_BUDGET,
   recordImagesTransformations,
@@ -155,7 +157,11 @@ describe("Images allowance count", () => {
     second.add(1);
     await second.save();
     await vi.waitFor(() =>
-      expect(costAlerts.notePhotoTransformations).toHaveBeenCalledWith(4000, now)
+      expect(costAlerts.notePhotoTransformations).toHaveBeenCalledWith(
+        4000,
+        now,
+        email.sendStaffOperationsEmail
+      )
     );
   });
 });

@@ -6,6 +6,7 @@ import {
 } from "@/lib/contact-email";
 import { createLogger } from "@/lib/utils/logger";
 import { scheduleBackgroundTask } from "@/lib/utils/background-task";
+import { EMAILS_DAILY_ALERT_AT } from "@/lib/monitoring/free-plan-limits";
 import {
   brandedEmail,
   detailList,
@@ -527,10 +528,6 @@ export interface SendEmailResult {
   outcomeUnknown?: boolean;
 }
 
-/** The free-plan cost alert's threshold (owner decision Q6; the free plan
- * sends 100 a day): ../monitoring/cost-alerts.ts. */
-export const EMAILS_DAILY_ALERT_AT = 80;
-
 const EMAIL_MAX_RETRIES = 2;
 const EMAIL_BASE_DELAY_MS = 1_000;
 // Three attempts plus backoff fit inside Workers' 30-second background window.
@@ -648,7 +645,7 @@ async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
       if (sentToday >= EMAILS_DAILY_ALERT_AT)
         scheduleBackgroundTask(
           import("@/lib/monitoring/cost-alerts").then((alerts) =>
-            alerts.noteEmailsSentToday(sentToday)
+            alerts.noteEmailsSentToday(sentToday, new Date(), sendStaffOperationsEmail)
           ),
           "email cost alert"
         );
