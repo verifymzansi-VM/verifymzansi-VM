@@ -3,12 +3,11 @@
 import { useState } from "react";
 import { FilePlus2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SHOW_POST_TEMPLATES } from "@/lib/hidden-features";
 import type { PostTemplateData } from "@/lib/post-templates";
 import { SaveTemplateDialog } from "./save-template-dialog";
 
 /**
- * "Save as template" on a post form (SHOW_POST_TEMPLATES). Shown only while
+ * "Save as template" on a post form. Shown only while
  * the member's Multi-listing package runs (`packageRunning`, from the posting
  * allowance the page already loads); Individual members never see it.
  */
@@ -23,7 +22,7 @@ export function SaveTemplateButton({
 }) {
   const [open, setOpen] = useState(false);
 
-  if (!SHOW_POST_TEMPLATES || !packageRunning) return null;
+  if (!packageRunning) return null;
   return (
     <>
       <Button

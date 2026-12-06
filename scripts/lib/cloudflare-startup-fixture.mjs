@@ -20,7 +20,6 @@ export function createCloudflareStartupFixture(publicSettings = {}) {
     FOUNDATION_REGISTRATION_INVITE_ONLY: "true",
     FOUNDATION_AUTH_CALLBACK_ENABLED: "true",
     FOUNDATION_RECOVERY_ENABLED: "true",
-    SUPABASE_SERVICE_ROLE_KEY: serverKey,
     HEALTH_DIAGNOSTIC_TOKEN: fixture(),
     FOUNDATION_PHONE_OTP_KEY: fixture(),
     INTERNAL_JOBS_SECRET: fixture(),

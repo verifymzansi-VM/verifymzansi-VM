@@ -73,7 +73,15 @@ begin
   if found then
     select l.slot_count into open_slots from private.payment_lines l where l.payment_id = pay.id and l.line_number = 1;
     if pay.checkout_url is not null then
-      -- Open at Ozow: the member continues, checks or cancels it first.
+      -- 290: open at Ozow for another package order (a new package or added
+      -- slots): refused, so this renewal never answers with that payment; the
+      -- member finishes or cancels it first.
+      if pay.snapshot->>'category' is distinct from 'slot_package_renewal'
+          or pay.snapshot->>'package_id' is distinct from pkg.id::text then
+        raise exception 'another package order is open at Ozow; finish or cancel it first'
+          using errcode='PT409', detail='package_order_open';
+      end if;
+      -- This renewal, open at Ozow: the member continues, checks or cancels it first.
       perform internal.price_draft_actor();
       return jsonb_build_object('payment_id', pay.id, 'merchant_reference', pay.merchant_reference,
         'amount_cents', pay.amount_cents::text, 'currency', pay.currency, 'status', pay.status,

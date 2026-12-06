@@ -24,14 +24,23 @@ begin
     'emails', (select jsonb_build_object(
         'waiting', (select count(*) from private.outbox_events o where o.processed_at is null),
         'stuck', (select count(*) from private.outbox_events o where o.processed_at is null
-          and (o.delivery_attempts >= 8 or o.created_at < now_at - interval '1 day')),
+          and (o.delivery_attempts >= 8 or o.created_at < now_at - interval '1 day'))
+          + (select count(*) from private.lost_email_alerts a where a.sent_at is null
+            and a.send_tries >= 3 and a.claimed_until <= now_at),
         'items', (select coalesce(jsonb_agg(jsonb_build_object('kind', x.kind,
             'attempts', x.delivery_attempts, 'queued_at', x.created_at, 'last_error', x.delivery_error)
-            order by x.created_at, x.id), '[]'::jsonb)
-          from (select o.id, o.kind, o.delivery_attempts, o.created_at, o.delivery_error
+            order by x.ord, x.created_at, x.id), '[]'::jsonb)
+          from (select y.* from ((select 0 as ord, a.id, 'lost_email_alert'::text as kind,
+                a.send_tries as delivery_attempts, a.created_at, 'alert_not_sent'::text as delivery_error
+              from private.lost_email_alerts a where a.sent_at is null
+                and a.send_tries >= 3 and a.claimed_until <= now_at
+              order by a.created_at, a.id limit 50)
+            union all
+            (select 1, o.id, o.kind, o.delivery_attempts, o.created_at, o.delivery_error
               from private.outbox_events o where o.processed_at is null
                 and (o.delivery_attempts >= 8 or o.created_at < now_at - interval '1 day')
-              order by o.created_at, o.id limit 50) x))),
+              order by o.created_at, o.id limit 50)) y
+            order by y.ord, y.created_at, y.id limit 50) x))),
     -- Notices the notice job can still send (internal.claim_frontend_privacy_notice's
     -- own rule: the request is not minimised, and it was checked by hand, or
     -- belongs to an erased account, or its address is the account's confirmed

@@ -18,11 +18,22 @@ begin
       and g.ends_at>statement_timestamp()+interval '63 days'
       and g.ends_at<=statement_timestamp()+interval '84 days'
       and internal.term_ending_notice_due(g.id, g.owner_id)
-      and not exists(select 1 from private.outbox_events o where o.dedupe_key='term_ending_notice:'||g.id)
+      -- 91: one notice per end date. Lost days added after the notice was
+      -- queued move the end, so the term gets one more notice with the new
+      -- date (its key names that end).
+      and not exists(select 1 from private.outbox_events o
+        where o.dedupe_key in ('term_ending_notice:'||g.id,
+            'term_ending_notice:'||g.id||':'||floor(extract(epoch from g.ends_at))::bigint)
+          and not exists(select 1 from private.lost_day_additions a
+            where a.entitlement_id=g.id and a.created_at>o.created_at))
     order by g.ends_at, g.id limit p_limit
   )
   insert into private.outbox_events (kind, subject_id, owner_id, dedupe_key)
-    select 'term_ending_notice', d.id, d.owner_id, 'term_ending_notice:'||d.id from due d
+    select 'term_ending_notice', d.id, d.owner_id,
+      case when exists(select 1 from private.outbox_events o where o.dedupe_key='term_ending_notice:'||d.id)
+        then 'term_ending_notice:'||d.id||':'||floor(extract(epoch from g.ends_at))::bigint
+        else 'term_ending_notice:'||d.id end
+    from due d join private.entitlements g on g.id=d.id
     on conflict (dedupe_key) do nothing;
   get diagnostics queued = row_count;
   return queued;

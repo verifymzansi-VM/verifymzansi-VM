@@ -10,7 +10,7 @@ import { BusinessVisitFields } from "@/components/post/business-visit-fields";
 import { MediaLimitsLine } from "@/components/post/media-limits-line";
 import { useAuth } from "@/hooks/use-auth";
 
-import { photosWithVideoCover } from "@/lib/forms/video-cover-photo";
+import { photosWithVideoCover, VIDEO_COVER_NEEDED } from "@/lib/forms/video-cover-photo";
 import { settleMediaUploads } from "@/app/post/_lib/settle-media-uploads";
 
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -58,7 +58,7 @@ import {
   TOURISM_PRICE_MAX_RAND,
   getDefaultCategoryDetails,
 } from "@/lib/forms/business-category-details";
-import { usePlanVideoAllowed, usePlanMaxPhotos } from "@/components/billing/plan-gate";
+import { usePlanEntitlements } from "@/components/billing/plan-gate";
 import { normalizeCreatePostRuntimeError } from "@/app/post/_lib/create-post-errors";
 import {
   getBusinessMediaUploadErrorState,
@@ -255,8 +255,8 @@ export default function EditBusinessPage() {
   const [removeVideo, setRemoveVideo] = useState(false);
   const [focalPoint, setFocalPoint] = useState<FocalPoint>({ x: 0.5, y: 0.5 });
 
-  const maxPhotos = usePlanMaxPhotos(listingArea);
-  const videoAllowed = usePlanVideoAllowed(listingArea);
+  // One allowance read gives every media limit (finding 221).
+  const { maxPhotos, videoAllowed } = usePlanEntitlements(listingArea);
   const previewLogoUrl = useMemo(
     () => (newLogoFile.length > 0 ? URL.createObjectURL(newLogoFile[0]) : null),
     [newLogoFile]
@@ -580,6 +580,17 @@ export default function EditBusinessPage() {
       if (newPromoVideoFile.length > 0 && !videoAllowed) {
         validationErrors.cover_video = "Video is not available on your current plan.";
       }
+      // With only a video, its cover image becomes the cover photo (as on the
+      // other post forms), so a profile with no photo needs one.
+      const keepsVideo = newPromoVideoFile.length > 0 || (!!existingCoverVideo && !removeVideo);
+      const hasPhoto =
+        !!existingCoverPhoto ||
+        newCoverFile.length > 0 ||
+        existingGalleryPhotos.length + newGalleryFiles.length > 0;
+      const hasVideoCover =
+        newVideoThumbnailFile.length > 0 || (!!existingVideoThumbnail && !removeVideo);
+      if (keepsVideo && !hasPhoto && !hasVideoCover)
+        validationErrors.video_thumbnail = VIDEO_COVER_NEEDED;
       if (needsTerms && !termsAccepted)
         validationErrors.termsAccepted = "Accept the posting terms before submitting.";
       if (Object.keys(validationErrors).length > 0) {

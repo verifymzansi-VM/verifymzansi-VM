@@ -73,7 +73,7 @@ export async function handleFoundationBillingRoute(request: NextRequest, operati
     const limit = await checkRateLimit({
       key: `${caller.accountId}:${getClientRateLimitIdentity(request).key}`,
       action: mutate ? "billing:checkout" : "billing:read",
-      degradedMode: "block",
+      degradedMode: mutate ? "block" : "open",
     });
     if (limit.limited)
       return context.respond(

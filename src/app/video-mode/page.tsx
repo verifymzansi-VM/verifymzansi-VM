@@ -8,7 +8,7 @@ import { parseBrowse, type FeedBrowse } from "@/lib/feed/browse";
 import { encodeRef, refKey } from "@/lib/feed/refs";
 import { readPosition } from "@/lib/feed/video-mode";
 import { foundationBrowseSequence, foundationFeedSlides } from "@/lib/foundation/feed-read";
-import { checkLocalRateLimit, getClientRateLimitKey } from "@/lib/utils/rate-limit";
+import { checkPublicReadLimit } from "@/lib/utils/rate-limit";
 
 export const metadata: Metadata = {
   title: "Video mode",
@@ -21,10 +21,10 @@ const FIRST_POST_TIMEOUT_MS = 1_500;
 
 /** The same per-visitor limit as the viewer's own browse request (/api/feed/browse). */
 async function firstPostAllowed(): Promise<boolean> {
-  const key = getClientRateLimitKey(
-    new Request("https://verifymzansi.local/video-mode", { headers: await headers() })
-  );
-  return !checkLocalRateLimit(key, "feed:browse", 30).limited;
+  const request = new Request("https://verifymzansi.local/video-mode", {
+    headers: await headers(),
+  });
+  return !checkPublicReadLimit(request, "feed:browse", 30).limited;
 }
 
 /**

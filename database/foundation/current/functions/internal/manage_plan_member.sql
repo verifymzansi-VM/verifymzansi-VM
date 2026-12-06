@@ -82,10 +82,12 @@ begin
           join private.entitlements e on e.id=m.entitlement_id where e.package_id=pkg.id and m.member_id=target) then
         raise exception 'not a member of this package' using errcode='22023', detail='package_member_unavailable'; end if;
       -- The posts the member holds in the package move to the owner and stay
-      -- in the same place (decision 2), with their waiting edits and files
-      -- (without their upload fingerprint: the owner may hold the same file);
-      -- a post under a staff hold stays with the member and ends with its
-      -- funding.
+      -- in the same place (decision 2), with their waiting edits, their
+      -- enquiries (292) and files (without their upload fingerprint: the
+      -- owner may hold the same file); a post under a staff hold stays with
+      -- the member and ends with its funding. 293: a file the member also
+      -- uses in a post that stays with them stays theirs (each post keeps
+      -- showing it); deleting it later removes it from both posts.
       perform pg_catalog.set_config('vm.post_owner_move', target::text||':'||pkg.owner_id::text, true);
       for r in
         select p.id from private.posts p
@@ -98,6 +100,10 @@ begin
         update private.posts set owner_id=pkg.owner_id where edit_of=r.id and owner_id=target;
         update private.posts set owner_id=pkg.owner_id where id=r.id;
         update private.post_activations set owner_id=pkg.owner_id where post_id=r.id and released_at is null;
+        -- (An enquiry the package owner sent about this post stays: an
+        -- enquiry is never addressed to its sender.)
+        update private.enquiries set owner_id=pkg.owner_id
+          where post_id=r.id and owner_id=target and sender_account_id is distinct from pkg.owner_id;
         update private.media_objects m set owner_id=pkg.owner_id, upload_digest=null
           where m.owner_id=target and m.id in (select x.object_id from private.post_media x join private.posts q on q.id=x.post_id
               where q.id=r.id or q.edit_of=r.id

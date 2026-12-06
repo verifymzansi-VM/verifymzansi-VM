@@ -105,11 +105,6 @@ vi.mock("@/lib/utils/rate-limit", async (original) => ({
   checkRateLimit: async () => ({ limited: false }),
   checkSensitiveActionRateLimit: async () => ({ limited: false }),
 }));
-vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => {
-    throw new Error("retired backend");
-  },
-}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
     throw new Error("retired backend");
@@ -272,5 +267,38 @@ describe("staff routes and a caller the database does not accept", () => {
       return !answer?.asked || answer.status !== 403 || answer.body.code !== "step_up_required";
     }).map((key) => `${key}: ${JSON.stringify(answers.get(key))}`);
     expect(wrong).toEqual([]);
+  });
+});
+
+describe("the security log of a refused staff role change", () => {
+  it("records the refusal with the caller's account, and no role change", async () => {
+    const { recordSecurityEvent } = await import("@/lib/security/security-events");
+    const { POST } = await import("@/app/api/admin/governance/roles/route");
+    vi.mocked(recordSecurityEvent).mockClear();
+    database.message = NOT_STAFF;
+    const response = await POST(
+      new NextRequest(`${SITE}/api/admin/governance/roles`, {
+        method: "POST",
+        headers: {
+          origin: SITE,
+          "content-type": "application/json",
+          cookie: `vm_csrf=${TOKEN}`,
+          "x-csrf-token": TOKEN,
+        },
+        body: JSON.stringify({
+          action: "propose",
+          targetEmail: "someone@example.invalid",
+          newRole: "admin",
+          reason: "Make me an admin",
+        }),
+      })
+    );
+    expect(response.status).toBe(403);
+    expect(vi.mocked(recordSecurityEvent).mock.calls.map(([input]) => input)).toEqual([
+      expect.objectContaining({
+        event: "request.permission_denied",
+        accountId: "22222222-2222-4222-8222-222222222222",
+      }),
+    ]);
   });
 });

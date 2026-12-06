@@ -179,7 +179,7 @@ service = "verifymzansi-offload"
 # NEVER add secret values to [vars] — they appear in build logs.
 # ────────────────────────────────────────────────────────────────────────────
 # Required secrets for this worker:
-#   pnpm wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+#   pnpm wrangler secret put FOUNDATION_SUPABASE_SECRET_KEY
 #   pnpm wrangler secret put RESEND_API_KEY
 #   pnpm wrangler secret put AFRICASTALKING_API_KEY
 #   pnpm wrangler secret put AFRICASTALKING_USERNAME

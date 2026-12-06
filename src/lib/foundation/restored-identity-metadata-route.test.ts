@@ -237,10 +237,11 @@ it("fails closed when the capture read is unavailable or the claim changed", asy
   }
 });
 
-it("adds the case's latest Didit check with the names the member typed, and works without it", async () => {
+it("adds the Didit check of the submission under review, and says when it could not be read", async () => {
   const base = rpc.getMockImplementation()!;
   const didit = {
     status: "with_staff",
+    submission_id: id(2),
     reasons: ["names_differ", "provider_in_review"],
     created_at: "2026-11-04T09:00:00Z",
     finished_at: "2026-11-04T09:05:00Z",
@@ -248,17 +249,18 @@ it("adds the case's latest Didit check with the names the member typed, and work
     asked_at: null,
     ask_reason: null,
   };
-  rpc.mockImplementation(async (name: string, ...rest: unknown[]) =>
-    name === "get_identity_check_for_case"
-      ? { data: { check: didit }, error: null }
-      : base(name, ...rest)
-  );
+  const answer = (value: unknown) =>
+    rpc.mockImplementation(async (name: string, ...rest: unknown[]) =>
+      name === "get_identity_check_for_case" ? value : base(name, ...rest)
+    );
+  answer({ data: { check: didit }, error: null });
   const body = await (await handleRestoredIdentityMetadata(request({ userId: owner }))).json();
   expect(rpc).toHaveBeenCalledWith(
     "get_identity_check_for_case",
     { p_case: id(1) },
     { get: false }
   );
+  // The names the member typed are the case title already: not repeated.
   expect(body.identityCheck).toEqual({
     status: "with_staff",
     reasons: ["names_differ", "provider_in_review"],
@@ -267,14 +269,20 @@ it("adds the case's latest Didit check with the names the member typed, and work
     declinedAt: null,
     askedAt: null,
     askReason: null,
-    typedNames: "Fixture Member",
   });
-  rpc.mockImplementation(async (name: string, ...rest: unknown[]) =>
-    name === "get_identity_check_for_case"
-      ? { data: null, error: { code: "42501" } }
-      : base(name, ...rest)
-  );
+  expect(body.identityCheckUnavailable).toBe(false);
+  // The case's latest check belongs to another submission, or made none.
+  for (const submission_id of [id(66), null]) {
+    answer({ data: { check: { ...didit, submission_id } }, error: null });
+    const other = await (await handleRestoredIdentityMetadata(request({ userId: owner }))).json();
+    expect(other.identityCheck).toBeNull();
+    expect(other.identityCheckUnavailable).toBe(false);
+  }
+  // A failed read is not "no check".
+  answer({ data: null, error: { code: "42501" } });
   const without = await handleRestoredIdentityMetadata(request({ userId: owner }));
   expect(without.status).toBe(200);
-  expect((await without.json()).identityCheck).toBeNull();
+  const failed = await without.json();
+  expect(failed.identityCheck).toBeNull();
+  expect(failed.identityCheckUnavailable).toBe(true);
 });

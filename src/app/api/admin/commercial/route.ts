@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { createLogger } from "@/lib/utils/logger";
 import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
+import { recordSecurityEvent, securityContext } from "@/lib/security/security-events";
 import { FoundationStaffCommandError, staffCommandRefusal } from "@/lib/foundation/staff-command";
 import {
   decideRestoredCommission,
@@ -231,7 +232,8 @@ const schema = z.discriminatedUnion("action", [
  * POST /api/admin/commercial
  * Every commercial change (payments, refunds, invoices, partners,
  * organisations) runs in a SECURITY DEFINER RPC that re-checks the actor's
- * role and writes the audit row atomically.
+ * role and writes the audit row atomically. Removing an organisation
+ * administrator also goes to the security log (organisation.admin_changed).
  */
 export async function POST(request: NextRequest) {
   return handleFoundationOwnerRoute({
@@ -240,10 +242,11 @@ export async function POST(request: NextRequest) {
     action: "admin:commercial",
     mutate: true,
     maxBytes: 16000,
+    requireCaller: true,
     signInMessage: "Sign in to manage commercial settings",
     unavailableMessage: "The change could not be confirmed. Reload before trying again.",
     refusal: staffCommandRefusal,
-    command: async (api, input) => {
+    command: async (api, input, caller) => {
       const body = schema.parse(input);
       if (body.action === "payment.reverse")
         return {
@@ -311,6 +314,7 @@ export async function POST(request: NextRequest) {
             days: body.days,
             reason: body.reason,
             requestId: body.requestId.toLowerCase(),
+            expectedIds: body.expectedIds,
           }),
         };
       if (body.action === "payment.record_transfer")
@@ -355,8 +359,18 @@ export async function POST(request: NextRequest) {
         };
       if (body.action === "organisation.upsert")
         return { success: true, data: await saveFrontendStaffOrganisation(api, body) };
-      if (body.action === "organisation.manage")
-        return { success: true, data: await manageFrontendStaffOrganisation(api, body) };
+      if (body.action === "organisation.manage") {
+        const data = await manageFrontendStaffOrganisation(api, body);
+        if (body.operation === "remove_admin")
+          recordSecurityEvent({
+            event: "organisation.admin_changed",
+            accountId: caller?.accountId,
+            targetAccountId: String(body.values.userId),
+            reason: "removed_by_staff",
+            ...securityContext(request),
+          });
+        return { success: true, data };
+      }
       if (body.action === "organisation.invite_admin")
         return { success: true, data: await inviteFrontendStaffOrganisationAdmin(api, body) };
       if (body.action === "organisation.registration_decide")

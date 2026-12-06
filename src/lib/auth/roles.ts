@@ -64,7 +64,11 @@ export type Capability =
    * (database capability social:share: admins). */
   | "social:share";
 
-const ROLE_CAPABILITIES: Record<StaffRole, ReadonlySet<Capability>> = {
+/** The website's copy of the staff powers. `facts.test.ts` checks every name
+ * the database knows (through `nativeCapabilityFor`) against the database's
+ * private.staff_capabilities (facts.json); the rest are website-only names
+ * listed there. */
+export const ROLE_CAPABILITIES: Record<StaffRole, ReadonlySet<Capability>> = {
   /* 3rd — Moderator: queue & case operations */
   moderator: new Set<Capability>([
     "posting:bypass_limits",
@@ -79,6 +83,7 @@ const ROLE_CAPABILITIES: Record<StaffRole, ReadonlySet<Capability>> = {
   governance_controller: new Set<Capability>([
     "posting:bypass_limits",
     "queue:view",
+    "queue:claim",
     "case:view",
     "case:add_note",
     "decision:approve",
@@ -93,8 +98,6 @@ const ROLE_CAPABILITIES: Record<StaffRole, ReadonlySet<Capability>> = {
     "audit:view",
     "dsar:manage",
     "identity:disclose",
-    "organisations:manage",
-    "partners:manage",
   ]),
   /* 1st — Admin: super-role — ALL platform capabilities */
   admin: new Set<Capability>([

@@ -226,7 +226,10 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
   if (later.length) {
     applySteps(database, later);
     await check("later updates keep the approval rule", () => {
-      assert.equal(bodyMd5(PROPOSE), UPDATED);
+      // 20261206090200_staff_governance_accounts_alerts_retention.sql (171,
+      // 172) keeps the rule and adds the 7-day wait and the withdrawal.
+      const kept = [UPDATED, "0efee303931e15fb1e1b23418f8eca1b"];
+      assert.ok(kept.includes(bodyMd5(PROPOSE)), bodyMd5(PROPOSE));
     });
   }
 });

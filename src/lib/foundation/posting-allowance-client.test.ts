@@ -20,6 +20,7 @@ const body = (id = owner) => ({
     tier: "free",
     trial_ends_at: null,
     trial_used: false,
+    package_running: false,
     trial_offer: {
       eligible: true,
       sevenDayAvailable: true,

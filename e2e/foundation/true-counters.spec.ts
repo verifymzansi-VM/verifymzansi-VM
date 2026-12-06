@@ -3,7 +3,7 @@ import { readServerLogEntries, readTestCopy, type TestCopy } from "./support/tes
 
 // Roadmap M2.8: counters show only true facts. Post views and likes are stored
 // by the live backend (20261119172135_post_views_and_likes.sql) and shown,
-// read and recorded while SHOW_ENGAGEMENT_TOTALS is on (in every build): post
+// read and recorded in every build: post
 // pages show a view count (and, in the desktop viewer, the like button), the
 // view beacon is counted and the other analytics beacons answer 204. No beacon
 // logs an error.

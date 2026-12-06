@@ -26,9 +26,8 @@ export const postingAllowanceSchema = z
       shortDays: z.literal(7),
       longDays: z.literal(30),
     }),
-    // Multi-listing package running (20261126202833). Optional until that
-    // update is applied; a missing key means no package.
-    package_running: z.boolean().optional(),
+    // Multi-listing package running (20261126202833, applied 27 Nov 2026).
+    package_running: z.boolean(),
   })
   .refine((value) => value.creation_remaining <= Math.max(0, value.capacity - value.used));
 export type PostingAllowance = z.infer<typeof postingAllowanceSchema>;

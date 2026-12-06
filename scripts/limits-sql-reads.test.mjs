@@ -301,7 +301,8 @@ const READ_CAPS = [
     cap: 100,
     setup: async ({ user }) => {
       await acceptIdentity(h, user);
-      return { business: await businessPost(h, user) };
+      // A business with live stickers signs in with an authenticator app.
+      return { business: await businessPost(h, user), user: await h.withAuthenticator(user) };
     },
     seed: ({ user }, n) =>
       `with p as (insert into private.posts(owner_id,kind,area,category_key,title,description,province_id,city_id,status)
@@ -505,9 +506,11 @@ const READ_CAPS = [
     // Only the organisation's own ID-reviewed administrator reads its lists.
     as: "member",
     cap,
+    // An organisation administrator signs in with an authenticator app.
     setup: async ({ user }) => {
       await acceptIdentity(h, user);
-      return { org: randomUUID(), owner: await h.member(`${id}-owner`) };
+      const owner = await h.member(`${id}-owner`);
+      return { org: randomUUID(), owner, user: await h.withAuthenticator(user) };
     },
     seed: ({ org, owner, user }, n) =>
       `insert into private.organisations(id,slug,name,is_public,programme_status) values(${lit(org)},'fixture-'||replace(${lit(org)},'-',''),'Fixture Organisation',true,'affiliation_only');
@@ -534,7 +537,8 @@ const READ_CAPS = [
     // One business's posts in its member list row.
     setup: async ({ user }) => {
       await acceptIdentity(h, user);
-      return { org: randomUUID(), owner: await h.member("org-posts-owner") };
+      const owner = await h.member("org-posts-owner");
+      return { org: randomUUID(), owner, user: await h.withAuthenticator(user) };
     },
     seed: ({ org, owner, user }, n) =>
       `insert into private.organisations(id,slug,name,is_public,programme_status) values(${lit(org)},'fixture-'||replace(${lit(org)},'-',''),'Fixture Organisation',true,'affiliation_only');
@@ -551,7 +555,7 @@ const READ_CAPS = [
     cap: 500,
     setup: async ({ user }) => {
       await acceptIdentity(h, user);
-      return { org: randomUUID() };
+      return { org: randomUUID(), user: await h.withAuthenticator(user) };
     },
     seed: ({ org, user }, n) =>
       `insert into private.organisations(id,slug,name,is_public,programme_status) values(${lit(org)},'fixture-'||replace(${lit(org)},'-',''),'Fixture Organisation',true,'affiliation_only');
@@ -612,7 +616,7 @@ describe("database read caps", () => {
       const staff = await h.staff(`cap-staff-${row.id}`);
       const ctx = { user, staff, ...(row.setup ? await row.setup({ user, staff }) : {}) };
       await h.seed(row.seed(ctx, row.cap + 1));
-      const rows = await call(row.as.startsWith("member") ? user : staff, row.as, row.sql(ctx));
+      const rows = await call(row.as.startsWith("member") ? ctx.user : staff, row.as, row.sql(ctx));
       assert.equal(row.count(rows[0].r), row.cap);
     });
   }

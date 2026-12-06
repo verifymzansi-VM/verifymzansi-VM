@@ -1,13 +1,17 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import {
+  checkLocalRateLimit,
+  checkPublicReadLimit,
   checkRateLimit,
   checkSensitiveActionRateLimit,
   getClientIp,
   getClientRateLimitIdentity,
 } from "./rate-limit";
 import { recordSecurityEvent } from "@/lib/security/security-events";
+import * as Sentry from "@sentry/nextjs";
 
 vi.mock("@/lib/security/security-events", () => ({ recordSecurityEvent: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 
 describe("rate-limit", () => {
   beforeEach(() => {
@@ -213,6 +217,121 @@ describe("rate-limit", () => {
     });
   });
 
+  describe("when the shared limiter is down or slow", () => {
+    const abortableFetch = () =>
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(Object.assign(new Error("aborted"), { name: "AbortError" }))
+            );
+          })
+      );
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("lets a read through when the limiter is down", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+      for (let i = 0; i < 30; i++) {
+        const result = await checkRateLimit({
+          key: "reader",
+          action: "organisation:public",
+          degradedMode: "open",
+        });
+        expect(result).toEqual({ limited: false, degraded: true });
+      }
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 503, ok: false }));
+      expect(
+        await checkRateLimit({
+          key: "reader",
+          action: "share-preview:render",
+          degradedMode: "open",
+        })
+      ).toEqual({ limited: false, degraded: true });
+    });
+
+    it("still enforces a real limit on a read", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({ status: 429, json: async () => ({ retryAfter: 9 }) })
+      );
+      expect(
+        await checkRateLimit({ key: "reader", action: "organisation:public", degradedMode: "open" })
+      ).toEqual({ limited: true, retryAfter: 9 });
+    });
+
+    it("keeps a write protected when the limiter is down", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+      expect(
+        await checkRateLimit({ key: "writer", action: "contact:send", degradedMode: "block" })
+      ).toEqual({ limited: true, retryAfter: 60, degraded: true });
+      let local = await checkRateLimit({ key: "writer", action: "engagement:like" });
+      for (let i = 0; i < 20; i++)
+        local = await checkRateLimit({ key: "writer", action: "engagement:like" });
+      expect(local.limited).toBe(true);
+      expect(local.degraded).toBe(true);
+    });
+
+    it("gives up on a slow limiter after 500 ms for a read, but waits the full time for a write", async () => {
+      vi.useFakeTimers();
+      vi.stubEnv("OTP_RATE_LIMITER_TIMEOUT_MS", "2500");
+      vi.stubGlobal("fetch", abortableFetch());
+
+      let read: unknown;
+      const pendingRead = checkRateLimit({
+        key: "slow",
+        action: "billing:read",
+        degradedMode: "open",
+      }).then((result) => (read = result));
+      await vi.advanceTimersByTimeAsync(499);
+      expect(read).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      await pendingRead;
+      expect(read).toEqual({ limited: false, degraded: true });
+
+      let write: unknown;
+      const pendingWrite = checkRateLimit({
+        key: "slow",
+        action: "billing:checkout",
+        degradedMode: "block",
+      }).then((result) => (write = result));
+      await vi.advanceTimersByTimeAsync(2499);
+      expect(write).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      await pendingWrite;
+      expect(write).toEqual({ limited: true, retryAfter: 60, degraded: true });
+    });
+
+    it("raises one alert per outage window, not one per request", async () => {
+      const start = Date.now() + 24 * 60 * 60_000;
+      const now = vi.spyOn(Date, "now").mockReturnValue(start);
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(Sentry.captureMessage).mockClear();
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+
+      for (let i = 0; i < 5; i++)
+        await checkRateLimit({ key: `k${i}`, action: "organisation:public", degradedMode: "open" });
+      await checkRateLimit({ key: "w", action: "contact:send", degradedMode: "block" });
+      await vi.dynamicImportSettled();
+      expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+      expect(Sentry.captureMessage).toHaveBeenCalledWith(
+        "Shared rate limiter unavailable",
+        expect.objectContaining({ level: "error" })
+      );
+      const alertLines = () =>
+        errors.mock.calls.filter((call) => String(call[0]).includes("ALERT shared rate limiter"));
+      expect(alertLines()).toHaveLength(1);
+
+      now.mockReturnValue(start + 15 * 60_000);
+      await checkRateLimit({ key: "later", action: "organisation:public", degradedMode: "open" });
+      await vi.dynamicImportSettled();
+      expect(Sentry.captureMessage).toHaveBeenCalledTimes(2);
+      expect(alertLines()).toHaveLength(2);
+    });
+  });
+
   describe("checkSensitiveActionRateLimit", () => {
     it("fails closed when the shared limiter is not configured", async () => {
       vi.stubEnv("OTP_RATE_LIMITER_URL", "");
@@ -240,6 +359,69 @@ describe("rate-limit", () => {
       expect(first.limited).toBe(false);
       expect(second.limited).toBe(true);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("checkPublicReadLimit (visitors sharing a mobile address)", () => {
+    const visit = (ip: string, browser: string) =>
+      new Request("https://verifymzansi.com/mzansi-market", {
+        headers: { "cf-connecting-ip": ip, "user-agent": browser },
+      });
+
+    it("gives each browser on a shared address its own read allowance", () => {
+      const ip = "102.66.0.1";
+      // 9 phones behind one carrier address each read 60 times a minute: the
+      // old per-address limit (60) would have refused all but the first phone.
+      for (let phone = 0; phone < 9; phone++)
+        for (let read = 0; read < 60; read++)
+          expect(checkPublicReadLimit(visit(ip, `phone-${phone}`), "test:read", 60).limited).toBe(
+            false
+          );
+      // One browser past its own 60 is refused; the others go on.
+      expect(checkPublicReadLimit(visit(ip, "phone-0"), "test:read", 60).limited).toBe(true);
+      expect(checkPublicReadLimit(visit(ip, "phone-9"), "test:read", 60).limited).toBe(false);
+    });
+
+    it("caps the whole address at 10 browsers' allowance, so new headers cannot lift a scraper", () => {
+      const ip = "102.66.0.2";
+      for (let read = 0; read < 600; read++)
+        expect(checkPublicReadLimit(visit(ip, `fake-${read}`), "test:cap", 60).limited).toBe(false);
+      const refused = checkPublicReadLimit(visit(ip, "fake-new"), "test:cap", 60);
+      expect(refused.limited).toBe(true);
+      expect(refused.retryAfter).toBeGreaterThan(0);
+      // Another address is unaffected.
+      expect(checkPublicReadLimit(visit("102.66.0.3", "fake-new"), "test:cap", 60).limited).toBe(
+        false
+      );
+    });
+
+    it("refuses an address at its ceiling before making a per-browser bucket", () => {
+      vi.useFakeTimers();
+      try {
+        const ip = "102.66.0.5";
+        for (let read = 0; read < 600; read++)
+          expect(checkPublicReadLimit(visit(ip, `fill-${read}`), "test:first", 60).limited).toBe(
+            false
+          );
+        // Just before the address's minute ends, one browser is refused 61
+        // times by the address ceiling alone.
+        vi.advanceTimersByTime(59_000);
+        for (let read = 0; read < 61; read++)
+          expect(checkPublicReadLimit(visit(ip, "late"), "test:first", 60).limited).toBe(true);
+        // Once the address's minute is over, that browser starts fresh: the
+        // refusals above counted nothing against a bucket of its own.
+        vi.advanceTimersByTime(2_000);
+        expect(checkPublicReadLimit(visit(ip, "late"), "test:first", 60).limited).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("leaves write limits per address: a new browser on the same address is still refused", () => {
+      const ip = "102.66.0.4";
+      for (let write = 0; write < 5; write++)
+        expect(checkLocalRateLimit(ip, "test:write", 5).limited).toBe(false);
+      expect(checkLocalRateLimit(ip, "test:write", 5).limited).toBe(true);
     });
   });
 

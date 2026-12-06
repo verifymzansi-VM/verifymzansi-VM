@@ -35,6 +35,8 @@ export type SheetColumn = {
   /** How to fill it in, shown on the upload page. */
   rule: string;
   read: (value: string, row: SheetDraft) => string | null;
+  /** What the template's example row shows (blank when optional). */
+  example?: string;
 };
 
 /** What a row becomes: the post form's listing fields (no photos yet). */
@@ -102,10 +104,21 @@ function attributeColumn(field: Field): SheetColumn {
           : options.length
             ? `${closed ? "One of" : "For example"}: ${choiceList(field)}`
             : "Text";
+  const minimum = (field.validation as { minimum?: number }).minimum;
   return {
     header: headerOf(field),
     required: field.required,
     rule,
+    // The example row fills the required details only.
+    example: !field.required
+      ? undefined
+      : field.renderer === "boolean"
+        ? "No"
+        : field.renderer === "number" || field.renderer === "money"
+          ? field.key === "year"
+            ? "2018"
+            : String(Math.max(minimum ?? 1, 1))
+          : (options[0]?.label ?? "Example"),
     read(value, row) {
       const label = field.label;
       if (field.renderer === "boolean") {
@@ -146,18 +159,21 @@ export function sheetColumns(category: SheetCategory): SheetColumn[] {
     {
       header: "Title *",
       required: true,
+      example: SHEET_EXAMPLE_TITLE,
       rule: "5 to 100 characters",
       read: (value, row) => ((row.title = value.trim()), null),
     },
     {
       header: "Description *",
       required: true,
+      example: "What it is, its condition and what is included. One post per row.",
       rule: "20 to 5,000 characters",
       read: (value, row) => ((row.description = value.trim()), null),
     },
     {
       header: jobs ? "Salary (R)" : "Price (R) *",
       required: !jobs,
+      example: jobs ? "On request" : "12000",
       rule: jobs
         ? 'A number such as 12000, or "On request"'
         : 'A number such as 12000 or 12000.50, or "Free" or "On request"',
@@ -178,6 +194,7 @@ export function sheetColumns(category: SheetCategory): SheetColumn[] {
     columns.push({
       header: "Negotiable",
       required: false,
+      example: "No",
       rule: "Yes or No. Only with an amount",
       read(value, row) {
         const answer = readYesNo(value);
@@ -190,12 +207,14 @@ export function sheetColumns(category: SheetCategory): SheetColumn[] {
     {
       header: "Province *",
       required: true,
+      example: "Gauteng",
       rule: reference.provinces.map((p) => p.label).join(", "),
       read: (value, row) => ((row.province = value.trim()), null),
     },
     {
       header: "City or town *",
       required: true,
+      example: "Johannesburg",
       rule: "A city or town in that province, as on the post form",
       read: (value, row) => ((row.city = value.trim()), null),
     },
@@ -210,6 +229,7 @@ export function sheetColumns(category: SheetCategory): SheetColumn[] {
     columns.push({
       header: "Condition",
       required: false,
+      example: "Good",
       rule: CONDITIONS.map(([, label]) => label).join(", "),
       read(value, row) {
         const match = CONDITIONS.find(
@@ -224,6 +244,7 @@ export function sheetColumns(category: SheetCategory): SheetColumn[] {
   columns.push({
     header: "Contact by WhatsApp or call",
     required: false,
+    example: "WhatsApp",
     rule: "WhatsApp, Call, Both or blank. Private messages are always on",
     read(value, row) {
       const word = fold(value);
@@ -247,16 +268,24 @@ export function sheetColumns(category: SheetCategory): SheetColumn[] {
   columns.push({
     header: "Photo file names",
     required: false,
+    example: "photo-1.jpg, photo-2.jpg",
     rule: `Up to ${SHEET_MAX_PHOTOS} file names, separated by commas, for example hilux-1.jpg, hilux-2.jpg`,
     read: () => null,
   });
   return columns;
 }
 
-/** The template file: the column headings, one line. */
+/** The title of the template's example row; a row with it is never imported. */
+export const SHEET_EXAMPLE_TITLE = "EXAMPLE: delete this row";
+
+const csvCell = (value: string) =>
+  /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+
+/** The template file: the column headings and one example row. */
 export function sheetTemplateCsv(category: SheetCategory): string {
-  return `${sheetColumns(category)
-    .map((c) => (/[",\n]/.test(c.header) ? `"${c.header.replace(/"/g, '""')}"` : c.header))
+  const columns = sheetColumns(category);
+  return `${columns.map((c) => csvCell(c.header)).join(",")}\n${columns
+    .map((c) => csvCell(c.example ?? ""))
     .join(",")}\n`;
 }
 
@@ -356,6 +385,16 @@ export function checkSheet(category: SheetCategory, table: unknown[][]): SheetCh
       errors.push("Photo file names: photo links aren't supported. Add the photo files instead.");
     if (photoNames.length > SHEET_MAX_PHOTOS)
       errors.push(`Photo file names: at most ${SHEET_MAX_PHOTOS} photos per post.`);
+    if (fold(draft.title) === fold(SHEET_EXAMPLE_TITLE)) {
+      // The template's example row, left in: never a draft.
+      rows.push({
+        line: index + 2,
+        draft,
+        photoNames,
+        errors: ["This is the template's example row: delete it, or write your own post over it."],
+      });
+      return;
+    }
     if (draft.negotiable && draft.price_mode !== "amount")
       errors.push("Negotiable: only with an amount.");
     if (!errors.length) errors.push(...formErrors(draft));

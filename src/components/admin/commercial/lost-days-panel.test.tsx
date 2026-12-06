@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LostDaysPanel } from "./lost-days-panel";
 
@@ -18,6 +18,7 @@ beforeEach(() => {
     { kind: "package", id: PACKAGE, slots: 12, renewals: 0, endsAt: "2027-01-10T08:00:00.000Z" },
   ];
   failAdd = null;
+  window.sessionStorage.clear();
   fetch = vi.fn(async (_url: string, init: { body: string }) => {
     const body = JSON.parse(init.body);
     if (body.action === "slots.lost_days_preview")
@@ -67,7 +68,7 @@ describe("Add lost days", () => {
   it("starts closed, with what it is for", () => {
     render(<LostDaysPanel />);
     expect(screen.getByRole("heading", { name: "Add lost days" })).toBeInTheDocument();
-    expect(screen.getByText(/at most 30 days in all per slot/)).toBeInTheDocument();
+    expect(screen.getByText(/at most 30 days in all per paid term/)).toBeInTheDocument();
     expect(screen.queryByRole("form")).toBeNull();
   });
 
@@ -98,6 +99,9 @@ describe("Add lost days", () => {
       reason: "Site down 3 to 5 December",
     });
     expect(body.requestId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(body.expectedIds).toEqual([SLOT, PACKAGE]);
+    // The kept request id goes once the days are added.
+    expect(window.sessionStorage.length).toBe(0);
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Added 7 days to thandi@example.test."
     );
@@ -121,6 +125,99 @@ describe("Add lost days", () => {
     fireEvent.submit(form);
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
     expect(sent(2).requestId).toBe(sent(1).requestId);
+  });
+
+  it("tells staff the slots changed and checks again with the same request id", async () => {
+    failAdd = {
+      error: "The member's slots changed since you looked. Check them again, then retry.",
+    };
+    await check();
+    let form = await screen.findByRole("form", { name: "Add lost days" });
+    fireEvent.change(within(form).getByLabelText("Days"), { target: { value: "3" } });
+    fireEvent.change(within(form).getByLabelText("Reason (audited)"), {
+      target: { value: "Wrongly rejected post" },
+    });
+    fireEvent.submit(form);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/changed since you looked/);
+    // The old preview goes: staff look again before adding.
+    expect(screen.queryByRole("form", { name: "Add lost days" })).toBeNull();
+    previewItems = [previewItems[1]];
+    failAdd = null;
+    fireEvent.submit(screen.getByRole("form", { name: "Check a member's slots" }));
+    form = await screen.findByRole("form", { name: "Add lost days" });
+    fireEvent.change(within(form).getByLabelText("Days"), { target: { value: "3" } });
+    fireEvent.change(within(form).getByLabelText("Reason (audited)"), {
+      target: { value: "Wrongly rejected post" },
+    });
+    fireEvent.submit(form);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    expect(sent(3).requestId).toBe(sent(1).requestId);
+    expect(sent(3).expectedIds).toEqual([PACKAGE]);
+  });
+
+  it("keeps the request id across a reload until the days are added", async () => {
+    failAdd = { error: "The change could not be confirmed." };
+    await check();
+    const form = await screen.findByRole("form", { name: "Add lost days" });
+    fireEvent.change(within(form).getByLabelText("Days"), { target: { value: "2" } });
+    fireEvent.change(within(form).getByLabelText("Reason (audited)"), {
+      target: { value: "Site down" },
+    });
+    fireEvent.submit(form);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    const first = sent(1).requestId;
+    cleanup();
+    fetch.mockClear();
+    // A reload: the panel starts again, for the same member (any case).
+    await check("Thandi@Example.test");
+    await screen.findByRole("form", { name: "Add lost days" });
+    const again = screen.getByRole("form", { name: "Add lost days" });
+    fireEvent.change(within(again).getByLabelText("Days"), { target: { value: "2" } });
+    fireEvent.change(within(again).getByLabelText("Reason (audited)"), {
+      target: { value: "Site down" },
+    });
+    fireEvent.submit(again);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(sent(1).requestId).toBe(first);
+  });
+
+  it("starts a new request id after the database says it went with other details", async () => {
+    failAdd = {
+      error: "This change was already sent with other details. Reload the page and start again.",
+    };
+    await check();
+    const form = await screen.findByRole("form", { name: "Add lost days" });
+    fireEvent.change(within(form).getByLabelText("Days"), { target: { value: "2" } });
+    fireEvent.change(within(form).getByLabelText("Reason (audited)"), {
+      target: { value: "Site down" },
+    });
+    fireEvent.submit(form);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/other details/);
+    expect(window.sessionStorage.length).toBe(0);
+    expect(screen.queryByRole("form", { name: "Add lost days" })).toBeNull();
+  });
+
+  it("shows the one-remedy refusal in plain words", async () => {
+    failAdd = {
+      error:
+        "Money was already refunded for a running slot of this member. Give one remedy only: no lost days as well.",
+    };
+    await check();
+    const form = await screen.findByRole("form", { name: "Add lost days" });
+    fireEvent.change(within(form).getByLabelText("Days"), { target: { value: "2" } });
+    fireEvent.change(within(form).getByLabelText("Reason (audited)"), {
+      target: { value: "Site down" },
+    });
+    fireEvent.submit(form);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Give one remedy only/);
+  });
+
+  it("says the reason goes into the member's copy of their data", async () => {
+    await check();
+    const form = await screen.findByRole("form", { name: "Add lost days" });
+    expect(within(form).getByLabelText("Reason (audited)")).toHaveAccessibleDescription(
+      "The member sees this reason if they ask for a copy of their data."
+    );
   });
 
   it("says so when nothing is running, and sends nothing more", async () => {

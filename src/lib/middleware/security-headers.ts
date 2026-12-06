@@ -145,13 +145,23 @@ function isIdentityCheckPage(pathname: string) {
 
 // -- Header application -----------------------------------------------------
 
+/** Signed-in organisation addresses one segment deep, which the public
+ * `[slug]` pattern would otherwise take for a public organisation page. Their
+ * handlers also answer `private, no-store`; this keeps the proxy's default too. */
+const SIGNED_IN_ORGANISATION_SEGMENTS = new Set([
+  "invites",
+  "mine",
+  "applications",
+  "sponsorships",
+]);
+
 function isPublicOrganisationCacheableApi(pathname: string): boolean {
   if (pathname === "/api/organisations/affiliations") return true;
   if (pathname === "/api/foundation/organisations") return true;
   if (!pathname.startsWith("/api/foundation/organisations/")) return false;
   const rest = pathname.slice("/api/foundation/organisations/".length);
   if (!rest || rest.includes("/")) return false;
-  return rest !== "invites";
+  return !SIGNED_IN_ORGANISATION_SEGMENTS.has(rest);
 }
 
 function isCacheableAssetRequest(pathname: string): boolean {
@@ -280,7 +290,9 @@ export function withSecurityHeaders(
       proxyResponse,
       "default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
     );
-    if (pathname.startsWith("/api/")) {
+    // An error (a throttled page, a refused address) is never kept by a
+    // browser or shared cache: it must not outlive the problem.
+    if (pathname.startsWith("/api/") || proxyResponse.status >= 400) {
       applyNoStoreCacheControl(proxyResponse);
     }
     return proxyResponse;

@@ -36,7 +36,7 @@ describe("the Multi-listing page (P4a)", () => {
     expect(screen.getByText("Does not renew automatically")).toBeInTheDocument();
     // Package teams are not built yet (SHOW_PACKAGE_TEAMS is off).
     expect(text).not.toMatch(/You \+ 1 person|you \+ 4/);
-    // Advertise shows its Multi-listing section (PACKAGES_ON_SALE).
+    // Advertise shows its Multi-listing section.
     expect(screen.getByRole("link", { name: /Who multi-listing is for/ })).toHaveAttribute(
       "href",
       "/advertise#multi-listing"

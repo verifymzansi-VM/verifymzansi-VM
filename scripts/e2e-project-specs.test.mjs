@@ -71,9 +71,9 @@ test("every spec runs on at least one project, or belongs to another config", ()
   }
 });
 
-test("the specs that open no browser run in exactly one project", () => {
+test("the specs that open no browser run in exactly one project: chromium", () => {
   for (const file of BROWSER_FREE) {
-    assert.equal(listed.get(file)?.size, 1, file);
+    assert.deepEqual([...(listed.get(file) ?? [])], ["chromium"], file);
     const text = readFileSync(path.join(root, SPEC_DIR, file), "utf8");
     assert.doesNotMatch(text, /async \(\{[^}]*\b(page|context|browser)\b/, file);
   }

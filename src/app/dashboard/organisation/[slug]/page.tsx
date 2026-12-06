@@ -11,7 +11,6 @@ import {
   MembersManager,
 } from "@/components/organisations/organisation-management";
 import { PerformanceReport } from "@/components/organisations/performance-report";
-import { SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
 import { readFoundationOrganisationReport } from "@/lib/foundation/organisations";
 
 import {
@@ -162,15 +161,12 @@ export default async function OrganisationDashboardPage({
             180-day sponsor proposal.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {/* The sponsor offer is on hold: its Advertise section is hidden. */}
-            {SHOW_SPONSOR_OFFER ? (
-              <Link
-                className="inline-flex min-h-11 items-center rounded-md border px-3 font-medium"
-                href="/advertise#programmes"
-              >
-                See programme prices
-              </Link>
-            ) : null}
+            <Link
+              className="inline-flex min-h-11 items-center rounded-md border px-3 font-medium"
+              href="/advertise#programmes"
+            >
+              See programme prices
+            </Link>
             <Link
               className="inline-flex min-h-11 items-center rounded-md bg-brand-green px-3 font-medium text-white"
               href="/contact?topic=organisation_proposal"

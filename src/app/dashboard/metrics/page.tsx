@@ -8,7 +8,6 @@ import {
   readFoundationServerSession,
   readFoundationServerUser,
 } from "@/lib/foundation/server-session";
-import { SHOW_OWNER_METRICS } from "@/lib/hidden-features";
 
 export const metadata = {
   title: "Metrics",
@@ -122,8 +121,6 @@ async function loadPerformance() {
 }
 
 export default async function MetricsPage() {
-  // Hidden until it works (src/lib/hidden-features.ts): old links lead to the dashboard.
-  if (!SHOW_OWNER_METRICS) redirect("/dashboard");
   const user = await readFoundationServerUser();
   if (!user) redirect("/login");
 

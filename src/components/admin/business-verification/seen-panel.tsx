@@ -51,6 +51,7 @@ export function SeenPanel({
   ownerLegalName,
   viewerId,
   blocked,
+  open = true,
   onDone,
 }: {
   caseId: string;
@@ -59,6 +60,10 @@ export function SeenPanel({
   ownerLegalName: string | null;
   viewerId: string;
   blocked: boolean;
+  /** Pending or waiting on the owner. A decided or withdrawn case shows only
+   * what is kept: the daily clean-up clears a closed account's undecided
+   * checks, so their times, booking and photos may be gone. */
+  open?: boolean;
   onDone: () => void;
 }) {
   const [when, setWhen] = useState("");
@@ -75,6 +80,10 @@ export function SeenPanel({
   });
   const mine = seen.assignedTo === viewerId;
   const myPhotos = (seen.photos ?? []).filter((p) => p.by === viewerId).length;
+  const photoCount = (seen.photos ?? []).length;
+  const slots = (seen.slots ?? []).join(" · ");
+  const nothingKept =
+    !open && !seen.address && !slots && !seen.scheduledFor && photoCount === 0 && !seen.report;
 
   async function run(label: string, fn: () => Promise<void>) {
     setBusy(label);
@@ -123,22 +132,38 @@ export function SeenPanel({
             <dd>{seen.address}</dd>
           </>
         )}
-        <dt className="text-muted-foreground">Owner&apos;s times</dt>
-        <dd>{(seen.slots ?? []).join(" · ") || "—"}</dd>
-        <dt className="text-muted-foreground">Booked</dt>
-        <dd>
-          {seen.scheduledFor
-            ? new Date(seen.scheduledFor).toLocaleString("en-ZA", {
-                timeZone: "Africa/Johannesburg",
-              })
-            : "Not yet"}
-          {seen.assignedTo ? (mine ? " · you" : " · another verifier") : ""}
-        </dd>
-        <dt className="text-muted-foreground">Photos</dt>
-        <dd>{(seen.photos ?? []).length}</dd>
+        {(open || slots) && (
+          <>
+            <dt className="text-muted-foreground">Owner&apos;s times</dt>
+            <dd>{slots || "—"}</dd>
+          </>
+        )}
+        {(open || seen.scheduledFor) && (
+          <>
+            <dt className="text-muted-foreground">Booked</dt>
+            <dd>
+              {seen.scheduledFor
+                ? new Date(seen.scheduledFor).toLocaleString("en-ZA", {
+                    timeZone: "Africa/Johannesburg",
+                  })
+                : "Not yet"}
+              {seen.assignedTo ? (mine ? " · you" : " · another verifier") : ""}
+            </dd>
+          </>
+        )}
+        {(open || photoCount > 0) && (
+          <>
+            <dt className="text-muted-foreground">Photos</dt>
+            <dd>{photoCount}</dd>
+          </>
+        )}
       </dl>
 
-      {!seen.report && (
+      {nothingKept && (
+        <p className="text-muted-foreground">No visit details are kept for this case.</p>
+      )}
+
+      {open && !seen.report && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="space-y-1">
             <Label htmlFor="seen-when">{seen.scheduledFor ? "Rebook for" : "Book for"}</Label>
@@ -168,7 +193,7 @@ export function SeenPanel({
         </div>
       )}
 
-      {mine && !seen.report && (
+      {open && mine && !seen.report && (
         <>
           <div className="space-y-1">
             <Label htmlFor="seen-photo" className="flex items-center gap-1.5">

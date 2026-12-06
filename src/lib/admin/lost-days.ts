@@ -14,6 +14,17 @@
 export const LOST_DAYS = { min: 1, max: 30 } as const;
 export const LOST_DAYS_REASON = { min: 5, max: 500 } as const;
 
+/** The refusals the panel acts on (the reader words them, the panel matches
+ * them): the slots changed since the preview (lost_days_changed), and a
+ * request id already used with other details (lost_days_request_reused). */
+export const LOST_DAYS_CHANGED_MESSAGE =
+  "The member's slots changed since you looked. Check them again, then retry.";
+export const LOST_DAYS_REUSED_MESSAGE =
+  "This change was already sent with other details. Reload the page and start again.";
+
+/** At most this many previewed ids are sent back (internal.add_lost_days). */
+export const LOST_DAYS_EXPECTED_MAX = 250;
+
 /** One running paid term of the member, as the preview lists it. */
 export interface LostDaysTerm {
   kind: "individual" | "package";

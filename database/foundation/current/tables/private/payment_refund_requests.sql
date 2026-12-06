@@ -44,6 +44,7 @@ create table private.payment_refund_requests (
   ends_paid_days boolean default true not null,
   customer_asked_on date,
   request_id uuid,
+  send_http_status integer,
   constraint payment_refund_requests_account_id_fkey FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE RESTRICT,
   constraint payment_refund_requests_amount_cents_check CHECK (amount_cents > 0),
   constraint payment_refund_requests_applied CHECK ((status = 'applied'::text) = (applied_at IS NOT NULL) AND (released_activations IS NULL OR status = 'applied'::text)),
@@ -85,6 +86,7 @@ END),
   constraint payment_refund_requests_released_activations_check CHECK (released_activations >= 0),
   constraint payment_refund_requests_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES auth.users(id) ON DELETE RESTRICT,
   constraint payment_refund_requests_returned CHECK ((status = 'returned'::text) = (returned_at IS NOT NULL)),
+  constraint payment_refund_requests_send_http_status CHECK (send_http_status IS NULL OR send_http_status >= 100 AND send_http_status <= 599),
   constraint payment_refund_requests_send_state CHECK (send_attempts >= 0 AND send_attempts <= 3 AND (send_attempts = 0) = (last_send_at IS NULL) AND (send_attempts = 0) = (send_outcome IS NULL) AND (send_outcome IS NULL OR (send_outcome = ANY (ARRAY['unknown'::text, 'accepted'::text, 'refused'::text])))),
   constraint payment_refund_requests_status_check CHECK (status = ANY (ARRAY['awaiting_approval'::text, 'approved'::text, 'sent'::text, 'applied'::text, 'failed'::text, 'returned'::text, 'declined'::text]))
 );

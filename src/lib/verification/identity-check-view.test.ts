@@ -60,6 +60,47 @@ describe("the ID step's view of the independent check", () => {
     });
   });
 
+  it("lets a later revocation win over the check's approval", () => {
+    const approved = route("automatic", null, { id, status: "approved" });
+    expect(identityCheckView(approved, { idStepSettled: true })).toEqual({ kind: "start" });
+    expect(
+      identityCheckView({ ...approved, route: "manual", reason: "mode" }, { idStepSettled: true })
+    ).toEqual({ kind: "manual", fallback: false });
+  });
+
+  it("shows verified once a person approved the ID, whatever the check still says", () => {
+    for (const check of [
+      { id, status: "with_staff" },
+      { id, status: "declined", asked_at: "2026-11-21T10:00:00Z", with_person: false },
+      { id, status: "declined", asked_at: "2026-11-21T10:00:00Z", with_person: true },
+    ])
+      expect(identityCheckView(route("automatic", null, check), { idStepApproved: true })).toEqual({
+        kind: "approved",
+      });
+    // Without a check, the camera route is unchanged (the Manual setting).
+    expect(identityCheckView(route("manual", "mode"), { idStepApproved: true })).toEqual({
+      kind: "manual",
+      fallback: false,
+    });
+  });
+
+  it("keeps the camera route hidden while a person may still be asked to look again", () => {
+    const declined = {
+      id,
+      status: "declined",
+      decline_reason: "names_differ",
+      can_ask_person: true,
+      ask_person_until: "2026-11-25T10:00:00Z",
+      asked_at: null,
+    };
+    // "Try again" was chosen, then the setting went back to Manual.
+    expect(identityCheckView(route("manual", "mode", declined), { tryAgain: true })).toMatchObject({
+      kind: "declined",
+      canAsk: true,
+      canRetry: false,
+    });
+  });
+
   it("shows 'a person will check' while the ID step waits for staff, or after asking (05)", () => {
     const withStaff = route("automatic", null, { id, status: "with_staff" });
     // Shown as soon as the result arrives, before the page has read the steps

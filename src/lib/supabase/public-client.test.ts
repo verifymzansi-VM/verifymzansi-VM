@@ -16,7 +16,7 @@ afterEach(() => {
 it("public reads use only the anon key without cookies or persisted auth", () => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "public-fixture");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "private-fixture");
+  vi.stubEnv("FOUNDATION_SUPABASE_SECRET_KEY", "private-fixture");
   createPublicClient();
   expect(mocks.client).toHaveBeenCalledWith("https://example.supabase.co", "public-fixture", {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

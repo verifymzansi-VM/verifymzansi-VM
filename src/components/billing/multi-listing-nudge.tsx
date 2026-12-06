@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Building2 } from "lucide-react";
-import { formatPlanPrice, PACKAGES_ON_SALE } from "@/lib/constants/pricing";
+import { formatPlanPrice } from "@/lib/constants/pricing";
 import {
   PACKAGE_MAX_SLOTS,
   PACKAGE_MIN_SLOTS,
@@ -24,10 +24,8 @@ export function MultiListingNudge({
   className?: string;
 }) {
   const strong = emphasis === "strong";
-  // Hidden while multi-listing is not on sale (the Terms in force do not
-  // describe packages). The words follow the package rules on sale today
-  // (P4a): nothing about teams, adding slots later, renewing or invoices.
-  if (!PACKAGES_ON_SALE) return null;
+  // The words follow the package rules on sale today (P4a): nothing about
+  // teams, adding slots later, renewing or invoices.
   return (
     <aside
       aria-label="Multi-listing plans"

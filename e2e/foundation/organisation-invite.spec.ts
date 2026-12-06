@@ -127,7 +127,14 @@ test.describe("organisation invitations", () => {
     const accept = page.getByRole("button", { name: `Become an administrator of ${name}` });
     await expect(accept).toBeVisible();
     await accept.click();
-    await expect(page).toHaveURL(new RegExp(`/dashboard/organisation/${slug}$`));
+    // An organisation administrator must set up an authenticator app first
+    // (checklist item 53), then lands on the organisation console.
+    await page.waitForURL(
+      (url) =>
+        url.pathname === "/account/two-step" &&
+        url.searchParams.get("setup") === "1" &&
+        url.searchParams.get("next") === `/dashboard/organisation/${slug}`
+    );
     expect(
       queryTestCopy(
         `select role from private.organisation_admins where organisation_id='${orgId}' and account_id='${invitee.id}';`

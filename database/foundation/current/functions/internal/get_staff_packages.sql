@@ -43,13 +43,17 @@ begin
         from private.entitlements e join private.payments pay on pay.id = e.payment_id
           join private.payment_lines l on l.id = e.payment_line_id
         where e.package_id = k.id), '[]'::jsonb),
-      'problems', to_jsonb(array_remove(array[
-        case when internal.package_invoice_blocking(k.owner_id, null) is not null then 'invoice_unpaid' end,
-        case when exists(select 1 from private.slot_package_move_failures f where f.package_id = k.id
-          and f.last_failed_at >= statement_timestamp() - interval '15 minutes') then 'post_move_failing' end,
-        case when exists(select 1 from private.entitlements e where e.package_id = k.id and e.status = 'active'
-          and e.renewal_cancel_requested_at is not null) then 'renewal_refund_waiting' end], null))) as item
-    from (select p.* from private.slot_packages p order by p.created_at desc, p.id limit 200) k
+      'problems', to_jsonb(k.problems)) as item
+    -- 291: the 200 shown are the packages with a problem first, then the
+    -- newest, so a problem on an older package is never left out.
+    from (select q.* from (select p.*, array_remove(array[
+          case when internal.package_invoice_blocking(p.owner_id, null) is not null then 'invoice_unpaid' end,
+          case when exists(select 1 from private.slot_package_move_failures f where f.package_id = p.id
+            and f.last_failed_at >= statement_timestamp() - interval '15 minutes') then 'post_move_failing' end,
+          case when exists(select 1 from private.entitlements e where e.package_id = p.id and e.status = 'active'
+            and e.renewal_cancel_requested_at is not null) then 'renewal_refund_waiting' end], null) as problems
+        from private.slot_packages p) q
+      order by cardinality(q.problems) > 0 desc, q.created_at desc, q.id limit 200) k
       left join lateral (select s.* from internal.slot_package_now(k.owner_id) s where s.package_id = k.id) n on true
   ) x;
   if internal.staff_actor('payments:view') is distinct from actor then

@@ -405,7 +405,7 @@ test("required checks report on documents-only pull requests; main runs in full"
   // The required aggregate passes a documents-only skip, and nothing else.
   const aggregate = e2e.slice(e2e.indexOf("\n  e2e-foundation:\n"));
   assert.match(aggregate, /^ {4}needs: \[changes, browser\]$/m);
-  assert.match(aggregate, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
+  assert.match(aggregate, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
   assert.ok(aggregate.includes('if [ "$DOCS_ONLY" = "true" ] && [ "$RESULT" = "skipped" ]; then'));
   assert.ok(aggregate.includes('if [ "$RESULT" != "success" ]; then'));
 });
@@ -446,7 +446,7 @@ test("the database behaviour runs as two halves and foundation-sql-lint needs ev
     aggregate,
     /^ {4}needs: \[foundation-sql-scope, foundation-sql-plpgsql, foundation-sql-behaviour\]$/m
   );
-  assert.match(aggregate, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
+  assert.match(aggregate, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
   assert.ok(aggregate.includes('if [ "$SCOPE" != "success" ]; then'));
   assert.ok(
     aggregate.includes(

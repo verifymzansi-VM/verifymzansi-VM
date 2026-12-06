@@ -225,9 +225,10 @@ describe("deploy workflow runs the check after every deploy", () => {
     });
   });
 
-  it("runs right after the rollback stop and before the browser install", () => {
-    assert.equal(steps[index - 1].name, "Stop for manual rollback");
-    assert.equal(steps[index + 1].name, "Install Chromium for post-deploy verification");
+  it("runs right after the rollback step, then the sign-in settings check, then the browser install", () => {
+    assert.equal(steps[index - 1].name, "Roll back every Worker");
+    assert.equal(steps[index + 1].name, "Recheck live sign-in settings");
+    assert.equal(steps[index + 2].name, "Install Chromium for post-deploy verification");
     const deploy = steps.findIndex((s) => s.name === "Deploy to Cloudflare");
     const health = steps.findIndex((s) => s.name === "Post-deploy health check");
     assert.ok(deploy > 0 && health > deploy && index > health);

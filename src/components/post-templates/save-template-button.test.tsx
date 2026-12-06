@@ -2,11 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SaveTemplateButton } from "./save-template-button";
 
-const { switches, toast } = vi.hoisted(() => ({
-  switches: { SHOW_POST_TEMPLATES: true, SHOW_PACKAGE_TEAMS: false },
-  toast: vi.fn(),
-}));
-vi.mock("@/lib/hidden-features", () => switches);
+const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
 vi.mock("@/lib/utils/csrf", () => ({
   withCsrfHeaders: (headers?: HeadersInit) => new Headers(headers),
@@ -19,7 +15,6 @@ const answer = (body: unknown, status = 200) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  switches.SHOW_POST_TEMPLATES = true;
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -59,14 +54,8 @@ describe("Save as template", () => {
     expect(screen.getByRole("heading", { name: "Save as a template" })).toBeInTheDocument();
   });
 
-  it("is not shown without a running package or with the switch off, and sends nothing", () => {
-    const { unmount } = render(
-      <SaveTemplateButton defaultName="" data={() => data} packageRunning={false} />
-    );
-    expect(screen.queryByRole("button", { name: "Save as template" })).not.toBeInTheDocument();
-    unmount();
-    switches.SHOW_POST_TEMPLATES = false;
-    render(<SaveTemplateButton defaultName="" data={() => data} packageRunning />);
+  it("is not shown without a running package, and sends nothing", () => {
+    render(<SaveTemplateButton defaultName="" data={() => data} packageRunning={false} />);
     expect(screen.queryByRole("button", { name: "Save as template" })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });

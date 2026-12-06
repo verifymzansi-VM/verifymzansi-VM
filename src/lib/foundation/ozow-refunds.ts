@@ -550,11 +550,14 @@ export async function sendOzowRefund(
       result = { outcome: "unknown", status: null };
     }
   }
+  // A refusal carries Ozow's HTTP status for the failed record. A database
+  // without the column for it ignores the extra field (record_ozow_refund_send
+  // reads only the fields it knows), so this is safe before and after it.
   const payload =
     result.outcome === "accepted"
       ? { outcome: "accepted", ...factForDatabase(result.fact) }
       : result.outcome === "refused"
-        ? { outcome: "refused", failure_reason: result.failureReason }
+        ? { outcome: "refused", failure_reason: result.failureReason, http_status: result.status }
         : { outcome: "unknown" };
   log.info(made === 0 ? "Ozow refund sent" : "Ozow refund not sent again", {
     requestId,

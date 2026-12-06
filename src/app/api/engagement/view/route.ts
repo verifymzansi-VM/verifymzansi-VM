@@ -10,7 +10,6 @@ import {
 import { recordFoundationPostViews } from "@/lib/foundation/post-engagement";
 import { recordFoundationPostActivity } from "@/lib/foundation/post-performance";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
-import { SHOW_ENGAGEMENT_TOTALS } from "@/lib/hidden-features";
 import { parseJsonRequest } from "@/lib/utils/api";
 import { createLogger } from "@/lib/utils/logger";
 import { enforceSameOriginMutation } from "@/lib/utils/mutation-origin";
@@ -57,12 +56,8 @@ const notCounted = () => NextResponse.json({ ok: true, counted: [] as string[] }
  * per address and post a day), so a flood from a few sources only uses up
  * their own allowance. The database counts a post at most once per browser in
  * 24 hours and never the owner's or staff views (api.record_post_views).
- *
- * While SHOW_ENGAGEMENT_TOTALS is off the route answers 204 No Content without
- * reading the request, calling a database or setting a cookie.
  */
 export async function POST(request: NextRequest) {
-  if (!SHOW_ENGAGEMENT_TOTALS) return new NextResponse(null, { status: 204 });
   const blocked = enforceSameOriginMutation(request, log);
   if (blocked) return blocked;
   if (!isCountableRequest(request)) return notCounted();

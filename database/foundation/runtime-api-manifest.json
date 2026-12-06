@@ -6391,7 +6391,10 @@
     },
     {
       "name": "add_lost_days",
-      "updates": ["updates/20261125113433_add_lost_days.sql"],
+      "updates": [
+        "updates/20261125113433_add_lost_days.sql",
+        "updates/20261206090100_money_lost_days_packages_follow_ups.sql"
+      ],
       "arguments": [
         {
           "name": "p_email",
@@ -6412,6 +6415,11 @@
           "name": "p_request_id",
           "sqlType": "uuid",
           "optional": false
+        },
+        {
+          "name": "p_expected_ids",
+          "sqlType": "uuid[]",
+          "optional": true
         }
       ],
       "returns": "jsonb",
@@ -6421,7 +6429,7 @@
         "authenticated": true,
         "service_role": false
       },
-      "authority": "Current payments:refund capability (admin role; authenticator code from the last 15 minutes) and the staff rule of money actions: adds 1 to 30 days, with a reason of 5 to 500 characters, to every running paid grant (retail_paid, active, complete payment, end in the future) of the active account with this email: a running grant ends later, a queued renewal starts and ends later, every grant of a package ends later. Refuses an account with no running paid term, and a change that would take any grant above 30 added days in all; one change per member at a time; a repeated request id with the same input returns the first answer; recorded per grant in the append-only lost days record."
+      "authority": "Current payments:refund capability (admin role; authenticator code from the last 15 minutes) and the staff rule of money actions: adds 1 to 30 days, with a reason of 5 to 500 characters, to every running paid grant (retail_paid, active, complete payment, end in the future) of the active account with this email: a running grant ends later, a queued renewal starts and ends later, every grant of a package ends later. Refuses an account with no running paid term, and a change that would take any grant above 30 added days in all; one change per member at a time; a repeated request id with the same input returns the first answer; recorded per grant in the append-only lost days record. Never for a member the staff member referred as a partner; refused while another change holds the grants (no lock wait), when p_expected_ids (the preview item ids) no longer match the running terms, and when a running term already got money back by a part refund that kept it running (one remedy per failure)."
     },
     {
       "name": "claim_lost_email_alert",

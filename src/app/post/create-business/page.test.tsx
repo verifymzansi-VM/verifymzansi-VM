@@ -12,6 +12,7 @@ import {
 } from "@/test/foundation-post-transport";
 import CreateBusinessPage from "./page";
 import { prepareVideoUpload } from "@/lib/media/compress-before-upload";
+import { extractVideoFrame } from "@/lib/media/video-frame";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { BUSINESS_CATEGORIES } from "@/lib/constants/categories";
@@ -112,8 +113,12 @@ vi.mock("@/components/layout/page-header", () => ({
 
 vi.mock("@/components/billing/plan-gate", () => ({
   PlanGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  usePlanMaxPhotos: () => 5,
-  usePlanVideoAllowed: () => true,
+  usePlanEntitlements: () => ({
+    maxPhotos: 5,
+    maxVideos: 0,
+    videoAllowed: true,
+    packageRunning: false,
+  }),
 }));
 
 vi.mock("@/components/ui/media-upload", () => ({
@@ -803,6 +808,38 @@ describe("CreateBusinessPage", () => {
     expect(payload.cover_video).toBe(videoUrl);
     expect(payload.video_thumbnail).toBe(frameUrl);
     expect(payload.cover_photo).toBe(frameUrl);
+  });
+
+  it("video only with no cover frame to take: stops and asks for a cover, saving nothing (finding 233)", async () => {
+    vi.mocked(extractVideoFrame).mockResolvedValueOnce(null);
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      if (input === "/api/media/upload") {
+        return jsonResponse({
+          urls: ["https://media.verifymzansi.com/media/business_cover/user/clip.mp4"],
+        });
+      }
+      if (input === "/api/businesses") {
+        return jsonResponse({ success: true, business: { id: "biz-1" } }, { status: 201 });
+      }
+      return jsonResponse({});
+    });
+
+    render(<CreateBusinessPage />);
+    await termsLoaded();
+    await completeStandaloneStepOne();
+    await completeLocationStep();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Video \(optional\)/i }));
+    });
+    acceptBusinessTerms();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Submit for review/i }));
+    });
+
+    expect(
+      (await screen.findAllByText("Add a photo, or a cover image for the video.")).length
+    ).toBeGreaterThan(0);
+    expect(fetchMock.mock.calls.some((call) => call[0] === "/api/businesses")).toBe(false);
   });
 
   it("reviews the structured customer access choices", async () => {

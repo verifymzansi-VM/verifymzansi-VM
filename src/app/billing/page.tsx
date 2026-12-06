@@ -4,8 +4,6 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { getCommercialCatalog } from "@/lib/commercial/plans";
 import { PricingOffers } from "@/components/billing/pricing-offers";
-import { PACKAGES_ON_SALE } from "@/lib/constants/pricing";
-import { SHOW_SPONSOR_OFFER } from "@/lib/hidden-features";
 import { BrandSurface } from "@/components/brand";
 import { PageHeader } from "@/components/layout/page-header";
 import { getTrustPublicConfig } from "@/lib/trust-public-config";
@@ -42,13 +40,7 @@ export default async function BillingPage() {
         <div className="container-page space-y-10 py-8 sm:py-10">
           <TrialPolicy variant="banner" />
 
-          <PricingOffers
-            offers={catalog.retail}
-            onSale={catalog.onSale}
-            showMultiListing={PACKAGES_ON_SALE}
-            showSponsors={SHOW_SPONSOR_OFFER}
-            renewalNote
-          />
+          <PricingOffers offers={catalog.retail} onSale={catalog.onSale} renewalNote />
 
           <BillingFaq
             merchantName={trustConfig.ozowMerchantName}

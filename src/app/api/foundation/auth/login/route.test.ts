@@ -4,7 +4,14 @@ import { NextRequest } from "next/server";
 import { POST } from "./route";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { signInFoundationPassword } from "@/lib/foundation/password-auth";
+import { recordSecurityEvent } from "@/lib/security/security-events";
+import { scheduleBackgroundTask } from "@/lib/utils/background-task";
 
+vi.mock("@/lib/security/security-events", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  recordSecurityEvent: vi.fn(),
+}));
+vi.mock("@/lib/utils/background-task", () => ({ scheduleBackgroundTask: vi.fn() }));
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "synthetic-ip" }),
@@ -334,4 +341,74 @@ it("isolates concurrent sign-ins and their outgoing session cookies", async () =
     )
   ).toEqual(emails);
   expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+function securityEvents() {
+  return vi.mocked(recordSecurityEvent).mock.calls.map(([input]) => input);
+}
+function expectNoSecrets() {
+  const text = JSON.stringify(securityEvents());
+  for (const secret of [
+    credentials.password,
+    credentials.turnstileToken,
+    "synthetic-refresh-unit-only",
+    "unsigned_synthetic_unit_only",
+  ])
+    expect(text).not.toContain(secret);
+}
+
+it("logs a successful password sign-in once, with the account id and no secrets", async () => {
+  const response = await POST(request());
+  expect(response.status).toBe(200);
+  expect(securityEvents()).toEqual([
+    expect.objectContaining({
+      event: "auth.sign_in.succeeded",
+      accountId: id,
+      reason: "password",
+      route: "/api/foundation/auth/login",
+    }),
+  ]);
+  expect(securityEvents()[0]).not.toHaveProperty("email");
+  expectNoSecrets();
+});
+
+it.each([
+  [{ code: "invalid_credentials" }, 400, "auth.sign_in.failed", "invalid_credentials"],
+  [{ error_code: "email_not_confirmed" }, 400, "auth.sign_in.failed", "email_not_confirmed"],
+  [{ code: "over_request_rate_limit" }, 429, "auth.sign_in.blocked", "auth_rate_limited"],
+] as const)(
+  "logs a refused sign-in once, the email only for fingerprinting %#",
+  async (body, upstream, event, reason) => {
+    fetcher.mockImplementation(async () => Response.json(body, { status: upstream }));
+    const response = await POST(request());
+    expect(response.status).toBe(upstream === 429 ? 429 : 401);
+    expect(securityEvents()).toEqual([
+      expect.objectContaining({ event, reason, email: credentials.email }),
+    ]);
+    expect(securityEvents()[0]).not.toHaveProperty("accountId");
+    expectNoSecrets();
+  }
+);
+
+it("logs nothing as a sign-in for refusals before Auth answers or provider outages", async () => {
+  await POST(request({ ...credentials, turnstileToken: "" }));
+  vi.mocked(checkRateLimit).mockResolvedValueOnce({ limited: true, retryAfter: 5 });
+  await POST(request());
+  fetcher.mockImplementation(async () => Response.json({}, { status: 503 }));
+  await POST(request());
+  expect(securityEvents()).toEqual([]);
+});
+
+it("still signs in when the security log itself fails", async () => {
+  // The real logger, with its background scheduling failing outright.
+  const actual = await vi.importActual<{ recordSecurityEvent: typeof recordSecurityEvent }>(
+    "@/lib/security/security-events"
+  );
+  vi.mocked(recordSecurityEvent).mockImplementation(actual.recordSecurityEvent);
+  vi.mocked(scheduleBackgroundTask).mockImplementation(() => {
+    throw new Error("security log down");
+  });
+  const response = await POST(request());
+  expect(response.status).toBe(200);
+  expect(response.headers.get("set-cookie")).toContain(`sb-${ref}-auth-token=`);
 });

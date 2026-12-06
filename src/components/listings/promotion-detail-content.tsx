@@ -71,7 +71,6 @@ import {
   formatEventWhen,
 } from "@/lib/presentation/event-facts";
 import { placeLine } from "@/lib/utils/place-line";
-import { SHOW_ENGAGEMENT_TOTALS } from "@/lib/hidden-features";
 
 export interface PromotionDetailRecord {
   id: string;
@@ -870,15 +869,11 @@ export function PromotionDetailContent({
                     </>
                   )}
 
-                  {SHOW_ENGAGEMENT_TOTALS ? (
-                    <>
-                      <dt className="text-muted-foreground">Views</dt>
-                      <dd className="flex items-center gap-1 font-medium">
-                        <Eye className="h-3 w-3" />
-                        {viewCount}
-                      </dd>
-                    </>
-                  ) : null}
+                  <dt className="text-muted-foreground">Views</dt>
+                  <dd className="flex items-center gap-1 font-medium">
+                    <Eye className="h-3 w-3" />
+                    {viewCount}
+                  </dd>
                 </dl>
 
                 {/* Public visitors have the contact buttons; only the owner's preview lists them. */}
@@ -957,23 +952,20 @@ export function PromotionDetailContent({
                         </Fragment>
                       ))}
 
-                      {ed.parking_available != null && (
+                      {/* Unticked only means "not stated", so only a yes is shown. */}
+                      {ed.parking_available === true && (
                         <>
                           <dt className="text-muted-foreground">Parking</dt>
-                          <dd className="font-medium">
-                            {ed.parking_available ? "Available" : "Not available"}
-                          </dd>
+                          <dd className="font-medium">Available</dd>
                         </>
                       )}
 
-                      {ed.food_drinks_available != null && (
+                      {ed.food_drinks_available === true && (
                         <>
                           <dt className="flex items-center gap-1 text-muted-foreground">
                             <UtensilsCrossed className="h-3 w-3" /> Food &amp; drinks
                           </dt>
-                          <dd className="font-medium">
-                            {ed.food_drinks_available ? "Available" : "Not available"}
-                          </dd>
+                          <dd className="font-medium">Available</dd>
                         </>
                       )}
 

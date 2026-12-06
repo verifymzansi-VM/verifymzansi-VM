@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatCompactCount,
+  formatStaffPerson,
   formatZAR,
   formatZARShort,
   formatDate,
@@ -166,5 +167,14 @@ describe("formatCompactCount", () => {
     expect(formatCompactCount(12_500)).toBe("13K");
     expect(formatCompactCount(1_250_000)).toBe("1.3M");
     expect(formatCompactCount(-5)).toBe("0");
+  });
+});
+
+describe("formatStaffPerson", () => {
+  it("names a staff screen's person by short name and account reference", () => {
+    const id = "1a2b3c4d-0000-4000-8000-000000000001";
+    expect(formatStaffPerson("Thando D.", id)).toBe("Thando D. · 1a2b3c4d…");
+    expect(formatStaffPerson(null, id)).toBe("1a2b3c4d…");
+    expect(formatStaffPerson("", id)).toBe("1a2b3c4d…");
   });
 });

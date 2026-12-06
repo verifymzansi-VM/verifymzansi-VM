@@ -35,6 +35,15 @@ describe("the ID checks card", () => {
     expect(screen.queryByLabelText(/Reason for the change/i)).not.toBeInTheDocument();
   });
 
+  it("words the footnote as the database applies it", () => {
+    render(<IdentityCheckSettingsCard settings={settings()} canChange={false} />);
+    expect(
+      screen.getByText(/after entering an authenticator code in the last 15 minutes/)
+    ).toBeTruthy();
+    expect(screen.getByText(/new checks use the in-page camera and staff decide/)).toBeTruthy();
+    expect(screen.queryByText(/2-step check/)).not.toBeInTheDocument();
+  });
+
   it("lets an admin choose and save each Didit setting", async () => {
     render(<IdentityCheckSettingsCard settings={settings()} canChange />);
     for (const name of [/^Manual/, /Didit, staff have the final say/, /Didit fully automatic/])

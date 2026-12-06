@@ -3,18 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readStaffAuditPage } from "./staff-audit-page";
 import { readFoundationServerSession } from "../foundation/server-session";
 import { FoundationStaffCommandError } from "../foundation/staff-command";
-import { createAdminClient } from "../supabase/admin";
 const { redirect } = vi.hoisted(() => ({
   redirect: vi.fn((url: string): never => {
     throw new Error(`Redirect:${url}`);
   }),
 }));
 vi.mock("../foundation/server-session", () => ({ readFoundationServerSession: vi.fn() }));
-vi.mock("../supabase/admin", () => ({
-  createAdminClient: vi.fn(() => {
-    throw new Error("Retired audit table queried");
-  }),
-}));
 vi.mock("next/navigation", () => ({ redirect }));
 const actor = "11111111-1111-4111-8111-111111111111",
   target = "22222222-2222-4222-8222-222222222222",
@@ -84,7 +78,6 @@ it("maps protected native audit facts to the selected cards and filters without 
     },
     { get: false }
   );
-  expect(createAdminClient).not.toHaveBeenCalled();
 });
 it("retains the existing invalid-ID warning semantics by excluding invalid selectors only", async () => {
   expect(

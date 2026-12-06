@@ -263,12 +263,13 @@ const nextConfig = {
       {
         // Media handlers choose caching from the outcome: immutable objects,
         // short-lived variant fallbacks, and no-store errors. Public anonymous
-        // share previews, public organisation reads (excluding invite preview),
+        // share previews, public organisation reads (excluding the signed-in
+        // invites, mine, applications and sponsorships addresses),
         // and private avatar redirects likewise own their success/error cache
         // policy. Framework headers take precedence over handler headers, so
         // exclude those routes here.
         source:
-          "/api/:path((?!(?:media/serve/|share-preview/|profile/avatar/|organisations/affiliations$|foundation/organisations(?:/(?:badges|showcases|sponsored|(?!invites(?:/|$))[^/]+))?$)).*)",
+          "/api/:path((?!(?:media/serve/|share-preview/|profile/avatar/|organisations/affiliations$|foundation/organisations(?:/(?:badges|showcases|sponsored|(?!(?:invites|mine|applications|sponsorships)(?:/|$))[^/]+))?$)).*)",
         headers: [
           {
             key: "Cache-Control",

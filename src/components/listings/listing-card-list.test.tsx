@@ -5,14 +5,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import { ListingCardList } from "./listing-card-list";
-import type * as HiddenFeatures from "@/lib/hidden-features";
-
-// These tests check the view and like display with SHOW_ENGAGEMENT_TOTALS
-// switched off, the branch kept for turning it off again. It is on in production (owner's decision of 22 November 2026).
-vi.mock("@/lib/hidden-features", async (importOriginal) => ({
-  ...(await importOriginal<typeof HiddenFeatures>()),
-  SHOW_ENGAGEMENT_TOTALS: false,
-}));
 
 const { videoCardPlayerMock } = vi.hoisted(() => ({
   videoCardPlayerMock: vi.fn(
@@ -107,7 +99,7 @@ describe("ListingCardList", () => {
   });
 
   // Roadmap M2.8: likes are not stored by the live backend, so the button is hidden.
-  it("hides view counts and the like button", () => {
+  it("shows the like button", () => {
     render(
       <ListingCardList
         id="listing-2"
@@ -124,8 +116,6 @@ describe("ListingCardList", () => {
     );
 
     expect(screen.getByText("Compact Engagement Listing")).toBeInTheDocument();
-    expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /like this card/i })).not.toBeInTheDocument();
-    expect(screen.queryByText("999")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /like this card/i })).toBeInTheDocument();
   });
 });

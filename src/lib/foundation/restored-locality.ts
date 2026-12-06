@@ -32,5 +32,5 @@ export function locationCooldownMessage(hint: string | null | undefined) {
   const allowedFrom = new Date(hint ?? "");
   return Number.isNaN(allowedFrom.getTime())
     ? "You can change your province and city once every 15 days."
-    : `You can change your province and city again after ${formatSaLongDate(allowedFrom)}.`;
+    : `You can change your province and city again from ${formatSaLongDate(allowedFrom)}.`;
 }
