@@ -303,6 +303,34 @@ await runTwoAdminUpdateCheck(
       }
     );
 
+    await check(
+      "143: on a two-slot payment a payment-level part refund blocks lost days as a line-level one does",
+      () => {
+        // A part refund of the whole payment (no line) covers both slots.
+        const whole = buyer("money-two-slot-payment");
+        const wholePay = order(whole, P180, 2);
+        assert.equal(json(partRefundSql(wholePay)).status, "applied");
+        assert.equal(
+          q(
+            `select count(*) from private.payment_refund_requests where payment_id='${wholePay}' and payment_line_id is null;`
+          ),
+          "1"
+        );
+        assert.equal(detail(fails(addSql(admin, whole.email, 2), "PT409")), "remedy_already_given");
+        // The same answer for a part refund of one slot of such a payment.
+        const one = buyer("money-two-slot-line");
+        const onePay = order(one, P180, 2);
+        assert.equal(json(partRefundSql(onePay, { line: lineOf(onePay, 2) })).status, "applied");
+        assert.equal(detail(fails(addSql(admin, one.email, 2), "PT409")), "remedy_already_given");
+        // Neither member's slots moved.
+        assert.equal(
+          q(`select count(*) from private.lost_day_additions r join private.entitlements e
+          on e.id=r.entitlement_id where e.owner_id in ('${whole.id}','${one.id}');`),
+          "0"
+        );
+      }
+    );
+
     // ------------------------------------------ 195: whole-amount paths
     await check("195: a slot refund after a part refund of that slot is refused", () => {
       const vusi = buyer("money-vusi");

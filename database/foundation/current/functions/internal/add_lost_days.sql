@@ -93,12 +93,12 @@ begin
     end if;
     -- 143: one remedy per failure. A term that got money back for days we
     -- failed to provide (a part refund that kept it running, recorded or on
-    -- its way) gets no lost days as well.
+    -- its way) gets no lost days as well. A payment-level part refund (no
+    -- line) covers every line of that payment, however many slots it bought.
     if exists(select 1 from private.payment_refund_requests r join private.entitlements x on x.payment_id=r.payment_id
         where x.id=any(v_locked) and r.kind='refunded' and not r.ends_paid_days
           and r.status in ('applied', 'awaiting_approval', 'approved', 'sent')
-          and (r.payment_line_id=x.payment_line_id or (r.payment_line_id is null and not exists(
-            select 1 from private.payment_lines o where o.payment_id=r.payment_id and o.line_number>1)))) then
+          and (r.payment_line_id is null or r.payment_line_id=x.payment_line_id)) then
       raise exception 'lost days: money was already returned for a running term of this member; give one remedy only'
         using errcode='PT409', detail='remedy_already_given';
     end if;

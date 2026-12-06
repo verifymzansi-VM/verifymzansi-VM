@@ -175,8 +175,9 @@ describe("public trust pages", () => {
       "Didit's copy is deleted within 30 days of the final decision (after any request for a person to look again)",
       // internal.account_erasure_hold.
       "Erasure waits while a payment, refund or invoice is unresolved, a report on your account or posts is open, or a fraud or legal hold applies.",
-      // auth.audit_log_entries swept after 30 days; R2 deletes backups after 35 days.
-      "Sign-in records are deleted after 30 days.",
+      // auth.audit_log_entries swept after 30 days; the security log bucket
+      // keeps events 180 days once configured; R2 deletes backups after 35 days.
+      "Sign-in and security records are kept for up to 180 days.",
       "Our database backups are kept for 35 days",
       "taps are limited per visitor to make numbers hard to collect in bulk",
       // Didit's IP analysis is compared with the check's start.

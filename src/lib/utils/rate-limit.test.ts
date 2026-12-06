@@ -395,6 +395,28 @@ describe("rate-limit", () => {
       );
     });
 
+    it("refuses an address at its ceiling before making a per-browser bucket", () => {
+      vi.useFakeTimers();
+      try {
+        const ip = "102.66.0.5";
+        for (let read = 0; read < 600; read++)
+          expect(checkPublicReadLimit(visit(ip, `fill-${read}`), "test:first", 60).limited).toBe(
+            false
+          );
+        // Just before the address's minute ends, one browser is refused 61
+        // times by the address ceiling alone.
+        vi.advanceTimersByTime(59_000);
+        for (let read = 0; read < 61; read++)
+          expect(checkPublicReadLimit(visit(ip, "late"), "test:first", 60).limited).toBe(true);
+        // Once the address's minute is over, that browser starts fresh: the
+        // refusals above counted nothing against a bucket of its own.
+        vi.advanceTimersByTime(2_000);
+        expect(checkPublicReadLimit(visit(ip, "late"), "test:first", 60).limited).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("leaves write limits per address: a new browser on the same address is still refused", () => {
       const ip = "102.66.0.4";
       for (let write = 0; write < 5; write++)

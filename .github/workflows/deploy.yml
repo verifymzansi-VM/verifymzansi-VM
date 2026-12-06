@@ -771,8 +771,11 @@ jobs:
       # Worker no video gets a light copy and no held video (an upload the
       # server must convert, kept private) is converted: those posts cannot be
       # approved, and the website's hourly ALERT and its health check say so.
+      # It needs a healthy release only: a failed settings recheck above (no
+      # rollback) must not skip it, and nothing runs after a cancel.
       - name: Deploy Video Copies Worker
         id: deploy-video-copies
+        if: ${{ !cancelled() && steps.health-check.outcome == 'success' }}
         continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -789,7 +792,7 @@ jobs:
           pnpm exec wrangler deploy --config wrangler.video-copies.toml --tag "$DEPLOY_TARGET_SHA" --secrets-file "$secrets"
 
       - name: Annotate video copies deploy failure
-        if: steps.deploy-video-copies.outcome == 'failure'
+        if: ${{ !cancelled() && steps.deploy-video-copies.outcome == 'failure' }}
         run: |
           echo "::error title=Video copies Worker not deployed::The release is live, but no video is converted or gets a light copy until verifymzansi-video-copies deploys: posts whose video the server must convert cannot be approved meanwhile. See the deploy step's log (VIDEO_COPIES_SECRET missing, or the API token lacks Containers Edit)."
           echo "**Video copies Worker not deployed**: the release is live; videos the server must convert wait (their posts cannot be approved) until it deploys." >> "$GITHUB_STEP_SUMMARY"

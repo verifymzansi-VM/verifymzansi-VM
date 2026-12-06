@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FoundationSessionError, readFoundationRequestCaller } from "@/lib/foundation/request-api";
+import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
 import MemberTwoStepPage from "./page";
 
 vi.mock("server-only", () => ({}));
@@ -40,6 +41,7 @@ describe("member two-step page", () => {
     expect(screen.getByText("Your account needs an authenticator app.")).toBeInTheDocument();
     expect(screen.getByText("client returns to /dashboard/organisation/abc")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Not now" })).toBeNull();
+    expect(screen.queryByText(/Lost your authenticator app\?/)).toBeNull();
   });
 
   it("offers optional setup with a way back to the page asked for", async () => {
@@ -60,6 +62,13 @@ describe("member two-step page", () => {
     expect(screen.getByText("Enter the code from your authenticator app.")).toBeInTheDocument();
     expect(screen.getByText("client returns to /admin/dsar")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Not now" })).toBeNull();
+    expect(screen.getByText(/Lost your authenticator app\?/)).toHaveTextContent(
+      `Lost your authenticator app? Email ${SUPPORT_CONTACT_EMAIL} and we will help you get back in.`
+    );
+    expect(screen.getByRole("link", { name: SUPPORT_CONTACT_EMAIL })).toHaveAttribute(
+      "href",
+      `mailto:${SUPPORT_CONTACT_EMAIL}`
+    );
   });
 
   it.each([
