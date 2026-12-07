@@ -268,7 +268,7 @@ begin
     end if;
   end if;
 
-  with matches as (
+  with matches as materialized (
     select d.*, e.starts_at as event_starts_at, e.ends_at as event_ends_at,
       case when v_sort = 'relevance' then round((
         0.75 * (ts_rank(d.document, v_tsquery, 32)
@@ -331,7 +331,7 @@ begin
   scoped as (
     select * from matches m where v_category is null or m.category_key = v_category
   ),
-  page as (
+  page as materialized (
     select * from scoped s
     where v_after_at is null
       or (v_sort = 'newest' and (s.published_at, s.post_id) < (v_after_at, v_after_id))
