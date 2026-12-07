@@ -19,6 +19,11 @@ command = "node scripts/ensure-opennext-build.mjs"
 [limits]
 cpu_ms = 30000
 
+# Smart Placement runs the Worker closer to the London Supabase backend when
+# handling multi-RPC server renders, cutting cross-region RTT.
+[placement]
+mode = "smart"
+
 [assets]
 directory = ".open-next/assets"
 binding = "ASSETS"
@@ -254,6 +259,9 @@ redact_query_string = true
 [env.production.limits]
 cpu_ms = 30000
 
+[env.production.placement]
+mode = "smart"
+
 [[env.production.routes]]
 pattern = "verifymzansi.com"
 zone_name = "verifymzansi.com"
@@ -360,6 +368,9 @@ redact_query_string = true
 
 [env.staging.limits]
 cpu_ms = 30000
+
+[env.staging.placement]
+mode = "smart"
 
 [env.staging.durable_objects]
 bindings = [
