@@ -216,8 +216,13 @@ async function makeCopy(
   /** The container's mode: the copy's own, or 'clean' for a file stored as 'hd'. */
   mode: "light" | "hd" | "cover" | "clean" = copy
 ): Promise<number | null> {
-  const where = new URLSearchParams({ object: job.objectId, token: job.claimToken, source });
-  const input = await unlessServerError(await appRequest(env, `${APP_PATH}?${where}`), "App");
+  const where = new URLSearchParams({ object: job.objectId, source });
+  const input = await unlessServerError(
+    await appRequest(env, `${APP_PATH}?${where}`, {
+      headers: { "X-Video-Claim-Token": job.claimToken },
+    }),
+    "App"
+  );
   // The app also names the size in its own header (a streamed answer may lose Content-Length).
   const size = Number(input.headers.get("X-Video-Size") ?? "0");
   if (!input.ok || !input.body || !(size > 0)) {
@@ -238,7 +243,6 @@ async function makeCopy(
   const length = Number(made.headers.get("Content-Length") ?? "0");
   const query = new URLSearchParams({
     object: job.objectId,
-    token: job.claimToken,
     copy,
     original: String(size),
   });
@@ -248,6 +252,7 @@ async function makeCopy(
       headers: {
         "Content-Type": copy === "cover" ? "image/jpeg" : "video/mp4",
         "Content-Length": String(length),
+        "X-Video-Claim-Token": job.claimToken,
       },
       body: made.body,
     }),

@@ -1,12 +1,19 @@
 name = "verifymzansi-payment-cleanup"
 main = "workers/payment-cleanup.ts"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-10-13"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
 
 # Persist Workers Logs (7-day retention) so production errors can be
 # investigated after the fact; without this only a live `wrangler tail` works.
 [observability]
 enabled = true
+redact_query_string = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
 
 [vars]
 ENVIRONMENT = "production"

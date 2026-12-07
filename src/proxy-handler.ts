@@ -47,6 +47,8 @@ const PROTECTED_PREFIXES = [
   "/api/leads",
   "/api/media/upload",
   "/api/notifications",
+  "/api/post-templates",
+  "/api/affiliations",
   "/api/profile",
 ];
 

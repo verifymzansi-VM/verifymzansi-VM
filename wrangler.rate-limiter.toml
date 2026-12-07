@@ -1,12 +1,22 @@
 name = "verifymzansi-rate-limiter"
 main = "workers/rate-limiter.ts"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-10-13"
 compatibility_flags = ["nodejs_compat"]
+# Runtime traffic from verifymzansi uses the RATE_LIMITER service binding.
+# Keep workers_dev enabled while scripts/check-backend-alignment.ts probes the
+# workers.dev endpoint from CI before deploys; preview URLs stay disabled.
+workers_dev = true
+preview_urls = false
 
 # Persist Workers Logs (7-day retention) so production errors can be
 # investigated after the fact; without this only a live `wrangler tail` works.
 [observability]
 enabled = true
+redact_query_string = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
 
 [vars]
 ENVIRONMENT = "production"
@@ -50,6 +60,14 @@ name = "verifymzansi-rate-limiter-staging"
 routes = []
 workers_dev = true
 preview_urls = false
+
+[env.staging.observability]
+enabled = true
+redact_query_string = true
+
+[env.staging.observability.traces]
+enabled = true
+head_sampling_rate = 0.1
 
 [env.staging.vars]
 ENVIRONMENT = "staging"

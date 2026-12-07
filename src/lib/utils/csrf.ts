@@ -98,13 +98,26 @@ export function ensureCsrfCookie(
   return token;
 }
 
+type SubtleWithTimingSafeEqual = SubtleCrypto & {
+  timingSafeEqual?: (a: ArrayBuffer | ArrayBufferView, b: ArrayBuffer | ArrayBufferView) => boolean;
+};
+
+const csrfEncoder = new TextEncoder();
+
 function timingSafeTokenMatch(left: string, right: string): boolean {
-  const encoder = new TextEncoder();
-  const a = encoder.encode(left);
-  const b = encoder.encode(right);
-  const len = Math.max(a.length, b.length);
+  const a = csrfEncoder.encode(left);
+  const b = csrfEncoder.encode(right);
+  const len = Math.max(a.length, b.length, 1);
+  const paddedA = new Uint8Array(len);
+  const paddedB = new Uint8Array(len);
+  paddedA.set(a);
+  paddedB.set(b);
+  const subtle = globalThis.crypto?.subtle as SubtleWithTimingSafeEqual | undefined;
+  if (typeof subtle?.timingSafeEqual === "function") {
+    return subtle.timingSafeEqual(paddedA, paddedB) && a.length === b.length;
+  }
   let mismatch = a.length ^ b.length;
-  for (let idx = 0; idx < len; idx++) mismatch |= (a[idx] ?? 0) ^ (b[idx] ?? 0);
+  for (let idx = 0; idx < len; idx++) mismatch |= paddedA[idx]! ^ paddedB[idx]!;
   return mismatch === 0;
 }
 

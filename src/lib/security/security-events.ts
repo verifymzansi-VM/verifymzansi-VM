@@ -1,5 +1,6 @@
 import "server-only";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 import { scheduleBackgroundTask } from "@/lib/utils/background-task";
 import { createLogger } from "@/lib/utils/logger";
 
@@ -247,6 +248,7 @@ function securityStore(): { client: S3Client; bucket: string } | null {
         region: "auto",
         endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
         credentials: { accessKeyId, secretAccessKey },
+        requestHandler: new FetchHttpHandler(),
         requestChecksumCalculation: "WHEN_REQUIRED",
         responseChecksumValidation: "WHEN_REQUIRED",
       }),

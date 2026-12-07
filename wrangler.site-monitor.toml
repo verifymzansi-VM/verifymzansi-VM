@@ -2,9 +2,15 @@ name = "verifymzansi-site-monitor"
 main = "workers/site-monitor.ts"
 compatibility_date = "2026-10-13"
 workers_dev = true
+preview_urls = false
 
 [observability]
 enabled = true
+redact_query_string = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
 
 [vars]
 APP_URL = "https://verifymzansi.com"
