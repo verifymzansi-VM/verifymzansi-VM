@@ -59,8 +59,11 @@ baseline. Read `FRONTEND-RESTORE.md` before continuing integration work.
    with the fingerprint capture in `fingerprint.json` `productionCheck`, in
    filename order. Once staging exists, updates reach it before merge. The order
    is written out in that README under "Safe order for a database change".
-5. Never run SQL against the production database from an agent session, and
-   never replay `supabase/migrations/` on any foundation project.
+5. Ask the owner's explicit permission before running SQL against the production
+   database from an agent session, and only run read-only preflight/fingerprint
+   checks or reviewed, CI-proven files from `database/foundation/updates/` (run
+   the preflight before and after). Never replay `supabase/migrations/` on any
+   foundation project.
 
 ## Releasing
 
