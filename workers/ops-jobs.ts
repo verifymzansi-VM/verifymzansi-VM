@@ -29,13 +29,36 @@ type Env = Pick<FoundationCompanionBindings, "APP" | "APP_URL"> & {
   HEARTBEAT_URL_OPS_JOBS?: string;
 };
 
+/** The per-minute email outbox and payment-alert schedule (wrangler.ops-jobs.toml). */
+const EMAILS_CRON = "* * * * *";
+/** The 5-minute maintenance sweep schedule, staggered away from retention/payment crons. */
+const SWEEPS_CRON = "2-59/5 * * * *";
+
 const worker = {
   // Scheduled-only worker; answer HTTP probes instead of throwing (error 1101).
   async fetch(): Promise<Response> {
-    return Response.json({ worker: "verifymzansi-ops-jobs", status: "healthy" });
+    return Response.json({
+      worker: "verifymzansi-ops-jobs",
+      status: "healthy",
+      schedule: EMAILS_CRON,
+      sweepsSchedule: SWEEPS_CRON,
+    });
   },
-  async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext) {
+  async scheduled(event: ScheduledEvent, env: Env, _ctx: ExecutionContext) {
     // Throws on any failure; awaited (not waitUntil) so the run is marked failed.
+    if (event.cron === SWEEPS_CRON) {
+      await triggerBoundAppJob(env, "/api/webhooks/ops-jobs", env.OPS_JOBS_SECRET, {
+        "X-Ops-Jobs-Scope": "sweeps",
+      });
+      return;
+    }
+    if (event.cron === EMAILS_CRON) {
+      await triggerBoundAppJob(env, "/api/webhooks/ops-jobs", env.OPS_JOBS_SECRET, {
+        "X-Ops-Jobs-Scope": "emails",
+      });
+      await sendHeartbeat("ops-jobs", env.HEARTBEAT_URL_OPS_JOBS);
+      return;
+    }
     await triggerBoundAppJob(env, "/api/webhooks/ops-jobs", env.OPS_JOBS_SECRET);
     await sendHeartbeat("ops-jobs", env.HEARTBEAT_URL_OPS_JOBS);
   },

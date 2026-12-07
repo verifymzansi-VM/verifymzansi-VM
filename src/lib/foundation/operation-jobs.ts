@@ -328,7 +328,11 @@ const lostAlertSchema = z.object({
     )
     .max(LOST_ALERT_LIMIT),
 });
+export type OperationJobScope = "all" | "emails" | "sweeps";
+
 export interface OperationJobOptions {
+  /** Which subset of scheduled work to run (default "all"). */
+  scope?: OperationJobScope;
   /** The staff email about lost messages (to the support address by default). */
   lostEmailAlert?: (alert: LostEmailAlert) => SendResult;
   /** The staff deadline email about a new privacy request, appeal or report. */
@@ -365,11 +369,19 @@ export async function runFoundationOperationJobs(
   deliver: Delivery = sendPlatformNotice,
   options: OperationJobOptions = {}
 ): Promise<OperationJobSummary> {
+  const scope: OperationJobScope = options.scope ?? "all";
+  const runSweeps = scope === "all" || scope === "sweeps";
+  const runOutbox = scope === "all" || scope === "emails";
+  const runAlerts = scope === "all" || scope === "emails";
+  const runDigest = scope === "all" || scope === "sweeps";
+  const runMaintenanceNotices = scope === "all" || scope === "sweeps";
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const lostEmailAlert = options.lostEmailAlert ?? sendLostEmailAlert;
   const deliverStaff = options.deliverStaff ?? sendStaffDeadlineEmail;
-  const paymentAlerts = options.paymentAlerts ?? ((context) => runFoundationPaymentAlerts(context));
+  const paymentAlerts: PaymentAlertStep =
+    options.paymentAlerts ??
+    ((context, stepOptions) => runFoundationPaymentAlerts(context, stepOptions));
   const packageMoveAlert = options.packageMoveAlert ?? emailPackageMoveAlert;
   const deadline = now() + RUN_DEADLINE_MS;
   const failed: string[] = [];
@@ -416,6 +428,7 @@ export async function runFoundationOperationJobs(
   // cannot hold up the emails or the staff alert.
   let stuckMoves: StuckPackageMove[] = [];
   const sweeps = (async () => {
+    if (!runSweeps) return;
     for (const [name, args] of SWEEPS) {
       const result = await call(name, args);
       if (result.error && LATER_SWEEPS.has(name) && missingCommand(result.error)) {
@@ -746,37 +759,48 @@ export async function runFoundationOperationJobs(
     // lost-email alert (at most one send), then privacy-request notices
     // (legally timed, rare), then every other kind, staff deadline emails
     // included.
-    const payments = await outbox("claim:payment", () => paymentKinds, OUTBOX_RUN_LIMIT);
+    const payments = runOutbox
+      ? await outbox("claim:payment", () => paymentKinds, OUTBOX_RUN_LIMIT)
+      : 0;
     try {
-      for (const step of await paymentAlerts({
+      const alertContext = {
         call,
         claimSignal,
         canClaim: () => timeToClaim() && timeToSend(),
         pace: paced,
-      }))
-        fail(step);
+      };
+      const alertFailures =
+        scope === "all"
+          ? await paymentAlerts(alertContext)
+          : await paymentAlerts(alertContext, {
+              includeAlerts: runAlerts,
+              includeDigest: runDigest,
+            });
+      for (const step of alertFailures) fail(step);
     } catch {
       fail("payment_alert");
     }
-    await lostAlert();
-    for (let i = 0; i < PRIVACY_RUN_LIMIT && timeToClaim(); i++) {
-      let privacy;
-      try {
-        privacy = await runFoundationPrivacyNotice(service, {
-          claimSignal: claimSignal(),
-          signal: runSignal(),
-          canSend: timeToSend,
-          pace: paced,
-        });
-      } catch {
-        fail("privacy_notice");
-        break;
+    if (runMaintenanceNotices) {
+      await lostAlert();
+      for (let i = 0; i < PRIVACY_RUN_LIMIT && timeToClaim(); i++) {
+        let privacy;
+        try {
+          privacy = await runFoundationPrivacyNotice(service, {
+            claimSignal: claimSignal(),
+            signal: runSignal(),
+            canSend: timeToSend,
+            pace: paced,
+          });
+        } catch {
+          fail("privacy_notice");
+          break;
+        }
+        if (privacy === "empty") break;
+        summary.claimed++;
+        summary[privacy]++;
       }
-      if (privacy === "empty") break;
-      summary.claimed++;
-      summary[privacy]++;
     }
-    await outbox("claim:other", () => otherList, OUTBOX_RUN_LIMIT - payments);
+    if (runOutbox) await outbox("claim:other", () => otherList, OUTBOX_RUN_LIMIT - payments);
     summary.lost = lostCount;
   })();
 

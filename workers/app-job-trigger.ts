@@ -23,7 +23,12 @@ export async function triggerFoundationJob(
   await triggerBoundAppJob(env, path, env.WORKER_API_KEY);
 }
 
-export async function triggerBoundAppJob(env: AppBinding, path: JobPath, credential: string) {
+export async function triggerBoundAppJob(
+  env: AppBinding,
+  path: JobPath,
+  credential: string,
+  extraHeaders?: Record<string, string>
+) {
   let app: URL;
   try {
     app = new URL(env.APP_URL);
@@ -46,14 +51,19 @@ export async function triggerBoundAppJob(env: AppBinding, path: JobPath, credent
       "/api/internal/payments/refunds/reconcile",
       "/api/internal/retention/run",
       "/api/webhooks/ops-jobs",
-    ].includes(path)
+    ].includes(path) ||
+    (extraHeaders &&
+      Object.keys(extraHeaders).some((name) => name.toLowerCase() === "authorization"))
   )
     throw new Error("Invalid job configuration");
+  const headers: Record<string, string> = extraHeaders
+    ? { ...extraHeaders, Authorization: `Bearer ${credential}` }
+    : { Authorization: `Bearer ${credential}` };
   let response;
   try {
     response = await env.APP.fetch(new URL(path, app).href, {
       method: "POST",
-      headers: { Authorization: `Bearer ${credential}` },
+      headers,
       redirect: "manual",
       // Next's project uses DOM declarations; this worker runs with workerd's
       // native AbortSignal. Bridge only that platform declaration boundary.

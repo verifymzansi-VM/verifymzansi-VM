@@ -80,4 +80,29 @@ describe("POST /api/webhooks/ops-jobs", () => {
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ claimed: 25, succeeded: 25, retrying: 0 });
   });
+
+  it.each(["emails", "sweeps", "all"] as const)(
+    "forwards valid X-Ops-Jobs-Scope=%s to runFoundationOperationJobs",
+    async (scope) => {
+      const res = await POST(
+        new Request("https://verifymzansi.com/api/webhooks/ops-jobs", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${SECRET}`, "X-Ops-Jobs-Scope": scope },
+        })
+      );
+      expect(res.status).toBe(200);
+      expect(runFoundationOperationJobs).toHaveBeenCalledWith(undefined, undefined, { scope });
+    }
+  );
+
+  it("refuses an unknown X-Ops-Jobs-Scope header with 400", async () => {
+    const res = await POST(
+      new Request("https://verifymzansi.com/api/webhooks/ops-jobs", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${SECRET}`, "X-Ops-Jobs-Scope": "other" },
+      })
+    );
+    expect(res.status).toBe(400);
+    expect(runFoundationOperationJobs).not.toHaveBeenCalled();
+  });
 });

@@ -1818,3 +1818,44 @@ describe("staff deadline emails", () => {
     expect(sql).toContain("cardinality(p_supported_kinds) not between 1 and 35");
   });
 });
+
+describe("scoped schedules", () => {
+  it("emails scope runs queued outbox and immediate payment alerts without sweeps or maintenance notices", async () => {
+    queue(job());
+    expect(await run({ scope: "emails" })).toEqual({
+      claimed: 1,
+      succeeded: 1,
+      retrying: 0,
+      lost: 0,
+      failed: [],
+    });
+    for (const name of SWEEPS) expect(calls(name)).toHaveLength(0);
+    expect(lostRpc).not.toHaveBeenCalled();
+    expect(privacy).not.toHaveBeenCalled();
+    expect(deliver).toHaveBeenCalledOnce();
+    expect(paymentAlerts).toHaveBeenCalledWith(expect.any(Object), {
+      includeAlerts: true,
+      includeDigest: false,
+    });
+  });
+
+  it("sweeps scope runs every sweep, digest, lost-email alert and privacy notices without outbox claims", async () => {
+    queue(job());
+    expect(await run({ scope: "sweeps" })).toEqual({
+      claimed: 0,
+      succeeded: 0,
+      retrying: 0,
+      lost: 0,
+      failed: [],
+    });
+    expect(rpc.mock.calls.map(([name]) => name).filter((n) => SWEEPS.includes(n))).toEqual(SWEEPS);
+    expect(calls("claim_supported_notification_outbox")).toHaveLength(0);
+    expect(deliver).not.toHaveBeenCalled();
+    expect(lostRpc).toHaveBeenCalledWith("claim_lost_email_alert", { p_limit: 50 });
+    expect(privacy).toHaveBeenCalled();
+    expect(paymentAlerts).toHaveBeenCalledWith(expect.any(Object), {
+      includeAlerts: false,
+      includeDigest: true,
+    });
+  });
+});

@@ -3,11 +3,19 @@ import { timingSafeEqual } from "node:crypto";
 import {
   OperationJobsIncompleteError,
   runFoundationOperationJobs,
+  type OperationJobScope,
 } from "@/lib/foundation/operation-jobs";
 import { createLogger } from "@/lib/utils/logger";
 import { withExcludedApiSecurityHeaders } from "@/lib/utils/api-security-headers";
 
 const log = createLogger("OpsJobsWebhook");
+const VALID_SCOPES: ReadonlySet<OperationJobScope> = new Set(["all", "emails", "sweeps"]);
+
+function readScope(request: Request): OperationJobScope | null | "invalid" {
+  const raw = request.headers.get("x-ops-jobs-scope")?.trim();
+  if (!raw) return null;
+  return VALID_SCOPES.has(raw as OperationJobScope) ? (raw as OperationJobScope) : "invalid";
+}
 
 function authorized(request: Request): boolean {
   const expected = process.env.OPS_JOBS_SECRET;
@@ -22,10 +30,11 @@ function authorized(request: Request): boolean {
 /**
  * POST /api/webhooks/ops-jobs
  *
- * Called every minute by the verifymzansi-ops-jobs worker to run due
- * operation jobs (timed sweeps and queued emails). Authenticated with
- * OPS_JOBS_SECRET; refuses to run if the secret is not configured. Answers
- * 500 when any step failed, after every other step has run.
+ * Called on schedule by the verifymzansi-ops-jobs worker to run due operation
+ * jobs (per-minute queued emails/alerts and staggered 5-minute sweeps, or all
+ * steps when X-Ops-Jobs-Scope is omitted). Authenticated with OPS_JOBS_SECRET;
+ * refuses to run if the secret is not configured. Answers 500 when any step
+ * failed, after every other step has run.
  */
 export async function POST(request: Request) {
   if (!authorized(request)) {
@@ -33,9 +42,17 @@ export async function POST(request: Request) {
       NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     );
   }
+  const scope = readScope(request);
+  if (scope === "invalid") {
+    return withExcludedApiSecurityHeaders(
+      NextResponse.json({ error: "Invalid scope" }, { status: 400 })
+    );
+  }
   try {
     // The answer keeps its earlier shape; lost emails and failed steps are logged.
-    const { claimed, succeeded, retrying } = await runFoundationOperationJobs();
+    const { claimed, succeeded, retrying } = scope
+      ? await runFoundationOperationJobs(undefined, undefined, { scope })
+      : await runFoundationOperationJobs();
     return withExcludedApiSecurityHeaders(NextResponse.json({ claimed, succeeded, retrying }));
   } catch (err) {
     // Every step has already run; name the failed ones for the logs.
