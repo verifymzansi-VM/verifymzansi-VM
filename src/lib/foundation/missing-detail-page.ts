@@ -39,10 +39,21 @@ const remembered = new Map<string, { value: string; until: number }>();
 
 const defaultReads: MissingDetailPageReads = {
   async postKind(id) {
-    return (await readFoundationPublicPost(foundationServerPublicApi(), { id }))?.kind ?? null;
+    return (
+      (
+        await readFoundationPublicPost(foundationServerPublicApi({ timeoutMs: READ_TIMEOUT_MS }), {
+          id,
+        })
+      )?.kind ?? null
+    );
   },
   async organisationListed(slug) {
-    return (await readFoundationPublicOrganisation(foundationServerPublicApi(), { slug })) !== null;
+    return (
+      (await readFoundationPublicOrganisation(
+        foundationServerPublicApi({ timeoutMs: READ_TIMEOUT_MS }),
+        { slug }
+      )) !== null
+    );
   },
 };
 
