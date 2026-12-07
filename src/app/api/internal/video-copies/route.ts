@@ -14,6 +14,7 @@ import {
   videoCoverNeeded,
 } from "@/lib/foundation/video-copy-jobs";
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
+import { reserveIsolateUploadBytes } from "@/lib/media/isolate-upload-budget";
 import { createLogger } from "@/lib/utils/logger";
 import {
   readBoundedRequestBytes,
@@ -36,11 +37,13 @@ const log = createLogger("VideoCopiesRoute");
  * - POST {"action":"cover","objectId":...,"claimToken":...}: whether a post
  *   using the video still needs a server-made cover picture (409 when the
  *   claim is gone), asked before the container makes one;
- * - GET ?object=<id>&token=<claim token>&source=original|played: the file the
- *   container reads, while that claim is live;
- * - PUT ?object=<id>&token=<claim token>&copy=light|hd|cover&original=<bytes>:
- *   one copy's MP4 bytes (cover: the JPEG cover picture made from the
- *   converted video), stored only while that claim is live;
+ * - GET ?object=<id>&source=original|played (with X-Video-Claim-Token header;
+ *   legacy ?token=<claim token> query parameter accepted during rollout): the
+ *   file the container reads, while that claim is live;
+ * - PUT ?object=<id>&copy=light|hd|cover&original=<bytes> (with
+ *   X-Video-Claim-Token header; legacy ?token=<claim token> query parameter
+ *   accepted during rollout): one copy's MP4 bytes (cover: the JPEG cover
+ *   picture made from the converted video), stored only while that claim is live;
  * - POST {"action":"finish",...,"outcome":"done"|"busy"|"failed"}: ends the
  *   claim ('busy': try later, no try used, at most 12 times a video).
  */
@@ -62,6 +65,8 @@ const command = z.discriminatedUnion("action", [
     outcome: z.enum(["done", "busy", "failed"]),
   }),
 ]);
+const VIDEO_CLAIM_TOKEN_HEADER = "x-video-claim-token";
+
 const source = z.strictObject({
   object: z.uuid(),
   token: z.uuid(),
@@ -73,6 +78,15 @@ const upload = z.strictObject({
   copy: z.enum(["light", "hd", "cover"]),
   original: z.coerce.number().int().positive().max(MAX_VIDEO_UPLOAD_BYTES),
 });
+
+function paramsWithClaimToken(request: Request): Record<string, string> | null {
+  const params = Object.fromEntries(new URL(request.url).searchParams);
+  const headerToken = request.headers.get(VIDEO_CLAIM_TOKEN_HEADER)?.trim();
+  const queryToken = params.token;
+  if (headerToken && queryToken && headerToken !== queryToken) return null;
+  const token = headerToken || queryToken;
+  return token ? { ...params, token } : params;
+}
 
 function authorized(request: Request) {
   const key = process.env.VIDEO_COPIES_SECRET;
@@ -124,7 +138,8 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   if (!authorized(request)) return reply({ error: "Unauthorized" }, 401);
-  const query = source.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  const params = paramsWithClaimToken(request);
+  const query = params ? source.safeParse(params) : { success: false as const };
   if (!query.success) return reply({ error: "Invalid request" }, 400);
   try {
     const file = await openVideoCopySource(createFoundationServiceApi(), {
@@ -148,33 +163,48 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   if (!authorized(request)) return reply({ error: "Unauthorized" }, 401);
-  const query = upload.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  const params = paramsWithClaimToken(request);
+  const query = params ? upload.safeParse(params) : { success: false as const };
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (!query.success || !(declared > 0 && declared <= MAX_VIDEO_UPLOAD_BYTES))
     return reply({ error: "Invalid request" }, 400);
-  let bytes: Uint8Array;
-  try {
-    bytes = await readBoundedRequestBytes(request, MAX_VIDEO_UPLOAD_BYTES);
-  } catch (error) {
-    if (error instanceof RequestBodyTooLargeError)
-      return reply({ error: "Payload too large" }, 413);
-    return reply({ error: "Invalid request" }, 400);
+  const releaseBudget = reserveIsolateUploadBytes(declared);
+  if (!releaseBudget) {
+    void request.body?.cancel().catch(() => {
+      // Not awaited; the request is refused with 503 below either way.
+    });
+    return NextResponse.json(
+      { error: "Upload server is busy. Please try again in a moment." },
+      { status: 503, headers: { ...NO_STORE, "Retry-After": "2" } }
+    );
   }
-  if (bytes.length !== declared) return reply({ error: "Invalid request" }, 400);
   try {
-    const service = createFoundationServiceApi();
-    const { object: objectId, token: claimToken, copy } = query.data;
-    const problem =
-      copy === "cover"
-        ? await storeVideoCover(service, { objectId, claimToken }, bytes)
-        : await storeVideoCopy(
-            service,
-            { objectId, claimToken, copy, originalBytes: query.data.original },
-            bytes
-          );
-    if (problem === "claim_gone") return reply({ stored: false, problem }, 409);
-    return problem ? reply({ stored: false, problem }, 422) : reply({ stored: true });
-  } catch {
-    return reply({ error: "Video copy could not be stored" }, 503);
+    let bytes: Uint8Array;
+    try {
+      bytes = await readBoundedRequestBytes(request, MAX_VIDEO_UPLOAD_BYTES);
+    } catch (error) {
+      if (error instanceof RequestBodyTooLargeError)
+        return reply({ error: "Payload too large" }, 413);
+      return reply({ error: "Invalid request" }, 400);
+    }
+    if (bytes.length !== declared) return reply({ error: "Invalid request" }, 400);
+    try {
+      const service = createFoundationServiceApi();
+      const { object: objectId, token: claimToken, copy } = query.data;
+      const problem =
+        copy === "cover"
+          ? await storeVideoCover(service, { objectId, claimToken }, bytes)
+          : await storeVideoCopy(
+              service,
+              { objectId, claimToken, copy, originalBytes: query.data.original },
+              bytes
+            );
+      if (problem === "claim_gone") return reply({ stored: false, problem }, 409);
+      return problem ? reply({ stored: false, problem }, 422) : reply({ stored: true });
+    } catch {
+      return reply({ error: "Video copy could not be stored" }, 503);
+    }
+  } finally {
+    releaseBudget();
   }
 }

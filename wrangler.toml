@@ -1,5 +1,5 @@
 name = "verifymzansi"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-10-13"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 workers_dev = false
 preview_urls = false
@@ -171,6 +171,10 @@ binding = "IMAGES"
 binding = "OFFLOAD"
 service = "verifymzansi-offload"
 
+[[services]]
+binding = "RATE_LIMITER"
+service = "verifymzansi-rate-limiter"
+
 # ────────────────────────────────────────────────────────────────────────────
 # R2 Access
 # ────────────────────────────────────────────────────────────────────────────
@@ -247,6 +251,10 @@ service = "verifymzansi-offload"
 enabled = true
 redact_query_string = true
 
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
+
 [env.production]
 name = "verifymzansi"
 workers_dev = false
@@ -255,6 +263,10 @@ preview_urls = false
 [env.production.observability]
 enabled = true
 redact_query_string = true
+
+[env.production.observability.traces]
+enabled = true
+head_sampling_rate = 0.1
 
 [env.production.limits]
 cpu_ms = 30000
@@ -290,6 +302,10 @@ binding = "IMAGES"
 [[env.production.services]]
 binding = "OFFLOAD"
 service = "verifymzansi-offload"
+
+[[env.production.services]]
+binding = "RATE_LIMITER"
+service = "verifymzansi-rate-limiter"
 
 [env.production.vars]
 NODE_ENV = "production"
@@ -366,6 +382,10 @@ preview_urls = false
 enabled = true
 redact_query_string = true
 
+[env.staging.observability.traces]
+enabled = true
+head_sampling_rate = 0.1
+
 [env.staging.limits]
 cpu_ms = 30000
 
@@ -387,6 +407,10 @@ id = "c185233891a8436fadaa4fea712785f3" # verifymzansi-otp-rate-limits-staging
 [[env.staging.services]]
 binding = "OFFLOAD"
 service = "verifymzansi-offload-staging"
+
+[[env.staging.services]]
+binding = "RATE_LIMITER"
+service = "verifymzansi-rate-limiter-staging"
 
 [env.staging.vars]
 NODE_ENV = "production"

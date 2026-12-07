@@ -398,10 +398,27 @@ describe("Phase 3 performance regressions & benchmarks", () => {
 
   it("#12: RateLimiterDO performs a single storage.get pass per tier (not two)", async () => {
     const store = new Map<string, unknown>();
-    const getSpy = vi.fn(async (key: string) => store.get(key));
-    const putSpy = vi.fn(async (key: string, value: unknown) => {
-      store.set(key, value);
+    const getSpy = vi.fn(async (keyOrKeys: string | string[]) => {
+      if (Array.isArray(keyOrKeys)) {
+        const result = new Map<string, unknown>();
+        for (const key of keyOrKeys) {
+          if (store.has(key)) result.set(key, store.get(key));
+        }
+        return result;
+      }
+      return store.get(keyOrKeys);
     });
+    const putSpy = vi.fn(
+      async (keyOrEntries: string | Record<string, unknown>, value?: unknown) => {
+        if (typeof keyOrEntries === "string") {
+          store.set(keyOrEntries, value);
+          return;
+        }
+        for (const [entryKey, entryValue] of Object.entries(keyOrEntries)) {
+          store.set(entryKey, entryValue);
+        }
+      }
+    );
     const setAlarmSpy = vi.fn(async () => undefined);
     const deleteAllSpy = vi.fn(async () => store.clear());
 
@@ -429,9 +446,9 @@ describe("Phase 3 performance regressions & benchmarks", () => {
     );
 
     expect(res.status).toBe(200);
-    // 3 tiers -> exactly 3 storage.get calls (was 6 before Phase 3 fix)
-    expect(getSpy).toHaveBeenCalledTimes(3);
-    expect(putSpy).toHaveBeenCalledTimes(3);
+    // 3 tiers -> batched into 1 storage.get(keys) and 1 storage.put(entries) call.
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(putSpy).toHaveBeenCalledTimes(1);
     expect(res.headers.get("X-RateLimit-Remaining")).toBe("9");
   });
 

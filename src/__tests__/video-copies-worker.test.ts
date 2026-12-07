@@ -104,8 +104,16 @@ describe("video copies Worker", () => {
       "played",
       "played",
     ]);
+    for (const [url, init] of reads) {
+      expect(new URL(url).searchParams.has("token")).toBe(false);
+      expect(new Headers(init?.headers).get("X-Video-Claim-Token")).toBe(claimUuid);
+    }
     const puts = app.mock.calls.filter(([, init]) => init?.method === "PUT");
     expect(puts.map(([url]) => new URL(url).searchParams.get("copy"))).toEqual(["hd", "light"]);
+    for (const [url, init] of puts) {
+      expect(new URL(url).searchParams.has("token")).toBe(false);
+      expect(new Headers(init?.headers).get("X-Video-Claim-Token")).toBe(claimUuid);
+    }
   });
 
   it.each([

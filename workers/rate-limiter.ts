@@ -43,7 +43,9 @@ declare interface DurableObjectState {
 
 declare interface DurableObjectStorage {
   get<T = unknown>(key: string): Promise<T | undefined>;
+  get<T = unknown>(keys: string[]): Promise<Map<string, T>>;
   put(key: string, value: unknown): Promise<void>;
+  put(entries: Record<string, unknown>): Promise<void>;
   setAlarm(scheduledTime: number | Date): Promise<void>;
   deleteAll(): Promise<void>;
 }
@@ -608,10 +610,11 @@ export class RateLimiterDO {
     let tightestResetEpoch = 0;
 
     // All reads and writes happen within a single DO — fully serialized.
-    // Reuse the single storage.get pass for both quota checking and increment.
+    // Batch-read every tier key in a single storage.get(keys) call.
+    const storedMap = await this.state.storage.get<CounterEntry>(checks.map((c) => c.key));
     const entries: Array<CounterEntry | undefined> = [];
     for (const check of checks) {
-      const entry = await this.state.storage.get<CounterEntry>(check.key);
+      const entry = storedMap.get(check.key);
       entries.push(entry);
       const current = entry && entry.expiresAt > now ? entry.count : 0;
       const resetEpoch = Math.ceil((entry?.expiresAt ?? now + check.ttl * 1000) / 1000);
@@ -640,19 +643,21 @@ export class RateLimiterDO {
       );
     }
 
-    // Atomically increment all counters using the entries already loaded above
+    // Atomically increment all counters in one batched storage.put(entries) call.
     const now2 = Date.now();
+    const updates: Record<string, CounterEntry> = {};
     for (let i = 0; i < checks.length; i++) {
       const check = checks[i]!;
       const entry = entries[i];
       const current = entry && entry.expiresAt > now2 ? entry.count : 0;
       const expiresAt = entry && entry.expiresAt > now2 ? entry.expiresAt : now2 + check.ttl * 1000;
 
-      await this.state.storage.put(check.key, {
+      updates[check.key] = {
         count: current + 1,
         expiresAt,
-      } satisfies CounterEntry);
+      };
     }
+    await this.state.storage.put(updates);
 
     // Schedule alarm to clean up expired entries (self-gc)
     await this.state.storage.setAlarm(Date.now() + 86_400_000); // 24h

@@ -19,7 +19,6 @@ let cachedSnapshot:
       cachedAt: number;
     }
   | undefined;
-let pendingSnapshot: Promise<LaunchHealthSnapshot> | undefined;
 
 function publicChecks(snapshot: LaunchHealthSnapshot) {
   return Object.fromEntries(
@@ -55,13 +54,11 @@ async function getLaunchHealthSnapshotWithinTimeout() {
     return cachedSnapshot.snapshot;
   }
 
-  if (useSnapshotCache && pendingSnapshot) {
-    return pendingSnapshot;
-  }
-
+  // Each cache miss runs its own probe rather than sharing an in-flight I/O
+  // promise across requests (Workers isolate safety).
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
-    pendingSnapshot = Promise.race([
+    const snapshot = await Promise.race([
       getLaunchHealthSnapshot(),
       new Promise<never>((_, reject) => {
         timeoutId = setTimeout(() => {
@@ -70,13 +67,11 @@ async function getLaunchHealthSnapshotWithinTimeout() {
       }),
     ]);
 
-    const snapshot = await pendingSnapshot;
     if (useSnapshotCache) {
       cachedSnapshot = { snapshot, cachedAt: Date.now() };
     }
     return snapshot;
   } finally {
-    pendingSnapshot = undefined;
     if (timeoutId) {
       clearTimeout(timeoutId);
     }

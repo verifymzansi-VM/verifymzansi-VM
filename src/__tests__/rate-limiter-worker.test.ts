@@ -12,9 +12,24 @@ function createMemoryStorage(): MemoryStorage {
   const store = new Map<string, unknown>();
 
   return {
-    get: vi.fn(async (key: string) => store.get(key)),
-    put: vi.fn(async (key: string, value: unknown) => {
-      store.set(key, value);
+    get: vi.fn(async (keyOrKeys: string | string[]) => {
+      if (Array.isArray(keyOrKeys)) {
+        const result = new Map<string, unknown>();
+        for (const key of keyOrKeys) {
+          if (store.has(key)) result.set(key, store.get(key));
+        }
+        return result;
+      }
+      return store.get(keyOrKeys);
+    }),
+    put: vi.fn(async (keyOrEntries: string | Record<string, unknown>, value?: unknown) => {
+      if (typeof keyOrEntries === "string") {
+        store.set(keyOrEntries, value);
+        return;
+      }
+      for (const [entryKey, entryValue] of Object.entries(keyOrEntries)) {
+        store.set(entryKey, entryValue);
+      }
     }),
     setAlarm: vi.fn(async () => {}),
     deleteAll: vi.fn(async () => {
@@ -551,5 +566,33 @@ describe("rate-limiter worker", () => {
       );
       expect(response.status).toBe(401);
     }
+  });
+
+  it("batches multi-tier counter reads and writes into single Durable Object storage calls", async () => {
+    const storage = createMemoryStorage();
+    const instance = new RateLimiterDO({ storage } as never);
+    const res = await instance.fetch(
+      new Request("https://do.internal/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          checks: [
+            { key: "auth:login:1.2.3.4:60", limit: 10, ttl: 60 },
+            { key: "auth:login:1.2.3.4:3600", limit: 100, ttl: 3600 },
+          ],
+          readOnly: false,
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(storage.get).toHaveBeenCalledTimes(1);
+    expect(storage.get).toHaveBeenCalledWith(["auth:login:1.2.3.4:60", "auth:login:1.2.3.4:3600"]);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+    expect(storage.put).toHaveBeenCalledWith(
+      expect.objectContaining({
+        "auth:login:1.2.3.4:60": expect.objectContaining({ count: 1 }),
+        "auth:login:1.2.3.4:3600": expect.objectContaining({ count: 1 }),
+      })
+    );
   });
 });

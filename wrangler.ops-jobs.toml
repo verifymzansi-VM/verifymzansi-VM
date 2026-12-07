@@ -1,6 +1,8 @@
 name = "verifymzansi-ops-jobs"
 main = "workers/ops-jobs.ts"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-10-13"
+workers_dev = false
+preview_urls = false
 
 # OPS_JOBS_SECRET is a secret shared with the app:
 #   wrangler secret put OPS_JOBS_SECRET --config wrangler.ops-jobs.toml
@@ -10,6 +12,11 @@ compatibility_date = "2026-01-01"
 # investigated after the fact; without this only a live `wrangler tail` works.
 [observability]
 enabled = true
+redact_query_string = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
 
 [vars]
 ENVIRONMENT = "production"

@@ -21,6 +21,8 @@ it.each([
   ["/staff/two-step", false],
   ["/admin", false],
   ["/api/account", false],
+  ["/api/post-templates", false],
+  ["/api/affiliations", false],
   ["/api/foundation/staff/costs", false],
   ["/api/foundation/staff/organisations/abc", false],
 ])("routes %s exclusively through the native account check", async (path, authPage) => {

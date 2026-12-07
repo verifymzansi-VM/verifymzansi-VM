@@ -56,7 +56,6 @@ type CachedToken = {
 
 const MAX_CACHED_TOKENS = 20;
 const cachedTokens = new Map<string, CachedToken>();
-const pendingTokenFetches = new Map<string, Promise<string>>();
 const DEFAULT_OZOW_PAYMENT_OAUTH_SCOPE = "payments";
 
 const OZOW_ALLOWED_HOSTS = {
@@ -319,21 +318,9 @@ export async function getOzowAccessToken(
     return cachedToken.accessToken;
   }
 
-  // Coalesce concurrent requests for the same client and scope into a single fetch
-  const pendingKey = forceRefresh ? `${cacheKey}:force` : cacheKey;
-  const pending = pendingTokenFetches.get(pendingKey);
-  if (pending) {
-    return pending;
-  }
-
-  const fetchPromise = fetchOzowAccessToken(normalizedScope, cacheKey, credentials);
-  pendingTokenFetches.set(pendingKey, fetchPromise);
-
-  try {
-    return await fetchPromise;
-  } finally {
-    pendingTokenFetches.delete(pendingKey);
-  }
+  // Each cache miss fetches its own token rather than sharing an in-flight I/O
+  // promise across requests (Workers isolate safety).
+  return fetchOzowAccessToken(normalizedScope, cacheKey, credentials);
 }
 
 async function fetchOzowAccessToken(

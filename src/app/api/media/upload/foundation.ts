@@ -11,6 +11,12 @@ import {
   type UploadFile,
 } from "@/lib/foundation/media-upload";
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
+import {
+  MULTIPART_BUDGET_THRESHOLD_BYTES,
+  parseDeclaredUploadBytes,
+  reserveIsolateUploadBytes,
+  resetIsolateVideoUploadBudgetForTests,
+} from "@/lib/media/isolate-upload-budget";
 import { readVideoReport, type VideoReport } from "@/lib/media/video-rule";
 import { enforceMutationRequest } from "@/lib/utils/mutation-guard";
 import { createLogger } from "@/lib/utils/logger";
@@ -22,26 +28,7 @@ import {
 } from "@/lib/utils/request-body";
 const log = createLogger("FoundationMediaUpload");
 
-/**
- * Per-isolate in-flight raw video byte budget (75 MB inside Cloudflare
- * Workers' 128 MB isolate limit). When concurrent large video uploads would
- * exceed safe headroom, the isolate sheds the extra upload cleanly with 503 +
- * Retry-After before reading the body, keeping live page traffic healthy.
- */
-const MAX_ISOLATE_VIDEO_UPLOAD_BYTES = 75 * 1024 * 1024;
-let inFlightVideoUploadBytes = 0;
-
-function parseDeclaredUploadBytes(header: string | null): number {
-  if (!header) return MAX_VIDEO_UPLOAD_BYTES;
-  const parsed = Number(header.trim());
-  if (!Number.isFinite(parsed) || parsed <= 0) return MAX_VIDEO_UPLOAD_BYTES;
-  return Math.min(Math.ceil(parsed), MAX_VIDEO_UPLOAD_BYTES);
-}
-
-/** Test helper to inspect or reset per-isolate upload memory tracking. */
-export function resetIsolateVideoUploadBudgetForTests(): void {
-  inFlightVideoUploadBytes = 0;
-}
+export { resetIsolateVideoUploadBudgetForTests };
 
 export async function uploadFoundationMediaRequest(request: NextRequest) {
   const blocked = enforceMutationRequest(request, log);
@@ -74,19 +61,24 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
     const caller = await context.authenticateCaller();
     let files: UploadFile[];
     let videoReport: VideoReport | undefined;
-    let reservedVideoBytes = 0;
+    let releaseUploadBudget: (() => void) | undefined;
     const rawContentType = request.headers.get("content-type");
     const bodyType = rawContentType?.split(";")[0]?.trim().toLowerCase() ?? "";
     const rawContentLength = request.headers.get("content-length");
     const declaredHeaderBytes = rawContentLength ? Number(rawContentLength.trim()) : NaN;
+    const isRawVideo = bodyType === "video/mp4" || bodyType === "video/quicktime";
+    const maxAllowedBytes = isRawVideo ? MAX_VIDEO_UPLOAD_BYTES : MAX_VIDEO_UPLOAD_BYTES + 1048576;
     const exceedsSingleUploadLimit =
-      Number.isFinite(declaredHeaderBytes) && declaredHeaderBytes > MAX_VIDEO_UPLOAD_BYTES;
-    if ((bodyType === "video/mp4" || bodyType === "video/quicktime") && !exceedsSingleUploadLimit) {
-      const declared = parseDeclaredUploadBytes(rawContentLength);
-      if (
-        inFlightVideoUploadBytes > 0 &&
-        inFlightVideoUploadBytes + declared > MAX_ISOLATE_VIDEO_UPLOAD_BYTES
-      ) {
+      Number.isFinite(declaredHeaderBytes) && declaredHeaderBytes > maxAllowedBytes;
+    const shouldReserveBudget =
+      !exceedsSingleUploadLimit &&
+      (isRawVideo ||
+        (Number.isFinite(declaredHeaderBytes) &&
+          declaredHeaderBytes > MULTIPART_BUDGET_THRESHOLD_BYTES));
+    if (shouldReserveBudget) {
+      const declared = parseDeclaredUploadBytes(rawContentLength, maxAllowedBytes);
+      const release = reserveIsolateUploadBytes(declared);
+      if (!release) {
         void request.body?.cancel().catch(() => {
           // Not awaited; the request is refused below either way.
         });
@@ -100,8 +92,7 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
           )
         );
       }
-      reservedVideoBytes = declared;
-      inFlightVideoUploadBytes += reservedVideoBytes;
+      releaseUploadBudget = release;
     }
     try {
       if (bodyType === "video/mp4" || bodyType === "video/quicktime") {
@@ -159,9 +150,7 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
         )
       );
     } finally {
-      if (reservedVideoBytes > 0) {
-        inFlightVideoUploadBytes = Math.max(0, inFlightVideoUploadBytes - reservedVideoBytes);
-      }
+      releaseUploadBudget?.();
     }
   } catch (error) {
     const status =

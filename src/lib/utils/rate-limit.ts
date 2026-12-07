@@ -7,6 +7,7 @@
 
 import { createLogger } from "@/lib/utils/logger";
 import { recordSecurityEvent } from "@/lib/security/security-events";
+import { scheduleBackgroundTask } from "@/lib/utils/background-task";
 
 const logger = createLogger("rate-limit");
 
@@ -23,16 +24,41 @@ function alertLimiterUnavailable(action: string, reason: string): void {
   if (now - lastLimiterAlertAt < LIMITER_ALERT_INTERVAL_MS) return;
   lastLimiterAlertAt = now;
   logger.error("ALERT shared rate limiter unavailable", { action, reason });
-  void import("@sentry/nextjs")
-    .then((Sentry) =>
+  scheduleBackgroundTask(
+    import("@sentry/nextjs").then((Sentry) =>
       Sentry.captureMessage("Shared rate limiter unavailable", {
         level: "error",
         tags: { limiter_action: action, limiter_reason: reason },
       })
-    )
-    .catch(() => {
-      // Reporting must never affect the request.
-    });
+    ),
+    "rate limiter alert"
+  );
+}
+
+type RateLimiterBinding = { fetch(input: string, init?: RequestInit): Promise<Response> };
+
+function isRateLimiterBinding(value: unknown): value is RateLimiterBinding {
+  return !!value && typeof (value as { fetch?: unknown }).fetch === "function";
+}
+
+function inCloudflareWorker(): boolean {
+  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+}
+
+/**
+ * Returns the internal RATE_LIMITER Service Binding when running inside
+ * Cloudflare Workers (eliminating public DNS/TLS hops to workers.dev), or null
+ * outside Workers so local dev, tests, and E2E use OTP_RATE_LIMITER_URL.
+ */
+export async function getRateLimiterBinding(): Promise<RateLimiterBinding | null> {
+  if (!inCloudflareWorker()) return null;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const env = (await getCloudflareContext({ async: true })).env as Record<string, unknown>;
+    return isRateLimiterBinding(env.RATE_LIMITER) ? env.RATE_LIMITER : null;
+  } catch {
+    return null;
+  }
 }
 
 // ── In-memory fallback rate limiter ─────────────────────────
@@ -269,8 +295,9 @@ export async function checkRateLimit(opts: RateLimitOptions): Promise<RateLimitR
 }
 
 async function checkSharedRateLimit(opts: RateLimitOptions): Promise<RateLimitResult> {
+  const binding = await getRateLimiterBinding();
   const url = process.env.OTP_RATE_LIMITER_URL;
-  if (!url) {
+  if (!binding && !url) {
     if (opts.degradedMode === "block") {
       // In e2e test mode, fall back to local rate limiter instead of blocking
       // every request — the external worker is intentionally absent.
@@ -306,7 +333,7 @@ async function checkSharedRateLimit(opts: RateLimitOptions): Promise<RateLimitRe
         headers["Authorization"] = `Bearer ${apiKey}`;
       }
 
-      const res = await fetch(url, {
+      const init: RequestInit = {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -316,7 +343,10 @@ async function checkSharedRateLimit(opts: RateLimitOptions): Promise<RateLimitRe
           readOnly: opts.readOnly,
         }),
         signal: controller.signal,
-      });
+      };
+      const res = binding
+        ? await binding.fetch("https://rate-limiter.internal/", init)
+        : await fetch(url!, init);
 
       if (res.status === 429) {
         const data = (await res.json().catch(() => ({}))) as {

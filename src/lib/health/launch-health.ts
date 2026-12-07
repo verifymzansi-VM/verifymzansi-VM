@@ -5,6 +5,7 @@ import {
 import { checkCriticalEnvVars } from "@/lib/config/env";
 import { createLogger } from "@/lib/utils/logger";
 import { verifyFoundationGatewayThrottled } from "@/lib/foundation/gateway-readiness";
+import { getRateLimiterBinding } from "@/lib/utils/rate-limit";
 
 const logger = createLogger("Health");
 
@@ -270,11 +271,12 @@ async function probeRateLimiter(
   // response so outages and edge challenges cannot pass deployment readiness.
   const timeoutMs = Number(process.env.OTP_RATE_LIMITER_TIMEOUT_MS) || 2500;
   try {
+    const binding = await getRateLimiterBinding();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response: Response;
     try {
-      response = await fetch(limiterUrl, {
+      const init: RequestInit = {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -286,7 +288,10 @@ async function probeRateLimiter(
           readOnly: true,
         }),
         signal: controller.signal,
-      });
+      };
+      response = binding
+        ? await binding.fetch("https://rate-limiter.internal/", init)
+        : await fetch(limiterUrl, init);
     } finally {
       clearTimeout(timer);
     }

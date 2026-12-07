@@ -491,4 +491,33 @@ describe("rate-limit", () => {
       expect(getClientIp(request)).toBe("unknown");
     });
   });
+
+  describe("RATE_LIMITER service binding", () => {
+    it("uses env.RATE_LIMITER.fetch inside Cloudflare Workers instead of public fetch", async () => {
+      const bindingFetch = vi
+        .fn()
+        .mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+      const publicFetch = vi.fn();
+      vi.stubGlobal("fetch", publicFetch);
+      vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+      vi.doMock("@opennextjs/cloudflare", () => ({
+        getCloudflareContext: vi.fn().mockResolvedValue({
+          env: { RATE_LIMITER: { fetch: bindingFetch } },
+        }),
+      }));
+
+      try {
+        const result = await checkRateLimit({ key: "198.51.100.1", action: "auth:login" });
+        expect(result).toEqual({ limited: false });
+        expect(bindingFetch).toHaveBeenCalledWith(
+          "https://rate-limiter.internal/",
+          expect.objectContaining({ method: "POST" })
+        );
+        expect(publicFetch).not.toHaveBeenCalled();
+      } finally {
+        vi.doUnmock("@opennextjs/cloudflare");
+        vi.unstubAllGlobals();
+      }
+    });
+  });
 });

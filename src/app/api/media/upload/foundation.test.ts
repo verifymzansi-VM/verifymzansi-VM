@@ -397,4 +397,47 @@ describe("uploadFoundationMediaRequest", () => {
     const third = await uploadFoundationMediaRequest(videoRequest(new Uint8Array([3])));
     expect(third.status).toBe(200);
   });
+
+  it("sheds concurrent large multipart uploads over 10 MB when isolate budget is full", async () => {
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    vi.mocked(readBoundedRequestBytes).mockResolvedValueOnce(new Uint8Array([1]));
+    vi.mocked(uploadFoundationMedia).mockImplementationOnce(async () => {
+      await firstGate;
+      return object(1);
+    });
+
+    const first = uploadFoundationMediaRequest(
+      new NextRequest("https://verifymzansi.com/api/media/upload", {
+        method: "POST",
+        body: new Blob([new Uint8Array([1])]),
+        headers: {
+          ...headers,
+          "content-type": "video/mp4",
+          "content-length": String(45 * 1024 * 1024),
+        },
+      })
+    );
+    await vi.waitFor(() => expect(uploadFoundationMedia).toHaveBeenCalledTimes(1));
+
+    const form = new FormData();
+    form.append("files", file("clip.mp4"));
+    const second = await uploadFoundationMediaRequest(
+      new NextRequest("https://verifymzansi.com/api/media/upload", {
+        method: "POST",
+        body: form,
+        headers: {
+          ...headers,
+          "content-length": String(35 * 1024 * 1024),
+        },
+      })
+    );
+    expect(second.status).toBe(503);
+    expect(second.headers.get("retry-after")).toBe("2");
+
+    releaseFirst();
+    await first;
+  });
 });
