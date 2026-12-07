@@ -86,8 +86,15 @@ export interface PaymentAlertOptions {
   send?: typeof sendStaffOperationsEmail;
   recipients?: () => string[] | null;
   fromHour?: number;
+  /** Whether to claim and send immediate payment alerts (default true). */
+  includeAlerts?: boolean;
+  /** Whether to claim and send the daily payment summary (default true). */
+  includeDigest?: boolean;
 }
-export type PaymentAlertStep = (context: PaymentAlertContext) => Promise<string[]>;
+export type PaymentAlertStep = (
+  context: PaymentAlertContext,
+  options?: Pick<PaymentAlertOptions, "includeAlerts" | "includeDigest">
+) => Promise<string[]>;
 
 const instant = z.string().pipe(z.iso.datetime({ offset: true }));
 const problemSource = z.enum([
@@ -350,7 +357,7 @@ export async function runFoundationPaymentAlerts(
     return recipients;
   };
 
-  if (context.canClaim()) {
+  if (options.includeAlerts !== false && context.canClaim()) {
     const claimed = await context.call(
       "claim_payment_alerts",
       { p_limit: PAYMENT_ALERT_LIMIT },
@@ -392,7 +399,7 @@ export async function runFoundationPaymentAlerts(
     }
   }
 
-  if (context.canClaim()) {
+  if (options.includeDigest !== false && context.canClaim()) {
     const claimed = await context.call(
       "claim_payment_digest",
       { p_from_hour: options.fromHour ?? PAYMENT_SUMMARY_HOUR, p_limit: SUMMARY_LIST_LIMIT },

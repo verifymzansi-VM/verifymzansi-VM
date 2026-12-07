@@ -468,4 +468,24 @@ describe("the daily summary", () => {
       context.claimSignal
     );
   });
+
+  it("can run only immediate alerts or only the daily summary", async () => {
+    answers({ claim: null, problems: [] }, null);
+    await runFoundationPaymentAlerts(context, {
+      send,
+      recipients: () => STAFF,
+      includeAlerts: true,
+      includeDigest: false,
+    });
+    expect(names()).toEqual(["claim_payment_alerts"]);
+
+    call.mockClear();
+    await runFoundationPaymentAlerts(context, {
+      send,
+      recipients: () => STAFF,
+      includeAlerts: false,
+      includeDigest: true,
+    });
+    expect(names()).toEqual(["claim_payment_digest"]);
+  });
 });
