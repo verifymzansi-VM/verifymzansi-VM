@@ -111,6 +111,27 @@ const showroomPage = z
   .strictObject({ items: z.array(showroomCard).max(15) })
   .refine((page) => new Set(page.items.map((card) => card.id)).size === page.items.length);
 export type FoundationShowroomCard = z.infer<typeof showroomCard>;
+const presentedShowroomCard = z
+  .strictObject({
+    ...showroomCard.shape,
+    presentation,
+  })
+  .refine(validPublicPostCore);
+const presentedShowroomPage = z
+  .strictObject({
+    presentation_contract: z.literal("restored-public-v1"),
+    items: z.array(presentedShowroomCard).max(15),
+  })
+  .refine(
+    (page) =>
+      new Set(page.items.map((card) => card.id)).size === page.items.length &&
+      page.items.every(
+        (item) =>
+          (item.kind === "event") === (item.presentation.event_window !== null) &&
+          (item.kind === "business" || item.presentation.business_type === null)
+      )
+  );
+export type FoundationPresentedShowroomCard = z.infer<typeof presentedShowroomCard>;
 export interface FoundationShowroomRequest {
   showroom: "home" | "business" | "market" | "tourism";
   province?: string;
@@ -125,4 +146,16 @@ export async function loadFoundationShowroom(
   const { data, error } = await api.rpc("showroom_feed", { p_request: { ...request } });
   if (error) throw new Error("Showroom could not be loaded");
   return showroomPage.parse(data).items;
+}
+/** Fair showroom order with opt-in card presentations in a single RPC
+ * (20261207071500_showroom_presentations_and_search_perf.sql). */
+export async function loadFoundationPresentedShowroom(
+  api: FoundationPublicApi,
+  request: FoundationShowroomRequest
+): Promise<FoundationPresentedShowroomCard[]> {
+  const { data, error } = await api.rpc("showroom_feed", {
+    p_request: { ...request, presentation: true, frontend_presentation: true },
+  });
+  if (error) throw new FoundationPostsUnavailableError();
+  return presentedShowroomPage.parse(data).items;
 }

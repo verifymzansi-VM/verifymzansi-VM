@@ -13,6 +13,8 @@ declare
   v_area text;
   v_province text;
   v_city text;
+  v_presentation boolean := false;
+  v_frontend boolean := false;
   v_places integer;
   today date := (statement_timestamp() at time zone 'Africa/Johannesburg')::date;
   -- Of every 7 places: 1, 4 and 6 the visitor's city (group 1), 2 and 5 the
@@ -33,8 +35,15 @@ begin
     raise exception 'invalid showroom request' using errcode = '22023';
   end if;
   if exists (select 1 from jsonb_each(req) e
-      where e.key not in ('showroom', 'province', 'city') or jsonb_typeof(e.value) <> 'string') then
+      where e.key not in ('showroom', 'province', 'city', 'presentation', 'frontend_presentation')
+        or (e.key in ('showroom', 'province', 'city') and jsonb_typeof(e.value) <> 'string')
+        or (e.key in ('presentation', 'frontend_presentation') and jsonb_typeof(e.value) <> 'boolean')) then
     raise exception 'unknown showroom filter' using errcode = '22023';
+  end if;
+  v_presentation := coalesce((req->>'presentation')::boolean, false);
+  v_frontend := coalesce((req->>'frontend_presentation')::boolean, false);
+  if v_frontend and not v_presentation then
+    raise exception 'presentation option required' using errcode = '22023';
   end if;
   v_showroom := coalesce(req->>'showroom', 'home');
   if v_showroom not in ('home', 'business', 'market', 'tourism') then
@@ -141,27 +150,47 @@ begin
       'city', d.city_id, 'locality', d.locality_label, 'published_at', d.published_at,
       'is_new', d.post_id = any (q_new),
       'preview', jsonb_build_object(
-        'image_key', (select m.object_key from private.post_media pm
-          join private.media_objects m on m.id = pm.object_id
-          where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'image'
-          order by (pm.purpose = 'cover') desc, pm.position limit 1),
-        'video_key', (select coalesce(m.converted_key, m.object_key) from private.post_media pm
-          join private.media_objects m on m.id = pm.object_id
-          where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'video'
-          order by pm.position limit 1))
+        'image_key', img.object_key,
+        'video_key', vid.video_key)
         -- 'video_light' only when the first video's light copy exists (the
         -- website before this update parses the preview strictly).
-        || coalesce((select case when m.light_key is not null then jsonb_build_object('video_light', true) end
-          from private.post_media pm
-          join private.media_objects m on m.id = pm.object_id
-          where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'video'
-          order by pm.position limit 1), '{}'::jsonb))
+        || case when vid.has_light then jsonb_build_object('video_light', true) else '{}'::jsonb end)
+      || case when v_presentation then jsonb_build_object('presentation', jsonb_build_object(
+          'business_type', b.business_type,
+          'event_window', case when ev.post_id is not null then jsonb_build_object(
+            'starts_at', to_char(ev.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+            'ends_at', to_char(ev.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+            'timezone', ev.timezone) end
+        ) || case when v_frontend then jsonb_build_object('frontend', internal.frontend_post_presentation(d.post_id))
+             else '{}'::jsonb end)
+        else '{}'::jsonb end
     order by x.place), '[]'::jsonb)
   into result
   from unnest(chosen) with ordinality x(post_id, place)
-  join private.post_search_documents d on d.post_id = x.post_id;
+  join private.post_search_documents d on d.post_id = x.post_id
+  left join lateral (
+    select m.object_key
+    from private.post_media pm
+    join private.media_objects m on m.id = pm.object_id
+    where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'image'
+    order by (pm.purpose = 'cover') desc, pm.position
+    limit 1
+  ) img on true
+  left join lateral (
+    select coalesce(m.converted_key, m.object_key) as video_key,
+      (m.light_key is not null) as has_light
+    from private.post_media pm
+    join private.media_objects m on m.id = pm.object_id
+    where pm.post_id = d.post_id and m.state = 'ready' and m.kind = 'video'
+    order by pm.position
+    limit 1
+  ) vid on true
+  left join private.business_details b on v_presentation and b.post_id = d.post_id
+  left join private.event_details ev on v_presentation and ev.post_id = d.post_id;
 
-  return jsonb_build_object('items', result);
+  return jsonb_build_object('items', result)
+    || case when v_presentation then jsonb_build_object('presentation_contract', 'restored-public-v1')
+       else '{}'::jsonb end;
 end;
 $function$;
 alter function internal.showroom_feed(jsonb) owner to postgres;

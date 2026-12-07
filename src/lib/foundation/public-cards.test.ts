@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   FoundationPostsUnavailableError,
+  loadFoundationPresentedShowroom,
   loadFoundationShowroom,
   searchFoundationCards,
   searchFoundationPresentedCards,
@@ -65,6 +66,96 @@ describe("loadFoundationShowroom", () => {
     await expect(
       loadFoundationShowroom(api(null, { message: "down" }).api, { showroom: "home" })
     ).rejects.toThrow("Showroom could not be loaded");
+  });
+});
+
+describe("loadFoundationPresentedShowroom", () => {
+  const eventPresentation = {
+    business_type: null,
+    event_window: {
+      starts_at: "2026-12-10T08:00:00.000Z",
+      ends_at: "2026-12-11T08:00:00.000Z",
+      timezone: "Africa/Johannesburg",
+    },
+    frontend: {
+      data: {},
+      media: [
+        {
+          purpose: "poster",
+          position: 0,
+          object_key: "media/4d5e6f70-8192-4a3b-9c4d-5e6f708192a3",
+          width: 720,
+          height: 1280,
+        },
+      ],
+    },
+  };
+
+  it("requests presentations in one showroom_feed RPC and returns them in order", async () => {
+    const { api: client, rpc } = api({
+      presentation_contract: "restored-public-v1",
+      items: [
+        card(ID(1), { presentation: eventPresentation }),
+        card(ID(2), { is_new: false, presentation: eventPresentation }),
+      ],
+    });
+    const cards = await loadFoundationPresentedShowroom(client, {
+      showroom: "tourism",
+      province: "kzn",
+      city: "kzn_durban",
+    });
+    expect(rpc).toHaveBeenCalledWith("showroom_feed", {
+      p_request: {
+        showroom: "tourism",
+        province: "kzn",
+        city: "kzn_durban",
+        presentation: true,
+        frontend_presentation: true,
+      },
+    });
+    expect(cards.map((c) => [c.id, c.presentation.frontend?.media[0]?.purpose])).toEqual([
+      [ID(1), "poster"],
+      [ID(2), "poster"],
+    ]);
+  });
+
+  it("refuses missing contracts, mismatched kind presentations, duplicates or unknown fields", async () => {
+    const bad = [
+      { items: [card(ID(1), { presentation: eventPresentation })] },
+      {
+        presentation_contract: "restored-public-v1",
+        items: [
+          card(ID(1), {
+            presentation: { business_type: null, event_window: null },
+          }),
+        ],
+      },
+      {
+        presentation_contract: "restored-public-v1",
+        items: [
+          card(ID(1), {
+            presentation: { ...eventPresentation, business_type: "standalone_shop" },
+          }),
+        ],
+      },
+      {
+        presentation_contract: "restored-public-v1",
+        items: [
+          card(ID(1), { presentation: eventPresentation }),
+          card(ID(1), { presentation: eventPresentation }),
+        ],
+      },
+    ];
+    for (const data of bad)
+      await expect(
+        loadFoundationPresentedShowroom(api(data).api, { showroom: "home" })
+      ).rejects.toThrow();
+
+    const down = loadFoundationPresentedShowroom(api(null, { message: "down" }).api, {
+      showroom: "home",
+    });
+    await expect(down).rejects.toBeInstanceOf(FoundationPostsUnavailableError);
+    await expect(down).rejects.toThrow("Posts could not be loaded");
   });
 });
 

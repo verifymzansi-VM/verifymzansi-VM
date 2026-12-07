@@ -10420,5 +10420,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (private.social_share_posting_events exists); production fingerprint after it
   (fingerprint.sql, read-only, 14:17 UTC, after all five updates of 6 December)
   matched the full replay (except the known schema grant difference)
+- `20261207071500_showroom_presentations_and_search_perf.sql`: pending;
+  apply-first, opt-in showroom presentations and search query optimizations
 
 <!-- applied-register:end -->
