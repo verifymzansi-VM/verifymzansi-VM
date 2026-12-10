@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Behaviour checks for 20261210020922_quieter_scheduled_jobs.sql: payment
+// Behaviour checks for 20261210104628_quieter_scheduled_jobs.sql: payment
 // checks back off with the payment's age, the email claim hands out payment
 // messages first, and the job catalogue lists the hourly clean-ups.
 //
@@ -21,7 +21,7 @@ import {
   runTwoAdminUpdateCheck,
 } from "./lib/foundation-staff-payment-world.mjs";
 
-const UPDATE = "20261210020922_quieter_scheduled_jobs.sql";
+const UPDATE = "20261210104628_quieter_scheduled_jobs.sql";
 const BODIES = {
   "internal.list_reconcilable_payments(integer)": [
     "1b57a44a8df95030317a71e46d90d2b7",
@@ -29,7 +29,7 @@ const BODIES = {
   ],
   "internal.claim_supported_notification_outbox(text[],integer)": [
     "9fcd14913cb3c2c214b7b4c7eb88c296",
-    "99fed9b1e005267a26bd402a04471132",
+    "42ae45458ea73d1a02da1817d2476306",
   ],
   "internal.scheduled_job_catalogue()": [
     "64487ac2aa106de196e413992e126488",

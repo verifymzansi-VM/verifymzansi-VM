@@ -1,4 +1,4 @@
--- Reviewed rollback for updates/20261210020922_quieter_scheduled_jobs.sql.
+-- Reviewed rollback for updates/20261210104628_quieter_scheduled_jobs.sql.
 -- Not part of the replay. Run it only if that update must be undone, after the
 -- owner has decided so; prefer a forward fix. Revert the website release first
 -- (it no longer calls the database-only sweeps, which pg_cron runs), then run
@@ -14,7 +14,7 @@ declare body record;
 begin
   for body in select * from (values
       ('internal.list_reconcilable_payments(integer)', '1b57a44a8df95030317a71e46d90d2b7', '6401cd19f7ca9ddbd3c73432f4dfb4a6'),
-      ('internal.claim_supported_notification_outbox(text[],integer)', '9fcd14913cb3c2c214b7b4c7eb88c296', '99fed9b1e005267a26bd402a04471132'),
+      ('internal.claim_supported_notification_outbox(text[],integer)', '9fcd14913cb3c2c214b7b4c7eb88c296', '42ae45458ea73d1a02da1817d2476306'),
       ('internal.scheduled_job_catalogue()', '64487ac2aa106de196e413992e126488', '69cac13a017bb7ee1f654e9befa946c3'),
       ('internal.run_database_sweeps(boolean)', null, '3df9d31460620557b142f5fd6c360f01')
     ) v(sig, reviewed, applied) loop

@@ -36,8 +36,8 @@
 -- shows its load error; it reads again once the website is deployed.
 -- It refuses with 55000 unless each replaced function has its reviewed body
 -- (or this update's), and the new function is absent (or this update's).
--- Read-only preflight: ../preflight/20261210020922_quieter_scheduled_jobs.check.sql.
--- Rollback: ../rollback/20261210020922_quieter_scheduled_jobs.down.sql.
+-- Read-only preflight: ../preflight/20261210104628_quieter_scheduled_jobs.check.sql.
+-- Rollback: ../rollback/20261210104628_quieter_scheduled_jobs.down.sql.
 begin;
 -- Never wait more than 5 seconds for anything this update needs.
 set local lock_timeout='5s';
@@ -47,7 +47,7 @@ declare body record;
 begin
   for body in select * from (values
       ('internal.list_reconcilable_payments(integer)', '1b57a44a8df95030317a71e46d90d2b7', '6401cd19f7ca9ddbd3c73432f4dfb4a6'),
-      ('internal.claim_supported_notification_outbox(text[],integer)', '9fcd14913cb3c2c214b7b4c7eb88c296', '99fed9b1e005267a26bd402a04471132'),
+      ('internal.claim_supported_notification_outbox(text[],integer)', '9fcd14913cb3c2c214b7b4c7eb88c296', '42ae45458ea73d1a02da1817d2476306'),
       ('internal.scheduled_job_catalogue()', '64487ac2aa106de196e413992e126488', '69cac13a017bb7ee1f654e9befa946c3'),
       ('internal.run_database_sweeps(boolean)', null, '3df9d31460620557b142f5fd6c360f01')
     ) v(sig, reviewed, applied) loop
@@ -98,7 +98,7 @@ declare result jsonb;
 begin
   -- Each kind once; 35 kinds since the event ended notice (20261205222536).
   -- Payment messages are handed out before every other kind, so one claim
-  -- with every kind keeps their priority (20261210020922).
+  -- with every kind keeps their priority (20261210104628).
   if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 35 or coalesce(array_ndims(p_supported_kinds),0)<>1
     or (select count(distinct coalesce(k,'')) from unnest(p_supported_kinds) k)<>cardinality(p_supported_kinds) then raise exception 'supported mail kinds required' using errcode='22023';end if;
   if exists(select 1 from unnest(p_supported_kinds) k where k is null or k not in('payment_completed','payment_reversed','payment_reconciliation_required','trial_started','post_expired','post_expiry_reminder','draft_deletion_warning','post_deleted','verification_phone_confirmed','identity_accepted','enquiry_received','account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update','post_sold','post_kept','verification_returned','slot_renewal_reminder','term_ending_notice','free_credit_reminder','staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite','organisation_application_received','organisation_application_decided','organisation_membership_ended','organisation_membership_ending','organisation_registration_decided','event_ended')) then raise exception 'unsupported mail kind' using errcode='22023';end if;

@@ -29,7 +29,17 @@ const request = z
     price_mode: priceMode.optional(),
     min_price_cents: z.number().int().min(0).max(999999999999).optional(),
     max_price_cents: z.number().int().min(0).max(999999999999).optional(),
-    attributes: z.record(key, z.union([z.boolean(), z.string().max(200), range])).optional(),
+    attributes: z
+      .record(
+        key,
+        z.union([
+          z.boolean(),
+          z.string().max(200),
+          range,
+          z.array(z.string().max(200)).min(1).max(20),
+        ])
+      )
+      .optional(),
     cursor: cursor.optional(),
     limit: z.number().int().min(1).max(200).optional(),
     offset: z.number().int().min(0).max(SEARCH_MAX_OFFSET).optional(),

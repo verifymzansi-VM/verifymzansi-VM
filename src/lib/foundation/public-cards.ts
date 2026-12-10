@@ -35,10 +35,21 @@ export class FoundationPostsUnavailableError extends Error {
     super("Posts could not be loaded");
   }
 }
+/** The database refused the search request itself (SQLSTATE 22023: a filter
+ * it does not accept), so repeating it cannot help; callers that only know
+ * the parent class treat it as before. */
+export class FoundationSearchRejectedError extends FoundationPostsUnavailableError {
+  override name = "FoundationSearchRejectedError";
+}
+function searchFailure(error: { code?: string }) {
+  return error.code === "22023"
+    ? new FoundationSearchRejectedError()
+    : new FoundationPostsUnavailableError();
+}
 /** Public cards with their preview pictures, without presentations. */
 export async function searchFoundationCards(api: FoundationPublicApi, input: unknown) {
   const { data, error } = await api.rpc("search_post_cards", buildFoundationPostSearch(input));
-  if (error) throw new FoundationPostsUnavailableError();
+  if (error) throw searchFailure(error);
   return parseCards(data);
 }
 function parseCards(data: unknown) {
@@ -72,7 +83,7 @@ export async function searchFoundationPresentedCards(api: FoundationPublicApi, i
   const { data, error } = await api.rpc("search_post_cards", {
     p_request: { ...request.p_request, presentation: true, frontend_presentation: true },
   });
-  if (error) throw new FoundationPostsUnavailableError();
+  if (error) throw searchFailure(error);
   const enriched = presented.parse(data);
   const { presentation_contract: _contract, ...body } = data as Record<string, unknown>;
   const plain = parseCards({

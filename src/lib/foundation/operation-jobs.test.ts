@@ -37,7 +37,7 @@ const service = {
 } as unknown as FoundationServiceApi;
 const noLostAlert = { claim: null, total: 0, items: [] };
 const SWEEPS = ["run_slot_renewals"];
-// Run by the database on pg_cron (20261210020922_quieter_scheduled_jobs.sql).
+// Run by the database on pg_cron (20261210104628_quieter_scheduled_jobs.sql).
 const DATABASE_SWEEPS = [
   "run_post_lifecycle",
   "sweep_sponsorships",

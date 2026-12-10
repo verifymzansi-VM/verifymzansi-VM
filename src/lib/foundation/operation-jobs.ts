@@ -72,7 +72,7 @@ const staffKinds: ReadonlySet<Kind> = new Set<Kind>([
 ]);
 const isStaffKind = (k: Kind): k is Kind & StaffDeadlineKind => staffKinds.has(k);
 // One claim names every kind; the database hands out payment messages before
-// every other kind (20261210020922_quieter_scheduled_jobs.sql).
+// every other kind (20261210104628_quieter_scheduled_jobs.sql).
 // Kinds an earlier database does not accept, newest update first: against
 // such a database the job drops them one update at a time until the claim is
 // accepted, and keeps that list.
@@ -164,7 +164,7 @@ const SWEEPS = [
   // package moves are emailed to staff. The sweeps that only change data
   // (post lifecycle, sponsorships, intro trials, commissions, bank transfer
   // expiry, added-slots invoices, inbox and engagement clean-ups) run in
-  // the database on pg_cron (20261210020922_quieter_scheduled_jobs.sql).
+  // the database on pg_cron (20261210104628_quieter_scheduled_jobs.sql).
   ["run_slot_renewals", { p_limit: 100 }],
 ] as const;
 // A sweep that reports rows it could not change.

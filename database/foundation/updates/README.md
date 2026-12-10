@@ -99,7 +99,7 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Quieter scheduled jobs, 10 December 2026
 
-`20261210020922_quieter_scheduled_jobs.sql` is pending (see the applied
+`20261210104628_quieter_scheduled_jobs.sql` is pending (see the applied
 register). Three replaced function bodies, one new internal function and two
 pg_cron jobs; no api command, argument, table, field or grant is added, removed
 or renamed (expand only).
@@ -137,14 +137,47 @@ on rows that are due, so the second run finds nothing to do. Between apply and
 deploy the live website's staff operations page cannot read the new `hour`
 schedule and shows its load error; it reads again once the website is deployed.
 Read-only preflight:
-`../preflight/20261210020922_quieter_scheduled_jobs.check.sql` (expect one
+`../preflight/20261210104628_quieter_scheduled_jobs.check.sql` (expect one
 summary row reading "quieter scheduled jobs: update not applied; payments to
 check: N; database sweeps scheduled: 0"; after: "already applied; ...; database
 sweeps scheduled: 2"; a problem row if pg_cron is not loaded). Rollback:
-`../rollback/20261210020922_quieter_scheduled_jobs.down.sql` (revert the website
+`../rollback/20261210104628_quieter_scheduled_jobs.down.sql` (revert the website
 first; it removes the two jobs, the new function and pg_cron when no other job
 uses it). Behaviour test: `scripts/test-foundation-quieter-scheduled-jobs.mjs`,
 in a database that loads pg_cron as Supabase does.
+
+## Text attribute filters in public search, 10 December 2026
+
+`20261210033357_text_attribute_filters.sql` is pending (see the applied
+register). One replaced body, `internal.search_posts(jsonb)`; no command,
+argument, table, grant or result shape changes (expand only).
+
+- **Text fields.** The market filter sheet offers text and combobox fields
+  (vehicles make, model, colour, variant and registration province; brand, model
+  name, material, dimensions, power rating, industry, company name, application
+  deadline, breed, part type, compatible make, model and years). They are not
+  facets (`private.category_fields.facet_kind` is null, and must stay null for
+  those renderers), so `attributes` refused them as "unknown attribute filter"
+  and the list failed to load. Such a field now matches the listings whose own
+  value (`private.listing_details.attributes`) contains the filter text,
+  ignoring case, as the chosen frontend's search did. The value must be a string
+  of 1 to 200 visible characters (22023 `text filter expected`).
+- **Several ticked options.** A checklist facet (security features, energy
+  features, water source, vehicle extras) also takes a list of 1 to 20 of its
+  options and matches listings with any of them, as the chosen frontend's search
+  did; a list used to be refused (22023 `unknown attribute choice` for an empty
+  list or an unknown option). A single value, every other facet, ranges and
+  unknown keys are unchanged.
+- **Privacy.** Every listing field is shown on the public post page, so the
+  filter reveals nothing that is not already public.
+
+**Order: apply-first**, after `20261207071500` (it replaces that update's body).
+The live website already sends these filters: applying first turns their errors
+into results; the website release on its own changes nothing. Read-only
+preflight: `../preflight/20261210033357_text_attribute_filters.check.sql` ("text
+attribute filters: update not applied; text fields: N" before, "already applied"
+after). Rollback: `../rollback/20261210033357_text_attribute_filters.down.sql`.
+Behaviour test: `scripts/test-foundation-text-attribute-filters.mjs`.
 
 ## Staff social sharing tool, 6 December 2026
 
@@ -10471,7 +10504,10 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   matched the full replay (except the known schema grant difference)
 - `20261207071500_showroom_presentations_and_search_perf.sql`: pending;
   apply-first, opt-in showroom presentations and search query optimizations
-- `20261210020922_quieter_scheduled_jobs.sql`: pending; apply-first, payment
+- `20261210033357_text_attribute_filters.sql`: pending; apply-first, after
+  `20261207071500`; market filters on text fields (make, brand, ...) match part
+  of the value, and several ticked checklist options match any of them
+- `20261210104628_quieter_scheduled_jobs.sql`: pending; apply-first, payment
   checks back off, one email claim with payment messages first, pg_cron runs the
   database-only sweeps, schedules in the job catalogue
 
