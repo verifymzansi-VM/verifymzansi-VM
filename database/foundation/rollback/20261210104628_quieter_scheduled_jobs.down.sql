@@ -4,8 +4,7 @@
 -- (it no longer calls the database-only sweeps, which pg_cron runs), then run
 -- this. It refuses (55000) unless the replaced functions and the new one have
 -- the update's bodies; it restores the earlier bodies byte for byte, removes
--- the two pg_cron jobs and the new function, and removes pg_cron when no other
--- job uses it.
+-- the two pg_cron jobs and the new function. pg_cron itself stays.
 begin;
 set local lock_timeout='5s';
 
@@ -200,13 +199,11 @@ alter function internal.scheduled_job_catalogue() owner to postgres;
 revoke all on function internal.scheduled_job_catalogue() from public,anon,authenticated,service_role;
 
 do $$
-declare v_used boolean;
 begin
+  -- Only this update's jobs go: pg_cron itself stays (it may have been
+  -- enabled before this update, or be used by other jobs).
   if to_regclass('cron.job') is null then return; end if;
   execute format('select cron.unschedule(jobid) from cron.job where jobname in (%L, %L)', 'vm_database_sweeps', 'vm_database_cleanups');
-  -- This update enabled pg_cron: it is removed again when nothing else uses it.
-  execute 'select exists(select 1 from cron.job)' into v_used;
-  if not v_used then execute 'drop extension pg_cron'; end if;
 end$$;
 
 drop function internal.run_database_sweeps(boolean);

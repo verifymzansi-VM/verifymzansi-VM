@@ -8,6 +8,8 @@ const { run, schedule } = vi.hoisted(() => ({
 }));
 vi.mock("./operation-jobs", () => ({ runFoundationOperationJobs: run }));
 vi.mock("../utils/background-task", () => ({ scheduleBackgroundTask: schedule }));
+// src/test/setup.ts mocks this module for every other test.
+vi.unmock("./send-queued-emails");
 
 import { SEND_SOON_SPACING_MS, sendQueuedEmailsSoon } from "./send-queued-emails";
 
@@ -20,7 +22,10 @@ describe("sendQueuedEmailsSoon", () => {
 
     const ok = Response.json({ success: true });
     expect(sendQueuedEmailsSoon(ok, at)).toBe(ok);
-    expect(run).toHaveBeenCalledExactlyOnceWith(undefined, undefined, { scope: "emails" });
+    expect(run).toHaveBeenCalledExactlyOnceWith(undefined, undefined, {
+      scope: "emails",
+      afterResponse: true,
+    });
     expect(schedule).toHaveBeenCalledOnce();
     expect(schedule.mock.calls[0]![1]).toBe("queued emails");
 

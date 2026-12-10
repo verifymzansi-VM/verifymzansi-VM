@@ -37,6 +37,14 @@ vi.mock("@/lib/auth/staff-mfa-guard", () => ({
   checkStaffApiMfa: vi.fn(async () => null),
 }));
 
+// A successful change starts a background email run after its answer. Route
+// tests default to none (it would use their mocked database calls);
+// src/lib/foundation/send-queued-emails.test.ts covers the real one.
+vi.mock("@/lib/foundation/send-queued-emails", () => ({
+  SEND_SOON_SPACING_MS: 15_000,
+  sendQueuedEmailsSoon: vi.fn((response: Response) => response),
+}));
+
 // Queue screens read claims from the foundation. Page tests default to no
 // claims; src/lib/services/queue-claims.test.ts covers the real reads.
 vi.mock("@/lib/services/queue-claims", async (importOriginal) => ({

@@ -32,8 +32,9 @@
 -- sweeps). Until the website is deployed both run them; every sweep only acts
 -- on rows that are due, so a second run finds nothing to do (and the pg_cron
 -- runs are a minute apart from the Workers'). Between apply and deploy the live
--- website's staff operations page cannot read the new 'hour' schedule and
--- shows its load error; it reads again once the website is deployed.
+-- website's staff operations page and the staff home site-health panel cannot
+-- read the new 'hour' schedule and show their load error; they read again once
+-- the website is deployed.
 -- It refuses with 55000 unless each replaced function has its reviewed body
 -- (or this update's), and the new function is absent (or this update's).
 -- Read-only preflight: ../preflight/20261210104628_quieter_scheduled_jobs.check.sql.
@@ -357,13 +358,18 @@ do $$
 begin
   -- pg_cron is loaded on Supabase. The local replays (PGlite, and the Docker
   -- checks that do not load it) skip the schedule with a warning; the
-  -- preflight reports a database without it as a problem.
-  if not exists(select 1 from pg_available_extensions where name='pg_cron')
-     or coalesce(current_setting('shared_preload_libraries', true), '') !~ '(^|,)\s*pg_cron\s*(,|$)' then
-    raise warning 'quieter scheduled jobs: pg_cron is not loaded here; the database sweeps are not scheduled';
+  -- preflight reports a database without it as a problem. No server setting
+  -- is read: creating the extension fails where the library is not loaded.
+  if not exists(select 1 from pg_available_extensions where name='pg_cron') then
+    raise warning 'quieter scheduled jobs: pg_cron is not available here; the database sweeps are not scheduled';
     return;
   end if;
-  execute 'create extension if not exists pg_cron';
+  begin
+    execute 'create extension if not exists pg_cron';
+  exception when others then
+    raise warning 'quieter scheduled jobs: pg_cron is not loaded here (%); the database sweeps are not scheduled', sqlerrm;
+    return;
+  end;
   execute format('select cron.schedule(%L, %L, %L)', 'vm_database_sweeps', '1-59/5 * * * *', 'select internal.run_database_sweeps(false)');
   execute format('select cron.schedule(%L, %L, %L)', 'vm_database_cleanups', '7 * * * *', 'select internal.run_database_sweeps(true); delete from cron.job_run_details where end_time < now() - interval ''7 days''');
 end$$;

@@ -136,6 +136,14 @@ const PRIVACY_RUN_LIMIT = 5;
 // pacing, and 3 s to record the outcome. That means no new send after 13 s.
 const RUN_DEADLINE_MS = 44_000;
 const SEND_BUDGET_MS = 31_000;
+// A run started after a request's answer (send-queued-emails.ts) lives in the
+// request's background time, cut about 30 s after the answer. It aims to end
+// within 24 s and makes one provider attempt per send (8 s, pacing, 3 s to
+// record the outcome), so no new send after 12 s. A failed attempt is retried
+// by the timed run.
+const AFTER_RESPONSE_DEADLINE_MS = 24_000;
+const AFTER_RESPONSE_SEND_BUDGET_MS = 12_000;
+const AFTER_RESPONSE_SENDING: Sending = { maxRetries: 0 };
 // A claim starts only with at least twice this much of the send window left
 // and is cut off this long before the window closes, so what it returns can
 // still be sent.
@@ -258,15 +266,19 @@ type Delivery = (
   event: PlatformNoticeKind,
   key: string,
   reason?: string,
-  details?: PostLifecycleDetails
+  details?: PostLifecycleDetails,
+  sending?: Sending
 ) => Promise<{ success: boolean; outcomeUnknown?: boolean }>;
+/** Provider retries after a failed first attempt (the email service's default when unset). */
+type Sending = { maxRetries?: number };
 type RpcResult = { data: unknown; error: { code?: string; message?: string } | null };
 type SendResult = Promise<{ success: boolean; outcomeUnknown?: boolean }>;
 type StaffDelivery = (
   recipient: string,
   kind: StaffDeadlineKind,
   key: string,
-  details: StaffDeadlineDetails
+  details: StaffDeadlineDetails,
+  sending?: Sending
 ) => SendResult;
 // What api.claim_lost_email_alert returns: an alert (its id, how many lost
 // messages it reports, how many of those are payment messages and the oldest
@@ -297,6 +309,9 @@ export type OperationJobScope = "all" | "emails" | "sweeps";
 export interface OperationJobOptions {
   /** Which subset of scheduled work to run (default "all"). */
   scope?: OperationJobScope;
+  /** Started after a request's answer, in its background time: a shorter run,
+   * one provider attempt per send and no lost-email alert. */
+  afterResponse?: boolean;
   /** The staff email about lost messages (to the support address by default). */
   lostEmailAlert?: (alert: LostEmailAlert) => SendResult;
   /** The staff deadline email about a new privacy request, appeal or report. */
@@ -348,7 +363,17 @@ export async function runFoundationOperationJobs(
     options.paymentAlerts ??
     ((context, stepOptions) => runFoundationPaymentAlerts(context, stepOptions));
   const packageMoveAlert = options.packageMoveAlert ?? emailPackageMoveAlert;
-  const deadline = now() + RUN_DEADLINE_MS;
+  const afterResponse = options.afterResponse === true;
+  const sendBudget = afterResponse ? AFTER_RESPONSE_SEND_BUDGET_MS : SEND_BUDGET_MS;
+  const deliverNotice: Delivery = afterResponse
+    ? (recipient, kind, key, reason, details) =>
+        deliver(recipient, kind, key, reason, details, AFTER_RESPONSE_SENDING)
+    : deliver;
+  const deliverStaffNotice: StaffDelivery = afterResponse
+    ? (recipient, kind, key, details) =>
+        deliverStaff(recipient, kind, key, details, AFTER_RESPONSE_SENDING)
+    : deliverStaff;
+  const deadline = now() + (afterResponse ? AFTER_RESPONSE_DEADLINE_MS : RUN_DEADLINE_MS);
   const failed: string[] = [];
   const summary: OperationJobSummary = { claimed: 0, succeeded: 0, retrying: 0, lost: 0, failed };
   // Messages lost in this run. The database reports them to staff
@@ -363,7 +388,7 @@ export async function runFoundationOperationJobs(
     else log.error("Queued email reached its last attempt", { kind, id });
   };
   // Time left before the last moment a send may start.
-  const windowLeft = () => deadline - SEND_BUDGET_MS - now();
+  const windowLeft = () => deadline - sendBudget - now();
   const timeToSend = () => windowLeft() >= 0;
   const timeToClaim = () => windowLeft() >= 2 * CLAIM_MARGIN_MS;
   const timeToClaimAhead = () => windowLeft() >= 2 * CLAIM_MARGIN_MS + RECORD_ALLOWANCE_MS;
@@ -565,7 +590,7 @@ export async function runFoundationOperationJobs(
       try {
         const result = await paced(() =>
           isStaffKind(job.kind)
-            ? deliverStaff(recipient, job.kind, key, {
+            ? deliverStaffNotice(recipient, job.kind, key, {
                 itemId: job.subject_id ?? "",
                 itemType: job.staff_item_type ?? "",
                 severity: job.staff_severity ?? null,
@@ -573,42 +598,42 @@ export async function runFoundationOperationJobs(
                 dueAt: job.staff_due_at ?? "",
               })
             : job.kind === "account_warning" && job.notice_reason
-              ? deliver(recipient, job.kind, key, job.notice_reason)
+              ? deliverNotice(recipient, job.kind, key, job.notice_reason)
               : lifecycleKinds.has(job.kind)
-                ? deliver(recipient, job.kind, key, undefined, {
+                ? deliverNotice(recipient, job.kind, key, undefined, {
                     deletesAt: job.deletes_at ?? null,
                     holdsSlot: job.holds_slot ?? null,
                   })
                 : job.kind === "slot_renewal_reminder" && job.subject_id
-                  ? deliver(recipient, job.kind, key, undefined, {
+                  ? deliverNotice(recipient, job.kind, key, undefined, {
                       slotEndsAt: job.slot_ends_at ?? null,
                       slotRenewAll: job.slot_renew_all ?? null,
                       renewSlotId: job.subject_id,
                       renewalKind: job.renewal_kind ?? null,
                     })
                   : job.kind === "term_ending_notice"
-                    ? deliver(recipient, job.kind, key, undefined, {
+                    ? deliverNotice(recipient, job.kind, key, undefined, {
                         termEndsAt: job.term_ends_at ?? null,
                         termKind: job.term_kind ?? null,
                         termHasAccess: job.term_has_access ?? null,
                         termPackageContinues: job.term_package_continues ?? null,
                       })
                     : job.kind === "free_credit_reminder"
-                      ? deliver(recipient, job.kind, key, undefined, {
+                      ? deliverNotice(recipient, job.kind, key, undefined, {
                           creditEndsAt: job.credit_ends_at ?? null,
                         })
                       : job.kind === "sticker_renewal_reminder"
-                        ? deliver(recipient, job.kind, key, undefined, {
+                        ? deliverNotice(recipient, job.kind, key, undefined, {
                             stickerKind: job.sticker_kind ?? null,
                             stickerEndsAt: job.sticker_expires_at ?? null,
                             stickerBusinessId: job.sticker_business_id ?? null,
                           })
                         : job.kind === "package_team_invite"
-                          ? deliver(recipient, job.kind, key, undefined, {
+                          ? deliverNotice(recipient, job.kind, key, undefined, {
                               teamOwnerName: job.team_owner_name ?? null,
                             })
                           : job.kind.startsWith("organisation_")
-                            ? deliver(recipient, job.kind, key, undefined, {
+                            ? deliverNotice(recipient, job.kind, key, undefined, {
                                 organisationName: job.organisation_name ?? null,
                                 organisationDecision: job.organisation_decision ?? null,
                                 organisationReason: job.organisation_reason ?? null,
@@ -616,19 +641,19 @@ export async function runFoundationOperationJobs(
                                 placeEnded: job.organisation_place_ended ?? null,
                               })
                             : job.kind === "trial_started"
-                              ? deliver(recipient, job.kind, key, undefined, {
+                              ? deliverNotice(recipient, job.kind, key, undefined, {
                                   trialEndsAt: job.trial_ends_at ?? null,
                                   trialFundsPost: job.trial_funds_post ?? null,
                                 })
                               : (receiptDetails ?? invoiceDetails)
-                                ? deliver(
+                                ? deliverNotice(
                                     recipient,
                                     job.kind,
                                     key,
                                     undefined,
                                     receiptDetails ?? invoiceDetails
                                   )
-                                : deliver(recipient, job.kind, key)
+                                : deliverNotice(recipient, job.kind, key)
         );
         success = result.success;
         unknown = !success && result.outcomeUnknown === true;
@@ -666,7 +691,7 @@ export async function runFoundationOperationJobs(
   // every run (the routine emails included) for as long as its address refuses
   // it. Only a database error fails the run (`lost_email_alert`).
   const lostAlert = async () => {
-    if (!timeToClaim() || !timeToSend()) return;
+    if (afterResponse || !timeToClaim() || !timeToSend()) return;
     const claimed = await call(
       "claim_lost_email_alert",
       { p_limit: LOST_ALERT_LIMIT },

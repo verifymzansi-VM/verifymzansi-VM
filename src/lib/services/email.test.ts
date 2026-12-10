@@ -815,6 +815,23 @@ Renew my sticker: https://verifymzansi.com/dashboard/businesses/${business}/veri
       expect(vi.getTimerCount()).toBe(0);
     });
 
+    it("makes one attempt when asked for no retries (a run after a request's answer)", async () => {
+      vi.useFakeTimers();
+      mockSend.mockImplementation(() => new Promise(() => {}));
+      const pending = sendPlatformNotice(
+        "owner@example.invalid",
+        "post_expired",
+        "foundation-outbox/synthetic",
+        undefined,
+        undefined,
+        { maxRetries: 0 }
+      );
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(await pending).toMatchObject({ success: false, error: "Email send timed out" });
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it.each(["concurrent_idempotent_requests", "invalid_idempotent_request"])(
       "reports a repeated-request refusal (%s) as an unknown outcome, not a failure",
       async (name) => {

@@ -134,16 +134,16 @@ or renamed (expand only).
 **Order: apply-first.** Apply, then merge: the new website stops calling the
 database-only sweeps. Until it is deployed both run them; every sweep acts only
 on rows that are due, so the second run finds nothing to do. Between apply and
-deploy the live website's staff operations page cannot read the new `hour`
-schedule and shows its load error; it reads again once the website is deployed.
-Read-only preflight:
+deploy the live website's staff operations page and the staff home site-health
+panel cannot read the new `hour` schedule and show their load error; they read
+again once the website is deployed. Read-only preflight:
 `../preflight/20261210104628_quieter_scheduled_jobs.check.sql` (expect one
 summary row reading "quieter scheduled jobs: update not applied; payments to
 check: N; database sweeps scheduled: 0"; after: "already applied; ...; database
 sweeps scheduled: 2"; a problem row if pg_cron is not loaded). Rollback:
 `../rollback/20261210104628_quieter_scheduled_jobs.down.sql` (revert the website
-first; it removes the two jobs, the new function and pg_cron when no other job
-uses it). Behaviour test: `scripts/test-foundation-quieter-scheduled-jobs.mjs`,
+first; it removes the two jobs and the new function, and leaves pg_cron
+enabled). Behaviour test: `scripts/test-foundation-quieter-scheduled-jobs.mjs`,
 in a database that loads pg_cron as Supabase does.
 
 ## Text attribute filters in public search, 10 December 2026

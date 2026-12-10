@@ -10,10 +10,6 @@ import { verifyPublicTurnstile } from "@/lib/utils/public-mutation-route";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { searchFoundationPresentedCards } from "@/lib/foundation/public-cards";
 
-// The background email run has its own tests (send-queued-emails.test.ts).
-vi.mock("@/lib/foundation/send-queued-emails", () => ({
-  sendQueuedEmailsSoon: (response: Response) => response,
-}));
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: vi.fn(),

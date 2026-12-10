@@ -355,7 +355,8 @@ export async function sendPlatformNotice(
   kind: PlatformNoticeKind,
   idempotencyKey: string,
   noticeReason?: string,
-  details?: PostLifecycleDetails
+  details?: PostLifecycleDetails,
+  sending?: { maxRetries?: number }
 ): Promise<SendEmailResult> {
   if (
     kind === "account_warning" &&
@@ -363,9 +364,19 @@ export async function sendPlatformNotice(
   )
     throw new Error("Account warning details unavailable");
   if (kind === "payment_completed" && details?.receipt)
-    return sendEmail({ to, idempotencyKey, ...buildPaymentReceiptEmail(details.receipt) });
+    return sendEmail({
+      to,
+      idempotencyKey,
+      maxRetries: sending?.maxRetries,
+      ...buildPaymentReceiptEmail(details.receipt),
+    });
   if (kind === "invoice_issued" && details?.invoice)
-    return sendEmail({ to, idempotencyKey, ...buildInvoiceEmail(details.invoice) });
+    return sendEmail({
+      to,
+      idempotencyKey,
+      maxRetries: sending?.maxRetries,
+      ...buildInvoiceEmail(details.invoice),
+    });
   const [noticeSubject, fallbackIntro] = platformNotices[kind];
   const teamInvite = kind === "package_team_invite";
   const subject =
@@ -497,6 +508,7 @@ export async function sendPlatformNotice(
     to,
     subject,
     idempotencyKey,
+    maxRetries: sending?.maxRetries,
     html: brandedEmail({
       title: subject,
       intro,
@@ -510,6 +522,8 @@ export async function sendPlatformNotice(
 
 interface SendEmailParams {
   idempotencyKey?: string;
+  /** Retries after a failed first attempt (default 2). */
+  maxRetries?: number;
   replyTo?: string;
   /** One address, or a few staff addresses that all see each other. */
   to: string | string[];
@@ -588,7 +602,8 @@ async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
       params.replyTo || process.env.VERIFYMZANSI_SUPPORT_EMAIL?.trim() || SUPPORT_CONTACT_EMAIL,
   };
 
-  for (let attempt = 0; attempt <= EMAIL_MAX_RETRIES; attempt++) {
+  const maxRetries = params.maxRetries ?? EMAIL_MAX_RETRIES;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       const sendPromise = getResend().emails.send(payload, { idempotencyKey });
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -605,7 +620,7 @@ async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
 
       if (result.error) {
         lastError = result.error.message;
-        if (isRetryableProviderError(result.error) && attempt < EMAIL_MAX_RETRIES) {
+        if (isRetryableProviderError(result.error) && attempt < maxRetries) {
           const backoff = EMAIL_BASE_DELAY_MS * Math.pow(2, attempt);
           log.warn("Resend transient error, retrying", {
             attempt: attempt + 1,
@@ -655,7 +670,7 @@ async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
       };
     } catch (error) {
       lastError = error instanceof Error ? error.message : "Email sending failed";
-      if (isRetryableEmailError(error) && attempt < EMAIL_MAX_RETRIES) {
+      if (isRetryableEmailError(error) && attempt < maxRetries) {
         const backoff = EMAIL_BASE_DELAY_MS * Math.pow(2, attempt);
         log.warn("Email send error, retrying", {
           attempt: attempt + 1,
@@ -1478,7 +1493,8 @@ export async function sendStaffDeadlineEmail(
   to: string,
   kind: StaffDeadlineKind,
   idempotencyKey: string,
-  details: StaffDeadlineDetails
+  details: StaffDeadlineDetails,
+  sending?: { maxRetries?: number }
 ): Promise<SendEmailResult> {
   const copy = STAFF_DEADLINE_COPY[kind];
   if (
@@ -1507,6 +1523,7 @@ export async function sendStaffDeadlineEmail(
       : "Sign in to the staff pages to read and handle it. The deadline counts business days, skipping weekends but not public holidays.";
   return sendEmail({
     idempotencyKey,
+    maxRetries: sending?.maxRetries,
     to,
     subject: `VerifyMzansi staff: new ${copy.noun} (${type}), due ${due}`,
     html: brandedEmail({

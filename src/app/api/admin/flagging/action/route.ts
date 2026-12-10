@@ -1,5 +1,4 @@
 import { type NextRequest } from "next/server";
-import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 import { handleRestoredReportAction } from "@/lib/foundation/restored-report-action-route";
 
 /**
@@ -13,5 +12,5 @@ import { handleRestoredReportAction } from "@/lib/foundation/restored-report-act
  * Nobody acts on a report they filed or one about their own account.
  */
 export async function POST(request: NextRequest) {
-  return sendQueuedEmailsSoon(await handleRestoredReportAction(request));
+  return handleRestoredReportAction(request);
 }

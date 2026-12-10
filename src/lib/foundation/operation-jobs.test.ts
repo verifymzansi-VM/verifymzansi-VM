@@ -473,6 +473,21 @@ describe("batch size, order and time limit", () => {
     expect(deferred(rows)).toEqual([]);
   });
 
+  it("a run after a request's answer fits its background time: one attempt per send, none after 12 s", async () => {
+    const clock = start();
+    const rows = world(
+      clock,
+      uuids(30, 100).map((id) => ({ id, kind: "post_expiry_reminder" }))
+    );
+    await run({ ...timed(clock, 4_000), scope: "emails", afterResponse: true });
+    // Sends start at 0, 4 and 8 s; a claim at 12 s would leave no margin.
+    expect(deliver).toHaveBeenCalledTimes(3);
+    for (const args of deliver.mock.calls) expect(args.at(-1)).toEqual({ maxRetries: 0 });
+    expect(rows.filter((r) => r.attempts > 0)).toHaveLength(3);
+    expect(deferred(rows)).toEqual([]);
+    expect(lostRpc).not.toHaveBeenCalled();
+  });
+
   it("does not send a message whose lease is too short to finish safely", async () => {
     queue(job({ locked_until: new Date(Date.now() + 10_000).toISOString() }));
     expect(await run()).toMatchObject({ claimed: 1, succeeded: 0, retrying: 1 });

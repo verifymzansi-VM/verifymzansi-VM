@@ -44,5 +44,8 @@ select 'problem', sig || ' is neither the reviewed body nor the update''s (md5 '
   from bodies where body is distinct from reviewed and body is distinct from updated
 union all
 select 'problem', 'pg_cron is not loaded in this database, so the database sweeps would not be scheduled; do not apply the update'
+  -- pg_settings hides a setting the role may not read instead of failing:
+  -- only a visible setting without pg_cron counts as a problem.
   where not exists(select 1 from pg_available_extensions where name = 'pg_cron')
-    or coalesce(current_setting('shared_preload_libraries', true), '') !~ '(^|,)\s*pg_cron\s*(,|$)';
+    or exists(select 1 from pg_settings where name = 'shared_preload_libraries'
+      and setting !~ '(^|,)\s*pg_cron\s*(,|$)');

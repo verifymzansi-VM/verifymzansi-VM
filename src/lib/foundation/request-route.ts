@@ -11,6 +11,9 @@ import {
 import { FOUNDATION_PAGE_SESSION_HEADER, readFoundationPageSession } from "./page-session-handoff";
 import type { FoundationAccountContext } from "./account-context";
 import { createTimeoutFetch } from "../supabase/fetch-with-timeout";
+import { sendQueuedEmailsSoon } from "./send-queued-emails";
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const PROXY_BYPASS_HEADERS = ["x-prerender-revalidate", "x-isr"];
 
@@ -92,6 +95,10 @@ export function createFoundationRouteContext(
       response.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
       response.headers.set("Expires", "0");
       response.headers.set("Pragma", "no-cache");
+      // A successful change may have queued member emails (phone verified,
+      // staff decisions, team invites...): send them now, not at the next
+      // timed run. Throttled per isolate; reads never trigger it.
+      if (request.method && !READ_METHODS.has(request.method)) sendQueuedEmailsSoon(response);
       return response;
     },
   });

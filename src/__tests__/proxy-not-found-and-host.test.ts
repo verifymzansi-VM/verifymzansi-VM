@@ -186,7 +186,26 @@ describe("proxy — real 404 for missing detail pages", () => {
     expect(isMissingDetailPage).toHaveBeenCalledTimes(60);
   });
 
-  it("counts page loads of the market pages but never the app's own prefetches", async () => {
+  it("counts prefetches of the market pages in their own larger allowance", async () => {
+    const prefetch = {
+      "x-forwarded-for": "203.0.113.79",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      rsc: "1",
+    };
+    // Scrolling prefetches stay well inside the allowance...
+    for (let i = 0; i < 150; i++)
+      expect(
+        (await routeRequest(request("/mzansi-market", { headers: prefetch }))).status
+      ).not.toBe(429);
+    // ...but sending prefetch headers never removes the cap.
+    let status = 0;
+    for (let i = 0; i < 151; i++)
+      status = (await routeRequest(request("/mzansi-market", { headers: prefetch }))).status;
+    expect(status).toBe(429);
+  });
+
+  it("counts page loads of the market pages, not the app's own prefetches", async () => {
     const prefetch = {
       "x-forwarded-for": "203.0.113.78",
       "sec-fetch-dest": "empty",
