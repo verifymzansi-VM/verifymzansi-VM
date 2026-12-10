@@ -2,17 +2,27 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
-const { getUser, onAuthStateChange, fetchFoundationAccountSession } = vi.hoisted(() => ({
+const {
+  getUser,
+  onAuthStateChange,
+  getAuthenticatorAssuranceLevel,
+  fetchFoundationAccountSession,
+  readFoundationVerificationStatus,
+} = vi.hoisted(() => ({
   getUser: vi.fn(),
   onAuthStateChange: vi.fn(),
+  getAuthenticatorAssuranceLevel: vi.fn(),
   fetchFoundationAccountSession: vi.fn(),
+  readFoundationVerificationStatus: vi.fn(),
 }));
 vi.mock("@/lib/foundation/restored-browser-client", () => ({
-  getRestoredFoundationBrowserClient: () => ({ auth: { getUser, onAuthStateChange } }),
+  getRestoredFoundationBrowserClient: () => ({
+    auth: { getUser, onAuthStateChange, mfa: { getAuthenticatorAssuranceLevel } },
+  }),
 }));
 vi.mock("@/lib/foundation/account-session-client", () => ({ fetchFoundationAccountSession }));
 vi.mock("@/lib/foundation/verification-runtime-client", () => ({
-  readFoundationVerificationStatus: vi.fn(async () => ({})),
+  readFoundationVerificationStatus,
 }));
 vi.mock("@/lib/foundation/restored-profile", () => ({
   restoredAccountProfile: (account: { account_id: string }) => ({
@@ -48,6 +58,10 @@ describe("auth session request races", () => {
   let authChanged: (event: AuthChangeEvent, session: Session | null) => void;
   beforeEach(() => {
     vi.clearAllMocks();
+    getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+    });
+    readFoundationVerificationStatus.mockResolvedValue({});
     useAuthStore.getState().reset();
     document.cookie = "sb-projectref-auth-token=session; path=/";
     onAuthStateChange.mockImplementation((callback) => {
@@ -101,6 +115,33 @@ describe("auth session request races", () => {
     });
     expect(useAuthStore.getState().user?.id).toBe("new");
     expect(useAuthStore.getState().profile).toEqual({ user_id: "new", display_name: "new" });
+  });
+
+  it("asks for no account details while the session owes the second sign-in step", async () => {
+    getUser.mockResolvedValue({
+      data: { user: { ...user("mfa"), factors: [{ id: "f1", status: "verified" }] } },
+    });
+    getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal2" },
+    });
+    renderHook(() => useAuth());
+    await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(fetchFoundationAccountSession).not.toHaveBeenCalled();
+    expect(readFoundationVerificationStatus).not.toHaveBeenCalled();
+  });
+
+  it("loads the account once the session has its second sign-in step", async () => {
+    getUser.mockResolvedValue({
+      data: { user: { ...user("mfa"), factors: [{ id: "f1", status: "verified" }] } },
+    });
+    getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal2", nextLevel: "aal2" },
+    });
+    fetchFoundationAccountSession.mockResolvedValue(account("mfa"));
+    renderHook(() => useAuth());
+    await waitFor(() => expect(useAuthStore.getState().user?.id).toBe("mfa"));
+    expect(readFoundationVerificationStatus).toHaveBeenCalledTimes(1);
   });
 
   it("signs out when the account session belongs to someone else", async () => {

@@ -39,7 +39,7 @@ describe("the timed Workers start the website's foundation jobs", () => {
       "wrangler.retention-cleanup.toml",
       "workers/retention-cleanup.ts",
       "/api/internal/retention/run",
-      "*/5 * * * *",
+      "9 * * * *",
     ],
   ] as const)
     it(`${config}: ${schedule}, through the production website, to ${route}`, () => {

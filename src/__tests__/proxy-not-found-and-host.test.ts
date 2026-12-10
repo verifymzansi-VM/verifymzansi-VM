@@ -186,6 +186,28 @@ describe("proxy — real 404 for missing detail pages", () => {
     expect(isMissingDetailPage).toHaveBeenCalledTimes(60);
   });
 
+  it("counts page loads of the market pages but never the app's own prefetches", async () => {
+    const prefetch = {
+      "x-forwarded-for": "203.0.113.78",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      rsc: "1",
+    };
+    for (let i = 0; i < 100; i++)
+      expect(
+        (await routeRequest(request("/mzansi-market", { headers: prefetch }))).status
+      ).not.toBe(429);
+    const page = {
+      "x-forwarded-for": "203.0.113.78",
+      "sec-fetch-dest": "document",
+      "sec-fetch-mode": "navigate",
+    };
+    let last = 0;
+    for (let i = 0; i < 61; i++)
+      last = (await routeRequest(request("/mzansi-market", { headers: page }))).status;
+    expect(last).toBe(429);
+  });
+
   it("renders the 404 page with the normal page policy, nonce and CSRF token", async () => {
     isMissingDetailPage.mockResolvedValue(true);
     const response = await middleware(

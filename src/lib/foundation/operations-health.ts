@@ -49,7 +49,7 @@ const operationsHealthSchema = z.strictObject({
     .array(
       z.strictObject({
         job: z.enum(SCHEDULED_JOBS),
-        every: z.enum(["minute", "5_minutes", "10_minutes", "day"]),
+        every: z.enum(["minute", "5_minutes", "10_minutes", "hour", "day"]),
         last_run_at: instant.nullable(),
         late: z.boolean(),
       })

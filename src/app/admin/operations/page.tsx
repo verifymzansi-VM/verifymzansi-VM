@@ -47,6 +47,7 @@ const SCHEDULES: Record<OperationsHealth["jobs"][number]["every"], string> = {
   minute: "Every minute",
   "5_minutes": "Every 5 minutes",
   "10_minutes": "Every 10 minutes",
+  hour: "Every hour",
   day: "Daily",
 };
 

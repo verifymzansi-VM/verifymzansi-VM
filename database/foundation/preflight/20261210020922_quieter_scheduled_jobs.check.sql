@@ -1,0 +1,41 @@
+-- Read-only preflight for updates/20261210020922_quieter_scheduled_jobs.sql.
+--
+-- Run this file unchanged in the Supabase SQL editor before applying the
+-- update, and again after it. It changes nothing: the first statement makes
+-- the transaction read only, so Postgres refuses any write. The result has one
+-- "summary" row, then one row per problem. Apply the update only when the
+-- summary is the only row and reads "quieter scheduled jobs: update not applied". After
+-- the update it reads "quieter scheduled jobs: already applied".
+do $$begin
+  set transaction read only;
+end$$;
+with bodies as (
+  select v.sig, v.reviewed, v.updated,
+    (select md5(replace(p.prosrc, E'\r\n', E'\n')) from pg_proc p where p.oid = to_regprocedure(v.sig)) as body
+  from (values
+    ('internal.list_reconcilable_payments(integer)', '1b57a44a8df95030317a71e46d90d2b7', '6401cd19f7ca9ddbd3c73432f4dfb4a6'),
+    ('internal.claim_supported_notification_outbox(text[],integer)', '9fcd14913cb3c2c214b7b4c7eb88c296', '99fed9b1e005267a26bd402a04471132'),
+    ('internal.scheduled_job_catalogue()', '64487ac2aa106de196e413992e126488', '55206c168ec94989085285788f34ae62')
+  ) v(sig, reviewed, updated)
+),
+state as (
+  select
+    count(*) filter (where body is not distinct from reviewed) as reviewed,
+    count(*) filter (where body = updated) as updated,
+    count(*) as total
+  from bodies
+)
+select 'summary' as kind,
+  'quieter scheduled jobs: '
+    || case when s.updated = s.total then 'already applied'
+         when s.reviewed = s.total then 'update not applied'
+         else 'unexpected state' end
+    || '; payments to check: ' || (select count(*) from private.payments
+      where status in ('pending','failed','expired','cancelled') and provider_request_id is not null
+        and created_at > statement_timestamp() - interval '14 days')
+    as detail
+from state s
+union all
+select 'problem', sig || ' is neither the reviewed body nor the update''s (md5 '
+    || coalesce(body, 'missing') || '); do not apply the update'
+  from bodies where body is distinct from reviewed and body is distinct from updated;

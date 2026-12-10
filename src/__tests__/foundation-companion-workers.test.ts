@@ -85,12 +85,12 @@ for (const [worker, path] of [
   });
 }
 
-it("retention runs every 5 minutes, as configured and as its health reply says", async () => {
-  // A run the app cannot finish leaves 5-minute claims; the next run picks them up.
+it("retention runs hourly, as configured and as its health reply says", async () => {
+  // A run the app cannot finish leaves 5-minute claims; the next hourly run picks them up.
   const config = parse(readFileSync("wrangler.retention-cleanup.toml", "utf8")) as {
     triggers: { crons: string[] };
   };
-  expect(config.triggers.crons).toEqual(["*/5 * * * *"]);
+  expect(config.triggers.crons).toEqual(["9 * * * *"]);
   const health = await retention.fetch!(
     new Request("https://worker.example.invalid/"),
     env,
@@ -282,11 +282,11 @@ it("payment cleanup runs every 10 minutes and the daily refund check once a day"
   });
 });
 
-it("operations splits per-minute emails from staggered 5-minute sweeps", async () => {
+it("operations splits per-minute emails, staggered 5-minute sweeps and hourly clean-ups", async () => {
   const config = parse(readFileSync("wrangler.ops-jobs.toml", "utf8")) as {
     triggers: { crons: string[] };
   };
-  expect(config.triggers.crons).toEqual(["* * * * *", "2-59/5 * * * *"]);
+  expect(config.triggers.crons).toEqual(["* * * * *", "2-59/5 * * * *", "8 * * * *"]);
   const publicFetch = vi.fn().mockResolvedValue(new Response("OK"));
   vi.stubGlobal("fetch", publicFetch);
   env.APP.fetch.mockResolvedValue(new Response("{}"));
@@ -318,9 +318,21 @@ it("operations splits per-minute emails from staggered 5-minute sweeps", async (
   );
   expect(publicFetch).not.toHaveBeenCalled();
 
+  env.APP.fetch.mockClear();
+  await operations.scheduled({ cron: "8 * * * *", scheduledTime: 0 }, opsEnv, context);
+  expect(env.APP.fetch).toHaveBeenLastCalledWith(
+    "https://verifymzansi.com/api/webhooks/ops-jobs",
+    expect.objectContaining({
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "X-Ops-Jobs-Scope": "hourly" },
+    })
+  );
+  expect(publicFetch).not.toHaveBeenCalled();
+
   const health = await operations.fetch();
   expect(await health.json()).toMatchObject({
     schedule: config.triggers.crons[0],
     sweepsSchedule: config.triggers.crons[1],
+    hourlySchedule: config.triggers.crons[2],
   });
 });

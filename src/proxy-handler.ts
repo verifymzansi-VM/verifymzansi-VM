@@ -52,19 +52,20 @@ const PROTECTED_PREFIXES = [
   "/api/profile",
 ];
 
-// Public browse surfaces throttled to deter scraping.
-const MARKETPLACE_BROWSE_PREFIXES = [
+// Public browse surfaces throttled to deter scraping, counted only when a
+// browser or crawler loads the address (the missing-page check or invoice
+// link lookup reads the database then). Not the app's own prefetches and RSC
+// requests: card lists, sponsor strips and affiliation badges link to many
+// pages, and counting those would use up a visitor's browse allowance while
+// scrolling.
+const BROWSE_PREFIXES = [
   "/listing/",
   "/mzansi-market",
   "/mzansi-business",
   "/tourism-events",
+  "/organisation/",
+  "/pay-invoice",
 ];
-
-// Throttled only when a browser or crawler loads the address, because the
-// missing-page check (or invoice link lookup) reads the database for it then.
-// Not the app's own prefetches: sponsor strips and affiliation badges link to
-// many organisation pages, and counting those would use up a visitor's browse allowance.
-const DOCUMENT_BROWSE_PREFIXES = ["/organisation/", "/pay-invoice"];
 
 /**
  * Segment-boundary prefix match. A bare `startsWith` would let a route like
@@ -224,8 +225,8 @@ export async function routeRequest(request: NextRequest): Promise<NextResponse> 
   // Rate-limit public marketplace pages to deter scraping.
   if (
     !needsAuth &&
-    (MARKETPLACE_BROWSE_PREFIXES.some((p) => pathname.startsWith(p)) ||
-      (isDocumentRequest(request) && DOCUMENT_BROWSE_PREFIXES.some((p) => pathname.startsWith(p))))
+    isDocumentRequest(request) &&
+    BROWSE_PREFIXES.some((p) => pathname.startsWith(p))
   ) {
     // 60 a minute per browser, 600 per shared (mobile network) address.
     const { limited, retryAfter } = checkPublicReadLimit(request, "marketplace:browse", 60);

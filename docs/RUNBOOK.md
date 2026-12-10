@@ -1447,29 +1447,28 @@ here alerts anyone until the owner does those steps.
   delayed or paused, so this is a backstop rather than the main alert.
 - **Timed Workers** (`verifymzansi-ops-jobs` every minute,
   `verifymzansi-payment-cleanup` every 10 minutes,
-  `verifymzansi-retention-cleanup` every 5 minutes, `verifymzansi-video-copies`
-  every 5 minutes): when the app cannot finish a run, the scheduled handler
-  fails, so Cloudflare records the run as failed in the Worker's logs instead of
-  logging an error and reporting success. After a successful scheduled run each
-  Worker pings its own optional heartbeat URL. Authenticated manual runs do not
-  ping, so a heartbeat means the schedule itself is firing. The video copies
-  heartbeat proves only that its schedule fires and the app answers its claim
-  and finish calls. A run fails only when the app cannot claim or finish a
-  video; a copier outage (the container does not start, FFmpeg is broken, the
-  app cannot store a copy) still ends the claim and still pings. Videos left
-  waiting show only in the hourly app log line
-  `ALERT posted videos without copies` (`alert: video_copies_behind`), which
-  emails nobody: check the app Worker's logs for it. The video copies Worker
-  also keeps a monthly container budget (about $20: each job's running time plus
-  the 2 minutes the instance stays up, at $0.000036 a second, counted in the
-  copier's own storage). Once it is reached no video is claimed until the next
-  UTC month (uploads still work; videos wait un-copied and converted ones wait
-  in review) and the Worker's log shows one `ALERT video copies budget reached`
-  (`alert: video_copies_budget`) that month. The budget is a constant in
-  `workers/video-copies.ts`; Cloudflare's own usage notification (Billing,
-  Notifications) is the backstop. A tooling test
-  (`scripts/worker-heartbeat-guard.test.mjs`) fails when a `wrangler*.toml` with
-  cron triggers has a Worker that sends no heartbeat.
+  `verifymzansi-retention-cleanup` hourly, `verifymzansi-video-copies` every 5
+  minutes): when the app cannot finish a run, the scheduled handler fails, so
+  Cloudflare records the run as failed in the Worker's logs instead of logging
+  an error and reporting success. After a successful scheduled run each Worker
+  pings its own optional heartbeat URL. Authenticated manual runs do not ping,
+  so a heartbeat means the schedule itself is firing. The video copies heartbeat
+  proves only that its schedule fires and the app answers its claim and finish
+  calls. A run fails only when the app cannot claim or finish a video; a copier
+  outage (the container does not start, FFmpeg is broken, the app cannot store a
+  copy) still ends the claim and still pings. Videos left waiting show only in
+  the hourly app log line `ALERT posted videos without copies`
+  (`alert: video_copies_behind`), which emails nobody: check the app Worker's
+  logs for it. The video copies Worker also keeps a monthly container budget
+  (about $20: each job's running time plus the 2 minutes the instance stays up,
+  at $0.000036 a second, counted in the copier's own storage). Once it is
+  reached no video is claimed until the next UTC month (uploads still work;
+  videos wait un-copied and converted ones wait in review) and the Worker's log
+  shows one `ALERT video copies budget reached` (`alert: video_copies_budget`)
+  that month. The budget is a constant in `workers/video-copies.ts`;
+  Cloudflare's own usage notification (Billing, Notifications) is the backstop.
+  A tooling test (`scripts/worker-heartbeat-guard.test.mjs`) fails when a
+  `wrangler*.toml` with cron triggers has a Worker that sends no heartbeat.
 - **Database backup** pings its optional heartbeat URL only after the encrypted
   backup is uploaded and its size checked.
 - A heartbeat is a plain HTTPS GET with no credentials and a short timeout. An
@@ -1692,7 +1691,7 @@ uploads fail with `images_allowance_exhausted` until the 1st (UTC).
    | ----------------- | --------------------------------- | --------------------------------------------------------- | ----------- | ---------- |
    | Operations jobs   | `HEARTBEAT_URL_OPS_JOBS`          | Worker secret, `--config wrangler.ops-jobs.toml`          | 1 minute    | 5 minutes  |
    | Payment check     | `HEARTBEAT_URL_PAYMENT_CLEANUP`   | Worker secret, `--config wrangler.payment-cleanup.toml`   | 10 minutes  | 30 minutes |
-   | Retention cleanup | `HEARTBEAT_URL_RETENTION_CLEANUP` | Worker secret, `--config wrangler.retention-cleanup.toml` | 5 minutes   | 20 minutes |
+   | Retention cleanup | `HEARTBEAT_URL_RETENTION_CLEANUP` | Worker secret, `--config wrangler.retention-cleanup.toml` | 1 hour      | 30 minutes |
    | Video copies      | `HEARTBEAT_URL_VIDEO_COPIES`      | Worker secret, `--config wrangler.video-copies.toml`      | 5 minutes   | 20 minutes |
    | Database backup   | `HEARTBEAT_URL_DATABASE_BACKUP`   | GitHub repository secret                                  | twice a day | 6 hours    |
 

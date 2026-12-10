@@ -274,7 +274,7 @@ describe("rate-limit", () => {
       expect(local.degraded).toBe(true);
     });
 
-    it("gives up on a slow limiter after 500 ms for a read, but waits the full time for a write", async () => {
+    it("gives up on a slow limiter after 1 s for a read, but waits the full time for a write", async () => {
       vi.useFakeTimers();
       vi.stubEnv("OTP_RATE_LIMITER_TIMEOUT_MS", "2500");
       vi.stubGlobal("fetch", abortableFetch());
@@ -285,7 +285,7 @@ describe("rate-limit", () => {
         action: "billing:read",
         degradedMode: "open",
       }).then((result) => (read = result));
-      await vi.advanceTimersByTimeAsync(499);
+      await vi.advanceTimersByTimeAsync(999);
       expect(read).toBeUndefined();
       await vi.advanceTimersByTimeAsync(1);
       await pendingRead;

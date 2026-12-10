@@ -10,6 +10,8 @@ AS $function$
 declare result jsonb;
 begin
   -- Each kind once; 35 kinds since the event ended notice (20261205222536).
+  -- Payment messages are handed out before every other kind, so one claim
+  -- with every kind keeps their priority (20261210020922).
   if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 35 or coalesce(array_ndims(p_supported_kinds),0)<>1
     or (select count(distinct coalesce(k,'')) from unnest(p_supported_kinds) k)<>cardinality(p_supported_kinds) then raise exception 'supported mail kinds required' using errcode='22023';end if;
   if exists(select 1 from unnest(p_supported_kinds) k where k is null or k not in('payment_completed','payment_reversed','payment_reconciliation_required','trial_started','post_expired','post_expiry_reminder','draft_deletion_warning','post_deleted','verification_phone_confirmed','identity_accepted','enquiry_received','account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update','post_sold','post_kept','verification_returned','slot_renewal_reminder','term_ending_notice','free_credit_reminder','staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite','organisation_application_received','organisation_application_decided','organisation_membership_ended','organisation_membership_ending','organisation_registration_decided','event_ended')) then raise exception 'unsupported mail kind' using errcode='22023';end if;
@@ -17,7 +19,8 @@ begin
   with due as (select id from private.outbox_events where kind=any(p_supported_kinds) and processed_at is null
     and delivery_attempts<8 and delivery_after<=statement_timestamp()
     and (delivery_until is null or delivery_until<statement_timestamp())
-    order by created_at,id for update skip locked limit p_limit), claimed as (
+    order by kind not in('payment_completed','payment_reversed','payment_reconciliation_required'),created_at,id
+    for update skip locked limit p_limit), claimed as (
     update private.outbox_events o set delivery_attempts=o.delivery_attempts+1,
       delivery_claim=pg_catalog.gen_random_uuid(),delivery_until=statement_timestamp()+interval '90 seconds'
     from due where o.id=due.id returning o.*)

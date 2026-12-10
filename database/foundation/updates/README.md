@@ -97,6 +97,38 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Quieter scheduled jobs, 10 December 2026
+
+`20261210020922_quieter_scheduled_jobs.sql` is pending (see the applied
+register). Three replaced function bodies; no command, argument, table, field or
+grant is added, removed or renamed (expand only).
+
+- **Payment checks back off.** `internal.list_reconcilable_payments` lists a
+  payment that is pending, failed, expired or cancelled again only after a gap
+  that grows with its age: every run (10 minutes) in its first 2 hours, about
+  hourly to 2 days, about daily to its 14th day. The 14-day window and which
+  payments qualify are unchanged; `api.claim_payment_reconciliation` is
+  unchanged.
+- **One email claim.** `internal.claim_supported_notification_outbox` hands out
+  payment messages (`payment_completed`, `payment_reversed`,
+  `payment_reconciliation_required`) before every other kind, so the email job
+  claims all kinds in one call and keeps their priority.
+- **Schedules.** `internal.scheduled_job_catalogue` lists each job as it now
+  runs: the clean-ups (inbox purge, engagement purge, retention, form drafts,
+  evidence and media clean-up) hourly, late after 2 hours; the 5-minute sweeps,
+  payment alerts and privacy notices every 5 minutes, late after 10 minutes as
+  before.
+
+**Order: website-first.** The live website's operations page accepts only the
+schedules it knows, and `hour` is new: merge and deploy, then apply straight
+after. Before it is applied the new website's single email claim still works
+(payment messages lose their priority for those minutes). Read-only preflight:
+`../preflight/20261210020922_quieter_scheduled_jobs.check.sql` (expect one
+summary row reading "quieter scheduled jobs: update not applied; payments to
+check: N"; after: "quieter scheduled jobs: already applied"). Rollback:
+`../rollback/20261210020922_quieter_scheduled_jobs.down.sql`. Behaviour test:
+`scripts/test-foundation-quieter-scheduled-jobs.mjs`.
+
 ## Staff social sharing tool, 6 December 2026
 
 `20261206092356_social_share_postings.sql` is pending (see the applied
@@ -10422,5 +10454,8 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   matched the full replay (except the known schema grant difference)
 - `20261207071500_showroom_presentations_and_search_perf.sql`: pending;
   apply-first, opt-in showroom presentations and search query optimizations
+- `20261210020922_quieter_scheduled_jobs.sql`: pending; website-first, payment
+  checks back off, one email claim with payment messages first, hourly clean-up
+  schedules in the job catalogue
 
 <!-- applied-register:end -->

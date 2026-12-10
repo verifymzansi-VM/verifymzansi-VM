@@ -15,7 +15,15 @@ export function GET(request: NextRequest) {
     mutate: false,
     unavailableMessage: "Your account details are temporarily unavailable",
     signInMessage: "Sign in to view your account",
-    command: (api) => readFoundationAccountContext(api),
+    requireCaller: true,
+    // A session whose token still owes the second sign-in step gets the
+    // refusal the database would give, without asking the database (which
+    // stays the real guard).
+    command: (api, _input, caller) => {
+      if (caller?.authenticatorStepMissing)
+        throw new FoundationAccountContextError("forbidden", "code");
+      return readFoundationAccountContext(api);
+    },
     refusal: (error) =>
       error instanceof FoundationAccountContextError && error.reason === "forbidden"
         ? {

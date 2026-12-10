@@ -12,7 +12,7 @@ const log = createLogger("RetentionJobs");
 
 /**
  * Limits for one run: one cron-triggered request to the app Worker
- * (wrangler.retention-cleanup.toml, every 5 minutes).
+ * (wrangler.retention-cleanup.toml, hourly).
  *
  * - subrequests: every database call and every R2 S3-API call is one Worker
  *   subrequest; cleanup storage calls make no SDK retries, so the count is
