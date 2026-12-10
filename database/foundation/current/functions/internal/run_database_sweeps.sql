@@ -7,8 +7,8 @@ CREATE OR REPLACE FUNCTION internal.run_database_sweeps(p_hourly boolean)
  SET search_path TO 'pg_catalog'
 AS $function$
 declare
-  v_results jsonb := '{}';
-  v_failed text[] := '{}';
+  v_results jsonb := '{}'::jsonb;
+  v_failed text[] := '{}'::text[];
   v_row record;
 begin
   -- The sweeps that only change data, run by pg_cron (database sweeps every
