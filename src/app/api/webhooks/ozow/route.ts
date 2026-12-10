@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 import { applyFoundationOzowNotification } from "@/lib/foundation/billing-runtime";
 import { recordPaymentProblem } from "@/lib/foundation/payment-problems";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
@@ -35,7 +36,7 @@ function isE2eLoggingContext(): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  return withExcludedApiSecurityHeaders(await handleOzowWebhook(request));
+  return withExcludedApiSecurityHeaders(sendQueuedEmailsSoon(await handleOzowWebhook(request)));
 }
 
 async function handleOzowWebhook(request: NextRequest): Promise<NextResponse> {

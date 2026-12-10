@@ -31,7 +31,7 @@ function authorized(request: Request): boolean {
  * POST /api/webhooks/ops-jobs
  *
  * Called on schedule by the verifymzansi-ops-jobs worker to run due operation
- * jobs (per-minute queued emails/alerts and staggered 5-minute sweeps, or all
+ * jobs (the queued-email safety net and staggered 5-minute sweeps, or all
  * steps when X-Ops-Jobs-Scope is omitted). Authenticated with OPS_JOBS_SECRET;
  * refuses to run if the secret is not configured. Answers 500 when any step
  * failed, after every other step has run.

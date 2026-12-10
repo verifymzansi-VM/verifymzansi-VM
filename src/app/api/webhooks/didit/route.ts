@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 import {
   handleSignedDiditWebhook,
   readDiditWebhook,
@@ -18,5 +19,5 @@ export async function POST(request: NextRequest) {
     return withExcludedApiSecurityHeaders(
       NextResponse.json({ error: "Invalid signature" }, { status: 400 })
     );
-  return withExcludedApiSecurityHeaders(await handleSignedDiditWebhook(body));
+  return withExcludedApiSecurityHeaders(sendQueuedEmailsSoon(await handleSignedDiditWebhook(body)));
 }

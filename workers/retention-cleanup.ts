@@ -4,7 +4,7 @@ import { sendHeartbeat } from "./heartbeat";
 import type { ScheduledWorker } from "./handler-types";
 
 /**
- * Cloudflare Worker — data retention cleanup, every 5 minutes. The app's
+ * Cloudflare Worker — data retention cleanup, hourly. The app's
  * journal-backed cleanup does the work (src/lib/foundation/retention-jobs.ts);
  * this Worker holds only the scoped job credential.
  */
@@ -36,7 +36,7 @@ const worker: ScheduledWorker<Env> = {
       JSON.stringify({
         worker: "verifymzansi-retention-cleanup",
         status: "healthy",
-        schedule: "*/5 * * * *",
+        schedule: "9 * * * *",
       }),
       { headers: { "Content-Type": "application/json" } }
     );

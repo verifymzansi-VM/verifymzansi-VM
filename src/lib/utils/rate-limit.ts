@@ -11,8 +11,10 @@ import { scheduleBackgroundTask } from "@/lib/utils/background-task";
 
 const logger = createLogger("rate-limit");
 
-/** The longest a read waits for the shared limiter before going ahead. */
-const READ_TIMEOUT_MS = 500;
+/** The longest a read waits for the shared limiter before going ahead. The
+ * limiter's Durable Object can sit far from the Smart-Placed app Worker, and
+ * a few calls a day took longer than the earlier 500 ms. */
+const READ_TIMEOUT_MS = 1_000;
 /** At most one limiter-down alert per isolate in this time (Sentry groups
  * them into one issue; the deep health check also turns 503 for the uptime
  * monitor, which emails once per outage). */

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { NextRequest } from "next/server";
 import { Webhook } from "svix";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 
 // A synthetic signing secret generated for this run; never a real one.
 const SECRET = `whsec_${randomBytes(24).toString("base64")}`;
@@ -187,6 +188,8 @@ describe("Ozow refund notices", () => {
       { ...ozowFact, status: "Pending" },
       "refund_notice"
     );
+    // Emails the refund queued go out straight after the answer.
+    expect(vi.mocked(sendQueuedEmailsSoon)).toHaveBeenCalled();
   });
 
   it("read the full notice's refund id too", async () => {

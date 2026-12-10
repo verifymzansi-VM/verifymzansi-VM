@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./route";
 import { runOzowRefundReconciliation } from "@/lib/foundation/ozow-refunds";
+import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 
 const service = vi.hoisted(() => ({ rpc: vi.fn() }));
 const recordRun = vi.hoisted(() => vi.fn(async () => true));
@@ -40,8 +41,11 @@ describe("daily refund check", () => {
 
   it("records the run for the staff operations page after Ozow's whole list was read", async () => {
     vi.mocked(runOzowRefundReconciliation).mockResolvedValueOnce(result(true));
-    expect((await POST(request())).status).toBe(200);
+    const response = await POST(request());
+    expect(response.status).toBe(200);
     expect(recordRun).toHaveBeenCalledExactlyOnceWith(service, "refund_check");
+    // Staff alerts it queued go out straight after the answer.
+    expect(vi.mocked(sendQueuedEmailsSoon)).toHaveBeenCalledWith(response);
   });
 
   it("records nothing when the list could not be read in full, so the check shows late", async () => {

@@ -7,6 +7,7 @@ import {
 import { runOzowRefundJobs } from "@/lib/foundation/ozow-refunds";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
 import { recordScheduledJobRun } from "@/lib/foundation/scheduled-job-runs";
+import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 import {
   createOzowRefundClient,
   ozowApiRefundsEnabled,
@@ -62,8 +63,10 @@ export async function POST(request: Request) {
   // without an answer are read again on the next run and in the daily check.
   if (refunds?.failures) log.error("Ozow refund jobs had failures", { failures: refunds.failures });
   // While API refunds are off the answer is exactly as before.
-  return NextResponse.json(refunds ? { ...result, refundJobs: refunds } : result, {
+  const response = NextResponse.json(refunds ? { ...result, refundJobs: refunds } : result, {
     status: result.failures ? 503 : 200,
     headers: { "Cache-Control": "no-store" },
   });
+  // A payment checked with the provider may have queued emails: send them now.
+  return result.checked ? sendQueuedEmailsSoon(response) : response;
 }

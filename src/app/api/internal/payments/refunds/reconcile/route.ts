@@ -3,6 +3,7 @@ import { hasInternalJobsAccess } from "@/lib/utils/api-security-headers";
 import { runOzowRefundReconciliation } from "@/lib/foundation/ozow-refunds";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
 import { recordScheduledJobRun } from "@/lib/foundation/scheduled-job-runs";
+import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 import { createOzowRefundClient, ozowRefundKeyConfigured } from "@/lib/payments/ozow-refunds";
 import { createLogger } from "@/lib/utils/logger";
 
@@ -36,10 +37,13 @@ export async function POST(request: Request) {
     if (succeeded) await recordScheduledJobRun(service, "refund_check");
     // A list that could not be read (or had entries this site cannot read)
     // fails the run, so the Worker records it; the stuck check still ran.
-    return NextResponse.json(result, {
-      status: succeeded ? 200 : 503,
-      headers: { "Cache-Control": "no-store" },
-    });
+    // The check may have queued staff alerts: send them now (answered checks only).
+    return sendQueuedEmailsSoon(
+      NextResponse.json(result, {
+        status: succeeded ? 200 : 503,
+        headers: { "Cache-Control": "no-store" },
+      })
+    );
   } catch (error) {
     log.error("Ozow refund check failed", {
       error: error instanceof Error ? error.name : "unknown",

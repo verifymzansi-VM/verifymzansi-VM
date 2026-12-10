@@ -52,19 +52,21 @@ const PROTECTED_PREFIXES = [
   "/api/profile",
 ];
 
-// Public browse surfaces throttled to deter scraping.
-const MARKETPLACE_BROWSE_PREFIXES = [
+// Public browse surfaces throttled to deter scraping. Page loads by a browser
+// or crawler count against the browse allowance. The app's own prefetches and
+// RSC requests count in a separate, larger allowance: card lists, sponsor
+// strips and affiliation badges link to many pages, and counting those as page
+// loads would use up a visitor's browse allowance while scrolling.
+const BROWSE_PREFIXES = [
   "/listing/",
   "/mzansi-market",
   "/mzansi-business",
   "/tourism-events",
+  "/organisation/",
+  "/pay-invoice",
 ];
-
-// Throttled only when a browser or crawler loads the address, because the
-// missing-page check (or invoice link lookup) reads the database for it then.
-// Not the app's own prefetches: sponsor strips and affiliation badges link to
-// many organisation pages, and counting those would use up a visitor's browse allowance.
-const DOCUMENT_BROWSE_PREFIXES = ["/organisation/", "/pay-invoice"];
+/** Prefetches and in-page navigations a minute per browser on those pages. */
+const PREFETCH_LIMIT_PER_MINUTE = 300;
 
 /**
  * Segment-boundary prefix match. A bare `startsWith` would let a route like
@@ -221,14 +223,14 @@ export async function routeRequest(request: NextRequest): Promise<NextResponse> 
     PROTECTED_PREFIXES.some((p) => matchesPrefix(pathname, p)) ||
     AUTH_ROUTES.some((r) => matchesPrefix(pathname, r));
 
-  // Rate-limit public marketplace pages to deter scraping.
-  if (
-    !needsAuth &&
-    (MARKETPLACE_BROWSE_PREFIXES.some((p) => pathname.startsWith(p)) ||
-      (isDocumentRequest(request) && DOCUMENT_BROWSE_PREFIXES.some((p) => pathname.startsWith(p))))
-  ) {
-    // 60 a minute per browser, 600 per shared (mobile network) address.
-    const { limited, retryAfter } = checkPublicReadLimit(request, "marketplace:browse", 60);
+  // Rate-limit public marketplace pages to deter scraping. Page loads count
+  // 60 a minute per browser (600 per shared mobile-network address). The
+  // app's own prefetches and in-page navigations count in a larger bucket of
+  // their own, so fetch-metadata headers raise the cap but never remove it.
+  if (!needsAuth && BROWSE_PREFIXES.some((p) => pathname.startsWith(p))) {
+    const { limited, retryAfter } = isDocumentRequest(request)
+      ? checkPublicReadLimit(request, "marketplace:browse", 60)
+      : checkPublicReadLimit(request, "marketplace:prefetch", PREFETCH_LIMIT_PER_MINUTE);
     if (limited) {
       return new NextResponse("Too Many Requests", {
         status: 429,

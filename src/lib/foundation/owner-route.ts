@@ -78,6 +78,9 @@ type FoundationOwnerCaller = {
   signedInAt?: number | null;
   /** Verified account context handed over by middleware on GET/HEAD reads. */
   account?: FoundationAccountContext;
+  /** The account has a verified authenticator app and this session's token
+   * is not aal2, so every member command refuses it (second_step_required). */
+  authenticatorStepMissing?: boolean;
 };
 
 /** Owner route on the foundation project: same-origin and CSRF for writes,
@@ -170,6 +173,7 @@ export async function handleFoundationOwnerRoute<T>({
           sessionId: verified.sessionId,
           signedInAt: verified.signedInAt,
           account: verified.account,
+          authenticatorStepMissing: verified.authenticatorStepMissing,
         };
       } else api = await context.authenticate();
     } catch (error) {

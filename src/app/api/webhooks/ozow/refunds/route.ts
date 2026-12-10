@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { applyOzowRefundFact } from "@/lib/foundation/ozow-refunds";
+import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
 import { readOzowSignatureHeaders, verifyOzowSignature } from "@/lib/payments/ozow";
 import {
@@ -52,7 +53,10 @@ const refundId = z
   .transform((value) => value.toLowerCase());
 
 export async function POST(request: NextRequest) {
-  return withExcludedApiSecurityHeaders(await handleOzowRefundWebhook(request));
+  // An applied refund may have queued emails: send them now (answered notices only).
+  return withExcludedApiSecurityHeaders(
+    sendQueuedEmailsSoon(await handleOzowRefundWebhook(request))
+  );
 }
 
 async function handleOzowRefundWebhook(request: NextRequest): Promise<NextResponse> {

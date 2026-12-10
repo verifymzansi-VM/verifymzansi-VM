@@ -630,3 +630,20 @@ it("failed route refresh clears expired cookies and makes its error response unc
   expect(response.headers.get("Pragma")).toBe("no-cache");
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it("a successful change answered through the route context sends queued emails; a read does not", async () => {
+  const { sendQueuedEmailsSoon } = await import("./send-queued-emails");
+  const kick = vi.mocked(sendQueuedEmailsSoon);
+  kick.mockClear();
+  const at = (method: string) =>
+    createFoundationRouteContext(
+      config,
+      new NextRequest("https://verifymzansi.com/api/foundation/example", { method }),
+      vi.fn<typeof fetch>()
+    );
+  const changed = await at("POST").respond(NextResponse.json({ ok: true }));
+  expect(kick).toHaveBeenCalledExactlyOnceWith(changed);
+  await at("GET").respond(NextResponse.json({ ok: true }));
+  await at("HEAD").respond(new NextResponse(null));
+  expect(kick).toHaveBeenCalledOnce();
+});

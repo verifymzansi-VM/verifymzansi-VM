@@ -1,5 +1,9 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { E2E_FIXTURE, KNOWN_BREACHED_PASSWORD } from "../../scripts/lib/foundation-e2e-target.mjs";
+import {
+  E2E_FIXTURE,
+  KNOWN_BREACHED_PASSWORD,
+  LOCAL_OPS_JOBS_SECRET,
+} from "../../scripts/lib/foundation-e2e-target.mjs";
 import { requireOnlyKnownBreak } from "./support/known-break";
 import {
   googleMemberSession,
@@ -405,6 +409,38 @@ async function openEmailChangeLink(page: Page, link: URL) {
   );
 }
 
+/** Sends the notices the set-up queued for these accounts ("Mobile number
+ * verified"), as the ops-jobs Worker would. Any successful change on the
+ * website also starts the email run, so without this a notice could reach the
+ * mail catcher in the middle of a test that counts that member's mail. */
+async function deliverQueuedNotices(accountIds: string[]) {
+  for (const id of accountIds) expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  const pending = () =>
+    queryTestCopy(
+      `select count(*) from private.outbox_events where processed_at is null and owner_id in (${accountIds
+        .map((id) => `'${id}'`)
+        .join(",")});`
+    );
+  await expect
+    .poll(
+      async () => {
+        if (pending() === "0") return "0";
+        const response = await fetch(`${APP_ORIGIN}/api/webhooks/ops-jobs`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${LOCAL_OPS_JOBS_SECRET}`,
+            "x-ops-jobs-scope": "emails",
+          },
+          redirect: "error",
+        });
+        expect(response.status).toBe(200);
+        return pending();
+      },
+      { timeout: 60_000 }
+    )
+    .toBe("0");
+}
+
 // Made in beforeAll, never at import time: listing specs must not touch the copy.
 let resetter: VerifiedMember;
 let google: GoogleMember;
@@ -429,6 +465,9 @@ test.describe("account recovery and self-service", () => {
     changer = await withPhone(await registerConfirmedMember("changer"));
     chooser = await withPhone(await registerConfirmedMember("chooser"));
     leaver = await withPhone(await registerConfirmedMember("leaver"));
+    await deliverQueuedNotices(
+      [resetter, google, mover, changer, chooser, leaver].map((member) => member.id)
+    );
   });
 
   // A marked step may fail only through its known break (support/known-break.ts).
@@ -754,6 +793,9 @@ test.describe("account recovery and self-service", () => {
   }) => {
     test.setTimeout(120_000);
     const mark = readOutboundAttempts().length;
+    // The member's set-up notices were delivered in beforeAll: count only mail
+    // sent after this point.
+    const mailBefore = await mailCountTo(google.email);
     const guarded = await guard(context);
     // Signed in (through local Auth) 61 minutes ago; the session is still live.
     const session = await sessionCookies(
@@ -778,7 +820,7 @@ test.describe("account recovery and self-service", () => {
     // The page shows the reason in its existing failure toast; nothing is sent.
     await expect(toast(page, "Password setup failed")).toBeVisible();
     await expect(page.getByText(SIGN_IN_AGAIN.error).first()).toBeVisible();
-    expect(await mailCountTo(google.email)).toBe(0);
+    expect(await mailCountTo(google.email)).toBe(mailBefore);
     expectContained(guarded);
     expectNoProviderSince(mark);
   });
@@ -1175,7 +1217,14 @@ test.describe("account recovery and self-service", () => {
           `values ('trial_started', gen_random_uuid(), '${owner}', 'fixture-history:' || gen_random_uuid(), ` +
           `${done === "sent" ? "now(), 1" : "null, 8"}) returning id;`
       );
-    const own = [finished(chooser.id, "sent"), finished(chooser.id, "failed")];
+    // The chooser's set-up notices, delivered in beforeAll, are finished too.
+    const delivered = queryTestCopy(
+      "select coalesce(string_agg(id::text, ','), '') from private.outbox_events " +
+        `where owner_id = '${chooser.id}' and processed_at is not null;`
+    )
+      .split(",")
+      .filter(Boolean);
+    const own = [...delivered, finished(chooser.id, "sent"), finished(chooser.id, "failed")];
     const other = finished(leaver.id, "sent");
     const historyRows = () =>
       Number(

@@ -143,6 +143,18 @@ export function useAuth() {
           reset();
           return;
         }
+        // The token is aal1 while the account has a verified authenticator
+        // app: every account read would be refused (second_step_required),
+        // so ask nothing until the two-step page raises the session.
+        const { data: level } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!isCurrentRequest()) return;
+        if (
+          level?.currentLevel === "aal1" &&
+          (authUser.factors ?? []).some((factor) => factor.status === "verified")
+        ) {
+          reset();
+          return;
+        }
 
         const [
           { fetchFoundationAccountSession },

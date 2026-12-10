@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundationServiceApi } from "./service-api";
 import {
-  MISSING_SWEEP_WARNING_MS,
   OperationJobsIncompleteError,
   OUTBOX_FINAL_ATTEMPT,
   OUTBOX_RUN_LIMIT,
@@ -37,18 +36,24 @@ const service = {
     name.endsWith("_lost_email_alert") ? lostRpc(name, args) : rpc(name, args),
 } as unknown as FoundationServiceApi;
 const noLostAlert = { claim: null, total: 0, items: [] };
-const SWEEPS = [
-  "run_slot_renewals",
+const SWEEPS = ["run_slot_renewals"];
+// Run by the database on pg_cron (20261210104628_quieter_scheduled_jobs.sql).
+const DATABASE_SWEEPS = [
   "run_post_lifecycle",
   "sweep_sponsorships",
-  "purge_expired_inbox",
   "reconcile_intro_trials",
   "approve_due_commissions",
   "expire_waiting_bank_transfers",
   "void_ended_package_add_invoices",
+  "purge_expired_inbox",
   "purge_post_engagement",
 ];
 const PAYMENT = ["payment_completed", "payment_reversed", "payment_reconciliation_required"];
+// The database claim hands out payment messages first, then oldest first.
+const byPriority = <T extends { kind?: unknown }>(items: T[]) => [
+  ...items.filter((item) => PAYMENT.includes(String(item.kind))),
+  ...items.filter((item) => !PAYMENT.includes(String(item.kind))),
+];
 const job = (extra: Record<string, unknown> = {}) => ({
   id,
   claim_token: claim,
@@ -58,13 +63,14 @@ const job = (extra: Record<string, unknown> = {}) => ({
   kind: "payment_completed",
   ...extra,
 });
-// Hands out the given jobs once, to the first claim whose kinds include them.
+// Hands out the given jobs once, to the first claim whose kinds include them,
+// payment messages first (as the database does).
 function queue(...items: Array<Record<string, unknown>>) {
   const left = [...items];
   rpc.mockImplementation(async (name, args) => {
     if (name === "claim_supported_notification_outbox") {
       const out = [];
-      for (const item of [...left]) {
+      for (const item of byPriority(left)) {
         if (out.length >= args.p_limit) break;
         if (!args.p_supported_kinds.includes(item.kind)) continue;
         left.splice(left.indexOf(item), 1);
@@ -112,99 +118,39 @@ it("runs every sweep and acknowledges only the claimed event", async () => {
     p_error: undefined,
   });
   expect(rpc.mock.calls.map(([name]) => name).filter((n) => SWEEPS.includes(n))).toEqual(SWEEPS);
+  for (const name of DATABASE_SWEEPS) expect(calls(name)).toHaveLength(0);
   expect(lostEmailAlert).not.toHaveBeenCalled();
 });
 
 describe("independent steps", () => {
-  it("runs the other sweeps, the emails and privacy notices when sweeps fail, then fails the run", async () => {
+  it("runs the emails and privacy notices when the sweep fails, then fails the run", async () => {
     queue(job());
     const base = rpc.getMockImplementation()!;
     rpc.mockImplementation(async (name, args) => {
-      if (name === "sweep_sponsorships") throw new Error("PRIVATE_NETWORK_DETAIL");
-      if (name === "purge_expired_inbox") return { data: null, error: { code: "XX000" } };
+      if (name === "run_slot_renewals") throw new Error("PRIVATE_NETWORK_DETAIL");
       return base(name, args);
     });
     const error = await run().catch((e) => e);
     expect(error).toBeInstanceOf(OperationJobsIncompleteError);
-    expect(error.failed).toEqual(["sweep:sweep_sponsorships", "sweep:purge_expired_inbox"]);
+    expect(error.failed).toEqual(["sweep:run_slot_renewals"]);
     expect(error.message).not.toContain("PRIVATE");
     expect(error.summary).toMatchObject({ claimed: 1, succeeded: 1 });
-    for (const name of SWEEPS) expect(calls(name)).toHaveLength(1);
     expect(deliver).toHaveBeenCalledOnce();
     expect(privacy).toHaveBeenCalled();
   });
 
-  it("expires waiting bank transfers on every run (the 14 days are decided in the database)", async () => {
-    await run();
-    expect(calls("expire_waiting_bank_transfers")).toEqual([
-      ["expire_waiting_bank_transfers", { p_limit: 50 }],
-    ]);
-  });
-
-  it("skips the bank transfer expiry against a database without it, and fails on other errors", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const missingWarnings = () =>
-      warn.mock.calls.filter(([line]) => String(line).includes("Sweep command missing")).length;
-    // A clock of its own, far from the other tests' runs.
-    const clock = { t: Date.now() + 400 * 86_400_000 };
-    for (const [code, advance, warned] of [
-      ["PGRST202", 0, 1],
-      ["42883", MISSING_SWEEP_WARNING_MS / 2, 1],
-      ["PGRST202", MISSING_SWEEP_WARNING_MS, 2],
-    ] as const) {
-      clock.t += advance;
-      queue(job());
-      const queued = rpc.getMockImplementation()!;
-      rpc.mockImplementation(async (name, args) =>
-        name === "expire_waiting_bank_transfers"
-          ? { data: null, error: { code, message: "not found" } }
-          : queued(name, args)
-      );
-      await expect(run({ now: () => clock.t })).resolves.toMatchObject({ failed: [] });
-      // Logged, at most once an hour.
-      expect(missingWarnings()).toBe(warned);
-    }
-    warn.mockRestore();
-    queue(job());
-    const base = rpc.getMockImplementation()!;
-    rpc.mockImplementation(async (name, args) =>
-      name === "expire_waiting_bank_transfers"
-        ? { data: null, error: { code: "XX000" } }
-        : base(name, args)
-    );
-    const error = await run().catch((e) => e);
-    expect(error).toBeInstanceOf(OperationJobsIncompleteError);
-    expect(error.failed).toEqual(["sweep:expire_waiting_bank_transfers"]);
-    // Only the newest sweep may be missing: an older one missing still fails.
-    rpc.mockImplementation(async (name, args) =>
-      name === "run_slot_renewals" ? { data: null, error: { code: "PGRST202" } } : base(name, args)
-    );
-    expect((await run().catch((e) => e)).failed).toEqual(["sweep:run_slot_renewals"]);
-  });
-
-  it("warns when the expiry sweep left rows it could not change", async () => {
+  it("warns when the slot renewals left rows they could not change", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const base = rpc.getMockImplementation()!;
     rpc.mockImplementation(async (name, args) =>
-      name === "expire_waiting_bank_transfers"
-        ? {
-            data: {
-              expired: 3,
-              with_invoice: 1,
-              failed: 1,
-              failures: [{ transfer_id: id, sqlstate: "P0001" }],
-            },
-            error: null,
-          }
+      name === "run_slot_renewals"
+        ? { data: { moved: 3, failed: 1 }, error: null }
         : base(name, args)
     );
     await expect(run()).resolves.toMatchObject({ failed: [] });
-    const line = warn.mock.calls
-      .map(([text]) => String(text))
-      .find((text) => text.includes("Sweep left rows it could not change"));
-    // Each failed row is logged with its transfer id and SQLSTATE.
-    expect(line).toContain(id);
-    expect(line).toContain("P0001");
+    expect(
+      warn.mock.calls.some(([text]) => String(text).includes("Sweep left rows it could not change"))
+    ).toBe(true);
     warn.mockRestore();
   });
 
@@ -262,7 +208,7 @@ describe("independent steps", () => {
     const base = rpc.getMockImplementation()!;
     let releaseSweep!: () => void;
     rpc.mockImplementation(async (name, args) => {
-      if (name === "run_post_lifecycle") {
+      if (name === "run_slot_renewals") {
         await new Promise<void>((r) => (releaseSweep = r));
         return { data: {}, error: null };
       }
@@ -270,10 +216,9 @@ describe("independent steps", () => {
     });
     const pending = run();
     await vi.waitFor(() => expect(deliver).toHaveBeenCalledOnce());
-    expect(calls("sweep_sponsorships")).toHaveLength(0);
     releaseSweep();
     await expect(pending).resolves.toMatchObject({ succeeded: 1 });
-    expect(calls("approve_due_commissions")).toHaveLength(1);
+    expect(calls("run_slot_renewals")).toHaveLength(1);
   });
 
   it("still runs sweeps and privacy notices when the email claim fails", async () => {
@@ -283,10 +228,10 @@ describe("independent steps", () => {
         : { data: {}, error: null }
     );
     const error = await run().catch((e) => e);
-    expect(error.failed).toEqual(["claim:payment", "claim:other"]);
+    expect(error.failed).toEqual(["claim:outbox"]);
     for (const name of SWEEPS) expect(calls(name)).toHaveLength(1);
     expect(privacy).toHaveBeenCalledOnce();
-    expect(calls("claim_supported_notification_outbox")).toHaveLength(2);
+    expect(calls("claim_supported_notification_outbox")).toHaveLength(1);
   });
 
   it("still sends the emails when the privacy notice step fails", async () => {
@@ -347,7 +292,7 @@ function world(
     }
     if (name === "claim_supported_notification_outbox") {
       const out = [];
-      for (const row of rows) {
+      for (const row of byPriority(rows)) {
         if (out.length >= args.p_limit) break;
         if (row.done || row.attempts >= OUTBOX_FINAL_ATTEMPT || row.due > clock.t) continue;
         if (row.lease > clock.t || !args.p_supported_kinds.includes(row.kind)) continue;
@@ -457,7 +402,7 @@ describe("batch size, order and time limit", () => {
     expect(deliver.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("claims one message at a time, payment kinds before the others", async () => {
+  it("claims one message at a time with every kind; the database hands out payment kinds first", async () => {
     const clock = start();
     world(clock, [
       ...uuids(3, 100).map((id) => ({ id, kind: "enquiry_received" })),
@@ -466,12 +411,10 @@ describe("batch size, order and time limit", () => {
     await run(timed(clock, 0));
     const claims = calls("claim_supported_notification_outbox").map(([, a]) => ({
       limit: a.p_limit,
-      payment: a.p_supported_kinds.every((k: string) => PAYMENT.includes(k)),
+      kinds: a.p_supported_kinds.length,
     }));
-    expect(claims).toEqual([
-      ...Array(3).fill({ limit: 1, payment: true }),
-      ...Array(4).fill({ limit: 1, payment: false }),
-    ]);
+    // Five messages, then one claim that finds nothing.
+    expect(claims).toEqual(Array(6).fill({ limit: 1, kinds: 35 }));
     expect(deliver.mock.calls.map(([, kind]) => kind)).toEqual([
       "payment_reversed",
       "payment_reversed",
@@ -530,6 +473,21 @@ describe("batch size, order and time limit", () => {
     expect(deferred(rows)).toEqual([]);
   });
 
+  it("a run after a request's answer fits its background time: one attempt per send, none after 12 s", async () => {
+    const clock = start();
+    const rows = world(
+      clock,
+      uuids(30, 100).map((id) => ({ id, kind: "post_expiry_reminder" }))
+    );
+    await run({ ...timed(clock, 4_000), scope: "emails", afterResponse: true });
+    // Sends start at 0, 4 and 8 s; a claim at 12 s would leave no margin.
+    expect(deliver).toHaveBeenCalledTimes(3);
+    for (const args of deliver.mock.calls) expect(args.at(-1)).toEqual({ maxRetries: 0 });
+    expect(rows.filter((r) => r.attempts > 0)).toHaveLength(3);
+    expect(deferred(rows)).toEqual([]);
+    expect(lostRpc).not.toHaveBeenCalled();
+  });
+
   it("does not send a message whose lease is too short to finish safely", async () => {
     queue(job({ locked_until: new Date(Date.now() + 10_000).toISOString() }));
     expect(await run()).toMatchObject({ claimed: 1, succeeded: 0, retrying: 1 });
@@ -576,18 +534,13 @@ describe("batch size, order and time limit", () => {
     expect(seen.canSend?.()).toBe(false);
   });
 
-  it("does not claim other kinds when what a claim returns could no longer be sent", async () => {
-    const clock = start();
-    privacy.mockImplementation(async () => {
-      clock.t += 12_500;
-      return "empty";
-    });
+  it("makes one database call a minute when nothing is queued", async () => {
     queue();
-    await run({ now: () => clock.t });
-    const others = calls("claim_supported_notification_outbox").filter(
-      ([, a]) => !a.p_supported_kinds.every((k: string) => PAYMENT.includes(k))
-    );
-    expect(others).toHaveLength(0);
+    expect(await run({ scope: "emails" })).toMatchObject({ claimed: 0, failed: [] });
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["claim_supported_notification_outbox"]);
+    expect(lostRpc).not.toHaveBeenCalled();
+    expect(paymentAlerts).not.toHaveBeenCalled();
+    expect(privacy).not.toHaveBeenCalled();
   });
 
   it("fails the run when an outcome cannot be recorded", async () => {
@@ -612,7 +565,7 @@ describe("batch size, order and time limit", () => {
       },
     }));
     await run();
-    expect(signals.length).toBe(SWEEPS.length + 2);
+    expect(signals.length).toBe(SWEEPS.length + 1);
     for (const signal of signals) expect(signal.aborted).toBe(false);
   });
 
@@ -908,7 +861,7 @@ it("declares and delivers the sold-post notice within the database's kind limit"
   expect(lists.flat()).toEqual(expect.arrayContaining(["post_sold", "post_kept"]));
   // 35 kinds since the event ended notice (20261205222536), each claim within it.
   expect(new Set(lists.flat()).size).toBe(35);
-  for (const list of lists) expect(list.length).toBeLessThanOrEqual(32);
+  for (const list of lists) expect(list.length).toBeLessThanOrEqual(35);
   expect(deliver).toHaveBeenCalledExactlyOnceWith(
     "synthetic@example.invalid",
     "post_sold",
@@ -1161,22 +1114,22 @@ describe("a database without the newer kinds", () => {
     // the renewal reminder, then the ID-returned notice), then the sold and
     // kept notices.
     expect(lists.map((l) => l.length)).toEqual([
-      3, 32, 31, 26, 25, 24, 23, 20, 19, 18, 17, 16, 14, 14,
+      35, 34, 29, 28, 27, 26, 23, 22, 21, 20, 19, 17, 17,
     ]);
-    expect(lists[6]).not.toContain("sticker_renewal_reminder");
-    expect(lists[6]).toContain("staff_report");
-    expect(lists[7]).not.toContain("staff_report");
-    expect(lists[7]).toContain("free_credit_reminder");
-    expect(lists[8]).not.toContain("free_credit_reminder");
-    expect(lists[8]).toContain("term_ending_notice");
-    expect(lists[10]).not.toContain("term_ending_notice");
-    expect(lists[9]).toContain("slot_renewal_reminder");
-    expect(lists[10]).not.toContain("slot_renewal_reminder");
-    expect(lists[10]).toContain("verification_returned");
-    expect(lists[11]).not.toContain("verification_returned");
-    expect(lists[11]).toContain("post_sold");
-    expect(lists[12]).not.toContain("post_sold");
-    expect(lists[12]).not.toContain("post_kept");
+    expect(lists[5]).not.toContain("sticker_renewal_reminder");
+    expect(lists[5]).toContain("staff_report");
+    expect(lists[6]).not.toContain("staff_report");
+    expect(lists[6]).toContain("free_credit_reminder");
+    expect(lists[7]).not.toContain("free_credit_reminder");
+    expect(lists[7]).toContain("term_ending_notice");
+    expect(lists[9]).not.toContain("term_ending_notice");
+    expect(lists[8]).toContain("slot_renewal_reminder");
+    expect(lists[9]).not.toContain("slot_renewal_reminder");
+    expect(lists[9]).toContain("verification_returned");
+    expect(lists[10]).not.toContain("verification_returned");
+    expect(lists[10]).toContain("post_sold");
+    expect(lists[11]).not.toContain("post_sold");
+    expect(lists[11]).not.toContain("post_kept");
   });
   it("claims the earlier kinds after a list-length refusal, and keeps using them", async () => {
     refuse("supported mail kinds required");
@@ -1184,7 +1137,7 @@ describe("a database without the newer kinds", () => {
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
     // The follow-up claim keeps the earlier list instead of asking again.
     expect(lists.map((l) => l.length)).toEqual([
-      3, 32, 31, 26, 25, 24, 23, 20, 19, 18, 17, 16, 14, 14,
+      35, 34, 29, 28, 27, 26, 23, 22, 21, 20, 19, 17, 17,
     ]);
   });
   it("drops only the event ended notice for a database without that update", async () => {
@@ -1198,9 +1151,9 @@ describe("a database without the newer kinds", () => {
     );
     await run();
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length).slice(0, 3)).toEqual([3, 32, 31]);
-    expect(lists[2]).toContain("organisation_registration_decided");
-    expect(lists[2]).not.toContain("event_ended");
+    expect(lists.map((l) => l.length).slice(0, 2)).toEqual([35, 34]);
+    expect(lists[1]).toContain("organisation_registration_decided");
+    expect(lists[1]).not.toContain("event_ended");
   });
   it("drops only the invoice email for a database without that update", async () => {
     queue(job({ kind: "sticker_renewal_reminder", subject_id: id }));
@@ -1213,9 +1166,9 @@ describe("a database without the newer kinds", () => {
     );
     await run();
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length).slice(0, 6)).toEqual([3, 32, 31, 26, 25, 24]);
-    expect(lists[5]).toContain("sticker_renewal_reminder");
-    expect(lists[5]).not.toContain("invoice_issued");
+    expect(lists.map((l) => l.length).slice(0, 5)).toEqual([35, 34, 29, 28, 27]);
+    expect(lists[4]).toContain("sticker_renewal_reminder");
+    expect(lists[4]).not.toContain("invoice_issued");
   });
   it("drops only the sticker renewal reminder for a database without that update", async () => {
     queue(job({ kind: "staff_report", subject_id: id }));
@@ -1228,9 +1181,9 @@ describe("a database without the newer kinds", () => {
     );
     await run();
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length).slice(0, 7)).toEqual([3, 32, 31, 26, 25, 24, 23]);
-    expect(lists[6]).toContain("staff_report");
-    expect(lists[6]).not.toContain("sticker_renewal_reminder");
+    expect(lists.map((l) => l.length).slice(0, 6)).toEqual([35, 34, 29, 28, 27, 26]);
+    expect(lists[5]).toContain("staff_report");
+    expect(lists[5]).not.toContain("sticker_renewal_reminder");
   });
   it("drops only the staff deadline emails for a database without that update", async () => {
     queue(job({ kind: "free_credit_reminder", credit_ends_at: "2026-12-01T10:00:00+00:00" }));
@@ -1243,10 +1196,10 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 32, 31, 26, 25, 24, 23, 20, 20]);
-    expect(lists[7]).toContain("free_credit_reminder");
+    expect(lists.map((l) => l.length)).toEqual([35, 34, 29, 28, 27, 26, 23, 23]);
+    expect(lists[6]).toContain("free_credit_reminder");
     for (const kind of ["staff_privacy_request", "staff_appeal", "staff_report"])
-      expect(lists[7]).not.toContain(kind);
+      expect(lists[6]).not.toContain(kind);
   });
   it("drops only the free credit reminder for a database without that update", async () => {
     queue(job({ kind: "slot_renewal_reminder", subject_id: id }));
@@ -1259,9 +1212,9 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 32, 31, 26, 25, 24, 23, 20, 19, 19]);
-    expect(lists[8]).toContain("term_ending_notice");
-    expect(lists[8]).not.toContain("free_credit_reminder");
+    expect(lists.map((l) => l.length)).toEqual([35, 34, 29, 28, 27, 26, 23, 22, 22]);
+    expect(lists[7]).toContain("term_ending_notice");
+    expect(lists[7]).not.toContain("free_credit_reminder");
   });
   it("drops only the term-ending notice for a database without that update", async () => {
     queue(job({ kind: "slot_renewal_reminder", subject_id: id }));
@@ -1274,9 +1227,9 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 32, 31, 26, 25, 24, 23, 20, 19, 18, 18]);
-    expect(lists[10]).toContain("slot_renewal_reminder");
-    expect(lists[9]).not.toContain("term_ending_notice");
+    expect(lists.map((l) => l.length)).toEqual([35, 34, 29, 28, 27, 26, 23, 22, 21, 21]);
+    expect(lists[9]).toContain("slot_renewal_reminder");
+    expect(lists[8]).not.toContain("term_ending_notice");
   });
   it("drops only the renewal reminder for a database without that update", async () => {
     queue(job({ kind: "verification_returned" }));
@@ -1289,9 +1242,9 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 32, 31, 26, 25, 24, 23, 20, 19, 18, 17, 17]);
-    expect(lists[10]).toContain("verification_returned");
-    expect(lists[10]).not.toContain("slot_renewal_reminder");
+    expect(lists.map((l) => l.length)).toEqual([35, 34, 29, 28, 27, 26, 23, 22, 21, 20, 20]);
+    expect(lists[9]).toContain("verification_returned");
+    expect(lists[9]).not.toContain("slot_renewal_reminder");
   });
   it("drops only the ID-returned notice for a database without that update", async () => {
     queue(job({ kind: "post_kept" }));
@@ -1304,9 +1257,9 @@ describe("a database without the newer kinds", () => {
     );
     expect(await run()).toMatchObject({ succeeded: 1 });
     const lists = calls("claim_supported_notification_outbox").map(([, a]) => a.p_supported_kinds);
-    expect(lists.map((l) => l.length)).toEqual([3, 32, 31, 26, 25, 24, 23, 20, 19, 18, 17, 16, 16]);
-    expect(lists[11]).toContain("post_kept");
-    expect(lists[11]).not.toContain("verification_returned");
+    expect(lists.map((l) => l.length)).toEqual([35, 34, 29, 28, 27, 26, 23, 22, 21, 20, 19, 19]);
+    expect(lists[10]).toContain("post_kept");
+    expect(lists[10]).not.toContain("verification_returned");
   });
   it("does not retry the claim after another invalid-parameter refusal", async () => {
     rpc.mockImplementation(async (name) =>
@@ -1315,7 +1268,7 @@ describe("a database without the newer kinds", () => {
         : { data: {}, error: null }
     );
     await expect(run()).rejects.toThrow(OperationJobsIncompleteError);
-    expect(calls("claim_supported_notification_outbox")).toHaveLength(2);
+    expect(calls("claim_supported_notification_outbox")).toHaveLength(1);
   });
 });
 it("passes the trial's end with the trial_started notice, and none from an earlier database", async () => {
@@ -1348,7 +1301,7 @@ it("passes the trial's end with the trial_started notice, and none from an earli
 });
 
 describe("payment alerts", () => {
-  it("runs the staff payment step after member payment messages and before other kinds", async () => {
+  it("runs the staff payment step after the queued messages", async () => {
     const order: string[] = [];
     queue(job(), job({ id: "00000000-0000-4000-8000-000000000009", kind: "trial_started" }));
     paymentAlerts.mockImplementation(async (context) => {
@@ -1363,12 +1316,12 @@ describe("payment alerts", () => {
       return { success: true };
     });
     expect(await run()).toMatchObject({ claimed: 2, succeeded: 2, failed: [] });
-    // A slow staff send never holds up a member's payment message.
+    // A slow staff send never holds up a member's message.
     expect(order).toEqual([
       "payment_completed",
+      "trial_started",
       "payment alerts",
       "payment alert send",
-      "trial_started",
     ]);
     expect(calls("claim_payment_alerts")).toEqual([["claim_payment_alerts", { p_limit: 20 }]]);
   });
@@ -1820,7 +1773,7 @@ describe("staff deadline emails", () => {
 });
 
 describe("scoped schedules", () => {
-  it("emails scope runs queued outbox and immediate payment alerts without sweeps or maintenance notices", async () => {
+  it("emails scope runs only the queued outbox", async () => {
     queue(job());
     expect(await run({ scope: "emails" })).toEqual({
       claimed: 1,
@@ -1833,13 +1786,10 @@ describe("scoped schedules", () => {
     expect(lostRpc).not.toHaveBeenCalled();
     expect(privacy).not.toHaveBeenCalled();
     expect(deliver).toHaveBeenCalledOnce();
-    expect(paymentAlerts).toHaveBeenCalledWith(expect.any(Object), {
-      includeAlerts: true,
-      includeDigest: false,
-    });
+    expect(paymentAlerts).not.toHaveBeenCalled();
   });
 
-  it("sweeps scope runs every sweep, digest, lost-email alert and privacy notices without outbox claims", async () => {
+  it("sweeps scope runs the 5-minute sweeps, payment alerts and digest, lost-email alert and privacy notices", async () => {
     queue(job());
     expect(await run({ scope: "sweeps" })).toEqual({
       claimed: 0,
@@ -1853,9 +1803,6 @@ describe("scoped schedules", () => {
     expect(deliver).not.toHaveBeenCalled();
     expect(lostRpc).toHaveBeenCalledWith("claim_lost_email_alert", { p_limit: 50 });
     expect(privacy).toHaveBeenCalled();
-    expect(paymentAlerts).toHaveBeenCalledWith(expect.any(Object), {
-      includeAlerts: false,
-      includeDigest: true,
-    });
+    expect(paymentAlerts).toHaveBeenCalledExactlyOnceWith(expect.any(Object));
   });
 });

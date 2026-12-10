@@ -28,9 +28,11 @@ service = "verifymzansi"
 
 # Split schedules to reduce database load while staying well inside the
 # 10-minute late threshold in internal.scheduled_job_catalogue():
-#   * * * * *      — queued emails and immediate payment alerts (also pings heartbeat)
-#   2-59/5 * * * * — maintenance sweeps, daily digest, lost-email alert and privacy
-#                    notices, staggered 2 minutes away from retention-cleanup (*/5)
-#                    and payment-cleanup (*/10)
+#   */5 * * * *    — queued emails, the safety net: requests that queue an email
+#                    send it straight away (also pings heartbeat)
+#   2-59/5 * * * * — slot renewals, payment alerts and daily digest, lost-email
+#                    alert and privacy notices, staggered away from
+#                    payment-cleanup (*/10). The database runs its own sweeps on
+#                    pg_cron (internal.run_database_sweeps).
 [triggers]
-crons = ["* * * * *", "2-59/5 * * * *"]
+crons = ["*/5 * * * *", "2-59/5 * * * *"]

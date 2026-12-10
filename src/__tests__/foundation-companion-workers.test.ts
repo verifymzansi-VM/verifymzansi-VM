@@ -85,12 +85,12 @@ for (const [worker, path] of [
   });
 }
 
-it("retention runs every 5 minutes, as configured and as its health reply says", async () => {
-  // A run the app cannot finish leaves 5-minute claims; the next run picks them up.
+it("retention runs hourly, as configured and as its health reply says", async () => {
+  // A run the app cannot finish leaves 5-minute claims; the next hourly run picks them up.
   const config = parse(readFileSync("wrangler.retention-cleanup.toml", "utf8")) as {
     triggers: { crons: string[] };
   };
-  expect(config.triggers.crons).toEqual(["*/5 * * * *"]);
+  expect(config.triggers.crons).toEqual(["9 * * * *"]);
   const health = await retention.fetch!(
     new Request("https://worker.example.invalid/"),
     env,
@@ -286,7 +286,7 @@ it("operations splits per-minute emails from staggered 5-minute sweeps", async (
   const config = parse(readFileSync("wrangler.ops-jobs.toml", "utf8")) as {
     triggers: { crons: string[] };
   };
-  expect(config.triggers.crons).toEqual(["* * * * *", "2-59/5 * * * *"]);
+  expect(config.triggers.crons).toEqual(["*/5 * * * *", "2-59/5 * * * *"]);
   const publicFetch = vi.fn().mockResolvedValue(new Response("OK"));
   vi.stubGlobal("fetch", publicFetch);
   env.APP.fetch.mockResolvedValue(new Response("{}"));
@@ -296,7 +296,7 @@ it("operations splits per-minute emails from staggered 5-minute sweeps", async (
     HEARTBEAT_URL_OPS_JOBS: heartbeatUrl,
   };
 
-  await operations.scheduled({ cron: "* * * * *", scheduledTime: 0 }, opsEnv, context);
+  await operations.scheduled({ cron: "*/5 * * * *", scheduledTime: 0 }, opsEnv, context);
   expect(env.APP.fetch).toHaveBeenLastCalledWith(
     "https://verifymzansi.com/api/webhooks/ops-jobs",
     expect.objectContaining({

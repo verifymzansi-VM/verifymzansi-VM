@@ -29,8 +29,9 @@ type Env = Pick<FoundationCompanionBindings, "APP" | "APP_URL"> & {
   HEARTBEAT_URL_OPS_JOBS?: string;
 };
 
-/** The per-minute email outbox and payment-alert schedule (wrangler.ops-jobs.toml). */
-const EMAILS_CRON = "* * * * *";
+/** The queued-email safety net (wrangler.ops-jobs.toml): requests that queue
+ * an email send it straight away (send-queued-emails.ts). */
+const EMAILS_CRON = "*/5 * * * *";
 /** The 5-minute maintenance sweep schedule, staggered away from retention/payment crons. */
 const SWEEPS_CRON = "2-59/5 * * * *";
 
