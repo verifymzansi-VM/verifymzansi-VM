@@ -1,7 +1,7 @@
 {
   "description": "Fingerprint of the production (foundation) schema rebuilt from this repository: platform-prelude.sql, candidate.sql, baseline-supplement.sql and updates/*.sql in filename order. Produced by `pnpm db:foundation:replay -- --write` with database/foundation/fingerprint.sql. CI fails when the replay differs.",
   "productionCheck": {
-    "capturedOn": "2026-12-06",
+    "capturedOn": "2026-12-10",
     "method": "Read-only catalogue capture of production, same query formats. table_grants returns no row in production or in the replay (no table privileges for the API roles), so it is listed as matching without a fingerprint.",
     "matching": [
       "function_bodies",
@@ -19,13 +19,13 @@
     ],
     "notYetCompared": [],
     "howToCompare": "In the Supabase SQL editor (read-only), run `set search_path to \"$user\", public;` first, so pg_get_indexdef prints `extensions.gin_trgm_ops` as the replay does, then run database/foundation/fingerprint.sql unchanged and compare each row with categories below.",
-    "matchedThroughUpdate": "20261206092356_social_share_postings.sql",
+    "matchedThroughUpdate": "20261210033357_text_attribute_filters.sql",
     "matchedFingerprints": {
       "column_grants": "5e5623672e80b927048d8553487d5442",
       "columns": "8154f661b904b12b135a027bea168688",
       "constraints": "9e36b31ef6335e769ec7312f0ea8e3ce",
       "event_triggers": "821f7d069c595c075754fad9309136ac",
-      "function_bodies": "69f6efcf01303ba272894528a3f93245",
+      "function_bodies": "ce8dcc0caa36849fdb5f632b38c29533",
       "function_grants": "cfba13fe0476b630e0d7f5373b985b3e",
       "function_metadata": "8f5594071ae52de2c936124957c3a18e",
       "indexes": "c3486bdbcc758f3f967cb023eec43e71",
@@ -34,8 +34,6 @@
       "triggers": "a940a8dae8eefd39864d1ba73ef4dd16"
     },
     "pendingApplication": [
-      "20261207071500_showroom_presentations_and_search_perf.sql",
-      "20261210033357_text_attribute_filters.sql",
       "20261210104628_quieter_scheduled_jobs.sql"
     ]
   },

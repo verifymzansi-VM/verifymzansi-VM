@@ -10502,11 +10502,23 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (private.social_share_posting_events exists); production fingerprint after it
   (fingerprint.sql, read-only, 14:17 UTC, after all five updates of 6 December)
   matched the full replay (except the known schema grant difference)
-- `20261207071500_showroom_presentations_and_search_perf.sql`: pending;
-  apply-first, opt-in showroom presentations and search query optimizations
-- `20261210033357_text_attribute_filters.sql`: pending; apply-first, after
-  `20261207071500`; market filters on text fields (make, brand, ...) match part
-  of the value, and several ticked checklist options match any of them
+- `20261207071500_showroom_presentations_and_search_perf.sql`: applied
+  2026-12-07 22:06 UTC; apply-first, applied against production with owner
+  permission (PR #509 merged at 22:07 UTC); read-only preflight before:
+  `update not applied; live posts: 15`; after:
+  `already applied; live posts: 15`; confirmed again read-only on 2026-12-10
+  08:19 UTC (preflight: `already applied; live posts: 15`; internal.search_posts
+  md5 779c539f9db447f6828fa270fe286442); production fingerprint after it: see
+  the next line
+- `20261210033357_text_attribute_filters.sql`: applied 2026-12-10 08:20 UTC;
+  apply-first, owner-approved, before PR #512 merged (08:21 UTC); whole file run
+  as-is in one transaction through the Supabase connector (execute_sql);
+  preflight before and after as expected: before
+  `update not applied; text fields: 30`, after
+  `already applied; text fields: 30`, no problem rows, internal.search_posts md5
+  186de04f6683692caf6c95014414383a; production fingerprint after it
+  (fingerprint.sql, read-only, 08:22 UTC) matched the full replay (except the
+  known schema grant difference)
 - `20261210104628_quieter_scheduled_jobs.sql`: pending; apply-first, payment
   checks back off, one email claim with payment messages first, pg_cron runs the
   database-only sweeps, schedules in the job catalogue
