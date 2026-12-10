@@ -1445,7 +1445,7 @@ here alerts anyone until the owner does those steps.
   from GitHub; the external public homepage check (owner step 1) covers that.
   GitHub emails one account when a scheduled run fails, and schedules can be
   delayed or paused, so this is a backstop rather than the main alert.
-- **Timed Workers** (`verifymzansi-ops-jobs` every minute,
+- **Timed Workers** (`verifymzansi-ops-jobs` every 5 minutes,
   `verifymzansi-payment-cleanup` every 10 minutes,
   `verifymzansi-retention-cleanup` hourly, `verifymzansi-video-copies` every 5
   minutes): when the app cannot finish a run, the scheduled handler fails, so
@@ -1479,8 +1479,15 @@ here alerts anyone until the owner does those steps.
   the emails. When any step failed, the run is reported as failed after every
   other step has finished, and the app Worker log line
   `Operation job run failed` names the failed steps (for example
-  `sweep:sweep_sponsorships`, `claim:payment`, `privacy_notice`,
+  `sweep:run_slot_renewals`, `claim:outbox`, `privacy_notice`,
   `lost_email_alert`).
+- **Database sweeps run in the database.** pg_cron runs the sweeps that only
+  change data (`internal.run_database_sweeps`): post lifecycle, sponsorships,
+  intro trials, commissions, bank transfer expiry and added-slots invoices every
+  5 minutes (job `vm_database_sweeps`), and the inbox, engagement, retention and
+  form draft clean-ups hourly (job `vm_database_cleanups`). Each records its
+  run, so the operations page shows a late one. A failed sweep is logged as a
+  Postgres warning; recent runs are in `cron.job_run_details` (kept 7 days).
 - **Queued emails** go out up to 25 a run: payment messages first, then the
   staff payment alerts and the lost-email alert, then privacy-request notices
   (up to five), then every other kind (staff deadline emails included). Every
@@ -1607,7 +1614,7 @@ update `20261112080000_payment_problem_alerts.sql`; see
   `Payment problem could not be recorded` means the database refused, was
   unavailable or did not answer within three seconds; the log line is then the
   only record.
-- **Email at once.** The email job (every minute), after the members' payment
+- **Email at once.** The 5-minute sweep run, after the members' payment
   messages, sends one email listing every problem with an `anomaly` not emailed
   yet: payment number, Ozow reference, amount, payment state, how it was found
   and when it was flagged. A failed send fails that run (`payment_alert`) and is
@@ -1689,7 +1696,7 @@ uploads fail with `images_allowance_exhausted` until the 1st (UTC).
 
    | Job               | Secret name                       | Where it is set                                           | Runs every  | Grace      |
    | ----------------- | --------------------------------- | --------------------------------------------------------- | ----------- | ---------- |
-   | Operations jobs   | `HEARTBEAT_URL_OPS_JOBS`          | Worker secret, `--config wrangler.ops-jobs.toml`          | 1 minute    | 5 minutes  |
+   | Operations jobs   | `HEARTBEAT_URL_OPS_JOBS`          | Worker secret, `--config wrangler.ops-jobs.toml`          | 5 minutes   | 10 minutes |
    | Payment check     | `HEARTBEAT_URL_PAYMENT_CLEANUP`   | Worker secret, `--config wrangler.payment-cleanup.toml`   | 10 minutes  | 30 minutes |
    | Retention cleanup | `HEARTBEAT_URL_RETENTION_CLEANUP` | Worker secret, `--config wrangler.retention-cleanup.toml` | 1 hour      | 30 minutes |
    | Video copies      | `HEARTBEAT_URL_VIDEO_COPIES`      | Worker secret, `--config wrangler.video-copies.toml`      | 5 minutes   | 20 minutes |

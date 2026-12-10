@@ -398,11 +398,15 @@ export function twoAdmins(world, label) {
  * container is always stopped. On success it prints "<title> checks passed: n
  * in s s.". With `companions: false` (an update without preflight and rollback
  * companion files) `kit` is the replay (`step`, `steps`) and sqlHelpers only.
+ * With `pgCron: true` the database loads pg_cron, as Supabase does.
  */
-export async function runTwoAdminUpdateCheck({ update, label, title, companions = true }, body) {
+export async function runTwoAdminUpdateCheck(
+  { update, label, title, companions = true, pgCron = false },
+  body
+) {
   const started = Date.now();
   const { check, current, passed } = createChecks();
-  const database = await startLintDatabase({ log: (line) => console.log(line) });
+  const database = await startLintDatabase({ log: (line) => console.log(line), pgCron });
   try {
     const kit = companions
       ? updateCheckKit(database, update, current)

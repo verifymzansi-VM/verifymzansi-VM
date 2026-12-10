@@ -15,7 +15,8 @@ with bodies as (
   from (values
     ('internal.list_reconcilable_payments(integer)', '1b57a44a8df95030317a71e46d90d2b7', '6401cd19f7ca9ddbd3c73432f4dfb4a6'),
     ('internal.claim_supported_notification_outbox(text[],integer)', '9fcd14913cb3c2c214b7b4c7eb88c296', '99fed9b1e005267a26bd402a04471132'),
-    ('internal.scheduled_job_catalogue()', '64487ac2aa106de196e413992e126488', '55206c168ec94989085285788f34ae62')
+    ('internal.scheduled_job_catalogue()', '64487ac2aa106de196e413992e126488', '69cac13a017bb7ee1f654e9befa946c3'),
+    ('internal.run_database_sweeps(boolean)', null, '3df9d31460620557b142f5fd6c360f01')
   ) v(sig, reviewed, updated)
 ),
 state as (
@@ -33,9 +34,15 @@ select 'summary' as kind,
     || '; payments to check: ' || (select count(*) from private.payments
       where status in ('pending','failed','expired','cancelled') and provider_request_id is not null
         and created_at > statement_timestamp() - interval '14 days')
+    || '; database sweeps scheduled: ' || case when to_regclass('cron.job') is null then '0' else
+      (xpath('/row/n/text()', query_to_xml('select count(*) as n from cron.job where active and jobname in (''vm_database_sweeps'',''vm_database_cleanups'')', false, true, '')))[1]::text end
     as detail
 from state s
 union all
 select 'problem', sig || ' is neither the reviewed body nor the update''s (md5 '
     || coalesce(body, 'missing') || '); do not apply the update'
-  from bodies where body is distinct from reviewed and body is distinct from updated;
+  from bodies where body is distinct from reviewed and body is distinct from updated
+union all
+select 'problem', 'pg_cron is not loaded in this database, so the database sweeps would not be scheduled; do not apply the update'
+  where not exists(select 1 from pg_available_extensions where name = 'pg_cron')
+    or coalesce(current_setting('shared_preload_libraries', true), '') !~ '(^|,)\s*pg_cron\s*(,|$)';

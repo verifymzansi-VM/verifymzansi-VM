@@ -282,11 +282,11 @@ it("payment cleanup runs every 10 minutes and the daily refund check once a day"
   });
 });
 
-it("operations splits per-minute emails, staggered 5-minute sweeps and hourly clean-ups", async () => {
+it("operations splits per-minute emails from staggered 5-minute sweeps", async () => {
   const config = parse(readFileSync("wrangler.ops-jobs.toml", "utf8")) as {
     triggers: { crons: string[] };
   };
-  expect(config.triggers.crons).toEqual(["* * * * *", "2-59/5 * * * *", "8 * * * *"]);
+  expect(config.triggers.crons).toEqual(["*/5 * * * *", "2-59/5 * * * *"]);
   const publicFetch = vi.fn().mockResolvedValue(new Response("OK"));
   vi.stubGlobal("fetch", publicFetch);
   env.APP.fetch.mockResolvedValue(new Response("{}"));
@@ -296,7 +296,7 @@ it("operations splits per-minute emails, staggered 5-minute sweeps and hourly cl
     HEARTBEAT_URL_OPS_JOBS: heartbeatUrl,
   };
 
-  await operations.scheduled({ cron: "* * * * *", scheduledTime: 0 }, opsEnv, context);
+  await operations.scheduled({ cron: "*/5 * * * *", scheduledTime: 0 }, opsEnv, context);
   expect(env.APP.fetch).toHaveBeenLastCalledWith(
     "https://verifymzansi.com/api/webhooks/ops-jobs",
     expect.objectContaining({
@@ -318,21 +318,9 @@ it("operations splits per-minute emails, staggered 5-minute sweeps and hourly cl
   );
   expect(publicFetch).not.toHaveBeenCalled();
 
-  env.APP.fetch.mockClear();
-  await operations.scheduled({ cron: "8 * * * *", scheduledTime: 0 }, opsEnv, context);
-  expect(env.APP.fetch).toHaveBeenLastCalledWith(
-    "https://verifymzansi.com/api/webhooks/ops-jobs",
-    expect.objectContaining({
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "X-Ops-Jobs-Scope": "hourly" },
-    })
-  );
-  expect(publicFetch).not.toHaveBeenCalled();
-
   const health = await operations.fetch();
   expect(await health.json()).toMatchObject({
     schedule: config.triggers.crons[0],
     sweepsSchedule: config.triggers.crons[1],
-    hourlySchedule: config.triggers.crons[2],
   });
 });

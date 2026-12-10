@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 import { readFoundationEnquiries, setFoundationEnquiryStatus } from "@/lib/foundation/owner-inbox";
 import { submitPublicEnquiry } from "@/lib/foundation/public-enquiry";
 import { enforceMutationRequest } from "@/lib/utils/mutation-guard";
@@ -63,5 +64,7 @@ export async function POST(request: NextRequest) {
   const { turnstile_token: token, ...enquiry } = body as Record<string, unknown>;
   if (typeof token !== "string" || token.length < 1 || token.length > 4096)
     return NextResponse.json({ error: "Complete the CAPTCHA" }, { status: 400 });
-  return submitPublicEnquiry({ request, log, turnstileToken: token, enquiry });
+  return sendQueuedEmailsSoon(
+    await submitPublicEnquiry({ request, log, turnstileToken: token, enquiry })
+  );
 }

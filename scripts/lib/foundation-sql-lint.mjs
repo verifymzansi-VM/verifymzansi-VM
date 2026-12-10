@@ -86,7 +86,7 @@ export function localLintImage(present = imagePresent) {
  * scripts and the supautils hook disabled (the replay prelude provides the
  * platform roles), and durability off because the database is thrown away.
  */
-export function lintContainerArgs(name, password, image = LINT_IMAGE) {
+export function lintContainerArgs(name, password, image = LINT_IMAGE, { pgCron = false } = {}) {
   return [
     "run",
     "--detach",
@@ -110,7 +110,10 @@ export function lintContainerArgs(name, password, image = LINT_IMAGE) {
     "-D",
     "/etc/postgresql",
     "-c",
-    "shared_preload_libraries=plpgsql_check",
+    // pg_cron (as on Supabase) only for the checks that ask for it: its
+    // scheduled jobs would otherwise run in the middle of other checks.
+    `shared_preload_libraries=plpgsql_check${pgCron ? ",pg_cron" : ""}`,
+    ...(pgCron ? ["-c", "cron.database_name=postgres"] : []),
     "-c",
     "session_preload_libraries=",
     "-c",
@@ -126,12 +129,12 @@ export function lintContainerArgs(name, password, image = LINT_IMAGE) {
  * Starts the ephemeral lint database and returns
  * { name, psql(sql, extraArgs), json(sql), stop() }.
  */
-export async function startLintDatabase({ log = () => {} } = {}) {
+export async function startLintDatabase({ log = () => {}, pgCron = false } = {}) {
   assertLocalDocker();
   const name = `vm-foundation-sql-lint-${randomBytes(4).toString("hex")}`;
   const image = localLintImage();
   log(`Starting ${name} from ${image.split("@")[0]} ...`);
-  docker(lintContainerArgs(name, randomBytes(18).toString("base64url"), image), {
+  docker(lintContainerArgs(name, randomBytes(18).toString("base64url"), image, { pgCron }), {
     timeout: 900_000,
   });
   const stop = () => docker(["rm", "--force", name], { allowFailure: true, timeout: 60_000 });

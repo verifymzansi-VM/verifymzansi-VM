@@ -1,9 +1,11 @@
 -- Reviewed rollback for updates/20261210020922_quieter_scheduled_jobs.sql.
 -- Not part of the replay. Run it only if that update must be undone, after the
 -- owner has decided so; prefer a forward fix. Revert the website release first
--- (its operations page shows the 'hour' schedule), then run this.
--- It refuses (55000) unless all three replaced functions have the update's
--- bodies, and restores their earlier bodies byte for byte.
+-- (it no longer calls the database-only sweeps, which pg_cron runs), then run
+-- this. It refuses (55000) unless the replaced functions and the new one have
+-- the update's bodies; it restores the earlier bodies byte for byte, removes
+-- the two pg_cron jobs and the new function, and removes pg_cron when no other
+-- job uses it.
 begin;
 set local lock_timeout='5s';
 
@@ -13,7 +15,8 @@ begin
   for body in select * from (values
       ('internal.list_reconcilable_payments(integer)', '1b57a44a8df95030317a71e46d90d2b7', '6401cd19f7ca9ddbd3c73432f4dfb4a6'),
       ('internal.claim_supported_notification_outbox(text[],integer)', '9fcd14913cb3c2c214b7b4c7eb88c296', '99fed9b1e005267a26bd402a04471132'),
-      ('internal.scheduled_job_catalogue()', '64487ac2aa106de196e413992e126488', '55206c168ec94989085285788f34ae62')
+      ('internal.scheduled_job_catalogue()', '64487ac2aa106de196e413992e126488', '69cac13a017bb7ee1f654e9befa946c3'),
+      ('internal.run_database_sweeps(boolean)', null, '3df9d31460620557b142f5fd6c360f01')
     ) v(sig, reviewed, applied) loop
     if (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig)) is distinct from body.applied then
       raise exception 'quieter scheduled jobs rollback precondition: % is not the update''s body', body.sig using errcode='55000';
@@ -196,4 +199,15 @@ $function$;
 alter function internal.scheduled_job_catalogue() owner to postgres;
 revoke all on function internal.scheduled_job_catalogue() from public,anon,authenticated,service_role;
 
+do $$
+declare v_used boolean;
+begin
+  if to_regclass('cron.job') is null then return; end if;
+  execute format('select cron.unschedule(jobid) from cron.job where jobname in (%L, %L)', 'vm_database_sweeps', 'vm_database_cleanups');
+  -- This update enabled pg_cron: it is removed again when nothing else uses it.
+  execute 'select exists(select 1 from cron.job)' into v_used;
+  if not v_used then execute 'drop extension pg_cron'; end if;
+end$$;
+
+drop function internal.run_database_sweeps(boolean);
 commit;

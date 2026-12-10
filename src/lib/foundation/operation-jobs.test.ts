@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundationServiceApi } from "./service-api";
 import {
-  MISSING_SWEEP_WARNING_MS,
   OperationJobsIncompleteError,
   OUTBOX_FINAL_ATTEMPT,
   OUTBOX_RUN_LIMIT,
@@ -37,17 +36,18 @@ const service = {
     name.endsWith("_lost_email_alert") ? lostRpc(name, args) : rpc(name, args),
 } as unknown as FoundationServiceApi;
 const noLostAlert = { claim: null, total: 0, items: [] };
-const FIVE_MINUTE_SWEEPS = [
-  "run_slot_renewals",
+const SWEEPS = ["run_slot_renewals"];
+// Run by the database on pg_cron (20261210020922_quieter_scheduled_jobs.sql).
+const DATABASE_SWEEPS = [
   "run_post_lifecycle",
   "sweep_sponsorships",
   "reconcile_intro_trials",
   "approve_due_commissions",
   "expire_waiting_bank_transfers",
   "void_ended_package_add_invoices",
+  "purge_expired_inbox",
+  "purge_post_engagement",
 ];
-const HOURLY_SWEEPS = ["purge_expired_inbox", "purge_post_engagement"];
-const SWEEPS = [...FIVE_MINUTE_SWEEPS, ...HOURLY_SWEEPS];
 const PAYMENT = ["payment_completed", "payment_reversed", "payment_reconciliation_required"];
 // The database claim hands out payment messages first, then oldest first.
 const byPriority = <T extends { kind?: unknown }>(items: T[]) => [
@@ -118,99 +118,39 @@ it("runs every sweep and acknowledges only the claimed event", async () => {
     p_error: undefined,
   });
   expect(rpc.mock.calls.map(([name]) => name).filter((n) => SWEEPS.includes(n))).toEqual(SWEEPS);
+  for (const name of DATABASE_SWEEPS) expect(calls(name)).toHaveLength(0);
   expect(lostEmailAlert).not.toHaveBeenCalled();
 });
 
 describe("independent steps", () => {
-  it("runs the other sweeps, the emails and privacy notices when sweeps fail, then fails the run", async () => {
+  it("runs the emails and privacy notices when the sweep fails, then fails the run", async () => {
     queue(job());
     const base = rpc.getMockImplementation()!;
     rpc.mockImplementation(async (name, args) => {
-      if (name === "sweep_sponsorships") throw new Error("PRIVATE_NETWORK_DETAIL");
-      if (name === "purge_expired_inbox") return { data: null, error: { code: "XX000" } };
+      if (name === "run_slot_renewals") throw new Error("PRIVATE_NETWORK_DETAIL");
       return base(name, args);
     });
     const error = await run().catch((e) => e);
     expect(error).toBeInstanceOf(OperationJobsIncompleteError);
-    expect(error.failed).toEqual(["sweep:sweep_sponsorships", "sweep:purge_expired_inbox"]);
+    expect(error.failed).toEqual(["sweep:run_slot_renewals"]);
     expect(error.message).not.toContain("PRIVATE");
     expect(error.summary).toMatchObject({ claimed: 1, succeeded: 1 });
-    for (const name of SWEEPS) expect(calls(name)).toHaveLength(1);
     expect(deliver).toHaveBeenCalledOnce();
     expect(privacy).toHaveBeenCalled();
   });
 
-  it("expires waiting bank transfers on every run (the 14 days are decided in the database)", async () => {
-    await run();
-    expect(calls("expire_waiting_bank_transfers")).toEqual([
-      ["expire_waiting_bank_transfers", { p_limit: 50 }],
-    ]);
-  });
-
-  it("skips the bank transfer expiry against a database without it, and fails on other errors", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const missingWarnings = () =>
-      warn.mock.calls.filter(([line]) => String(line).includes("Sweep command missing")).length;
-    // A clock of its own, far from the other tests' runs.
-    const clock = { t: Date.now() + 400 * 86_400_000 };
-    for (const [code, advance, warned] of [
-      ["PGRST202", 0, 1],
-      ["42883", MISSING_SWEEP_WARNING_MS / 2, 1],
-      ["PGRST202", MISSING_SWEEP_WARNING_MS, 2],
-    ] as const) {
-      clock.t += advance;
-      queue(job());
-      const queued = rpc.getMockImplementation()!;
-      rpc.mockImplementation(async (name, args) =>
-        name === "expire_waiting_bank_transfers"
-          ? { data: null, error: { code, message: "not found" } }
-          : queued(name, args)
-      );
-      await expect(run({ now: () => clock.t })).resolves.toMatchObject({ failed: [] });
-      // Logged, at most once an hour.
-      expect(missingWarnings()).toBe(warned);
-    }
-    warn.mockRestore();
-    queue(job());
-    const base = rpc.getMockImplementation()!;
-    rpc.mockImplementation(async (name, args) =>
-      name === "expire_waiting_bank_transfers"
-        ? { data: null, error: { code: "XX000" } }
-        : base(name, args)
-    );
-    const error = await run().catch((e) => e);
-    expect(error).toBeInstanceOf(OperationJobsIncompleteError);
-    expect(error.failed).toEqual(["sweep:expire_waiting_bank_transfers"]);
-    // Only the newest sweep may be missing: an older one missing still fails.
-    rpc.mockImplementation(async (name, args) =>
-      name === "run_slot_renewals" ? { data: null, error: { code: "PGRST202" } } : base(name, args)
-    );
-    expect((await run().catch((e) => e)).failed).toEqual(["sweep:run_slot_renewals"]);
-  });
-
-  it("warns when the expiry sweep left rows it could not change", async () => {
+  it("warns when the slot renewals left rows they could not change", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const base = rpc.getMockImplementation()!;
     rpc.mockImplementation(async (name, args) =>
-      name === "expire_waiting_bank_transfers"
-        ? {
-            data: {
-              expired: 3,
-              with_invoice: 1,
-              failed: 1,
-              failures: [{ transfer_id: id, sqlstate: "P0001" }],
-            },
-            error: null,
-          }
+      name === "run_slot_renewals"
+        ? { data: { moved: 3, failed: 1 }, error: null }
         : base(name, args)
     );
     await expect(run()).resolves.toMatchObject({ failed: [] });
-    const line = warn.mock.calls
-      .map(([text]) => String(text))
-      .find((text) => text.includes("Sweep left rows it could not change"));
-    // Each failed row is logged with its transfer id and SQLSTATE.
-    expect(line).toContain(id);
-    expect(line).toContain("P0001");
+    expect(
+      warn.mock.calls.some(([text]) => String(text).includes("Sweep left rows it could not change"))
+    ).toBe(true);
     warn.mockRestore();
   });
 
@@ -268,7 +208,7 @@ describe("independent steps", () => {
     const base = rpc.getMockImplementation()!;
     let releaseSweep!: () => void;
     rpc.mockImplementation(async (name, args) => {
-      if (name === "run_post_lifecycle") {
+      if (name === "run_slot_renewals") {
         await new Promise<void>((r) => (releaseSweep = r));
         return { data: {}, error: null };
       }
@@ -276,10 +216,9 @@ describe("independent steps", () => {
     });
     const pending = run();
     await vi.waitFor(() => expect(deliver).toHaveBeenCalledOnce());
-    expect(calls("sweep_sponsorships")).toHaveLength(0);
     releaseSweep();
     await expect(pending).resolves.toMatchObject({ succeeded: 1 });
-    expect(calls("approve_due_commissions")).toHaveLength(1);
+    expect(calls("run_slot_renewals")).toHaveLength(1);
   });
 
   it("still runs sweeps and privacy notices when the email claim fails", async () => {
@@ -1844,22 +1783,11 @@ describe("scoped schedules", () => {
       lost: 0,
       failed: [],
     });
-    expect(rpc.mock.calls.map(([name]) => name).filter((n) => SWEEPS.includes(n))).toEqual(
-      FIVE_MINUTE_SWEEPS
-    );
+    expect(rpc.mock.calls.map(([name]) => name).filter((n) => SWEEPS.includes(n))).toEqual(SWEEPS);
     expect(calls("claim_supported_notification_outbox")).toHaveLength(0);
     expect(deliver).not.toHaveBeenCalled();
     expect(lostRpc).toHaveBeenCalledWith("claim_lost_email_alert", { p_limit: 50 });
     expect(privacy).toHaveBeenCalled();
     expect(paymentAlerts).toHaveBeenCalledExactlyOnceWith(expect.any(Object));
-  });
-
-  it("hourly scope runs only the clean-ups", async () => {
-    queue(job());
-    expect(await run({ scope: "hourly" })).toMatchObject({ claimed: 0, failed: [] });
-    expect(rpc.mock.calls.map(([name]) => name)).toEqual(HOURLY_SWEEPS);
-    expect(lostRpc).not.toHaveBeenCalled();
-    expect(paymentAlerts).not.toHaveBeenCalled();
-    expect(privacy).not.toHaveBeenCalled();
   });
 });

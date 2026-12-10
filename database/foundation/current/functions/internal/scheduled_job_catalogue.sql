@@ -7,9 +7,12 @@ CREATE OR REPLACE FUNCTION internal.scheduled_job_catalogue()
  IMMUTABLE
  SET search_path TO 'pg_catalog'
 AS $function$
-  -- The timed Workers' schedules: wrangler.ops-jobs.toml (emails every
-  -- minute, sweeps every 5 minutes, clean-ups hourly),
-  -- wrangler.retention-cleanup.toml (hourly) and
+  -- The schedules: pg_cron runs the database-only sweeps every 5 minutes and
+  -- the database clean-ups hourly (internal.run_database_sweeps); the timed
+  -- Workers run the rest: wrangler.ops-jobs.toml (queued emails, slot
+  -- renewals, payment alerts and privacy notices every 5 minutes; requests
+  -- that queue emails also send them straight away),
+  -- wrangler.retention-cleanup.toml (storage clean-ups hourly) and
   -- wrangler.payment-cleanup.toml (every 10 minutes; the refund check daily).
   select v.job, v.every, v.late_after, v.ord from (values
     (1, 'slot_renewals', '5_minutes', interval '10 minutes'),
@@ -20,7 +23,7 @@ AS $function$
     (6, 'commissions', '5_minutes', interval '10 minutes'),
     (7, 'bank_transfer_expiry', '5_minutes', interval '10 minutes'),
     (8, 'package_add_invoices', '5_minutes', interval '10 minutes'),
-    (9, 'email_delivery', 'minute', interval '10 minutes'),
+    (9, 'email_delivery', '5_minutes', interval '10 minutes'),
     (10, 'payment_alerts', '5_minutes', interval '10 minutes'),
     (11, 'privacy_notices', '5_minutes', interval '10 minutes'),
     (12, 'retention', 'hour', interval '2 hours'),

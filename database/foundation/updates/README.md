@@ -100,8 +100,9 @@ preflight then reports the database ahead, and a forward fix is preferred.
 ## Quieter scheduled jobs, 10 December 2026
 
 `20261210020922_quieter_scheduled_jobs.sql` is pending (see the applied
-register). Three replaced function bodies; no command, argument, table, field or
-grant is added, removed or renamed (expand only).
+register). Three replaced function bodies, one new internal function and two
+pg_cron jobs; no api command, argument, table, field or grant is added, removed
+or renamed (expand only).
 
 - **Payment checks back off.** `internal.list_reconcilable_payments` lists a
   payment that is pending, failed, expired or cancelled again only after a gap
@@ -113,21 +114,37 @@ grant is added, removed or renamed (expand only).
   payment messages (`payment_completed`, `payment_reversed`,
   `payment_reconciliation_required`) before every other kind, so the email job
   claims all kinds in one call and keeps their priority.
+- **The database runs its own sweeps.** The update enables pg_cron (loaded on
+  Supabase) and adds `internal.run_database_sweeps(p_hourly)`, owned by postgres
+  and granted to no one. Job `vm_database_sweeps` (`1-59/5 * * * *`) runs the
+  post lifecycle, sponsorship, intro trial, commission, bank transfer expiry and
+  added-slots invoice sweeps; job `vm_database_cleanups` (`7 * * * *`) runs the
+  inbox, engagement, retention and form draft clean-ups and keeps
+  `cron.job_run_details` to 7 days. Each sweep goes through its api command, so
+  it records its run for the operations page as before; one that fails is rolled
+  back on its own and logged as a warning, and the others run. An advisory lock
+  keeps one run of each schedule at a time. The Workers keep what needs email,
+  Ozow, R2 or the partner's API (slot renewals, whose stuck package moves are
+  emailed, stay there).
 - **Schedules.** `internal.scheduled_job_catalogue` lists each job as it now
-  runs: the clean-ups (inbox purge, engagement purge, retention, form drafts,
-  evidence and media clean-up) hourly, late after 2 hours; the 5-minute sweeps,
-  payment alerts and privacy notices every 5 minutes, late after 10 minutes as
-  before.
+  runs: the clean-ups hourly, late after 2 hours; queued emails, the 5-minute
+  sweeps, payment alerts and privacy notices every 5 minutes, late after 10
+  minutes as before.
 
-**Order: website-first.** The live website's operations page accepts only the
-schedules it knows, and `hour` is new: merge and deploy, then apply straight
-after. Before it is applied the new website's single email claim still works
-(payment messages lose their priority for those minutes). Read-only preflight:
+**Order: apply-first.** Apply, then merge: the new website stops calling the
+database-only sweeps. Until it is deployed both run them; every sweep acts only
+on rows that are due, so the second run finds nothing to do. Between apply and
+deploy the live website's staff operations page cannot read the new `hour`
+schedule and shows its load error; it reads again once the website is deployed.
+Read-only preflight:
 `../preflight/20261210020922_quieter_scheduled_jobs.check.sql` (expect one
 summary row reading "quieter scheduled jobs: update not applied; payments to
-check: N"; after: "quieter scheduled jobs: already applied"). Rollback:
-`../rollback/20261210020922_quieter_scheduled_jobs.down.sql`. Behaviour test:
-`scripts/test-foundation-quieter-scheduled-jobs.mjs`.
+check: N; database sweeps scheduled: 0"; after: "already applied; ...; database
+sweeps scheduled: 2"; a problem row if pg_cron is not loaded). Rollback:
+`../rollback/20261210020922_quieter_scheduled_jobs.down.sql` (revert the website
+first; it removes the two jobs, the new function and pg_cron when no other job
+uses it). Behaviour test: `scripts/test-foundation-quieter-scheduled-jobs.mjs`,
+in a database that loads pg_cron as Supabase does.
 
 ## Staff social sharing tool, 6 December 2026
 
@@ -10454,8 +10471,8 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   matched the full replay (except the known schema grant difference)
 - `20261207071500_showroom_presentations_and_search_perf.sql`: pending;
   apply-first, opt-in showroom presentations and search query optimizations
-- `20261210020922_quieter_scheduled_jobs.sql`: pending; website-first, payment
-  checks back off, one email claim with payment messages first, hourly clean-up
-  schedules in the job catalogue
+- `20261210020922_quieter_scheduled_jobs.sql`: pending; apply-first, payment
+  checks back off, one email claim with payment messages first, pg_cron runs the
+  database-only sweeps, schedules in the job catalogue
 
 <!-- applied-register:end -->

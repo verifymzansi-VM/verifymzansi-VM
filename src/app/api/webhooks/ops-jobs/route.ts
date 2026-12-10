@@ -9,7 +9,7 @@ import { createLogger } from "@/lib/utils/logger";
 import { withExcludedApiSecurityHeaders } from "@/lib/utils/api-security-headers";
 
 const log = createLogger("OpsJobsWebhook");
-const VALID_SCOPES: ReadonlySet<OperationJobScope> = new Set(["all", "emails", "sweeps", "hourly"]);
+const VALID_SCOPES: ReadonlySet<OperationJobScope> = new Set(["all", "emails", "sweeps"]);
 
 function readScope(request: Request): OperationJobScope | null | "invalid" {
   const raw = request.headers.get("x-ops-jobs-scope")?.trim();
@@ -31,8 +31,8 @@ function authorized(request: Request): boolean {
  * POST /api/webhooks/ops-jobs
  *
  * Called on schedule by the verifymzansi-ops-jobs worker to run due operation
- * jobs (per-minute queued emails, staggered 5-minute sweeps and hourly
- * clean-ups, or all steps when X-Ops-Jobs-Scope is omitted). Authenticated with OPS_JOBS_SECRET;
+ * jobs (the queued-email safety net and staggered 5-minute sweeps, or all
+ * steps when X-Ops-Jobs-Scope is omitted). Authenticated with OPS_JOBS_SECRET;
  * refuses to run if the secret is not configured. Answers 500 when any step
  * failed, after every other step has run.
  */

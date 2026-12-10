@@ -16,6 +16,7 @@ import { applySteps } from "./lib/foundation-sql-lint.mjs";
 import {
   checkBodiesPreflightAndApply,
   ozowOpen,
+  psqlSessions,
   P30,
   runTwoAdminUpdateCheck,
 } from "./lib/foundation-staff-payment-world.mjs";
@@ -32,7 +33,7 @@ const BODIES = {
   ],
   "internal.scheduled_job_catalogue()": [
     "64487ac2aa106de196e413992e126488",
-    "55206c168ec94989085285788f34ae62",
+    "69cac13a017bb7ee1f654e9befa946c3",
   ],
 };
 const LABEL = "quieter scheduled jobs";
@@ -75,7 +76,7 @@ const KINDS = [
 ];
 
 await runTwoAdminUpdateCheck(
-  { update: UPDATE, label: "qsj", title: "Quieter scheduled jobs" },
+  { update: UPDATE, label: "qsj", title: "Quieter scheduled jobs", pgCron: true },
   async ({ database, check, kit, world, admin }) => {
     const { q, json, member, service, steps, index } = kit;
 
@@ -94,8 +95,10 @@ await runTwoAdminUpdateCheck(
     await checkBodiesPreflightAndApply(kit, database, check, {
       label: LABEL,
       bodies: BODIES,
-      notApplied: /^quieter scheduled jobs: update not applied; payments to check: \d+$/,
-      applied: /^quieter scheduled jobs: already applied; payments to check: \d+$/,
+      notApplied:
+        /^quieter scheduled jobs: update not applied; payments to check: \d+; database sweeps scheduled: 0$/,
+      applied:
+        /^quieter scheduled jobs: already applied; payments to check: \d+; database sweeps scheduled: 2$/,
       rows: 2,
     });
 
@@ -115,6 +118,71 @@ await runTwoAdminUpdateCheck(
           q(`select has_function_privilege('service_role','${signature}','execute');`),
           "t"
         );
+    });
+
+    await check("pg_cron schedules the database-only sweeps as postgres", () => {
+      const jobs = json(
+        `select jsonb_object_agg(jobname, jsonb_build_array(schedule, command, username, database, active)) from cron.job;`
+      );
+      assert.deepEqual(jobs, {
+        vm_database_sweeps: [
+          "1-59/5 * * * *",
+          "select internal.run_database_sweeps(false)",
+          "postgres",
+          "postgres",
+          true,
+        ],
+        vm_database_cleanups: [
+          "7 * * * *",
+          "select internal.run_database_sweeps(true); delete from cron.job_run_details where end_time < now() - interval '7 days'",
+          "postgres",
+          "postgres",
+          true,
+        ],
+      });
+      // The rest of the checks run the sweeps by hand, never on the clock.
+      q(`update cron.job set active=false;`);
+      for (const role of ["anon", "authenticated", "service_role"])
+        assert.equal(
+          q(
+            `select has_function_privilege('${role}','internal.run_database_sweeps(boolean)','execute');`
+          ),
+          "f",
+          role
+        );
+    });
+
+    await check("each database sweep runs and records its run for the operations page", () => {
+      const recorded = () =>
+        json(`select coalesce(jsonb_agg(job order by job), '[]') from private.scheduled_job_runs;`);
+      q(`delete from private.scheduled_job_runs;`);
+      assert.deepEqual(json(`select internal.run_database_sweeps(false);`), { failed: [] });
+      assert.deepEqual(recorded(), [
+        "bank_transfer_expiry",
+        "commissions",
+        "intro_trials",
+        "package_add_invoices",
+        "post_lifecycle",
+        "sponsorships",
+      ]);
+      q(`delete from private.scheduled_job_runs;`);
+      assert.deepEqual(json(`select internal.run_database_sweeps(true);`), { failed: [] });
+      assert.deepEqual(recorded(), ["engagement_purge", "form_drafts", "inbox_purge", "retention"]);
+      // The cleanup job's own statement runs too.
+      q(`delete from cron.job_run_details where end_time < now() - interval '7 days';`);
+    });
+
+    await check("one run of each schedule at a time", async () => {
+      const { session, sessionAfter } = psqlSessions(database);
+      const [held, second] = await Promise.all([
+        session(
+          `begin; select pg_advisory_xact_lock(hashtext('internal.run_database_sweeps'), 0); select pg_sleep(3); commit;`
+        ),
+        sessionAfter(1000, `select internal.run_database_sweeps(false);`),
+      ]);
+      assert.equal(held.status, 0, held.stderr);
+      assert.equal(second.status, 0, second.stderr);
+      assert.match(second.stdout, /"skipped": true/);
     });
 
     await check("payment checks back off with the payment's age", () => {
@@ -191,7 +259,7 @@ await runTwoAdminUpdateCheck(
         assert.deepEqual(jobs[job], ["hour", "02:00:00"], job);
       for (const job of ["slot_renewals", "payment_alerts", "privacy_notices"])
         assert.deepEqual(jobs[job], ["5_minutes", "00:10:00"], job);
-      assert.deepEqual(jobs.email_delivery, ["minute", "00:10:00"]);
+      assert.deepEqual(jobs.email_delivery, ["5_minutes", "00:10:00"]);
       assert.deepEqual(jobs.payment_checks, ["10_minutes", "00:40:00"]);
       assert.equal(Object.keys(jobs).length, 18);
     });

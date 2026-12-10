@@ -34,7 +34,7 @@ const LONDON = production.FOUNDATION_PROJECT_REF;
 
 describe("the timed Workers start the website's foundation jobs", () => {
   for (const [config, worker, route, schedule] of [
-    ["wrangler.ops-jobs.toml", "workers/ops-jobs.ts", "/api/webhooks/ops-jobs", "* * * * *"],
+    ["wrangler.ops-jobs.toml", "workers/ops-jobs.ts", "/api/webhooks/ops-jobs", "*/5 * * * *"],
     [
       "wrangler.retention-cleanup.toml",
       "workers/retention-cleanup.ts",
@@ -58,21 +58,20 @@ describe("the timed Workers start the website's foundation jobs", () => {
 });
 
 describe("the job code reaches only the foundation service client", () => {
-  it("the minute job runs the sponsorship and commission sweeps through it", () => {
+  it("the minute job runs the slot renewals through it", () => {
     const route = read("src/app/api/webhooks/ops-jobs/route.ts");
     expect(route).toContain("runFoundationOperationJobs");
     const jobs = read("src/lib/foundation/operation-jobs.ts");
-    expect(jobs).toMatch(/\["sweep_sponsorships", \{ p_limit: \d+ \}\]/);
-    expect(jobs).toMatch(/\["approve_due_commissions", \{ p_limit: \d+ \}\]/);
+    expect(jobs).toMatch(/\["run_slot_renewals", \{ p_limit: \d+ \}\]/);
     expect(jobs).toContain("service: FoundationServiceApi = createFoundationServiceApi()");
     for (const source of [route, jobs]) expect(source).not.toMatch(LEGACY_CLIENT);
   });
 
-  it("the 5-minute job runs the retention sweep through it", () => {
+  it("the hourly job runs the storage clean-up through it", () => {
     const route = read("src/app/api/internal/retention/run/route.ts");
     expect(route).toContain("runFoundationRetention");
     const jobs = read("src/lib/foundation/retention-jobs.ts");
-    expect(jobs).toContain('service.rpc("run_retention", { p_limit: 100 })');
+    expect(jobs).toContain('service.rpc("claim_media_cleanup", { p_limit: limit })');
     expect(jobs).toContain("service: FoundationServiceApi = createFoundationServiceApi()");
     for (const source of [route, jobs]) expect(source).not.toMatch(LEGACY_CLIENT);
   });

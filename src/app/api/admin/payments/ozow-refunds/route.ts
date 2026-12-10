@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { sendQueuedEmailsSoon } from "@/lib/foundation/send-queued-emails";
 import { z } from "zod";
 import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
 import {
@@ -144,7 +145,7 @@ async function readDashboardRefund(
  * payment job sends it.
  */
 export async function POST(request: NextRequest) {
-  return handleFoundationOwnerRoute({
+  const response = await handleFoundationOwnerRoute({
     request,
     log,
     action: "admin:ozow-refunds",
@@ -241,4 +242,5 @@ export async function POST(request: NextRequest) {
       };
     },
   });
+  return sendQueuedEmailsSoon(response);
 }

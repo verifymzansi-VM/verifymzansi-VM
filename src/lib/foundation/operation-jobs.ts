@@ -160,49 +160,15 @@ const SWEEPS = [
   // Posts move into a renewed slot's next period; renewal reminders are
   // queued (20261114093742_renew_slots_early.sql), and so are term-ending
   // notices and free credit reminders (20261122182304_free_credit_reminder.sql).
+  // It stays here, not in the database's scheduler, because the run's stuck
+  // package moves are emailed to staff. The sweeps that only change data
+  // (post lifecycle, sponsorships, intro trials, commissions, bank transfer
+  // expiry, added-slots invoices, inbox and engagement clean-ups) run in
+  // the database on pg_cron (20261210020922_quieter_scheduled_jobs.sql).
   ["run_slot_renewals", { p_limit: 100 }],
-  ["run_post_lifecycle", { p_limit: 100 }],
-  ["sweep_sponsorships", { p_limit: 100 }],
-  ["reconcile_intro_trials", { p_limit: 20 }],
-  ["approve_due_commissions", { p_limit: 20 }],
-  // Records the expiry (status, time, audit row) of bank transfers that have
-  // waited 14 days; the database treats them as expired already
-  // (20261118044440_bank_transfer_expiry.sql).
-  // At most 50 rows a run: each is its own subtransaction in the database.
-  ["expire_waiting_bank_transfers", { p_limit: 50 }],
-  // Voids unpaid added-slots invoices whose package has ended
-  // (20261120045404_package_add_slots.sql). Each row is its own subtransaction.
-  ["void_ended_package_add_invoices", { p_limit: 50 }],
 ] as const;
-// Pure clean-ups, hourly ("hourly" scope): nothing waits on them.
-const HOURLY_SWEEPS = [
-  ["purge_expired_inbox", { p_limit: 100 }],
-  // Old view and engaged-view marks, view salts and activity days, and
-  // waiting likes that are due (20261121100028_post_performance_stats.sql):
-  // its own job, outside the retention sweep.
-  ["purge_post_engagement", {}],
-] as const;
-// Sweeps an earlier database does not have yet: until their update is
-// applied, the missing command does not fail the run, but a warning is logged
-// (at most once an hour per sweep and worker instance) so it shows in the
-// Workers logs instead of passing silently.
-const LATER_SWEEPS: ReadonlySet<string> = new Set([
-  "expire_waiting_bank_transfers",
-  "void_ended_package_add_invoices",
-]);
-export const MISSING_SWEEP_WARNING_MS = 60 * 60 * 1000;
-const missingSweepWarnedAt = new Map<string, number>();
-const missingCommand = (error: { code?: string } | null) =>
-  error?.code === "PGRST202" || error?.code === "42883";
-// A sweep that reports rows it could not change (and, for the bank transfer
-// expiry, which rows with their SQLSTATE).
-const sweepFailures = z.object({
-  failed: z.number().int().min(0),
-  failures: z
-    .array(z.object({ transfer_id: z.uuid(), sqlstate: z.string().regex(/^[0-9A-Z]{5}$/) }))
-    .max(50)
-    .optional(),
-});
+// A sweep that reports rows it could not change.
+const sweepFailures = z.object({ failed: z.number().int().min(0) });
 
 const jobSchema = z
   .object({
@@ -326,7 +292,7 @@ const lostAlertSchema = z.object({
     )
     .max(LOST_ALERT_LIMIT),
 });
-export type OperationJobScope = "all" | "emails" | "sweeps" | "hourly";
+export type OperationJobScope = "all" | "emails" | "sweeps";
 
 export interface OperationJobOptions {
   /** Which subset of scheduled work to run (default "all"). */
@@ -368,11 +334,9 @@ export async function runFoundationOperationJobs(
   options: OperationJobOptions = {}
 ): Promise<OperationJobSummary> {
   const scope: OperationJobScope = options.scope ?? "all";
-  const sweepList = [
-    ...(scope === "all" || scope === "sweeps" ? SWEEPS : []),
-    ...(scope === "all" || scope === "hourly" ? HOURLY_SWEEPS : []),
-  ];
-  // Queued emails every minute; payment alerts, the daily payment summary,
+  const sweepList = scope === "all" || scope === "sweeps" ? SWEEPS : [];
+  // Queued emails (every 5 minutes, and straight after a request queues one:
+  // send-queued-emails.ts); payment alerts, the daily payment summary,
   // the lost-email alert and privacy notices with the 5-minute sweeps.
   const runOutbox = scope === "all" || scope === "emails";
   const runStaffNotices = scope === "all" || scope === "sweeps";
@@ -431,16 +395,7 @@ export async function runFoundationOperationJobs(
   const sweeps = (async () => {
     for (const [name, args] of sweepList) {
       const result = await call(name, args);
-      if (result.error && LATER_SWEEPS.has(name) && missingCommand(result.error)) {
-        const at = now();
-        if (
-          at - (missingSweepWarnedAt.get(name) ?? Number.NEGATIVE_INFINITY) >=
-          MISSING_SWEEP_WARNING_MS
-        ) {
-          missingSweepWarnedAt.set(name, at);
-          log.warn("Sweep command missing: its database update is not applied", { sweep: name });
-        }
-      } else if (result.error) fail(`sweep:${name}`);
+      if (result.error) fail(`sweep:${name}`);
       else {
         // Rows a sweep could not change are retried next run; say so.
         const failures = sweepFailures.safeParse(result.data);
@@ -448,7 +403,6 @@ export async function runFoundationOperationJobs(
           log.warn("Sweep left rows it could not change", {
             sweep: name,
             failed: failures.data.failed,
-            ...(failures.data.failures ? { rows: failures.data.failures } : {}),
           });
         if (name === "run_slot_renewals") stuckMoves = readPackageMoves(result.data);
       }

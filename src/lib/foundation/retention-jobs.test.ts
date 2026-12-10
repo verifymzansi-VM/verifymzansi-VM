@@ -107,9 +107,6 @@ function createWorld(
   const answer = (name: string, args: Record<string, unknown>, signal: AbortSignal) => {
     if (overrides[name]) return overrides[name](args, signal);
     switch (name) {
-      case "run_retention":
-      case "purge_frontend_form_drafts":
-        return { data: {}, error: null };
       case "claim_media_cleanup":
         return {
           data: claim(objects, args.p_limit as number).map((o) => ({
@@ -236,8 +233,9 @@ it("deletes a claimed object, its display variants and a held original in one ba
     p_object_id: object!.id,
     p_claim_token: object!.token,
   });
-  expect(world.rpc).toHaveBeenCalledWith("purge_frontend_form_drafts", { p_limit: 500 });
-  expect(world.rpc).toHaveBeenCalledWith("run_retention", { p_limit: 100 });
+  // The database runs its own retention and form draft sweeps (pg_cron).
+  expect(world.rpc).not.toHaveBeenCalledWith("run_retention", expect.anything());
+  expect(world.rpc).not.toHaveBeenCalledWith("purge_frontend_form_drafts", expect.anything());
   expect(world.stored.size).toBe(0);
   expect(logLine().level).toBe("info");
 });
@@ -263,19 +261,19 @@ it("stays within 40 subrequests per run and reports the backlog that remains", a
   const world = createWorld({ media: 500, evidence: 10 });
   const first = await world.run();
   expect(world.subrequests()).toBeLessThanOrEqual(CLEANUP_LIMITS.subrequests);
-  // 40 - 2 sweeps - 9 evidence (claim of 4, delete + acknowledgement each)
-  // - claim - batch delete in each bucket = 26 acknowledgements.
+  // 40 - 9 evidence (claim of 4, delete + acknowledgement each)
+  // - claim - batch delete in each bucket = 28 acknowledgements.
   expect(world.rpc).toHaveBeenCalledWith("claim_evidence_cleanup", { p_limit: 4 });
-  expect(world.rpc).toHaveBeenCalledWith("claim_media_cleanup", { p_limit: 26 });
+  expect(world.rpc).toHaveBeenCalledWith("claim_media_cleanup", { p_limit: 28 });
   expect(world.publicBatches()).toHaveLength(1);
-  expect(first).toEqual({ claimed: 30, deleted: 30, retrying: 0, backlog: "remaining" });
+  expect(first).toEqual({ claimed: 32, deleted: 32, retrying: 0, backlog: "remaining" });
 
   let runs = 1;
   while ((await world.run()).backlog === "remaining") runs++;
   expect(world.objects.every((o) => o.state === "deleted" && o.acknowledged === 1)).toBe(true);
   expect(world.stored.size).toBe(0);
-  // 500 objects at 26+ per run: about 19 runs, i.e. under 2 hours at one run every 5 minutes.
-  expect(runs).toBeLessThanOrEqual(19);
+  // 500 objects at 28+ per run: about 18 runs, i.e. under a day at one run an hour.
+  expect(runs).toBeLessThanOrEqual(18);
 });
 
 it("never spends more than the budget across every run of a long backlog", async () => {
@@ -484,13 +482,13 @@ it("falls back to one request per key when storage refuses the batch request, in
   world.storage.deleteMany.mockRejectedValue(new Error("batch reply names no requested key"));
   const result = await world.run();
   expect(world.subrequests()).toBeLessThanOrEqual(CLEANUP_LIMITS.subrequests);
-  // 40 - 2 sweeps - evidence claim - media claim - the two batches (one
-  // refused) = 34: four objects at seven deletes (five public keys, and the
+  // 40 - evidence claim - media claim - the two batches (one refused)
+  // = 36: four objects at seven deletes (five public keys, and the
   // private original and light copy) plus an acknowledgement each.
   expect(world.storage.deleteOne).toHaveBeenCalledTimes(28);
-  expect(result).toEqual({ claimed: 34, deleted: 4, retrying: 30, backlog: "remaining" });
+  expect(result).toEqual({ claimed: 36, deleted: 4, retrying: 32, backlog: "remaining" });
   expect(logLine()).toMatchObject({ level: "warn" });
-  expect(logLine().line).toMatch(/"batch_fallback".*"deferred":30.*"batchFallback":true/);
+  expect(logLine().line).toMatch(/"batch_fallback".*"deferred":32.*"batchFallback":true/);
 
   // Later runs try the batch again first and keep making progress either way.
   world.clock.at += LEASE_MS;
@@ -651,41 +649,6 @@ it("fails the run when a claim fails, after finishing the work it could do", asy
   expect(world.artifacts[0]!.state).toBe("deleted");
   expect(world.storage.deleteMany).not.toHaveBeenCalled();
   expect(logLine()).toMatchObject({ level: "warn" });
-});
-
-it.each([
-  ["run_retention", "retention_sweep"],
-  ["purge_frontend_form_drafts", "draft_purge"],
-])("still cleans storage when %s fails, then reports it", async (command, alert) => {
-  const world = createWorld({ media: 2, evidence: 1 });
-  world.overrides[command] = () => ({ data: null, error: { message: "statement timeout" } });
-  await expect(world.run()).rejects.toThrow("Storage cleanup run was incomplete");
-  expect(world.objects.every((o) => o.state === "deleted")).toBe(true);
-  expect(world.artifacts[0]!.state).toBe("deleted");
-  expect(logLine()).toMatchObject({ level: "warn" });
-  expect(logLine().line).toContain(`"${alert}"`);
-});
-
-it("raises an alert while account erasures are recorded as failed", async () => {
-  const world = createWorld({ media: 1 });
-  world.overrides.run_retention = () => ({
-    data: { accounts: { erased: 0, failed: 1, stuck: 2 } },
-    error: null,
-  });
-  await world.run();
-  expect(logLine()).toMatchObject({ level: "warn" });
-  expect(logLine().line).toContain('"account_erasure_errors"');
-  expect(logLine().line).toContain('"accountErasureErrors":2');
-  expect(world.objects.every((o) => o.state === "deleted")).toBe(true);
-});
-
-it("still cleans storage when a sweep request throws", async () => {
-  const world = createWorld({ media: 2 });
-  world.overrides.run_retention = () => {
-    throw new Error("network unavailable");
-  };
-  await expect(world.run()).rejects.toThrow("Storage cleanup run was incomplete");
-  expect(world.objects.every((o) => o.state === "deleted")).toBe(true);
 });
 
 it("logs counts only, never keys or identifiers", async () => {
@@ -950,10 +913,10 @@ describe("edge cache purge of removed media", () => {
 
   it("after a slow start-up, hanging purge requests still end in acknowledgements within the deadline", async () => {
     const world = createWorld({ media: 3 });
-    // The sweeps take 7 s; every purge request hangs until its 5 s timeout.
-    world.overrides.run_retention = () => {
+    // The evidence claim takes 7 s; every purge request hangs until its 5 s timeout.
+    world.overrides.claim_evidence_cleanup = () => {
       world.clock.at += 7_000;
-      return { data: {}, error: null };
+      return { data: [], error: null };
     };
     const started = world.clock.at;
     const edge = recordingPurge(world);
@@ -1009,10 +972,10 @@ describe("edge cache purge of removed media", () => {
     const small = createWorld({ media: 500 });
     const smallEdge = recordingPurge(small);
     await runWith(small, smallEdge);
-    // 40 - 2 sweeps - evidence claim - media claim - batch delete in each
-    // bucket - 3 purge requests = 31 acknowledgements (three fewer than
+    // 40 - evidence claim - media claim - batch delete in each bucket - 3
+    // purge requests = 33 acknowledgements (three fewer than
     // without the purge).
-    expect(small.rpc).toHaveBeenCalledWith("claim_media_cleanup", { p_limit: 31 });
+    expect(small.rpc).toHaveBeenCalledWith("claim_media_cleanup", { p_limit: 33 });
     expect(small.subrequests() + smallEdge.purge.mock.calls.length).toBeLessThanOrEqual(
       CLEANUP_LIMITS.subrequests
     );

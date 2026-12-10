@@ -1,8 +1,8 @@
 -- Quieter scheduled jobs (owner approved in words, 10 December 2026).
 --
 -- With no visitors the scheduled jobs made about 16,000 database requests a
--- day. Three changes, expand only (no command, argument, table, field or grant
--- is added, removed or renamed):
+-- day. Four changes, expand only (no api command, argument, table, field or
+-- grant is added, removed or renamed):
 -- 1. internal.list_reconcilable_payments (full body): a failed, expired,
 --    cancelled or pending payment is checked with the provider again with
 --    growing gaps instead of every 10 minutes for 14 days: every run in its
@@ -16,15 +16,26 @@
 --    now runs. The clean-ups (inbox purge, engagement purge, retention, form
 --    drafts, evidence and media clean-up) run hourly and are late after 2
 --    hours; the 5-minute sweeps, payment alerts and privacy notices say every
---    5 minutes (late after 10 minutes, unchanged).
+--    5 minutes (late after 10 minutes, unchanged), and so do queued emails:
+--    requests that queue an email now send it straight away, and the timed
+--    run is the safety net.
+-- 4. The database's own scheduler runs the sweeps that only change data
+--    (pg_cron, enabled here): new internal.run_database_sweeps runs the post
+--    lifecycle, sponsorship, intro trial, commission, bank transfer expiry and
+--    added-slots invoice sweeps every 5 minutes, and the inbox, engagement,
+--    retention and form draft clean-ups hourly, each through its api command
+--    so each records its run as before. Two pg_cron jobs call it:
+--    vm_database_sweeps (1-59/5 * * * *) and vm_database_cleanups (7 * * * *).
+--    The Workers keep what needs email, Ozow, R2 or the partner's API.
 --
--- ORDER: website-first. The live website's operations page reader accepts
--- only the schedules it knows, and 'hour' is new: merge and deploy, then apply
--- straight after. Until it is applied the website's single email claim still
--- works (payment messages simply lose their priority for those minutes), and
--- the hourly jobs read as late on the operations page after 30 minutes.
+-- ORDER: apply-first. Apply, then merge (the website then stops calling these
+-- sweeps). Until the website is deployed both run them; every sweep only acts
+-- on rows that are due, so a second run finds nothing to do (and the pg_cron
+-- runs are a minute apart from the Workers'). Between apply and deploy the live
+-- website's staff operations page cannot read the new 'hour' schedule and
+-- shows its load error; it reads again once the website is deployed.
 -- It refuses with 55000 unless each replaced function has its reviewed body
--- (or this update's).
+-- (or this update's), and the new function is absent (or this update's).
 -- Read-only preflight: ../preflight/20261210020922_quieter_scheduled_jobs.check.sql.
 -- Rollback: ../rollback/20261210020922_quieter_scheduled_jobs.down.sql.
 begin;
@@ -37,12 +48,15 @@ begin
   for body in select * from (values
       ('internal.list_reconcilable_payments(integer)', '1b57a44a8df95030317a71e46d90d2b7', '6401cd19f7ca9ddbd3c73432f4dfb4a6'),
       ('internal.claim_supported_notification_outbox(text[],integer)', '9fcd14913cb3c2c214b7b4c7eb88c296', '99fed9b1e005267a26bd402a04471132'),
-      ('internal.scheduled_job_catalogue()', '64487ac2aa106de196e413992e126488', '55206c168ec94989085285788f34ae62')
+      ('internal.scheduled_job_catalogue()', '64487ac2aa106de196e413992e126488', '69cac13a017bb7ee1f654e9befa946c3'),
+      ('internal.run_database_sweeps(boolean)', null, '3df9d31460620557b142f5fd6c360f01')
     ) v(sig, reviewed, applied) loop
-    case (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
-      when body.reviewed, body.applied then null;
-      else raise exception 'quieter scheduled jobs precondition: % is not the reviewed body', body.sig using errcode='55000';
-    end case;
+    if (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
+        is distinct from body.reviewed
+      and (select md5(replace(prosrc,E'\r\n',E'\n')) from pg_proc where oid=to_regprocedure(body.sig))
+        is distinct from body.applied then
+      raise exception 'quieter scheduled jobs precondition: % is not the reviewed body', body.sig using errcode='55000';
+    end if;
   end loop;
 end$$;
 
@@ -208,9 +222,12 @@ CREATE OR REPLACE FUNCTION internal.scheduled_job_catalogue()
  IMMUTABLE
  SET search_path TO 'pg_catalog'
 AS $function$
-  -- The timed Workers' schedules: wrangler.ops-jobs.toml (emails every
-  -- minute, sweeps every 5 minutes, clean-ups hourly),
-  -- wrangler.retention-cleanup.toml (hourly) and
+  -- The schedules: pg_cron runs the database-only sweeps every 5 minutes and
+  -- the database clean-ups hourly (internal.run_database_sweeps); the timed
+  -- Workers run the rest: wrangler.ops-jobs.toml (queued emails, slot
+  -- renewals, payment alerts and privacy notices every 5 minutes; requests
+  -- that queue emails also send them straight away),
+  -- wrangler.retention-cleanup.toml (storage clean-ups hourly) and
   -- wrangler.payment-cleanup.toml (every 10 minutes; the refund check daily).
   select v.job, v.every, v.late_after, v.ord from (values
     (1, 'slot_renewals', '5_minutes', interval '10 minutes'),
@@ -221,7 +238,7 @@ AS $function$
     (6, 'commissions', '5_minutes', interval '10 minutes'),
     (7, 'bank_transfer_expiry', '5_minutes', interval '10 minutes'),
     (8, 'package_add_invoices', '5_minutes', interval '10 minutes'),
-    (9, 'email_delivery', 'minute', interval '10 minutes'),
+    (9, 'email_delivery', '5_minutes', interval '10 minutes'),
     (10, 'payment_alerts', '5_minutes', interval '10 minutes'),
     (11, 'privacy_notices', '5_minutes', interval '10 minutes'),
     (12, 'retention', 'hour', interval '2 hours'),
@@ -235,5 +252,120 @@ AS $function$
 $function$;
 alter function internal.scheduled_job_catalogue() owner to postgres;
 revoke all on function internal.scheduled_job_catalogue() from public,anon,authenticated,service_role;
+
+-- 4. The database-only sweeps, run by pg_cron.
+CREATE OR REPLACE FUNCTION internal.run_database_sweeps(p_hourly boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+  v_results jsonb := '{}'::jsonb;
+  v_failed text[] := '{}'::text[];
+  v_row record;
+begin
+  -- The sweeps that only change data, run by pg_cron (database sweeps every
+  -- 5 minutes, clean-ups hourly) instead of the ops-jobs and retention
+  -- Workers. Each api command records its own run for the operations page
+  -- (internal.note_scheduled_job_run); one that fails is rolled back on its
+  -- own, logged, and shows as late there, and the others still run. One run
+  -- of each schedule at a time: pg_cron never starts a job while its last run
+  -- is going, and this lock also covers a run started by hand.
+  if not pg_try_advisory_xact_lock(hashtext('internal.run_database_sweeps'), case when p_hourly then 1 else 0 end) then
+    return jsonb_build_object('skipped', true);
+  end if;
+  if p_hourly then
+    begin
+      v_results := v_results || jsonb_build_object('inbox_purge', to_jsonb(api.purge_expired_inbox(1200)));
+    exception when others then
+      v_failed := v_failed || 'inbox_purge'::text;
+      raise warning 'database sweep % failed (%)', 'inbox_purge', sqlstate;
+    end;
+    begin
+      v_results := v_results || jsonb_build_object('engagement_purge', to_jsonb(api.purge_post_engagement()));
+    exception when others then
+      v_failed := v_failed || 'engagement_purge'::text;
+      raise warning 'database sweep % failed (%)', 'engagement_purge', sqlstate;
+    end;
+    begin
+      v_results := v_results || jsonb_build_object('retention', to_jsonb(api.run_retention(1200)));
+    exception when others then
+      v_failed := v_failed || 'retention'::text;
+      raise warning 'database sweep % failed (%)', 'retention', sqlstate;
+    end;
+    begin
+      v_results := v_results || jsonb_build_object('form_drafts', to_jsonb(api.purge_frontend_form_drafts(1000)));
+    exception when others then
+      v_failed := v_failed || 'form_drafts'::text;
+      raise warning 'database sweep % failed (%)', 'form_drafts', sqlstate;
+    end;
+  else
+    begin
+      v_results := v_results || jsonb_build_object('post_lifecycle', to_jsonb(api.run_post_lifecycle(100)));
+    exception when others then
+      v_failed := v_failed || 'post_lifecycle'::text;
+      raise warning 'database sweep % failed (%)', 'post_lifecycle', sqlstate;
+    end;
+    begin
+      v_results := v_results || jsonb_build_object('sponsorships', to_jsonb(api.sweep_sponsorships(100)));
+    exception when others then
+      v_failed := v_failed || 'sponsorships'::text;
+      raise warning 'database sweep % failed (%)', 'sponsorships', sqlstate;
+    end;
+    begin
+      v_results := v_results || jsonb_build_object('intro_trials', to_jsonb(api.reconcile_intro_trials(20)));
+    exception when others then
+      v_failed := v_failed || 'intro_trials'::text;
+      raise warning 'database sweep % failed (%)', 'intro_trials', sqlstate;
+    end;
+    begin
+      v_results := v_results || jsonb_build_object('commissions', to_jsonb(api.approve_due_commissions(20)));
+    exception when others then
+      v_failed := v_failed || 'commissions'::text;
+      raise warning 'database sweep % failed (%)', 'commissions', sqlstate;
+    end;
+    begin
+      v_results := v_results || jsonb_build_object('bank_transfer_expiry', to_jsonb(api.expire_waiting_bank_transfers(50)));
+    exception when others then
+      v_failed := v_failed || 'bank_transfer_expiry'::text;
+      raise warning 'database sweep % failed (%)', 'bank_transfer_expiry', sqlstate;
+    end;
+    begin
+      v_results := v_results || jsonb_build_object('package_add_invoices', to_jsonb(api.void_ended_package_add_invoices(50)));
+    exception when others then
+      v_failed := v_failed || 'package_add_invoices'::text;
+      raise warning 'database sweep % failed (%)', 'package_add_invoices', sqlstate;
+    end;
+  end if;
+  -- Rows a sweep could not change are tried again next run; say so.
+  for v_row in select key, value from jsonb_each(v_results) loop
+    if jsonb_typeof(v_row.value) = 'object' and coalesce((v_row.value->>'failed')::integer, 0) > 0 then
+      raise warning 'database sweep % left % rows it could not change', v_row.key, v_row.value->>'failed';
+    end if;
+    -- Account erasures that failed wait for staff (operations page).
+    if coalesce((v_row.value #>> '{accounts,stuck}')::integer, 0) > 0 then
+      raise warning 'database sweep % has % account erasures waiting for staff', v_row.key, v_row.value #>> '{accounts,stuck}';
+    end if;
+  end loop;
+  return jsonb_build_object('failed', to_jsonb(v_failed));
+end
+$function$;
+alter function internal.run_database_sweeps(boolean) owner to postgres;
+revoke all on function internal.run_database_sweeps(boolean) from public,anon,authenticated,service_role;
+
+do $$
+begin
+  -- pg_cron is loaded on Supabase. The local replays (PGlite, and the Docker
+  -- checks that do not load it) skip the schedule with a warning; the
+  -- preflight reports a database without it as a problem.
+  if not exists(select 1 from pg_available_extensions where name='pg_cron')
+     or coalesce(current_setting('shared_preload_libraries', true), '') !~ '(^|,)\s*pg_cron\s*(,|$)' then
+    raise warning 'quieter scheduled jobs: pg_cron is not loaded here; the database sweeps are not scheduled';
+    return;
+  end if;
+  execute 'create extension if not exists pg_cron';
+  execute format('select cron.schedule(%L, %L, %L)', 'vm_database_sweeps', '1-59/5 * * * *', 'select internal.run_database_sweeps(false)');
+  execute format('select cron.schedule(%L, %L, %L)', 'vm_database_cleanups', '7 * * * *', 'select internal.run_database_sweeps(true); delete from cron.job_run_details where end_time < now() - interval ''7 days''');
+end$$;
 
 commit;

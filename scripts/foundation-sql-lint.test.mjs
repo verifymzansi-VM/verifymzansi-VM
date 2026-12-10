@@ -53,6 +53,13 @@ test("the lint database only runs on a local Docker daemon, without any network"
     !args.some((arg) => ["-p", "--publish", "-P", "--publish-all", "--add-host"].includes(arg))
   );
   assert.ok(args.includes(LINT_IMAGE));
+  // pg_cron is loaded only for the checks that ask for it.
+  assert.ok(args.includes("shared_preload_libraries=plpgsql_check"));
+  const cronArgs = lintContainerArgs("vm-foundation-sql-lint-test", "pw", LINT_IMAGE, {
+    pgCron: true,
+  });
+  assert.ok(cronArgs.includes("shared_preload_libraries=plpgsql_check,pg_cron"));
+  assert.ok(cronArgs.includes("cron.database_name=postgres"));
   assert.match(LINT_IMAGE, /^ghcr\.io\/supabase\/postgres:17\.[0-9.]+@sha256:[0-9a-f]{64}$/);
   // The fallback is the same tag and digest on ECR Public.
   assert.equal(LINT_IMAGE_FALLBACK, LINT_IMAGE.replace(/^ghcr\.io\//, "public.ecr.aws/"));
