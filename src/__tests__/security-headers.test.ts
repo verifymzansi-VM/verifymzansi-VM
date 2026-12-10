@@ -116,6 +116,16 @@ describe("buildCsp", () => {
     expect(csp).toContain("https://cdn.example.com");
   });
 
+  it("lets the video prefetch read the media hosts (connect-src)", () => {
+    const connect = buildCsp("abc123")
+      .split("; ")
+      .find((value) => value.startsWith("connect-src "))!
+      .split(" ");
+    expect(connect).toContain("https://cdn.example.com");
+    expect(connect).toContain("https://media.verifymzansi.com");
+    expect(new Set(connect).size).toBe(connect.length);
+  });
+
   it("includes wss:// Supabase origin for Realtime WebSocket connections", () => {
     const csp = buildCsp(null);
     expect(csp).toContain("wss://test.supabase.co");

@@ -42,6 +42,10 @@ export function buildCsp(
     }
   }
 
+  const isNonProdOrStaging =
+    process.env.NODE_ENV !== "production" || process.env.ENVIRONMENT === "staging";
+  const stagingMediaHost = isNonProdOrStaging ? " https://media-staging.verifymzansi.com" : "";
+
   const connectSrcValues = [
     "'self'",
     // The FFmpeg worker fetches its decompressed core from a same-origin blob
@@ -49,6 +53,11 @@ export function buildCsp(
     "blob:",
     ...(supabaseOrigin ? [supabaseOrigin] : []),
     ...(supabaseWsOrigin ? [supabaseWsOrigin] : []),
+    // Video players warm the start of the next video with a byte-range fetch
+    // (src/lib/media/video-prefetch.ts); the media host's CORS allows it.
+    ...(cdnOrigin ? [cdnOrigin] : []),
+    "https://media.verifymzansi.com",
+    ...(stagingMediaHost ? [stagingMediaHost.trim()] : []),
     "https://*.ingest.us.sentry.io",
     "https://challenges.cloudflare.com",
     "https://static.cloudflareinsights.com",
@@ -63,7 +72,7 @@ export function buildCsp(
     connectSrcValues.splice(1, 0, "ws:", "wss:");
   }
 
-  const connectSrc = `connect-src ${connectSrcValues.join(" ")}`;
+  const connectSrc = `connect-src ${[...new Set(connectSrcValues)].join(" ")}`;
   // NOTE: 'strict-dynamic' is intentionally omitted. Cloudflare's edge
   // auto-injects scripts (Web Analytics beacon, Bot Management challenge-
   // platform) that cannot receive a nonce. With 'strict-dynamic' those
@@ -78,9 +87,6 @@ export function buildCsp(
     ? `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'${devEval} https://challenges.cloudflare.com https://static.cloudflareinsights.com`
     : `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${devEval} https://challenges.cloudflare.com https://static.cloudflareinsights.com`;
   const styleSrc = nonce ? `style-src 'self' 'nonce-${nonce}'` : "style-src 'self' 'unsafe-inline'";
-  const isNonProdOrStaging =
-    process.env.NODE_ENV !== "production" || process.env.ENVIRONMENT === "staging";
-  const stagingMediaHost = isNonProdOrStaging ? " https://media-staging.verifymzansi.com" : "";
   const devPreviewImgHost =
     process.env.NODE_ENV !== "production" || isPlaywrightTestMode()
       ? " https://images.unsplash.com"

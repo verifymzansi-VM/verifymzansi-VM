@@ -2,6 +2,7 @@ import type { FoundationPublicApi } from "./public-api";
 import { declareNotAvailable, notAvailable } from "./not-available";
 import { readPublicBusinessStickers } from "./business-seen";
 import {
+  FoundationSearchRejectedError,
   searchFoundationPresentedCards,
   foundationMediaUrl,
   foundationVideoUrl,
@@ -252,6 +253,12 @@ async function readCards(
       ...input,
       offset,
       limit: requested,
+    }).catch((error: unknown) => {
+      // A filter the database refuses is the visitor's bad filter (400), not
+      // an outage to retry (503).
+      if (error instanceof FoundationSearchRejectedError)
+        throw new MarketplaceQueryError("Invalid marketplace filters");
+      throw error;
     });
     if (result.items.some((row) => row.kind !== kind))
       throw new Error("Invalid public collection response");
@@ -281,6 +288,28 @@ export async function readPublicEngagement(
   } catch {
     return new Map();
   }
+}
+
+function listingField(category: string | undefined, name: string) {
+  return reference.listingFields.find(
+    (row) => row.category === category && (row.sourceKey === name || row.key === name)
+  );
+}
+
+/**
+ * The filter sheet sends a number field as one value ("3") or a minimum
+ * ("5+"), as the chosen frontend's search matched them; the database filters
+ * those fields (its range facets, the catalogue's number and money fields)
+ * by a range under its own key, money in cents. Null for any other field.
+ */
+function numberAttributeFilter(category: string | undefined, name: string, value: string) {
+  const field = listingField(category, name);
+  if (!field || (field.renderer !== "number" && field.renderer !== "money")) return null;
+  const match = /^(\d{1,9}(?:\.\d{1,2})?)(\+?)$/.exec(value.trim());
+  if (!match) throw new MarketplaceQueryError("Invalid range");
+  const amount = Number(match[1]) * (field.unit === "ZAR_cents" ? 100 : 1);
+  const bound = Math.round(amount * 100) / 100;
+  return { key: field.key, range: match[2] ? { min: bound } : { min: bound, max: bound } };
 }
 
 /** Translate the selected frontend's filters, never send legacy table names,
@@ -366,6 +395,20 @@ export function restoredCollectionSearch(
         const bounds = (attributes[range[1]!] ?? {}) as Record<string, number>;
         attributes[range[1]!] = { ...bounds, [range[2]!]: Number(value) };
         ranges.add(range[1]!);
+        return;
+      }
+      const number = numberAttributeFilter(category, key.slice(5), value);
+      if (number) {
+        attributes[number.key] = number.range;
+        return;
+      }
+      // Several ticked checklist options arrive comma-separated; the database
+      // matches a listing with any of them.
+      if (value.includes(",") && listingField(category, key.slice(5))?.renderer === "checklist") {
+        attributes[key.slice(5)] = value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
         return;
       }
       attributes[key.slice(5)] = value === "true" ? true : value === "false" ? false : value;
