@@ -301,6 +301,10 @@ test("the video's progress line is easy to grab and states the time and length",
 test("message rail opens a private enquiry and action labels stay plain", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/dev/immersive");
+  // The page is first drawn with one tabbed panel and switches to two side
+  // panels once the browser has checked the width; hovering before that
+  // leaves the pointer where the button used to be.
+  await expect(active(page).getByRole("complementary", { name: "Post overview" })).toBeVisible();
   const actions = page.getByRole("group", { name: "Post actions" });
   const message = actions.getByRole("button", { name: "Message account holder" });
   await message.hover();
