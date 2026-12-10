@@ -105,7 +105,11 @@ await runTwoAdminUpdateCheck(
       { category: "vehicles", attributes: { extras: "sunroof" } },
       { q: "Toyota" },
     ];
-    const answersBefore = unchanged.map(search);
+    // A relevance score includes how long ago the post was published, so it
+    // moves between two calls; compare everything else, order included.
+    const withoutScores = (answers) =>
+      JSON.parse(JSON.stringify(answers), (key, value) => (key === "score" ? undefined : value));
+    const answersBefore = withoutScores(unchanged.map(search));
     await check("before the update: a text field filter is refused", () => {
       fails(
         anon(
@@ -187,7 +191,7 @@ await runTwoAdminUpdateCheck(
     });
 
     await check("every other search answers as before", () => {
-      assert.deepEqual(unchanged.map(search), answersBefore);
+      assert.deepEqual(withoutScores(unchanged.map(search)), answersBefore);
     });
 
     await check("preflight after the update: applied", () => {
