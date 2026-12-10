@@ -151,11 +151,7 @@ output/
 /public/vendor/ffmpeg-core/*
 !/public/vendor/ffmpeg-core/NOTICE.txt
 
-# Maintained project audit skills and operator guides (vendor skills remain untouched).
-!.agents/skills/code-review-security-auditor/SKILL.md
-!.agents/skills/release-readiness-synthesizer/SKILL.md
-!.agents/skills/payment-auditor/SKILL.md
-!.agents/skills/kyc-auditor/SKILL.md
+# Maintained operator guides.
 !docs/audit-tools.md
 !docs/ozow-integration-guide.md
 !docs/ozow-payment-repair-rollout.md

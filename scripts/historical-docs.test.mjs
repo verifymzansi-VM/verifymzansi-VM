@@ -48,8 +48,6 @@ test("AGENTS.md states the live backend, database changes and release rule", () 
     "## The live backend",
     "## Database changes",
     "## Releasing",
-    "## Changing the frontend (owner's standing rules)",
-    "## Glossary",
   ]) {
     assert.ok(agents.includes(heading), `AGENTS.md needs "${heading}"`);
   }

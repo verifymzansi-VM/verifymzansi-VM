@@ -26,12 +26,6 @@ test("mixed staged files retain application and root-config checks", () => {
   }
 });
 
-test("maintained audit skills still receive formatting checks", () => {
-  const tasks = format([path.resolve(".agents/skills/code-review-security-auditor/SKILL.md")]);
-  assert.equal(tasks.length, 1);
-  assert.ok(tasks[0].includes("code-review-security-auditor/SKILL.md"));
-});
-
 test("a file outside the checkout cannot be added to a task", () => {
   assert.throws(() => script([path.resolve("..", "outside.ts")]), /outside the project/);
 });
