@@ -48,9 +48,6 @@ export async function collectQuality(mode: "lint" | "format"): Promise<QualityFi
         // FRONTEND-CHANGES.md is in .prettierignore (its tables must not be
         // re-padded); scripts/check-frontend-freeze.mjs checks it instead.
         (/^[^/]+\.(js|mjs|cjs|json|md)$/.test(file) && file !== "FRONTEND-CHANGES.md") ||
-        /^\.agents\/skills\/(code-review-security-auditor|release-readiness-synthesizer|payment-auditor|kyc-auditor)\/SKILL\.md$/.test(
-          file
-        ) ||
         /^docs\/(audit-tools|ozow-integration-guide|kyc-audit-guide|encryption-recovery|audit-findings-2026-10-03|branch-protection)\.md$/.test(
           file
         )

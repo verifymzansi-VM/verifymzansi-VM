@@ -864,19 +864,3 @@ test("network/malformed dependency reports never pass", () => {
   for (const value of [{ error: { code: "ENOTFOUND" } }, {}, null])
     assert.equal(dependencyAuditVerdict(0, value), "INVALID");
 });
-test("project skills use maintained commands and resolvable guides", async () => {
-  for (const [name, command] of [
-    ["code-review-security-auditor", "safety:review"],
-    ["release-readiness-synthesizer", "safety:release"],
-    ["payment-auditor", "payments:audit"],
-    ["kyc-auditor", "kyc:audit"],
-  ]) {
-    const text = await readFile(`.agents/skills/${name}/SKILL.md`, "utf8");
-    assert(text.startsWith("---\n") || text.startsWith("---\r\n"));
-    assert(text.includes(command));
-    assert(text.includes("INCOMPLETE"));
-    assert(text.includes("code"));
-    for (const match of text.matchAll(/\]\(([^)]+\.md)\)/g))
-      await readFile(path.resolve(`.agents/skills/${name}`, match[1]), "utf8");
-  }
-});

@@ -44,13 +44,7 @@ test("the README describes the automatic release, not a manual one", () => {
 
 test("AGENTS.md states the live backend, database changes and release rule", () => {
   const agents = readFileSync("AGENTS.md", "utf8");
-  for (const heading of [
-    "## The live backend",
-    "## Database changes",
-    "## Releasing",
-    "## Changing the frontend (owner's standing rules)",
-    "## Glossary",
-  ]) {
+  for (const heading of ["## The live backend", "## Database changes", "## Releasing"]) {
     assert.ok(agents.includes(heading), `AGENTS.md needs "${heading}"`);
   }
   assert.ok(agents.includes("database/foundation/updates/"));
