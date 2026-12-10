@@ -146,6 +146,39 @@ describe("restored marketplace reads", () => {
     });
   });
 
+  it("sends the filter sheet's number fields as the database's ranges", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: page([]), error: null });
+    await readRestoredCollection(
+      apiWith(rpc),
+      "listings",
+      new URLSearchParams({
+        category: "property",
+        attr_bedrooms: "5+",
+        attr_bathrooms: "2",
+        attr_levy_zar: "1500",
+        attr_furnished: "true",
+      })
+    );
+    expect(rpc.mock.calls[0]?.[1].p_request.attributes).toEqual({
+      bedrooms: { min: 5 },
+      bathrooms: { min: 2, max: 2 },
+      levy_cents: { min: 150000, max: 150000 },
+      furnished: true,
+    });
+  });
+
+  it("refuses a number field that is not a number", async () => {
+    const rpc = vi.fn();
+    await expect(
+      readRestoredCollection(
+        apiWith(rpc),
+        "listings",
+        new URLSearchParams({ category: "vehicles", attr_year: "recent" })
+      )
+    ).rejects.toBeInstanceOf(MarketplaceQueryError);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("loads page three directly with the server's complete count", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: page(

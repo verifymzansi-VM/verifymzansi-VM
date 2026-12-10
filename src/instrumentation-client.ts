@@ -18,6 +18,10 @@
 
 import type * as SentryNextjs from "@sentry/nextjs";
 import { sanitizeTelemetry, telemetryUrl } from "@/lib/security/telemetry-privacy";
+import { shareStyleNonce } from "@/lib/security/style-nonce";
+
+// Before any dialog can open: its scroll lock needs the page's CSP nonce.
+if (typeof document !== "undefined") shareStyleNonce();
 
 type SentryModule = typeof SentryNextjs;
 
