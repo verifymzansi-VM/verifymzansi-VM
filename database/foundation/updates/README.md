@@ -10521,8 +10521,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   186de04f6683692caf6c95014414383a; production fingerprint after it
   (fingerprint.sql, read-only, 08:22 UTC) matched the full replay (except the
   known schema grant difference)
-- `20261210104628_quieter_scheduled_jobs.sql`: pending; apply-first, payment
-  checks back off, one email claim with payment messages first, pg_cron runs the
-  database-only sweeps, schedules in the job catalogue
+- `20261210104628_quieter_scheduled_jobs.sql`: applied 2026-12-10 20:25 UTC;
+  apply-first, owner-approved, before PR #514 merged (20:25 UTC); whole file run
+  as-is in one transaction through the Supabase connector (execute_sql);
+  preflight before and after as expected: before
+  `update not applied; payments to check: 6; database sweeps scheduled: 0`,
+  after `already applied; payments to check: 6; database sweeps scheduled: 2`,
+  no problem rows; first vm_database_sweeps run at 20:26 UTC succeeded;
+  production fingerprint after it (fingerprint.sql, read-only, 20:30 UTC)
+  matched the full replay (except the known schema grant difference)
 
 <!-- applied-register:end -->
