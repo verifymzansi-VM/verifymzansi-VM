@@ -1,7 +1,11 @@
 /** @vitest-environment node */
 import { describe, expect, it, vi } from "vitest";
 import type { FoundationPublicApi } from "./public-api";
-import { searchFoundationPresentedCards, type FoundationCardPresentation } from "./public-cards";
+import {
+  FoundationPostsUnavailableError,
+  searchFoundationPresentedCards,
+  type FoundationCardPresentation,
+} from "./public-cards";
 import {
   MarketplaceQueryError,
   readRestoredCollection,
@@ -165,6 +169,51 @@ describe("restored marketplace reads", () => {
       levy_cents: { min: 150000, max: 150000 },
       furnished: true,
     });
+  });
+
+  it("sends several ticked checklist options as a list, one option as a value", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: page([]), error: null });
+    await readRestoredCollection(
+      apiWith(rpc),
+      "listings",
+      new URLSearchParams({
+        category: "property",
+        attr_security_features: "alarm, electric_fence",
+        attr_water_source: "borehole",
+        attr_garden: "private",
+      })
+    );
+    expect(rpc.mock.calls[0]?.[1].p_request.attributes).toEqual({
+      security_features: ["alarm", "electric_fence"],
+      water_source: "borehole",
+      garden: "private",
+    });
+  });
+
+  it("answers a filter the database refuses as a bad filter, not an outage", async () => {
+    const refused = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: "22023", message: "unknown attribute filter" },
+    });
+    await expect(
+      readRestoredCollection(
+        apiWith(refused),
+        "listings",
+        new URLSearchParams({ category: "vehicles", attr_make: "Toyota" })
+      )
+    ).rejects.toBeInstanceOf(MarketplaceQueryError);
+
+    const down = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: "57014", message: "canceling statement due to statement timeout" },
+    });
+    const failure = await readRestoredCollection(
+      apiWith(down),
+      "listings",
+      new URLSearchParams({ category: "vehicles" })
+    ).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(FoundationPostsUnavailableError);
+    expect(failure).not.toBeInstanceOf(MarketplaceQueryError);
   });
 
   it("refuses a number field that is not a number", async () => {

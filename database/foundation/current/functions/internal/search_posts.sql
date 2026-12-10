@@ -45,6 +45,8 @@ declare
   v_attrs jsonb := '{}';
   v_contains jsonb := '{}';
   v_ranges jsonb := '[]';
+  v_texts jsonb := '[]'::jsonb;
+  v_any jsonb := '[]'::jsonb;
   v_signature text;
   v_cursor jsonb;
   v_after_at timestamptz;
@@ -226,10 +228,33 @@ begin
     for attr in select e.key, e.value from jsonb_each(v_attrs) e loop
       select cf.* into f from private.category_fields cf
         where cf.category_key = v_category and cf.key = attr.key and cf.facet_kind is not null;
-      if not found then raise exception 'unknown attribute filter' using errcode = '22023'; end if;
+      if not found then
+        -- A text or combobox field (make, brand, colour, ...) is not a facet:
+        -- it matches a case-insensitive part of the listing's own value, as
+        -- the chosen frontend's search matched it. Listing fields are public.
+        select cf.* into f from private.category_fields cf
+          where cf.category_key = v_category and cf.key = attr.key and cf.renderer in ('text', 'combobox');
+        if not found then raise exception 'unknown attribute filter' using errcode = '22023'; end if;
+        if jsonb_typeof(attr.value) <> 'string' or length(btrim(attr.value #>> '{}')) not between 1 and 200 then
+          raise exception 'text filter expected' using errcode = '22023';
+        end if;
+        v_texts := v_texts || jsonb_build_array(jsonb_build_object('key', attr.key,
+          'value', lower(btrim(attr.value #>> '{}'))));
+        continue;
+      end if;
       if f.facet_kind = 'boolean' then
         if jsonb_typeof(attr.value) <> 'boolean' then raise exception 'boolean filter expected' using errcode = '22023'; end if;
         v_contains := v_contains || jsonb_build_object(attr.key, attr.value);
+      elsif f.facet_kind = 'contains' and jsonb_typeof(attr.value) = 'array' then
+        -- Several ticked options match a listing with any of them, as the
+        -- chosen frontend's search matched them.
+        if jsonb_array_length(attr.value) not between 1 and 20 or exists(select 1
+            from jsonb_array_elements(attr.value) o
+            where jsonb_typeof(o) <> 'string' or not coalesce(f.validation->'enum' ? (o #>> '{}')
+              or f.validation->'items'->'enum' ? (o #>> '{}'), false)) then
+          raise exception 'unknown attribute choice' using errcode = '22023';
+        end if;
+        v_any := v_any || jsonb_build_array(jsonb_build_object('key', attr.key, 'values', attr.value));
       elsif f.facet_kind in ('choice', 'contains') then
         if jsonb_typeof(attr.value) <> 'string' or not coalesce(f.validation->'enum' ? (attr.value #>> '{}')
             or f.validation->'items'->'enum' ? (attr.value #>> '{}'), false) then
@@ -321,6 +346,12 @@ begin
       and (v_min is null or d.price_cents >= v_min)
       and (v_max is null or d.price_cents <= v_max)
       and (v_contains = '{}' or d.facets @> v_contains)
+      and not exists(select 1 from jsonb_array_elements(v_any) a
+        where not exists(select 1 from jsonb_array_elements_text(a->'values') v
+          where d.facets->(a->>'key') ? v))
+      and (v_texts = '[]' or exists(select 1 from private.listing_details ld
+        where ld.post_id=d.post_id and not exists(select 1 from jsonb_array_elements(v_texts) t
+          where strpos(lower(coalesce(ld.attributes->>(t->>'key'), '')), t->>'value') = 0)))
       and not exists (
         select 1 from jsonb_array_elements(v_ranges) r
         where not (jsonb_typeof(d.facets->(r->>'key')) = 'number'

@@ -11499,6 +11499,44 @@
       ]
     },
     {
+      "id": "LIM-SQL-search-text-filter-length",
+      "title": "Public search: a filter on a text field (make, brand, ...) 1 to 200 characters",
+      "value": "1 to 200",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "if jsonb_typeof(attr.value) <> 'string' or length(btrim(attr.value #>> '{}')) not between 1 and 200 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-text-attribute-filters.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-search-checklist-options",
+      "title": "Public search: 1 to 20 ticked options in one checklist filter",
+      "value": "1 to 20",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "if jsonb_array_length(attr.value) not between 1 and 20 or exists(select 1"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-text-attribute-filters.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-SQL-search-request-size",
       "title": "Public search: request at most 4 KB",
       "value": 4096,
