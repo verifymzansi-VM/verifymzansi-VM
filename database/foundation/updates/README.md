@@ -140,7 +140,9 @@ again once the website is deployed. Read-only preflight:
 `../preflight/20261210104628_quieter_scheduled_jobs.check.sql` (expect one
 summary row reading "quieter scheduled jobs: update not applied; payments to
 check: N; database sweeps scheduled: 0"; after: "already applied; ...; database
-sweeps scheduled: 2"; a problem row if pg_cron is not loaded). Rollback:
+sweeps scheduled: 2"; a problem row if pg_cron is not available, or if after the
+update fewer than two jobs are active; the update itself fails where pg_cron
+cannot be created). Rollback:
 `../rollback/20261210104628_quieter_scheduled_jobs.down.sql` (revert the website
 first; it removes the two jobs and the new function, and leaves pg_cron
 enabled). Behaviour test: `scripts/test-foundation-quieter-scheduled-jobs.mjs`,

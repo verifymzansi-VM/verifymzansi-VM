@@ -356,20 +356,15 @@ revoke all on function internal.run_database_sweeps(boolean) from public,anon,au
 
 do $$
 begin
-  -- pg_cron is loaded on Supabase. The local replays (PGlite, and the Docker
-  -- checks that do not load it) skip the schedule with a warning; the
-  -- preflight reports a database without it as a problem. No server setting
-  -- is read: creating the extension fails where the library is not loaded.
-  if not exists(select 1 from pg_available_extensions where name='pg_cron') then
-    raise warning 'quieter scheduled jobs: pg_cron is not available here; the database sweeps are not scheduled';
+  -- pg_cron is loaded on Supabase, and the Workers no longer run these
+  -- sweeps, so a database without it fails the update. Only the local
+  -- replays without pg_cron (PGlite, and the Docker checks that do not load
+  -- it) set vm.allow_no_cron=on, and skip the schedule with a warning.
+  if coalesce(current_setting('vm.allow_no_cron', true), '') = 'on' then
+    raise warning 'quieter scheduled jobs: local replay without pg_cron; the database sweeps are not scheduled';
     return;
   end if;
-  begin
-    execute 'create extension if not exists pg_cron';
-  exception when others then
-    raise warning 'quieter scheduled jobs: pg_cron is not loaded here (%); the database sweeps are not scheduled', sqlerrm;
-    return;
-  end;
+  execute 'create extension if not exists pg_cron';
   execute format('select cron.schedule(%L, %L, %L)', 'vm_database_sweeps', '1-59/5 * * * *', 'select internal.run_database_sweeps(false)');
   execute format('select cron.schedule(%L, %L, %L)', 'vm_database_cleanups', '7 * * * *', 'select internal.run_database_sweeps(true); delete from cron.job_run_details where end_time < now() - interval ''7 days''');
 end$$;

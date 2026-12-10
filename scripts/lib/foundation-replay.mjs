@@ -61,6 +61,9 @@ export async function replayFoundation({ root = process.cwd(), extraSql = [], th
     updates = updates.slice(0, updates.indexOf(through) + 1);
   }
   const db = new PGlite({ extensions: { pg_trgm } });
+  // PGlite has no pg_cron: the update that schedules the database sweeps
+  // skips them only because this setting says so.
+  await db.exec("set vm.allow_no_cron = 'on'");
   const apply = async (label, sql) => {
     try {
       await db.exec(sql);

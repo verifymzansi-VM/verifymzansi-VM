@@ -23,7 +23,10 @@ state as (
   select
     count(*) filter (where body is not distinct from reviewed) as reviewed,
     count(*) filter (where body = updated) as updated,
-    count(*) as total
+    count(*) as total,
+    case when to_regclass('cron.job') is null then 0 else
+      (xpath('/row/n/text()', query_to_xml('select count(*) as n from cron.job where active and jobname in (''vm_database_sweeps'',''vm_database_cleanups'')', false, true, '')))[1]::text::int end
+      as scheduled
   from bodies
 )
 select 'summary' as kind,
@@ -34,8 +37,7 @@ select 'summary' as kind,
     || '; payments to check: ' || (select count(*) from private.payments
       where status in ('pending','failed','expired','cancelled') and provider_request_id is not null
         and created_at > statement_timestamp() - interval '14 days')
-    || '; database sweeps scheduled: ' || case when to_regclass('cron.job') is null then '0' else
-      (xpath('/row/n/text()', query_to_xml('select count(*) as n from cron.job where active and jobname in (''vm_database_sweeps'',''vm_database_cleanups'')', false, true, '')))[1]::text end
+    || '; database sweeps scheduled: ' || s.scheduled
     as detail
 from state s
 union all
@@ -43,9 +45,11 @@ select 'problem', sig || ' is neither the reviewed body nor the update''s (md5 '
     || coalesce(body, 'missing') || '); do not apply the update'
   from bodies where body is distinct from reviewed and body is distinct from updated
 union all
-select 'problem', 'pg_cron is not loaded in this database, so the database sweeps would not be scheduled; do not apply the update'
-  -- pg_settings hides a setting the role may not read instead of failing:
-  -- only a visible setting without pg_cron counts as a problem.
+select 'problem', 'pg_cron is not available in this database, so the database sweeps cannot be scheduled; do not apply the update'
   where not exists(select 1 from pg_available_extensions where name = 'pg_cron')
-    or exists(select 1 from pg_settings where name = 'shared_preload_libraries'
-      and setting !~ '(^|,)\s*pg_cron\s*(,|$)');
+union all
+-- After the update both jobs must be scheduled and active: the Workers no
+-- longer run these sweeps.
+select 'problem', 'the database sweeps are not scheduled (' || s.scheduled
+    || ' of 2 pg_cron jobs active); the sweeps are not running'
+  from state s where s.updated = s.total and s.scheduled < 2;

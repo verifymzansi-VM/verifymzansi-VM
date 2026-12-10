@@ -113,7 +113,10 @@ export function lintContainerArgs(name, password, image = LINT_IMAGE, { pgCron =
     // pg_cron (as on Supabase) only for the checks that ask for it: its
     // scheduled jobs would otherwise run in the middle of other checks.
     `shared_preload_libraries=plpgsql_check${pgCron ? ",pg_cron" : ""}`,
-    ...(pgCron ? ["-c", "cron.database_name=postgres"] : []),
+    // Without it, the update that schedules the database sweeps skips them
+    // only because this setting says so (production has pg_cron and fails
+    // the update without it).
+    ...(pgCron ? ["-c", "cron.database_name=postgres"] : ["-c", "vm.allow_no_cron=on"]),
     "-c",
     "session_preload_libraries=",
     "-c",
