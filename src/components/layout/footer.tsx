@@ -5,6 +5,7 @@ import { SaFlagStripe } from "@/components/brand/sa-flag-stripe";
 import { BrandShield } from "@/components/shared/brand-shield";
 import { getServerPublicRuntimeConfig } from "@/lib/public-runtime-config";
 import { OfficialSocialLinks } from "@/components/shared/official-social-links";
+import { PaymentAndIdPartners } from "./payment-and-id-partners";
 
 const footerSections = [
   {
@@ -171,6 +172,8 @@ export function Footer({ showPostBand = true }: FooterProps = {}) {
             className="col-span-2 sm:col-span-4 lg:col-span-1"
           />
         </div>
+
+        <PaymentAndIdPartners />
 
         <div className="mt-10 flex flex-col-reverse items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs text-white/50 sm:flex-row sm:items-center">
           <p>&copy; {currentYear} VerifyMzansi. All rights reserved.</p>

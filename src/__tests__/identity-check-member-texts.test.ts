@@ -19,9 +19,21 @@ const root = join(__dirname, "..");
  * provider" of the Didit plan, appendix D), and on the two legal pages that
  * must name every provider: the Privacy Policy and the PAIA manual (POPIA
  * section 18 and settled legal answers D3 and D4).
+ *
+ * Owner decision, 11 Dec 2026: members are told who checks their ID before
+ * they start, so Didit is also named where verification is explained (the
+ * ID step, Trust & Safety, Advertise) and its logo shows in the footer and on the ID step. The
+ * list stays closed: a new place that names Didit is a deliberate change.
  */
 const CONSENT_STEP = join("app", "verification", "independent-check.tsx");
 const LEGAL_PAGES = [join("app", "privacy", "page.tsx"), join("app", "paia", "page.tsx")];
+const EXPLAINING_PAGES = [
+  join("app", "verification", "verification-ui.tsx"),
+  join("app", "trust-safety", "page.tsx"),
+  join("app", "advertise", "page.tsx"),
+  join("components", "layout", "payment-and-id-partners.tsx"),
+  join("components", "shared", "partner-logo.tsx"),
+];
 const memberSources = [join(root, "app"), join(root, "components")];
 const staffOrServer = [
   join(root, "app", "admin"),
@@ -39,13 +51,13 @@ function files(dir: string): string[] {
 }
 
 describe("automatic ID checks, member side", () => {
-  it("names the provider only on the consent step and the legal pages of member pages, help and shared components", () => {
+  it("names the provider only on the consent step, the legal pages and the pages that explain verification", () => {
     const sources = memberSources.flatMap(files);
     expect(sources.some((path) => path.includes(`${sep}help${sep}verification`))).toBe(true);
     const naming = sources
       .filter((path) => /didit/i.test(readFileSync(path, "utf8")))
       .map((path) => relative(root, path));
-    expect(naming.sort()).toEqual([CONSENT_STEP, ...LEGAL_PAGES].sort());
+    expect(naming.sort()).toEqual([CONSENT_STEP, ...LEGAL_PAGES, ...EXPLAINING_PAGES].sort());
   });
 
   it("names the provider on the consent step with links to its two notices", () => {

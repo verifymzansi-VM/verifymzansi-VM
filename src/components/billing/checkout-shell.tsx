@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LockKeyhole } from "lucide-react";
 import { BrandLogo } from "@/components/shared/brand-logo";
+import { PartnerLogo } from "@/components/shared/partner-logo";
 
 /** The checkout pages' frame: the logo and "Secure checkout" bar, and the
  * patterned main area the checkout card sits in. */
@@ -16,9 +17,12 @@ export function CheckoutShell({ children }: { children: React.ReactNode }) {
           >
             <BrandLogo size="sm" />
           </Link>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm">
+          {/* Ozow's logo where people pay. On phones the words give way to the
+              lock and the logo, which fit beside our own logo. */}
+          <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground sm:text-sm">
             <LockKeyhole aria-hidden="true" className="h-4 w-4 text-link" />
-            Secure checkout
+            <span className="sr-only sm:not-sr-only">Secure checkout by</span>
+            <PartnerLogo partner="ozow" />
           </span>
         </div>
       </header>

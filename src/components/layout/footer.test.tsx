@@ -34,6 +34,22 @@ describe("Footer", () => {
     expect(screen.queryByRole("link", { name: /LinkedIn/ })).not.toBeInTheDocument();
   });
 
+  it("shows the payment and ID check partners' logos with their roles, and no links", () => {
+    render(<Footer />);
+
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Payment and ID check partners" })
+    ).toBeInTheDocument();
+    const ozow = screen.getByRole("img", { name: "Ozow" });
+    const didit = screen.getByRole("img", { name: "Didit" });
+    expect(ozow).toHaveAttribute("src", "/images/partners/ozow-logo.png");
+    expect(didit).toHaveAttribute("src", "/images/partners/didit-logo-colour.svg");
+    expect(screen.getByText("Secure payments")).toBeInTheDocument();
+    expect(screen.getByText("ID checks, with our team")).toBeInTheDocument();
+    expect(ozow.closest("a")).toBeNull();
+    expect(didit.closest("a")).toBeNull();
+  });
+
   it("uses a set environment URL in place of the built-in one", () => {
     vi.stubEnv("NEXT_PUBLIC_VERIFYMZANSI_FACEBOOK_URL", "https://www.facebook.com/verifymzansi");
 
