@@ -124,8 +124,9 @@ it("tells a member their ID check was accepted and links verification", async ()
   expect((await response.json()).notifications).toEqual([
     {
       id,
-      title: "Your ID check was accepted",
-      message: "Your identity is verified. Open verification to see any steps that remain.",
+      title: "Your ID is reviewed",
+      message:
+        "Your account now shows the ID reviewed badge. Open verification to see your badges and any steps that remain.",
       href: "/verification",
       type: "success",
       read: false,
@@ -290,4 +291,112 @@ it("leaves out a notice of a kind this release does not know instead of failing 
   expect(body.notifications.map((n: { id: string }) => n.id)).toEqual([id]);
   // The badge counts only what the list shows.
   expect(body.unreadCount).toBe(1);
+});
+it("says which badge a business check notice is about and what happened, and links verification", async () => {
+  const business = "44444444-4444-4444-8444-444444444444";
+  const check = (n: number, extra: Record<string, unknown>) => ({
+    ...notice,
+    id: `5555555${n}-5555-4555-8555-555555555555`,
+    kind: "business_check_update",
+    warning_reason: null,
+    post_id: business,
+    post_title: "Ndlovu Plumbing",
+    ...extra,
+  });
+  rpc.mockResolvedValueOnce({
+    data: {
+      items: [
+        check(1, { check_kind: "seen", check_outcome: "approved" }),
+        check(2, { check_kind: "cipc", check_outcome: "not_approved" }),
+        check(3, { check_kind: "cipc_link", check_outcome: "approved" }),
+        check(4, {
+          check_kind: "seen",
+          check_outcome: "visit_booked",
+          check_visit_at: "2026-12-18T08:00:00+00:00",
+        }),
+        check(5, { check_kind: "cipc", check_outcome: "message" }),
+        check(6, { check_kind: "seen", check_outcome: "removed" }),
+        check(7, { check_kind: "seen", check_outcome: "visit_cancelled" }),
+        // Made before the database recorded what happened.
+        check(8, {}),
+      ],
+      unread_count: 8,
+    },
+    error: null,
+  });
+  const response = await handleRestoredNotifications(
+    new NextRequest("https://verifymzansi.com/api/notifications"),
+    "GET"
+  );
+  expect(response.status).toBe(200);
+  const shown = (await response.json()).notifications as Array<Record<string, string>>;
+  expect(shown.map((n) => n.href)).toEqual(Array(8).fill("/verification"));
+  expect(shown.map((n) => [n.title, n.type])).toEqual([
+    ["Seen by VerifyMzansi badge approved", "success"],
+    ["CIPC registered check not approved", "warning"],
+    ["CIPC registered badge approved", "success"],
+    ["Seen by VerifyMzansi check booked", "info"],
+    ["Message about your CIPC registered check", "info"],
+    ["Seen by VerifyMzansi badge removed", "warning"],
+    ["Seen by VerifyMzansi booking changed", "warning"],
+    ["Business verification update", "info"],
+  ]);
+  expect(shown[0].message).toBe(
+    "\u201cNdlovu Plumbing\u201d now shows the Seen by VerifyMzansi badge."
+  );
+  expect(shown[2].message).toContain("linked to your main company profile");
+  // 10:00 in South Africa.
+  expect(shown[3].message).toMatch(/18 Dec 2026.*10:00 \(South African time\)/);
+  expect(shown[7].message).toBe("Open verification to see the details.");
+});
+it("shows the events that were email-only in the bell", async () => {
+  const business = "66666666-6666-4666-8666-666666666666";
+  const item = (n: number, extra: Record<string, unknown>) => ({
+    ...notice,
+    id: `7777777${n}-7777-4777-8777-777777777777`,
+    warning_reason: null,
+    ...extra,
+  });
+  rpc.mockResolvedValueOnce({
+    data: {
+      items: [
+        item(1, {
+          kind: "sticker_renewal_reminder",
+          post_id: business,
+          post_title: "Ndlovu Plumbing",
+          check_kind: "cipc",
+          check_ends_at: "2027-01-10T08:00:00+00:00",
+        }),
+        item(2, { kind: "term_ending_notice" }),
+        item(3, { kind: "free_credit_reminder" }),
+        item(4, { kind: "package_team_invite" }),
+        item(5, { kind: "organisation_membership_ending", organisation_name: "Zululand Chamber" }),
+        item(6, {
+          kind: "organisation_registration_decided",
+          organisation_name: "Zululand Chamber",
+          organisation_slug: "zululand-chamber",
+        }),
+      ],
+      unread_count: 6,
+    },
+    error: null,
+  });
+  const response = await handleRestoredNotifications(
+    new NextRequest("https://verifymzansi.com/api/notifications"),
+    "GET"
+  );
+  expect(response.status).toBe(200);
+  const shown = (await response.json()).notifications as Array<Record<string, string>>;
+  expect(shown.map((n) => [n.title, n.href])).toEqual([
+    ["Your badge needs renewing soon", `/dashboard/businesses/${business}/verification`],
+    ["Your paid term is ending", "/dashboard/slots"],
+    ["Your free credits end soon", "/dashboard/slots"],
+    ["You were added to a package team", "/dashboard/slots"],
+    ["Your organisation membership ends soon", "/dashboard/affiliations"],
+    ["Your institution registration was reviewed", "/dashboard/organisation/zululand-chamber"],
+  ]);
+  expect(shown[0].message).toMatch(
+    /^The CIPC registered badge on \u201cNdlovu Plumbing\u201d ends on .*10 Jan 2027.*\(South African time\)/
+  );
+  expect(shown[4].message).toContain("Zululand Chamber");
 });

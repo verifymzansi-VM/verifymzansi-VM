@@ -15,6 +15,14 @@ begin
     case when new.edit_id is null then case when new.decision='approve' then 'post_approved' else 'post_rejected' end
       else case when new.decision='approve' then 'post_changes_approved' else 'post_changes_rejected' end end,
     coalesce(new.edit_id,new.post_id),new.post_id,null);
+  -- 20261211133000: a decision that is not an approval is also emailed, once,
+  -- naming the live post; the reason stays behind sign-in.
+  if new.decision<>'approve' then
+    insert into private.outbox_events(kind,subject_id,owner_id,dedupe_key)
+      values(case when new.edit_id is null then 'post_rejected' else 'post_changes_rejected' end,
+        new.post_id,owner,'post_moderation:'||new.id)
+      on conflict(dedupe_key) do nothing;
+  end if;
   return null;
 end;
 $function$;

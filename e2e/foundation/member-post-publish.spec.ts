@@ -559,7 +559,7 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
     }
     expect(outboxState(outboxId)).toEqual({ processed: true, attempts: 1, error: null });
     const mail = await caughtMailFor(member.email, `foundation-outbox/${outboxId}`);
-    expect(mail.subject).toBe("Identity review completed");
+    expect(mail.subject).toBe("Your ID is reviewed");
     expect(outside).toEqual([]);
   });
 

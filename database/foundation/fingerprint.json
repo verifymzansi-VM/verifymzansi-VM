@@ -33,26 +33,28 @@
       "row_level_security": "399097bfc741beb3a4c85b143295f72e",
       "triggers": "a940a8dae8eefd39864d1ba73ef4dd16"
     },
-    "pendingApplication": []
+    "pendingApplication": [
+      "20261211133000_clearer_notices_and_emails.sql"
+    ]
   },
   "knownDifferences": [
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 161,
-  "lastUpdate": "20261210104628_quieter_scheduled_jobs.sql",
+  "updateCount": 162,
+  "lastUpdate": "20261211133000_clearer_notices_and_emails.sql",
   "categories": {
     "column_grants": {
       "items": 10,
       "fingerprint": "5e5623672e80b927048d8553487d5442"
     },
     "columns": {
-      "items": 1635,
-      "fingerprint": "8154f661b904b12b135a027bea168688"
+      "items": 1640,
+      "fingerprint": "9401d331afc630c0a0bf1047baa0b282"
     },
     "constraints": {
-      "items": 1406,
-      "fingerprint": "9e36b31ef6335e769ec7312f0ea8e3ce"
+      "items": 1410,
+      "fingerprint": "73837008e0e2e3aaf985a780d11be401"
     },
     "event_triggers": {
       "items": 1,
@@ -60,7 +62,7 @@
     },
     "function_bodies": {
       "items": 1320,
-      "fingerprint": "af8dfa59f980fa5a209838ddc44d696c"
+      "fingerprint": "492db74933e9562e881298fe844d057f"
     },
     "function_grants": {
       "items": 956,
@@ -71,16 +73,16 @@
       "fingerprint": "eaf6e0c398ddf661bc7f80e70f3f2a82"
     },
     "indexes": {
-      "items": 653,
-      "fingerprint": "c3486bdbcc758f3f967cb023eec43e71"
+      "items": 655,
+      "fingerprint": "de3e36fb0ebb7f8872a7542e4b06c75c"
     },
     "policies": {
       "items": 4,
       "fingerprint": "085a305fbc41d38d34eb40c3748c0793"
     },
     "row_level_security": {
-      "items": 177,
-      "fingerprint": "399097bfc741beb3a4c85b143295f72e"
+      "items": 178,
+      "fingerprint": "6b391af5027a6ebea572d89b16086aca"
     },
     "schema_grants": {
       "items": 7,

@@ -61,6 +61,8 @@ const kind = z.enum([
   "organisation_membership_ending",
   "organisation_registration_decided",
   "event_ended",
+  "post_rejected",
+  "post_changes_rejected",
 ]);
 type Kind = z.infer<typeof kind>;
 // Emails to staff about a new privacy request, appeal or report, with its
@@ -77,6 +79,8 @@ const isStaffKind = (k: Kind): k is Kind & StaffDeadlineKind => staffKinds.has(k
 // such a database the job drops them one update at a time until the claim is
 // accepted, and keeps that list.
 const laterKinds: ReadonlyArray<ReadonlySet<Kind>> = [
+  // 20261211133000_clearer_notices_and_emails.sql
+  new Set<Kind>(["post_rejected", "post_changes_rejected"]),
   // 20261205222536_event_ended_notice.sql
   new Set<Kind>(["event_ended"]),
   // 20261203200027_sponsors_and_institutions.sql
@@ -237,6 +241,20 @@ const jobSchema = z
     organisation_reason: z.string().max(1000).nullable().optional(),
     member_until: z.iso.date().nullable().optional(),
     organisation_place_ended: z.boolean().nullable().optional(),
+    // The post a notice is about (post_rejected and post_changes_rejected
+    // name it).
+    post_title: z.string().max(200).nullable().optional(),
+    // Only for business_check_update
+    // (20261211133000_clearer_notices_and_emails.sql): which badge, what
+    // happened, the booked time and the business.
+    check_kind: z.enum(["cipc", "cipc_link", "seen"]).nullable().optional(),
+    check_outcome: z
+      .enum(["approved", "not_approved", "removed", "message", "visit_booked", "visit_cancelled"])
+      .nullable()
+      .optional(),
+    check_visit_at: z.iso.datetime({ offset: true }).nullable().optional(),
+    check_business_id: z.uuid().nullable().optional(),
+    check_business_title: z.string().max(200).nullable().optional(),
   })
   .refine(
     (job) =>
@@ -640,20 +658,31 @@ export async function runFoundationOperationJobs(
                                 memberUntil: job.member_until ?? null,
                                 placeEnded: job.organisation_place_ended ?? null,
                               })
-                            : job.kind === "trial_started"
+                            : job.kind === "business_check_update"
                               ? deliverNotice(recipient, job.kind, key, undefined, {
-                                  trialEndsAt: job.trial_ends_at ?? null,
-                                  trialFundsPost: job.trial_funds_post ?? null,
+                                  checkKind: job.check_kind ?? null,
+                                  checkOutcome: job.check_outcome ?? null,
+                                  checkVisitAt: job.check_visit_at ?? null,
+                                  checkBusinessTitle: job.check_business_title ?? null,
                                 })
-                              : (receiptDetails ?? invoiceDetails)
-                                ? deliverNotice(
-                                    recipient,
-                                    job.kind,
-                                    key,
-                                    undefined,
-                                    receiptDetails ?? invoiceDetails
-                                  )
-                                : deliverNotice(recipient, job.kind, key)
+                              : job.kind === "post_rejected" || job.kind === "post_changes_rejected"
+                                ? deliverNotice(recipient, job.kind, key, undefined, {
+                                    postTitle: job.post_title ?? null,
+                                  })
+                                : job.kind === "trial_started"
+                                  ? deliverNotice(recipient, job.kind, key, undefined, {
+                                      trialEndsAt: job.trial_ends_at ?? null,
+                                      trialFundsPost: job.trial_funds_post ?? null,
+                                    })
+                                  : (receiptDetails ?? invoiceDetails)
+                                    ? deliverNotice(
+                                        recipient,
+                                        job.kind,
+                                        key,
+                                        undefined,
+                                        receiptDetails ?? invoiceDetails
+                                      )
+                                    : deliverNotice(recipient, job.kind, key)
         );
         success = result.success;
         unknown = !success && result.outcomeUnknown === true;
