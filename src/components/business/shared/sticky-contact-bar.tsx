@@ -16,7 +16,7 @@ interface StickyContactBarProps {
   /** The page path, so a WhatsApp chat starts with the post's name and link. */
   sharePath: string;
   /** The business's own booking page: then the bar's one filled button. */
-  booking?: { href: string; label: string } | null;
+  booking?: { url: string; label: string } | null;
   /** The business accepts enquiries: without a number, the bar opens the enquiry form. */
   enquiry?: ContactActionConfig | null;
 }
@@ -46,7 +46,7 @@ export function StickyContactBar({
 
   const bookingButton = booking ? (
     <a
-      href={safeExternalHref(booking.href)}
+      href={safeExternalHref(booking.url)}
       target="_blank"
       rel="noopener noreferrer nofollow ugc"
       className={FILLED}

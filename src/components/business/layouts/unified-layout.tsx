@@ -964,7 +964,7 @@ export function UnifiedLayout({
           booking={
             bookingUrl
               ? {
-                  href: bookingUrl,
+                  url: bookingUrl,
                   // The same words as the booking button in the header.
                   label:
                     family === "tourism" ? (ctaConfig?.primaryCta ?? "Book Now") : "Book online",

@@ -101,7 +101,7 @@ describe("StickyContactBar", () => {
       <StickyContactBar
         sharePath="/mzansi-business/biz-1"
         business={makeBiz({ phone: "+27611111111" })}
-        booking={{ href: "https://book.example.co.za/test", label: "Book online" }}
+        booking={{ url: "https://book.example.co.za/test", label: "Book online" }}
       />
     );
     const book = screen.getByRole("link", { name: "Book online" });
@@ -116,7 +116,7 @@ describe("StickyContactBar", () => {
       <StickyContactBar
         sharePath="/mzansi-business/biz-1"
         business={makeBiz()}
-        booking={{ href: "https://book.example.co.za/test", label: "Book Now" }}
+        booking={{ url: "https://book.example.co.za/test", label: "Book Now" }}
       />
     );
     expect(screen.getByRole("link", { name: "Book Now" })).toBeInTheDocument();
