@@ -8,6 +8,7 @@ import { Footer } from "@/components/layout/footer";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { BrandSurface } from "@/components/brand";
 import { Reveal } from "@/components/marketing/reveal";
+import { PartnerLogo } from "@/components/shared/partner-logo";
 import { PricingOffers } from "@/components/billing/pricing-offers";
 import { getCommercialCatalog } from "@/lib/commercial/plans";
 import { getTrustPublicConfig } from "@/lib/trust-public-config";
@@ -114,6 +115,7 @@ export default async function PricingPage() {
               {[
                 {
                   icon: LockKeyhole,
+                  partner: "ozow" as const,
                   title: "Secure Ozow checkout",
                   text: "Pay on Ozow's hosted page.",
                 },
@@ -129,11 +131,16 @@ export default async function PricingPage() {
                   title: "Still moderated",
                   text: "Support helps if a post is rejected.",
                 },
-              ].map(({ icon: Icon, title, text }) => (
+              ].map(({ icon: Icon, partner, title, text }) => (
                 <li key={title} className="flex items-center gap-3">
-                  <span className="icon-tile area-market-tile">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
+                  {/* Ozow's logo where people choose a plan and see how they pay. */}
+                  {partner ? (
+                    <PartnerLogo partner={partner} />
+                  ) : (
+                    <span className="icon-tile area-market-tile">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                  )}
                   <p className="leading-5 text-muted-foreground">
                     <span className="block font-semibold text-foreground">{title}</span>
                     {text}

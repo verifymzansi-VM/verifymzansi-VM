@@ -295,9 +295,9 @@ export function WhatHappensNextPanel({
     : [
         "Finish the four checks",
         independent === "declined"
-          ? "Our independent verification system checks your ID. If it can’t verify you, you can ask a person to look again"
+          ? "Didit, our independent verification partner, checks your ID. If it can’t verify you, you can ask a person to look again"
           : independent === "unclear"
-            ? "Our independent verification system checks your ID. If anything is unclear, our team checks it"
+            ? "Didit, our independent verification partner, checks your ID. If anything is unclear, our team checks it"
             : "Our team checks your ID, usually within 1–2 working days",
         "Your badge appears",
       ];

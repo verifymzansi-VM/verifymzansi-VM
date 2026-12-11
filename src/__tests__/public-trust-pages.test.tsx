@@ -57,7 +57,9 @@ describe("public trust pages", () => {
     }
     // True on every ID check setting (staff or Didit).
     expect(
-      screen.getByText("Checked by our team or our verification partner, then encrypted.")
+      screen.getByText(
+        "Checked by our team or Didit, our independent verification partner, then encrypted."
+      )
     ).toBeInTheDocument();
     for (const label of ["Pending review", "Incomplete", "Unregistered", "ID reviewed"]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
@@ -300,6 +302,10 @@ describe("public trust pages", () => {
     expect(screen.getByText("How do I pay?")).toBeInTheDocument();
     expect(screen.getByText("What if my paid post is rejected?")).toBeInTheDocument();
     expect(screen.getByText(/VAT status: not registered for VAT\./)).toBeInTheDocument();
+    // Ozow's logo beside "Secure Ozow checkout" (and in the footer), never a link.
+    const ozowLogos = screen.getAllByRole("img", { name: "Ozow" });
+    expect(ozowLogos.length).toBeGreaterThanOrEqual(1);
+    for (const logo of ozowLogos) expect(logo.closest("a")).toBeNull();
   });
 
   it("renders PAIA request guidance", () => {

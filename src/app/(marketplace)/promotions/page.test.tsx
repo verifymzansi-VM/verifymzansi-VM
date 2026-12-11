@@ -86,26 +86,10 @@ describe("PromotionsPage", () => {
     expect(screen.queryByText("Phone & ID checked")).not.toBeInTheDocument();
   });
 
-  it("invites visitors to follow the four official accounts below the list", async () => {
+  it("has no Follow us strip below the list (the footer links the official accounts)", async () => {
     await renderPage();
 
-    expect(screen.getByRole("heading", { level: 2, name: "Follow us" })).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "We share stays, tourism, events and markets on our social media, with the poster's permission."
-      )
-    ).toBeInTheDocument();
-    const names = [
-      "VerifyMzansi on Facebook (opens in a new tab)",
-      "@verify.mzansi on Instagram (opens in a new tab)",
-      "@verifymzansi on TikTok (opens in a new tab)",
-      "@VerifyMzansi on YouTube (opens in a new tab)",
-    ];
-    for (const name of names) {
-      const link = screen.getByRole("link", { name });
-      expect(link).toHaveAttribute("target", "_blank");
-      expect(link).toHaveAttribute("rel", "noopener noreferrer");
-      expect(link.className).not.toMatch(/\bbg-/);
-    }
+    expect(screen.queryByRole("heading", { name: "Follow us" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Our social media" })).not.toBeInTheDocument();
   });
 });

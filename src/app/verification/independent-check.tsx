@@ -14,6 +14,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PartnerLogo } from "@/components/shared/partner-logo";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
@@ -315,7 +316,11 @@ export function IndependentCheckStart({
   return (
     <>
       <div className="space-y-3">
-        <FieldGroupHeading title="Our independent verification system will ask you to" />
+        {/* Didit's logo at the step it runs; this step only shows when Didit does the check. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <FieldGroupHeading title="Didit, our independent verification partner, will ask you to" />
+          <PartnerLogo partner="didit" />
+        </div>
         <ul className="space-y-2.5">
           <InfoRow icon={IdCard}>
             Photograph your SA ID card or green ID book with your camera

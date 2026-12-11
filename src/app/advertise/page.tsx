@@ -98,7 +98,7 @@ const AREAS = [
 const CHECKS = {
   yes: [
     "Phone number verified",
-    "SA ID or SA passport and a selfie reviewed by our team or our verification partner",
+    "SA ID or SA passport and a selfie reviewed by our team or Didit, our independent verification partner",
     "Every post reviewed before it goes live",
     "Patches show what we reviewed and when: ID reviewed, CIPC registered, Seen by VerifyMzansi",
   ],
@@ -378,9 +378,12 @@ function PackageSection({
 }
 
 const STEPS = [
-  { title: "Get verified", body: "Phone, ID and selfie. Once." },
+  { title: "Get verified", body: "Phone, ID and selfie, checked by our team or Didit. Once." },
   { title: "Create your post", body: "Photos and a short video." },
-  { title: "Pick a plan", body: "30, 90 or 180 days. No automatic renewal." },
+  {
+    title: "Pick a plan",
+    body: "30, 90 or 180 days. Pay on Ozow's secure page. No automatic renewal.",
+  },
   { title: "Go live after review", body: "We review every post first." },
 ] as const;
 

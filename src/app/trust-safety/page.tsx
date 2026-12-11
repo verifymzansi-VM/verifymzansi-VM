@@ -43,7 +43,7 @@ const journeySteps = [
   {
     icon: Fingerprint,
     title: "ID & selfie reviewed",
-    body: "Checked by our team or our verification partner, then encrypted.",
+    body: "Checked by our team or Didit, our independent verification partner, then encrypted.",
   },
   { icon: MapPin, title: "Area shared", body: "Province and city, as given by the poster." },
   { icon: BrandShield, title: "Badge shown", body: "On their profile and posts." },
@@ -315,7 +315,7 @@ export default async function TrustSafetyPage() {
 
               <InfoCard title="Payments" icon={CreditCard}>
                 <p>
-                  Secure hosted checkout in rand. Expect VerifyMzansi
+                  Secure checkout in rand on Ozow&apos;s hosted page. Expect VerifyMzansi
                   {trustConfig.ozowMerchantName ? ` or ${trustConfig.ozowMerchantName}` : ""} as the
                   merchant.
                 </p>
