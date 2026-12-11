@@ -430,6 +430,8 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
 
   // ── Business verification ────────────────────────────
   "business-verification:read": [{ limit: 60, ttl: 60 }],
+  // The verification hub: every business check of the owner in one read.
+  "verification-summary:read": [{ limit: 30, ttl: 60 }],
   "business-verification:withdraw": [
     { limit: 10, ttl: 60 },
     { limit: 30, ttl: 3600 },

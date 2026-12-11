@@ -16,7 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { BrandShield } from "@/components/shared/brand-shield";
-import { TrustBadge } from "@/components/trust/trust-badge";
+import { TrustPatchArt } from "@/components/trust/trust-patch";
 import { cn } from "@/lib/utils";
 
 type IconType = ComponentType<SVGProps<SVGSVGElement> & { className?: string }>;
@@ -293,7 +293,7 @@ export function WhatHappensNextPanel({
   const items = verified
     ? ["Your badge shows on your profile and posts", "Update your details if they change"]
     : [
-        "Finish the four checks",
+        "Finish the 3 checks and add your area",
         independent === "declined"
           ? "Didit, our independent verification partner, checks your ID. If it can’t verify you, you can ask a person to look again"
           : independent === "unclear"
@@ -321,8 +321,11 @@ export function WhatHappensNextPanel({
         ))}
       </ol>
       <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-muted/70 px-3 py-2.5">
-        <TrustBadge level={3} size="md" />
-        <span className="text-xs text-muted-foreground">Checks done, not a guarantee.</span>
+        <TrustPatchArt kind="id" size="md" />
+        <span className="text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">ID reviewed badge.</span> Checks done, not
+          a guarantee.
+        </span>
       </div>
     </section>
   );

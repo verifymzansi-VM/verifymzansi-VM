@@ -16,3 +16,23 @@ export function memberTwoStepHref(step: MemberSecondStep, next: string): string 
   if (step === "setup") params.set("setup", "1");
   return `${MEMBER_TWO_STEP_PATH}?${params.toString()}`;
 }
+
+let leavingPage = false;
+
+/**
+ * Loads `href` as a full page and marks this page as being left, so the
+ * header's account check (useAuth) does not send the member somewhere else
+ * on the way out. For a step that changes what the account owes, such as
+ * becoming an organisation administrator (which needs an authenticator app):
+ * the server then sends the member to the two-step page with `href` as the
+ * page to return to.
+ */
+export function leavePageFor(href: string): void {
+  leavingPage = true;
+  window.location.assign(href);
+}
+
+/** Whether this page is being left for another (leavePageFor). */
+export function isLeavingPage(): boolean {
+  return leavingPage;
+}

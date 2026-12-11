@@ -246,6 +246,10 @@ describe("VerificationPage", () => {
       if (url.includes("/api/verification/location/detect")) {
         return Promise.resolve(gpsResponse);
       }
+      // The badges hub: no business yet.
+      if (url.includes("/api/me/verification-summary")) {
+        return Promise.resolve(jsonResponse({ idReviewed: null, total: 0, businesses: [] }, 200));
+      }
       // The ID step's route: the Manual setting (the starting value).
       if (url === "/api/verification/identity-check") {
         return Promise.resolve(jsonResponse({ route: "manual", reason: "mode", check: null }, 200));
@@ -284,7 +288,7 @@ describe("VerificationPage", () => {
         screen.getAllByRole("heading", { name: /Verification Submitted/i }).length
       ).toBeGreaterThan(0);
     });
-    expect(screen.getByText(/Your location is approved.*pending review/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your area is saved.*review team/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Pending Review/i).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Save location/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Submit Verification/i })).not.toBeInTheDocument();
@@ -328,9 +332,7 @@ describe("VerificationPage", () => {
     expect(
       within(summary.getByText("Selfie").closest("div")!).getByText("Pending review")
     ).toBeTruthy();
-    expect(
-      within(summary.getByText("Location").closest("div")!).getByText("Approved")
-    ).toBeTruthy();
+    expect(within(summary.getByText("Your area").closest("div")!).getByText("Saved")).toBeTruthy();
   });
 
   it("shows a neutral status check before rendering any verification step", async () => {
@@ -386,7 +388,10 @@ describe("VerificationPage", () => {
     });
 
     const calls = fetchCalls();
-    expect(calls.map(([input]) => String(input))).toEqual(["/api/verification/status"]);
+    // Besides the badges hub's own read (summary only).
+    expect(
+      calls.map(([input]) => String(input)).filter((url) => url !== "/api/me/verification-summary")
+    ).toEqual(["/api/verification/status"]);
     for (const [, init] of calls) {
       expect((init as RequestInit | undefined)?.method ?? "GET").toBe("GET");
     }
@@ -459,7 +464,7 @@ describe("VerificationPage", () => {
       ).toBeGreaterThan(0);
     });
     expect(
-      screen.getByText(/Your location is approved\. Your identity documents are pending review\./i)
+      screen.getByText(/Your area is saved\. Your ID details are with our review team\./i)
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: /Step 1: Phone \+ OTP/i })
@@ -609,7 +614,7 @@ describe("VerificationPage", () => {
     expect(
       screen.getAllByText(/Your selfie was not accepted\. Retake a clear selfie/i).length
     ).toBeGreaterThan(0);
-    expect(screen.getByLabelText(/Location: approved/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Your area: saved/i)).toBeInTheDocument();
   });
 
   it("returns to pending status after resubmitting selfie when location is already approved", async () => {
@@ -651,9 +656,9 @@ describe("VerificationPage", () => {
     await waitFor(() => {
       expect(screen.getAllByText(/Verification Submitted/i).length).toBeGreaterThan(0);
     });
-    expect(screen.getByText(/Your location is approved/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your area is saved/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Selfie: pending/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Location: approved/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Your area: saved/i)).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: /Step 4: Confirm your province and city/i })
     ).not.toBeInTheDocument();
@@ -936,7 +941,7 @@ describe("VerificationPage", () => {
         fetchCalls().some(([input]) => String(input).includes("/api/verification/upload"))
       ).toBe(true);
       expect(
-        screen.getByText(/Confirm your email before submitting documents and location/i)
+        screen.getByText(/Confirm your email before sending documents and your area/i)
       ).toBeInTheDocument();
     });
     expect(screen.getByLabelText(/13-digit SA ID number/i)).toBeDisabled();
@@ -1874,9 +1879,7 @@ describe("VerificationPage", () => {
     fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: /Save location/i }));
     await waitFor(() =>
-      expect(mockToast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Location approved" })
-      )
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Area saved" }))
     );
     expect(fetchCalls().some(([url]) => String(url).includes("location/detect"))).toBe(false);
   });
@@ -1892,9 +1895,7 @@ describe("VerificationPage", () => {
     expect(fetchCalls().some(([url]) => String(url).includes("location/manual"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /Save location/i }));
     await waitFor(() =>
-      expect(mockToast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Location approved" })
-      )
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Area saved" }))
     );
     const saved = fetchCalls().find(([url]) => String(url).includes("location/manual"));
     expect(JSON.parse(saved![1].body)).toEqual({ province: "Gauteng", city: "Johannesburg" });
@@ -1909,9 +1910,7 @@ describe("VerificationPage", () => {
     fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: /Save location/i }));
     await waitFor(() =>
-      expect(mockToast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Location approved" })
-      )
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Area saved" }))
     );
   });
 
@@ -1934,9 +1933,7 @@ describe("VerificationPage", () => {
     expect(screen.getByRole("button", { name: /Save location/i })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: /Save location/i }));
     await waitFor(() =>
-      expect(mockToast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Location approved" })
-      )
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Area saved" }))
     );
   });
 

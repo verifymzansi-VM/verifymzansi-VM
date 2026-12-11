@@ -83,6 +83,7 @@ import {
   type CalloutTone,
   type OverallVerificationState,
 } from "./verification-ui";
+import { VerificationHub, type HubIdState } from "./verification-hub";
 import {
   ContinueOnPhonePanel,
   type HandoffCodeCache,
@@ -159,7 +160,7 @@ const STEP_DISPLAY_LABELS: Record<VerificationStepType, string> = {
   phone: "Phone",
   id_doc: "ID document",
   selfie: "Selfie",
-  location: "Location",
+  location: "Your area",
 };
 
 const SA_MONTHS_LONG = [
@@ -276,7 +277,7 @@ function getStepLabel(stepType: VerificationStepType): string {
     case "selfie":
       return "selfie";
     case "location":
-      return "location";
+      return "your area";
     case "phone":
       return "phone";
     default:
@@ -291,7 +292,7 @@ function getFallbackRejectionReason(stepType: VerificationStepType): string {
     case "selfie":
       return "Your selfie was not accepted. Retake a clear selfie with your face fully visible.";
     case "location":
-      return "Your location could not be verified. Confirm your province and city, then save your location again.";
+      return "Your area needs another look. Confirm your province and city, then save again.";
     case "phone":
       return "Your phone verification was not accepted. Please verify your number again.";
     default:
@@ -1430,8 +1431,8 @@ export default function VerificationPage() {
   async function handleManualLocationSubmit() {
     if (locationSubmissionLocked) {
       toast({
-        title: "Location already submitted",
-        description: "Your province and city have already been approved.",
+        title: "Area already saved",
+        description: "Your province and city are already saved.",
         variant: "default",
       });
       return;
@@ -1463,9 +1464,8 @@ export default function VerificationPage() {
         await syncVerificationStatus();
         setManualSubmitted(true);
         toast({
-          title: "Location approved",
-          description:
-            "Your province and city are saved and automatically approved. No admin review is needed for your location.",
+          title: "Area saved",
+          description: "Your province and city are saved. We don't check them.",
           variant: "success",
         });
         setStep("complete");
@@ -1570,15 +1570,23 @@ export default function VerificationPage() {
       ? "We'll let you know if anything needs fixing."
       : reviewAttentionStep
         ? "One check needs another look."
-        : "Four quick checks. Your details stay private.";
+        : "3 checks, plus your area (needed to post). Your details stay private.";
   const breadcrumbs = [{ label: "Dashboard", href: "/dashboard" }, { label: "Verification" }];
+  const hubIdState: HubIdState =
+    overallState === "verified"
+      ? "done"
+      : overallState === "attention"
+        ? "needs_you"
+        : overallState === "pending"
+          ? "in_review"
+          : "not_started";
   const inAdminReviewMessage =
-    "Your identity documents are in admin review. Your location needs no admin approval.";
+    "Your ID details are with our review team. Your area is already saved.";
 
   const renderStepStatusNotice = (showHelp: boolean) =>
     step === "location" && currentStepStatus?.status === "pending" ? (
-      <StatusCallout tone="neutral" title="Confirm your location">
-        Select your province and city, then submit for immediate location approval.
+      <StatusCallout tone="neutral" title="Confirm your area">
+        Select your province and city, then save. It is saved right away.
       </StatusCallout>
     ) : currentStepStatus ? (
       <StatusCallout
@@ -1709,6 +1717,8 @@ export default function VerificationPage() {
               </div>
             </section>
 
+            <VerificationHub idState={hubIdState} collapsed={step !== "complete"} />
+
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
               <div className="min-w-0 space-y-5">
                 {reviewAttentionStep && (
@@ -1755,7 +1765,7 @@ export default function VerificationPage() {
                     title={
                       verificationUnavailable
                         ? "Verification temporarily unavailable."
-                        : "Confirm your email before submitting documents and location."
+                        : "Confirm your email before sending documents and your area."
                     }
                   >
                     <p>
@@ -2359,9 +2369,10 @@ export default function VerificationPage() {
 
                     <div className="space-y-4">
                       <p className="text-sm text-muted-foreground">
-                        Confirm your province and city. Your location is approved immediately when
-                        you submit. No street address or proof of residence is required. If your
-                        city is not listed, select the nearest listed city in your province.
+                        Confirm your province and city. Your area is saved right away and we don't
+                        check it; you need it to post. No street address or proof of residence is
+                        required. If your city is not listed, select the nearest listed city in your
+                        province.
                       </p>
                       {!locationSubmissionLocked && (
                         <>
@@ -2401,7 +2412,7 @@ export default function VerificationPage() {
                         </>
                       )}
                       {locationSaved && locationSummary && (
-                        <StatusCallout tone="success" title="Location approved">
+                        <StatusCallout tone="success" title="Area saved">
                           {locationSummary}
                         </StatusCallout>
                       )}
@@ -2486,7 +2497,7 @@ export default function VerificationPage() {
                       <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-muted-foreground sm:text-base">
                         {accountVerificationStatus === "verified"
                           ? "Your account is verified."
-                          : "Your location is approved. Your identity documents are pending review."}
+                          : "Your area is saved. Your ID details are with our review team."}
                       </p>
                       {verificationInAdminReview && (
                         <StatusCallout tone="pending" className="mx-auto mt-5 max-w-lg text-left">
@@ -2517,7 +2528,9 @@ export default function VerificationPage() {
                                   STATUS_CHIP_CLASSES[displayStatus]
                                 )}
                               >
-                                {formatStatusLabel(displayStatus)}
+                                {stepType === "location" && displayStatus === "approved"
+                                  ? "Saved"
+                                  : formatStatusLabel(displayStatus)}
                               </span>
                             </div>
                             {detail && (
@@ -2586,12 +2599,12 @@ export default function VerificationPage() {
                         }
                       />
                       <ReviewRow
-                        label="Location"
+                        label="Your area"
                         done={Boolean((locationSaved && locationSummary) || hasSelectedLocation)}
                         value={locationSummary || "Not set"}
                         detail={
                           locationSaved
-                            ? "Location approved"
+                            ? "Saved"
                             : hasSelectedLocation
                               ? "Selected - not saved yet"
                               : null

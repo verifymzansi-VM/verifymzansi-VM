@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { leavePageFor } from "@/lib/foundation/auth-navigation";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 export function AcceptInviteButton({
@@ -12,7 +13,6 @@ export function AcceptInviteButton({
   token: string;
   organisationName: string;
 }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,12 +28,17 @@ export function AcceptInviteButton({
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(body.error ?? "The invitation could not be accepted. Please try again.");
+        setBusy(false);
         return;
       }
-      router.push(`/dashboard/organisation/${body.data?.organisationSlug ?? ""}`);
+      // A full page load, not a client navigation: an administrator now owes
+      // an authenticator app, and the console's own check sends them to set
+      // it up and back to the console. The header's check must not send them
+      // there first with this (now used) invitation as the way back.
+      // The button stays busy while the page is left.
+      leavePageFor(`/dashboard/organisation/${body.data?.organisationSlug ?? ""}`);
     } catch {
       setError("Network error. Please try again.");
-    } finally {
       setBusy(false);
     }
   }

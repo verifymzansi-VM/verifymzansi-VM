@@ -1,38 +1,69 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 import { YourPatches } from "./your-patches";
-import { readMyBusinessChecks } from "@/lib/foundation/business-seen";
-import { listRestoredOwnerPosts } from "@/lib/foundation/restored-owner-posts";
+import type { CheckStatus, VerificationSummary } from "@/lib/business-verification/check-status";
 
-vi.mock("@/lib/foundation/server-session", () => ({
-  readFoundationServerSession: vi.fn(async () => ({ api: {} })),
-}));
-vi.mock("@/lib/foundation/restored-owner-posts", () => ({ listRestoredOwnerPosts: vi.fn() }));
-vi.mock("@/lib/foundation/business-seen", () => ({ readMyBusinessChecks: vi.fn() }));
-
-const BUSINESS = "11111111-1111-4111-8111-111111111111";
+const status = (over: Partial<CheckStatus>): CheckStatus => ({
+  state: "not_started",
+  earned: false,
+  checkedAt: null,
+  expiresAt: null,
+  renewSoon: false,
+  linked: false,
+  method: null,
+  scheduledFor: null,
+  submittedAt: null,
+  workEmail: false,
+  reason: null,
+  note: null,
+  ...over,
+});
+const business = (n: number, cipc: Partial<CheckStatus>, seen: Partial<CheckStatus>) => ({
+  id: `b${n}`,
+  name: `Business ${n}`,
+  public: true,
+  cipc: status(cipc),
+  seen: status(seen),
+});
 
 describe("YourPatches", () => {
-  beforeEach(() => {
-    vi.mocked(listRestoredOwnerPosts).mockResolvedValue([{ id: BUSINESS }] as never);
-  });
+  it("says per business where each badge stands and links to the hub", () => {
+    const summary: VerificationSummary = {
+      idReviewed: true,
+      total: 2,
+      businesses: [
+        business(1, { state: "done", earned: true }, { state: "in_review" }),
+        business(2, { state: "not_started" }, { state: "not_started" }),
+      ],
+    };
+    render(<YourPatches summary={summary} idReviewed />);
 
-  it("shows earned patches and links the others to the business's verification page", async () => {
-    vi.mocked(readMyBusinessChecks).mockResolvedValue({
-      stickers: { idReviewed: true, cipc: { verifiedAt: "2026-11-01" }, seen: null },
-    } as never);
-    render(await YourPatches({ idReviewed: false }));
-
-    expect(screen.getByRole("heading", { name: "Your patches" })).toBeInTheDocument();
-    expect(screen.getAllByText("Earned")).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Your badges" })).toBeInTheDocument();
+    // One business is not the same as all of them.
     expect(
-      screen.getByRole("link", { name: "Get it: Seen by VerifyMzansi patch" })
-    ).toHaveAttribute("href", `/dashboard/businesses/${BUSINESS}/verification`);
+      screen.getByRole("link", { name: "Earned on 1 of 2: CIPC registered badge" })
+    ).toHaveAttribute("href", "/verification");
+    expect(
+      screen.getByRole("link", { name: "In review: Seen by VerifyMzansi badge" })
+    ).toHaveAttribute("href", "/verification");
+    expect(screen.getAllByText("Earned")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "See all checks" })).toHaveAttribute(
+      "href",
+      "/verification"
+    );
   });
 
-  it("renders nothing when the checks cannot be read", async () => {
-    vi.mocked(readMyBusinessChecks).mockRejectedValue(new Error("down"));
-    expect(await YourPatches({ idReviewed: true })).toBeNull();
+  it("shows the ID badge from the given source and asks for what needs the owner", () => {
+    const summary: VerificationSummary = {
+      idReviewed: false,
+      total: 1,
+      businesses: [business(1, { state: "needs_you" }, { state: "locked" })],
+    };
+    render(<YourPatches summary={summary} idReviewed={false} />);
+    expect(screen.getByRole("link", { name: "Get it: ID reviewed badge" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Needs you: CIPC registered badge" })
+    ).toBeInTheDocument();
   });
 });

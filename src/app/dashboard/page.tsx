@@ -36,6 +36,10 @@ import {
   readRestoredOwnerDashboard,
   restoredDashboardResults,
 } from "@/lib/foundation/owner-dashboard-server";
+import {
+  readMyVerificationSummary,
+  unbadgedBusinessIds,
+} from "@/lib/foundation/verification-summary";
 
 /** Supabase-shaped empty response for use as a fallback. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -103,10 +107,12 @@ export default async function DashboardPage({
   const expiringListingCount = expiringListingsResult.count || 0;
   const expiringPromoCount = expiringPromosResult.count || 0;
   const businessCount = businessCountResult.count || 0;
-  // Live businesses without a CIPC or Seen patch (none from the new backend).
-  const unstickered = (
-    (settled(results[15], EMPTY_LIST_OK).data ?? []) as Array<{ id: string }>
-  ).map((row) => row.id);
+  // Every business check, read once for this request (the badges card and the
+  // nudge share it). Without it neither shows: nothing pending is never assumed.
+  const badgeSummary =
+    businessCount > 0 ? await readMyVerificationSummary().catch(() => null) : null;
+  // Live businesses with neither the CIPC nor the Seen badge and nothing open.
+  const unstickered = badgeSummary ? unbadgedBusinessIds(badgeSummary) : [];
   const tourismEventsCount = activePromos + (tourismBusinessCountResult.count || 0);
 
   const verificationSummary = summarizeVerification(
@@ -162,6 +168,9 @@ export default async function DashboardPage({
 
   // Verification chip helpers
   const isVerified = trustLevel >= 3;
+  // The ID reviewed badge as the verification hub sees it (the business checks'
+  // view when the owner has a business), so the greeting and the hub agree.
+  const idReviewed = badgeSummary?.idReviewed ?? isVerified;
   const organisationAdminResult = settled(results[13], EMPTY_OK);
   const verificationLevel = getVerificationLevel({
     emailConfirmed: Boolean(user.email_confirmed_at),
@@ -231,7 +240,7 @@ export default async function DashboardPage({
             <h1 className="break-words font-display text-[1.75rem] font-bold leading-tight tracking-tight text-white sm:text-[2.25rem]">
               Hi, <span className="gold-shine text-brand-gold-300">{firstName}</span>
             </h1>
-            {isVerified ? (
+            {idReviewed ? (
               <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-1.5 pr-2.5 font-semibold text-white ring-1 ring-inset ring-white/15">
                   <VerifiedTick decorative onBrand className="h-4 w-4" />
@@ -289,19 +298,11 @@ export default async function DashboardPage({
         verificationStatus={verificationSummary.accountVerificationStatus}
         stepsRemaining={stepsRemaining}
         includeVerification={false}
-        unstickeredBusinessCount={isVerified ? unstickered.length : 0}
-        unstickeredBusinessHref={
-          unstickered.length === 1
-            ? `/dashboard/businesses/${unstickered[0]}/verification`
-            : "/dashboard/listings?area=MZANSI_BUSINESS"
-        }
+        unstickeredBusinessCount={idReviewed ? unstickered.length : 0}
+        unstickeredBusinessHref="/verification"
       />
 
-      {businessCount > 0 ? (
-        <Suspense fallback={null}>
-          <YourPatches idReviewed={isVerified} />
-        </Suspense>
-      ) : null}
+      {badgeSummary ? <YourPatches summary={badgeSummary} idReviewed={idReviewed} /> : null}
 
       {/* ───── Main content ───── */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
