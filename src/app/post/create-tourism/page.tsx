@@ -127,6 +127,13 @@ import {
 } from "@/components/listings/promotion-detail-content";
 import { normalizeUserEnteredUrl } from "@/lib/utils/external-url";
 import {
+  BusinessMainActionFields,
+  EMPTY_MAIN_ACTION,
+  mainActionErrors,
+  writeMainActionValues,
+  type MainActionValues,
+} from "@/components/post/business-main-action-fields";
+import {
   TOURISM_FIELD_STEPS,
   stepForField,
   stepForFieldErrors,
@@ -167,6 +174,7 @@ function defaultPriceUnit(group: string): string {
 
 /** This form's draft: the shared tourism draft plus the newer answers. */
 type CreateTourismDraft = TourismDraftData & {
+  mainAction?: MainActionValues;
   socialYoutube?: string;
   priceFrom?: string;
   priceUnit?: string;
@@ -208,6 +216,9 @@ const FIELD_IDS: Record<string, string> = {
   doorsOpen: "doorsOpen",
   refundDays: "refundDays",
   bookingUrl: "bookingUrl",
+  primaryAction: "business-main-action",
+  appStoreUrl: "business-app-store-url",
+  playStoreUrl: "business-play-store-url",
   startDate: "start_date",
   endDate: "end_date",
   priceZar: "priceZar",
@@ -315,6 +326,9 @@ const FIELD_LABELS: Record<string, string> = {
   venueCapacity: "Venue capacity",
   ticketsUrl: "Tickets URL",
   bookingUrl: "Booking URL",
+  primaryAction: "Main button",
+  appStoreUrl: "App Store link",
+  playStoreUrl: "Google Play link",
   numberOfRooms: "Number of rooms",
   priceFrom: "Price from",
   sleeps: "Sleeps",
@@ -467,6 +481,7 @@ function CreateTourismContent() {
   const [languagesSpoken, setLanguagesSpoken] = useState("");
   const [cancellationPolicy, setCancellationPolicy] = useState("");
   const [bookingUrl, setBookingUrl] = useState("");
+  const [mainAction, setMainAction] = useState<MainActionValues>(EMPTY_MAIN_ACTION);
   const [joinMethods, setJoinMethods] = useState<string[]>([]);
   const [meetingPoint, setMeetingPoint] = useState("");
   const [pickupAreas, setPickupAreas] = useState("");
@@ -631,6 +646,11 @@ function CreateTourismContent() {
   );
   const phone = activeContactMethods.includes("call") ? verifiedPhone : "";
   const whatsapp = activeContactMethods.includes("whatsapp") ? verifiedPhone : "";
+  const mainActionChannels = {
+    contactMethods: activeContactMethods,
+    website,
+    bookingUrl,
+  };
 
   // Reset category-specific fields when subcategory changes
   // Keep compatible answers when temporarily changing activity; the payload builder
@@ -687,6 +707,7 @@ function CreateTourismContent() {
         if (d.languagesSpoken) setLanguagesSpoken(keep(d.languagesSpoken));
         if (d.cancellationPolicy) setCancellationPolicy(keep(d.cancellationPolicy));
         if (d.bookingUrl) setBookingUrl(keep(d.bookingUrl));
+        if (d.mainAction) setMainAction({ ...EMPTY_MAIN_ACTION, ...d.mainAction });
         if (d.petsAllowed) setPetsAllowed(d.petsAllowed);
         if (d.smokingAllowed) setSmokingAllowed(d.smokingAllowed);
         if (d.treatmentTypes?.length) setTreatmentTypes(d.treatmentTypes);
@@ -788,6 +809,7 @@ function CreateTourismContent() {
       languagesSpoken,
       cancellationPolicy,
       bookingUrl,
+      mainAction,
       petsAllowed,
       smokingAllowed,
       treatmentTypes,
@@ -893,6 +915,7 @@ function CreateTourismContent() {
     languagesSpoken,
     cancellationPolicy,
     bookingUrl,
+    mainAction,
     petsAllowed,
     smokingAllowed,
     treatmentTypes,
@@ -1151,6 +1174,13 @@ function CreateTourismContent() {
       if (askSocialShare && socialShare === null) errors.socialShare = SOCIAL_SHARE_WORDING.error;
     }
 
+    if (targetStep === 2 && listingType === "tourism_business") {
+      const found = mainActionErrors(mainAction, mainActionChannels);
+      if (found.primary_action) errors.primaryAction = found.primary_action;
+      if (found.app_store_url) errors.appStoreUrl = found.app_store_url;
+      if (found.play_store_url) errors.playStoreUrl = found.play_store_url;
+    }
+
     return errors;
   }
 
@@ -1245,6 +1275,8 @@ function CreateTourismContent() {
       categoryDetails.cancellation_free_days = Number(cancellationFreeDays);
     }
     if (bookingUrl) categoryDetails.booking_url = normalizeUserEnteredUrl(bookingUrl);
+    // The server keeps the main button only when it can work (see main-action.ts).
+    Object.assign(categoryDetails, writeMainActionValues({}, mainAction));
 
     // SA tourism additions
     if (tgcsaGrading) categoryDetails.tgcsa_grading = tgcsaGrading;
@@ -3813,6 +3845,22 @@ function CreateTourismContent() {
                           : undefined
                       }
                     />
+
+                    {listingType === "tourism_business" ? (
+                      <BusinessMainActionFields
+                        value={mainAction}
+                        onChange={(next) => {
+                          setMainAction(next);
+                          clearErrors("primaryAction", "appStoreUrl", "playStoreUrl");
+                        }}
+                        channels={mainActionChannels}
+                        errors={{
+                          primary_action: fieldErrors.primaryAction,
+                          app_store_url: fieldErrors.appStoreUrl,
+                          play_store_url: fieldErrors.playStoreUrl,
+                        }}
+                      />
+                    ) : null}
 
                     {/* Operating hours (tourism business only; not stays or attractions) */}
                     {listingType === "tourism_business" && weeklyHours && (

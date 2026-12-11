@@ -18,6 +18,7 @@ import {
   Play,
   MessageSquare,
   Store,
+  Smartphone,
 } from "lucide-react";
 import { ContentContactActions } from "@/components/listings/content-contact-actions";
 import { businessContactConfig } from "@/components/listings/contact-action-configs";
@@ -42,6 +43,7 @@ import {
   type BusinessPromotionRecord,
 } from "@/components/business/business-detail-content";
 import { StickyContactBar } from "@/components/business/shared/sticky-contact-bar";
+import { readMainAction } from "@/lib/business/main-action";
 import { ManagedByCard } from "@/components/business/shared/business-sidebar-cards";
 import { BusinessDetailsAccordion } from "@/components/business/shared/business-details-accordion";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
@@ -523,6 +525,11 @@ export function UnifiedLayout({
     typeof tourismDetails.booking_url === "string" && tourismDetails.booking_url.trim()
       ? tourismDetails.booking_url
       : null;
+  const mainAction = readMainAction(tourismDetails);
+  const appLinks = [
+    { href: mainAction.appStoreUrl, label: "App Store" },
+    { href: mainAction.playStoreUrl, label: "Google Play" },
+  ].filter((item): item is { href: string; label: string } => Boolean(item.href));
   const servicesHeading =
     family === "tourism"
       ? "Stay & Experience"
@@ -545,6 +552,7 @@ export function UnifiedLayout({
     ? "grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] 2xl:items-start"
     : showStickyContactBar &&
         (bookingUrl ||
+          appLinks.length > 0 ||
           contactPhone(business.phone) ||
           contactPhone(business.whatsapp) ||
           business.contact_available?.phone ||
@@ -642,6 +650,15 @@ export function UnifiedLayout({
             </a>
           </Button>
         ) : null}
+
+        {appLinks.map((item) => (
+          <Button key={item.label} asChild variant="outline" className="gap-2">
+            <a href={item.href} target="_blank" rel="noopener noreferrer nofollow ugc">
+              <Smartphone className="h-4 w-4" />
+              {item.label}
+            </a>
+          </Button>
+        ))}
 
         {business.map_directions ? (
           <Button asChild variant="outline" className="gap-2">
@@ -972,6 +989,8 @@ export function UnifiedLayout({
               : null
           }
           enquiry={acceptsEnquiries ? contactConfig : null}
+          mainAction={mainAction.action}
+          apps={{ appStore: mainAction.appStoreUrl, playStore: mainAction.playStoreUrl }}
         />
       ) : null}
     </>

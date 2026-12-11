@@ -33,7 +33,8 @@ AS $function$
          'visit_duration','services_offered','specializations','vehicle_types','delivery_collection',
          'min_driver_age','insurance_included','gps_available'
          ,'price_from_cents','price_unit','sleeps','bedrooms','beds','bathrooms','backup_utilities',
-         'cancellation_free_days','opening_hours']) v) c
+         'cancellation_free_days','opening_hours'
+         ,'primary_action','app_store_url','play_store_url']) v) c
        cross join lateral (select internal.json_object_keys_only(c.v->'customer_access',array[
          'version','methods','premises','venue','serviceAreas','deliveryAreas','nationwide','publishAddress']) v) a
        cross join lateral (select internal.json_object_keys_only(c.v->'business_profile',array[

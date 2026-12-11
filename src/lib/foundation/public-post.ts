@@ -29,7 +29,7 @@ const media = z
   .refine((value) => (value.purpose === "video") === (value.kind === "video"))
   .refine((value) => value.kind === "video" || !value.object_key.endsWith(".hd.mp4"))
   .refine((value) => value.kind !== "image" || (value.width !== null && value.height !== null));
-// Public seller card only: "Thando D.", avatar and identity badge. No ids,
+// Public seller card only: "T. Dlamini", avatar and identity badge. No ids,
 // legal names, contact details or verification evidence.
 const seller = z.strictObject({
   public_name: z.string().min(1).max(60).nullable(),

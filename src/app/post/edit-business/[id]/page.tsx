@@ -89,6 +89,13 @@ import {
   type VisitDetails,
 } from "@/lib/forms/business-form";
 import { bookingUrlSchema } from "@/lib/validations/business-unified";
+import {
+  BusinessMainActionFields,
+  keepMainActionDetails,
+  mainActionErrors,
+  readMainActionValues,
+  writeMainActionValues,
+} from "@/components/post/business-main-action-fields";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import {
   coerceBusinessDetails,
@@ -220,6 +227,8 @@ export default function EditBusinessPage() {
   const [visit, setVisit] = useState<VisitDetails>({ walkInPolicy: "", visitorFeatures: [] });
   const bookingUrl =
     typeof categoryDetails.booking_url === "string" ? categoryDetails.booking_url : "";
+  const mainAction = readMainActionValues(categoryDetails);
+  const mainActionChannels = { contactMethods, website: publicContacts.website, bookingUrl };
 
   // Services & Additional
   const [servicesInput, setServicesInput] = useState("");
@@ -533,6 +542,10 @@ export default function EditBusinessPage() {
       if (priceProblem) validationErrors["category_details.price_from_cents"] = priceProblem;
       if (!bookingUrlSchema.safeParse(bookingUrl).success)
         validationErrors["category_details.booking_url"] = "Enter a valid booking link.";
+      for (const [field, message] of Object.entries(
+        mainActionErrors(mainAction, mainActionChannels)
+      ))
+        validationErrors[`category_details.${field}`] = message;
 
       if (categoryDetails.customer_access) {
         for (const key of Object.keys(validationErrors))
@@ -1075,6 +1088,7 @@ export default function EditBusinessPage() {
                       ...(current.booking_url !== undefined
                         ? { booking_url: current.booking_url }
                         : {}),
+                      ...keepMainActionDetails(current),
                       ...(current.meeting_point !== undefined
                         ? { meeting_point: current.meeting_point }
                         : {}),
@@ -1578,6 +1592,27 @@ export default function EditBusinessPage() {
                   bookingUrlError={fieldErrors["category_details.booking_url"]}
                   visit={visit}
                   onVisitChange={setVisit}
+                />
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-sm font-medium">Main button and app</p>
+                <BusinessMainActionFields
+                  value={mainAction}
+                  onChange={(next) => {
+                    setCategoryDetails((current) => writeMainActionValues(current, next));
+                    clearErrors(
+                      "category_details.primary_action",
+                      "category_details.app_store_url",
+                      "category_details.play_store_url"
+                    );
+                  }}
+                  channels={mainActionChannels}
+                  errors={{
+                    primary_action: fieldErrors["category_details.primary_action"],
+                    app_store_url: fieldErrors["category_details.app_store_url"],
+                    play_store_url: fieldErrors["category_details.play_store_url"],
+                  }}
                 />
               </div>
 

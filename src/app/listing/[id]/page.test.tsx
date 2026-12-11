@@ -115,7 +115,7 @@ describe("ListingDetailPage", () => {
     expect(screen.getByText("Listing Detail Mock")).toBeInTheDocument();
     expect(screen.getAllByText("Used iPhone 15")).toHaveLength(2);
     // Public names show the first name and surname initial.
-    expect(screen.getByText("Nomsa S.")).toBeInTheDocument();
+    expect(screen.getByText("N. Seller")).toBeInTheDocument();
     expect(screen.getByText("Brand Apple")).toBeInTheDocument();
     // The current post is never offered as similar to itself.
     expect(screen.getByText("Similar count: 1")).toBeInTheDocument();

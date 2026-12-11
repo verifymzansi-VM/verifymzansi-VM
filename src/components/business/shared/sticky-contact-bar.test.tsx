@@ -194,3 +194,119 @@ describe("StickyContactBar", () => {
     expect(screen.queryByRole("button", { name: "Send an enquiry" })).toBeNull();
   });
 });
+
+describe("StickyContactBar with the poster's main button", () => {
+  const path = "/mzansi-business/biz-1";
+  const names = () => screen.getAllByRole("link").map((link) => link.textContent);
+
+  it("puts WhatsApp first and filled when the poster chose it", () => {
+    render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz({ phone: "+27821234567", whatsapp: "+27821234567" })}
+        mainAction="whatsapp"
+      />
+    );
+    expect(names()).toEqual(["WhatsApp", "Call"]);
+    expect(screen.getByRole("link", { name: "WhatsApp" }).className).toContain("bg-green-500");
+    expect(screen.getByRole("link", { name: "Call" }).className).toContain("border-primary");
+  });
+
+  it("puts Call first when the poster chose it, even with a booking page", () => {
+    render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz({ phone: "+27821234567", whatsapp: "+27821234567" })}
+        booking={{ url: "https://book.example.co.za", label: "Book online" }}
+        mainAction="call"
+      />
+    );
+    expect(names()).toEqual(["Call", "WhatsApp"]);
+    expect(screen.getByRole("link", { name: "Call" }).className).toContain("bg-primary");
+  });
+
+  it("opens the website as the main button", () => {
+    render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz({ phone: "+27821234567", website: "https://example.co.za" })}
+        mainAction="website"
+      />
+    );
+    expect(names()).toEqual(["Visit website", "Call"]);
+    expect(screen.getByRole("link", { name: "Visit website" })).toHaveAttribute(
+      "href",
+      "https://example.co.za"
+    );
+  });
+
+  it("links Get the app to Google Play, or the App Store when that is the only one", () => {
+    const { unmount } = render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz()}
+        mainAction="app"
+        apps={{
+          appStore: "https://apps.apple.com/za/app/demo/id123",
+          playStore: "https://play.google.com/store/apps/details?id=za.demo",
+        }}
+      />
+    );
+    expect(screen.getByRole("link", { name: "Get the app" })).toHaveAttribute(
+      "href",
+      "https://play.google.com/store/apps/details?id=za.demo"
+    );
+    unmount();
+    render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz()}
+        mainAction="app"
+        apps={{ appStore: "https://apps.apple.com/za/app/demo/id123", playStore: null }}
+      />
+    );
+    expect(screen.getByRole("link", { name: "Get the app" })).toHaveAttribute(
+      "href",
+      "https://apps.apple.com/za/app/demo/id123"
+    );
+  });
+
+  it("names a hidden number by the poster's choice", () => {
+    render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz({ contact_available: { phone: true, whatsapp: true } })}
+        mainAction="whatsapp"
+      />
+    );
+    expect(names()).toEqual(["WhatsApp"]);
+    expect(screen.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "#contact");
+  });
+
+  it("opens the enquiry form first when the poster chose it", () => {
+    render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz({ phone: "+27821234567" })}
+        enquiry={enquiry}
+        mainAction="enquiry"
+      />
+    );
+    expect(screen.getByRole("button", { name: "Send an enquiry" }).className).toContain(
+      "bg-primary"
+    );
+    expect(names()).toEqual(["Call"]);
+  });
+
+  it("falls back to the usual buttons when the chosen one cannot work", () => {
+    render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz({ phone: "+27821234567" })}
+        booking={{ url: "https://book.example.co.za", label: "Book online" }}
+        mainAction="website"
+      />
+    );
+    expect(names()).toEqual(["Book online", "Call"]);
+  });
+});

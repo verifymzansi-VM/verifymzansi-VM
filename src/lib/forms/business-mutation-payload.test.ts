@@ -61,3 +61,33 @@ describe("buildBusinessMutationPayload: new business fields", () => {
     expect(saved.social_links).toEqual({ youtube: "https://youtube.com/@lerato" });
   });
 });
+
+describe("buildBusinessMutationPayload: the main button and app links", () => {
+  it("keeps a main button the post can use, and real store links", () => {
+    const saved = save({
+      category_details: {
+        primary_action: "booking",
+        booking_url: "https://book.example.com/x",
+        app_store_url: "apps.apple.com/za/app/lerato/id1",
+        play_store_url: "https://example.com/fake-store",
+      },
+    });
+    expect(saved.category_details).toMatchObject({
+      primary_action: "booking",
+      app_store_url: "https://apps.apple.com/za/app/lerato/id1",
+    });
+    expect(saved.category_details).not.toHaveProperty("play_store_url");
+  });
+
+  it("drops a main button the post cannot use, or an unknown one", () => {
+    expect(
+      save({ category_details: { primary_action: "whatsapp" } }).category_details
+    ).not.toHaveProperty("primary_action");
+    expect(
+      save({ category_details: { primary_action: "order_now" } }).category_details
+    ).not.toHaveProperty("primary_action");
+    expect(save({ category_details: { primary_action: "call" } }).category_details).toMatchObject({
+      primary_action: "call",
+    });
+  });
+});
