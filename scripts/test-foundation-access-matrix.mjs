@@ -240,6 +240,9 @@ const OWNER_TABLES = [
   ["frontend_appeals", "appellant_id=$1"],
   ["frontend_business_checks", "owner_id=$1"],
   ["frontend_business_check_messages", ownChecks],
+  // What each business check notice was about
+  // (20261211133000_clearer_notices_and_emails.sql).
+  ["business_check_notices", ownChecks],
   ["frontend_business_reply_files", ownChecks],
   ["frontend_business_seen_photos", ownChecks],
   ["frontend_cipc_documents", ownChecks],

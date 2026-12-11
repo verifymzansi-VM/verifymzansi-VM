@@ -11,8 +11,6 @@ import {
   brandedEmail,
   detailList,
   escapeHtml,
-  isSafeHttpUrl,
-  messageBox,
   noteBox,
   paragraph,
   sanitizeAppUrl,
@@ -23,6 +21,11 @@ import {
   type InvoiceEmail,
   type PaymentReceipt,
 } from "./payment-receipt-email";
+import {
+  businessCheckNotice,
+  type BusinessCheckKind,
+  type BusinessCheckOutcome,
+} from "@/lib/business-verification/check-notice";
 
 const log = createLogger("Email");
 
@@ -40,9 +43,11 @@ function getResend(): Resend {
 const FROM_EMAIL = "VerifyMzansi <noreply@verifymzansi.com>";
 
 const platformNotices = {
+  // Worded with the badge and what happened when the claim knows them
+  // (20261211133000_clearer_notices_and_emails.sql; ../business-verification/check-notice.ts).
   business_check_update: [
     "Business verification update",
-    "There is an update on one of your business checks. Sign in to see the current details.",
+    "There is an update on one of your business checks. Open verification to see the details.",
   ],
   account_warning: [
     "Account warning",
@@ -77,12 +82,12 @@ const platformNotices = {
     "A refund or reversal of a payment has been recorded. Review the current details in Billing.",
   ],
   payment_reconciliation_required: [
-    "Payment review in progress",
-    "A payment needs reconciliation. Its current status is available in Billing.",
+    "Your payment is being checked",
+    "We received your payment but could not apply it automatically. We are checking it; there is no need to pay again.",
   ],
   trial_started: [
     "Your introductory posting allowance is ready",
-    "Your eligible introductory allowance is now recorded on your account.",
+    "Your free introductory period has started. Your dashboard shows when it ends.",
   ],
   // The three post lifecycle notices below are worded with the deletion date
   // when the notification job knows it (postLifecycleIntro); these texts are
@@ -100,12 +105,12 @@ const platformNotices = {
     "Your payment is confirmed, so your expired post is kept for a few more days. Reactivate it from your posts to show it again.",
   ],
   post_expiry_reminder: [
-    "A post is approaching its visibility end date",
-    "Review your posts and posting allowance before its visibility period ends.",
+    "Your post stops showing soon",
+    "One of your posts stops showing soon. Open your posts to see when and how to keep it.",
   ],
   draft_deletion_warning: [
-    "A saved draft needs attention",
-    "An old draft is approaching the retention limit. Review your saved posts.",
+    "A post will be deleted soon",
+    "One of your posts is not showing and has not been changed for 45 days. Update it within about 15 days to keep it, or it will be deleted with its photos and videos.",
   ],
   post_deleted: [
     "Post deleted",
@@ -118,15 +123,23 @@ const platformNotices = {
   ],
   verification_phone_confirmed: [
     "Mobile number verified",
-    "Your mobile verification has been recorded. Review any remaining verification steps.",
+    "Your mobile number was verified on your account. Not you? Contact support.",
   ],
-  identity_accepted: [
-    "Identity review completed",
-    "Your identity documents have been reviewed. Your current status is available on the verification page.",
-  ],
+  identity_accepted: ["Your ID is reviewed", "Your account now shows the ID reviewed badge."],
   enquiry_received: [
     "New enquiry",
-    "A member sent you an enquiry. Sign in to read it and manage the conversation.",
+    "Someone sent you an enquiry about your post. Sign in to read it and reply.",
+  ],
+  // A post or a change to it that was not approved
+  // (20261211133000_clearer_notices_and_emails.sql); named after the post when
+  // the claim knows it. The reason stays behind sign-in.
+  post_rejected: [
+    "Your post was not approved",
+    "One of your posts was not approved. Sign in and open your posts to see why and what to change.",
+  ],
+  post_changes_rejected: [
+    "Your changes were not approved",
+    "Your changes to one of your posts were not approved. Your post stays as it was. Sign in and open your posts to see why.",
   ],
   // Says only that the ID was sent back: the reviewer's reason and any identity
   // details stay on the verification page, behind sign-in.
@@ -259,7 +272,32 @@ export type PostLifecycleDetails = {
   placeEnded?: boolean | null;
   /** invoice_issued: the invoice and its payment link. */
   invoice?: InvoiceEmail;
+  /** post_rejected and post_changes_rejected: the post's title. */
+  postTitle?: string | null;
+  /** business_check_update: which badge, what happened, the booked time and
+   * the business's name. */
+  checkKind?: BusinessCheckKind | null;
+  checkOutcome?: BusinessCheckOutcome | null;
+  checkVisitAt?: string | null;
+  checkBusinessTitle?: string | null;
 };
+/** The post's title in quotes, if known. */
+function quotedTitle(title: string | null | undefined): string | null {
+  const trimmed = title?.trim();
+  return trimmed ? `\u201c${trimmed}\u201d` : null;
+}
+/** Notices about one of the member's posts: they link to My posts. */
+const POST_NOTICE_KINDS: ReadonlySet<PlatformNoticeKind> = new Set([
+  "post_expired",
+  "post_sold",
+  "post_kept",
+  "post_expiry_reminder",
+  "draft_deletion_warning",
+  "post_deleted",
+  "event_ended",
+  "post_rejected",
+  "post_changes_rejected",
+]);
 function deletionTime(iso: string | null | undefined): string | null {
   const ms = iso ? Date.parse(iso) : Number.NaN;
   if (!Number.isFinite(ms)) return null;
@@ -273,6 +311,22 @@ function deletionTime(iso: string | null | undefined): string | null {
   });
 }
 function postLifecycleIntro(kind: PlatformNoticeKind, details?: PostLifecycleDetails) {
+  if (kind === "business_check_update") {
+    if (!details?.checkKind || !details.checkOutcome) return null;
+    return businessCheckNotice({
+      kind: details.checkKind,
+      outcome: details.checkOutcome,
+      visitAt: details.checkVisitAt,
+      businessName: details.checkBusinessTitle,
+    }).message;
+  }
+  if (kind === "post_rejected" || kind === "post_changes_rejected") {
+    const title = quotedTitle(details?.postTitle);
+    if (!title) return null;
+    return kind === "post_rejected"
+      ? `${title} was not approved. Sign in and open your posts to see why and what to change.`
+      : `Your changes to ${title} were not approved. Your post stays as it was. Sign in and open your posts to see why.`;
+  }
   if (kind === "trial_started") {
     // The trial starts when the member's first post is approved; a staff or
     // service grant starts at once and pays for no post yet.
@@ -385,6 +439,16 @@ export async function sendPlatformNotice(
       : teamInvite && details?.teamOwnerName
         ? `${details.teamOwnerName} added you to their package team`
         : noticeSubject;
+  const checkTitle =
+    kind === "business_check_update" && details?.checkKind && details.checkOutcome
+      ? businessCheckNotice({
+          kind: details.checkKind,
+          outcome: details.checkOutcome,
+          visitAt: details.checkVisitAt,
+          businessName: details.checkBusinessTitle,
+        }).title
+      : null;
+  const shownSubject = checkTitle ?? subject;
   const intro = postLifecycleIntro(kind, details) ?? fallbackIntro;
   if (intro === null) throw new Error("Notice details unavailable");
   const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
@@ -417,7 +481,7 @@ export async function sendPlatformNotice(
   const stickerPath =
     details?.stickerBusinessId && /^[0-9a-f-]{36}$/i.test(details.stickerBusinessId)
       ? `/dashboard/businesses/${details.stickerBusinessId}/verification`
-      : "/dashboard/businesses";
+      : "/verification";
   // A package is renewed from its card on My slots (plan B4).
   const packageRenewal = renewal && details?.renewalKind === "package";
   const renewPath = packageRenewal
@@ -438,10 +502,10 @@ export async function sendPlatformNotice(
             ? "/billing"
             : kind === "enquiry_received"
               ? "/dashboard/leads"
-              : kind === "organisation_application_received"
+              : kind.startsWith("organisation_")
                 ? "/dashboard/affiliations"
-                : kind.startsWith("organisation_")
-                  ? "/dashboard/affiliations"
+                : POST_NOTICE_KINDS.has(kind)
+                  ? "/dashboard/listings"
                   : kind === "identity_accepted" ||
                       kind === "verification_phone_confirmed" ||
                       kind === "verification_returned"
@@ -460,27 +524,29 @@ export async function sendPlatformNotice(
   const body =
     kind === "account_warning"
       ? noticeReason!
-      : renewal
-        ? packageRenewal
-          ? PACKAGE_RENEWAL_REMINDER_BODY
-          : RENEWAL_REMINDER_BODY
-        : termEnding
-          ? TERM_ENDING_BODY[
-              termNoAccess
-                ? "noAccess"
-                : termIntoPackage
-                  ? "individualIntoPackage"
-                  : termSlot
-                    ? "individual"
-                    : "other"
-            ]
-          : teamInvite
-            ? "Posts you make while in this team go into their package and become theirs if you leave or are removed."
-            : creditEnding
-              ? FREE_CREDIT_REMINDER_BODY
-              : stickerRenewal
-                ? STICKER_RENEWAL_BODY[stickerKind]
-                : "Sign in to your account to view the details.";
+      : kind === "identity_accepted"
+        ? "Open verification to see your badges and any steps that remain."
+        : renewal
+          ? packageRenewal
+            ? PACKAGE_RENEWAL_REMINDER_BODY
+            : RENEWAL_REMINDER_BODY
+          : termEnding
+            ? TERM_ENDING_BODY[
+                termNoAccess
+                  ? "noAccess"
+                  : termIntoPackage
+                    ? "individualIntoPackage"
+                    : termSlot
+                      ? "individual"
+                      : "other"
+              ]
+            : teamInvite
+              ? "Posts you make while in this team go into their package and become theirs if you leave or are removed."
+              : creditEnding
+                ? FREE_CREDIT_REMINDER_BODY
+                : stickerRenewal
+                  ? STICKER_RENEWAL_BODY[stickerKind]
+                  : "Sign in to your account to view the details.";
   const cta = renewal
     ? details?.slotRenewAll
       ? "Renew all"
@@ -497,26 +563,39 @@ export async function sendPlatformNotice(
           ? stickerKind === "seen"
             ? "Book a Seen check"
             : "Renew my badge"
-          : "View your account";
+          : kind === "identity_accepted"
+            ? "See your badges"
+            : POST_NOTICE_KINDS.has(kind)
+              ? "Open my posts"
+              : kind === "enquiry_received"
+                ? "Read the enquiry"
+                : path === "/verification"
+                  ? "Open verification"
+                  : "View your account";
   const shownBody =
-    kind === "account_warning" || renewal || termEnding || creditEnding || stickerRenewal;
+    kind === "account_warning" ||
+    kind === "identity_accepted" ||
+    renewal ||
+    termEnding ||
+    creditEnding ||
+    stickerRenewal;
   const linkLabel =
-    renewal || termEnding || creditEnding || stickerRenewal
+    renewal || termEnding || creditEnding || stickerRenewal || kind === "identity_accepted"
       ? `${cta}: `
       : "Sign in to view the details: ";
   return sendEmail({
     to,
-    subject,
+    subject: shownSubject,
     idempotencyKey,
     maxRetries: sending?.maxRetries,
     html: brandedEmail({
-      title: subject,
+      title: shownSubject,
       intro,
       bodyHtml: paragraph(body),
       cta: termNoAccess ? undefined : { label: cta, href: appUrl + path },
       reason: "This is an operational update about your VerifyMzansi account.",
     }),
-    text: `${subject}\n\n${intro}${shownBody ? `\n\n${body}` : ""}${termNoAccess ? "" : `\n\n${linkLabel}${appUrl}${path}`}`,
+    text: `${shownSubject}\n\n${intro}${shownBody ? `\n\n${body}` : ""}${termNoAccess ? "" : `\n\n${linkLabel}${appUrl}${path}`}`,
   });
 }
 
@@ -686,193 +765,6 @@ async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
   }
 
   return { success: false, error: lastError ?? "Email sending failed after retries" };
-}
-
-export async function sendVerificationApprovedEmail(
-  email: string,
-  accountName: string
-): Promise<SendEmailResult> {
-  const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
-  const subject = "Your VerifyMzansi ID has been reviewed";
-  const html = brandedEmail({
-    tone: "success",
-    eyebrow: "Verification complete",
-    title: "Your ID has been reviewed",
-    intro: "We have reviewed your phone, ID and selfie. You can now post on VerifyMzansi.",
-    bodyHtml: `
-      ${paragraph(`Hi ${accountName},`)}
-      ${paragraph("Good news. We have reviewed your details and your account now shows the ID reviewed badge.")}
-      <p>You can now:</p>
-      <ul>
-        <li>Post products and rentals on Mzansi Market</li>
-        <li>Set up a business profile on Mzansi Business</li>
-        <li>Post stays, experiences and events on Tourism &amp; Events</li>
-        <li>Ask for the CIPC registered or Seen by VerifyMzansi badge for your business</li>
-      </ul>
-      ${paragraph("Thank you for choosing VerifyMzansi.")}
-    `,
-    cta: { label: "See your badges", href: `${appUrl}/verification`, tone: "success" },
-    reason: "Your account verification status changed on VerifyMzansi.",
-  });
-
-  const text = `Hi ${accountName},
-
-Good news. We have reviewed your phone, ID and selfie, and your account now shows the ID reviewed badge.
-
-You can now post on Mzansi Market, Mzansi Business and Tourism & Events, and ask for the CIPC registered or Seen by VerifyMzansi badge for your business.
-
-See your badges: ${appUrl}/verification
-
-This email was sent because your account verification status changed on VerifyMzansi.
-
-Thank you for choosing VerifyMzansi.`;
-
-  return sendEmail({ to: email, subject, html, text });
-}
-
-export async function sendVerificationRejectedEmail(
-  email: string,
-  accountName: string,
-  reason: string
-): Promise<SendEmailResult> {
-  const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
-  const subject = "VerifyMzansi Verification Update";
-  const html = brandedEmail({
-    tone: "danger",
-    eyebrow: "Verification update",
-    title: "Verification review required",
-    intro: "This email is about your latest VerifyMzansi verification submission.",
-    bodyHtml: `
-      ${paragraph(`Hi ${accountName},`)}
-      ${paragraph("We reviewed your verification submission and need you to resubmit some information.")}
-      ${detailList([["Reason", reason]])}
-      ${paragraph("Please review the requirements and submit your verification again.")}
-    `,
-    cta: { label: "Resubmit verification", href: `${appUrl}/verification`, tone: "danger" },
-    reason: "Your verification submission needs updated information before it can be approved.",
-  });
-
-  const text = `Hi ${accountName},\n\nWe reviewed your verification submission and need you to resubmit some information.\n\nReason: ${reason}\n\nResubmit verification: ${appUrl}/verification\n\nThis email was sent because your verification submission needs updated information.`;
-
-  return sendEmail({ to: email, subject, html, text });
-}
-
-export async function sendVerificationResubmissionEmail(
-  email: string,
-  accountName: string,
-  reason: string
-): Promise<SendEmailResult> {
-  const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
-  const subject = "VerifyMzansi verification resubmission required";
-  const html = brandedEmail({
-    tone: "warning",
-    eyebrow: "Verification resubmission",
-    title: "Updated information is needed",
-    intro: "This email explains what to update so we can continue your VerifyMzansi review.",
-    bodyHtml: `
-      ${paragraph(`Hi ${accountName},`)}
-      ${paragraph("We reviewed your verification submission and need updated information before we can continue.")}
-      ${detailList([["What to fix", reason]])}
-      ${paragraph("If you need help, reply to this email and our support team will assist you.")}
-    `,
-    cta: { label: "Update verification", href: `${appUrl}/verification`, tone: "warning" },
-    reason: "Your verification submission requires a resubmission from your VerifyMzansi account.",
-  });
-
-  const text = `Hi ${accountName},\n\nWe reviewed your verification submission and need updated information.\n\nWhat to fix: ${reason}\n\nUpdate verification: ${appUrl}/verification\n\nIf you need help, reply to this email.`;
-
-  return sendEmail({ to: email, subject, html, text });
-}
-
-export type PaymentReceiptDetails = {
-  /** ISO timestamp of subscription expiry — plans end, they do not auto-renew. */
-  expiresAt?: string | null;
-};
-
-function formatReceiptDate(isoDate: string): string | null {
-  const ms = Date.parse(isoDate);
-  if (!Number.isFinite(ms)) return null;
-  return new Date(ms).toLocaleDateString("en-ZA", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "Africa/Johannesburg",
-  });
-}
-
-export async function sendPaymentReceiptEmail(
-  email: string,
-  accountName: string,
-  amount: number,
-  planName: string,
-  invoiceUrl?: string,
-  details?: PaymentReceiptDetails
-): Promise<SendEmailResult> {
-  const subject = `Payment Receipt - ${planName}`;
-  const safeInvoiceUrl = isSafeHttpUrl(invoiceUrl) ? invoiceUrl : undefined;
-  const invoiceButton = isSafeHttpUrl(invoiceUrl)
-    ? { label: "Download invoice", href: invoiceUrl, tone: "info" as const }
-    : undefined;
-
-  const expiryDate = details?.expiresAt ? formatReceiptDate(details.expiresAt) : null;
-  const activeUntilLine = expiryDate
-    ? `Your plan is active until ${expiryDate}.`
-    : "Your plan is active from the payment date for its purchased period.";
-  const bodyHtml = `
-    ${paragraph(`Hi ${accountName},`)}
-    ${paragraph(`Thank you for your payment. ${activeUntilLine}`)}
-    ${detailList([
-      ["Plan", planName],
-      ["Amount", `R ${amount.toFixed(2)}`],
-      ["Status", "Active"],
-      ...(expiryDate ? ([["Active until", expiryDate]] as [string, string][]) : []),
-    ])}
-    ${paragraph("Plans do not auto-renew. When your plan ends, its posts are hidden and deleted 3 days later unless you buy a new plan and reactivate them.")}
-  `;
-  const textBody = `Hi ${accountName},\n\nThank you for your payment. ${activeUntilLine}\n\nPlan: ${planName}\nAmount: R ${amount.toFixed(2)}\nStatus: Active${expiryDate ? `\nActive until: ${expiryDate}` : ""}${safeInvoiceUrl ? `\nInvoice: ${safeInvoiceUrl}` : ""}\n\nPlans do not auto-renew. When your plan ends, its posts are hidden and deleted 3 days later unless you buy a new plan and reactivate them.\n\nThis receipt was sent because a payment was processed for your VerifyMzansi account.`;
-
-  const html = brandedEmail({
-    tone: "success",
-    eyebrow: "Payment receipt",
-    title: "Payment received",
-    intro: "This receipt confirms a payment was processed for your VerifyMzansi account.",
-    bodyHtml,
-    cta: invoiceButton,
-    reason: "A payment was processed for your VerifyMzansi account.",
-  });
-
-  return sendEmail({ to: email, subject, html, text: textBody });
-}
-
-export async function sendPaymentFailedEmail(
-  email: string,
-  accountName: string,
-  amount: number,
-  planName: string
-): Promise<SendEmailResult> {
-  const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
-  const subject = `Payment failed - ${planName}`;
-  const html = brandedEmail({
-    tone: "danger",
-    eyebrow: "Billing update",
-    title: "Payment could not be completed",
-    intro: "This email lets you know that a VerifyMzansi payment did not go through.",
-    bodyHtml: `
-      ${paragraph(`Hi ${accountName},`)}
-      ${paragraph("We could not process your payment. Your plan has not been activated yet.")}
-      ${detailList([
-        ["Plan", planName],
-        ["Amount", `R ${amount.toFixed(2)}`],
-      ])}
-      ${paragraph("If you believe this is an error, contact support and include your account email.")}
-    `,
-    cta: { label: "Retry payment", href: `${appUrl}/billing`, tone: "danger" },
-    reason: "A payment attempt for your VerifyMzansi account was unsuccessful.",
-  });
-
-  const text = `Hi ${accountName},\n\nWe could not process your payment for ${planName}.\nAmount: R ${amount.toFixed(2)}\n\nRetry payment: ${appUrl}/billing\n\nIf you believe this is an error, please contact support.`;
-
-  return sendEmail({ to: email, subject, html, text });
 }
 
 export async function sendDsarSubmissionEmail(
@@ -1114,229 +1006,6 @@ export async function sendDsarExportedEmail(
   const text = `Hi,\n\nWe prepared our reply to your VerifyMzansi data request, with a copy of any personal data we hold about you. Our team sends it to this email address.\n\nReference: ${reference}\n\nIf you did not make this request, please contact support straight away.\n\nMore information: ${appUrl}/dsar`;
 
   return sendEmail({ to: email, subject, html, text, idempotencyKey });
-}
-
-export async function sendContactFormNotification(
-  email: string,
-  ownerName: string,
-  buyerName: string,
-  buyerEmail: string,
-  message: string,
-  listingTitle: string
-): Promise<SendEmailResult> {
-  const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
-  const subject = `New inquiry about "${listingTitle}"`;
-  const html = brandedEmail({
-    tone: "info",
-    eyebrow: "Listing inquiry",
-    title: "New inquiry received",
-    intro: "This message came through a VerifyMzansi listing contact form.",
-    bodyHtml: `
-      ${paragraph(`Hi ${ownerName},`)}
-      ${paragraph(`You have a new inquiry about your listing: ${listingTitle}`)}
-      ${detailList([
-        ["From", buyerName],
-        ["Email", buyerEmail],
-      ])}
-      ${messageBox(message)}
-      ${paragraph(`Reply directly to this email to respond to ${buyerName}.`)}
-    `,
-    cta: { label: "View all leads", href: `${appUrl}/dashboard/leads`, tone: "info" },
-    reason: "Someone filled out the contact form on your VerifyMzansi listing.",
-  });
-
-  const text = `Hi ${ownerName},\n\nYou have a new inquiry about: ${listingTitle}\n\nFrom: ${buyerName}\nEmail: ${buyerEmail}\n\nMessage:\n${message}\n\nReply to this email to respond.\n\nView all leads: ${appUrl}/dashboard/leads`;
-
-  return sendEmail({ to: email, subject, html, text, replyTo: buyerEmail });
-}
-
-export async function sendAccountEnforcementEmail(params: {
-  email: string;
-  accountName: string;
-  action: "warn" | "suspend" | "ban";
-  reason?: string | null;
-  suspendedUntil?: string | null;
-}): Promise<SendEmailResult> {
-  const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
-  const actionTitle =
-    params.action === "warn"
-      ? "Account warning issued"
-      : params.action === "suspend"
-        ? "Account suspended"
-        : "Account banned";
-  const subject = `VerifyMzansi account update - ${actionTitle}`;
-  const statusCopy =
-    params.action === "warn"
-      ? "A warning has been issued on your account after a moderation review."
-      : params.action === "suspend"
-        ? "Your account has been temporarily suspended after a moderation review."
-        : "Your account has been permanently banned after a moderation review.";
-  const suspendedUntil =
-    params.action === "suspend" && params.suspendedUntil
-      ? new Date(params.suspendedUntil).toLocaleString("en-ZA", {
-          timeZone: "Africa/Johannesburg",
-        })
-      : null;
-  const details: Array<[string, string]> = [];
-  if (params.reason) details.push(["Reason", params.reason]);
-  if (suspendedUntil) details.push(["Suspension end", suspendedUntil]);
-
-  const html = brandedEmail({
-    tone: params.action === "warn" ? "warning" : "danger",
-    eyebrow: "Account update",
-    title: actionTitle,
-    intro: "This moderation notice relates to your VerifyMzansi account.",
-    bodyHtml: `
-      ${paragraph(`Hi ${params.accountName},`)}
-      ${paragraph(statusCopy)}
-      ${details.length ? detailList(details) : ""}
-      ${paragraph("If you need clarification, reply to this email and our team will assist you.")}
-    `,
-    cta: { label: "Review account", href: `${appUrl}/dashboard/profile#account`, tone: "danger" },
-    reason: "A moderation action was recorded on your VerifyMzansi account.",
-  });
-
-  const text = `Hi ${params.accountName},\n\n${statusCopy}${params.reason ? `\n\nReason: ${params.reason}` : ""}${suspendedUntil ? `\nSuspension end: ${suspendedUntil}` : ""}\n\nReview account: ${appUrl}/dashboard/profile#account\n\nIf you need clarification, please contact support.`;
-
-  return sendEmail({ to: params.email, subject, html, text });
-}
-
-export type ModerationNoticeTemplate =
-  | "account_warn"
-  | "account_suspend"
-  | "account_ban"
-  | "content_hidden"
-  | "restriction_lifted"
-  | "appeal_upheld"
-  | "appeal_dismissed"
-  | "appeal_overturned"
-  | "appeal_partially_overturned";
-
-const NOTICE_COPY: Record<
-  ModerationNoticeTemplate,
-  {
-    title: string;
-    body: string;
-    tone: "warning" | "danger" | "success" | "info";
-    appealable: boolean;
-  }
-> = {
-  account_warn: {
-    title: "Account warning issued",
-    body: "A warning has been recorded on your account after a moderation review. Your account and content are not restricted.",
-    tone: "warning",
-    appealable: true,
-  },
-  account_suspend: {
-    title: "Account suspended",
-    body: "Your account has been suspended after a moderation review. Your listings are hidden until the suspension ends.",
-    tone: "danger",
-    appealable: true,
-  },
-  account_ban: {
-    title: "Account banned",
-    body: "Your account has been banned after a moderation review. Your listings are hidden.",
-    tone: "danger",
-    appealable: true,
-  },
-  content_hidden: {
-    title: "Content hidden",
-    body: "One of your listings has been hidden after a moderation review.",
-    tone: "warning",
-    appealable: true,
-  },
-  restriction_lifted: {
-    title: "Restriction lifted",
-    body: "A restriction on your account has been lifted. Content it hid has been restored where it can still be published.",
-    tone: "success",
-    appealable: false,
-  },
-  appeal_upheld: {
-    title: "Your appeal was decided",
-    body: "We reviewed your appeal. The original decision stands.",
-    tone: "info",
-    appealable: false,
-  },
-  appeal_dismissed: {
-    title: "Your appeal was decided",
-    body: "We reviewed your appeal. The original decision stands.",
-    tone: "info",
-    appealable: false,
-  },
-  appeal_overturned: {
-    title: "Your appeal was successful",
-    body: "We reviewed your appeal and reversed the decision. Content it hid has been restored where it can still be published.",
-    tone: "success",
-    appealable: false,
-  },
-  appeal_partially_overturned: {
-    title: "Your appeal was partly successful",
-    body: "We reviewed your appeal and shortened the restriction.",
-    tone: "success",
-    appealable: false,
-  },
-};
-
-/**
- * Notice for a moderation decision or appeal outcome. It states what
- * happened, the reason and any end date, and how to appeal. It never names
- * the person who reported the content or includes staff notes.
- */
-export async function sendModerationNoticeEmail(params: {
-  email: string;
-  accountName: string;
-  template: ModerationNoticeTemplate;
-  reason?: string | null;
-  endsAt?: string | null;
-  decisionId: string;
-  idempotencyKey?: string;
-}): Promise<SendEmailResult> {
-  const appUrl = sanitizeAppUrl(process.env.NEXT_PUBLIC_APP_URL);
-  const copy = NOTICE_COPY[params.template];
-  const endsAt = params.endsAt
-    ? new Date(params.endsAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })
-    : null;
-  const details: Array<[string, string]> = [];
-  if (params.reason) details.push([copy.appealable ? "Reason" : "Reviewer's note", params.reason]);
-  if (endsAt) details.push(["Ends", endsAt]);
-  const appealHref = `${appUrl}/appeals/new?decision=${encodeURIComponent(params.decisionId)}`;
-  const accountHref = `${appUrl}/dashboard/profile#account`;
-  const appealLine = copy.appealable
-    ? "If you think this is wrong, you can ask for a review by someone who was not involved."
-    : "If you have questions, reply to this email and our team will help.";
-
-  const html = brandedEmail({
-    tone: copy.tone,
-    eyebrow: "Account update",
-    title: copy.title,
-    intro: "This notice relates to your VerifyMzansi account.",
-    bodyHtml: `
-      ${paragraph(`Hi ${params.accountName},`)}
-      ${paragraph(copy.body)}
-      ${details.length ? detailList(details) : ""}
-      ${paragraph(appealLine)}
-    `,
-    cta: copy.appealable
-      ? { label: "Ask for a review", href: appealHref, tone: "danger" }
-      : { label: "Review account", href: accountHref, tone: "danger" },
-    reason: "A moderation decision was recorded on your VerifyMzansi account.",
-  });
-
-  const text = [
-    `Hi ${params.accountName},`,
-    copy.body,
-    ...details.map(([label, value]) => `${label}: ${value}`),
-    appealLine,
-    copy.appealable ? `Ask for a review: ${appealHref}` : `Review account: ${accountHref}`,
-  ].join("\n\n");
-
-  return sendEmail({
-    to: params.email,
-    subject: `VerifyMzansi account update - ${copy.title}`,
-    html,
-    text,
-    idempotencyKey: params.idempotencyKey,
-  });
 }
 
 /** A "something on your account changed" security notice. */

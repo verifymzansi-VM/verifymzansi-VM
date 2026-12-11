@@ -94,6 +94,8 @@ const MAIL_KINDS = [
   "organisation_membership_ending",
   "organisation_registration_decided",
   "event_ended",
+  "post_rejected",
+  "post_changes_rejected",
 ];
 const batch = (id, command, max, error) => ({
   id,
@@ -205,7 +207,7 @@ const ROWS = [
     error: /invalid payment summary request/,
   },
   {
-    // 35 kinds are supported; a 36th (unknown) kind is refused by the count
+    // 37 kinds are supported; a 38th (unknown) kind is refused by the count
     // before the unknown-kind rule ("unsupported mail kind") sees it.
     id: "LIM-F-claim_supported_notification_outbox",
     as: "service",

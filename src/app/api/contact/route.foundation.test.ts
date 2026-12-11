@@ -7,7 +7,6 @@ import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
 import { createFoundationServiceApi } from "@/lib/foundation/service-api";
-import { sendContactFormNotification } from "@/lib/services/email";
 import { verifyPublicTurnstile } from "@/lib/utils/public-mutation-route";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { searchFoundationPresentedCards } from "@/lib/foundation/public-cards";
@@ -29,15 +28,6 @@ vi.mock("@/lib/utils/public-mutation-route", () => ({
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "ip:synthetic" }),
-}));
-const { oldBackend } = vi.hoisted(() => ({
-  oldBackend: (name: string) =>
-    vi.fn(() => {
-      throw new Error(`${name} must not be called in foundation mode`);
-    }),
-}));
-vi.mock("@/lib/services/email", () => ({
-  sendContactFormNotification: oldBackend("sendContactFormNotification"),
 }));
 
 const account = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
@@ -317,14 +307,6 @@ describe("POST /api/contact on the foundation backend", () => {
       error: "Provide a reply email so the recipient can respond.",
     });
     expect(service).not.toHaveBeenCalled();
-  });
-
-  it("never sends the old backend's contact email", async () => {
-    await POST(request(dialog));
-    service.mockResolvedValueOnce({ data: null, error: { details: "post_unavailable" } });
-    await POST(request(dialog));
-    await POST(request({ ...dialog, message: "x" }));
-    expect(sendContactFormNotification).not.toHaveBeenCalled();
   });
 });
 

@@ -11,6 +11,11 @@ import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
 import { inboxRefusal } from "@/lib/foundation/inbox-refusal";
 import { createBooleanFlagSchema, createBoundedIntegerSchema } from "../validations/shared";
 import { createLogger } from "../utils/logger";
+import {
+  businessCheckBadge,
+  businessCheckNotice,
+  formatSouthAfricanTime,
+} from "../business-verification/check-notice";
 const log = createLogger("RestoredNotifications");
 /** Account events that reach the bell beside their email
  * (20261117140533_member_notices_in_app.sql). */
@@ -39,11 +44,19 @@ const MEMBER_EVENT_KINDS = [
   // naming the account was approved, and its export was made.
   "privacy_request_approved",
   "privacy_export_made",
+  // 20261211133000_clearer_notices_and_emails.sql: events that were email-only.
+  "sticker_renewal_reminder",
+  "term_ending_notice",
+  "free_credit_reminder",
+  "package_team_invite",
+  "organisation_membership_ending",
+  "organisation_registration_decided",
 ] as const;
-const row = foundationNotificationPageSchema.shape.items.element
+const item = foundationNotificationPageSchema.shape.items.element;
+const row = item
   .extend({
     kind: z.enum([
-      ...foundationNotificationPageSchema.shape.items.element.shape.kind.options,
+      ...item.shape.kind.options,
       "account_warning",
       "content_hidden",
       "account_suspended",
@@ -58,6 +71,16 @@ const row = foundationNotificationPageSchema.shape.items.element
       .string()
       .regex(/^[a-z0-9][a-z0-9-]{0,79}$/)
       .nullable(),
+    // 20261211133000: a business check notice's badge, what happened and the
+    // booked time; a badge renewal reminder's badge and end date. Optional, so
+    // this release reads the bell before and after that update.
+    check_kind: z.enum(["cipc", "cipc_link", "seen"]).nullable().optional(),
+    check_outcome: z
+      .enum(["approved", "not_approved", "removed", "message", "visit_booked", "visit_cancelled"])
+      .nullable()
+      .optional(),
+    check_visit_at: item.shape.created_at.nullable().optional(),
+    check_ends_at: item.shape.created_at.nullable().optional(),
   })
   .refine((n) => n.kind !== "account_warning" || typeof n.warning_reason === "string");
 const page = z.strictObject({
@@ -107,10 +130,22 @@ const query = z.object({
 function presentedNotification(n: z.infer<typeof row>) {
   const post = postName(n.post_title, "your post");
   const Post = postName(n.post_title, "Your post");
+  const check = businessCheckNotice({
+    kind: n.check_kind,
+    outcome: n.check_outcome,
+    visitAt: n.check_visit_at,
+    businessName: n.post_title,
+  });
+  const badgeEnds = n.check_ends_at ? formatSouthAfricanTime(n.check_ends_at) : null;
+  const renewedBadge =
+    n.check_kind === "seen" || n.check_kind === "cipc" || n.check_kind === "cipc_link"
+      ? `The ${businessCheckBadge(n.check_kind)} badge`
+      : "A badge";
+  const organisation = n.organisation_name?.trim() || "your organisation";
   const content = {
     identity_accepted: [
-      "Your ID check was accepted",
-      "Your identity is verified. Open verification to see any steps that remain.",
+      "Your ID is reviewed",
+      "Your account now shows the ID reviewed badge. Open verification to see your badges and any steps that remain.",
       "/verification",
       "success",
     ],
@@ -234,10 +269,43 @@ function presentedNotification(n: z.infer<typeof row>) {
       "/dashboard/slots",
       "warning",
     ],
-    business_check_update: [
-      "Business verification update",
-      "Open your business verification to see the details.",
-      n.post_id ? `/dashboard/businesses/${n.post_id}/verification` : "/dashboard/businesses",
+    business_check_update: [check.title, check.message, "/verification", check.tone],
+    sticker_renewal_reminder: [
+      "Your badge needs renewing soon",
+      `${renewedBadge} on ${postName(n.post_title, "one of your businesses")} ends ${badgeEnds ? `on ${badgeEnds} (South African time)` : "soon"}. Renew it from its verification page so it does not lapse.`,
+      n.post_id ? `/dashboard/businesses/${n.post_id}/verification` : "/verification",
+      "warning",
+    ],
+    term_ending_notice: [
+      "Your paid term is ending",
+      "One of your paid plans ends soon. Nothing renews automatically. The details were emailed to you.",
+      "/dashboard/slots",
+      "info",
+    ],
+    free_credit_reminder: [
+      "Your free credits end soon",
+      "Your free credits from VerifyMzansi end within 3 days. The posts they cover are then hidden.",
+      "/dashboard/slots",
+      "warning",
+    ],
+    package_team_invite: [
+      "You were added to a package team",
+      "A member added you to their package team. Accept or decline it on My slots.",
+      "/dashboard/slots",
+      "info",
+    ],
+    organisation_membership_ending: [
+      "Your organisation membership ends soon",
+      `Your membership of ${organisation} ends soon, and its tag then goes from your posts. Ask them to extend it if it should continue.`,
+      "/dashboard/affiliations",
+      "warning",
+    ],
+    organisation_registration_decided: [
+      "Your institution registration was reviewed",
+      `We reviewed the registration of ${organisation}. Open it to see the decision and what to do next.`,
+      n.organisation_slug
+        ? `/dashboard/organisation/${n.organisation_slug}`
+        : "/dashboard/affiliations",
       "info",
     ],
     account_warning: ["Account warning", n.warning_reason ?? "", "/dashboard", "warning"],
@@ -268,7 +336,7 @@ function presentedNotification(n: z.infer<typeof row>) {
     ],
     enquiry_received: [
       "New enquiry",
-      "A buyer sent an enquiry about your post.",
+      "Someone sent you an enquiry about your post.",
       "/dashboard/leads",
       "info",
     ],

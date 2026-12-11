@@ -15,18 +15,11 @@ vi.mock("resend", () => {
 });
 
 import {
-  sendAccountEnforcementEmail,
-  sendPaymentFailedEmail,
-  sendVerificationApprovedEmail,
-  sendVerificationRejectedEmail,
-  sendVerificationResubmissionEmail,
-  sendPaymentReceiptEmail,
   sendDsarCompletedEmail,
   sendDsarSubmissionEmail,
-  sendContactFormNotification,
+  sendPasswordChangeNotification,
   sendSupportRequestNotification,
   sendSupportAcknowledgement,
-  sendModerationNoticeEmail,
   sendDsarExtensionEmail,
   sendPlatformNotice,
   sendLostEmailAlert,
@@ -141,7 +134,7 @@ describe("email service", () => {
     expect(dated.text).toContain("buy a plan within 3 days to reactivate it");
     expect(dated.html).toContain("17 November 2026");
     expect(undated.subject).toBe(dated.subject);
-    expect(undated.text).toContain("Your eligible introductory allowance is now recorded");
+    expect(undated.text).toContain("Your free introductory period has started.");
     expect(undated.text).not.toMatch(/until [0-9]/);
   });
   it("words a staff or service grant that pays for no post without a post", async () => {
@@ -227,15 +220,78 @@ describe("email service", () => {
     expect(options.idempotencyKey).toBe("foundation-outbox/returned");
     vi.unstubAllEnvs();
   });
+  it("tells a member their ID is reviewed and names the badge", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
+    await sendPlatformNotice("member@example.invalid", "identity_accepted", "foundation-outbox/id");
+    const [message] = mockSend.mock.calls.at(-1)!;
+    expect(message.subject).toBe("Your ID is reviewed");
+    expect(message.text).toBe(
+      "Your ID is reviewed\n\nYour account now shows the ID reviewed badge.\n\nOpen verification to see your badges and any steps that remain.\n\nSee your badges: https://verifymzansi.com/verification"
+    );
+    expect(message.html).toContain("See your badges");
+    vi.unstubAllEnvs();
+  });
+  it("says which badge a business check email is about and what happened", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
+    await sendPlatformNotice(
+      "member@example.invalid",
+      "business_check_update",
+      "foundation-outbox/check",
+      undefined,
+      {
+        checkKind: "seen",
+        checkOutcome: "visit_booked",
+        checkVisitAt: "2026-12-18T08:00:00+00:00",
+        checkBusinessTitle: "Ndlovu Plumbing",
+      }
+    );
+    const [booked] = mockSend.mock.calls.at(-1)!;
+    expect(booked.subject).toBe("Seen by VerifyMzansi check booked");
+    expect(booked.text).toMatch(
+      /^Seen by VerifyMzansi check booked\n\nYour Seen by VerifyMzansi check for \u201cNdlovu Plumbing\u201d is booked for .*18 Dec 2026.*10:00 \(South African time\)\.\n\nSign in to view the details: https:\/\/verifymzansi\.com\/verification$/
+    );
+    expect(booked.html).toContain("Open verification");
+    // A notice made before the database recorded what happened.
+    await sendPlatformNotice("member@example.invalid", "business_check_update", "outbox/old");
+    const [general] = mockSend.mock.calls.at(-1)!;
+    expect(general.subject).toBe("Business verification update");
+    expect(general.text).toContain("Open verification to see the details.");
+    vi.unstubAllEnvs();
+  });
+  it("emails a post or a change that was not approved, naming the post", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
+    await sendPlatformNotice("member@example.invalid", "post_rejected", "outbox/r", undefined, {
+      postTitle: "Garden cottage",
+    });
+    const [rejected] = mockSend.mock.calls.at(-1)!;
+    expect(rejected.subject).toBe("Your post was not approved");
+    expect(rejected.text).toBe(
+      "Your post was not approved\n\n\u201cGarden cottage\u201d was not approved. Sign in and open your posts to see why and what to change.\n\nSign in to view the details: https://verifymzansi.com/dashboard/listings"
+    );
+    expect(rejected.html).toContain("Open my posts");
+    await sendPlatformNotice("member@example.invalid", "post_changes_rejected", "outbox/c");
+    const [changes] = mockSend.mock.calls.at(-1)!;
+    expect(changes.subject).toBe("Your changes were not approved");
+    expect(changes.text).toContain("Your post stays as it was.");
+    vi.unstubAllEnvs();
+  });
+  it("does not call the person who sent an enquiry a member", async () => {
+    await sendPlatformNotice("member@example.invalid", "enquiry_received", "outbox/e");
+    const [message] = mockSend.mock.calls.at(-1)!;
+    expect(message.text).toContain("Someone sent you an enquiry about your post.");
+    expect(message.text).not.toMatch(/member/i);
+    expect(message.html).toContain("Read the enquiry");
+  });
   it("tells a member their event has ended, not that a post was deleted", async () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
     await sendPlatformNotice("member@example.invalid", "event_ended", "foundation-outbox/event");
     const [message, options] = mockSend.mock.calls.at(-1)!;
     expect(message.subject).toBe("Your event has ended");
     expect(message.text).toBe(
-      "Your event has ended\n\nYour event has ended, so it was removed from your account. You can post a new event from your dashboard.\n\nSign in to view the details: https://verifymzansi.com/dashboard"
+      "Your event has ended\n\nYour event has ended, so it was removed from your account. You can post a new event from your dashboard.\n\nSign in to view the details: https://verifymzansi.com/dashboard/listings"
     );
-    expect(message.html).toContain("https://verifymzansi.com/dashboard");
+    expect(message.html).toContain("https://verifymzansi.com/dashboard/listings");
+    expect(message.html).toContain("Open my posts");
     expect(message.text).not.toMatch(/post deleted/i);
     expect(options.idempotencyKey).toBe("foundation-outbox/event");
     vi.unstubAllEnvs();
@@ -524,13 +580,7 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
     vi.unstubAllEnvs();
   });
   it("passes durable job keys to Resend for repeatable notices", async () => {
-    await sendModerationNoticeEmail({
-      email: "user@example.com",
-      accountName: "Thando",
-      template: "account_ban",
-      decisionId: "decision-1",
-      idempotencyKey: "operation-job/job-1",
-    });
+    await sendPlatformNotice("user@example.com", "account_banned", "operation-job/job-1");
     await sendDsarExtensionEmail(
       "user@example.com",
       "DSAR-12345678",
@@ -543,20 +593,6 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
       "operation-job/job-2",
     ]);
   });
-  it("routes enquiry replies to the buyer rather than support", async () => {
-    await sendContactFormNotification(
-      "seller@example.com",
-      "Seller",
-      "Buyer",
-      "buyer@example.com",
-      "Is this still available?",
-      "Garden cottage"
-    );
-    expect(mockSend).toHaveBeenCalledWith(
-      expect.objectContaining({ to: "seller@example.com", replyTo: "buyer@example.com" }),
-      expect.objectContaining({ idempotencyKey: expect.any(String) })
-    );
-  });
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("NODE_ENV", "test");
@@ -567,176 +603,6 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
-  });
-
-  describe("sendVerificationApprovedEmail", () => {
-    it("sends email with correct subject", async () => {
-      const result = await sendVerificationApprovedEmail("user@example.com", "Thabo");
-
-      expect(result.success).toBe(true);
-      expect(result.messageId).toBe("msg-123");
-      expect(mockSend).toHaveBeenCalledWith(
-        expect.objectContaining({
-          to: "user@example.com",
-          subject: expect.stringContaining("ID has been reviewed"),
-        }),
-        expect.objectContaining({ idempotencyKey: expect.any(String) })
-      );
-    });
-
-    it("includes the account holder name in email body", async () => {
-      await sendVerificationApprovedEmail("user@example.com", "Zanele");
-
-      const call = mockSend.mock.calls[0][0];
-      expect(call.html).toContain("Zanele");
-      expect(call.text).toContain("Zanele");
-    });
-
-    it("names the ID reviewed badge and links to the verification page", async () => {
-      await sendVerificationApprovedEmail("user@example.com", "Zanele");
-
-      const call = mockSend.mock.calls[0][0];
-      expect(call.text).toContain("your account now shows the ID reviewed badge.");
-      expect(call.text).toContain("See your badges: https://verifymzansi.com/verification");
-      expect(call.html).toContain("https://verifymzansi.com/verification");
-      expect(call.text).not.toContain("sticker");
-    });
-  });
-
-  describe("sendVerificationRejectedEmail", () => {
-    it("sends rejection email with reason", async () => {
-      const result = await sendVerificationRejectedEmail(
-        "user@example.com",
-        "Sipho",
-        "ID document blurry"
-      );
-
-      expect(result.success).toBe(true);
-      const call = mockSend.mock.calls[0][0];
-      expect(call.html).toContain("ID document blurry");
-      expect(call.text).toContain("ID document blurry");
-    });
-  });
-
-  describe("sendVerificationResubmissionEmail", () => {
-    it("sends resubmission email with reason", async () => {
-      const result = await sendVerificationResubmissionEmail(
-        "user@example.com",
-        "Sipho",
-        "Please upload a clearer selfie"
-      );
-
-      expect(result.success).toBe(true);
-      const call = mockSend.mock.calls[0][0];
-      expect(call.subject).toContain("resubmission");
-      expect(call.html).toContain("Please upload a clearer selfie");
-    });
-  });
-
-  describe("sendPaymentReceiptEmail", () => {
-    it("sends receipt with amount and plan name", async () => {
-      const result = await sendPaymentReceiptEmail(
-        "user@example.com",
-        "Nomsa",
-        199.0,
-        "Mzansi Market Pro"
-      );
-
-      expect(result.success).toBe(true);
-      const call = mockSend.mock.calls[0][0];
-      expect(call.html).toContain("199.00");
-      expect(call.html).toContain("Mzansi Market Pro");
-    });
-
-    it("includes invoice URL when provided", async () => {
-      await sendPaymentReceiptEmail(
-        "user@example.com",
-        "Lebo",
-        99.0,
-        "Starter",
-        "https://example.com/invoice/123"
-      );
-
-      const call = mockSend.mock.calls[0][0];
-      expect(call.html).toContain("https://example.com/invoice/123");
-    });
-
-    it("states the expiry date and that plans do not auto-renew for subscriptions", async () => {
-      await sendPaymentReceiptEmail(
-        "user@example.com",
-        "Nomsa",
-        199.0,
-        "Mzansi Market Pro",
-        undefined,
-        { expiresAt: "2026-05-24T10:00:00.000Z" }
-      );
-
-      const call = mockSend.mock.calls[0][0];
-      expect(call.subject).toBe("Payment Receipt - Mzansi Market Pro");
-      expect(call.html).toContain("24 May 2026");
-      expect(call.html).toContain("do not auto-renew");
-      expect(call.html).not.toContain("renew automatically");
-      // Post lifecycle rules (9 November 2026): ended posts are deleted after 3 days.
-      for (const body of [call.html, call.text])
-        expect(body).toContain(
-          "When your plan ends, its posts are hidden and deleted 3 days later unless you buy a new plan and reactivate them."
-        );
-      expect(call.text).toContain("24 May 2026");
-      expect(call.text).not.toContain("renew automatically");
-    });
-  });
-
-  describe("sendPaymentFailedEmail", () => {
-    it("sends failed payment template with billing retry link", async () => {
-      const result = await sendPaymentFailedEmail(
-        "user@example.com",
-        "Nomsa",
-        149,
-        "Mzansi Business"
-      );
-
-      expect(result.success).toBe(true);
-      const call = mockSend.mock.calls[0][0];
-      expect(call.subject).toContain("Payment failed");
-      expect(call.html).toContain("Retry payment");
-    });
-  });
-
-  describe("sendAccountEnforcementEmail", () => {
-    it("sends suspension account update with reason", async () => {
-      const result = await sendAccountEnforcementEmail({
-        email: "user@example.com",
-        accountName: "Lebo",
-        action: "suspend",
-        reason: "Repeated policy violations",
-        suspendedUntil: "2026-04-01T10:00:00.000Z",
-      });
-
-      expect(result.success).toBe(true);
-      const call = mockSend.mock.calls[0][0];
-      expect(call.subject).toContain("Account suspended");
-      expect(call.html).toContain("Repeated policy violations");
-    });
-  });
-
-  describe("sendContactFormNotification", () => {
-    it("sends contact notification with all details", async () => {
-      const result = await sendContactFormNotification(
-        "account@example.com",
-        "Andile",
-        "Buyer Guy",
-        "buyer@example.com",
-        "Is this still available?",
-        "Toyota Hilux 2022"
-      );
-
-      expect(result.success).toBe(true);
-      const call = mockSend.mock.calls[0][0];
-      expect(call.html).toContain("Toyota Hilux 2022");
-      expect(call.html).toContain("Buyer Guy");
-      expect(call.html).toContain("Is this still available?");
-      expect(call.subject).toContain("Toyota Hilux 2022");
-    });
   });
 
   describe("sendDsarSubmissionEmail", () => {
@@ -775,7 +641,7 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
     it("retries a timeout with the same key and clears the timer after acceptance", async () => {
       vi.useFakeTimers();
       mockSend.mockImplementationOnce(() => new Promise(() => {}));
-      const pending = sendVerificationApprovedEmail("user@example.com", "Test");
+      const pending = sendPasswordChangeNotification("user@example.com");
       await vi.advanceTimersByTimeAsync(9_000);
       expect(await pending).toMatchObject({ success: true });
       expect(mockSend).toHaveBeenCalledTimes(2);
@@ -789,7 +655,7 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
         data: null,
         error: { statusCode: 503, message: "Unavailable" },
       });
-      const pending = sendVerificationApprovedEmail("user@example.com", "Test");
+      const pending = sendPasswordChangeNotification("user@example.com");
       await vi.advanceTimersByTimeAsync(1_000);
       expect(await pending).toMatchObject({ success: true });
       expect(mockSend).toHaveBeenCalledTimes(2);
@@ -800,25 +666,25 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
         data: null,
         error: { statusCode: 422, message: "Invalid address 503" },
       });
-      expect((await sendVerificationApprovedEmail("user@example.com", "Test")).success).toBe(false);
+      expect((await sendPasswordChangeNotification("user@example.com")).success).toBe(false);
       expect(mockSend).toHaveBeenCalledTimes(1);
     });
 
     it("does not report acceptance without a provider message ID", async () => {
       mockSend.mockResolvedValue({ data: null, error: null });
-      expect((await sendVerificationApprovedEmail("user@example.com", "Test")).success).toBe(false);
+      expect((await sendPasswordChangeNotification("user@example.com")).success).toBe(false);
     });
 
     it("uses separate keys for independent emails", async () => {
-      await sendVerificationApprovedEmail("user@example.com", "Test");
-      await sendVerificationApprovedEmail("user@example.com", "Test");
+      await sendPasswordChangeNotification("user@example.com");
+      await sendPasswordChangeNotification("user@example.com");
       expect(mockSend.mock.calls[0][1]).not.toEqual(mockSend.mock.calls[1][1]);
     });
 
     it("stops after three timeouts without leaking timers", async () => {
       vi.useFakeTimers();
       mockSend.mockImplementation(() => new Promise(() => {}));
-      const pending = sendVerificationApprovedEmail("user@example.com", "Test");
+      const pending = sendPasswordChangeNotification("user@example.com");
       await vi.advanceTimersByTimeAsync(27_000);
       expect(await pending).toMatchObject({ success: false, error: "Email send timed out" });
       expect(mockSend).toHaveBeenCalledTimes(3);
@@ -1037,7 +903,7 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
         error: { message: "Invalid email" },
       });
 
-      const result = await sendVerificationApprovedEmail("bad-email", "Test");
+      const result = await sendPasswordChangeNotification("bad-email");
 
       expect(result.success).toBe(false);
       expect(result.error).toBe("Invalid email");
@@ -1046,7 +912,7 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
     it("returns error when send throws", async () => {
       mockSend.mockRejectedValue(new Error("Network timeout"));
 
-      const result = await sendVerificationApprovedEmail("user@example.com", "Test");
+      const result = await sendPasswordChangeNotification("user@example.com");
 
       expect(result.success).toBe(false);
       expect(result.error).toBe("Network timeout");

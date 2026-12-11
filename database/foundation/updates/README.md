@@ -97,6 +97,49 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Clearer notices and emails, 11 December 2026
+
+`20261211133000_clearer_notices_and_emails.sql` is pending (see the applied
+register). One new private table, five replaced function bodies and two wider
+kind checks; no api command, argument or grant is added, removed or renamed
+(expand only).
+
+- **Business check notices say what happened.** New table
+  `private.business_check_notices` (owned by postgres, row level security on, no
+  grants, goes with its check) records, for each business check notice, the
+  check and what happened: `approved`, `not_approved`, `removed`, `message`,
+  `visit_booked` (with its time) or `visit_cancelled`.
+  `internal.notify_frontend_business_check` writes it; which changes make a
+  notice is unchanged. `internal.list_my_frontend_notices` gives the bell the
+  badge, what happened and the booked time (and, for a badge renewal reminder,
+  the badge and its end date); `internal.claim_supported_notification_outbox`
+  gives the email the same, with the business's id and name. A notice made
+  before the update has none of these and keeps the general wording.
+- **A post or a change that is not approved is emailed.**
+  `internal.notify_post_moderation` also queues `post_rejected` or
+  `post_changes_rejected` (once per decision, dedupe key
+  `post_moderation:<log id>`), naming the live post; the reason stays behind
+  sign-in. The claim takes 37 kinds.
+- **Email-only events reach the bell.** `internal.notify_member_of_outbox_event`
+  also adds a notice for the badge renewal reminder, the paid term ending, free
+  credits ending, a package team invitation, an organisation membership ending,
+  and an institution registration decision (new notification kinds). An
+  organisation membership that ended by its date is shown as
+  `organisation_affiliation_ended`; a link the organisation ended or a sponsored
+  place that ended already adds its own notice, so it adds none.
+
+**Order: website-first.** Merge and deploy, then apply straight after: the live
+website's bell reader is strict and would refuse the new fields. The website
+from the same pull request reads them as optional, leaves the two new email
+kinds out while the database refuses them (`laterKinds`) and leaves out bell
+kinds it does not know. Read-only preflight:
+`../preflight/20261211133000_clearer_notices_and_emails.check.sql` (expect one
+summary row reading "clearer notices: update not applied; business check
+notices: N; rejected post emails: 0"; after: "already applied; ..."). Rollback:
+`../rollback/20261211133000_clearer_notices_and_emails.down.sql` (refuses once
+any email or notice of a new kind is recorded; it drops the new table).
+Behaviour test: `scripts/test-foundation-clearer-notices.mjs`.
+
 ## Quieter scheduled jobs, 10 December 2026
 
 `20261210104628_quieter_scheduled_jobs.sql` is pending (see the applied
@@ -10530,5 +10573,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   no problem rows; first vm_database_sweeps run at 20:26 UTC succeeded;
   production fingerprint after it (fingerprint.sql, read-only, 20:30 UTC)
   matched the full replay (except the known schema grant difference)
+- `20261211133000_clearer_notices_and_emails.sql`: pending; website-first,
+  awaiting the owner's approval
 
 <!-- applied-register:end -->
