@@ -13,6 +13,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import {
   MEMBER_TWO_STEP_PATH,
+  isLeavingPage,
   memberTwoStepHref,
   type MemberSecondStep,
 } from "@/lib/foundation/auth-navigation";
@@ -38,6 +39,11 @@ const SECOND_STEP_PROMPT_KEY = "vm-second-step-prompted";
  * back on every page. Returns whether it navigated.
  */
 function openSecondStepOnce(step: MemberSecondStep, signIn: string): boolean {
+  // Already on its way to another page (for example the organisation console
+  // after accepting an invitation): that page's own check sends the member
+  // to the two-step page and back there. Sending them now would come back to
+  // the page being left instead.
+  if (isLeavingPage()) return true;
   if (TWO_STEP_PATHS.some((path) => window.location.pathname.startsWith(path))) return false;
   try {
     if (window.sessionStorage.getItem(SECOND_STEP_PROMPT_KEY) === signIn) return false;
