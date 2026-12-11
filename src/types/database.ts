@@ -51,6 +51,8 @@ export interface AccountProfile {
   pending_email: string | null;
   avatar_url: string | null;
   masked_phone_public: string | null;
+  /** The member's own full display name, for their own screens only (never public). */
+  own_display_name?: string | null;
   legal_first_name: string | null;
   legal_last_name: string | null;
   legal_name_locked_at: string | null;

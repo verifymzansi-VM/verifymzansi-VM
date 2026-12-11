@@ -124,7 +124,7 @@ export async function testAccountProfiles(world) {
     bio: "Local seller.\nSynthetic.",
   });
   assert.equal(profile.display_name, "Thando Dlamini");
-  assert.equal(profile.public_name, "Thando D.");
+  assert.equal(profile.public_name, "T. Dlamini");
   const replay = await saveFoundationAccountProfile(typed(owner), {
     expected_revision: profile.revision,
     display_name: "Thando Dlamini",
@@ -196,7 +196,7 @@ export async function testAccountProfiles(world) {
   assert.equal(profile.legal_name_locked, true);
   assert.equal(profile.identity_verified, true);
   assert.equal(profile.display_name, "Thandeka Dlamini-Zulu");
-  assert.equal(profile.public_name, "Thandeka D.");
+  assert.equal(profile.public_name, "T. Dlamini-Zulu");
   assert.equal(
     sql("select legal_name_fact_id from private.profiles where account_id='" + owner.id + "';"),
     accepted.factId

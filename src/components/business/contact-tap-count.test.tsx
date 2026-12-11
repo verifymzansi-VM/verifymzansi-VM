@@ -93,7 +93,8 @@ async function marketSellerTapsToSentMessage() {
         contact_methods: ["call", "whatsapp", "form"],
         created_at: new Date().toISOString(),
       }}
-      // A private seller: the number is protected, so the bar says "Contact seller".
+      // A private seller: the number is protected. WhatsApp is the Market's main
+      // button, so the bar's WhatsApp opens the contact card.
       seller={{
         display_name: "Thando D.",
         location_province: "KwaZulu-Natal",
@@ -106,7 +107,7 @@ async function marketSellerTapsToSentMessage() {
     />
   );
   const path = counter();
-  path.tap(stickyBar().getByRole("link", { name: /Contact seller/ }));
+  path.tap(stickyBar().getByRole("link", { name: /WhatsApp/ }));
   path.tap(screen.getByRole("button", { name: "Send an enquiry" }));
   await sendEnquiry(path.tap, "Send");
   return path.taps;

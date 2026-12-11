@@ -566,7 +566,7 @@ try {
     applySteps(database, later);
     await check("later updates keep the short names", () => {
       const row = queueOf(moderator).groups.find((g) => g.case_id === kyc);
-      assert.equal(row.display_name, "Thandeka D.");
+      assert.equal(row.display_name, "T. Dlamini");
     });
   }
 } catch (error) {
