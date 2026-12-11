@@ -34,7 +34,8 @@ export function sanitizeUserMessage(input: string): string {
  *
  * Only allows `http:` and `https:` protocols.  Any other scheme
  * (e.g. `javascript:`, `data:`, `vbscript:`) is replaced with `"#"`,
- * preventing XSS via `<a href={userInput}>`.
+ * preventing XSS via `<a href={userInput}>`. Quotes and angle brackets are
+ * percent-encoded, as a browser would send them, so the link means the same.
  */
 export function safeExternalHref(url: string): string {
   // Owners type "www.site.co.za" or paste "Website:https://…"; link what they meant.
@@ -42,7 +43,7 @@ export function safeExternalHref(url: string): string {
   try {
     const parsed = new URL(href);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return href;
+      return href.replace(/[<>"']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
     }
     return "#";
   } catch {
