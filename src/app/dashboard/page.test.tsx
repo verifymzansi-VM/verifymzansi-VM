@@ -49,7 +49,27 @@ vi.mock("@/components/dashboard/needs-attention", () => ({
 }));
 
 vi.mock("@/components/dashboard/your-patches", () => ({
-  YourPatches: () => <div>your-patches</div>,
+  YourPatches: ({ idReviewed }: { idReviewed: boolean }) => (
+    <div>{`your-patches:${idReviewed}`}</div>
+  ),
+}));
+
+// The badge summary is read once per request (verification-summary.test.ts tests it).
+vi.mock("@/lib/foundation/verification-summary", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  readMyVerificationSummary: vi.fn(async () => ({
+    idReviewed: true,
+    total: 1,
+    businesses: [
+      {
+        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        name: "Business",
+        public: true,
+        cipc: { state: "not_started", earned: false },
+        seen: { state: "not_started", earned: false },
+      },
+    ],
+  })),
 }));
 
 vi.mock("@/components/dashboard/stat-chips", () => ({
@@ -99,16 +119,19 @@ vi.mock("@/components/dashboard/dashboard-live-lead-alerts", () => ({
     activePromos,
     verificationStatus,
     stepsRemaining,
+    unstickeredBusinessHref,
   }: {
     liveListings: number;
     businesses: number;
     activePromos: number;
     verificationStatus: string;
     stepsRemaining: number;
+    unstickeredBusinessHref: string;
   }) => (
     <div>
       <div>{`stats:${liveListings}:${businesses}:${activePromos}`}</div>
       <div>{`needs:${verificationStatus}:${stepsRemaining}`}</div>
+      <div>{`nudge:${unstickeredBusinessHref}`}</div>
     </div>
   ),
 }));
@@ -224,5 +247,8 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Native 1:0")).toBeInTheDocument();
     expect(screen.queryByText(/dashboard-onboarding:/)).not.toBeInTheDocument();
     expect(rpc).toHaveBeenCalledWith("get_my_dashboard", {}, { get: false });
+    // Badges card and nudge from the same summary as the hub; the ID badge too.
+    expect(screen.getByText("your-patches:true")).toBeInTheDocument();
+    expect(screen.getByText("nudge:/verification")).toBeInTheDocument();
   });
 });

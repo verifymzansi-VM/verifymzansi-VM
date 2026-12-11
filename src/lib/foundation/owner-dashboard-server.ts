@@ -77,8 +77,5 @@ export function restoredDashboardResults(
     fulfilled(s.paid_plans),
     fulfilled(null, s.organisation_admin_count),
     fulfilled(s.recent_leads),
-    // The replacement backend has no CIPC/Seen sticker facts. Do not invent
-    // verification timestamps or tell an already-reviewed business it failed.
-    fulfilled([]),
   ] as const;
 }
