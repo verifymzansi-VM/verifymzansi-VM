@@ -16,7 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { TrustBadge } from "@/components/trust/trust-badge";
 import { ListingCard } from "@/components/listings/listing-card";
 import { computeTrustLevel } from "@/lib/constants/trust-scale";
 import { readOwnerId } from "@/lib/account/compat";
@@ -547,7 +546,9 @@ export function ListingDetailContent({
                     <p className="break-words font-medium">
                       {seller?.display_name || "Account name unavailable"}
                     </p>
-                    {trustLevel ? <TrustBadge level={trustLevel} size="sm" /> : null}
+                    <BusinessStickers
+                      state={{ idReviewed: (trustLevel ?? 0) >= ID_REVIEWED_TRUST_LEVEL }}
+                    />
                   </div>
                 </div>
               )}

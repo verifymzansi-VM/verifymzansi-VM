@@ -222,11 +222,11 @@ function PatchWithPopover({
             </span>
           ) : null}
           <Link
-            href="/help/business-verification"
+            href="/trust-safety#badges"
             prefetch={false}
             className="mt-2 inline-block text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            What the patches mean
+            What the badges mean
           </Link>
         </span>
       ) : null}

@@ -38,7 +38,7 @@ describe("HomeWelcome", () => {
   it("lists the three patches by their names", () => {
     render(<HomeWelcome />);
 
-    const patches = screen.getByRole("list", { name: "Patches on posts" });
+    const patches = screen.getByRole("list", { name: "Badges on posts" });
     expect(
       within(patches)
         .getAllByRole("listitem")
@@ -60,7 +60,7 @@ describe("HomeWelcome", () => {
 
     // safe centring keeps the top of the text visible if it is ever too tall.
     expect(container.children[1].className).toContain("[align-items:safe_center]");
-    const patches = screen.getByRole("list", { name: "Patches on posts" });
+    const patches = screen.getByRole("list", { name: "Badges on posts" });
     expect(patches.className).not.toContain("hidden");
   });
 });
