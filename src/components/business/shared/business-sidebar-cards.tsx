@@ -2,7 +2,6 @@
 
 import { Clock, UserRound } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TrustBadge } from "@/components/trust/trust-badge";
 import { VerifiedPosition } from "@/components/trust/verified-position";
 import { ShareButton } from "@/components/shared/share-button";
 import { ReportDialog } from "@/components/shared/report-dialog";
@@ -11,7 +10,6 @@ import type {
   BusinessOwnerRecord,
 } from "@/components/business/business-detail-content";
 import { displayHoursText } from "@/lib/business/open-status";
-import type { TrustLevel } from "@/types/enums";
 
 /* ── Operating Hours Card ─────────────────────────────── */
 
@@ -60,18 +58,12 @@ export function OperatingHoursCard({ operatingHours }: OperatingHoursCardProps) 
 
 interface ManagedByCardProps {
   ownerProfile: BusinessOwnerRecord | null;
-  trustLevel: TrustLevel | null;
   /** Verified position: from CIPC (director/member) or confirmed by the company. */
   position?: string | null;
   positionSource?: string | null;
 }
 
-export function ManagedByCard({
-  ownerProfile,
-  trustLevel,
-  position,
-  positionSource,
-}: ManagedByCardProps) {
+export function ManagedByCard({ ownerProfile, position, positionSource }: ManagedByCardProps) {
   return (
     <Card>
       <CardContent className="space-y-4 p-5">
@@ -85,7 +77,6 @@ export function ManagedByCard({
               {ownerProfile?.display_name || "Account name unavailable"}
             </p>
             <VerifiedPosition position={position} source={positionSource} />
-            {trustLevel != null && <TrustBadge level={trustLevel} size="sm" />}
           </div>
         </div>
       </CardContent>

@@ -49,10 +49,6 @@ vi.mock("@/components/ui/separator", () => ({
   Separator: () => <hr />,
 }));
 
-vi.mock("@/components/trust/trust-badge", () => ({
-  TrustBadge: () => <span data-testid="trust-badge" />,
-}));
-
 vi.mock("@/components/listings/listing-card", () => ({
   ListingCard: () => <div data-testid="listing-card" />,
 }));

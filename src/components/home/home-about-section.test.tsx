@@ -10,7 +10,7 @@ describe("HomeAboutSection", () => {
     expect(
       screen.getByText(/connects people with businesses, products, services/).className
     ).toContain("lg:hidden");
-    expect(screen.getByRole("list", { name: "Verification patches" }).className).toContain(
+    expect(screen.getByRole("list", { name: "Verification badges" }).className).toContain(
       "lg:hidden"
     );
   });

@@ -62,7 +62,7 @@ export function HomeAboutSection() {
         </div>
 
         {/* Desktop leaves the patches out: the welcome at the top shows them. */}
-        <ul aria-label="Verification patches" className="grid gap-4 sm:grid-cols-3 lg:hidden">
+        <ul aria-label="Verification badges" className="grid gap-4 sm:grid-cols-3 lg:hidden">
           {BUSINESS_STICKER_SUMMARIES.map(({ key, name, summary }) => (
             <li
               key={key}

@@ -129,7 +129,7 @@ const REASONS: Array<{ code: string; label: string; note: string }> = [
   {
     code: "conflict_other_owner",
     label: "Held by another owner",
-    note: "Another account already holds this company's patch. Contact support so we can look into it.",
+    note: "Another account already holds this company's badge. Contact support so we can look into it.",
   },
   {
     code: "unreadable",

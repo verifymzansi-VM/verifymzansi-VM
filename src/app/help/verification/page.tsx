@@ -13,6 +13,8 @@ import {
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { InfoHero, SectionHeading } from "@/components/safety/info-hero";
+import { TrustPatchArt, type TrustPatchKind } from "@/components/trust/trust-patch";
+import { TRUST_PATCH_COPY } from "@/components/trust/trust-patch-copy";
 import { brandGoldButtonClassName } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
@@ -110,7 +112,7 @@ const REJECTIONS: RejectionEntry[] = [
     tips: [
       "Pick your province and city manually.",
       "Check your selection, then tap Save location & finish.",
-      "Your location is approved right away — no proof of address needed.",
+      "Your area is saved right away. No proof of address is needed, and we don't check it.",
     ],
   },
   {
@@ -146,12 +148,17 @@ const STEPS = [
     name: "Selfie",
     description: "A selfie we match to your ID photo.",
   },
-  {
-    icon: MapPin,
-    name: "Location",
-    description: "Pick your province and town. We may suggest one from your connection.",
-  },
 ];
+
+/** Not a check: the area is needed to post, but we don't verify it. */
+const AREA = {
+  icon: MapPin,
+  name: "Your area",
+  description:
+    "Pick your province and town; you need it to post. We don't check it: we only confirm a place during a Seen by VerifyMzansi visit.",
+};
+
+const BADGE_KINDS: TrustPatchKind[] = ["id", "cipc", "seen"];
 
 const CAMERA_HELP = [
   {
@@ -214,12 +221,50 @@ export default function VerificationHelpPage() {
         />
 
         <div className="container-page max-w-4xl space-y-14 py-10 sm:py-14">
+          {/* ---------- The three badges ---------- */}
+          <section aria-labelledby="badges-title">
+            <SectionHeading
+              id="badges-title"
+              title="Three verification badges"
+              lede="Each badge shows buyers what we checked. Start with ID reviewed."
+            />
+            <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+              {BADGE_KINDS.map((kind) => (
+                <li key={kind} className="surface-card flex gap-3 p-4 sm:flex-col sm:p-5">
+                  <TrustPatchArt kind={kind} size="md" />
+                  <div>
+                    <h3 className="font-body text-base font-semibold text-foreground">
+                      {TRUST_PATCH_COPY[kind].name}
+                    </h3>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      {TRUST_PATCH_COPY[kind].meaning}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              <Link
+                href="/verification"
+                className="font-semibold text-link underline underline-offset-4"
+              >
+                See your badges
+              </Link>
+              <Link
+                href="/trust-safety#badges"
+                className="font-semibold text-link underline underline-offset-4"
+              >
+                How we check each badge
+              </Link>
+            </p>
+          </section>
+
           {/* ---------- Steps overview ---------- */}
           <section aria-labelledby="steps-title">
             <SectionHeading
               id="steps-title"
-              title="The four verification steps"
-              lede="Have your SA ID or SA passport ready."
+              title="Getting ID reviewed"
+              lede="Three checks, plus your area (needed to post). Have your SA ID or SA passport ready."
             />
             <ol className="mt-6 grid gap-3 sm:grid-cols-2">
               {STEPS.map((step, index) => (
@@ -239,6 +284,15 @@ export default function VerificationHelpPage() {
                 </li>
               ))}
             </ol>
+            <div className="mt-3 flex gap-4 rounded-2xl border border-dashed border-border p-5">
+              <span className="icon-tile bg-muted text-foreground">
+                <AREA.icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 className="font-body text-base font-semibold text-foreground">{AREA.name}</h3>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">{AREA.description}</p>
+              </div>
+            </div>
           </section>
 
           {/* ---------- Camera troubleshooting ---------- */}

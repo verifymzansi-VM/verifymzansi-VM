@@ -16,7 +16,7 @@ const ALL = {
 };
 
 describe("BusinessStickers", () => {
-  it("renders one patch button per held patch, with its accessible name", () => {
+  it("renders one badge button per held badge, with its accessible name", () => {
     render(<BusinessStickers state={ALL} />);
     const list = screen.getByRole("list", { name: "Verification" });
     expect(list.querySelectorAll("li")).toHaveLength(3);
@@ -29,7 +29,7 @@ describe("BusinessStickers", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders nothing when no patch is held", () => {
+  it("renders nothing when no badge is held", () => {
     const { container } = render(<BusinessStickers state={{ idReviewed: false }} />);
     expect(container).toBeEmptyDOMElement();
   });
@@ -44,9 +44,9 @@ describe("BusinessStickers", () => {
     const panel = screen.getByRole("group", { name: "CIPC registered" });
     expect(panel).toHaveTextContent("In Business on CIPC's own records");
     expect(panel).toHaveTextContent("Checked Nov 2026");
-    expect(screen.getByRole("link", { name: "What the patches mean" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "What the badges mean" })).toHaveAttribute(
       "href",
-      "/help/business-verification"
+      "/trust-safety#badges"
     );
 
     fireEvent.keyDown(document, { key: "Escape" });
@@ -64,7 +64,7 @@ describe("BusinessStickers", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("shows names beside the larger patches and keeps the poster wording", () => {
+  it("shows names beside the larger badges and keeps the poster wording", () => {
     render(<BusinessStickers state={ALL} size="md" idLabel="Poster ID reviewed" />);
     expect(screen.getByText("Poster ID reviewed", { selector: "[aria-hidden]" })).toBeVisible();
     expect(screen.getByText("CIPC registered")).toBeInTheDocument();

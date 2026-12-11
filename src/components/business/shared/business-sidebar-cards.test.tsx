@@ -5,9 +5,6 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 
-vi.mock("@/components/trust/trust-badge", () => ({
-  TrustBadge: ({ level }: { level: string }) => <span data-testid="trust-badge">{level}</span>,
-}));
 vi.mock("@/components/shared/share-button", () => ({
   ShareButton: () => <button>Share</button>,
 }));
@@ -41,22 +38,22 @@ describe("OperatingHoursCard", () => {
 
 describe("ManagedByCard", () => {
   it("shows owner display name", () => {
-    render(<ManagedByCard ownerProfile={{ display_name: "John Doe" }} trustLevel={null} />);
+    render(<ManagedByCard ownerProfile={{ display_name: "John Doe" }} />);
     expect(screen.getByText("John Doe")).toBeInTheDocument();
   });
 
   it("shows fallback text when no owner profile", () => {
-    render(<ManagedByCard ownerProfile={null} trustLevel={null} />);
+    render(<ManagedByCard ownerProfile={null} />);
     expect(screen.getByText("Account name unavailable")).toBeInTheDocument();
   });
 
-  it("renders trust badge when trust level is set", () => {
-    render(<ManagedByCard ownerProfile={{ display_name: "Owner" }} trustLevel={3} />);
-    expect(screen.getByTestId("trust-badge")).toBeInTheDocument();
+  it("leaves the ID badge to the badges under the business name", () => {
+    render(<ManagedByCard ownerProfile={{ display_name: "Owner" }} />);
+    expect(screen.queryByTestId("trust-badge")).not.toBeInTheDocument();
   });
 
   it("does not show hard-coded ownership claims or warnings", () => {
-    render(<ManagedByCard ownerProfile={{ display_name: "Owner" }} trustLevel={3} />);
+    render(<ManagedByCard ownerProfile={{ display_name: "Owner" }} />);
     expect(screen.queryByText("Owner-claimed")).not.toBeInTheDocument();
     expect(
       screen.queryByText(/Official business ownership is not confirmed/i)

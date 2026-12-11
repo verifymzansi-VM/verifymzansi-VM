@@ -432,7 +432,7 @@ describe("email service", () => {
     expect(mockSend.mock.calls.length).toBe(sent);
     vi.unstubAllEnvs();
   });
-  it("reminds a business owner 30 days before a sticker ends, with the renewal page (item 40)", async () => {
+  it("reminds a business owner 30 days before a badge ends, with the renewal page (item 40)", async () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://verifymzansi.com");
     const business = "00000000-0000-4000-8000-0000000000b1";
     await sendPlatformNotice(
@@ -443,15 +443,15 @@ describe("email service", () => {
       { stickerKind: "cipc", stickerEndsAt: "2026-12-20T10:00:00Z", stickerBusinessId: business }
     );
     const [message, options] = mockSend.mock.calls.at(-1)!;
-    expect(message.subject).toBe("Your VerifyMzansi sticker needs renewing soon");
+    expect(message.subject).toBe("Your VerifyMzansi badge needs renewing soon");
     expect(message.text).toBe(
-      `Your VerifyMzansi sticker needs renewing soon
+      `Your VerifyMzansi badge needs renewing soon
 
-The CIPC registered sticker on one of your businesses ends on 20 December 2026 at 12:00 (South African time).
+The CIPC registered badge on one of your businesses ends on 20 December 2026 at 12:00 (South African time).
 
-Renew it now from the business's verification page so the sticker does not lapse. Our team checks your company against CIPC's records again. A renewed sticker lasts 365 days from the day it is approved.
+Renew it now from the business's verification page so the badge does not lapse. Our team checks your company against CIPC's records again. A renewed badge lasts 365 days from the day it is approved.
 
-Renew my sticker: https://verifymzansi.com/dashboard/businesses/${business}/verification`
+Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verification`
     );
     expect(message.html).toContain(
       `https://verifymzansi.com/dashboard/businesses/${business}/verification`
@@ -466,10 +466,10 @@ Renew my sticker: https://verifymzansi.com/dashboard/businesses/${business}/veri
     );
     const [seen] = mockSend.mock.calls.at(-1)!;
     expect(seen.text).toContain(
-      "The Seen by VerifyMzansi sticker on one of your businesses ends on 20 December 2026"
+      "The Seen by VerifyMzansi badge on one of your businesses ends on 20 December 2026"
     );
     expect(seen.text).toContain(
-      "Book a new Seen check now from the business's verification page so the sticker does not lapse. A renewed sticker lasts 365 days from the day it is approved."
+      "Book a new Seen check now from the business's verification page so the badge does not lapse. A renewed badge lasts 365 days from the day it is approved."
     );
     expect(seen.text).toContain(
       `Book a Seen check: https://verifymzansi.com/dashboard/businesses/${business}/verification`
@@ -590,6 +590,16 @@ Renew my sticker: https://verifymzansi.com/dashboard/businesses/${business}/veri
       const call = mockSend.mock.calls[0][0];
       expect(call.html).toContain("Zanele");
       expect(call.text).toContain("Zanele");
+    });
+
+    it("names the ID reviewed badge and links to the verification page", async () => {
+      await sendVerificationApprovedEmail("user@example.com", "Zanele");
+
+      const call = mockSend.mock.calls[0][0];
+      expect(call.text).toContain("your account now shows the ID reviewed badge.");
+      expect(call.text).toContain("See your badges: https://verifymzansi.com/verification");
+      expect(call.html).toContain("https://verifymzansi.com/verification");
+      expect(call.text).not.toContain("sticker");
     });
   });
 

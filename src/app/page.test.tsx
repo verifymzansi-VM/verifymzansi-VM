@@ -219,7 +219,7 @@ describe("HomePage", () => {
 
     const about = screen.getByRole("region", { name: "Know who you’re dealing with." });
     expect(screen.getByRole("main").lastElementChild).toBe(about);
-    const stickers = within(about).getByRole("list", { name: "Verification patches" });
+    const stickers = within(about).getByRole("list", { name: "Verification badges" });
     expect(within(stickers).getAllByRole("listitem")).toHaveLength(3);
     expect(within(about).getByRole("heading", { name: "CIPC registered" })).toBeInTheDocument();
     expect(within(about).getByRole("link", { name: "How we verify businesses" })).toHaveAttribute(

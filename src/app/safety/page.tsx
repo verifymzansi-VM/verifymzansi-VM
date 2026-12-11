@@ -42,17 +42,10 @@ const GUIDES = [
     tile: "bg-meaning-star/15 text-meaning-star",
   },
   {
-    href: "/help/business-verification",
+    href: "/trust-safety#badges",
     icon: BrandShield,
-    title: "Business verification",
-    body: "What each patch means",
-    tile: "area-market-tile",
-  },
-  {
-    href: "/trust-safety",
-    icon: BrandShield,
-    title: "How verification works",
-    body: "What badges mean",
+    title: "What the badges mean",
+    body: "ID reviewed, CIPC registered and Seen",
     tile: "area-business-tile",
   },
 ] as const;
@@ -91,7 +84,7 @@ export default function SafetyCentrePage() {
             <h2 id="guides-title" className="sr-only">
               Safety guides
             </h2>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {GUIDES.map(({ href, icon: Icon, title, body, tile }) => (
                 <li key={href}>
                   <Link

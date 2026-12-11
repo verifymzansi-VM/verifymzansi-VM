@@ -49,11 +49,19 @@ describe("public trust pages", () => {
     expect(screen.getAllByText("Senzo Mqondisi Mhlongo").length).toBeGreaterThan(0);
     expect(screen.getByText("privacy@verifymzansi.com")).toBeInTheDocument();
     expect(screen.getAllByText("security@verifymzansi.com").length).toBeGreaterThan(0);
-    expect(screen.getByText(/VerifyMzansi verifies people who post/i)).toBeInTheDocument();
     expect(screen.getByText("VAT status: not registered for VAT")).toBeInTheDocument();
-    // The verification journey and every trust tier label are explained.
-    for (const step of ["Phone verified", "ID & selfie reviewed", "Area shared"]) {
-      expect(screen.getByRole("heading", { name: step })).toBeInTheDocument();
+    // The three verification badges, each with how to get it.
+    const badges = document.getElementById("badges");
+    expect(badges).not.toBeNull();
+    expect(
+      screen.getByText(/Verification badges \(called stickers in our Posting Terms\)/)
+    ).toBeInTheDocument();
+    for (const name of ["ID reviewed", "CIPC registered", "Seen by VerifyMzansi"]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: `How to get it: ${name}` })).toHaveAttribute(
+        "href",
+        "/verification"
+      );
     }
     // True on every ID check setting (staff or Didit).
     expect(
@@ -61,8 +69,15 @@ describe("public trust pages", () => {
         "Checked by our team or Didit, our independent verification partner, then encrypted."
       )
     ).toBeInTheDocument();
-    for (const label of ["Pending review", "Incomplete", "Unregistered", "ID reviewed"]) {
-      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(
+        "Posters choose their area. We only confirm a place during a Seen by VerifyMzansi visit."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText("No badge means not checked yet, not a bad sign.")).toBeInTheDocument();
+    // Account states are not badges, and only reviewed IDs show one.
+    for (const state of ["Pending review", "Incomplete", "Unregistered", "ID reviewed Pro"]) {
+      expect(screen.queryByText(state)).not.toBeInTheDocument();
     }
   });
 

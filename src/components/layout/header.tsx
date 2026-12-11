@@ -22,7 +22,8 @@ import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BrandLogo } from "../shared/brand-logo";
-import { TrustBadge } from "@/components/trust/trust-badge";
+import { TrustPatch } from "@/components/trust/trust-patch";
+import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { MarketplaceSwitcher } from "./marketplace-switcher";
 import { VideoModeEntry } from "@/components/video-mode/video-mode-entry";
 import { useAuth } from "@/hooks/use-auth";
@@ -248,8 +249,20 @@ function HeaderInner({
           {isAuthenticated ? (
             <>
               <NotificationBell userId={auth.user?.id} />
-              {(trustLevelProp || auth.trustLevel) > 0 && (
-                <TrustBadge level={trustLevelProp || auth.trustLevel} size="sm" />
+              {(trustLevelProp || auth.trustLevel) >= ID_REVIEWED_TRUST_LEVEL ? (
+                <Link
+                  href="/verification"
+                  prefetch={false}
+                  className="inline-flex h-9 items-center rounded-full px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <TrustPatch kind="id" interactive={false} label="ID reviewed: your badges" />
+                </Link>
+              ) : !trustLevelProp && auth.isLoading ? null : (
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/verification" prefetch={false}>
+                    Get verified
+                  </Link>
+                </Button>
               )}
               <Button asChild variant="ghost" size="sm">
                 <Link href="/advertise" prefetch={false}>

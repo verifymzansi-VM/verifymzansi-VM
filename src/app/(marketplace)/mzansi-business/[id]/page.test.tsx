@@ -68,9 +68,6 @@ vi.mock("@/components/shared/share-button", () => ({
 vi.mock("@/components/shared/report-dialog", () => ({
   ReportDialog: () => <button>Report</button>,
 }));
-vi.mock("@/components/trust/trust-badge", () => ({
-  TrustBadge: () => <span>Trust</span>,
-}));
 vi.mock("@/contexts/video-playback-context", () => ({
   useVideoPlaybackManager: () => ({
     register: vi.fn(),

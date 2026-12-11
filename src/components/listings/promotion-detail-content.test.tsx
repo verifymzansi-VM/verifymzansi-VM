@@ -70,10 +70,6 @@ vi.mock("@/components/listings/promotion-contact-actions", () => ({
   PromotionContactActions: () => <div data-testid="promotion-contact-actions" />,
 }));
 
-vi.mock("@/components/trust/trust-badge", () => ({
-  TrustBadge: () => <span>Trust Badge</span>,
-}));
-
 vi.mock("@/components/ui/media-lightbox", () => ({
   MediaLightbox: () => null,
 }));
