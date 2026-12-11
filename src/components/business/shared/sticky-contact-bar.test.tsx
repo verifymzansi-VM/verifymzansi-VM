@@ -240,6 +240,32 @@ describe("StickyContactBar with the poster's main button", () => {
     );
   });
 
+  it("puts Order online first with the order link, else keeps the usual buttons", () => {
+    const { unmount } = render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz({ phone: "0821234567" })}
+        mainAction="order"
+        order="https://order.example.co.za"
+      />
+    );
+    expect(screen.getAllByRole("link")[0]).toHaveTextContent("Order online");
+    expect(screen.getByRole("link", { name: "Order online" })).toHaveAttribute(
+      "href",
+      "https://order.example.co.za"
+    );
+    unmount();
+    render(
+      <StickyContactBar
+        sharePath={path}
+        business={makeBiz({ phone: "0821234567" })}
+        mainAction="order"
+      />
+    );
+    expect(screen.queryByRole("link", { name: "Order online" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Call" })).toBeInTheDocument();
+  });
+
   it("links Get the app to Google Play, or the App Store when that is the only one", () => {
     const { unmount } = render(
       <StickyContactBar
@@ -275,7 +301,7 @@ describe("StickyContactBar with the poster's main button", () => {
     render(
       <StickyContactBar
         sharePath={path}
-        business={makeBiz({ contact_available: { phone: true, whatsapp: true } })}
+        business={makeBiz({ contact_available: { phone: true, whatsapp: true, email: false } })}
         mainAction="whatsapp"
       />
     );

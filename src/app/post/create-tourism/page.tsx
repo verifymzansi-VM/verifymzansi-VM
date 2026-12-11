@@ -127,12 +127,11 @@ import {
 } from "@/components/listings/promotion-detail-content";
 import { normalizeUserEnteredUrl } from "@/lib/utils/external-url";
 import {
-  BusinessMainActionFields,
+  MainActionFields,
   EMPTY_MAIN_ACTION,
   mainActionErrors,
-  writeMainActionValues,
   type MainActionValues,
-} from "@/components/post/business-main-action-fields";
+} from "@/components/post/post-main-action-fields";
 import {
   TOURISM_FIELD_STEPS,
   stepForField,
@@ -216,9 +215,7 @@ const FIELD_IDS: Record<string, string> = {
   doorsOpen: "doorsOpen",
   refundDays: "refundDays",
   bookingUrl: "bookingUrl",
-  primaryAction: "business-main-action",
-  appStoreUrl: "business-app-store-url",
-  playStoreUrl: "business-play-store-url",
+  primaryAction: "post-main-action",
   startDate: "start_date",
   endDate: "end_date",
   priceZar: "priceZar",
@@ -327,8 +324,6 @@ const FIELD_LABELS: Record<string, string> = {
   ticketsUrl: "Tickets URL",
   bookingUrl: "Booking URL",
   primaryAction: "Main button",
-  appStoreUrl: "App Store link",
-  playStoreUrl: "Google Play link",
   numberOfRooms: "Number of rooms",
   priceFrom: "Price from",
   sleeps: "Sleeps",
@@ -646,10 +641,14 @@ function CreateTourismContent() {
   );
   const phone = activeContactMethods.includes("call") ? verifiedPhone : "";
   const whatsapp = activeContactMethods.includes("whatsapp") ? verifiedPhone : "";
+  // Stays and activities offer Book now first; events offer Buy tickets first
+  // (a tickets link is kept only for a paid event).
+  const mainActionArea = listingType === "event" ? "events" : "tourism";
   const mainActionChannels = {
     contactMethods: activeContactMethods,
     website,
-    bookingUrl,
+    bookingUrl: listingType === "event" ? "" : bookingUrl,
+    ticketsUrl: listingType === "event" && Number(priceZar) > 0 ? ticketsUrl : "",
   };
 
   // Reset category-specific fields when subcategory changes
@@ -1174,11 +1173,9 @@ function CreateTourismContent() {
       if (askSocialShare && socialShare === null) errors.socialShare = SOCIAL_SHARE_WORDING.error;
     }
 
-    if (targetStep === 2 && listingType === "tourism_business") {
-      const found = mainActionErrors(mainAction, mainActionChannels);
+    if (targetStep === 2) {
+      const found = mainActionErrors(mainActionArea, mainAction, mainActionChannels);
       if (found.primary_action) errors.primaryAction = found.primary_action;
-      if (found.app_store_url) errors.appStoreUrl = found.app_store_url;
-      if (found.play_store_url) errors.playStoreUrl = found.play_store_url;
     }
 
     return errors;
@@ -1276,7 +1273,7 @@ function CreateTourismContent() {
     }
     if (bookingUrl) categoryDetails.booking_url = normalizeUserEnteredUrl(bookingUrl);
     // The server keeps the main button only when it can work (see main-action.ts).
-    Object.assign(categoryDetails, writeMainActionValues({}, mainAction));
+    if (mainAction.primaryAction) categoryDetails.primary_action = mainAction.primaryAction;
 
     // SA tourism additions
     if (tgcsaGrading) categoryDetails.tgcsa_grading = tgcsaGrading;
@@ -1577,6 +1574,7 @@ function CreateTourismContent() {
         if (bringYourOwn) eventDetails.bring_your_own = bringYourOwn;
 
         // SA event additions
+        if (mainAction.primaryAction) eventDetails.primary_action = mainAction.primaryAction;
         if (rainPolicy) eventDetails.rain_policy = rainPolicy;
         if (earlyBirdDeadline) eventDetails.early_bird_deadline = earlyBirdDeadline;
 
@@ -3846,21 +3844,16 @@ function CreateTourismContent() {
                       }
                     />
 
-                    {listingType === "tourism_business" ? (
-                      <BusinessMainActionFields
-                        value={mainAction}
-                        onChange={(next) => {
-                          setMainAction(next);
-                          clearErrors("primaryAction", "appStoreUrl", "playStoreUrl");
-                        }}
-                        channels={mainActionChannels}
-                        errors={{
-                          primary_action: fieldErrors.primaryAction,
-                          app_store_url: fieldErrors.appStoreUrl,
-                          play_store_url: fieldErrors.playStoreUrl,
-                        }}
-                      />
-                    ) : null}
+                    <MainActionFields
+                      area={mainActionArea}
+                      value={mainAction}
+                      onChange={(next) => {
+                        setMainAction(next);
+                        clearErrors("primaryAction");
+                      }}
+                      channels={mainActionChannels}
+                      errors={{ primary_action: fieldErrors.primaryAction }}
+                    />
 
                     {/* Operating hours (tourism business only; not stays or attractions) */}
                     {listingType === "tourism_business" && weeklyHours && (

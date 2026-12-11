@@ -1,14 +1,18 @@
 -- Main button, app links and "T. Dlamini" names (owner request, 11 December
 -- 2026: contact buttons proposal, phases 2 and 3).
 --
--- 1. The poster's main button. The Business and Tourism forms now ask "What
---    should people do first?" and take App Store and Google Play links. They
---    are stored in each post's presentation as before, under
---    category_details: primary_action (whatsapp, call, enquiry, website,
---    booking or app), app_store_url and play_store_url (no new table,
---    column, command or argument). The public card read returns only the keys
---    listed in internal.public_post_presentation_data, so this update lists
---    the three new ones (full body: the earlier list plus the new keys).
+-- 1. The poster's main button. Every posting form now asks "What should
+--    people do first?", with choices that fit its area: Market (WhatsApp,
+--    Call, Send an enquiry, Visit website), Business (those plus Book online,
+--    Order online and Get the app), Tourism (Book now first) and Events (Buy
+--    tickets first). The choice is stored in each post's presentation as
+--    before (no new table, column, command or argument): Business and Tourism
+--    under category_details (primary_action, with app_store_url,
+--    play_store_url and order_url beside it), Events under event_details
+--    (primary_action) and Market listings at the top level (primary_action).
+--    The public card read returns only the keys listed in
+--    internal.public_post_presentation_data, so this update lists the new
+--    ones (full body: the earlier list plus the new keys).
 -- 2. Public names: internal.profile_public_name (full body) shows a person as
 --    first initial and surname, "T. Dlamini", instead of "Thando D.", for
 --    every member. Middle names are left out; a surname prefix stays with the
@@ -41,7 +45,7 @@ declare item record;
 begin
   for item in select v.sig,v.allowed,(select md5(replace(p.prosrc,E'\r\n',E'\n')) from pg_proc p where p.oid=to_regprocedure(v.sig)) as body
     from (values
-      ('internal.public_post_presentation_data(text,jsonb)',array['a07fefcadbed5f09ec48986f583008df','e51e58b0be0cb8f66b5752c7e0ffd406']),
+      ('internal.public_post_presentation_data(text,jsonb)',array['a07fefcadbed5f09ec48986f583008df','c690f4489033058eda4c18999e184b38']),
       ('internal.profile_public_name(text)',array['4e5bc26d138b3abc6b7f33811e380c25','106fba74c82baf04184271147da7e781'])) v(sig,allowed)
   loop
     if item.body is null or not item.body=any(item.allowed) then
@@ -84,7 +88,7 @@ AS $function$
          'min_driver_age','insurance_included','gps_available'
          ,'price_from_cents','price_unit','sleeps','bedrooms','beds','bathrooms','backup_utilities',
          'cancellation_free_days','opening_hours'
-         ,'primary_action','app_store_url','play_store_url']) v) c
+         ,'primary_action','app_store_url','play_store_url','order_url']) v) c
        cross join lateral (select internal.json_object_keys_only(c.v->'customer_access',array[
          'version','methods','premises','venue','serviceAreas','deliveryAreas','nationwide','publishAddress']) v) a
        cross join lateral (select internal.json_object_keys_only(c.v->'business_profile',array[
@@ -94,7 +98,8 @@ AS $function$
        'social_links','age_restriction','dress_code','lineup','parking_available','accessibility',
        'food_drinks_available','bring_your_own','recurring','rain_policy','early_bird_deadline',
        'group_discount_available'
-       ,'doors_open','refund_policy','refund_days','ticket_sales','gate_payment'])
+       ,'doors_open','refund_policy','refund_days','ticket_sales','gate_payment'
+       ,'primary_action'])
      else e.value end as value
    from jsonb_each(case when jsonb_typeof(p_data)='object' then p_data else '{}'::jsonb end) e
    cross join (select p_kind='business' and p_data#>'{category_details,customer_access}' is not null
@@ -103,7 +108,8 @@ AS $function$
        'social_links','services_offered','service_areas','business_details','category_details','operating_hours',
        'payment_methods_accepted','delivery_options','layout_template','event_details','business_id',
        'category_key','source_attributes','layout_width','layout_height','media_width','media_height',
-       'ticket_price_cents','category_label'])
+       'ticket_price_cents','category_label'
+       ,'primary_action'])
      and not (p_kind='listing' and e.key='location_address')
      and not (h.hidden and e.key in('location_address','store_number','map_directions'))
  ) f where f.value is not null;

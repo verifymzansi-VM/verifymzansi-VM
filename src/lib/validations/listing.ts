@@ -1,3 +1,4 @@
+import { AREA_ACTIONS, type MainAction } from "@/lib/business/main-action";
 import { z } from "zod";
 import {
   externalUrlOrEmptySchema,
@@ -86,6 +87,8 @@ const listingBase = z.object({
   termsAccepted: z.boolean().optional().default(false),
   website: listingWebsiteSchema.optional(),
   social_links: listingSocialLinksSchema.optional(),
+  /** The seller's main button (see src/lib/business/main-action.ts). */
+  primaryAction: z.enum(AREA_ACTIONS.market as [MainAction, ...MainAction[]]).optional(),
 });
 
 // Saved with the post only (presentation source attributes), not search fields.

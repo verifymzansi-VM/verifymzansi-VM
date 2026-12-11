@@ -49,20 +49,29 @@ export function buildBusinessMutationPayload(
   const bookingUrl = bookingUrlSchema.safeParse(data.category_details?.booking_url);
   if (bookingUrl.success && bookingUrl.data) categoryDetails.booking_url = bookingUrl.data;
   else delete categoryDetails.booking_url;
-  // The poster's main button and app store links: kept only when the choice can
-  // work (its contact option is on or its link is filled in) and the store
-  // links point to the stores.
+  // The poster's main button, app store links and order link: kept only when
+  // the area offers the choice and the post can use it (its contact option is
+  // on or its link is filled in), and when store links point to the stores.
   delete categoryDetails.primary_action;
   delete categoryDetails.app_store_url;
   delete categoryDetails.play_store_url;
+  delete categoryDetails.order_url;
   Object.assign(
     categoryDetails,
-    cleanMainActionDetails(data.category_details ?? {}, {
-      contactMethods: data.contact_methods ?? [],
-      website: data.website,
-      bookingUrl:
-        typeof categoryDetails.booking_url === "string" ? categoryDetails.booking_url : null,
-    })
+    cleanMainActionDetails(
+      data.category === "tourism_hospitality" ? "tourism" : "business",
+      data.category_details ?? {},
+      {
+        contactMethods: data.contact_methods ?? [],
+        website: data.website,
+        bookingUrl:
+          typeof categoryDetails.booking_url === "string" ? categoryDetails.booking_url : null,
+      },
+      (value) => {
+        const link = bookingUrlSchema.safeParse(value);
+        return link.success && link.data ? link.data : null;
+      }
+    )
   );
   const parsedAccess = customerAccessSchema.safeParse(categoryDetails.customer_access);
   const access = parsedAccess.success ? cleanCustomerAccess(parsedAccess.data) : undefined;

@@ -1,3 +1,4 @@
+import { keptMainAction } from "@/lib/business/main-action";
 import { z } from "zod";
 import { listingSchema } from "../validations/listing";
 import { businessSchema } from "../validations/business-unified";
@@ -270,6 +271,13 @@ function buildPostPayload(
         source_attributes: sourceAttrs,
         // The seller's links, shown as tappable buttons (public allow-list keys).
         ...(data.website ? { website: data.website } : {}),
+        // The seller's main button, kept only when the listing can use it.
+        ...(keptMainAction("market", data.primaryAction, {
+          contactMethods: data.contactMethods,
+          website: data.website,
+        })
+          ? { primary_action: data.primaryAction }
+          : {}),
         ...(data.social_links && Object.values(data.social_links).some(Boolean)
           ? {
               social_links: Object.fromEntries(

@@ -16,7 +16,7 @@ with bodies as (
   select v.sig, v.reviewed, v.updated,
     (select md5(replace(p.prosrc, E'\r\n', E'\n')) from pg_proc p where p.oid = to_regprocedure(v.sig)) as body
   from (values
-    ('internal.public_post_presentation_data(text,jsonb)', 'a07fefcadbed5f09ec48986f583008df', 'e51e58b0be0cb8f66b5752c7e0ffd406'),
+    ('internal.public_post_presentation_data(text,jsonb)', 'a07fefcadbed5f09ec48986f583008df', 'c690f4489033058eda4c18999e184b38'),
     ('internal.profile_public_name(text)', '4e5bc26d138b3abc6b7f33811e380c25', '106fba74c82baf04184271147da7e781')
   ) v(sig, reviewed, updated)
 ),
@@ -33,7 +33,9 @@ select 'summary' as kind,
          when s.reviewed = s.total then 'update not applied'
          else 'unexpected state' end
     || '; posts with a main button or app link: ' || (select count(*) from private.post_presentations pp
-         where pp.data -> 'category_details' ?| array['primary_action', 'app_store_url', 'play_store_url'])
+         where pp.data -> 'category_details' ?| array['primary_action', 'app_store_url', 'play_store_url', 'order_url']
+            or pp.data -> 'event_details' ? 'primary_action'
+            or pp.data ? 'primary_action')
     || '; members with a name of two or more words: ' || (select count(*) from private.profiles f
          where f.display_name ~ '\S\s+\S')
     as detail

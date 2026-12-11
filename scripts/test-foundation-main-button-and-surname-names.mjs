@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Behaviour checks for 20261211213000_main_button_and_surname_names.sql: the
-// public card read returns the poster's main button and app store links
-// (category_details primary_action, app_store_url, play_store_url) while
-// unknown keys stay hidden, and a member's public name is first initial and
+// public card read returns the poster's main button in every area (Business
+// and Tourism: category_details primary_action, app_store_url, play_store_url,
+// order_url; Events: event_details primary_action; Market: primary_action at
+// the top) while unknown keys stay hidden, and a member's public name is first initial and
 // surname ("T. Dlamini") instead of "Thando D.".
 //
 // Replays database/foundation (prelude, candidate.sql, every update before this
@@ -32,7 +33,7 @@ const REVIEWED = {
   [NAME]: "4e5bc26d138b3abc6b7f33811e380c25",
 };
 const UPDATED = {
-  [PRESENTATION]: "e51e58b0be0cb8f66b5752c7e0ffd406",
+  [PRESENTATION]: "c690f4489033058eda4c18999e184b38",
   [NAME]: "106fba74c82baf04184271147da7e781",
 };
 const LABEL = "main button and names";
@@ -64,8 +65,21 @@ const DETAILS = {
     primary_action: "booking",
     app_store_url: "https://apps.apple.com/za/app/demo/id1",
     play_store_url: "https://play.google.com/store/apps/details?id=za.demo",
+    order_url: "https://order.example.co.za",
     not_a_public_key: "hidden",
   },
+};
+const EVENT = {
+  event_details: {
+    tickets_url: "https://tickets.example.co.za",
+    primary_action: "tickets",
+    not_a_public_key: "hidden",
+  },
+};
+const LISTING = {
+  website: "https://shop.example.co.za",
+  primary_action: "website",
+  hidden_key: "x",
 };
 
 await runTwoAdminUpdateCheck(
@@ -79,6 +93,11 @@ await runTwoAdminUpdateCheck(
     const shown = () =>
       json(`select internal.public_post_presentation_data('business',${sqlJsonb(DETAILS)});`)
         .category_details;
+    const event = () =>
+      json(`select internal.public_post_presentation_data('event',${sqlJsonb(EVENT)});`)
+        .event_details;
+    const listing = () =>
+      json(`select internal.public_post_presentation_data('listing',${sqlJsonb(LISTING)});`);
 
     await check("before the update: the reviewed bodies and the older name form", () => {
       for (const signature of [PRESENTATION, NAME])
@@ -86,8 +105,18 @@ await runTwoAdminUpdateCheck(
       assert.equal(name("Thando Dlamini"), "Thando D.");
       const before = shown();
       assert.equal(before.booking_url, "https://book.example.co.za");
-      for (const key of ["primary_action", "app_store_url", "play_store_url", "not_a_public_key"])
+      for (const key of [
+        "primary_action",
+        "app_store_url",
+        "play_store_url",
+        "order_url",
+        "not_a_public_key",
+      ])
         assert.equal(before[key], undefined, key);
+      assert.equal(event().tickets_url, "https://tickets.example.co.za");
+      assert.equal(event().primary_action, undefined);
+      assert.equal(listing().website, "https://shop.example.co.za");
+      assert.equal(listing().primary_action, undefined);
     });
 
     await checkPreflightBeforeApply(kit, database, check, {
@@ -123,15 +152,20 @@ await runTwoAdminUpdateCheck(
     });
 
     await check(
-      "the public card read returns the main button and app links, nothing unknown",
+      "the public card read returns the main button in every area, nothing unknown",
       () => {
         const after = shown();
         assert.equal(after.primary_action, "booking");
         assert.equal(after.app_store_url, "https://apps.apple.com/za/app/demo/id1");
         assert.equal(after.play_store_url, "https://play.google.com/store/apps/details?id=za.demo");
+        assert.equal(after.order_url, "https://order.example.co.za");
         assert.equal(after.booking_url, "https://book.example.co.za");
         assert.deepEqual(after.contact_methods, ["call", "whatsapp"]);
         assert.equal(after.not_a_public_key, undefined);
+        assert.equal(event().primary_action, "tickets");
+        assert.equal(event().not_a_public_key, undefined);
+        assert.equal(listing().primary_action, "website");
+        assert.equal(listing().hidden_key, undefined);
       }
     );
 

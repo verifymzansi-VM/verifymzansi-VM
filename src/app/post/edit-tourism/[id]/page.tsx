@@ -1,4 +1,11 @@
 "use client";
+import {
+  EMPTY_MAIN_ACTION,
+  MainActionFields,
+  mainActionErrors,
+  type MainActionValues,
+} from "@/components/post/post-main-action-fields";
+import { isAreaAction } from "@/lib/business/main-action";
 import { EventDateFields } from "@/components/post/event-date-fields";
 import { eventTimeToIso, eventTimeForInput } from "@/lib/forms/event-time";
 import { PostSelect } from "@/components/post/post-select";
@@ -161,6 +168,7 @@ export default function EditPromotionPage() {
   const [foodDrinksAvailable, setFoodDrinksAvailable] = useState(false);
   const [bringYourOwn, setBringYourOwn] = useState("");
   const [website, setWebsite] = useState("");
+  const [mainAction, setMainAction] = useState<MainActionValues>(EMPTY_MAIN_ACTION);
   const [mapDirections, setMapDirections] = useState("");
   const [socialFacebook, setSocialFacebook] = useState("");
   const [socialInstagram, setSocialInstagram] = useState("");
@@ -251,6 +259,10 @@ export default function EditPromotionPage() {
           setFoodDrinksAvailable(!!ed.food_drinks_available);
           setBringYourOwn(ed.bring_your_own || "");
           setWebsite(ed.website || "");
+          setMainAction({
+            ...EMPTY_MAIN_ACTION,
+            primaryAction: isAreaAction("events", ed.primary_action) ? ed.primary_action : null,
+          });
           setMapDirections(ed.map_directions || "");
           setSocialFacebook(ed.social_links?.facebook || "");
           setSocialInstagram(ed.social_links?.instagram || "");
@@ -381,6 +393,13 @@ export default function EditPromotionPage() {
       if (locationAddress.trim().length > 300) {
         validationErrors.location_address = "Address must be 300 characters or fewer.";
       }
+      const mainActionProblem = mainActionErrors("events", mainAction, {
+        contactMethods,
+        website,
+        ticketsUrl: Number(priceZar) > 0 ? ticketsUrl : "",
+      });
+      if (mainActionProblem.primary_action)
+        validationErrors.primary_action = mainActionProblem.primary_action;
       if (ticketsUrl.trim() && !isValidUserEnteredUrl(ticketsUrl)) {
         validationErrors.tickets_url = "Enter a valid ticketing URL.";
       }
@@ -609,6 +628,7 @@ export default function EditPromotionPage() {
           bring_your_own: bringYourOwn || undefined,
           recurring: recurring || undefined,
           rain_policy: rainPolicy || undefined,
+          primary_action: mainAction.primaryAction ?? undefined,
           early_bird_deadline: earlyBirdDeadline.trim() || undefined,
           group_discount_available: groupDiscountAvailable || undefined,
           website: website.trim() ? normalizeUserEnteredUrl(website) : undefined,
@@ -927,6 +947,25 @@ export default function EditPromotionPage() {
                 }}
                 verifiedPhone={verifiedPhone}
                 error={fieldErrors.contact_methods}
+              />
+
+              <MainActionFields
+                area="events"
+                value={mainAction}
+                onChange={(next) => {
+                  setMainAction(next);
+                  setFieldErrors((current) => {
+                    const rest = { ...current };
+                    delete rest.primary_action;
+                    return rest;
+                  });
+                }}
+                channels={{
+                  contactMethods,
+                  website,
+                  ticketsUrl: Number(priceZar) > 0 ? ticketsUrl : "",
+                }}
+                errors={{ primary_action: fieldErrors.primary_action }}
               />
 
               <EventDateFields

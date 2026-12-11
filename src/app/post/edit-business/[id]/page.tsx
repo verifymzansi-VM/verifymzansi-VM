@@ -90,12 +90,12 @@ import {
 } from "@/lib/forms/business-form";
 import { bookingUrlSchema } from "@/lib/validations/business-unified";
 import {
-  BusinessMainActionFields,
+  MainActionFields,
   keepMainActionDetails,
   mainActionErrors,
   readMainActionValues,
   writeMainActionValues,
-} from "@/components/post/business-main-action-fields";
+} from "@/components/post/post-main-action-fields";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import {
   coerceBusinessDetails,
@@ -229,6 +229,7 @@ export default function EditBusinessPage() {
     typeof categoryDetails.booking_url === "string" ? categoryDetails.booking_url : "";
   const mainAction = readMainActionValues(categoryDetails);
   const mainActionChannels = { contactMethods, website: publicContacts.website, bookingUrl };
+  const mainActionArea = category === "tourism_hospitality" ? "tourism" : "business";
 
   // Services & Additional
   const [servicesInput, setServicesInput] = useState("");
@@ -543,7 +544,7 @@ export default function EditBusinessPage() {
       if (!bookingUrlSchema.safeParse(bookingUrl).success)
         validationErrors["category_details.booking_url"] = "Enter a valid booking link.";
       for (const [field, message] of Object.entries(
-        mainActionErrors(mainAction, mainActionChannels)
+        mainActionErrors(mainActionArea, mainAction, mainActionChannels)
       ))
         validationErrors[`category_details.${field}`] = message;
 
@@ -1597,21 +1598,25 @@ export default function EditBusinessPage() {
 
               <div className="space-y-3">
                 <p className="text-sm font-medium">Main button and app</p>
-                <BusinessMainActionFields
+                <MainActionFields
                   value={mainAction}
                   onChange={(next) => {
                     setCategoryDetails((current) => writeMainActionValues(current, next));
                     clearErrors(
                       "category_details.primary_action",
                       "category_details.app_store_url",
-                      "category_details.play_store_url"
+                      "category_details.play_store_url",
+                      "category_details.order_url"
                     );
                   }}
+                  area={mainActionArea}
+                  category={category}
                   channels={mainActionChannels}
                   errors={{
                     primary_action: fieldErrors["category_details.primary_action"],
                     app_store_url: fieldErrors["category_details.app_store_url"],
                     play_store_url: fieldErrors["category_details.play_store_url"],
+                    order_url: fieldErrors["category_details.order_url"],
                   }}
                 />
               </div>

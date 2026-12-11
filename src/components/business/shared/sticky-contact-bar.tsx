@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore, type ReactNode } from "react";
-import { CalendarDays, Globe, MessageSquare, Phone, Smartphone } from "lucide-react";
+import { CalendarDays, Globe, MessageSquare, Phone, ShoppingBag, Smartphone } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
@@ -24,6 +24,8 @@ interface StickyContactBarProps {
   mainAction?: MainAction | null;
   /** The poster's app store links, for "Get the app". */
   apps?: { appStore: string | null; playStore: string | null } | null;
+  /** The business's order page, for "Order online". */
+  order?: string | null;
 }
 
 const BASE =
@@ -69,6 +71,7 @@ export function StickyContactBar({
   enquiry = null,
   mainAction = null,
   apps = null,
+  order = null,
 }: StickyContactBarProps) {
   const apple = useApplePhone();
   // Normalise to +27… so local "082…" numbers still produce working tel:/wa.me links.
@@ -77,6 +80,7 @@ export function StickyContactBar({
   const available = business.contact_available;
   const bookingHref = webHref(booking?.url);
   const websiteHref = webHref(business.website);
+  const orderHref = webHref(order);
   const appHref = webHref(
     apple ? (apps?.appStore ?? apps?.playStore) : (apps?.playStore ?? apps?.appStore)
   );
@@ -162,25 +166,34 @@ export function StickyContactBar({
   switch (mainAction) {
     case "booking":
     case "website":
+    case "order":
     case "app": {
       const main =
         mainAction === "booking"
           ? bookingButton(FILLED)
-          : mainAction === "website"
-            ? websiteHref &&
+          : mainAction === "order"
+            ? orderHref &&
               link(
-                websiteHref,
-                <Globe className="h-4 w-4" aria-hidden="true" />,
-                "Visit website",
+                orderHref,
+                <ShoppingBag className="h-4 w-4" aria-hidden="true" />,
+                "Order online",
                 FILLED
               )
-            : appHref &&
-              link(
-                appHref,
-                <Smartphone className="h-4 w-4" aria-hidden="true" />,
-                "Get the app",
-                FILLED
-              );
+            : mainAction === "website"
+              ? websiteHref &&
+                link(
+                  websiteHref,
+                  <Globe className="h-4 w-4" aria-hidden="true" />,
+                  "Visit website",
+                  FILLED
+                )
+              : appHref &&
+                link(
+                  appHref,
+                  <Smartphone className="h-4 w-4" aria-hidden="true" />,
+                  "Get the app",
+                  FILLED
+                );
       if (main) buttons = [main, ...contactButtons(() => OUTLINED)];
       break;
     }

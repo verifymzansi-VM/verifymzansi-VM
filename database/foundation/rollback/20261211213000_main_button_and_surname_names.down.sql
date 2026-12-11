@@ -13,7 +13,7 @@ declare item record;
 begin
   for item in select v.sig,v.updated,(select md5(replace(p.prosrc,E'\r\n',E'\n')) from pg_proc p where p.oid=to_regprocedure(v.sig)) as body
     from (values
-      ('internal.public_post_presentation_data(text,jsonb)','e51e58b0be0cb8f66b5752c7e0ffd406'),
+      ('internal.public_post_presentation_data(text,jsonb)','c690f4489033058eda4c18999e184b38'),
       ('internal.profile_public_name(text)','106fba74c82baf04184271147da7e781')) v(sig,updated)
   loop
     if item.body is distinct from item.updated then

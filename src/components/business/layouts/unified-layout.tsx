@@ -43,7 +43,7 @@ import {
   type BusinessPromotionRecord,
 } from "@/components/business/business-detail-content";
 import { StickyContactBar } from "@/components/business/shared/sticky-contact-bar";
-import { readMainAction } from "@/lib/business/main-action";
+import { readMainAction, resolveMainAction } from "@/lib/business/main-action";
 import { ManagedByCard } from "@/components/business/shared/business-sidebar-cards";
 import { BusinessDetailsAccordion } from "@/components/business/shared/business-details-accordion";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
@@ -543,6 +543,34 @@ export function UnifiedLayout({
     business.business_name,
     `${family === "tourism" ? "/tourism-events" : "/mzansi-business"}/${business.id}`
   );
+  // An order link: the one asked for with the main button, else an online
+  // shop's order address from the business details.
+  const savedOrderUrl = (business.business_details as Record<string, unknown> | null)?.order_url;
+  const orderUrl =
+    mainAction.orderUrl ??
+    (typeof savedOrderUrl === "string" && savedOrderUrl.trim() ? savedOrderUrl : null);
+  // The poster's main button, else the category's usual one (food orders,
+  // beauty and health book, shops send people to their website, trades get a
+  // WhatsApp, stays book), when the post has what it needs.
+  const resolvedMainAction = resolveMainAction(
+    family === "tourism" ? "tourism" : "business",
+    business.category,
+    mainAction.action,
+    {
+      contactMethods: [
+        ...(contactPhone(business.phone) || business.contact_available?.phone ? ["call"] : []),
+        ...(contactPhone(business.whatsapp) || business.contact_available?.whatsapp
+          ? ["whatsapp"]
+          : []),
+        ...(acceptsEnquiries ? ["form"] : []),
+      ],
+      website: business.website,
+      bookingUrl,
+      orderUrl,
+      appStoreUrl: mainAction.appStoreUrl,
+      playStoreUrl: mainAction.playStoreUrl,
+    }
+  );
   const hasOtherContact = Boolean(
     business.email ||
     business.website ||
@@ -553,6 +581,7 @@ export function UnifiedLayout({
     : showStickyContactBar &&
         (bookingUrl ||
           appLinks.length > 0 ||
+          resolvedMainAction ||
           contactPhone(business.phone) ||
           contactPhone(business.whatsapp) ||
           business.contact_available?.phone ||
@@ -989,7 +1018,8 @@ export function UnifiedLayout({
               : null
           }
           enquiry={acceptsEnquiries ? contactConfig : null}
-          mainAction={mainAction.action}
+          mainAction={resolvedMainAction}
+          order={orderUrl}
           apps={{ appStore: mainAction.appStoreUrl, playStore: mainAction.playStoreUrl }}
         />
       ) : null}

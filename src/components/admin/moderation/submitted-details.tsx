@@ -1,4 +1,4 @@
-import { MAIN_ACTION_OPTIONS } from "@/lib/business/main-action";
+import { isMainAction, mainActionLabel } from "@/lib/business/main-action";
 import { PostLinks } from "@/components/listings/post-links";
 import { CATEGORIES, EVENT_AGE_RESTRICTIONS, EVENT_TYPES } from "@/lib/constants/categories";
 import { getCategoryDetailFields } from "@/lib/forms/business-category-details";
@@ -165,8 +165,15 @@ function submittedDetailRows(item: Item): DetailRow[] {
     }
     if (typeof details.booking_url === "string" && !skip.has("booking_url"))
       push("Booking link", details.booking_url);
-    const main = MAIN_ACTION_OPTIONS.find((option) => option.value === details.primary_action);
-    if (main) push("Main button", main.label);
+    if (isMainAction(details.primary_action))
+      push(
+        "Main button",
+        mainActionLabel(
+          details.primary_action,
+          item.category === "tourism_hospitality" ? "tourism" : "business"
+        )
+      );
+    if (typeof details.order_url === "string") push("Order link", details.order_url);
     if (typeof details.app_store_url === "string") push("App Store link", details.app_store_url);
     if (typeof details.play_store_url === "string")
       push("Google Play link", details.play_store_url);

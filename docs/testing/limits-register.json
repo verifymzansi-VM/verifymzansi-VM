@@ -16847,6 +16847,16 @@
       "file": "src/lib/media/isolate-upload-budget.ts",
       "contains": "export const MULTIPART_BUDGET_THRESHOLD_BYTES = 10 * 1024 * 1024;",
       "reason": "internal RAM accounting threshold deciding when a multipart upload reserves against the isolate memory budget; does not reject any single upload"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/profile_public_name.sql",
+      "contains": "if n < 2 then",
+      "reason": "public name rule: a name of one word is shown as it is; counts words, limits nothing"
+    },
+    {
+      "file": "database/foundation/current/functions/internal/profile_public_name.sql",
+      "contains": "while surname_start > 2 and lower(words[surname_start - 1]) = any (array[",
+      "reason": "public name rule: keeps the first name out of the surname while gathering surname prefixes (du, van der); limits nothing"
     }
   ]
 }

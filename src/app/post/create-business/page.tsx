@@ -125,12 +125,12 @@ import {
 } from "@/lib/forms/business-form";
 import { bookingUrlSchema } from "@/lib/validations/business-unified";
 import {
-  BusinessMainActionFields,
+  MainActionFields,
   keepMainActionDetails,
   mainActionErrors,
   readMainActionValues,
   writeMainActionValues,
-} from "@/components/post/business-main-action-fields";
+} from "@/components/post/post-main-action-fields";
 import {
   coerceBusinessDetails,
   getNormalizedDeliveryOptions,
@@ -195,9 +195,10 @@ const FIELD_IDS: Record<string, string> = {
   socialTiktok: "socialTiktok",
   socialYoutube: "socialYoutube",
   "category_details.booking_url": "business-booking-url",
-  "category_details.primary_action": "business-main-action",
-  "category_details.app_store_url": "business-app-store-url",
-  "category_details.play_store_url": "business-play-store-url",
+  "category_details.primary_action": "post-main-action",
+  "category_details.app_store_url": "post-app-store-url",
+  "category_details.play_store_url": "post-play-store-url",
+  "category_details.order_url": "post-order-url",
   logo_url: "business-logo",
   cover_photo: "business-cover-photo",
   gallery_photos: "business-gallery",
@@ -246,6 +247,7 @@ const BUSINESS_FIELD_LABELS: Record<string, string> = {
   "category_details.primary_action": "Main button",
   "category_details.app_store_url": "App Store link",
   "category_details.play_store_url": "Google Play link",
+  "category_details.order_url": "Order link",
   logo_url: "Logo",
   cover_photo: "Cover photo",
   gallery_photos: "Gallery photos",
@@ -387,6 +389,7 @@ function CreateBusinessContent() {
     typeof categoryDetails.booking_url === "string" ? categoryDetails.booking_url : "";
   const mainAction = readMainActionValues(categoryDetails);
   const mainActionChannels = { contactMethods, website: publicContacts.website, bookingUrl };
+  const mainActionArea = category === "tourism_hospitality" ? "tourism" : "business";
   const [socialFacebook, setSocialFacebook] = useState("");
   const [socialInstagram, setSocialInstagram] = useState("");
   const [socialTwitter, setSocialTwitter] = useState("");
@@ -742,6 +745,7 @@ function CreateBusinessContent() {
         "category_details.primary_action",
         "category_details.app_store_url",
         "category_details.play_store_url",
+        "category_details.order_url",
       ],
       ["gallery_photos", "cover_video", "termsAccepted", "socialShare"],
     ][targetStep];
@@ -829,7 +833,7 @@ function CreateBusinessContent() {
       if (!bookingUrlSchema.safeParse(bookingUrl).success)
         errors["category_details.booking_url"] = "Enter a valid booking link.";
       for (const [field, message] of Object.entries(
-        mainActionErrors(mainAction, mainActionChannels)
+        mainActionErrors(mainActionArea, mainAction, mainActionChannels)
       ))
         errors[`category_details.${field}`] = message;
       const pinVisible = readCustomerAccess(categoryDetails.customer_access).publishAddress;
@@ -2024,21 +2028,25 @@ function CreateBusinessContent() {
                     </PostFormSection>
 
                     <PostFormSection title="Main button and app" optional>
-                      <BusinessMainActionFields
+                      <MainActionFields
                         value={mainAction}
                         onChange={(next) => {
                           setCategoryDetails((current) => writeMainActionValues(current, next));
                           clearErrors(
                             "category_details.primary_action",
                             "category_details.app_store_url",
-                            "category_details.play_store_url"
+                            "category_details.play_store_url",
+                            "category_details.order_url"
                           );
                         }}
+                        area={mainActionArea}
+                        category={category}
                         channels={mainActionChannels}
                         errors={{
                           primary_action: fieldErrors["category_details.primary_action"],
                           app_store_url: fieldErrors["category_details.app_store_url"],
                           play_store_url: fieldErrors["category_details.play_store_url"],
+                          order_url: fieldErrors["category_details.order_url"],
                         }}
                       />
                     </PostFormSection>

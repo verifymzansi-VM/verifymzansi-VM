@@ -146,6 +146,8 @@ export interface EventDetails {
   tickets_url?: string;
   /** Organiser or event website */
   website?: string;
+  /** The organiser's main button (see src/lib/business/main-action.ts). */
+  primary_action?: string;
   /** Google Maps link to the venue */
   map_directions?: string;
   /** Organiser social profiles */

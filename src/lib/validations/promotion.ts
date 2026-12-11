@@ -1,3 +1,4 @@
+import { AREA_ACTIONS, keptMainAction, type MainAction } from "@/lib/business/main-action";
 import { eventTimeToIso, eventTimeForInput } from "@/lib/forms/event-time";
 import { z } from "zod";
 import {
@@ -113,6 +114,8 @@ export const promotionSchema = z
           .optional(),
         tickets_url: externalUrlOrEmptySchema("Enter a valid ticketing URL"),
         website: externalUrlOrEmptySchema("Enter a valid website URL"),
+        /** The organiser's main button (see src/lib/business/main-action.ts). */
+        primary_action: z.enum(AREA_ACTIONS.events as [MainAction, ...MainAction[]]).optional(),
         map_directions: externalUrlOrEmptySchema("Enter a valid map link"),
         social_links: eventSocialLinksSchema,
         age_restriction: z.string().max(20).optional(),
@@ -208,6 +211,15 @@ export const promotionSchema = z
       if (details.refund_policy !== "full_until_days") delete details.refund_days;
       if (details.ticket_sales !== "door" && details.ticket_sales !== "both")
         delete details.gate_payment;
+      // The main button is kept only when the event can use it.
+      if (
+        !keptMainAction("events", details.primary_action, {
+          contactMethods: data.contact_methods,
+          website: details.website,
+          ticketsUrl: details.tickets_url,
+        })
+      )
+        delete details.primary_action;
     }
     if (data.form_version !== 2) return { ...data, event_details: details };
     const endDate =
