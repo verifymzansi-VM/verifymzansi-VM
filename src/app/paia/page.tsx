@@ -60,7 +60,7 @@ const MANUAL_TEXT = [
       "• Terms of Service, Privacy Policy and this manual",
       "• Trust & Safety, Safety Centre and help pages, including what our verification checks mean",
       "• Plan prices and billing rules on the pricing page",
-      "• Public posts, business profiles and the patches they hold",
+      "• Public posts, business profiles and the verification badges they hold",
       "No notice has been published under section 52 of PAIA.",
     ],
   },

@@ -1,60 +1,72 @@
 import Link from "next/link";
 import type React from "react";
 import {
+  ArrowRight,
   Building2,
-  Check,
   CreditCard,
   FileLock2,
-  Fingerprint,
   LifeBuoy,
   Mail,
   MapPin,
   Scale,
-  Smartphone,
 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { BrandShield } from "@/components/shared/brand-shield";
 import { brandGoldButtonClassName, brandOutlineButtonClassName } from "@/components/brand";
 import { InfoHero, SectionHeading } from "@/components/safety/info-hero";
-import { TrustBadge } from "@/components/trust/trust-badge";
-import { TrustPatchArt } from "@/components/trust/trust-patch";
-import { VerifiedTick } from "@/components/trust/verified-tick";
+import { TrustPatch, TrustPatchArt, type TrustPatchKind } from "@/components/trust/trust-patch";
+import { TRUST_PATCH_COPY } from "@/components/trust/trust-patch-copy";
 import { Button } from "@/components/ui/button";
 import { SAFETY_RULES as safetyRules } from "@/lib/constants/safety-rules";
-import { TRUST_TIERS } from "@/lib/constants/trust-scale";
 import {
   getConfiguredContactRows,
   getConfiguredLegalIdentityRows,
   getTrustPublicConfig,
 } from "@/lib/trust-public-config";
-import type { TrustLevel } from "@/types/enums";
 import { readVatStatusWording } from "@/lib/foundation/vat-registration";
 
 export const metadata = {
   title: "Trust & Safety",
   alternates: { canonical: "/trust-safety" },
   description:
-    "How VerifyMzansi protects identity data, explains verification, handles payments, and helps South Africans trade more safely.",
+    "What the ID reviewed, CIPC registered and Seen by VerifyMzansi badges mean, how we check them, and how VerifyMzansi protects identity data and payments.",
 };
 
-const journeySteps = [
-  { icon: Smartphone, title: "Phone verified", body: "One-time code to an SA number." },
+/** The three verification badges: who each is for and how we check it. */
+const BADGES: ReadonlyArray<{
+  kind: TrustPatchKind;
+  forWho: string;
+  steps: readonly string[];
+}> = [
   {
-    icon: Fingerprint,
-    title: "ID & selfie reviewed",
-    body: "Checked by our team or Didit, our independent verification partner, then encrypted.",
+    kind: "id",
+    forWho: "Everyone who posts",
+    steps: [
+      "A one-time code to an SA mobile number.",
+      "A photo of an SA ID or SA passport, and a selfie.",
+      "Checked by our team or Didit, our independent verification partner, then encrypted.",
+    ],
   },
-  { icon: MapPin, title: "Area shared", body: "Province and city, as given by the poster." },
-  { icon: BrandShield, title: "Badge shown", body: "On their profile and posts." },
-] as const;
-
-const businessPatches = [
-  { kind: "cipc", label: "CIPC registered" },
-  { kind: "seen", label: "Seen by VerifyMzansi" },
-] as const;
-
-const tierOrder: TrustLevel[] = [3, 2, 1, 0];
+  {
+    kind: "cipc",
+    forWho: "Registered companies",
+    steps: [
+      "The owner sends a CIPC document for the company.",
+      "We check CIPC's own records that the company is In Business.",
+      "We confirm the person is a director or a company representative.",
+    ],
+  },
+  {
+    kind: "seen",
+    forWho: "Any business, registered or not",
+    steps: [
+      "A short live video call, or a visit where we can.",
+      "We see the premises, stock or work, and the owner's ID card.",
+      "The profile shows only the town we visited.",
+    ],
+  },
+];
 
 const reportSteps = [
   { title: "Stop the deal", description: "No more money, codes or documents." },
@@ -89,30 +101,23 @@ function InfoCard({
 function ExampleProfileCard() {
   return (
     <div className="hero-panel p-6">
-      <p className="text-xs font-medium text-muted-foreground">How your reviewed profile looks</p>
+      <p className="text-xs font-medium text-muted-foreground">How a checked business looks</p>
       <div className="mt-4 flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-muted font-display text-lg font-bold text-foreground"
+          className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted font-display text-lg font-bold text-foreground"
         >
-          You
+          B
         </span>
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 font-semibold text-foreground">
-            Your name
-            <VerifiedTick />
-          </p>
+          <p className="font-semibold text-foreground">Your business</p>
           <p className="text-sm text-muted-foreground">Your town</p>
         </div>
       </div>
-      <TrustBadge level={3} size="lg" className="mt-4" />
-      <ul className="mt-5 space-y-2.5 border-t border-border/60 pt-4">
-        {journeySteps.slice(0, 3).map(({ title }) => (
-          <li key={title} className="flex items-center gap-2.5 text-sm text-foreground">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-meaning-ok/15 text-meaning-ok">
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            {title}
+      <ul aria-label="Example badges" className="mt-5 space-y-2.5 border-t border-border/60 pt-4">
+        {BADGES.map(({ kind }) => (
+          <li key={kind}>
+            <TrustPatch kind={kind} size="md" showName interactive={false} />
           </li>
         ))}
       </ul>
@@ -149,94 +154,95 @@ export default async function TrustSafetyPage() {
         />
 
         <div className="container-page space-y-14 py-10 sm:space-y-20 sm:py-14">
-          {/* ── Verification journey ─────────────────────────────── */}
-          <section aria-labelledby="journey-title">
+          {/* ── The three verification badges ───────────────────── */}
+          <section id="badges" aria-labelledby="badges-title" className="scroll-mt-24">
             <SectionHeading
-              id="journey-title"
-              title="How someone gets verified"
-              lede="VerifyMzansi verifies people who post. Badges are signals, not promises."
+              id="badges-title"
+              title="Three verification badges"
+              lede="Verification badges (called stickers in our Posting Terms) show what we checked. They are signals, not promises."
             />
 
-            <ol className="mt-8 grid gap-4 lg:grid-cols-4 lg:gap-6">
-              {journeySteps.map(({ icon: Icon, title, body }, index) => (
-                <li key={title} className="relative flex gap-4 lg:flex-col lg:gap-0">
-                  {index < journeySteps.length - 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -bottom-4 left-6 top-14 w-px bg-brand-green/30 lg:-right-6 lg:bottom-auto lg:left-16 lg:top-6 lg:h-px lg:w-auto"
-                    />
-                  )}
-                  <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-white elev-sm">
-                    <Icon className="h-6 w-6" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 pb-4 lg:mt-4 lg:pb-0">
-                    <p className="text-xs font-semibold text-link">Step {index + 1}</p>
-                    <h3 className="mt-0.5 font-body text-base font-semibold text-foreground">
-                      {title}
-                    </h3>
-                    <p className="mt-0.5 text-sm leading-6 text-muted-foreground">{body}</p>
-                    {index === journeySteps.length - 1 && (
-                      <p className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <TrustBadge level={3} />
-                        <VerifiedTick decorative />
-                      </p>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-
-            <div className="mt-6 flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted-foreground">Businesses can also earn:</span>
-              {businessPatches.map(({ kind, label }) => (
-                <span key={label} className="chip">
-                  <TrustPatchArt kind={kind} />
-                  {label}
-                </span>
-              ))}
-              <Link
-                href="/help/business-verification"
-                className="text-sm font-semibold text-link underline-offset-2 hover:underline"
-              >
-                What each patch means
-              </Link>
-            </div>
-          </section>
-
-          {/* ── Badge levels ─────────────────────────────────────── */}
-          <section
-            aria-labelledby="badges-title"
-            className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14"
-          >
-            <div>
-              <SectionHeading
-                id="badges-title"
-                title="What each badge means"
-                lede="Badges describe account checks. They are not a guarantee."
-              />
-              <ul className="mt-6 space-y-2.5 text-sm text-foreground">
-                <li className="flex items-center gap-2.5">
-                  <VerifiedTick className="h-5 w-5" decorative />
-                  Blue tick: ID reviewed
-                </li>
-              </ul>
-            </div>
-
-            <ul className="divide-y divide-border/70 overflow-hidden rounded-3xl border border-border/70 bg-card elev-xs">
-              {tierOrder.map((level) => (
-                <li
-                  key={level}
-                  className="grid gap-2 px-5 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center sm:gap-5"
-                >
-                  <div>
-                    <TrustBadge level={level} size="lg" />
-                  </div>
-                  <p className="text-sm leading-6 text-muted-foreground">
-                    {TRUST_TIERS[level].description}.
-                  </p>
+            <ul className="mt-8 grid gap-4 md:grid-cols-3 lg:gap-6">
+              {BADGES.map(({ kind, forWho, steps }) => (
+                <li key={kind} className="surface-card flex flex-col p-5 sm:p-6">
+                  <TrustPatchArt kind={kind} size="lg" />
+                  <h3 className="mt-4 font-body text-lg font-semibold text-foreground">
+                    {TRUST_PATCH_COPY[kind].name}
+                  </h3>
+                  <p className="mt-0.5 text-sm font-medium text-link">{forWho}</p>
+                  <p className="mt-3 text-xs font-semibold text-muted-foreground">How we check</p>
+                  <ol className="mt-1.5 flex-1 space-y-1.5">
+                    {steps.map((step, index) => (
+                      <li key={step} className="flex gap-2.5 text-sm leading-6 text-foreground">
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+                        >
+                          {index + 1}
+                        </span>
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                  <Link
+                    href="/verification"
+                    className="mt-4 inline-flex min-h-10 items-center gap-1.5 self-start text-sm font-semibold text-link underline-offset-4 hover:underline"
+                  >
+                    How to get it
+                    <span className="sr-only">: {TRUST_PATCH_COPY[kind].name}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
                 </li>
               ))}
             </ul>
+
+            <div className="mt-6 space-y-2 text-sm leading-6 text-muted-foreground">
+              <p>
+                ID reviewed is done once. CIPC registered and Seen by VerifyMzansi last 12 months,
+                then the business renews them.
+              </p>
+              <p className="flex items-start gap-2">
+                <MapPin className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
+                Posters choose their area. We only confirm a place during a Seen by VerifyMzansi
+                visit.
+              </p>
+              <p>
+                <Link href="/help/business-verification" className={textLink}>
+                  More about the business badges
+                </Link>
+              </p>
+            </div>
+          </section>
+
+          {/* ── What you see on a post ───────────────────────────── */}
+          <section
+            aria-labelledby="on-a-post-title"
+            className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14"
+          >
+            <SectionHeading
+              id="on-a-post-title"
+              title="What you see on a post"
+              lede="A post shows only the badges its poster holds. Tap one to see what it means."
+            />
+
+            <div>
+              <ul className="divide-y divide-border/70 overflow-hidden rounded-3xl border border-border/70 bg-card elev-xs">
+                {BADGES.map(({ kind }) => (
+                  <li
+                    key={kind}
+                    className="grid gap-2 px-5 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:items-center sm:gap-5"
+                  >
+                    <TrustPatch kind={kind} size="sm" showName interactive={false} />
+                    <p className="text-sm leading-6 text-muted-foreground">
+                      {TRUST_PATCH_COPY[kind].meaning}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-sm leading-6 text-foreground">
+                No badge means not checked yet, not a bad sign.
+              </p>
+            </div>
           </section>
 
           {/* ── Safe dealing ─────────────────────────────────────── */}

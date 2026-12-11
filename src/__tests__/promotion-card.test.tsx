@@ -74,10 +74,6 @@ vi.mock("@/components/ui/badge", () => ({
   ),
 }));
 
-vi.mock("@/components/trust/trust-badge", () => ({
-  TrustBadge: ({ level }: { level: string }) => <span data-testid="trust-badge">{level}</span>,
-}));
-
 vi.mock("@/lib/utils/format", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   formatZAR: (cents: number) => `R ${(cents / 100).toFixed(2)}`,

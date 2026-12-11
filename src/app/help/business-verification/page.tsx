@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: "Business verification",
   alternates: { canonical: "/help/business-verification" },
   description:
-    "What the ID reviewed, CIPC registered and Seen by VerifyMzansi patches mean, and how to get them.",
+    "What the ID reviewed, CIPC registered and Seen by VerifyMzansi badges mean, and how to get them.",
 };
 
 const PATCHES: { kind: TrustPatchKind; name: string; means: string; not: string }[] = [
@@ -80,14 +80,14 @@ export default function BusinessVerificationHelpPage() {
       <main id="main-content" className="flex-1">
         <InfoHero
           title="Business verification"
-          description="Three patches that show buyers what we've reviewed."
+          description="Three badges that show buyers what we've reviewed."
           breadcrumbs={[
             { label: "Help", href: "/help/verification" },
             { label: "Business verification" },
           ]}
           actions={
             <Button asChild variant="trust-gold" size="lg" className={brandGoldButtonClassName}>
-              <Link href="/dashboard/listings?area=MZANSI_BUSINESS">Verify my business</Link>
+              <Link href="/verification">Verify my business</Link>
             </Button>
           }
         />
@@ -96,7 +96,7 @@ export default function BusinessVerificationHelpPage() {
           <section aria-labelledby="patches-title">
             <SectionHeading
               id="patches-title"
-              title="What the patches mean"
+              title="What the badges mean"
               lede="Each one is reviewed before it shows."
             />
             <ul className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -197,7 +197,7 @@ export default function BusinessVerificationHelpPage() {
                 street address appears only if you choose to show it.
               </li>
               <li>
-                The CIPC and Seen patches last 12 months. Renewing CIPC is a fresh records check;
+                The CIPC and Seen badges last 12 months. Renewing CIPC is a fresh records check;
                 renewing Seen needs a new visit or video call.
               </li>
             </ul>

@@ -17,7 +17,7 @@ describe("VerificationProgress", () => {
     expect(screen.getByLabelText("Phone: approved")).toBeInTheDocument();
     expect(screen.getByLabelText("ID Document: pending")).toHaveAttribute("aria-current", "step");
     expect(screen.getByLabelText("Selfie: not started")).toBeInTheDocument();
-    expect(screen.getByLabelText("Location: not started")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your area: not started")).toBeInTheDocument();
     // No review node unless the page asks for one.
     expect(screen.queryByLabelText(/^Review:/)).not.toBeInTheDocument();
     // Status is spelled out, not shown by colour alone.

@@ -31,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { PromotionContactActions } from "@/components/listings/promotion-contact-actions";
 import { BusinessStickers } from "@/components/trust/business-stickers";
-import { TrustBadge } from "@/components/trust/trust-badge";
+import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { VerifiedPosition } from "@/components/trust/verified-position";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
@@ -395,7 +395,12 @@ export function PromotionDetailContent({
       source={linkedBusiness?.owner_verified_role}
     />
   ) : null;
-  // The ID patch is the advertiser's trust badge; the card adds CIPC and Seen.
+  // The advertiser's ID badge, only once their ID is reviewed: buyers never
+  // see an account state such as "Pending review".
+  const advertiserIdBadge = (
+    <BusinessStickers state={{ idReviewed: trustLevel >= ID_REVIEWED_TRUST_LEVEL }} />
+  );
+  // The ID badge sits with the advertiser; the card adds CIPC and Seen.
   // Inside the business link, so the patches show without their explanation.
   const linkedStickers = linkedBusiness ? (
     <BusinessStickers
@@ -795,7 +800,7 @@ export function PromotionDetailContent({
                       {advertiserProfile?.display_name || "Account name unavailable"}
                     </p>
                     {advertiserPosition}
-                    <TrustBadge level={trustLevel} size="sm" />
+                    {advertiserIdBadge}
                   </div>
                 </CardContent>
               </Card>
@@ -1158,7 +1163,7 @@ export function PromotionDetailContent({
                   {advertiserProfile?.display_name || "Account name unavailable"}
                 </p>
                 {advertiserPosition}
-                <TrustBadge level={trustLevel} size="sm" />
+                {advertiserIdBadge}
               </div>
             </div>
 

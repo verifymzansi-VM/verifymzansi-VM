@@ -158,7 +158,7 @@ const platformNotices = {
   // sticker and its end date, which the claim always supplies: without them
   // nothing is sent. Wording awaiting the owner's approval
   // (FRONTEND-CHANGES.md group 105).
-  sticker_renewal_reminder: ["Your VerifyMzansi sticker needs renewing soon", null],
+  sticker_renewal_reminder: ["Your VerifyMzansi badge needs renewing soon", null],
   // A customer invoice with its payment link (update
   // 20261126053701_invoice_pay_link.sql), built in ./payment-receipt-email.ts;
   // without the invoice and its link nothing is sent. Wording awaiting the
@@ -210,8 +210,8 @@ const FREE_CREDIT_REMINDER_BODY =
 /** The sticker renewal reminder's second paragraph: how to renew each kind
  * (awaiting the owner's approval). */
 const STICKER_RENEWAL_BODY = {
-  cipc: "Renew it now from the business's verification page so the sticker does not lapse. Our team checks your company against CIPC's records again. A renewed sticker lasts 365 days from the day it is approved.",
-  seen: "Book a new Seen check now from the business's verification page so the sticker does not lapse. A renewed sticker lasts 365 days from the day it is approved.",
+  cipc: "Renew it now from the business's verification page so the badge does not lapse. Our team checks your company against CIPC's records again. A renewed badge lasts 365 days from the day it is approved.",
+  seen: "Book a new Seen check now from the business's verification page so the badge does not lapse. A renewed badge lasts 365 days from the day it is approved.",
 } as const;
 const STICKER_NAMES = { cipc: "CIPC registered", seen: "Seen by VerifyMzansi" } as const;
 /** What the notification job knows about the post a lifecycle notice is about,
@@ -338,7 +338,7 @@ function postLifecycleIntro(kind: PlatformNoticeKind, details?: PostLifecycleDet
     const ends = deletionTime(details?.stickerEndsAt);
     const sticker = details?.stickerKind;
     if (!ends || (sticker !== "cipc" && sticker !== "seen")) return null;
-    return `The ${STICKER_NAMES[sticker]} sticker on one of your businesses ends on ${ends} (South African time).`;
+    return `The ${STICKER_NAMES[sticker]} badge on one of your businesses ends on ${ends} (South African time).`;
   }
   const when = deletionTime(details?.deletesAt);
   if (!when) return null;
@@ -429,7 +429,7 @@ export async function sendPlatformNotice(
         : "/dashboard/slots";
   const path =
     kind === "business_check_update"
-      ? "/dashboard/businesses"
+      ? "/verification"
       : moderation
         ? "/appeals"
         : kind === "payment_completed"
@@ -496,7 +496,7 @@ export async function sendPlatformNotice(
         : stickerRenewal
           ? stickerKind === "seen"
             ? "Book a Seen check"
-            : "Renew my sticker"
+            : "Renew my badge"
           : "View your account";
   const shownBody =
     kind === "account_warning" || renewal || termEnding || creditEnding || stickerRenewal;
@@ -701,27 +701,27 @@ export async function sendVerificationApprovedEmail(
     intro: "We have reviewed your phone, ID and selfie. You can now post on VerifyMzansi.",
     bodyHtml: `
       ${paragraph(`Hi ${accountName},`)}
-      ${paragraph("Good news. We have reviewed your details and your account now shows the ID reviewed sticker.")}
+      ${paragraph("Good news. We have reviewed your details and your account now shows the ID reviewed badge.")}
       <p>You can now:</p>
       <ul>
         <li>Post products and rentals on Mzansi Market</li>
         <li>Set up a business profile on Mzansi Business</li>
         <li>Post stays, experiences and events on Tourism &amp; Events</li>
-        <li>Ask for the CIPC registered or Seen by VerifyMzansi sticker for your business</li>
+        <li>Ask for the CIPC registered or Seen by VerifyMzansi badge for your business</li>
       </ul>
       ${paragraph("Thank you for choosing VerifyMzansi.")}
     `,
-    cta: { label: "Go to dashboard", href: `${appUrl}/dashboard`, tone: "success" },
+    cta: { label: "See your badges", href: `${appUrl}/verification`, tone: "success" },
     reason: "Your account verification status changed on VerifyMzansi.",
   });
 
   const text = `Hi ${accountName},
 
-Good news. We have reviewed your phone, ID and selfie, and your account now shows the ID reviewed sticker.
+Good news. We have reviewed your phone, ID and selfie, and your account now shows the ID reviewed badge.
 
-You can now post on Mzansi Market, Mzansi Business and Tourism & Events, and ask for the CIPC registered or Seen by VerifyMzansi sticker for your business.
+You can now post on Mzansi Market, Mzansi Business and Tourism & Events, and ask for the CIPC registered or Seen by VerifyMzansi badge for your business.
 
-Go to dashboard: ${appUrl}/dashboard
+See your badges: ${appUrl}/verification
 
 This email was sent because your account verification status changed on VerifyMzansi.
 

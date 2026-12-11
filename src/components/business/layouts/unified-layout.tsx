@@ -891,7 +891,6 @@ export function UnifiedLayout({
         <div className={isReviewLayout ? "space-y-4 2xl:col-span-2" : "space-y-4"}>
           <ManagedByCard
             ownerProfile={ownerProfile}
-            trustLevel={trustLevel}
             position={business.owner_position_title ?? null}
             positionSource={business.owner_verified_role ?? null}
           />

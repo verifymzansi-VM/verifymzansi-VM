@@ -100,7 +100,7 @@ export function HomeWelcome() {
           </div>
           {/* The patch line is not part of the text the shield centres on. */}
           <ul
-            aria-label="Patches on posts"
+            aria-label="Badges on posts"
             data-shield-ignore
             className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-white/10 pt-5 xl:mt-8 [@media(max-height:820px)]:mt-4 [@media(max-height:820px)]:pt-3 [@media(max-height:680px)]:mt-3 [@media(max-height:680px)]:pt-2.5"
           >

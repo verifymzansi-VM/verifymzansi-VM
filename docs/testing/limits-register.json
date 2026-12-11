@@ -15754,6 +15754,32 @@
       ]
     },
     {
+      "id": "LIM-RL-verification-summary-read",
+      "title": "Shared rate limit for \"verification-summary:read\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "verification-summary:read",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"verification-summary:read\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-business-verification-withdraw",
       "title": "Shared rate limit for \"business-verification:withdraw\"",
       "value": "10 per minute, 30 per hour",

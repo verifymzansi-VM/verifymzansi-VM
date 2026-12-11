@@ -100,10 +100,10 @@ const CHECKS = {
     "Phone number verified",
     "SA ID or SA passport and a selfie reviewed by our team or Didit, our independent verification partner",
     "Every post reviewed before it goes live",
-    "Patches show what we reviewed and when: ID reviewed, CIPC registered, Seen by VerifyMzansi",
+    "Badges show what we reviewed and when: ID reviewed, CIPC registered, Seen by VerifyMzansi",
   ],
   no: [
-    "We only visit a business (in person or on live video) if it asks for the Seen patch",
+    "We only visit a business (in person or on live video) if it asks for the Seen badge",
     "We do not check property, vehicles or quality",
     "We do not hold money or guarantee transactions",
     "“Supported by” means the sponsor pays for that business’s place, not a verification",
@@ -187,7 +187,7 @@ const PACKAGES: readonly PackageDetail[] = [
     ],
     includes: [
       "1 to 4 live slots at a time in Mzansi Market, Mzansi Business or Tourism & Events, one post each",
-      "An ID reviewed patch, plus optional CIPC registered and Seen patches for businesses",
+      "An ID reviewed badge, plus optional CIPC registered and Seen badges for businesses",
       "Photos and a short video on your post",
       "Calls and WhatsApp straight to you, with no commission",
       "Your first post free once your ID is reviewed (7 days), then 30, 90 or 180 days",
@@ -780,7 +780,7 @@ export default async function AdvertisePage() {
             </div>
           </div>
           <Link
-            href="/trust-safety"
+            href="/trust-safety#badges"
             className="mt-4 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
           >
             What each badge means

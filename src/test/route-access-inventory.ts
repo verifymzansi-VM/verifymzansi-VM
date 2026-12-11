@@ -198,6 +198,7 @@ export const ROUTE_ACCESS: Record<string, Partial<Record<RouteMethod, RouteAcces
   "api/listings": { GET: "public", POST: "signed-in" },
   "api/listings/[id]": { GET: "signed-in", PUT: "signed-in" },
   "api/listings/[id]/copy": { POST: "signed-in" },
+  "api/me/verification-summary": { GET: "signed-in" },
   "api/media/held/[post]/[key]": { GET: "signed-in" },
   "api/media/serve/[...key]": { GET: "public" },
   "api/media/upload": { HEAD: "public", POST: "signed-in" },

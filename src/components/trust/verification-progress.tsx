@@ -25,7 +25,7 @@ const STEP_LABELS: Record<VerificationStepType, string> = {
   phone: "Phone",
   id_doc: "ID Document",
   selfie: "Selfie",
-  location: "Location",
+  location: "Your area",
 };
 
 /** Short labels keep five nodes readable on a 390px phone. */
@@ -33,7 +33,7 @@ const STEP_SHORT_LABELS: Record<VerificationStepType, string> = {
   phone: "Phone",
   id_doc: "ID",
   selfie: "Selfie",
-  location: "Location",
+  location: "Area",
 };
 
 type NodeVisual = "done" | "current" | "review" | "attention" | "todo";
@@ -133,7 +133,7 @@ export function VerificationProgress({
           <li
             key={stepType}
             className="relative flex min-w-0 flex-col items-center gap-1.5 text-center"
-            aria-label={`${STEP_LABELS[stepType]}: ${isApproved ? "approved" : isPending ? "pending" : isRejected ? "needs attention" : "not started"}`}
+            aria-label={`${STEP_LABELS[stepType]}: ${isApproved ? (stepType === "location" ? "saved" : "approved") : isPending ? "pending" : isRejected ? "needs attention" : "not started"}`}
             aria-current={isCurrent ? "step" : undefined}
           >
             {i > 0 && <Connector active={previousApproved} />}
@@ -163,7 +163,7 @@ export function VerificationProgress({
               <span className="hidden sm:inline">{STEP_LABELS[stepType]}</span>
             </span>
             <span className={cn("text-[11px] font-medium leading-none", NODE_CAPTION[visual])}>
-              {STEP_CAPTION[visual]}
+              {stepType === "location" && visual === "done" ? "Saved" : STEP_CAPTION[visual]}
             </span>
           </li>
         );
