@@ -26,9 +26,20 @@ let leavingPage = false;
  * becoming an organisation administrator (which needs an authenticator app):
  * the server then sends the member to the two-step page with `href` as the
  * page to return to.
+ *
+ * The mark is cleared when this page is shown again (the browser's Back
+ * button restoring it from its page cache), so the restored page asks for
+ * the second step as usual.
  */
 export function leavePageFor(href: string): void {
   leavingPage = true;
+  window.addEventListener(
+    "pageshow",
+    () => {
+      leavingPage = false;
+    },
+    { once: true }
+  );
   window.location.assign(href);
 }
 
