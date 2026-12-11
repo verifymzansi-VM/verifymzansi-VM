@@ -42,17 +42,15 @@ export function StickyContactBar({
   // Normalise to +27… so local "082…" numbers still produce working tel:/wa.me links.
   const phone = contactPhone(business.phone);
   const whatsapp = whatsappLink(business.whatsapp, business.business_name, sharePath);
-  const secondary = Boolean(booking);
+  // Only an http(s) page becomes a link: never a javascript: or data: address.
+  const bookingHref = booking ? safeExternalHref(booking.url) : "#";
+  const showBooking = booking !== null && /^https?:\/\//i.test(bookingHref);
+  const secondary = showBooking;
 
-  const bookingButton = booking ? (
-    <a
-      href={safeExternalHref(booking.url)}
-      target="_blank"
-      rel="noopener noreferrer nofollow ugc"
-      className={FILLED}
-    >
+  const bookingButton = showBooking ? (
+    <a href={bookingHref} target="_blank" rel="noopener noreferrer nofollow ugc" className={FILLED}>
       <CalendarDays className="h-4 w-4" aria-hidden="true" />
-      {booking.label}
+      {booking?.label}
     </a>
   ) : null;
 

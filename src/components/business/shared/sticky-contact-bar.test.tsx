@@ -111,6 +111,18 @@ describe("StickyContactBar", () => {
     expect(screen.getByRole("link", { name: "Call" }).className).not.toContain("bg-primary");
   });
 
+  it("never turns a non-web booking address into a button", () => {
+    render(
+      <StickyContactBar
+        sharePath="/mzansi-business/biz-1"
+        business={makeBiz({ phone: "+27611111111" })}
+        booking={{ url: "javascript:alert(1)", label: "Book online" }}
+      />
+    );
+    expect(screen.queryByRole("link", { name: "Book online" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Call" }).className).toContain("bg-primary");
+  });
+
   it("shows a booking page even when the business has no other contact", () => {
     render(
       <StickyContactBar
