@@ -544,7 +544,8 @@ export function UnifiedLayout({
   const shellClassName = isReviewLayout
     ? "grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] 2xl:items-start"
     : showStickyContactBar &&
-        (contactPhone(business.phone) ||
+        (bookingUrl ||
+          contactPhone(business.phone) ||
           contactPhone(business.whatsapp) ||
           business.contact_available?.phone ||
           business.contact_available?.whatsapp ||
@@ -959,7 +960,17 @@ export function UnifiedLayout({
       {showStickyContactBar ? (
         <StickyContactBar
           business={business}
-          ctaLabel={ctaConfig?.primaryCta ?? "Call Now"}
+          sharePath={contactConfig.sharePath}
+          booking={
+            bookingUrl
+              ? {
+                  url: bookingUrl,
+                  // The same words as the booking button in the header.
+                  label:
+                    family === "tourism" ? (ctaConfig?.primaryCta ?? "Book Now") : "Book online",
+                }
+              : null
+          }
           enquiry={acceptsEnquiries ? contactConfig : null}
         />
       ) : null}

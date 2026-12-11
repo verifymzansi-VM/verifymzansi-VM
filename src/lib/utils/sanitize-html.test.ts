@@ -59,6 +59,12 @@ describe("safeExternalHref", () => {
     expect(safeExternalHref("http://example.com")).toBe("http://example.com");
   });
 
+  it("percent-encodes quotes and angle brackets and leaves the rest of the link alone", () => {
+    expect(safeExternalHref(`https://book.example.co.za/a"b'c<d>?x=1&y=%20`)).toBe(
+      "https://book.example.co.za/a%22b%27c%3Cd%3E?x=1&y=%20"
+    );
+  });
+
   it("blocks javascript: URLs", () => {
     expect(safeExternalHref("javascript:alert(1)")).toBe("#");
   });

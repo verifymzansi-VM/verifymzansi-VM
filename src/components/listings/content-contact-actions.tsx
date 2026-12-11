@@ -28,7 +28,16 @@ import { shareContent } from "@/lib/sharing/share-content";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { useDialogReturnFocus } from "@/hooks/use-dialog-return-focus";
 
+import { CONTACT_REVEAL_ACTION } from "@/lib/contact-reveal-action";
+
 import type { ContactActionConfig } from "./contact-action-types";
+
+/** A Turnstile token lives five minutes; one older than this is not sent. */
+const TOKEN_MAX_AGE_MS = 4 * 60_000;
+
+function isFresh(token: { at: number }) {
+  return Date.now() - token.at < TOKEN_MAX_AGE_MS;
+}
 
 type ContentContactActionsProps = {
   phone?: string | null;
@@ -78,6 +87,14 @@ function ContactActionsForTarget({
   const [revealing, setRevealing] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
   const [revealChallenge, setRevealChallenge] = useState(false);
+  // The challenge runs quietly once the card is near the screen, so a tap only
+  // sends the request. A token is used once and kept for at most four minutes.
+  const [prewarm, setPrewarm] = useState(false);
+  const [challengeKey, setChallengeKey] = useState(0);
+  const tokenRef = useRef<{ value: string; at: number } | null>(null);
+  const tappedRef = useRef(false);
+  const challengeFailedRef = useRef(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
   if (revealed) {
     phone = revealed.phone;
     whatsapp = revealed.whatsapp;
@@ -86,6 +103,61 @@ function ContactActionsForTarget({
     !revealed && !phone && !whatsapp && Boolean(revealable?.phone || revealable?.whatsapp);
   // The reveal answered without a number (the owner removed it meanwhile).
   const revealedNoNumber = revealed !== null && !revealed.phone && !revealed.whatsapp;
+
+  useEffect(() => {
+    if (!canReveal || prewarm) return;
+    const node = actionsRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setPrewarm(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [canReveal, prewarm]);
+
+  /** A fresh challenge for the next tap: tokens are single-use. */
+  function renewChallenge() {
+    tokenRef.current = null;
+    challengeFailedRef.current = false;
+    setChallengeKey((value) => value + 1);
+  }
+
+  function sendReveal(token: string) {
+    tappedRef.current = false;
+    setRevealChallenge(false);
+    renewChallenge();
+    void reveal(token);
+  }
+
+  function handleRevealTap() {
+    setRevealError(null);
+    setPrewarm(true);
+    const token = tokenRef.current;
+    if (token && isFresh(token)) {
+      sendReveal(token.value);
+      return;
+    }
+    tappedRef.current = true;
+    setRevealChallenge(true);
+    // A challenge that failed or went stale starts again.
+    if (token || challengeFailedRef.current) renewChallenge();
+  }
+
+  function challengeFailed(message: string) {
+    tokenRef.current = null;
+    challengeFailedRef.current = true;
+    // Before a tap nobody is waiting: stay quiet until the visitor asks.
+    if (!tappedRef.current) return;
+    tappedRef.current = false;
+    setRevealChallenge(false);
+    setRevealError(message);
+  }
 
   async function reveal(turnstileToken?: string) {
     setRevealing(true);
@@ -215,15 +287,12 @@ function ContactActionsForTarget({
 
   return (
     <>
-      <div className="space-y-2">
+      <div ref={actionsRef} className="space-y-2">
         {canReveal && (
           <Button
             className="w-full gap-2"
             size="lg"
-            onClick={() => {
-              setRevealError(null);
-              setRevealChallenge(true);
-            }}
+            onClick={handleRevealTap}
             disabled={revealing || revealChallenge}
           >
             {revealing || revealChallenge ? (
@@ -234,30 +303,29 @@ function ContactActionsForTarget({
             Show contact number
           </Button>
         )}
-        {canReveal && revealChallenge && (
-          // Out of sight unless Cloudflare asks for a click; then the 150px
-          // compact box, which fits the card on a 320px phone.
-          <TurnstileWidget
-            size="compact"
-            appearance="interaction-only"
-            className="flex justify-center"
-            onSuccess={(token) => {
-              setRevealChallenge(false);
-              void reveal(token);
-            }}
-            onExpire={() => {
-              setRevealChallenge(false);
-              setRevealError("Please retry the contact challenge.");
-            }}
-            onError={(message) => {
-              setRevealChallenge(false);
-              setRevealError(message);
-            }}
-            onUnavailable={(message) => {
-              setRevealChallenge(false);
-              setRevealError(message);
-            }}
-          />
+        {canReveal && (prewarm || revealChallenge) && (
+          // Out of sight unless Cloudflare asks for a click after a tap; then
+          // the 150px compact box, which fits the card on a 320px phone.
+          <div className={revealChallenge ? undefined : "h-0 overflow-hidden"}>
+            <TurnstileWidget
+              key={challengeKey}
+              size="compact"
+              appearance="interaction-only"
+              action={CONTACT_REVEAL_ACTION}
+              className="flex justify-center"
+              onSuccess={(token) => {
+                challengeFailedRef.current = false;
+                if (tappedRef.current) sendReveal(token);
+                else tokenRef.current = { value: token, at: Date.now() };
+              }}
+              onExpire={() => {
+                // Cloudflare renews the token by itself; nothing to show.
+                tokenRef.current = null;
+              }}
+              onError={challengeFailed}
+              onUnavailable={challengeFailed}
+            />
+          </div>
         )}
         {revealError && (
           <p role="alert" className="text-sm text-destructive">
