@@ -5,7 +5,7 @@ import { OwnerVerificationPanel } from "@/components/business-verification/owner
 
 export const metadata = {
   title: "Verify your business",
-  description: "Get the CIPC Registered and Seen by VerifyMzansi patches for your business.",
+  description: "Get the CIPC registered and Seen by VerifyMzansi badges for your business.",
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,10 +22,10 @@ export default async function BusinessVerificationPage({
     <div className="space-y-6">
       <PageHeader
         title="Verify your business"
-        description="Patches show buyers what VerifyMzansi has checked."
+        description="Badges show buyers what VerifyMzansi has checked."
         breadcrumbs={[
           { label: "Dashboard", href: "/dashboard" },
-          { label: "My posts", href: "/dashboard/listings?area=MZANSI_BUSINESS" },
+          { label: "Verification", href: "/verification" },
           { label: "Verify" },
         ]}
       />

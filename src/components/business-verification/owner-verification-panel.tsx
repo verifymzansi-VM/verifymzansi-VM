@@ -4,13 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
-  Building2,
-  Eye,
   Check,
-  ChevronDown,
-  Clock,
   FileUp,
-  IdCard,
   Link2,
   Loader2,
   Send,
@@ -21,11 +16,20 @@ import {
 import { CipcDocumentGuide } from "@/components/business-verification/cipc-document-guide";
 import { SeenRequest } from "@/components/business-verification/seen-request";
 import { BusinessStickers } from "@/components/trust/business-stickers";
+import { TrustPatch } from "@/components/trust/trust-patch";
+import { TRUST_PATCH_COPY, type TrustPatchKind } from "@/components/trust/trust-patch-copy";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  checkChip,
+  deriveCheckStatus,
+  formatCheckDate,
+  type CheckStatus,
+  type CheckTone,
+} from "@/lib/business-verification/check-status";
 import { cn } from "@/lib/utils";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
@@ -115,20 +119,6 @@ function uploadProblem(file: File): string | null {
   return null;
 }
 
-const REASONS: Record<string, string> = {
-  not_in_business: "CIPC doesn't show the company as In Business.",
-  owner_not_director:
-    "We couldn't confirm you as a director. Use the company representative option.",
-  document_not_cipc: "The file wasn't a CIPC document.",
-  document_altered: "The document looked edited. Download a fresh copy from CIPC.",
-  details_mismatch: "The details didn't match CIPC's records.",
-  conflict_other_owner: "Another account already holds this company's patch. Contact support.",
-  unreadable: "We couldn't read the file. Download a fresh copy from CIPC.",
-  ownership_changed: "The business changed owner.",
-  source_revoked: "The company's main profile lost its CIPC patch, so this linked profile did too.",
-  no_reply: "We closed the request because we didn't hear back in 30 days.",
-};
-
 const DOC_NAMES: Record<string, string> = {
   official_disclosure: "Disclosure Certificate",
   registration_certificate: "Registration Certificate (CoR14.3)",
@@ -137,16 +127,7 @@ const DOC_NAMES: Record<string, string> = {
 
 /** Dates in South African time, whatever the browser's time zone, so a
  * "renew by" date matches the reminder email. */
-function formatDate(iso: string | null) {
-  return iso
-    ? new Date(iso).toLocaleDateString("en-ZA", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "Africa/Johannesburg",
-      })
-    : "";
-}
+const formatDate = (iso: string | null) => formatCheckDate(iso);
 
 /** Renewal opens 60 days before expiry. */
 function renewDue(expiresAt: string | null) {
@@ -170,57 +151,102 @@ async function readError(res: Response) {
   return body.error ?? "Something went wrong. Please try again.";
 }
 
+const CHIP_TONE: Record<CheckTone, string> = {
+  ok: "bg-meaning-ok/15 text-foreground",
+  warn: "bg-meaning-warn/15 text-meaning-warn",
+  bad: "bg-meaning-bad/15 text-meaning-bad",
+  muted: "bg-muted text-muted-foreground",
+};
+
 function StepShell({
-  icon: Icon,
+  kind,
   title,
-  state,
+  earned,
+  chip,
   children,
 }: {
-  icon: typeof IdCard;
+  kind: TrustPatchKind;
   title: string;
-  state: "done" | "review" | "fix" | "todo";
+  /** The badge shows now: artwork in colour, otherwise greyed. */
+  earned: boolean;
+  chip: { label: string; tone: CheckTone };
   children: React.ReactNode;
 }) {
-  const chip = {
-    done: {
-      label: "Done",
-      icon: Check,
-      cls: "bg-meaning-ok/15 text-foreground",
-    },
-    review: {
-      label: "In review",
-      icon: Clock,
-      cls: "bg-meaning-warn/15 text-meaning-warn",
-    },
-    fix: {
-      label: "Needs you",
-      icon: AlertCircle,
-      cls: "bg-meaning-bad/15 text-meaning-bad",
-    },
-    todo: { label: "To do", icon: Clock, cls: "bg-muted text-muted-foreground" },
-  }[state];
-  const ChipIcon = chip.icon;
   return (
     <Card>
       <CardContent className="space-y-4 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <Icon aria-hidden="true" className="h-5 w-5 text-link" />
-            {title}
-          </h2>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            {/* Tapping the badge opens what it means. */}
+            <span className={cn("shrink-0", !earned && "opacity-50 grayscale")}>
+              <TrustPatch kind={kind} size="md" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold">{title}</h2>
+              <p className="text-[13px] leading-snug text-muted-foreground">
+                {TRUST_PATCH_COPY[kind].meaning}
+              </p>
+            </div>
+          </div>
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
-              chip.cls
+              "inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium",
+              CHIP_TONE[chip.tone]
             )}
           >
-            <ChipIcon aria-hidden="true" className="h-3.5 w-3.5" />
             {chip.label}
           </span>
         </div>
         {children}
       </CardContent>
     </Card>
+  );
+}
+
+/** The last decision on a check, when it was not approved, removed or cancelled. */
+function ClosedNote({ status }: { status: CheckStatus }) {
+  if (status.state !== "not_approved" && status.state !== "removed" && status.state !== "cancelled")
+    return null;
+  const title =
+    status.state === "removed"
+      ? "Badge removed"
+      : status.state === "cancelled"
+        ? "Request cancelled"
+        : "Last check not approved";
+  const main =
+    status.reason ??
+    status.note ??
+    (status.state === "cancelled"
+      ? "Start again when you're ready."
+      : "Ask our team if you're not sure why.");
+  return (
+    <div
+      className={cn(
+        "rounded-xl border p-3 text-sm text-foreground",
+        status.state === "cancelled"
+          ? "border-border bg-muted/40"
+          : "border-meaning-bad/40 bg-meaning-bad/10"
+      )}
+    >
+      <p className="font-semibold">{title}</p>
+      <p>{main}</p>
+      {status.reason && status.note ? (
+        <p className="mt-1 text-muted-foreground">{status.note}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Approved and not ended, but held back until the owner's ID is reviewed again. */
+function PausedNote() {
+  return (
+    <div className="space-y-2 rounded-xl border border-meaning-warn/40 bg-meaning-warn/10 p-3 text-sm">
+      <p className="font-semibold">Paused: your ID needs to be reviewed again</p>
+      <p>The badge comes back once your ID is reviewed.</p>
+      <Link href="/verification" className="font-semibold underline underline-offset-2">
+        Go to verification
+      </Link>
+    </div>
   );
 }
 
@@ -548,34 +574,26 @@ function CipcUpload({ businessId, onSubmitted }: { businessId: string; onSubmitt
 
   return (
     <div className="space-y-4">
-      <details className="group rounded-xl border border-border">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-          Which document do we need?
-          <ChevronDown
-            aria-hidden="true"
-            className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
-          />
-        </summary>
-        <div className="space-y-3 border-t border-border p-3">
-          <CipcDocumentGuide />
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-            <li>
-              Download your Registration Certificate (CoR14.3) or a disclosure from BizPortal or
-              CIPC eServices.{" "}
-              <Link
-                href="/help/business-verification#documents"
-                className="font-medium text-foreground underline underline-offset-2"
-              >
-                How
-              </Link>
-            </li>
-            <li>
-              Upload that PDF as it is. Don&apos;t open and save it in another app, print it, scan
-              it or photograph it.
-            </li>
-          </ol>
-        </div>
-      </details>
+      <div className="space-y-3">
+        <h3 className="text-sm font-semibold">Which document do we need?</h3>
+        <CipcDocumentGuide />
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>
+            Download your Registration Certificate (CoR14.3) or a disclosure from BizPortal or CIPC
+            eServices.{" "}
+            <Link
+              href="/help/business-verification#documents"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              How
+            </Link>
+          </li>
+          <li>
+            Upload that PDF as it is. Don&apos;t open and save it in another app, print it, scan it
+            or photograph it.
+          </li>
+        </ol>
+      </div>
 
       <div {...dropHandlers}>
         <label
@@ -913,27 +931,10 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
   const openCipc = cipcCases.find((c) => c.status === "pending" || c.status === "info_requested");
   const seenCases = state.cases.filter((c) => c.kind === "seen");
   const openSeen = seenCases.find((c) => c.status === "pending" || c.status === "info_requested");
-  const seenState =
-    openSeen?.status === "info_requested"
-      ? "fix"
-      : openSeen
-        ? "review"
-        : stickers.seen
-          ? "done"
-          : "todo";
-  // A sticker that came from linking renews with the source company's profile.
+  const cipc = deriveCheckStatus(stickers, state.cases, "cipc");
+  const seen = deriveCheckStatus(stickers, state.cases, "seen");
+  // A badge that came from linking renews with the source company's profile.
   const linkSourced = cipcCases.find((c) => c.status === "approved")?.kind === "cipc_link";
-  const lastClosed = cipcCases.find(
-    (c) => c.status === "rejected" || c.status === "revoked" || c.status === "expired"
-  );
-  const cipcState =
-    openCipc?.status === "info_requested"
-      ? "fix"
-      : openCipc
-        ? "review"
-        : stickers.cipc
-          ? "done"
-          : "todo";
 
   return (
     <div className="space-y-4">
@@ -965,13 +966,20 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
         </p>
       )}
 
-      <StepShell icon={IdCard} title="ID reviewed" state={stickers.idReviewed ? "done" : "todo"}>
+      <StepShell
+        kind="id"
+        title="ID reviewed"
+        earned={stickers.idReviewed}
+        chip={
+          stickers.idReviewed ? { label: "Done", tone: "ok" } : { label: "Not yet", tone: "muted" }
+        }
+      >
         {stickers.idReviewed ? (
           <p className="text-sm text-muted-foreground">Your ID and selfie were reviewed.</p>
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Verify your ID first. The other patches build on it.
+              Verify your ID first. The other badges build on it.
             </p>
             <Button asChild className="h-11">
               <Link href="/verification">Verify my ID</Link>
@@ -980,7 +988,7 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
         )}
       </StepShell>
 
-      <StepShell icon={Building2} title="CIPC registered" state={cipcState}>
+      <StepShell kind="cipc" title="CIPC registered" earned={cipc.earned} chip={checkChip(cipc)}>
         <div className="space-y-4">
           {stickers.cipc && (
             <div className="space-y-3 text-sm">
@@ -1059,32 +1067,31 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
                 </Button>
               </div>
             </div>
+          ) : stickers.cipc ? null : cipc.state === "paused" ? (
+            <PausedNote />
           ) : !stickers.idReviewed ? (
             <p className="text-sm text-muted-foreground">Available once your ID is reviewed.</p>
-          ) : stickers.cipc ? null : (
+          ) : (
             <div className="space-y-4">
-              {lastClosed?.status === "expired" && !linkSourced && (
-                <Button className="h-11" onClick={renew} disabled={renewing}>
-                  {renewing && <Loader2 aria-hidden="true" className="mr-1 h-4 w-4 animate-spin" />}
-                  Renew in one tap
-                </Button>
-              )}
-              {lastClosed && lastClosed.status !== "expired" && (
-                <div className="rounded-xl border border-meaning-bad/40 bg-meaning-bad/10 p-3 text-sm text-foreground">
-                  <p className="font-semibold">
-                    {lastClosed.status === "revoked"
-                      ? "Patch removed"
-                      : "Last request not approved"}
+              {cipc.state === "expired" &&
+                (linkSourced ? (
+                  <p className="text-sm text-muted-foreground">
+                    This profile renews with your main company profile.
                   </p>
-                  <p>
-                    {(lastClosed.reasonCode && REASONS[lastClosed.reasonCode]) ||
-                      "See the note from our team."}
-                  </p>
-                  {lastClosed.note && (
-                    <p className="mt-1 text-muted-foreground">{lastClosed.note}</p>
-                  )}
-                </div>
-              )}
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-sm">
+                      Your badge ended{cipc.expiresAt ? ` on ${formatDate(cipc.expiresAt)}` : ""}.
+                    </p>
+                    <Button className="h-11" onClick={renew} disabled={renewing}>
+                      {renewing && (
+                        <Loader2 aria-hidden="true" className="mr-1 h-4 w-4 animate-spin" />
+                      )}
+                      Renew in one tap
+                    </Button>
+                  </div>
+                ))}
+              <ClosedNote status={cipc} />
               {state.linkable.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-sm font-medium">Same company as another of your profiles?</p>
@@ -1108,7 +1115,12 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
         </div>
       </StepShell>
 
-      <StepShell icon={Eye} title="Seen by VerifyMzansi" state={seenState}>
+      <StepShell
+        kind="seen"
+        title="Seen by VerifyMzansi"
+        earned={seen.earned}
+        chip={checkChip(seen)}
+      >
         {openSeen ? (
           <div className="space-y-3">
             <p className="text-sm">
@@ -1135,10 +1147,21 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
               <SeenRequest businessId={businessId} onBooked={load} />
             )}
           </div>
+        ) : seen.state === "paused" ? (
+          <PausedNote />
         ) : !stickers.idReviewed ? (
           <p className="text-sm text-muted-foreground">Available once your ID is reviewed.</p>
         ) : (
-          <SeenRequest businessId={businessId} onBooked={load} />
+          <div className="space-y-4">
+            {seen.state === "expired" && (
+              <p className="text-sm">
+                Your badge ended{seen.expiresAt ? ` on ${formatDate(seen.expiresAt)}` : ""}. Book a
+                new check to renew it.
+              </p>
+            )}
+            <ClosedNote status={seen} />
+            <SeenRequest businessId={businessId} onBooked={load} />
+          </div>
         )}
       </StepShell>
 

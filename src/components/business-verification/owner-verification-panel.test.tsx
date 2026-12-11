@@ -184,3 +184,75 @@ describe("Seen renewal", () => {
     expect(screen.queryByRole("button", { name: "Book my check" })).not.toBeInTheDocument();
   });
 });
+
+describe("Check states", () => {
+  const day = 86_400_000;
+  const caseOf = (over: Record<string, unknown>) => ({
+    id: "11111111-1111-4111-8111-111111111111",
+    kind: "cipc",
+    status: "approved",
+    route: "director",
+    registrationNumber: null,
+    reasonCode: null,
+    note: null,
+    createdAt: new Date(Date.now() - 400 * day).toISOString(),
+    decidedAt: new Date(Date.now() - 399 * day).toISOString(),
+    expiresAt: null,
+    messages: [],
+    representative: null,
+    ...over,
+  });
+  const withState = (over: Record<string, unknown>) => {
+    fetchMock = vi.fn(() => json({ ...STATE, ...over }));
+    vi.stubGlobal("fetch", fetchMock);
+  };
+
+  it("shows each check with its badge artwork, its meaning and a text chip", async () => {
+    render(<OwnerVerificationPanel businessId="b1" />);
+    expect(await screen.findByRole("heading", { name: "CIPC registered" })).toBeInTheDocument();
+    expect(screen.getByText(/We saw the business operating/)).toBeInTheDocument();
+    expect(screen.getAllByText("Not yet")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "CIPC registered" })).toBeInTheDocument();
+  });
+
+  it("offers renewal in one tap once an approved CIPC badge has ended", async () => {
+    withState({
+      cases: [caseOf({ expiresAt: new Date(Date.now() - 3 * day).toISOString() })],
+    });
+    render(<OwnerVerificationPanel businessId="b1" />);
+    expect(await screen.findByRole("button", { name: "Renew in one tap" })).toBeInTheDocument();
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+  });
+
+  it("explains a Seen check that was not approved, with the team's note for other", async () => {
+    withState({
+      cases: [
+        caseOf({
+          kind: "seen",
+          status: "rejected",
+          reasonCode: "other",
+          note: "We couldn't see a sign at the address.",
+        }),
+      ],
+    });
+    render(<OwnerVerificationPanel businessId="b1" />);
+    expect(await screen.findByText("Last check not approved")).toBeInTheDocument();
+    expect(screen.getByText("We couldn't see a sign at the address.")).toBeInTheDocument();
+    expect(screen.getByText("Not approved")).toBeInTheDocument();
+  });
+
+  it("says a badge is paused while the ID needs to be reviewed again", async () => {
+    withState({
+      stickers: { idReviewed: false, cipc: null, seen: null },
+      cases: [caseOf({ expiresAt: new Date(Date.now() + 100 * day).toISOString() })],
+    });
+    render(<OwnerVerificationPanel businessId="b1" />);
+    expect(
+      await screen.findByText("Paused: your ID needs to be reviewed again")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to verification" })).toHaveAttribute(
+      "href",
+      "/verification"
+    );
+  });
+});

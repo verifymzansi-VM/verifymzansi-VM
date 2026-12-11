@@ -130,7 +130,7 @@ export function handleRestoredVerification(request: NextRequest, mutate = false)
           if (error.code === "PT409")
             throw new VerificationRefusal(
               403,
-              "Your confirmed location requires a verification review before it can change"
+              "Your area is saved with your ID review, so our team needs to review it again before it can change. Contact support to change it."
             );
           if (error.code === "22023")
             throw new VerificationRefusal(400, "Select a valid province and city");
