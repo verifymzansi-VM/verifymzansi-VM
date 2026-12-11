@@ -65,10 +65,10 @@ export type CheckStatus = {
 };
 
 /** Renewal opens 60 days before a badge ends. */
-export const RENEW_WINDOW_MS = 60 * 86_400_000;
+const RENEW_WINDOW_MS = 60 * 86_400_000;
 
 /** Owner-facing text for decision reason codes. "other" shows the team's note. */
-export const CHECK_REASONS: Record<string, string> = {
+const CHECK_REASONS: Record<string, string> = {
   not_in_business: "CIPC doesn't show the company as In Business.",
   owner_not_director:
     "We couldn't confirm you as a director. Use the company representative option.",

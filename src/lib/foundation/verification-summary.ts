@@ -15,12 +15,12 @@ import { readMyBusinessChecks } from "./business-seen";
 import { listRestoredOwnerPosts } from "./restored-owner-posts";
 import { readFoundationServerSession } from "./server-session";
 
-export type { BusinessCheckSummary, VerificationSummary };
+export type { VerificationSummary };
 
 /** Businesses shown on the hub; the rest are on My posts. */
-export const SUMMARY_SHOWN = 10;
+const SUMMARY_SHOWN = 10;
 /** Businesses whose checks are read (to sort the shown ones). Owners rarely have more. */
-export const SUMMARY_READ = 20;
+const SUMMARY_READ = 20;
 
 const NOT_ELIGIBLE = new Set(["draft", "rejected", "archived"]);
 
