@@ -26,13 +26,14 @@
 //
 // Needs a local Docker daemon; it takes no connection settings at all.
 import assert from "node:assert/strict";
-import { assertClaimKinds, CLAIM } from "./lib/foundation-outbox-notice-checks.mjs";
+import {
+  assertClaimKinds,
+  CLAIM,
+  checkNoticeKindsUpdate,
+} from "./lib/foundation-outbox-notice-checks.mjs";
 import { executeGrants } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
-import {
-  checkBodiesPreflightAndApply,
-  runTwoAdminUpdateCheck,
-} from "./lib/foundation-staff-payment-world.mjs";
+import { runTwoAdminUpdateCheck } from "./lib/foundation-staff-payment-world.mjs";
 
 const UPDATE = "20261205222536_event_ended_notice.sql";
 const NOTIFY = "internal.notify_member_of_outbox_event()";
@@ -58,7 +59,7 @@ const COMMANDS = [
 await runTwoAdminUpdateCheck(
   { update: UPDATE, label: "ended", title: "Event ended notice" },
   async ({ database, check, kit, world }) => {
-    const { q, json, fails, service, steps, index, preflight } = kit;
+    const { q, json, fails, service, steps, index } = kit;
     // A live event of `owner` starting in 20 days, with a cover image and the
     // form contact channel, as the posting flow leaves an approved one.
     q(`create function vmtest.live_event(p_owner uuid) returns uuid language plpgsql as $$
@@ -109,34 +110,12 @@ await runTwoAdminUpdateCheck(
     const earlyEvent = liveEvent(early);
     ends(earlyEvent);
     const grants = executeGrants(json, COMMANDS);
-    await checkBodiesPreflightAndApply(kit, database, check, {
+    await checkNoticeKindsUpdate(kit, database, check, {
       label: LABEL,
       bodies: BODIES,
       notApplied: NOT_APPLIED,
       applied: ALREADY_APPLIED,
       rows: 2,
-    });
-    await check("a drifted kind check is refused", () => {
-      for (const [table, name] of [
-        ["private.outbox_events", "outbox_events_kind_check"],
-        ["private.notifications", "notifications_kind_check"],
-      ]) {
-        applySteps(database, [{ label: `${LABEL} rollback`, sql: kit.rollbackSql }]);
-        const live = q(
-          `select pg_get_constraintdef(oid) from pg_constraint where conrelid='${table}'::regclass and conname='${name}';`
-        );
-        q(`alter table ${table} drop constraint ${name};
-          alter table ${table} add constraint ${name} check (kind <> '');`);
-        const rows = preflight();
-        assert.ok(rows[0][1].startsWith(`${LABEL}: unexpected state;`), rows[0][1]);
-        assert.ok(rows[1][1].startsWith(`${name} is neither the reviewed body`), rows[1][1]);
-        assert.ok(fails(kit.step.sql, "55000").includes(`${LABEL} precondition`));
-        q(`alter table ${table} drop constraint ${name};
-          alter table ${table} add constraint ${name} ${live};`);
-        assert.match(preflight()[0][1], NOT_APPLIED);
-        applySteps(database, [kit.step]);
-        assert.match(preflight()[0][1], ALREADY_APPLIED);
-      }
     });
 
     // ------------------------------------------------------------ after

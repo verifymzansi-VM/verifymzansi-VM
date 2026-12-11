@@ -82,16 +82,6 @@ export function escapeHtml(str: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function isSafeHttpUrl(url: string | undefined): url is string {
-  if (!url) return false;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
-
 export function paragraph(text: string): string {
   return `<p style="margin:0 0 16px;">${escapeHtml(text)}</p>`;
 }
@@ -119,11 +109,6 @@ export function detailList(items: Array<[string, string]>): string {
 /** Soft card for trusted HTML (callers escape user text themselves). */
 export function noteBox(html: string): string {
   return `<div style="margin:20px 0;padding:16px 18px;background:${EMAIL_COLORS.soft};border:1px solid ${EMAIL_COLORS.line};border-radius:14px;color:${EMAIL_COLORS.body};">${html}</div>`;
-}
-
-/** Quoted user message, e.g. a contact form enquiry. Text is escaped. */
-export function messageBox(text: string): string {
-  return `<div style="margin:20px 0;padding:16px 18px;background:${EMAIL_COLORS.green50};border-left:4px solid ${EMAIL_COLORS.green600};border-radius:0 14px 14px 0;color:${EMAIL_COLORS.ink};white-space:pre-wrap;">${escapeHtml(text)}</div>`;
 }
 
 /** Six-colour flag rule; widths follow the site's SaFlagStripe proportions. */

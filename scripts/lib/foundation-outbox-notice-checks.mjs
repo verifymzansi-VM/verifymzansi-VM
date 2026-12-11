@@ -9,8 +9,10 @@ import { assertReadOnlyPreflight, executeGrants } from "./foundation-sql-checks.
 import {
   applyAndProveRollback,
   assertDriftRefused,
+  checkBodiesPreflightAndApply,
   functionBodyMd5,
 } from "./foundation-staff-payment-world.mjs";
+import { applySteps } from "./foundation-sql-lint.mjs";
 
 export const CLAIM = "internal.claim_supported_notification_outbox(text[],integer)";
 export const RUN = "api.run_slot_renewals(integer)";
@@ -116,4 +118,45 @@ export function assertNoticeGrants({ json }, grants, { queue, due }) {
         from pg_proc where oid='${signature}'::regprocedure;`);
     assert.deepEqual(meta, { definer, owner: "postgres", config: ["search_path=pg_catalog"] });
   }
+}
+
+/**
+ * For an update that widens the outbox and notification kind checks: with the
+ * update rolled back, a kind check that is neither the reviewed one nor the
+ * update's makes the preflight report a problem and the update refuse (55000).
+ * Each check is then restored and the update applied again.
+ */
+function assertKindChecksDriftRefused(kit, database, { label, notApplied, applied }) {
+  const { q, fails, preflight } = kit;
+  for (const [table, name] of [
+    ["private.outbox_events", "outbox_events_kind_check"],
+    ["private.notifications", "notifications_kind_check"],
+  ]) {
+    applySteps(database, [{ label: `${label} rollback`, sql: kit.rollbackSql }]);
+    const live = q(
+      `select pg_get_constraintdef(oid) from pg_constraint where conrelid='${table}'::regclass and conname='${name}';`
+    );
+    q(`alter table ${table} drop constraint ${name};
+      alter table ${table} add constraint ${name} check (kind <> '');`);
+    const rows = preflight();
+    assert.ok(rows[0][1].startsWith(`${label}: unexpected state;`), rows[0][1]);
+    assert.ok(rows[1][1].startsWith(`${name} is neither the reviewed body`), rows[1][1]);
+    assert.ok(fails(kit.step.sql, "55000").includes(`${label} precondition`));
+    q(`alter table ${table} drop constraint ${name};
+      alter table ${table} add constraint ${name} ${live};`);
+    assert.match(preflight()[0][1], notApplied);
+    applySteps(database, [kit.step]);
+    assert.match(preflight()[0][1], applied);
+  }
+}
+
+/**
+ * checkBodiesPreflightAndApply, then the kind check drift refusal above, for
+ * an update that replaces notice bodies and widens both kind checks.
+ */
+export async function checkNoticeKindsUpdate(kit, database, check, options) {
+  await checkBodiesPreflightAndApply(kit, database, check, options);
+  await check("a drifted kind check is refused", () =>
+    assertKindChecksDriftRefused(kit, database, options)
+  );
 }
