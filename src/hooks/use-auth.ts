@@ -11,9 +11,45 @@ import {
   isStaffRole,
 } from "@/lib/auth/session-display";
 import { toast } from "@/hooks/use-toast";
+import {
+  MEMBER_TWO_STEP_PATH,
+  memberTwoStepHref,
+  type MemberSecondStep,
+} from "@/lib/foundation/auth-navigation";
 import type { AuthChangeEvent, Session, SupabaseClient } from "@supabase/supabase-js";
 
 const log = createLogger("useAuth");
+
+const TWO_STEP_PATHS = [MEMBER_TWO_STEP_PATH, "/staff/two-step"];
+
+function secondStepOf(error: unknown): MemberSecondStep | null {
+  if (!error || typeof error !== "object" || !("secondStep" in error)) return null;
+  const step = (error as { secondStep: unknown }).secondStep;
+  return step === "code" || step === "setup" ? step : null;
+}
+
+const SECOND_STEP_PROMPT_KEY = "vm-second-step-prompted";
+
+/**
+ * After a sign-in that still owes the second step (every account with an
+ * authenticator app, so every staff account), opens the two-step page once,
+ * returning here afterwards. Once per sign-in (`signIn` names it): a member
+ * who leaves the two-step page sees the signed-out header and is not sent
+ * back on every page. Returns whether it navigated.
+ */
+function openSecondStepOnce(step: MemberSecondStep, signIn: string): boolean {
+  if (TWO_STEP_PATHS.some((path) => window.location.pathname.startsWith(path))) return false;
+  try {
+    if (window.sessionStorage.getItem(SECOND_STEP_PROMPT_KEY) === signIn) return false;
+    window.sessionStorage.setItem(SECOND_STEP_PROMPT_KEY, signIn);
+  } catch {
+    // Without storage it cannot tell a repeat: keep the signed-out header.
+    return false;
+  }
+  const here = `${window.location.pathname}${window.location.search}`;
+  window.location.assign(memberTwoStepHref(step, here));
+  return true;
+}
 
 /**
  * The Supabase browser client pulls in ~177 KB (uncompressed) of auth,
@@ -131,6 +167,7 @@ export function useAuth() {
       }
 
       setLoading(true);
+      let signIn = "";
       try {
         const supabase = await getSupabaseClient();
         if (!isCurrentRequest()) return;
@@ -145,14 +182,16 @@ export function useAuth() {
         }
         // The token is aal1 while the account has a verified authenticator
         // app: every account read would be refused (second_step_required),
-        // so ask nothing until the two-step page raises the session.
+        // so ask nothing until the two-step page raises the session. Right
+        // after signing in, open that page instead of looking signed out.
+        signIn = `${authUser.id}:${authUser.last_sign_in_at ?? ""}`;
         const { data: level } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
         if (!isCurrentRequest()) return;
         if (
           level?.currentLevel === "aal1" &&
           (authUser.factors ?? []).some((factor) => factor.status === "verified")
         ) {
-          reset();
+          if (!openSecondStepOnce("code", signIn)) reset();
           return;
         }
 
@@ -189,6 +228,13 @@ export function useAuth() {
         setProfile(nextProfile);
       } catch (err) {
         if (!isCurrentRequest()) return;
+        // The account read asks for the second sign-in step (for example an
+        // organisation administrator who must set up an authenticator app).
+        const step = secondStepOf(err);
+        if (step) {
+          if (!openSecondStepOnce(step, signIn)) reset();
+          return;
+        }
         log.error("Failed to fetch user", {
           error: err instanceof Error ? err.message : String(err),
         });

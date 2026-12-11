@@ -40,7 +40,7 @@ async function LiveVideos() {
     <div>
       <LivePostCard items={videos} />
       <p className="mt-3 text-center text-xs text-muted-foreground">
-        Real video posts on VerifyMzansi, playing without sound.
+        Real video posts on VerifyMzansi. Pause or turn the sound on with the buttons on the card.
       </p>
     </div>
   );

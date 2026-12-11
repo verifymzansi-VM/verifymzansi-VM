@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowRight, BadgeCheck, MapPin } from "lucide-react";
+import { ArrowRight, BadgeCheck, MapPin, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { VideoCardPlayer } from "@/components/ui/video-card-player";
 import { cn } from "@/lib/utils";
+import { useVideoMuteStore } from "@/stores/video-mute-store";
 import type { CarouselItem } from "./showroom-card-carousel";
 
 /** How long a photo post stays before the next one. */
@@ -47,10 +48,10 @@ function useReducedMotion() {
 
 /**
  * Which post is at the front, and the rules for moving on: a video to its
- * end, a photo for six seconds; held while hovered, focused or off screen;
- * still with reduced motion.
+ * end, a photo for six seconds; held while hovered, focused, paused or off
+ * screen; still with reduced motion.
  */
-function useRotation(items: CarouselItem[]) {
+function useRotation(items: CarouselItem[], paused: boolean) {
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
   const [visible, setVisible] = useState(true);
@@ -78,10 +79,10 @@ function useRotation(items: CarouselItem[]) {
 
   const video = current ? isVideo(current) : false;
   useEffect(() => {
-    if (count < 2 || held || !visible || still) return;
+    if (count < 2 || held || paused || !visible || still) return;
     const timer = window.setTimeout(next, video ? VIDEO_FALLBACK_MS : IMAGE_MS);
     return () => window.clearTimeout(timer);
-  }, [index, count, held, visible, still, video, next]);
+  }, [index, count, held, paused, visible, still, video, next]);
 
   const holdHandlers = {
     onPointerEnter: (event: React.PointerEvent) => {
@@ -97,7 +98,85 @@ function useRotation(items: CarouselItem[]) {
   return { index, setIndex, go, next, current, count, held, frameRef, holdHandlers };
 }
 
-/** The playing media of the front post: muted, no sound button. */
+/** The front post's video element, inside the card frame. */
+function frontVideo(frame: HTMLElement | null) {
+  return frame?.querySelector("video") ?? null;
+}
+
+/**
+ * Pause and sound buttons for the front video, in the card's top bar (the
+ * player's own buttons would sit under the card's text). Sound follows the
+ * site-wide setting the player already applies to its video. A paused video
+ * stays paused even if the player tries to start it again (scrolled back
+ * into view).
+ */
+function VideoControls({
+  frameRef,
+  paused,
+  onPausedChange,
+}: {
+  frameRef: React.RefObject<HTMLDivElement | null>;
+  paused: boolean;
+  onPausedChange: (paused: boolean) => void;
+}) {
+  const muted = useVideoMuteStore((state) => state.isMuted);
+  const toggleMute = useVideoMuteStore((state) => state.toggleMute);
+
+  useEffect(() => {
+    const el = frontVideo(frameRef.current);
+    if (!paused || !el) return;
+    el.pause();
+    const keepPaused = () => el.pause();
+    el.addEventListener("play", keepPaused);
+    return () => el.removeEventListener("play", keepPaused);
+  }, [frameRef, paused]);
+
+  const button =
+    "inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300";
+  return (
+    <div className="mt-2 flex justify-end gap-2">
+      <button
+        type="button"
+        className={button}
+        aria-label={paused ? "Play video" : "Pause video"}
+        onClick={() => {
+          onPausedChange(!paused);
+          // Start inside the press: browsers may refuse play() outside a gesture.
+          if (paused)
+            void frontVideo(frameRef.current)
+              ?.play()
+              .catch(() => {});
+        }}
+      >
+        {paused ? (
+          <Play aria-hidden="true" className="h-4 w-4 fill-white" />
+        ) : (
+          <Pause aria-hidden="true" className="h-4 w-4 fill-white" />
+        )}
+      </button>
+      <button
+        type="button"
+        className={button}
+        aria-label={muted ? "Turn sound on" : "Turn sound off"}
+        aria-pressed={!muted}
+        onClick={() => {
+          // Set it inside the press too: Safari may pause a video unmuted later.
+          const el = frontVideo(frameRef.current);
+          if (el) el.muted = !muted;
+          toggleMute();
+        }}
+      >
+        {muted ? (
+          <VolumeX aria-hidden="true" className="h-4 w-4" />
+        ) : (
+          <Volume2 aria-hidden="true" className="h-4 w-4" />
+        )}
+      </button>
+    </div>
+  );
+}
+
+/** The playing media of the front post; its controls are in the card's top bar. */
 function FrontMedia({
   item,
   sizes,
@@ -223,9 +302,22 @@ export interface LivePostCardProps {
 
 /** The advertise page's phone-shaped card: one post at a time. */
 function LivePhoneCard({ items, label, className }: LivePostCardProps) {
-  const { index, setIndex, go, next, current, count, held, frameRef, holdHandlers } =
-    useRotation(items);
+  // The post the visitor paused; the next post plays again.
+  const [pausedId, setPausedId] = useState<string | null>(null);
+  const { index, setIndex, go, next, current, count, held, frameRef, holdHandlers } = useRotation(
+    items,
+    pausedId !== null
+  );
   if (!current) return null;
+  const paused = pausedId === current.id;
+  const pick = (i: number) => {
+    setPausedId(null);
+    setIndex(i);
+  };
+  const step = (by: number) => {
+    setPausedId(null);
+    go(by);
+  };
   return (
     <div
       className={cn("relative mx-auto w-full max-w-[19rem]", className)}
@@ -243,7 +335,7 @@ function LivePhoneCard({ items, label, className }: LivePostCardProps) {
           onEnded={count > 1 ? next : undefined}
         />
         <div className="absolute inset-x-0 top-0 z-[3] bg-gradient-to-b from-black/55 to-transparent px-3 pb-6 pt-3">
-          <Markers items={items} index={index} onPick={setIndex} onStep={go} />
+          <Markers items={items} index={index} onPick={pick} onStep={step} />
           <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-white">
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/40 px-2.5 py-1">
               <BadgeCheck aria-hidden="true" className="h-3.5 w-3.5 text-brand-gold-300" />
@@ -253,6 +345,14 @@ function LivePhoneCard({ items, label, className }: LivePostCardProps) {
               {label ?? AREA_LABELS[current.type]}
             </span>
           </div>
+          {isVideo(current) ? (
+            <VideoControls
+              key={current.id}
+              frameRef={frameRef}
+              paused={paused}
+              onPausedChange={(value) => setPausedId(value ? current.id : null)}
+            />
+          ) : null}
         </div>
         <div
           className="absolute inset-x-0 bottom-0 z-[3] bg-gradient-to-t from-black/80 via-black/45 to-transparent px-4 pb-4 pt-16 text-white"
@@ -267,9 +367,10 @@ function LivePhoneCard({ items, label, className }: LivePostCardProps) {
 }
 
 /**
- * Real posts taking turns: a video plays muted to its end, a photo stays six
- * seconds, then the next post comes forward. Hover or keyboard focus holds it;
- * reduced motion keeps it still. Sound never plays here.
+ * Real posts taking turns: a video plays to its end (muted unless the visitor
+ * turns sound on), a photo stays six seconds, then the next post comes
+ * forward. Hover, keyboard focus or the pause button holds it; reduced motion
+ * keeps it still.
  */
 export function LivePostCard(props: LivePostCardProps) {
   if (props.items.length === 0) return null;

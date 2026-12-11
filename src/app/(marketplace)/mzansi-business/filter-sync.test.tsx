@@ -65,8 +65,8 @@ describe("MzansiBusinessFilterSync", () => {
         1
       );
     });
-    expect(replaceMock).toHaveBeenCalledWith("/mzansi-business?q=coffee&category=food_dining", {
-      scroll: false,
-    });
+    // The pass that loads the address never writes the store's earlier
+    // filters back over it (that ping-pong made the category chips flicker).
+    expect(replaceMock).not.toHaveBeenCalled();
   });
 });
