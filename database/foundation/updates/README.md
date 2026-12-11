@@ -10573,10 +10573,10 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   no problem rows; first vm_database_sweeps run at 20:26 UTC succeeded;
   production fingerprint after it (fingerprint.sql, read-only, 20:30 UTC)
   matched the full replay (except the known schema grant difference)
-- `20261211133000_clearer_notices_and_emails.sql`: applied 2026-12-11 (about
-  20:30 UTC); website-first, owner-approved, straight after PR #524 deployed;
-  whole file run as-is in one transaction through the Supabase connector
-  (execute_sql); preflight before and after as expected: before
+- `20261211133000_clearer_notices_and_emails.sql`: applied 2026-12-11 20:32 UTC;
+  website-first, owner-approved, straight after PR #524 deployed; whole file run
+  as-is in one transaction through the Supabase connector (execute_sql);
+  preflight before and after as expected: before
   `update not applied; business check notices: 0; rejected post emails: 0`,
   after `already applied; business check notices: 0; rejected post emails: 0`,
   no problem rows; production fingerprint after it (fingerprint.sql, read-only,
