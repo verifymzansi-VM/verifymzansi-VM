@@ -337,7 +337,7 @@ test.describe("verification wizard with the camera", () => {
     expect(reply("/api/verification/location/manual")).toEqual([200]);
     // The admin-review state is announced exactly once (the single gold banner).
     await expect(page.getByText("Verification pending admin review.")).toHaveCount(0);
-    await expect(page.getByText(/your identity documents are in admin review/i)).toHaveCount(1);
+    await expect(page.getByText(/your ID details are with our review team/i)).toHaveCount(1);
 
     expect(
       queryTestCopy(
