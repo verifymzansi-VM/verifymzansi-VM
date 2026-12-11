@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
+import type * as AuthNavigation from "@/lib/foundation/auth-navigation";
 
 const {
   getUser,
@@ -21,6 +22,11 @@ vi.mock("@/lib/foundation/restored-browser-client", () => ({
   }),
 }));
 vi.mock("@/lib/foundation/account-session-client", () => ({ fetchFoundationAccountSession }));
+const { isLeavingPage } = vi.hoisted(() => ({ isLeavingPage: vi.fn(() => false) }));
+vi.mock("@/lib/foundation/auth-navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof AuthNavigation>()),
+  isLeavingPage,
+}));
 vi.mock("@/lib/foundation/verification-runtime-client", () => ({
   readFoundationVerificationStatus,
 }));
@@ -170,6 +176,46 @@ describe("auth session request races", () => {
       renderHook(() => useAuth());
       await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
       expect(assign).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("an account read that asks for an authenticator app", () => {
+    const assign = vi.fn();
+    const realLocation = window.location;
+    beforeEach(() => {
+      window.sessionStorage.clear();
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: { pathname: "/organisation-invite", search: "?token=used", assign },
+      });
+      getUser.mockResolvedValue({
+        data: { user: { ...user("admin"), last_sign_in_at: "2026-12-11T05:00:00Z" } },
+      });
+      fetchFoundationAccountSession.mockRejectedValue(
+        Object.assign(new Error("forbidden"), { secondStep: "setup" })
+      );
+    });
+    afterEach(() => {
+      isLeavingPage.mockReturnValue(false);
+      Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+    });
+
+    it("opens the set-up page, returning to this page", async () => {
+      renderHook(() => useAuth());
+      await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
+      expect(assign).toHaveBeenCalledExactlyOnceWith(
+        "/account/two-step?next=%2Forganisation-invite%3Ftoken%3Dused&setup=1"
+      );
+    });
+
+    it("sends nobody anywhere while the page is being left (accepting an invitation)", async () => {
+      // The Accept button loads the organisation console, whose own check
+      // sends the new administrator to set up an app and back to the console.
+      isLeavingPage.mockReturnValue(true);
+      renderHook(() => useAuth());
+      await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
+      expect(assign).not.toHaveBeenCalled();
+      expect(window.sessionStorage.length).toBe(0);
     });
   });
 
