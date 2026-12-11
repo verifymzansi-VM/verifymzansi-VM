@@ -19,7 +19,7 @@ import {
   Ticket,
   TreePalm,
 } from "lucide-react";
-import { WhatsAppIcon } from "@/components/icons/social-icons";
+import { WhatsAppBrandIcon } from "@/components/icons/social-brand-icons";
 import { useSharePost } from "@/components/immersive/use-share-post";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
@@ -215,16 +215,32 @@ export function CircleButton({
 /* ─────────────────────────── Right: views, like, contact, share ─────────────────────────── */
 
 /** The quickest way to reach the owner: WhatsApp when they added it, else a phone call. */
-function primaryContact(slide: FeedSlide) {
+export function primaryContact(slide: FeedSlide) {
   const whatsapp = whatsappLink(slide.contact.whatsapp, slide.shareTitle, slide.href);
   if (whatsapp) return { kind: "whatsapp" as const, href: whatsapp };
   const phone = slide.contact.showPhoneButton ? contactPhone(slide.contact.phone) : null;
   if (phone) return { kind: "call" as const, href: `tel:${phone}`, phone };
   // Numbers aren't in public slides: the details page reveals them on tap.
   const revealable = slide.contact.revealable;
-  return revealable?.phone || revealable?.whatsapp
-    ? { kind: "reveal" as const, href: `${slide.href}#contact` }
-    : null;
+  if (!revealable?.phone && !revealable?.whatsapp) return null;
+  // Named after what the owner chose: a WhatsApp-only seller is not a "Call".
+  const via =
+    revealable.phone && revealable.whatsapp ? "both" : revealable.whatsapp ? "whatsapp" : "call";
+  return {
+    kind: "reveal" as const,
+    href: `${slide.href}#contact`,
+    via,
+    label: via === "whatsapp" ? "WhatsApp" : via === "call" ? "Call" : "Contact",
+  };
+}
+
+/** WhatsApp's own mark (green bubble, white handset), filling the circle. */
+function WhatsAppCircle() {
+  return (
+    <span className={cn(VM_CIRCLE, "bg-transparent ring-0")}>
+      <WhatsAppBrandIcon className="h-10 w-10" />
+    </span>
+  );
 }
 
 const RAIL_ITEM = cn("flex min-w-11 flex-col items-center gap-1 rounded-2xl p-0.5", FOCUS);
@@ -281,9 +297,7 @@ export function ActionRail({
           aria-label={`WhatsApp ${slide.owner.name}`}
           className={RAIL_ITEM}
         >
-          <span className={cn(VM_CIRCLE, "bg-[#128c4b]")}>
-            <WhatsAppIcon className={VM_GLYPH} />
-          </span>
+          <WhatsAppCircle />
           <span className={RAIL_TEXT} aria-hidden="true">
             WhatsApp
           </span>
@@ -305,14 +319,22 @@ export function ActionRail({
         <Link
           href={contact.href}
           prefetch={false}
-          aria-label={`Contact ${slide.owner.name}`}
+          aria-label={
+            contact.via === "both"
+              ? `Contact ${slide.owner.name}`
+              : `${contact.label} ${slide.owner.name}`
+          }
           className={RAIL_ITEM}
         >
-          <span className={cn(VM_CIRCLE, "bg-brand-green-700")}>
-            <Phone className={VM_GLYPH} aria-hidden="true" />
-          </span>
+          {contact.via === "whatsapp" ? (
+            <WhatsAppCircle />
+          ) : (
+            <span className={cn(VM_CIRCLE, "bg-brand-green-700")}>
+              <Phone className={VM_GLYPH} aria-hidden="true" />
+            </span>
+          )}
           <span className={RAIL_TEXT} aria-hidden="true">
-            Call
+            {contact.label}
           </span>
         </Link>
       ) : slide.contact.showMessageButton ? (

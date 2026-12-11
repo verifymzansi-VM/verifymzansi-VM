@@ -76,7 +76,12 @@ it("verifies one challenge and reveals only selected channels in the existing re
     whatsapp: "+27821234567",
     email: null,
   });
-  expect(mocks.captcha).toHaveBeenCalledTimes(1);
+  expect(mocks.captcha).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    "single-use-token",
+    expect.anything(),
+    { action: "contact_reveal" }
+  );
   expect(mocks.rate).toHaveBeenCalledWith(
     expect.objectContaining({ action: "contact:reveal", degradedMode: "block" })
   );

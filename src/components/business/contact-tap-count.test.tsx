@@ -194,7 +194,8 @@ describe("taps from a card to a sent message on a phone", () => {
     renderBusiness({ ...business, phone: "0720000000", whatsapp: "0720000000" });
     expect(stickyBar().getByRole("link", { name: /WhatsApp/ })).toHaveAttribute(
       "href",
-      "https://wa.me/27720000000"
+      // The chat starts with the business name and page, as on the contact card.
+      expect.stringMatching(/^https:\/\/wa\.me\/27720000000\?text=.*Mzansi%20Motor%20Workshop/)
     );
     expect(stickyBar().queryByRole("button", { name: "Send an enquiry" })).toBeNull();
   });

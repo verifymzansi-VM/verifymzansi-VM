@@ -60,6 +60,64 @@ describe("seller contact actions", () => {
     expect(screen.queryByRole("link", { name: /Call/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show contact number" })).toBeInTheDocument();
   });
+
+  it("runs the challenge before the tap, so the tap sends the request at once", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify({ phone: "+27821234567", whatsapp: null })));
+    render(<ListingContactActions listingId="abc" revealable={{ phone: true, whatsapp: false }} />);
+    // The card is in view: the challenge is already running, out of sight.
+    expect(widgetProps.at(-1)).toMatchObject({ action: "contact_reveal" });
+    fireEvent.click(screen.getByRole("button", { name: "Complete CAPTCHA" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Show contact number" }));
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: /Call/ })).toHaveAttribute("href", "tel:+27821234567")
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("never sends a token older than four minutes, and an expiry shows no error", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify({ phone: "+27821234567", whatsapp: null })));
+    render(<ListingContactActions listingId="abc" revealable={{ phone: true, whatsapp: false }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Complete CAPTCHA" }));
+    (widgetProps.at(-1)!.onExpire as () => void)();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Complete CAPTCHA" }));
+    now.mockReturnValue(1_000_000 + 4 * 60_000 + 1);
+    fireEvent.click(screen.getByRole("button", { name: "Show contact number" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Complete CAPTCHA" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("uses a token once: after a failed request the next tap waits for a new challenge", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify({ error: "Try later" }), { status: 503 }));
+    render(<ListingContactActions listingId="abc" revealable={{ phone: true, whatsapp: false }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Complete CAPTCHA" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show contact number" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try later");
+    fireEvent.click(screen.getByRole("button", { name: "Show contact number" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Complete CAPTCHA" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("stays quiet when the challenge fails before a tap, and starts again on the tap", () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    render(<ListingContactActions listingId="abc" revealable={{ phone: true, whatsapp: false }} />);
+    const before = widgetProps.length;
+    (widgetProps.at(-1)!.onError as (message: string) => void)("Challenge failed");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show contact number" }));
+    expect(widgetProps.length).toBeGreaterThan(before);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it("makes WhatsApp available without a phone reveal and attaches listing context", () => {
     render(
       <ListingContactActions

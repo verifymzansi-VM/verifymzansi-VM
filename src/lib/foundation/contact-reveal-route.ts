@@ -10,6 +10,7 @@ import { verifyPublicTurnstile } from "../utils/public-mutation-route";
 import { checkRateLimit, getClientRateLimitIdentity } from "../utils/rate-limit";
 import { createLogger } from "../utils/logger";
 import { foundationKind } from "./areas";
+import { CONTACT_REVEAL_ACTION } from "../contact-reveal-action";
 
 const log = createLogger("PublicContactReveal");
 const headers = { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store" };
@@ -31,7 +32,9 @@ export async function revealFoundationContact(request: NextRequest) {
   const parsed = input.safeParse(await parseJsonRequest(request, { maxBytes: 8192 }));
   if (!parsed.success)
     return NextResponse.json({ error: "Complete the contact challenge" }, { status: 400, headers });
-  const captcha = await verifyPublicTurnstile(request, parsed.data.turnstileToken, log);
+  const captcha = await verifyPublicTurnstile(request, parsed.data.turnstileToken, log, {
+    action: CONTACT_REVEAL_ACTION,
+  });
   if (captcha) return captcha;
   try {
     const rate = await checkRateLimit({
@@ -45,11 +48,14 @@ export async function revealFoundationContact(request: NextRequest) {
         { status: rate.degraded ? 503 : 429, headers }
       );
     const api = foundationServerPublicApi();
-    const post = await readFoundationPublicPost(api, { id: parsed.data.targetId });
+    // Both reads are public and independent: one round trip instead of two.
+    const [post, channels] = await Promise.all([
+      readFoundationPublicPost(api, { id: parsed.data.targetId }),
+      readFoundationPublicContactChannels(api, { id: parsed.data.targetId }),
+    ]);
     const expected = foundationKind(parsed.data.targetType);
     if (!post || post.kind !== expected)
       return NextResponse.json({ error: "Post not found" }, { status: 404, headers });
-    const channels = await readFoundationPublicContactChannels(api, { id: post.id });
     const service = createFoundationServiceApi();
     const reveal = async (channel: "call" | "whatsapp") => {
       // A business has no contact choices of its own: the database answers
