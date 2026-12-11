@@ -11,9 +11,22 @@ import {
   isStaffRole,
 } from "@/lib/auth/session-display";
 import { toast } from "@/hooks/use-toast";
+import {
+  MEMBER_TWO_STEP_PATH,
+  memberTwoStepHref,
+  type MemberSecondStep,
+} from "@/lib/foundation/auth-navigation";
 import type { AuthChangeEvent, Session, SupabaseClient } from "@supabase/supabase-js";
 
 const log = createLogger("useAuth");
+
+const TWO_STEP_PATHS = [MEMBER_TWO_STEP_PATH, "/staff/two-step"];
+
+function secondStepOf(error: unknown): MemberSecondStep | null {
+  if (!error || typeof error !== "object" || !("secondStep" in error)) return null;
+  const step = (error as { secondStep: unknown }).secondStep;
+  return step === "code" || step === "setup" ? step : null;
+}
 
 /**
  * The Supabase browser client pulls in ~177 KB (uncompressed) of auth,
@@ -189,6 +202,16 @@ export function useAuth() {
         setProfile(nextProfile);
       } catch (err) {
         if (!isCurrentRequest()) return;
+        // A signed-in account with an authenticator app (every staff account)
+        // must finish the second sign-in step before its account can be read.
+        // Send it to the code page instead of showing it as signed out.
+        const step = secondStepOf(err);
+        if (step) {
+          const here = `${window.location.pathname}${window.location.search}`;
+          if (!TWO_STEP_PATHS.some((path) => window.location.pathname.startsWith(path)))
+            window.location.assign(memberTwoStepHref(step, here));
+          return;
+        }
         log.error("Failed to fetch user", {
           error: err instanceof Error ? err.message : String(err),
         });
