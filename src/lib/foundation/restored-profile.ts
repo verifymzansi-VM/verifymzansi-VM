@@ -46,6 +46,7 @@ export function restoredAccountProfile(
     id: context.account_id,
     user_id: context.account_id,
     display_name: p.public_name ?? p.display_name ?? "",
+    own_display_name: p.display_name ?? null,
     bio: p.bio,
     account_verification_status:
       p.identity_verified && verification.phone_verified && verification.locality_confirmed

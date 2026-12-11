@@ -1,4 +1,11 @@
 "use client";
+import {
+  EMPTY_MAIN_ACTION,
+  MainActionFields,
+  mainActionErrors,
+  type MainActionValues,
+} from "@/components/post/post-main-action-fields";
+import { isAreaAction } from "@/lib/business/main-action";
 import { PostSelect } from "@/components/post/post-select";
 
 import { settleMediaUploads } from "@/app/post/_lib/settle-media-uploads";
@@ -205,6 +212,7 @@ const FIELD_IDS: Record<string, string> = {
   province: "province",
   city: "city",
   contactMethods: "listing-contact-methods",
+  primaryAction: "post-main-action",
   logo_url: "listing-logo-input",
   videoThumbnail: "listing-video-cover-input",
   images: "listing-images",
@@ -229,6 +237,7 @@ const LISTING_FIELD_LABELS: Record<string, string> = {
   province: "Province",
   city: "City",
   contactMethods: "Contact methods",
+  primaryAction: "Main button",
   website: "Website",
   socialFacebook: "Facebook",
   socialInstagram: "Instagram",
@@ -321,6 +330,8 @@ function CreateListingForm() {
   const [address, setAddress] = useState("");
   const [contactMethods, setContactMethods] = useState<string[]>(DEFAULT_LISTING_CONTACT_METHODS);
   const [links, setLinks] = useState<OnlinePresenceValues>(EMPTY_MARKET_LINKS);
+  const [mainAction, setMainAction] = useState<MainActionValues>(EMPTY_MAIN_ACTION);
+  const mainActionChannels = { contactMethods, website: links.website };
   const [logoFile, setLogoFile] = useState<File[]>([]);
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [videoFile, setVideoFile] = useState<File[]>([]);
@@ -595,6 +606,12 @@ function CreateListingForm() {
         : DEFAULT_LISTING_CONTACT_METHODS
     );
     setLinks({ ...EMPTY_MARKET_LINKS, ...restoredData.links });
+    setMainAction({
+      ...EMPTY_MAIN_ACTION,
+      primaryAction: isAreaAction("market", restoredData.primaryAction)
+        ? restoredData.primaryAction
+        : null,
+    });
     setLastSavedAt(restored.savedAt ?? null);
     toast({
       title: "Draft restored",
@@ -627,6 +644,7 @@ function CreateListingForm() {
       address,
       contactMethods,
       links,
+      primaryAction: mainAction.primaryAction,
     };
     const files = { photoFiles, videoFile, videoCoverFile };
     const draft = again
@@ -723,6 +741,7 @@ function CreateListingForm() {
       address,
       contactMethods,
       links,
+      primaryAction: mainAction.primaryAction,
     };
     const hold = templateHold.current;
     if (hold) {
@@ -754,6 +773,7 @@ function CreateListingForm() {
     address,
     contactMethods,
     links,
+    mainAction,
   ]);
 
   function clearErrors(...keys: string[]) {
@@ -843,6 +863,8 @@ function CreateListingForm() {
         errors.contactMethods = "Choose at least one contact method.";
       }
       Object.assign(errors, marketLinksErrors(links));
+      const mainActionProblem = mainActionErrors("market", mainAction, mainActionChannels);
+      if (mainActionProblem.primary_action) errors.primaryAction = mainActionProblem.primary_action;
     }
 
     if (targetStep === 2) {
@@ -1070,6 +1092,7 @@ function CreateListingForm() {
         videoThumbnail: videoThumbnailUrl,
         contactMethods: sentContactMethods(contactMethods, profile),
         ...marketLinksPayload(links),
+        ...(mainAction.primaryAction ? { primaryAction: mainAction.primaryAction } : {}),
         media_width: mediaDimensions?.width,
         media_height: mediaDimensions?.height,
         focal_x: focalPoint.x,
@@ -1721,6 +1744,18 @@ function CreateListingForm() {
                       showMapPin={false}
                       title="Website and social media"
                       description="Optional. Buyers can tap them on your post."
+                    />
+
+                    <MainActionFields
+                      area="market"
+                      category={category}
+                      value={mainAction}
+                      onChange={(next) => {
+                        setMainAction(next);
+                        clearErrors("primaryAction");
+                      }}
+                      channels={mainActionChannels}
+                      errors={{ primary_action: fieldErrors.primaryAction }}
                     />
                   </div>
                 )}

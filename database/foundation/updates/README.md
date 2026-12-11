@@ -97,6 +97,45 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Main button, app links and "T. Dlamini" names, 11 December 2026
+
+`20261211213000_main_button_and_surname_names.sql` is pending (see the applied
+register). Two replaced function bodies; no api command, argument, table, field
+or grant is added, removed or renamed (expand only).
+
+- **The poster's main button is shown, in every area.** Each form offers the
+  choices that fit its area (Market: whatsapp, call, enquiry, website; Business:
+  those plus booking, order, app; Tourism: booking first; Events: tickets
+  first). Business and Tourism save `primary_action` under `category_details`
+  (Business also `order_url`, `app_store_url` and `play_store_url`); Events save
+  it under `event_details`; Market listings save it at the top of the
+  presentation. `internal.public_post_presentation_data` adds these keys to the
+  ones the public card read returns. The website keeps a main button only when
+  the area offers it and the post can use it, and store links only when they
+  point to apps.apple.com or play.google.com.
+- **Public names are first initial and surname.** `internal.profile_public_name`
+  shows "Thando Sipho Dlamini" as "T. Dlamini" and "René du Plessis" as "R. du
+  Plessis" (a surname prefix stays with the surname), for every member,
+  everywhere it is read: post cards and pages, staff screens, invoices and
+  invoice requests, share postings. A single name shows as it is; a surname
+  given only as an initial keeps the older "Thando D.". It becomes plpgsql;
+  signature, volatility, owner and grants are unchanged. The website's
+  `src/lib/account/public-name.ts` builds names the same way.
+
+**Order: website-first.** Merge and deploy, then apply straight after. The new
+website reads a name the database already shortened in either form; the old
+website would shorten "T. Dlamini" again to "T. D." on a listing page. Until the
+update is applied the new forms' choices are saved but not shown: the bottom bar
+uses the area's or category's usual button when the post has what it needs.
+Read-only preflight:
+`../preflight/20261211213000_main_button_and_surname_names.check.sql` (expect
+one summary row reading "main button and names: update not applied; posts with a
+main button or app link: N; members with a name of two or more words: N"; after:
+"already applied; ..."). Rollback:
+`../rollback/20261211213000_main_button_and_surname_names.down.sql` (names go
+back to "Thando D."; saved choices are kept but not shown). Behaviour test:
+`scripts/test-foundation-main-button-and-surname-names.mjs`.
+
 ## Clearer notices and emails, 11 December 2026
 
 `20261211133000_clearer_notices_and_emails.sql` is pending (see the applied
@@ -10581,5 +10620,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   after `already applied; business check notices: 0; rejected post emails: 0`,
   no problem rows; production fingerprint after it (fingerprint.sql, read-only,
   20:33 UTC) matched the full replay (except the known schema grant difference)
+- `20261211213000_main_button_and_surname_names.sql`: pending; website-first,
+  awaiting the owner's approval
 
 <!-- applied-register:end -->

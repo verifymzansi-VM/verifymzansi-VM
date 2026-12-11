@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { CalendarDays, MessageSquare, Phone } from "lucide-react";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { CalendarDays, Globe, MessageSquare, Phone, ShoppingBag, Smartphone } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
@@ -10,6 +10,7 @@ import { contactPhone, whatsappLink } from "@/lib/utils/contact-links";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import { cn } from "@/lib/utils";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
+import type { MainAction } from "@/lib/business/main-action";
 
 interface StickyContactBarProps {
   business: BusinessDetailRecord;
@@ -19,6 +20,12 @@ interface StickyContactBarProps {
   booking?: { url: string; label: string } | null;
   /** The business accepts enquiries: without a number, the bar opens the enquiry form. */
   enquiry?: ContactActionConfig | null;
+  /** The poster's chosen main button; used when the post has what it needs. */
+  mainAction?: MainAction | null;
+  /** The poster's app store links, for "Get the app". */
+  apps?: { appStore: string | null; playStore: string | null } | null;
+  /** The business's order page, for "Order online". */
+  order?: string | null;
 }
 
 const BASE =
@@ -26,91 +33,204 @@ const BASE =
 const FILLED = cn(BASE, "bg-primary text-primary-foreground active:bg-primary/90");
 const WHATSAPP = cn(BASE, "bg-green-500 text-white active:bg-green-600");
 const OUTLINED = cn(BASE, "border border-primary bg-background text-primary active:bg-muted");
+const EXTERNAL = { target: "_blank", rel: "noopener noreferrer nofollow ugc" } as const;
+
+/** Only an http(s) page becomes a link: never a javascript: or data: address. */
+function webHref(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const href = safeExternalHref(url);
+  return /^https?:\/\//i.test(href) ? href : null;
+}
+
+const noSubscription = () => () => {};
+
+/**
+ * iPhones and iPads get the App Store; everyone else Google Play. The server
+ * page has no phone to ask, so it starts with Google Play.
+ */
+function useApplePhone(): boolean {
+  return useSyncExternalStore(
+    noSubscription,
+    () => /iPhone|iPad|iPod/i.test(navigator.userAgent),
+    () => false
+  );
+}
 
 /**
  * Floating contact bar fixed at the bottom of the screen on mobile. Every
  * label says what the button does: a call says "Call", a booking link opens
- * the booking page. With a booking page, that is the one filled button.
- * Hidden on desktop (lg+) where the sidebar contact card is visible.
+ * the booking page. The poster's chosen main button comes first and filled
+ * when the post has what it needs; otherwise a booking page is the filled
+ * button, then the contact options. Hidden on desktop (lg+) where the sidebar
+ * contact card is visible.
  */
 export function StickyContactBar({
   business,
   sharePath,
   booking = null,
   enquiry = null,
+  mainAction = null,
+  apps = null,
+  order = null,
 }: StickyContactBarProps) {
+  const apple = useApplePhone();
   // Normalise to +27… so local "082…" numbers still produce working tel:/wa.me links.
   const phone = contactPhone(business.phone);
   const whatsapp = whatsappLink(business.whatsapp, business.business_name, sharePath);
-  // Only an http(s) page becomes a link: never a javascript: or data: address.
-  const bookingHref = booking ? safeExternalHref(booking.url) : "#";
-  const showBooking = booking !== null && /^https?:\/\//i.test(bookingHref);
-  const secondary = showBooking;
+  const available = business.contact_available;
+  const bookingHref = webHref(booking?.url);
+  const websiteHref = webHref(business.website);
+  const orderHref = webHref(order);
+  const appHref = webHref(
+    apple ? (apps?.appStore ?? apps?.playStore) : (apps?.playStore ?? apps?.appStore)
+  );
 
-  const bookingButton = showBooking ? (
-    <a href={bookingHref} target="_blank" rel="noopener noreferrer nofollow ugc" className={FILLED}>
-      <CalendarDays className="h-4 w-4" aria-hidden="true" />
-      {booking?.label}
+  const link = (href: string, icon: ReactNode, label: string, style: string) => (
+    <a key={label} href={href} {...EXTERNAL} className={style}>
+      {icon}
+      {label}
     </a>
-  ) : null;
-
-  let contact: ReactNode = null;
-  if (phone || whatsapp) {
-    contact = (
-      <>
-        {phone && (
-          <a href={`tel:${phone}`} className={secondary ? OUTLINED : FILLED}>
-            <Phone className="h-4 w-4" aria-hidden="true" />
-            Call
-          </a>
-        )}
-        {whatsapp && (
-          <a
-            href={whatsapp}
-            target="_blank"
-            rel="noopener noreferrer nofollow ugc"
-            className={secondary ? OUTLINED : WHATSAPP}
-          >
-            <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
-            WhatsApp
-          </a>
-        )}
-      </>
-    );
-  } else if (business.contact_available?.phone || business.contact_available?.whatsapp) {
-    // The numbers are shown on request in the contact card: name what is there.
-    const available = business.contact_available;
+  );
+  const bookingButton = (style: string) =>
+    bookingHref
+      ? link(
+          bookingHref,
+          <CalendarDays className="h-4 w-4" aria-hidden="true" />,
+          booking?.label ?? "Book online",
+          style
+        )
+      : null;
+  const callButton = (style: string) =>
+    phone ? (
+      <a key="call" href={`tel:${phone}`} className={style}>
+        <Phone className="h-4 w-4" aria-hidden="true" />
+        Call
+      </a>
+    ) : null;
+  const whatsappButton = (style: string) =>
+    whatsapp ? (
+      <a key="whatsapp" href={whatsapp} {...EXTERNAL} className={style}>
+        <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
+        WhatsApp
+      </a>
+    ) : null;
+  // The numbers are shown on request in the contact card: name what is there.
+  const revealButton = (style: string, prefer?: "call" | "whatsapp") => {
+    if (!available?.phone && !available?.whatsapp) return null;
     const whatsappOnly = available.whatsapp && !available.phone;
-    contact = (
-      <a href="#contact" className={secondary ? OUTLINED : whatsappOnly ? WHATSAPP : FILLED}>
-        {whatsappOnly ? (
+    const label =
+      prefer === "whatsapp" && available.whatsapp
+        ? "WhatsApp"
+        : prefer === "call" && available.phone
+          ? "Call"
+          : whatsappOnly
+            ? "WhatsApp"
+            : available.whatsapp
+              ? "Contact"
+              : "Call";
+    return (
+      <a key="reveal" href="#contact" className={style}>
+        {label === "WhatsApp" ? (
           <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
         ) : (
           <Phone className="h-4 w-4" aria-hidden="true" />
         )}
-        {whatsappOnly ? "WhatsApp" : available.whatsapp ? "Contact" : "Call"}
+        {label}
       </a>
     );
-  } else if (enquiry) {
-    // No number to show: the bar opens the same enquiry form as the contact card.
-    contact = (
+  };
+  // No number to show: the bar opens the same enquiry form as the contact card.
+  const enquiryButton = (style: string) =>
+    enquiry ? (
       <ContentEnquiryAction
+        key="enquiry"
         config={enquiry}
         renderTrigger={(open) => (
-          <button type="button" onClick={open} className={secondary ? OUTLINED : FILLED}>
+          <button type="button" onClick={open} className={style}>
             <MessageSquare className="h-4 w-4" aria-hidden="true" />
             Send an enquiry
           </button>
         )}
       />
+    ) : null;
+  /** Call and WhatsApp (or the reveal, or the enquiry form when there is no number). */
+  const contactButtons = (style: (kind: "call" | "whatsapp") => string): ReactNode[] => {
+    if (phone || whatsapp) return [callButton(style("call")), whatsappButton(style("whatsapp"))];
+    const reveal = revealButton(
+      available?.whatsapp && !available.phone ? style("whatsapp") : style("call")
     );
+    return [reveal ?? enquiryButton(style("call"))];
+  };
+
+  let buttons: ReactNode[] = [];
+  switch (mainAction) {
+    case "booking":
+    case "website":
+    case "order":
+    case "app": {
+      const main =
+        mainAction === "booking"
+          ? bookingButton(FILLED)
+          : mainAction === "order"
+            ? orderHref &&
+              link(
+                orderHref,
+                <ShoppingBag className="h-4 w-4" aria-hidden="true" />,
+                "Order online",
+                FILLED
+              )
+            : mainAction === "website"
+              ? websiteHref &&
+                link(
+                  websiteHref,
+                  <Globe className="h-4 w-4" aria-hidden="true" />,
+                  "Visit website",
+                  FILLED
+                )
+              : appHref &&
+                link(
+                  appHref,
+                  <Smartphone className="h-4 w-4" aria-hidden="true" />,
+                  "Get the app",
+                  FILLED
+                );
+      if (main) buttons = [main, ...contactButtons(() => OUTLINED)];
+      break;
+    }
+    case "call": {
+      const main = callButton(FILLED) ?? (available?.phone ? revealButton(FILLED, "call") : null);
+      if (main) buttons = [main, whatsappButton(OUTLINED)];
+      break;
+    }
+    case "whatsapp": {
+      const main =
+        whatsappButton(WHATSAPP) ??
+        (available?.whatsapp ? revealButton(WHATSAPP, "whatsapp") : null);
+      if (main) buttons = [main, callButton(OUTLINED)];
+      break;
+    }
+    case "enquiry": {
+      const main = enquiryButton(FILLED);
+      if (main)
+        buttons = [
+          main,
+          ...(phone || whatsapp
+            ? [callButton(OUTLINED), whatsappButton(OUTLINED)]
+            : [revealButton(OUTLINED)]),
+        ];
+      break;
+    }
+  }
+  if (!buttons.some(Boolean)) {
+    // No choice, or the chosen button cannot work: a booking page is the
+    // filled button, then the contact options.
+    const secondary = Boolean(bookingHref);
+    buttons = [
+      bookingButton(FILLED),
+      ...contactButtons((kind) => (secondary ? OUTLINED : kind === "whatsapp" ? WHATSAPP : FILLED)),
+    ];
   }
 
-  if (!bookingButton && !contact) return null;
-  return (
-    <StickyMobileBar>
-      {bookingButton}
-      {contact}
-    </StickyMobileBar>
-  );
+  if (!buttons.some(Boolean)) return null;
+  return <StickyMobileBar>{buttons}</StickyMobileBar>;
 }

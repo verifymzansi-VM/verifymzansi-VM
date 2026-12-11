@@ -33,7 +33,8 @@ AS $function$
          'visit_duration','services_offered','specializations','vehicle_types','delivery_collection',
          'min_driver_age','insurance_included','gps_available'
          ,'price_from_cents','price_unit','sleeps','bedrooms','beds','bathrooms','backup_utilities',
-         'cancellation_free_days','opening_hours']) v) c
+         'cancellation_free_days','opening_hours'
+         ,'primary_action','app_store_url','play_store_url','order_url']) v) c
        cross join lateral (select internal.json_object_keys_only(c.v->'customer_access',array[
          'version','methods','premises','venue','serviceAreas','deliveryAreas','nationwide','publishAddress']) v) a
        cross join lateral (select internal.json_object_keys_only(c.v->'business_profile',array[
@@ -43,7 +44,8 @@ AS $function$
        'social_links','age_restriction','dress_code','lineup','parking_available','accessibility',
        'food_drinks_available','bring_your_own','recurring','rain_policy','early_bird_deadline',
        'group_discount_available'
-       ,'doors_open','refund_policy','refund_days','ticket_sales','gate_payment'])
+       ,'doors_open','refund_policy','refund_days','ticket_sales','gate_payment'
+       ,'primary_action'])
      else e.value end as value
    from jsonb_each(case when jsonb_typeof(p_data)='object' then p_data else '{}'::jsonb end) e
    cross join (select p_kind='business' and p_data#>'{category_details,customer_access}' is not null
@@ -52,7 +54,8 @@ AS $function$
        'social_links','services_offered','service_areas','business_details','category_details','operating_hours',
        'payment_methods_accepted','delivery_options','layout_template','event_details','business_id',
        'category_key','source_attributes','layout_width','layout_height','media_width','media_height',
-       'ticket_price_cents','category_label'])
+       'ticket_price_cents','category_label'
+       ,'primary_action'])
      and not (p_kind='listing' and e.key='location_address')
      and not (h.hidden and e.key in('location_address','store_number','map_directions'))
  ) f where f.value is not null;

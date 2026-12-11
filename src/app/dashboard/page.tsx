@@ -128,7 +128,10 @@ export default async function DashboardPage({
   );
 
   const displayName = profile?.display_name || user.user_metadata?.display_name || "Member";
-  const firstName = displayName.split(" ")[0];
+  // Greet the member by their own first name: the public name starts with an
+  // initial ("T. Dlamini").
+  const ownName = profile?.own_display_name?.trim() || profile?.legal_first_name?.trim() || "";
+  const firstName = ownName ? ownName.split(/\s+/)[0] : displayName.split(" ")[0];
   const initials = displayName
     .split(" ")
     .map((part: string) => part[0] ?? "")

@@ -5,15 +5,13 @@ import { feedSourceAttribute } from "@/lib/feed/session";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Calendar, Eye, MapPin, Phone } from "lucide-react";
-import { WhatsAppIcon } from "@/components/icons/social-icons";
+import { ArrowRight, Calendar, Eye, MapPin } from "lucide-react";
 import { BusinessStickers } from "@/components/trust/business-stickers";
 import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { initialsOf } from "@/lib/utils/initials";
 import { contactPhone, whatsappLink } from "@/lib/utils/contact-links";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { ListingCard } from "@/components/listings/listing-card";
@@ -24,7 +22,9 @@ import { ListingDetailClient } from "@/app/listing/[id]/client";
 import { ListingContactActions } from "@/app/listing/[id]/listing-contact-actions";
 import { getListingConditionLabel } from "@/lib/constants/listing-condition";
 import { ErrorBoundary } from "@/components/shared/error-boundary";
-import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
+import { MainActionBar } from "@/components/listings/main-action-bar";
+import { listingContactConfig } from "@/components/listings/contact-action-configs";
+import { resolveMainAction } from "@/lib/business/main-action";
 import {
   buildListingFacts,
   describeListingPrice,
@@ -72,6 +72,8 @@ export interface ListingDetailRecord {
   /** The seller's links (presentation website / social_links). */
   website?: string | null;
   social_links?: Record<string, string | null | undefined> | null;
+  /** The seller's main button (presentation primary_action). */
+  primary_action?: string | null;
   media_width?: number | null;
   media_height?: number | null;
   focal_x?: number | null;
@@ -197,7 +199,19 @@ export function ListingDetailContent({
           whatsapp: Boolean(listing.contact_methods?.includes("whatsapp")),
         }
       : null;
-  const showStickyBar = layoutMode === "public" && (canCall || canWhatsapp || Boolean(revealable));
+  // The seller's main button, else WhatsApp (the Market default) when the
+  // listing offers it. Contacts count only where visitors may use them.
+  const mainAction = resolveMainAction("market", listing.category, listing.primary_action, {
+    contactMethods: showContactActions ? (listing.contact_methods ?? []) : [],
+    website: listing.website,
+  });
+  const showStickyBar =
+    layoutMode === "public" &&
+    (canCall ||
+      canWhatsapp ||
+      Boolean(revealable) ||
+      mainAction === "website" ||
+      mainAction === "enquiry");
   const facts = useMemo(
     () =>
       buildListingFacts({
@@ -623,53 +637,19 @@ export function ListingDetailContent({
       </article>
 
       {showStickyBar ? (
-        <StickyMobileBar>
-          {revealable ? (
-            <Button
-              type="button"
-              className="h-12 flex-1 gap-2 rounded-full font-semibold"
-              size="lg"
-              asChild
-            >
-              <a href="#contact">
-                <Phone className="h-4 w-4" /> Contact seller
-              </a>
-            </Button>
-          ) : null}
-          {/* Only the first way to contact is filled; the others are outlined. */}
-          {canCall ? (
-            <Button
-              type="button"
-              variant={revealable ? "outline" : "default"}
-              className="h-12 flex-1 gap-2 rounded-full font-semibold"
-              size="lg"
-              asChild
-            >
-              <a href={`tel:${sellerPhone}`}>
-                <Phone className="h-4 w-4" /> Call seller
-              </a>
-            </Button>
-          ) : null}
-
-          {canWhatsapp && seller?.phone ? (
-            <Button
-              asChild
-              size="lg"
-              variant={revealable || canCall ? "outline" : "default"}
-              className={cn(
-                "h-12 flex-1 gap-2 rounded-full font-semibold",
-                (revealable || canCall) && "border-green-500/30"
-              )}
-            >
-              <a href={sellerWhatsappUrl!} target="_blank" rel="noopener noreferrer nofollow ugc">
-                <WhatsAppIcon
-                  className={cn("h-4 w-4", (revealable || canCall) && "text-[#25D366]")}
-                />
-                WhatsApp
-              </a>
-            </Button>
-          ) : null}
-        </StickyMobileBar>
+        <MainActionBar
+          action={mainAction}
+          who="seller"
+          phone={canCall ? sellerPhone : null}
+          whatsapp={canWhatsapp ? sellerWhatsappUrl : null}
+          revealable={revealable}
+          enquiry={
+            showContactActions && listing.contact_methods?.includes("form")
+              ? listingContactConfig(listing.id, listing.title)
+              : null
+          }
+          website={listing.website}
+        />
       ) : null}
     </>
   );

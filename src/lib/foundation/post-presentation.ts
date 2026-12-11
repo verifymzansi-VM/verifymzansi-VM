@@ -69,6 +69,7 @@ export function presentedFormFields(frontend: FrontendPostPresentation | undefin
     "map_directions",
     "website",
     "social_links",
+    "primary_action",
     "services_offered",
     "service_areas",
     "business_details",

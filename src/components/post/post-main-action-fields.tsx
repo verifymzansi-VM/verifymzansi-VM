@@ -1,0 +1,251 @@
+"use client";
+
+import { Input } from "@/components/ui/input";
+import { PostLabel } from "@/components/post/post-label";
+import {
+  AREA_ACTIONS,
+  defaultMainAction,
+  isAreaAction,
+  mainActionAvailable,
+  mainActionLabel,
+  mainActionNeeds,
+  STORE_LINK_ERRORS,
+  storeLink,
+  type MainAction,
+  type MainActionChannels,
+  type PostArea,
+} from "@/lib/business/main-action";
+import { isValidUserEnteredUrl } from "@/lib/utils/external-url";
+import { cn } from "@/lib/utils";
+
+const CHOICE_CLASS =
+  "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5";
+
+export type MainActionValues = {
+  primaryAction: MainAction | null;
+  /** Business only: the extra links some main buttons use. */
+  appStoreUrl: string;
+  playStoreUrl: string;
+  orderUrl: string;
+};
+
+export const EMPTY_MAIN_ACTION: MainActionValues = {
+  primaryAction: null,
+  appStoreUrl: "",
+  playStoreUrl: "",
+  orderUrl: "",
+};
+
+type FieldKey = "primary_action" | "app_store_url" | "play_store_url" | "order_url";
+export type MainActionErrors = Partial<Record<FieldKey, string>>;
+/** What the post offers now, without the links this section edits. */
+export type FormChannels = Omit<MainActionChannels, "appStoreUrl" | "playStoreUrl" | "orderUrl">;
+
+function withOwnLinks(value: MainActionValues, channels: FormChannels): MainActionChannels {
+  return {
+    ...channels,
+    appStoreUrl: value.appStoreUrl,
+    playStoreUrl: value.playStoreUrl,
+    orderUrl: value.orderUrl,
+  };
+}
+
+/**
+ * "What should people do first?": the poster's main button on the phone's
+ * bottom bar. Each area offers its own choices (Market: WhatsApp, Call, Send
+ * an enquiry, Visit website; Business adds Book online, Order online and Get
+ * the app; Tourism: Book now first; Events: Buy tickets first). "Choose for
+ * me" names the category's usual button. A choice the post cannot use yet
+ * says what is missing.
+ */
+export function MainActionFields({
+  area,
+  category,
+  value,
+  onChange,
+  channels,
+  errors = {},
+}: {
+  area: PostArea;
+  category?: string | null;
+  value: MainActionValues;
+  onChange: (next: MainActionValues) => void;
+  channels: FormChannels;
+  errors?: MainActionErrors;
+}) {
+  const choices = AREA_ACTIONS[area];
+  const chosen = isAreaAction(area, value.primaryAction) ? value.primaryAction : null;
+  const missing =
+    chosen && !mainActionAvailable(chosen, withOwnLinks(value, channels))
+      ? mainActionNeeds(chosen)
+      : null;
+  const suggested = defaultMainAction(area, category);
+  const business = area === "business";
+
+  return (
+    <div className="space-y-4">
+      <fieldset className="space-y-2" id="post-main-action">
+        <legend className="text-sm font-medium text-foreground">
+          What should people do first?
+        </legend>
+        <p className="text-xs text-muted-foreground">
+          This is the main button at the bottom of your post on a phone.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className={CHOICE_CLASS}>
+            <input
+              type="radio"
+              name="post-main-action"
+              checked={chosen === null}
+              onChange={() => onChange({ ...value, primaryAction: null })}
+              className="h-4 w-4 accent-brand-green-600"
+            />
+            {suggested ? `Choose for me (${mainActionLabel(suggested, area)})` : "Choose for me"}
+          </label>
+          {choices.map((action) => (
+            <label key={action} className={CHOICE_CLASS}>
+              <input
+                type="radio"
+                name="post-main-action"
+                value={action}
+                checked={chosen === action}
+                onChange={() => onChange({ ...value, primaryAction: action })}
+                className="h-4 w-4 accent-brand-green-600"
+              />
+              {mainActionLabel(action, area)}
+            </label>
+          ))}
+        </div>
+        {errors.primary_action || missing ? (
+          <p className={cn(errors.primary_action ? "inline-form-error" : "text-sm text-amber-700")}>
+            {errors.primary_action ?? missing}
+          </p>
+        ) : null}
+      </fieldset>
+      {business ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <LinkField
+            id="post-order-url"
+            label="Order link"
+            placeholder="https://"
+            value={value.orderUrl}
+            error={errors.order_url}
+            onChange={(orderUrl) => onChange({ ...value, orderUrl })}
+          />
+          <LinkField
+            id="post-app-store-url"
+            label="App Store link"
+            placeholder="https://apps.apple.com/..."
+            value={value.appStoreUrl}
+            error={errors.app_store_url}
+            onChange={(appStoreUrl) => onChange({ ...value, appStoreUrl })}
+          />
+          <LinkField
+            id="post-play-store-url"
+            label="Google Play link"
+            placeholder="https://play.google.com/..."
+            value={value.playStoreUrl}
+            error={errors.play_store_url}
+            onChange={(playStoreUrl) => onChange({ ...value, playStoreUrl })}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function LinkField({
+  id,
+  label,
+  placeholder,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <PostLabel htmlFor={id}>{label}</PostLabel>
+      <Input
+        id={id}
+        type="url"
+        inputMode="url"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-invalid={Boolean(error)}
+      />
+      {error ? <p className="inline-form-error">{error}</p> : null}
+    </div>
+  );
+}
+
+/** Form errors for the main-button fields, keyed as category_details keys. */
+export function mainActionErrors(
+  area: PostArea,
+  value: MainActionValues,
+  channels: FormChannels
+): MainActionErrors {
+  const errors: MainActionErrors = {};
+  if (area === "business") {
+    if (value.appStoreUrl.trim() && !storeLink("app_store_url", value.appStoreUrl))
+      errors.app_store_url = STORE_LINK_ERRORS.app_store_url;
+    if (value.playStoreUrl.trim() && !storeLink("play_store_url", value.playStoreUrl))
+      errors.play_store_url = STORE_LINK_ERRORS.play_store_url;
+    if (value.orderUrl.trim() && !isValidUserEnteredUrl(value.orderUrl))
+      errors.order_url = "Enter a valid order link.";
+  }
+  const chosen = isAreaAction(area, value.primaryAction) ? value.primaryAction : null;
+  if (chosen && !mainActionAvailable(chosen, withOwnLinks(value, channels)))
+    errors.primary_action = mainActionNeeds(chosen);
+  return errors;
+}
+
+/** The main-button fields as the form edits them, from a post's category_details. */
+export function readMainActionValues(details: Record<string, unknown>): MainActionValues {
+  const text = (key: string) => (typeof details[key] === "string" ? (details[key] as string) : "");
+  return {
+    primaryAction: isAreaActionAny(details.primary_action),
+    appStoreUrl: text("app_store_url"),
+    playStoreUrl: text("play_store_url"),
+    orderUrl: text("order_url"),
+  };
+}
+
+function isAreaActionAny(value: unknown): MainAction | null {
+  return (Object.keys(AREA_ACTIONS) as PostArea[]).some((area) => isAreaAction(area, value))
+    ? (value as MainAction)
+    : null;
+}
+
+/** category_details with the form's main-button fields written in (empty ones removed). */
+export function writeMainActionValues(
+  details: Record<string, unknown>,
+  next: MainActionValues
+): Record<string, unknown> {
+  const {
+    primary_action: _action,
+    app_store_url: _appStore,
+    play_store_url: _playStore,
+    order_url: _order,
+    ...rest
+  } = details;
+  return {
+    ...rest,
+    ...(next.primaryAction ? { primary_action: next.primaryAction } : {}),
+    ...(next.appStoreUrl ? { app_store_url: next.appStoreUrl } : {}),
+    ...(next.playStoreUrl ? { play_store_url: next.playStoreUrl } : {}),
+    ...(next.orderUrl ? { order_url: next.orderUrl } : {}),
+  };
+}
+
+/** The main-button keys to carry over when the poster switches category. */
+export function keepMainActionDetails(details: Record<string, unknown>): Record<string, unknown> {
+  return writeMainActionValues({}, readMainActionValues(details));
+}

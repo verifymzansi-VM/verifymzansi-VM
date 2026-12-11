@@ -18,6 +18,7 @@ import {
   Play,
   MessageSquare,
   Store,
+  Smartphone,
 } from "lucide-react";
 import { ContentContactActions } from "@/components/listings/content-contact-actions";
 import { businessContactConfig } from "@/components/listings/contact-action-configs";
@@ -42,6 +43,7 @@ import {
   type BusinessPromotionRecord,
 } from "@/components/business/business-detail-content";
 import { StickyContactBar } from "@/components/business/shared/sticky-contact-bar";
+import { readMainAction, resolveMainAction } from "@/lib/business/main-action";
 import { ManagedByCard } from "@/components/business/shared/business-sidebar-cards";
 import { BusinessDetailsAccordion } from "@/components/business/shared/business-details-accordion";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
@@ -523,6 +525,11 @@ export function UnifiedLayout({
     typeof tourismDetails.booking_url === "string" && tourismDetails.booking_url.trim()
       ? tourismDetails.booking_url
       : null;
+  const mainAction = readMainAction(tourismDetails);
+  const appLinks = [
+    { href: mainAction.appStoreUrl, label: "App Store" },
+    { href: mainAction.playStoreUrl, label: "Google Play" },
+  ].filter((item): item is { href: string; label: string } => Boolean(item.href));
   const servicesHeading =
     family === "tourism"
       ? "Stay & Experience"
@@ -536,6 +543,34 @@ export function UnifiedLayout({
     business.business_name,
     `${family === "tourism" ? "/tourism-events" : "/mzansi-business"}/${business.id}`
   );
+  // An order link: the one asked for with the main button, else an online
+  // shop's order address from the business details.
+  const savedOrderUrl = (business.business_details as Record<string, unknown> | null)?.order_url;
+  const orderUrl =
+    mainAction.orderUrl ??
+    (typeof savedOrderUrl === "string" && savedOrderUrl.trim() ? savedOrderUrl : null);
+  // The poster's main button, else the category's usual one (food orders,
+  // beauty and health book, shops send people to their website, trades get a
+  // WhatsApp, stays book), when the post has what it needs.
+  const resolvedMainAction = resolveMainAction(
+    family === "tourism" ? "tourism" : "business",
+    business.category,
+    mainAction.action,
+    {
+      contactMethods: [
+        ...(contactPhone(business.phone) || business.contact_available?.phone ? ["call"] : []),
+        ...(contactPhone(business.whatsapp) || business.contact_available?.whatsapp
+          ? ["whatsapp"]
+          : []),
+        ...(acceptsEnquiries ? ["form"] : []),
+      ],
+      website: business.website,
+      bookingUrl,
+      orderUrl,
+      appStoreUrl: mainAction.appStoreUrl,
+      playStoreUrl: mainAction.playStoreUrl,
+    }
+  );
   const hasOtherContact = Boolean(
     business.email ||
     business.website ||
@@ -545,6 +580,8 @@ export function UnifiedLayout({
     ? "grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] 2xl:items-start"
     : showStickyContactBar &&
         (bookingUrl ||
+          appLinks.length > 0 ||
+          resolvedMainAction ||
           contactPhone(business.phone) ||
           contactPhone(business.whatsapp) ||
           business.contact_available?.phone ||
@@ -642,6 +679,15 @@ export function UnifiedLayout({
             </a>
           </Button>
         ) : null}
+
+        {appLinks.map((item) => (
+          <Button key={item.label} asChild variant="outline" className="gap-2">
+            <a href={item.href} target="_blank" rel="noopener noreferrer nofollow ugc">
+              <Smartphone className="h-4 w-4" />
+              {item.label}
+            </a>
+          </Button>
+        ))}
 
         {business.map_directions ? (
           <Button asChild variant="outline" className="gap-2">
@@ -972,6 +1018,9 @@ export function UnifiedLayout({
               : null
           }
           enquiry={acceptsEnquiries ? contactConfig : null}
+          mainAction={resolvedMainAction}
+          order={orderUrl}
+          apps={{ appStore: mainAction.appStoreUrl, playStore: mainAction.playStoreUrl }}
         />
       ) : null}
     </>

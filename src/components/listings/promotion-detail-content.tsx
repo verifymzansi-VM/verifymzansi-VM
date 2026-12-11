@@ -17,14 +17,12 @@ import {
   MapPin,
   Maximize2,
   Music2,
-  Phone,
   Play,
   Ticket,
   Timer,
   Users,
   UtensilsCrossed,
 } from "lucide-react";
-import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +32,9 @@ import { BusinessStickers } from "@/components/trust/business-stickers";
 import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { VerifiedPosition } from "@/components/trust/verified-position";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
-import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
+import { MainActionBar } from "@/components/listings/main-action-bar";
+import { promotionContactConfig } from "@/components/listings/contact-action-configs";
+import { resolveMainAction } from "@/lib/business/main-action";
 import { formatRandAmount, formatSaLongDate, formatZARShort } from "@/lib/utils/format";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { cn } from "@/lib/utils";
@@ -368,8 +368,21 @@ export function PromotionDetailContent({
     showContactActions && !advertiserProfile?.phone && advertiserProfile?.has_phone
       ? { phone: contactMethods.includes("call"), whatsapp: contactMethods.includes("whatsapp") }
       : null;
+  // The organiser's main button, else Buy tickets (the Events default) when
+  // there is a tickets link. Contacts count only where visitors may use them.
+  const mainAction = resolveMainAction("events", null, promotion.event_details?.primary_action, {
+    contactMethods: showContactActions ? contactMethods : [],
+    website: promotion.event_details?.website,
+    ticketsUrl: promotion.event_details?.tickets_url,
+  });
   const showStickyBar =
-    layoutMode === "public" && (canCall || canWhatsapp || Boolean(advertiserRevealable));
+    layoutMode === "public" &&
+    (canCall ||
+      canWhatsapp ||
+      Boolean(advertiserRevealable) ||
+      mainAction === "website" ||
+      mainAction === "tickets" ||
+      mainAction === "enquiry");
   const eventState =
     nowMs == null ? null : getEventState(promotion.start_date, promotion.end_date, nowMs);
   const rawCategoryLabel = getPromotionCategoryDisplayLabel(
@@ -1252,56 +1265,29 @@ export function PromotionDetailContent({
       </VideoViewTracker>
 
       {showStickyBar && (
-        <StickyMobileBar>
-          {advertiserRevealable && (
-            <Button
-              type="button"
-              className="h-12 flex-1 gap-2 rounded-full font-semibold"
-              size="lg"
-              asChild
-            >
-              <a href="#contact">
-                <Phone className="h-4 w-4" /> Contact organiser
-              </a>
-            </Button>
-          )}
-          {/* Only the first way to contact is filled; the others are outlined. */}
-          {canCall && (
-            <Button
-              type="button"
-              variant={advertiserRevealable ? "outline" : "default"}
-              className="h-12 flex-1 gap-2 rounded-full font-semibold"
-              size="lg"
-              asChild
-            >
-              <a href={`tel:${contactPhone(advertiserProfile?.phone)}`}>
-                <Phone className="h-4 w-4" /> Call organiser
-              </a>
-            </Button>
-          )}
-
-          {canWhatsapp && advertiserProfile?.phone && (
-            <Button
-              variant={advertiserRevealable || canCall ? "outline" : "default"}
-              className="h-12 flex-1 gap-2 rounded-full font-semibold"
-              size="lg"
-              asChild
-            >
-              <a
-                href={whatsappLink(
+        <MainActionBar
+          action={mainAction}
+          who="organiser"
+          phone={canCall ? contactPhone(advertiserProfile?.phone) : null}
+          whatsapp={
+            canWhatsapp && advertiserProfile?.phone
+              ? whatsappLink(
                   advertiserProfile.phone,
                   promotion.title,
                   `/tourism-events/${promotion.id}`
-                )!}
-                target="_blank"
-                rel="noopener noreferrer nofollow ugc"
-              >
-                <WhatsAppIcon className="h-4 w-4" />
-                WhatsApp
-              </a>
-            </Button>
-          )}
-        </StickyMobileBar>
+                )
+              : null
+          }
+          revealable={advertiserRevealable}
+          enquiry={
+            showContactActions &&
+            (contactMethods.includes("form") || contactMethods.includes("in_app"))
+              ? promotionContactConfig(promotion.id)
+              : null
+          }
+          website={promotion.event_details?.website}
+          tickets={promotion.event_details?.tickets_url}
+        />
       )}
     </article>
   );

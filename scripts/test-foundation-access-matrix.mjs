@@ -63,6 +63,63 @@ const STAFF_ROLES = ["moderator", "governor", "admin"];
 // through which command (principal:command:value). Anything else observed by a
 // non-owner fails.
 const ALLOWED_VIEWS = new Map([
+  // The public name is first initial and surname, "A. Surname", for every
+  // member (owner decision of 11 December 2026, update
+  // 20261211213000_main_button_and_surname_names.sql). Every reader that shows
+  // the public name therefore shows the surname; the first name, legal name,
+  // contacts and addresses stay private.
+  [
+    "anon:get_public_post:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "other:get_public_post:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "unverified:get_public_post:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "orgAdmin:get_public_post:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "moderator:get_public_post:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "governor:get_public_post:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "admin:get_public_post:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "moderator:get_frontend_seen_case:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "governor:get_frontend_seen_case:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "admin:get_frontend_seen_case:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "governor:get_frontend_staff_audit_page:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "admin:get_frontend_staff_audit_page:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
+  [
+    "admin:get_staff_invoice_customer:surname",
+    "the public name 'A. Surname' (owner decision, 11 December 2026)",
+  ],
   // The organisation administrator reviews A's consented application, which
   // names A's business profile (as on the prototype fixture).
   ["orgAdmin:org_list_applications:applicationId", "reviews A's consented application"],

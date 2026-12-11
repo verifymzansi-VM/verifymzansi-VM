@@ -148,7 +148,7 @@ export default function PrivacyPolicyPage() {
       title: "What other people can see",
       content: [
         "Anyone can browse VerifyMzansi without signing in. Signing in is only needed to post.",
-        "• Your public name is your first name and the first letter of your surname (for example, Thando D.). Only our staff see your full legal name.",
+        "• Your public name is the first letter of your first name and your surname (for example, T. Dlamini). Middle names are left out. Only our staff see your full legal name.",
         "• Businesses: the phone, WhatsApp and email a business chooses to show are visible to every visitor. A street address shows only if the business publishes it; otherwise we show suburb, city and province.",
         "• Private sellers and event posters: your number stays hidden behind a Show number button. Any visitor can tap it after a quick bot check; taps are limited per visitor to make numbers hard to collect in bulk.",
         "• Your ID number, ID images, selfie and verification files are never shown publicly.",

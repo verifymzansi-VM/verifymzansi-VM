@@ -7,9 +7,14 @@ import type { toast as showToast } from "@/hooks/use-toast";
 import { parsePostTemplateList, type PostTemplate } from "@/lib/post-templates";
 import type { DraftEnvelope, ListingDraftData } from "@/lib/post-drafts/storage";
 import type { OnlinePresenceValues } from "@/components/post/online-presence-fields";
+import type { MainAction } from "@/lib/business/main-action";
 
 /** The form's draft: the stored listing draft plus its links (absent on older drafts). */
-export type MarketDraftData = ListingDraftData & { links?: OnlinePresenceValues };
+export type MarketDraftData = ListingDraftData & {
+  links?: OnlinePresenceValues;
+  /** The seller's main button (absent on older drafts). */
+  primaryAction?: MainAction | null;
+};
 
 /** How long the form waits for a template before it opens the saved draft instead. */
 const TEMPLATE_WAIT_MS = 5000;

@@ -78,7 +78,7 @@ describe("TourismEventDetailPage", () => {
     expect(screen.getByText("Tourism Detail Mock")).toBeInTheDocument();
     expect(screen.getAllByText("Night Market")).toHaveLength(2);
     // Public names show the first name and surname initial.
-    expect(screen.getByText("Nomsa A.")).toBeInTheDocument();
+    expect(screen.getByText("N. Advertiser")).toBeInTheDocument();
     expect(screen.getByText("Nomsa Kitchen")).toBeInTheDocument();
     expect(readings.eventHostBusiness).toHaveBeenCalledWith("business-1");
     expect(screen.queryByText("Header")).not.toBeInTheDocument();

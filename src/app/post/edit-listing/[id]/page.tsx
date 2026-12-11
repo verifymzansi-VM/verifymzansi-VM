@@ -1,4 +1,11 @@
 "use client";
+import {
+  EMPTY_MAIN_ACTION,
+  MainActionFields,
+  mainActionErrors,
+  type MainActionValues,
+} from "@/components/post/post-main-action-fields";
+import { isAreaAction } from "@/lib/business/main-action";
 import { PostSelect } from "@/components/post/post-select";
 
 import { settleMediaUploads } from "@/app/post/_lib/settle-media-uploads";
@@ -137,6 +144,8 @@ export default function EditListingPage() {
   );
   const [contactMethods, setContactMethods] = useState<string[]>(DEFAULT_LISTING_CONTACT_METHODS);
   const [links, setLinks] = useState<OnlinePresenceValues>(EMPTY_MARKET_LINKS);
+  const [mainAction, setMainAction] = useState<MainActionValues>(EMPTY_MAIN_ACTION);
+  const mainActionChannels = { contactMethods, website: links.website };
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submissionInFlightRef = useRef(false);
@@ -270,6 +279,11 @@ export default function EditListingPage() {
           )
         );
         setLinks(marketLinksFromRow(data as Record<string, unknown>));
+        const savedAction = (data as Record<string, unknown>).primary_action;
+        setMainAction({
+          ...EMPTY_MAIN_ACTION,
+          primaryAction: isAreaAction("market", savedAction) ? savedAction : null,
+        });
         setProvince(data.location_province || "");
         setCity(data.location_city || "");
         setTown(
@@ -459,6 +473,8 @@ export default function EditListingPage() {
       errors.contactMethods = "Choose at least one contact method.";
     }
     Object.assign(errors, marketLinksErrors(links));
+    const mainActionProblem = mainActionErrors("market", mainAction, mainActionChannels);
+    if (mainActionProblem.primary_action) errors.primaryAction = mainActionProblem.primary_action;
 
     const totalPhotos = keptPhotos.length + newPhotoFiles.length;
     const hasVideo = existingVideos.length > 0 || newVideoFile.length > 0;
@@ -606,6 +622,7 @@ export default function EditListingPage() {
           logo_url: finalLogoUrl,
           contactMethods: sentContactMethods(contactMethods, profile),
           ...marketLinksPayload(links),
+          ...(mainAction.primaryAction ? { primaryAction: mainAction.primaryAction } : {}),
           media_width: mediaDimensions?.width,
           media_height: mediaDimensions?.height,
           focal_x: focalPoint.x,
@@ -1028,6 +1045,17 @@ export default function EditListingPage() {
                   showMapPin={false}
                   title="Website and social media"
                   description="Optional. Buyers can tap them on your post."
+                />
+                <MainActionFields
+                  area="market"
+                  category={category}
+                  value={mainAction}
+                  onChange={(next) => {
+                    setMainAction(next);
+                    clearErrors("primaryAction");
+                  }}
+                  channels={mainActionChannels}
+                  errors={{ primary_action: fieldErrors.primaryAction }}
                 />
               </div>
 

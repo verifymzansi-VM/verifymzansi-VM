@@ -204,6 +204,8 @@ const PROFILE_OPTIONAL = [
   "phone",
   "pending_phone",
   "avatar_url",
+  // The member's own full display name, for their own greeting only.
+  "own_display_name",
   "legal_first_name",
   "legal_last_name",
 ] as const;
