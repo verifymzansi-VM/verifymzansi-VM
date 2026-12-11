@@ -5,9 +5,6 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 
-vi.mock("@/components/trust/trust-badge", () => ({
-  TrustBadge: ({ level }: { level: string }) => <span data-testid="trust-badge">{level}</span>,
-}));
 vi.mock("@/components/shared/share-button", () => ({
   ShareButton: () => <button>Share</button>,
 }));

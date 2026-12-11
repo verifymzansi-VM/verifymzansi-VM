@@ -51,10 +51,6 @@ vi.mock("@/components/ui/separator", () => ({
   Separator: () => <hr />,
 }));
 
-vi.mock("@/components/trust/trust-badge", () => ({
-  TrustBadge: ({ level }: { level: number }) => <span>{level}</span>,
-}));
-
 vi.mock("@/components/listings/promotion-contact-actions", () => ({
   PromotionContactActions: () => <div>Contact actions</div>,
 }));
