@@ -36,3 +36,29 @@ it("refuses unvalidated account data instead of accepting caller-controlled role
   });
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+it.each([
+  ["/account/two-step?next=%2Fdashboard", "code"],
+  ["/account/two-step?next=%2Fdashboard&setup=1", "setup"],
+])(
+  "passes on the second sign-in step the account read asks for (%s)",
+  async (redirectUrl, step) => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ code: "second_step_required", redirectUrl }, { status: 403 })
+      );
+    await expect(fetchFoundationAccountSession(fetcher)).rejects.toMatchObject({
+      reason: "forbidden",
+      secondStep: step,
+    });
+  }
+);
+it("passes on no second step for another refusal", async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(Response.json({ reason: "account_access_unavailable" }, { status: 403 }));
+  await expect(fetchFoundationAccountSession(fetcher)).rejects.toMatchObject({
+    reason: "forbidden",
+    secondStep: null,
+  });
+});

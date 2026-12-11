@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useVideoMuteStore } from "@/stores/video-mute-store";
 import { LivePostCard } from "./live-post-card";
 import type { CarouselItem } from "./showroom-card-carousel";
 
@@ -69,7 +70,7 @@ describe("LivePostCard", () => {
     vi.unstubAllGlobals();
   });
 
-  it("plays a video post muted, without a sound button, and moves on when it ends", () => {
+  it("plays a video post and moves on when it ends", () => {
     render(<LivePostCard items={[video("a", "First car"), video("b", "Second car")]} />);
 
     expect(screen.getByText("First car")).toBeInTheDocument();
@@ -80,6 +81,35 @@ describe("LivePostCard", () => {
     fireEvent.click(screen.getByTestId("player"));
     expect(screen.getByText("Second car")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /view post/i })).toHaveAttribute("href", "/listing/b");
+  });
+
+  it("pauses the front video, holding the posts, and plays it again", () => {
+    vi.useFakeTimers();
+    render(<LivePostCard items={[video("a", "First car"), video("b", "Second car")]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause video" }));
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByText("First car")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Play video" }));
+    expect(screen.getByRole("button", { name: "Pause video" })).toBeInTheDocument();
+  });
+
+  it("turns the sound on and off with the site-wide sound setting", () => {
+    useVideoMuteStore.setState({ isMuted: true });
+    render(<LivePostCard items={[video("a", "First car")]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Turn sound on" }));
+    expect(useVideoMuteStore.getState().isMuted).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Turn sound off" }));
+    expect(useVideoMuteStore.getState().isMuted).toBe(true);
+  });
+
+  it("shows no video buttons on a photo post", () => {
+    render(<LivePostCard items={[photo("a", "Shop A")]} />);
+    expect(screen.queryByRole("button", { name: /pause video|sound/i })).toBeNull();
   });
 
   it("moves to the next photo post after six seconds", () => {

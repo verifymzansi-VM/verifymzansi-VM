@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 const {
@@ -117,18 +117,60 @@ describe("auth session request races", () => {
     expect(useAuthStore.getState().profile).toEqual({ user_id: "new", display_name: "new" });
   });
 
-  it("asks for no account details while the session owes the second sign-in step", async () => {
-    getUser.mockResolvedValue({
-      data: { user: { ...user("mfa"), factors: [{ id: "f1", status: "verified" }] } },
+  describe("a session that owes the second sign-in step", () => {
+    const assign = vi.fn();
+    const realLocation = window.location;
+    beforeEach(() => {
+      window.sessionStorage.clear();
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: { pathname: "/mzansi-market", search: "?category=vehicles", assign },
+      });
+      getUser.mockResolvedValue({
+        data: {
+          user: {
+            ...user("mfa"),
+            last_sign_in_at: "2026-12-11T05:00:00Z",
+            factors: [{ id: "f1", status: "verified" }],
+          },
+        },
+      });
+      getAuthenticatorAssuranceLevel.mockResolvedValue({
+        data: { currentLevel: "aal1", nextLevel: "aal2" },
+      });
     });
-    getAuthenticatorAssuranceLevel.mockResolvedValue({
-      data: { currentLevel: "aal1", nextLevel: "aal2" },
+    afterEach(() => {
+      Object.defineProperty(window, "location", { configurable: true, value: realLocation });
     });
-    renderHook(() => useAuth());
-    await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
-    expect(useAuthStore.getState().user).toBeNull();
-    expect(fetchFoundationAccountSession).not.toHaveBeenCalled();
-    expect(readFoundationVerificationStatus).not.toHaveBeenCalled();
+
+    it("asks for no account details and opens the two-step page once per sign-in", async () => {
+      const first = renderHook(() => useAuth());
+      await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
+      expect(assign).toHaveBeenCalledExactlyOnceWith(
+        "/account/two-step?next=%2Fmzansi-market%3Fcategory%3Dvehicles"
+      );
+      expect(useAuthStore.getState().user).toBeNull();
+      expect(fetchFoundationAccountSession).not.toHaveBeenCalled();
+      expect(readFoundationVerificationStatus).not.toHaveBeenCalled();
+      first.unmount();
+
+      // Left the two-step page without the code: signed out, not sent back.
+      renderHook(() => useAuth());
+      await waitFor(() => expect(getUser).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
+      expect(assign).toHaveBeenCalledTimes(1);
+      expect(useAuthStore.getState().user).toBeNull();
+    });
+
+    it("stays on the two-step page", async () => {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: { pathname: "/account/two-step", search: "?next=%2F", assign },
+      });
+      renderHook(() => useAuth());
+      await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
+      expect(assign).not.toHaveBeenCalled();
+    });
   });
 
   it("loads the account once the session has its second sign-in step", async () => {
