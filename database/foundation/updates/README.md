@@ -97,6 +97,18 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## CIPC BizPortal review, 12 December 2026
+
+`20261212203425_cipc_bizportal_review.sql` is pending owner approval. **Apply
+first** after the business verification update below. The two replacement
+functions keep the same arguments and response shapes. Reviewers compare the
+submitted documents with BizPortal and confirm the live status. The submitted
+PDF supplies the registered name, director match and office. Rejections require
+a note visible to the applicant. Prior staff copies remain available on decided
+cases during the existing review window.
+
+Run the business verification and business check retention suites locally.
+
 ## Business verification, 12 December 2026
 
 `20261212152416_business_verification.sql` is pending owner approval.
@@ -10655,5 +10667,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   known schema grant difference)
 
 - `20261212152416_business_verification.sql`: pending
+
+- `20261212203425_cipc_bizportal_review.sql`: pending
 
 <!-- applied-register:end -->

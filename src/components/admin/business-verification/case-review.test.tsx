@@ -14,7 +14,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("keeps approval locked until the reviewer opens each record and confirms the match", async () => {
+vi.mock("unpdf/pdfjs", () => ({
+  getDocument: () => ({
+    destroy: vi.fn(),
+    promise: Promise.resolve({
+      numPages: 2,
+      getPage: async () => ({
+        getViewport: () => ({ width: 500, height: 700 }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+      }),
+    }),
+  }),
+}));
+function makeDetail(): NonNullable<CaseDetail> {
   const registrationNumber = "2020/123456/07";
   const details = {
     registrationNumber,
@@ -57,7 +69,7 @@ it("keeps approval locked until the reviewer opens each record and confirms the 
     },
     parsed: { ...details, issuedOn: null },
     ownerMatchOnUpload: null,
-    adminCopy: { ...details, registeredOffice: null, cipcReference: null, differences: [] },
+    adminCopy: null,
     registeredOffice: null,
     representative: null,
     seen: null,
@@ -72,7 +84,7 @@ it("keeps approval locked until the reviewer opens each record and confirms the 
       position: null,
       registeredName: details.registeredName,
     },
-    files: ["owner_upload", "applicant_id", "admin_copy"].map((kind) => ({
+    files: ["owner_upload", "applicant_id"].map((kind) => ({
       id: kind,
       kind,
       content_type: kind === "applicant_id" ? "image/jpeg" : "application/pdf",
@@ -86,6 +98,34 @@ it("keeps approval locked until the reviewer opens each record and confirms the 
     messages: [],
     accessLog: [],
   };
+  return detail;
+}
+
+const button = (name: string) => screen.getByRole("button", { name });
+function show(detail = makeDetail()) {
+  const post = vi.fn().mockResolvedValue(new Response("{}"));
+  vi.stubGlobal("fetch", post);
+  render(<CaseReview detail={detail} viewerId="reviewer" canDecideSenior={false} />);
+  return post;
+}
+
+it("copies each registered value and opens BizPortal without an upload", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  show();
+  expect(screen.getByRole("link", { name: "Open CIPC BizPortal" })).toHaveAttribute(
+    "target",
+    "_blank"
+  );
+  expect(document.querySelector("input[type=file],table")).toBeNull();
+  expect(screen.queryByText("Ask the owner")).toBeNull();
+  fireEvent.click(button("Copy enterprise number"));
+  fireEvent.click(button("Copy enterprise name"));
+  await waitFor(() => expect(screen.getAllByText("Copied")).toHaveLength(2));
+  expect(writeText.mock.calls).toEqual([["2020/123456/07"], ["Example Trading"]]);
+});
+
+it("requires successful previews and three confirmations before approving without an admin copy", async () => {
   const revoke = vi.fn();
   vi.stubGlobal(
     "URL",
@@ -95,23 +135,66 @@ it("keeps approval locked until the reviewer opens each record and confirms the 
     }
   );
   vi.mocked(fetchStaffEvidence).mockImplementation(async () => new Response("synthetic"));
-  const { unmount } = render(
-    <CaseReview detail={detail} viewerId="reviewer" canDecideSenior={false} />
-  );
-  expect(screen.getByText("Fictional shop")).toBeVisible();
-  expect(screen.getByRole("link", { name: /Open CIPC BizPortal/ })).toHaveAttribute(
-    "target",
-    "_blank"
-  );
-  const approve = screen.getByRole("button", { name: "Approve" });
-  fireEvent.click(screen.getByLabelText("The company is In Business"));
-  fireEvent.click(screen.getByLabelText(/I matched the applicant ID/));
-  for (const name of ["Submitted CIPC document", "Official CIPC disclosure", "Applicant ID"]) {
-    expect(approve).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "View " + name }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "View " + name })).toBeNull());
-  }
-  await waitFor(() => expect(approve).toBeEnabled());
-  unmount();
-  expect(revoke).toHaveBeenCalledTimes(3);
+  const post = show();
+  const approve = button("Approve");
+  const boxes = screen.getAllByRole("checkbox");
+  expect(boxes).toHaveLength(3);
+  fireEvent.click(boxes[0]);
+  fireEvent.click(boxes[1]);
+  fireEvent.click(button("View CIPC document"));
+  await screen.findByRole("img", { name: "Page 1" });
+  fireEvent.click(button("Zoom in"));
+  expect(screen.getByText("125%")).toBeVisible();
+  fireEvent.click(button("Fit width"));
+  fireEvent.click(button("Next page"));
+  await screen.findByRole("img", { name: "Page 2" });
+  fireEvent.click(button("Close"));
+  expect(approve).toBeDisabled();
+  fireEvent.click(button("View Applicant ID"));
+  const image = await screen.findByAltText("Applicant ID");
+  fireEvent.load(image);
+  fireEvent.click(button("Zoom out"));
+  expect(screen.getByText("75%")).toBeVisible();
+  fireEvent.click(button("Close"));
+  expect(revoke).toHaveBeenCalledWith("blob:private");
+  expect(approve).toBeDisabled();
+  fireEvent.click(boxes[2]);
+  expect(approve).toBeEnabled();
+  fireEvent.click(approve);
+  expect(JSON.parse(post.mock.calls[0][1].body)).toEqual({
+    action: "approve",
+    expectedUpdatedAt: makeDetail().updatedAt,
+    checks: { companyMatched: true, inBusiness: true, ownerConfirmed: true },
+  });
+});
+
+it("shows missing documents and requires an applicant-facing note for rejection", async () => {
+  const detail = makeDetail();
+  detail.files = [];
+  const post = show(detail);
+  expect(screen.getByText("Applicant ID unavailable")).toBeVisible();
+  for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+  expect(button("Approve")).toBeDisabled();
+  expect(screen.queryByRole("textbox", { name: /rejecting/ })).toBeNull();
+  fireEvent.click(button("Reject"));
+  const note = screen.getByRole("textbox", { name: /rejecting/ });
+  fireEvent.change(note, { target: { value: "   " } });
+  expect(button("Confirm rejection")).toBeDisabled();
+  fireEvent.change(note, { target: { value: "  Missing ID.  " } });
+  fireEvent.click(button("Confirm rejection"));
+  expect(JSON.parse(post.mock.calls[0][1].body)).toEqual({
+    action: "reject",
+    expectedUpdatedAt: detail.updatedAt,
+    reasonCode: "other",
+    note: "Missing ID.",
+  });
+});
+
+it("does not count a failed preview as viewed", async () => {
+  vi.mocked(fetchStaffEvidence).mockResolvedValue(new Response("{}", { status: 403 }));
+  show();
+  fireEvent.click(button("View CIPC document"));
+  await screen.findByRole("alert");
+  fireEvent.click(button("Close"));
+  expect(screen.queryByText("Viewed")).toBeNull();
 });
