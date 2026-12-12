@@ -2512,33 +2512,14 @@
     },
     {
       "id": "LIM-F-decide_frontend_cipc",
-      "title": "internal.decide_frontend_cipc: independent reviewer required",
+      "title": "Required CIPC rejection note",
       "value": "1 to 1000 characters",
       "category": "length",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/decide_frontend_cipc.sql",
           "symbol": "internal.decide_frontend_cipc",
-          "contains": "if nullif(btrim(p_note),'') is not null then note_text:=internal.privacy_text(p_note,1,1000);end if;"
-        }
-      ],
-      "tests": [
-        {
-          "kind": "declaration",
-          "mechanism": "LIM-MECH-PRIVACY-TEXT"
-        }
-      ]
-    },
-    {
-      "id": "LIM-F-decide_frontend_cipc-2",
-      "title": "internal.decide_frontend_cipc",
-      "value": "1 to 1000 characters",
-      "category": "length",
-      "enforcedAt": [
-        {
-          "file": "database/foundation/current/functions/internal/decide_frontend_cipc.sql",
-          "symbol": "internal.decide_frontend_cipc",
-          "contains": "note_text:=internal.privacy_text(p_note,1,1000);"
+          "contains": "note_text:=internal.privacy_text(btrim(p_note,E' \\t\\r\\n'),1,1000);"
         }
       ],
       "tests": [
@@ -2550,7 +2531,7 @@
     },
     {
       "id": "LIM-F-decide_frontend_cipc-3",
-      "title": "internal.decide_frontend_cipc",
+      "title": "CIPC enterprise name for review and approval",
       "value": "2 to 250 characters",
       "category": "length",
       "enforcedAt": [
@@ -2558,31 +2539,21 @@
           "file": "database/foundation/current/functions/internal/decide_frontend_cipc.sql",
           "symbol": "internal.decide_frontend_cipc",
           "contains": "name:=internal.privacy_text(doc.summary->>'registeredName',2,250);"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/get_frontend_cipc_case.sql",
+          "symbol": "internal.get_frontend_cipc_case",
+          "contains": "elsif coalesce(length(btrim(owner_doc.summary->>'registeredName')),0) not between 2 and 250 then"
         }
       ],
       "tests": [
         {
           "kind": "declaration",
           "mechanism": "LIM-MECH-PRIVACY-TEXT"
-        }
-      ]
-    },
-    {
-      "id": "LIM-F-decide_frontend_cipc-4",
-      "title": "internal.decide_frontend_cipc: the official copy must uniquely match the verified owner name",
-      "value": "10 to 1000 characters",
-      "category": "length",
-      "enforcedAt": [
-        {
-          "file": "database/foundation/current/functions/internal/decide_frontend_cipc.sql",
-          "symbol": "internal.decide_frontend_cipc",
-          "contains": "note_text:=internal.privacy_text(p_note,10,1000);"
-        }
-      ],
-      "tests": [
+        },
         {
           "kind": "declaration",
-          "mechanism": "LIM-MECH-PRIVACY-TEXT"
+          "mechanism": "LIM-MECH-SQL-GUARD"
         }
       ]
     },
