@@ -1529,6 +1529,122 @@
       "authority": "Current business owner; attachment is bound to the open Seen case and stays private until sent."
     },
     {
+      "name": "reserve_cipc_identity",
+      "updates": ["updates/20261212152416_business_verification.sql"],
+      "arguments": [
+        {
+          "name": "p_case",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_kind",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_digest",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_mime",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current reviewed applicant only, before submission and only for the selected route."
+    },
+    {
+      "name": "set_visit_alert",
+      "updates": ["updates/20261212152416_business_verification.sql"],
+      "arguments": [
+        {
+          "name": "p_business",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_enabled",
+          "sqlType": "boolean",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current business owner may opt into or out of a single city opening notice."
+    },
+    {
+      "name": "set_visit_coverage",
+      "updates": ["updates/20261212152416_business_verification.sql"],
+      "arguments": [
+        {
+          "name": "p_city",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_enabled",
+          "sqlType": "boolean",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Senior reviewer only. Opening a city delivers one in-app notice per subscribed business."
+    },
+    {
+      "name": "answer_seen_proposal",
+      "updates": ["updates/20261212152416_business_verification.sql"],
+      "arguments": [
+        {
+          "name": "p_business",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_case",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_expected",
+          "sqlType": "timestamp with time zone",
+          "optional": false
+        },
+        {
+          "name": "p_accept",
+          "sqlType": "boolean",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Only the applicant may respond to the current proposal for their business."
+    },
+    {
       "name": "request_frontend_business_seen",
       "updates": ["updates/20261105094316_restored_business_seen_requests.sql"],
       "arguments": [

@@ -13,6 +13,27 @@ declare candidate record; numbers integer:=0; challenges integer; proofs integer
   return_reasons integer; business_details integer:=0; business_checks integer:=0; business_check private.frontend_business_checks;
   changed boolean; clear_details boolean;
 begin
+  delete from private.account_companies where check_id in
+    (select check_id from private.account_companies where expires_at<=statement_timestamp() order by expires_at limit p_limit);
+  -- Close abandoned applications as well as partial uploads. The cleanup
+  -- worker handles file deletion independently of this housekeeping run.
+  for candidate in select x.id,x.owner_id from private.frontend_business_checks x
+    where x.kind='cipc' and x.decided_at is null and x.created_at<=statement_timestamp()-interval '30 days'
+      and not internal.evidence_fraud_held(x.id)
+      and not exists(select 1 from private.legal_holds h where h.subject_id=x.owner_id and h.released_at is null)
+    order by x.created_at limit p_limit
+  loop
+    if not pg_try_advisory_xact_lock(hashtextextended(candidate.owner_id::text,2408)) then continue;end if;
+    if internal.evidence_fraud_held(candidate.id) or exists(select 1 from private.legal_holds where subject_id=candidate.owner_id and released_at is null) then continue;end if;
+    update private.frontend_business_checks set status='rejected',reason_code='documents_expired',
+      review_note='The 30-day review period ended. Please send a fresh application.',
+      updated_at=statement_timestamp(),decided_at=statement_timestamp() where id=candidate.id and decided_at is null;
+    if found then
+      update private.evidence_cases set status='closed',claimed_by=null,claim_expires_at=null,claim_nonce=null,version=version+1 where id=candidate.id;
+      update private.evidence_artifacts set retain_until=least(retain_until,statement_timestamp()) where case_id=candidate.id and state='clean';
+      delete from private.frontend_cipc_documents where check_id=candidate.id;
+    end if;
+  end loop;
   -- The encrypted ID number goes with the selfie: once the selfie is deleted
   -- or due, unless its identity record is kept (internal.identity_record_kept).
   for candidate in

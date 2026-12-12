@@ -186,17 +186,18 @@ describe("staff business-verification routes on foundation", () => {
   it("schedules and reports a visit", async () => {
     await visit(request("visit"), params);
     const options = routeOptions();
+    const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
     const result = { ok: true, updatedAt };
     rpc.mockResolvedValue({ data: result, error: null });
     vi.mocked(currentBusinessClaim).mockResolvedValueOnce(null);
     await options.command(
       api,
-      { action: "schedule", expectedUpdatedAt: updatedAt, scheduledFor: updatedAt },
+      { action: "schedule", expectedUpdatedAt: updatedAt, scheduledFor: hour },
       staff
     );
     expect(rpc).toHaveBeenLastCalledWith(
       "schedule_frontend_seen_check",
-      { p_case: id, p_expected: updatedAt, p_scheduled: updatedAt },
+      { p_case: id, p_expected: updatedAt, p_scheduled: hour },
       { get: false }
     );
     const report = {

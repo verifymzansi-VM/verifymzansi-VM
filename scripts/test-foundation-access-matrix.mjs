@@ -295,6 +295,10 @@ const OWNER_TABLES = [
   ["frontend_account_restrictions", "account_id=$1"],
   ["frontend_account_warnings", "account_id=$1"],
   ["frontend_appeals", "appellant_id=$1"],
+  ["account_companies", "owner_id=$1"],
+  ["cipc_identity_files", ownChecks],
+  ["visit_alerts", "owner_id=$1"],
+  ["visit_cities", "changed_by=$1"],
   ["frontend_business_checks", "owner_id=$1"],
   ["frontend_business_check_messages", ownChecks],
   // What each business check notice was about
@@ -991,12 +995,15 @@ try {
     world.ids.paymentId = await startPayment(owner);
     const seen = await call("request_frontend_business_seen", {
       p_business: world.business.id,
-      p_method: "visit",
-      p_slots: ["Monday morning"],
+      p_method: "video",
+      p_slots: [new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z"],
       p_consent: true,
-      p_address: extra.visitAddress,
     });
     world.seenCaseId = seen.caseId;
+    // Include a private address in the synthetic case to exercise read permissions.
+    sql(
+      `update private.frontend_business_checks set seen_method='visit',visit_address=${literal(extra.visitAddress, "text")} where id='${seen.caseId}'`
+    );
     const report = await call(
       "submit_frontend_report",
       {

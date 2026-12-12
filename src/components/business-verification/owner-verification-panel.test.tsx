@@ -86,7 +86,13 @@ describe("CIPC upload", () => {
     await choose(pdf());
     expect(await screen.findByText(/Looks like an original CIPC download/)).toBeInTheDocument();
     const useOffice = screen.getByRole("checkbox", { name: /registered office as my business/ });
-    expect(useOffice).toBeChecked();
+    expect(useOffice).not.toBeChecked();
+    fireEvent.click(useOffice);
+    fireEvent.click(screen.getByRole("radio", { name: /I’m a director/ }));
+    fireEvent.change(screen.getByLabelText("Your ID"), {
+      target: { files: [new File(["identity"], "identity.jpg", { type: "image/jpeg" })] },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /agree to the use/ }));
 
     fireEvent.click(screen.getByRole("button", { name: /Send for review/ }));
     await waitFor(() =>
@@ -94,6 +100,8 @@ describe("CIPC upload", () => {
     );
     const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/cipc"))!;
     const sent = (init as RequestInit).body as FormData;
+    expect(sent.get("applicantId")).toBeInstanceOf(File);
+    expect(sent.has("directorId")).toBe(false);
     expect(sent.get("useOfficeAsAddress")).toBe("1");
     expect(sent.get("registrationNumber")).toBe("2020/123456/07");
   });
@@ -106,7 +114,19 @@ describe("CIPC upload", () => {
     expect(
       screen.getByRole("checkbox", { name: /registered office as my business/ })
     ).not.toBeChecked();
-    expect(screen.getByRole("button", { name: /Send for review/ })).toBeEnabled();
+    const submit = screen.getByRole("button", { name: /Send for review/ });
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: /represent the company/ }));
+    const upload = (label: RegExp, name: string) =>
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { files: [new File([name], name, { type: "image/jpeg" })] },
+      });
+    upload(/Your ID/, "me.jpg");
+    expect(submit).toBeDisabled();
+    upload(/ID of the director/, "director.jpg");
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /director’s permission/ }));
+    expect(submit).toBeEnabled();
   });
 
   it("hides the address choice when the office can't fill the profile", async () => {
@@ -215,12 +235,12 @@ describe("Check states", () => {
     expect(screen.getByRole("button", { name: "CIPC registered" })).toBeInTheDocument();
   });
 
-  it("offers renewal in one tap once an approved CIPC badge has ended", async () => {
+  it("requires fresh files once an approved CIPC badge has ended", async () => {
     withState({
       cases: [caseOf({ expiresAt: new Date(Date.now() - 3 * day).toISOString() })],
     });
     render(<OwnerVerificationPanel businessId="b1" />);
-    expect(await screen.findByRole("button", { name: "Renew in one tap" })).toBeInTheDocument();
+    expect(await screen.findByText(/Renew with a fresh/)).toBeInTheDocument();
     expect(screen.getByText("Expired")).toBeInTheDocument();
   });
 

@@ -15,7 +15,7 @@ begin
     'warning_reason',case when n.kind='account_warning' then (select r.reason from private.frontend_report_action_receipts r join private.frontend_account_warnings w on w.receipt_id=r.id where w.account_id=actor and r.id=n.subject_id) end,'created_at',n.created_at,'read_at',n.read_at,
     -- 20261211133000: a business check update's badge, what happened and the
     -- booked time; a badge renewal reminder's badge and end date.
-    'check_kind',c.kind,'check_outcome',b.outcome,'check_visit_at',b.visit_at,
+    'visit_available',coalesce(n.kind='business_check_update' and n.subject_id=n.post_id,false),'check_kind',c.kind,'check_outcome',b.outcome,'check_visit_at',b.visit_at,
     'check_ends_at',case when n.kind='sticker_renewal_reminder' then c.expires_at end) order by n.created_at desc,n.id desc)
     from (select * from private.notifications n where n.account_id=actor and (n.kind<>'account_warning' or exists(
     select 1 from private.frontend_account_warnings w where w.account_id=actor and w.receipt_id=n.subject_id))

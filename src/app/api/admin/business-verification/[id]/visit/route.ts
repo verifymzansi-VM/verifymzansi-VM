@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { PREMISES_TYPES } from "@/lib/business-verification/seen";
+import { isBookable, PREMISES_TYPES } from "@/lib/business-verification/seen";
 import { createLogger } from "@/lib/utils/logger";
 import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
 import { settleStaffCommand, staffCommandRefusal } from "@/lib/foundation/staff-command";
@@ -13,7 +13,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("schedule"),
     expectedUpdatedAt: z.string().min(10).max(64),
-    scheduledFor: z.string().datetime({ offset: true }),
+    scheduledFor: z.string().refine((v) => isBookable(v)),
   }),
   z.object({
     action: z.literal("report"),
@@ -47,6 +47,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     unavailableMessage: "The check could not be updated. Reload the case.",
     refusal: staffCommandRefusal,
     command: async (api, payload, caller) => {
+      const coverage = z
+        .strictObject({ action: z.literal("coverage"), enabled: z.boolean() })
+        .safeParse(payload);
+      if (coverage.success) {
+        const city = z
+          .string()
+          .regex(/^[a-z][a-z0-9_]{0,79}$/)
+          .parse((await params).id);
+        return settleStaffCommand(
+          api.rpc(
+            "set_visit_coverage",
+            { p_city: city, p_enabled: coverage.data.enabled },
+            { get: false }
+          ),
+          z.strictObject({ ok: z.literal(true) })
+        );
+      }
       const id = z.uuid().parse((await params).id);
       const input = schema.parse(payload);
       const expected = z.iso.datetime({ offset: true }).parse(input.expectedUpdatedAt);

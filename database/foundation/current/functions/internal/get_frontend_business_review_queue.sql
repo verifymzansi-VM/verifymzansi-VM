@@ -15,7 +15,7 @@ begin
       coalesce(p.title,'Business') business_name,coalesce(internal.profile_public_name(pr.display_name),'Member') owner_name,
       e.claimed_by=actor and e.claim_expires_at>clock_timestamp() mine,
       exists(select 1 from private.frontend_cipc_exceptions exc where exc.check_id=x.id and exc.official_file=d.official_file and exc.confirmed_at is null) exception_pending,
-      exists(select 1 from private.frontend_current_cipc_stickers s where s.registration_number=d.registration_number and s.owner_id<>x.owner_id) conflict
+      exists(select 1 from private.account_companies s where s.registration_number=d.registration_number and s.owner_id<>x.owner_id and s.expires_at>statement_timestamp()) conflict
     from private.frontend_business_checks x join private.frontend_cipc_reviews d on d.check_id=x.id and d.submitted_at is not null
     join private.posts p on p.id=x.business_id join private.evidence_cases e on e.id=x.id
     left join private.profiles pr on pr.account_id=x.owner_id where x.owner_id<>actor
@@ -39,6 +39,12 @@ begin
     'rows',coalesce((select jsonb_agg(r.item) from (select item from merged order by
       case when p_tab='decided' then -(extract(epoch from (item->>'updatedAt')::timestamptz)) else -(item->>'red')::integer end,
       (item->>'createdAt')::timestamptz,item->>'id' limit 200)r),'[]'::jsonb)) into result;
+  if p_tab='visits' then
+    result:=result||jsonb_build_object('cities',(select coalesce(jsonb_agg(jsonb_build_object(
+      'id',c.id,'label',c.label||', '||p.label,'enabled',v.city_id is not null,
+      'waiting',(select count(*) from private.visit_alerts a where a.city_id=c.id)) order by c.label,c.id),'[]'::jsonb)
+      from private.cities c join private.provinces p on p.id=c.province_id left join private.visit_cities v on v.city_id=c.id));
+  end if;
   perform internal.staff_actor('queue:view');return result;
 end$function$;
 alter function internal.get_frontend_business_review_queue(text) owner to postgres;

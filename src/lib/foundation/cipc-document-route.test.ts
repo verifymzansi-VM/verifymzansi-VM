@@ -99,8 +99,22 @@ beforeEach(() => {
   } as never);
   vi.mocked(readMyBusinessChecks).mockResolvedValue({ stickers: { idReviewed: true } } as never);
   vi.mocked(currentBusinessClaim).mockResolvedValue({ generation: "4", nonce: uuid(7) });
-  vi.mocked(readCipcFile).mockResolvedValue(file());
-  api.rpc.mockResolvedValue(ok(reserved));
+  vi.mocked(readCipcFile).mockImplementation(async (input, options) =>
+    options?.identityOnly
+      ? file({
+          bytes: new Uint8Array(await input.arrayBuffer()),
+          contentType: "image/jpeg",
+          stored: null,
+        })
+      : file()
+  );
+  api.rpc.mockImplementation(async (name, args) =>
+    ok(
+      name === "reserve_cipc_identity"
+        ? { ...reserved, artifact_id: args.p_kind === "applicant_id" ? uuid(8) : uuid(9) }
+        : reserved
+    )
+  );
   service.rpc.mockResolvedValue(parsed);
 });
 afterEach(() => {
@@ -108,11 +122,38 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const application = (extra: Array<[string, string | File]> = []) =>
+  upload([
+    ["file", pdf()],
+    ["consent", "1"],
+    ["applicantId", new File(["applicant"], "id.jpg")],
+    ...extra,
+  ]);
 describe("submitNativeCipc", () => {
+  it("refuses missing identity files before any reservation", async () => {
+    expect(
+      (
+        await submitNativeCipc(
+          upload([
+            ["file", pdf()],
+            ["consent", "1"],
+          ]),
+          business
+        )
+      ).status
+    ).toBe(400);
+    expect(
+      (await submitNativeCipc(application([["route", "representative"]]), business)).status
+    ).toBe(400);
+    expect(api.rpc).not.toHaveBeenCalled();
+  });
   it("reserves the file by digest, stores it and records only director fingerprints", async () => {
     const response = await submitNativeCipc(
       upload([
         ["file", pdf()],
+        ["consent", "1"],
+        ["applicantId", new File(["applicant"], "applicant.jpg")],
+        ["directorId", new File(["director"], "director.jpg")],
         ["registrationNumber", "2020-123456-07"],
         ["route", "representative"],
       ]),
@@ -136,6 +177,7 @@ describe("submitNativeCipc", () => {
       Buffer.from(bytes),
       "registration"
     );
+    expect(storeBusinessEvidence).toHaveBeenCalledTimes(3);
     const record = service.rpc.mock.calls[0][1];
     expect(record.p_directors.map((d: { fingerprint: string }) => d.fingerprint)).toEqual([
       fingerprint(hmacA),
@@ -180,7 +222,7 @@ describe("submitNativeCipc", () => {
     [file({ activeContent: "javascript" }), 422, "active_pdf"],
   ])("returns the intake refusal %#", async (intake, status, code) => {
     vi.mocked(readCipcFile).mockResolvedValue(intake as never);
-    const response = await submitNativeCipc(upload([["file", pdf()]]), business);
+    const response = await submitNativeCipc(application(), business);
     expect(response.status).toBe(status);
     expect((await response.json()).code).toBe(code);
     expect(api.rpc).not.toHaveBeenCalled();
@@ -207,7 +249,7 @@ describe("submitNativeCipc", () => {
 
   it("requires the ID review sticker before reading the upload", async () => {
     vi.mocked(readMyBusinessChecks).mockResolvedValue({ stickers: { idReviewed: false } } as never);
-    expect((await submitNativeCipc(upload([["file", pdf()]]), business)).status).toBe(403);
+    expect((await submitNativeCipc(application(), business)).status).toBe(403);
     expect(readCipcFile).not.toHaveBeenCalled();
   });
 
@@ -240,7 +282,7 @@ describe("submitNativeCipc", () => {
     ["XX000", 503],
   ])("maps reservation error %s to %i", async (code, status) => {
     api.rpc.mockResolvedValue({ data: null, error: { code, message: `detail ${caseId}` } });
-    const response = await submitNativeCipc(upload([["file", pdf()]]), business);
+    const response = await submitNativeCipc(application(), business);
     expect(response.status).toBe(status);
     expect(JSON.stringify(await response.json())).not.toContain(caseId);
     expect(storeBusinessEvidence).not.toHaveBeenCalled();
@@ -248,13 +290,13 @@ describe("submitNativeCipc", () => {
 
   it("refuses a reservation owned by another account without storing bytes", async () => {
     api.rpc.mockResolvedValue(ok({ ...reserved, owner_id: other }));
-    expect((await submitNativeCipc(upload([["file", pdf()]]), business)).status).toBe(503);
+    expect((await submitNativeCipc(application(), business)).status).toBe(503);
     expect(storeBusinessEvidence).not.toHaveBeenCalled();
   });
 
   it("does not record the parse twice when the reservation was already completed", async () => {
     api.rpc.mockResolvedValue(ok({ ...reserved, completed: true }));
-    expect((await submitNativeCipc(upload([["file", pdf()]]), business)).status).toBe(201);
+    expect((await submitNativeCipc(application(), business)).status).toBe(201);
     expect(storeBusinessEvidence).not.toHaveBeenCalled();
     expect(service.rpc).not.toHaveBeenCalled();
   });
@@ -263,7 +305,7 @@ describe("submitNativeCipc", () => {
     service.rpc.mockResolvedValue(
       ok({ caseId: other, status: "pending", updatedAt: "2026-11-11T10:00:00Z" })
     );
-    expect((await submitNativeCipc(upload([["file", pdf()]]), business)).status).toBe(503);
+    expect((await submitNativeCipc(application(), business)).status).toBe(503);
   });
 });
 

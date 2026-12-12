@@ -1,19 +1,9 @@
 "use client";
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle,
-  Check,
-  CircleAlert,
-  Copy,
-  ExternalLink,
-  FileText,
-  Loader2,
-  Send,
-  X,
-} from "lucide-react";
+import { Check, CircleAlert, Copy, ExternalLink, FileText, Loader2, Send, X } from "lucide-react";
 
 import { CallbackForm } from "@/components/admin/business-verification/callback-form";
 import { SeenPanel } from "@/components/admin/business-verification/seen-panel";
@@ -148,24 +138,6 @@ const SEEN_REASONS: typeof REASONS = [
   { code: "other", label: "Other", note: "" },
 ];
 
-const SEVERITY = {
-  attention: {
-    icon: CircleAlert,
-    cls: "border-meaning-bad/40 bg-meaning-bad/10 text-foreground",
-    label: "Needs attention",
-  },
-  check: {
-    icon: AlertTriangle,
-    cls: "border-meaning-warn/40 bg-meaning-warn/10 text-foreground",
-    label: "Check",
-  },
-  ok: {
-    icon: Check,
-    cls: "border-meaning-ok/40 bg-meaning-ok/10 text-foreground",
-    label: "OK",
-  },
-} as const;
-
 async function postJson(url: string, body: unknown, method = "POST") {
   const res = await fetch(url, {
     method,
@@ -195,33 +167,51 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function FileViewer({ file }: { file: Detail["files"][number] }) {
+function FileViewer({ file, onOpened }: { file: Detail["files"][number]; onOpened: () => void }) {
   const [state, setState] = useState<{
     url?: string;
     text?: string;
     error?: string;
     loading?: boolean;
   }>({});
+  useEffect(() => {
+    const url = state.url;
+    if (!url) return;
+    const timer = setTimeout(() => setState({}), 5 * 60 * 1000);
+    return () => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+    };
+  }, [state.url]);
   const label =
-    file.kind === "admin_copy"
-      ? "Your CIPC copy"
-      : file.kind === "owner_upload"
-        ? "Owner's document"
-        : file.kind === "visit_photo"
-          ? "Visit photo"
-          : "Attachment";
+    file.kind === "applicant_id"
+      ? "Applicant ID"
+      : file.kind === "director_id"
+        ? "Listed director ID"
+        : file.kind === "admin_copy"
+          ? "Official CIPC disclosure"
+          : file.kind === "owner_upload"
+            ? "Submitted CIPC document"
+            : file.kind === "visit_photo"
+              ? "Visit photo"
+              : "Attachment";
 
   async function open() {
     setState({ loading: true });
-    const res = await fetchStaffEvidence(`/api/admin/business-verification/files/${file.id}`, {
-      cache: "no-store",
-    });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      return setState({ error: data.error ?? "Could not load the file." });
+    try {
+      const res = await fetchStaffEvidence(`/api/admin/business-verification/files/${file.id}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        return setState({ error: data.error ?? "Could not load the file." });
+      }
+      if (res.headers.get("X-Quarantined")) return setState({ text: await res.text() });
+      setState({ url: URL.createObjectURL(await res.blob()) });
+      onOpened();
+    } catch {
+      setState({ error: "Could not open the file. Try again." });
     }
-    if (res.headers.get("X-Quarantined")) return setState({ text: await res.text() });
-    setState({ url: URL.createObjectURL(await res.blob()) });
   }
 
   return (
@@ -235,6 +225,11 @@ function FileViewer({ file }: { file: Detail["files"][number] }) {
           {file.revision_count && file.revision_count > 1 ? ` · saved ${file.revision_count}×` : ""}
         </span>
         {file.quarantined && <span className="font-semibold text-destructive">Quarantined</span>}
+        {state.url && (
+          <Button size="sm" variant="outline" className="ml-auto" onClick={() => setState({})}>
+            Close
+          </Button>
+        )}
         {file.purged_at ? (
           <span className="text-muted-foreground">Deleted (retention)</span>
         ) : (
@@ -244,6 +239,7 @@ function FileViewer({ file }: { file: Detail["files"][number] }) {
               size="sm"
               variant="outline"
               className="ml-auto h-9"
+              aria-label={"View " + label}
               onClick={open}
               disabled={state.loading}
             >
@@ -310,7 +306,7 @@ function Compare({ detail }: { detail: Detail }) {
         .join(", ") || null,
     ],
     [
-      "Owner on director list",
+      "Applicant on director list",
       detail.ownerMatchOnUpload ? `Yes — ${detail.ownerMatchOnUpload}` : "No",
       copy
         ? copy.directors.find((d) => d.isOwner)?.name
@@ -339,7 +335,7 @@ function Compare({ detail }: { detail: Detail }) {
               className={cn(
                 "border-t",
                 (differs.has(field) ||
-                  (field === "Owner on director list" && differs.has("Directors"))) &&
+                  (field === "Applicant on director list" && differs.has("Directors"))) &&
                   "bg-meaning-bad/10"
               )}
             >
@@ -369,7 +365,8 @@ function Compare({ detail }: { detail: Detail }) {
             </>
           ) : (
             <>
-              <Check aria-hidden="true" className="h-4 w-4" /> All match.
+              <Check aria-hidden="true" className="h-4 w-4" /> No differences detected in the fields
+              read. Check the originals.
             </>
           )}
         </p>
@@ -401,37 +398,40 @@ function AdminCopyForm({
     form.set("file", file);
     if (reference.trim()) form.set("cipcReference", reference.trim());
     form.set("expectedUpdatedAt", detail.updatedAt);
-    const res = await fetch(`/api/admin/business-verification/${detail.id}/admin-copy`, {
-      method: "POST",
-      headers: withCsrfHeaders(),
-      body: form,
-    });
-    setBusy(false);
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      return setError(data.error ?? "Upload failed.");
+    try {
+      const res = await fetch(`/api/admin/business-verification/${detail.id}/admin-copy`, {
+        method: "POST",
+        headers: withCsrfHeaders(),
+        body: form,
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        return setError(data.error ?? "Upload failed.");
+      }
+      onDone();
+    } catch {
+      setError("Could not upload the CIPC copy. Please try again.");
+    } finally {
+      setBusy(false);
     }
-    onDone();
   }
 
   return (
     <div className="space-y-3">
       <ol className="list-decimal space-y-1 pl-5 text-sm">
         <li>
-          Open CIPC and search the company.{" "}
+          Sign in and search by registration number under BizProfile.{" "}
           <a
-            href="https://eservices.cipc.co.za/"
+            href="https://bizportal.gov.za/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 font-medium underline"
           >
-            CIPC eServices <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+            Open CIPC BizPortal <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
             <span className="sr-only">(opens in a new tab)</span>
           </a>
         </li>
-        <li>
-          Download the free disclosure (or the R30 disclosure if the free one has no ID numbers).
-        </li>
+        <li>Download the current disclosure showing the company status and directors.</li>
         <li>Attach it here unchanged. We compare it with the owner&apos;s document.</li>
       </ol>
       {detail.registrationNumber && (
@@ -440,8 +440,12 @@ function AdminCopyForm({
           variant="outline"
           className="h-9 gap-1.5"
           onClick={async () => {
-            await navigator.clipboard.writeText(detail.registrationNumber ?? "");
-            setCopied(true);
+            try {
+              await navigator.clipboard.writeText(detail.registrationNumber ?? "");
+              setCopied(true);
+            } catch {
+              setError("Select the registration number above and copy it manually.");
+            }
           }}
         >
           <Copy aria-hidden="true" className="h-3.5 w-3.5" />
@@ -632,14 +636,14 @@ function Decide({
   viewerId,
   canDecideSenior,
   blocked,
-  blockedReason,
+  unread,
   onDone,
 }: {
   detail: Detail;
   viewerId: string;
   canDecideSenior: boolean;
   blocked: boolean;
-  blockedReason: string | null;
+  unread: number;
   onDone: () => void;
 }) {
   const [inBusiness, setInBusiness] = useState(false);
@@ -728,20 +732,42 @@ function Decide({
 
   return (
     <div className="space-y-4">
-      {blockedReason && <p className="rounded-xl bg-muted p-3 text-sm">{blockedReason}</p>}
+      {unread > 0 && (
+        <p role="status" className="rounded-xl bg-muted p-3 text-sm">
+          Open the remaining {unread} {unread === 1 ? "file" : "files"} above before approval.
+        </p>
+      )}
 
       {exceptionPending ? (
         <div className="space-y-2 rounded-xl border border-brand-gold-300 p-3 text-sm">
           <p className="font-semibold">Exception proposed — needs a second reviewer</p>
           <p>{exception?.reason}</p>
           {canDecideSenior && exception?.proposedBy !== viewerId ? (
-            <Button
-              className="h-11"
-              disabled={busy !== null || blocked}
-              onClick={() => run("confirm_exception")}
-            >
-              Confirm exception and approve
-            </Button>
+            <>
+              <label className="flex gap-2">
+                <input
+                  type="checkbox"
+                  checked={ownerConfirmed}
+                  onChange={(e) => setOwnerConfirmed(e.target.checked)}
+                />
+                I checked the ID, both company records and In Business status.
+              </label>
+              <Button
+                className="h-11"
+                disabled={
+                  unread > 0 ||
+                  !ownerConfirmed ||
+                  busy !== null ||
+                  blocked ||
+                  !!detail.evidence?.unwaivable.length
+                }
+                onClick={() =>
+                  run("confirm_exception", { checks: { inBusiness: true, ownerConfirmed } })
+                }
+              >
+                Confirm exception and approve
+              </Button>
+            </>
           ) : (
             <p className="text-muted-foreground">
               A different governance controller or admin must confirm it.
@@ -780,8 +806,8 @@ function Decide({
                   className="h-4 w-4"
                 />
                 {detail.route === "representative"
-                  ? "The representative is confirmed (work email and call-back)"
-                  : "The owner is an active director or member"}
+                  ? "I matched the applicant ID to the profile and the director ID to both company records. Email and callback confirmed."
+                  : "I matched the applicant ID to the profile and both company records as an active director or member."}
               </label>
             </fieldset>
           )}
@@ -798,6 +824,7 @@ function Decide({
               busy !== null ||
               blocked ||
               !waitingOnStaff ||
+              unread > 0 ||
               missing.length > 0 ||
               (!isLink && (!inBusiness || !ownerConfirmed))
             }
@@ -853,7 +880,7 @@ function Decide({
               <Button
                 variant="ghost"
                 className="h-11"
-                disabled={busy !== null || blocked || note.trim().length < 10}
+                disabled={busy !== null || blocked || unread > 0 || note.trim().length < 10}
                 onClick={() => run("propose_exception", { note })}
               >
                 Propose exception
@@ -861,8 +888,7 @@ function Decide({
             )}
         </div>
         <p className="text-xs text-muted-foreground">
-          The note is sent to the owner. An exception can cover only a missing director match or
-          company status, and needs a second, senior reviewer.
+          The applicant sees this note. Never include ID numbers or private contact details.
         </p>
       </div>
       {error && (
@@ -934,75 +960,119 @@ export function CaseReview({
   const router = useRouter();
   const [, startTransition] = useTransition();
   const refresh = () => startTransition(() => router.refresh());
+  const [opened, setOpened] = useState<string[]>([]);
   const { blocked, blockedReason } = useQueueClaim("business_verification", detail.id);
   const open = detail.status === "pending" || detail.status === "info_requested";
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr),22rem]">
-      <div className="space-y-4">
-        <div
-          className={cn(
-            "rounded-2xl border p-4 text-sm",
-            detail.suggestion.action === "approve"
-              ? "border-meaning-ok/40 bg-meaning-ok/10"
-              : "border-meaning-warn/40 bg-meaning-warn/10"
-          )}
-        >
-          <p className="text-xs font-semibold uppercase tracking-wide opacity-70">
-            Suggestion — you decide
-          </p>
-          <p className="font-medium">{detail.suggestion.text}</p>
+    <div className="space-y-4">
+      <Section title="Applicant and business">
+        <div className="flex flex-wrap items-start justify-between gap-3 text-sm">
+          <div>
+            <p className="font-semibold">
+              {detail.owner.legalName ?? detail.owner.displayName ?? "Applicant"}
+            </p>
+            <p>
+              {detail.owner.displayName} ·{" "}
+              {detail.owner.idReviewed ? "Account ID reviewed" : "Account ID review needed"}
+            </p>
+            {detail.owner.joinedAt && (
+              <p>
+                Member since{" "}
+                {new Date(detail.owner.joinedAt).toLocaleDateString("en-ZA", {
+                  month: "long",
+                  year: "numeric",
+                })}
+              </p>
+            )}
+            {detail.owner.bio && (
+              <p className="max-w-md break-words text-muted-foreground">{detail.owner.bio}</p>
+            )}
+            {detail.kind === "cipc" && (
+              <p>
+                {detail.route === "representative"
+                  ? "Company representative"
+                  : "Director or member"}
+              </p>
+            )}
+          </div>
+          <div>
+            <p className="font-semibold">{detail.business?.business_name}</p>
+            <p>
+              {[detail.business?.location_city, detail.business?.location_province]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+            <p>{detail.registrationNumber}</p>
+            {detail.business?.status === "live" && (
+              <a
+                href={"/mzansi-business/" + detail.business.id}
+                className="font-medium underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View business profile
+              </a>
+            )}
+          </div>
+          <ClaimBadge type="business_verification" id={detail.id} />
         </div>
-
-        {detail.findings.length > 0 && (
-          <Section title="What we found">
-            <ul className="space-y-2">
-              {detail.findings.map((f) => {
-                const s = SEVERITY[f.severity];
-                return (
-                  <li
-                    key={f.code}
-                    className={cn("flex gap-2 rounded-xl border p-3 text-sm", s.cls)}
-                  >
-                    <s.icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                    <div>
-                      <p className="font-semibold">
-                        <span className="sr-only">{s.label}: </span>
-                        {f.title}
-                      </p>
-                      <p>{f.detail}</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </Section>
+        {open && blockedReason && <p className="mt-2 text-sm">{blockedReason}</p>}
+        {detail.kind === "cipc_link" && (
+          <p className="text-sm">
+            Check that this profile represents{" "}
+            {detail.evidence?.registeredName ?? "the verified company"} before linking the badge.
+          </p>
         )}
-
-        {detail.kind === "cipc" && (
-          <Section title="Compare with CIPC">
-            <Compare detail={detail} />
-          </Section>
-        )}
-
+      </Section>
+      <div className="space-y-4">
         {detail.kind === "cipc" && open && (
-          <Section title="Check CIPC yourself">
+          <Section title="1. Look up the company">
             <AdminCopyForm detail={detail} onDone={refresh} blocked={blocked} />
           </Section>
         )}
-
-        <Section title="Documents">
-          {detail.files.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No files on this case.</p>
-          ) : (
-            <ul className="space-y-2">
+        {detail.files.length > 0 && (
+          <Section
+            title={
+              detail.kind === "cipc"
+                ? "2. Compare the original documents"
+                : "Photos and attachments"
+            }
+          >
+            <ul className="grid gap-2 lg:grid-cols-2">
               {detail.files.map((f) => (
-                <FileViewer key={f.id} file={f} />
+                <FileViewer
+                  key={f.id}
+                  file={f}
+                  onOpened={() =>
+                    setOpened((list) => (list.includes(f.id) ? list : [...list, f.id]))
+                  }
+                />
               ))}
             </ul>
-          )}
-        </Section>
-
+            <p className="text-xs text-muted-foreground">
+              Private previews close after five minutes. Keep ID numbers out of notes and messages.
+            </p>
+          </Section>
+        )}
+        {detail.kind === "cipc" && (
+          <Section title="3. Check the captured details">
+            <Compare detail={detail} />
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <DirectorMatches title="Submitted directors" directors={detail.parsed.directors} />
+              {detail.adminCopy && (
+                <DirectorMatches
+                  title="Official directors"
+                  directors={detail.adminCopy.directors}
+                />
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              “Same ID” compares the account’s identity code with the CIPC record. Check the
+              uploaded ID visually.
+            </p>
+          </Section>
+        )}
         {detail.kind === "seen" && (
           <Section
             title={(detail.seen as SeenState | null)?.method === "visit" ? "Visit" : "Video check"}
@@ -1033,60 +1103,40 @@ export function CaseReview({
         )}
 
         {detail.kind === "cipc" && open && (
-          <Section title="Registered office">
+          <details>
+            <summary className="cursor-pointer text-sm font-medium">
+              Correct the registered office
+            </summary>
             <OfficeForm key={detail.updatedAt} detail={detail} onDone={refresh} blocked={blocked} />
-          </Section>
+          </details>
         )}
 
-        <Section title="Messages">
+        <details open={!!detail.messages.length || detail.status === "info_requested"}>
+          <summary className="cursor-pointer font-medium">
+            Messages ({detail.messages.length})
+          </summary>
           <Messages detail={detail} onDone={refresh} />
-        </Section>
+        </details>
       </div>
 
       <div className="space-y-4">
-        <Section title="Identity match">
-          <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-sm">
-            <dt className="text-muted-foreground">Username</dt>
-            <dd>{detail.owner.displayName ?? "—"}</dd>
-            <dt className="text-muted-foreground">Name on ID</dt>
-            <dd>{detail.owner.legalName ?? "—"}</dd>
-            <dt className="text-muted-foreground">ID reviewed</dt>
-            <dd>{detail.owner.idReviewed ? "Yes" : "No"}</dd>
-            <dt className="text-muted-foreground">Route</dt>
-            <dd>
-              {detail.route === "representative"
-                ? "Company representative"
-                : detail.kind === "cipc_link"
-                  ? "Linked profile"
-                  : "Director"}
-            </dd>
-          </dl>
-          <DirectorMatches title="Owner's upload" directors={detail.parsed.directors} />
-          {detail.adminCopy && (
-            <DirectorMatches title="Your CIPC copy" directors={detail.adminCopy.directors} />
-          )}
-          <p className="text-xs text-muted-foreground">
-            ID numbers are never stored or shown; &ldquo;Same ID&rdquo; compares a one-way hash of
-            the owner&apos;s reviewed ID with each director&apos;s.
-          </p>
-        </Section>
-
         <Section title="Decision">
-          <div className="flex items-center gap-2">
-            <ClaimBadge type="business_verification" id={detail.id} />
-          </div>
           <Decide
+            key={detail.updatedAt}
             detail={detail}
             viewerId={viewerId}
             canDecideSenior={canDecideSenior}
             blocked={blocked}
-            blockedReason={blockedReason}
+            unread={
+              detail.kind === "cipc" ? detail.files.filter((f) => !opened.includes(f.id)).length : 0
+            }
             onDone={refresh}
           />
         </Section>
 
         {detail.accessLog.length > 0 && (
-          <Section title="Recent file views">
+          <details>
+            <summary className="cursor-pointer text-sm font-medium">Recent review activity</summary>
             <ul className="space-y-1 text-xs text-muted-foreground">
               {detail.accessLog.map((a) => (
                 <li key={`${a.actor_id}-${a.created_at}`}>
@@ -1096,7 +1146,7 @@ export function CaseReview({
                 </li>
               ))}
             </ul>
-          </Section>
+          </details>
         )}
       </div>
     </div>

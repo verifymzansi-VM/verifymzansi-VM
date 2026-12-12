@@ -50,6 +50,8 @@ export type CaseDetail = {
   } | null;
   owner: {
     displayName: string | null;
+    bio?: string | null;
+    joinedAt?: string | null;
     legalName: string | null;
     idReviewed: boolean;
     hasIdHash: boolean;

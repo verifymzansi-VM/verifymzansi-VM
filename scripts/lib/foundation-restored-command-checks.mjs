@@ -759,14 +759,14 @@ export async function testBusinessReviewCommands(world) {
     sql(`select updated_at from private.frontend_business_checks where id='${id}';`);
 
   // ------------------------------------------------------------------ Seen
+  const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
   const seen = await call(
     "request_frontend_business_seen",
     {
       p_business: business.id,
-      p_method: "visit",
-      p_slots: ["Friday morning"],
+      p_method: "video",
+      p_slots: [hour],
       p_consent: true,
-      p_address: "Synthetic private street address",
     },
     owner
   );
@@ -842,7 +842,7 @@ export async function testBusinessReviewCommands(world) {
     {
       p_case: seenCase,
       p_expected: updatedAt(seenCase),
-      p_scheduled: new Date(Date.now() + 86400000).toISOString(),
+      p_scheduled: hour,
       p_generation: lease.claim_generation,
       p_nonce: lease.claim_nonce,
     },
@@ -855,7 +855,7 @@ export async function testBusinessReviewCommands(world) {
       {
         p_case: seenCase,
         p_expected: updatedAt(seenCase),
-        p_scheduled: new Date(Date.now() + 86400000).toISOString(),
+        p_scheduled: hour,
         p_generation: lease.claim_generation,
         p_nonce: lease.claim_nonce,
       },
@@ -1017,6 +1017,12 @@ export async function testBusinessReviewCommands(world) {
     owner
   );
   const cipcCase = document.case_id;
+  const identity = await call(
+    "reserve_cipc_identity",
+    { p_case: cipcCase, p_kind: "applicant_id", p_digest: "7".repeat(64), p_mime: "image/jpeg" },
+    owner
+  );
+  await upload(identity.artifact_id, "7".repeat(64));
   await upload(document.artifact_id, "1".repeat(64));
   await call(
     "record_frontend_cipc_parse",
@@ -1072,6 +1078,8 @@ export async function testBusinessReviewCommands(world) {
   );
   refused(await decide(verifier, randomUUID()), 403, "42501");
   refused(await decide(owner), 403, "42501");
+  for (const file of (await call("get_frontend_cipc_case", { p_case: cipcCase }, verifier)).files)
+    await call("authorize_frontend_seen_file", { p_artifact: file.id, p_record: true }, verifier);
   const approved = await decide(verifier);
   assert.equal(approved.status, 200, JSON.stringify(approved.data));
   assert.equal(approved.data.status, "approved");

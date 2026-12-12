@@ -7,19 +7,21 @@ import { settleStaffCommand, staffCommandRefusal } from "@/lib/foundation/staff-
 
 const log = createLogger("BusinessVerificationSeenRequest");
 
-const schema = z
-  .object({
+import { isBookable } from "@/lib/business-verification/seen";
+const schema = z.union([
+  z.strictObject({
     method: z.enum(["video", "visit"]),
-    /** Where to visit: any trading location. Never shown publicly. */
-    address: z.string().trim().max(300).optional(),
-    slots: z.array(z.string().trim().min(3).max(80)).min(1).max(3),
+    slots: z.tuple([z.string().refine((v) => isBookable(v))]),
     consentScreenshots: z.literal(true),
-  })
-  .refine((v) => v.method === "video" || (v.address && v.address.length >= 5), {
-    message: "Add the address we should visit",
-    path: ["address"],
-  });
-
+  }),
+  z.strictObject({ action: z.literal("alert"), enabled: z.boolean() }),
+  z.strictObject({
+    action: z.literal("respond"),
+    caseId: z.uuid(),
+    expectedUpdatedAt: z.iso.datetime({ offset: true }),
+    accept: z.boolean(),
+  }),
+]);
 /**
  * POST /api/businesses/[id]/verification/seen
  * The owner asks to be seen by VerifyMzansi: a live video call (default) or
@@ -37,7 +39,27 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     refusal: staffCommandRefusal,
     command: async (api, body) => {
       const id = z.uuid().parse((await params).id);
-      const input = schema.strict().parse(body);
+      const input = schema.parse(body);
+      if ("action" in input) {
+        const rpc =
+          input.action === "alert"
+            ? api.rpc(
+                "set_visit_alert",
+                { p_business: id, p_enabled: input.enabled },
+                { get: false }
+              )
+            : api.rpc(
+                "answer_seen_proposal",
+                {
+                  p_business: id,
+                  p_case: input.caseId,
+                  p_expected: input.expectedUpdatedAt,
+                  p_accept: input.accept,
+                },
+                { get: false }
+              );
+        return settleStaffCommand(rpc, z.strictObject({ ok: z.literal(true) }));
+      }
       return settleStaffCommand(
         api.rpc(
           "request_frontend_business_seen",
@@ -46,7 +68,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             p_method: input.method,
             p_slots: input.slots,
             p_consent: input.consentScreenshots,
-            ...(input.method === "visit" && input.address ? { p_address: input.address } : {}),
           },
           { get: false }
         ),

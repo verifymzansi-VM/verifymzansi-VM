@@ -23,6 +23,13 @@ UNION ALL
     'application/pdf'::text AS mime,
     d.source AS kind
    FROM private.frontend_cipc_documents d
-  WHERE d.recorded_at IS NOT NULL;
+  WHERE d.recorded_at IS NOT NULL
+UNION ALL
+ SELECT cipc_identity_files.artifact_id,
+    cipc_identity_files.check_id,
+    cipc_identity_files.content_digest,
+    cipc_identity_files.mime,
+    cipc_identity_files.kind
+   FROM private.cipc_identity_files;
 alter view private.frontend_business_seen_files owner to postgres;
 revoke all on private.frontend_business_seen_files from public;
