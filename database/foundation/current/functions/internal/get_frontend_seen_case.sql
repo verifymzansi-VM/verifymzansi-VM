@@ -31,7 +31,7 @@ begin
     'owner',jsonb_build_object('displayName',internal.profile_public_name(pr.display_name),'legalName',case when private_read then nullif(concat_ws(' ',pr.legal_first_name,pr.legal_last_name),'') end,
       'idReviewed',internal.frontend_business_identity_reviewed(x.owner_id)),
     'seen',jsonb_build_object('method',x.seen_method,'address',case when private_read then x.visit_address end,
-      'slots',case when private_read then x.available_slots end,'assignedTo',x.assigned_to,'scheduledFor',x.scheduled_for,
+      'proposedFor',case when private_read then x.proposed_for end,'slots',case when private_read then x.available_slots end,'assignedTo',x.assigned_to,'scheduledFor',x.scheduled_for,
       'photos',case when private_read then coalesce((select jsonb_agg(jsonb_build_object('fileId',ph.artifact_id,'by',ph.verifier_id,'takenAt',ph.created_at,
         'lat',ph.latitude,'lng',ph.longitude) order by ph.created_at,ph.artifact_id) from private.frontend_business_seen_photos ph
         where ph.artifact_id=any(ids)),'[]'::jsonb) else '[]'::jsonb end,

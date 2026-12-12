@@ -12,13 +12,20 @@ begin
   x:=internal.lock_frontend_seen_case(p_case);actor:=internal.staff_actor('case:claim');now_at:=clock_timestamp();
   if x.owner_id=actor then raise exception 'self review is not allowed' using errcode='42501';end if;
   if x.updated_at is distinct from p_expected or x.visit_report is not null then raise exception 'business check changed' using errcode='PT409';end if;
-  if p_scheduled is null or not isfinite(p_scheduled) or p_scheduled<now_at-interval '1 hour' then raise exception 'choose a future check time' using errcode='22023';end if;
+  perform internal.check_seen_conflict(x,actor,p_scheduled);
   if x.assigned_to is distinct from actor then
     if x.assigned_to is not null then perform internal.staff_actor('decision:approve');end if;
     select * into c from private.evidence_cases where id=x.id;
     perform internal.assert_evidence_claim(c,actor,p_generation,p_nonce);
   end if;
-  update private.frontend_business_checks set assigned_to=actor,scheduled_for=p_scheduled,updated_at=now_at where id=x.id;
+  if x.scheduled_for is null and x.available_slots=array[to_char(p_scheduled at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')] then
+    update private.frontend_business_checks set assigned_to=actor,scheduled_for=p_scheduled,proposed_for=null,proposed_by=null,updated_at=now_at where id=x.id;
+  else
+    if x.scheduled_for=p_scheduled or x.proposed_for=p_scheduled then raise exception 'choose another hour' using errcode='PT409';end if;
+    update private.frontend_business_checks set proposed_by=actor,proposed_for=p_scheduled,updated_at=now_at where id=x.id;
+    insert into private.frontend_business_check_messages(check_id,author_id,author_role,body)
+      values(x.id,actor,'staff','Can you make a one-hour check on '||to_char(p_scheduled at time zone 'Africa/Johannesburg','DD Mon YYYY at HH24:MI')||' SAST? Open the booking to respond.');
+  end if;
   perform internal.staff_actor('case:claim');
   return jsonb_build_object('ok',true,'updatedAt',now_at);
 end$function$;

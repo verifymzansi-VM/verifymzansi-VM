@@ -1,0 +1,276 @@
+import assert from "node:assert/strict";
+import { replaySteps } from "./lib/foundation-replay.mjs";
+import { startLintDatabase, applySteps } from "./lib/foundation-sql-lint.mjs";
+import { createChecks, openAreaWorld } from "./lib/foundation-sql-checks.mjs";
+import {
+  createTrustedPostingFixture,
+  publishFixtureBusiness,
+} from "./lib/foundation-trusted-posting-fixture.mjs";
+
+const database = await startLintDatabase();
+const checks = createChecks();
+let area;
+try {
+  applySteps(database, replaySteps().steps);
+  area = await openAreaWorld(database, checks, { createTrustedPostingFixture });
+  const { call, rpc, sql, fixture, admin, reviewer } = area;
+  const owner = await area.createUser("fresh-applicant"),
+    other = await area.createUser("another-applicant");
+  const ready = await fixture.ready(owner);
+  await fixture.ready(other);
+  const post = await publishFixtureBusiness({
+    call,
+    sql,
+    owner,
+    reviewer,
+    title: "Synthetic company checks",
+  });
+  const business = { p_business: post.id };
+  const version = (id) =>
+    sql(`select updated_at from private.frontend_business_checks where id='${id}'`);
+  const state = () => call("get_my_frontend_business_review_state", business, owner);
+  const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
+  const next = hour.replace("T08:", "T14:");
+  const booking = { ...business, p_consent: true, p_method: "visit", p_slots: [hour] };
+  await checks.check("saved address, coverage and one-time owner notice", async () => {
+    sql(`insert into private.post_presentations(post_id,data) values('${post.id}','{"location_address":"1 Synthetic Street"}')
+    on conflict(post_id) do update set data=private.post_presentations.data||excluded.data`);
+    // LIM-F-request_frontend_business_seen-2
+    assert.equal((await state()).visits.address, "1 Synthetic Street");
+    assert.equal((await state()).visits.available, false);
+    assert.equal((await rpc("request_frontend_business_seen", booking, owner)).status, 409);
+    await call("set_visit_alert", { ...business, p_enabled: true }, owner);
+    const city = { p_city: "gp_johannesburg", p_enabled: true };
+    assert.equal((await rpc("set_visit_coverage", city, other)).status, 403);
+    await call("set_visit_coverage", city, admin);
+    await call("set_visit_coverage", city, admin);
+    const notices = await call(
+      "list_my_frontend_notices",
+      { p_limit: 50, p_unread: false, p_before: null },
+      owner
+    );
+    assert.equal(notices.items.filter((x) => x.visit_available).length, 1);
+    assert.equal((await state()).visits.alert, false);
+  });
+  await checks.check(
+    "one future hour, different proposal requires current applicant acceptance",
+    async () => {
+      // LIM-F-validate_seen_hour
+      for (const p_slots of [
+        [hour.replace("T08", "T07")],
+        [hour.replace("T08", "T15")],
+        [new Date(Date.parse(hour) + 30 * 86400000).toISOString()],
+        ["morning"],
+        [hour, next],
+        ["2001-01-01T08:00:00.000Z"],
+      ])
+        assert.notEqual(
+          (await rpc("request_frontend_business_seen", { ...booking, p_slots }, owner)).status,
+          200
+        );
+      const { caseId: id } = await call("request_frontend_business_seen", booking, owner);
+      const lease = await call("claim_evidence_case", { p_case_id: id }, reviewer);
+      const schedule = () =>
+        call(
+          "schedule_frontend_seen_check",
+          {
+            p_case: id,
+            p_expected: version(id),
+            p_scheduled: next,
+            p_generation: lease.claim_generation,
+            p_nonce: lease.claim_nonce,
+          },
+          reviewer
+        );
+      const before = version(id);
+      await schedule();
+      let item = (await state()).cases.find((x) => x.id === id);
+      assert.equal(item.seenScheduledFor, null);
+      assert.equal(new Date(item.proposedFor).toISOString(), next);
+      const body = { ...business, p_case: id, p_expected: item.updatedAt, p_accept: true };
+      assert.notEqual((await rpc("answer_seen_proposal", body, other)).status, 200);
+      assert.equal(
+        (await rpc("answer_seen_proposal", { ...body, p_expected: before }, owner)).status,
+        409
+      );
+      await call("answer_seen_proposal", { ...body, p_accept: false }, owner);
+      assert.equal((await state()).cases.find((x) => x.id === id).proposedFor, null);
+      await schedule();
+      await call("answer_seen_proposal", { ...body, p_expected: version(id) }, owner);
+      item = (await state()).cases.find((x) => x.id === id);
+      assert.equal(new Date(item.seenScheduledFor).toISOString(), next);
+    }
+  );
+  const number = "2020/123456/07";
+  const upload = async (file, digit) =>
+    call(
+      "complete_evidence_upload",
+      {
+        p_artifact: file.artifact_id,
+        p_stored_sha256: "e".repeat(64),
+        p_content_sha256: digit.repeat(64),
+        p_size: 128,
+      },
+      null,
+      true
+    );
+  const parse = (file, actor) =>
+    call(
+      "record_frontend_cipc_parse",
+      {
+        p_actor: actor.id,
+        p_session: actor.session,
+        p_artifact: file.artifact_id,
+        p_summary: {
+          registrationNumber: number,
+          registeredName: "Synthetic Company",
+          docType: "full_disclosure",
+          enterpriseStatus: "In Business",
+          registeredOfficeLines: [],
+          registeredOffice: null,
+        },
+        p_directors: [
+          {
+            name: "Synthetic Person",
+            role: "Director",
+            fingerprint: sql(
+              `select identity_hmac from private.accepted_identity_facts where id='${ready.factId}'`
+            ),
+          },
+        ],
+      },
+      null,
+      true
+    );
+  const start = async (route) => {
+    const file = await call(
+      "reserve_frontend_cipc_document",
+      { ...business, p_number: number, p_route: route, p_office: false, p_digest: "1".repeat(64) },
+      owner
+    );
+    const id = file.case_id;
+    const args = {
+      p_case: id,
+      p_kind: "applicant_id",
+      p_digest: "2".repeat(64),
+      p_mime: "image/jpeg",
+    };
+    assert.notEqual((await rpc("reserve_cipc_identity", args, other)).status, 200);
+    const identity = await call("reserve_cipc_identity", args, owner);
+    await upload(identity, "2");
+    await upload(file, "1");
+    await parse(file, owner);
+    return { id, identity };
+  };
+  await checks.check(
+    "representative missing director ID stays blocked and expired files enter the deletion queue",
+    async () => {
+      const { id, identity } = await start("representative");
+      assert.equal((await state()).cases.find((x) => x.id === id).needsDocuments, true);
+      assert.equal(
+        sql(
+          `select bool_and(retain_until=created_at+interval '30 days') from private.evidence_artifacts where case_id='${id}'`
+        ),
+        "t"
+      );
+      sql(
+        `update private.evidence_artifacts set retain_until=now()-interval '1 day' where case_id='${id}'`
+      );
+      const claimed = await call("claim_evidence_cleanup", { p_limit: 100 }, null, true);
+      assert.ok(claimed.some((x) => x.artifact_id === identity.artifact_id));
+      assert.equal(
+        sql(`select count(*) from private.frontend_cipc_documents where check_id='${id}'`),
+        "0"
+      );
+      await call("withdraw_frontend_business_check", { ...business, p_case: id }, owner);
+    }
+  );
+  await checks.check(
+    "only claimed staff see ID, and deleting the original check leaves a reusable company",
+    async () => {
+      const { id, identity } = await start("director");
+      const detail = () => call("get_frontend_cipc_case", { p_case: id }, reviewer);
+      assert.deepEqual((await detail()).files, []);
+      const lease = await call("claim_evidence_case", { p_case_id: id }, reviewer);
+      assert.deepEqual((await detail()).files.map((f) => f.kind).sort(), [
+        "applicant_id",
+        "owner_upload",
+      ]);
+      const view = { p_artifact: identity.artifact_id, p_record: true };
+      assert.notEqual((await rpc("authorize_frontend_seen_file", view, admin)).status, 200);
+      await call("authorize_frontend_seen_file", view, reviewer);
+      const scope = {
+        p_case: id,
+        p_generation: lease.claim_generation,
+        p_nonce: lease.claim_nonce,
+      };
+      const official = await call(
+        "reserve_frontend_cipc_official",
+        { ...scope, p_expected: version(id), p_digest: "3".repeat(64) },
+        reviewer
+      );
+      await upload(official, "3");
+      await parse(official, reviewer);
+      assert.equal(
+        (
+          await rpc(
+            "decide_frontend_cipc",
+            { ...scope, p_action: "approve", p_confirmed: true, p_expected: version(id) },
+            reviewer
+          )
+        ).status,
+        409
+      );
+      for (const file of (await call("get_frontend_cipc_case", { p_case: id }, reviewer)).files)
+        await call(
+          "authorize_frontend_seen_file",
+          { p_artifact: file.id, p_record: true },
+          reviewer
+        );
+      assert.equal((await detail()).evidence.ready, true);
+      await call(
+        "decide_frontend_cipc",
+        { ...scope, p_action: "approve", p_confirmed: true, p_expected: version(id) },
+        reviewer
+      );
+      assert.equal((await state()).stickers.cipc.registrationNumber, number);
+      assert.equal(
+        sql(
+          `select bool_and(retain_until<=created_at+interval '30 days') from private.evidence_artifacts where case_id='${id}'`
+        ),
+        "t"
+      );
+      sql(`delete from private.frontend_business_checks where id='${id}'`);
+      const company = (await state()).linkable[0];
+      assert.equal(company.registrationNumber, number);
+      const link = await call(
+        "request_frontend_cipc_recheck",
+        { ...business, p_source: company.businessId },
+        owner
+      );
+      const l = await call("claim_evidence_case", { p_case_id: link.caseId }, reviewer);
+      await call(
+        "decide_frontend_cipc",
+        {
+          p_case: link.caseId,
+          p_expected: version(link.caseId),
+          p_generation: l.claim_generation,
+          p_nonce: l.claim_nonce,
+          p_action: "approve",
+        },
+        reviewer
+      );
+      assert.equal((await state()).stickers.cipc.registrationNumber, number);
+      sql(
+        `insert into private.account_closures(user_id,closed_at,evidence_delete_after) values('${owner.id}',now(),now()+interval '90 days')`
+      );
+      assert.equal(
+        sql(`select count(*) from private.account_companies where owner_id='${owner.id}'`),
+        "0"
+      );
+    }
+  );
+} finally {
+  area?.close();
+  await database.stop();
+}

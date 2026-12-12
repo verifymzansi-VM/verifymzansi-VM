@@ -135,6 +135,14 @@ export async function readMyBusinessChecks(api: FoundationAuthenticatedApi, busi
     Promise.resolve(response),
     z.strictObject({
       business: z.strictObject({ id: z.literal(businessId), name: z.string().nullable() }),
+      visits: z
+        .strictObject({
+          city: z.string().nullable(),
+          available: z.boolean(),
+          address: z.string().max(300).nullable(),
+          alert: z.boolean(),
+        })
+        .optional(),
       stickers: z.strictObject({
         idReviewed: z.boolean(),
         seen: seen.nullable(),
@@ -164,6 +172,10 @@ export async function readMyBusinessChecks(api: FoundationAuthenticatedApi, busi
             createdAt: date,
             decidedAt: date.nullable(),
             expiresAt: date.nullable(),
+            requestedFor: date.nullable().optional(),
+            proposedFor: date.nullable().optional(),
+            updatedAt: date.optional(),
+            needsDocuments: z.boolean().optional(),
             seenMethod: method.nullable(),
             seenScheduledFor: date.nullable(),
             representative: z
@@ -244,6 +256,16 @@ export function readStaffSeenQueue(api: FoundationAuthenticatedApi, actor: strin
     api.rpc("get_frontend_business_review_queue", { p_tab: tab }, { get: false }),
     z.strictObject({
       actor_id: z.literal(actor),
+      cities: z
+        .array(
+          z.strictObject({
+            id: z.string(),
+            label: z.string(),
+            enabled: z.boolean(),
+            waiting: count,
+          })
+        )
+        .optional(),
       counts: z.strictObject({
         review: count,
         representatives: count,
@@ -311,6 +333,7 @@ export function readStaffSeenCase(api: FoundationAuthenticatedApi, id: string) {
           slots: z.array(z.string().max(80)).max(3).nullable(),
           assignedTo: z.uuid().nullable(),
           scheduledFor: date.nullable(),
+          proposedFor: date.nullable().optional(),
           photos: z.array(visitPhotoReceipt).max(12),
           report: visitReport.nullable(),
         }),

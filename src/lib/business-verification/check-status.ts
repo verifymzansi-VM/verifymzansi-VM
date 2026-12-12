@@ -17,6 +17,8 @@ export type CheckCase = {
   decidedAt: string | null;
   expiresAt: string | null;
   seenMethod?: string | null;
+  proposedFor?: string | null;
+  needsDocuments?: boolean;
   seenScheduledFor?: string | null;
   representative?: { emailVerified: boolean } | null;
 };
@@ -58,6 +60,8 @@ export type CheckStatus = {
   submittedAt: string | null;
   /** Waiting for the owner to confirm their work email (representative route). */
   workEmail: boolean;
+  proposedFor?: string | null;
+  needsDocuments?: boolean;
   /** Owner-facing reason for the last decision, if any. */
   reason: string | null;
   /** The note our team wrote with that decision, if any. */
@@ -138,7 +142,15 @@ export function deriveCheckStatus(
       newest.representative?.emailVerified !== true;
     return {
       ...base,
-      state: newest.status === "info_requested" || workEmail ? "needs_you" : "in_review",
+      proposedFor: newest.proposedFor,
+      needsDocuments: newest.needsDocuments,
+      state:
+        newest.status === "info_requested" ||
+        newest.proposedFor ||
+        newest.needsDocuments ||
+        workEmail
+          ? "needs_you"
+          : "in_review",
       linked: newest.kind === "cipc_link" || base.linked,
       scheduledFor: newest.seenScheduledFor ?? null,
       submittedAt: newest.createdAt,
@@ -226,7 +238,7 @@ export function checkDetail(kind: BusinessCheckKind, status: CheckStatus): strin
   switch (status.state) {
     case "done": {
       const parts = [`Checked ${formatCheckDate(status.checkedAt)}`];
-      if (status.linked) parts.push("renews with your main company profile");
+      if (status.linked) parts.push("linked to a verified company on your account");
       else if (status.renewSoon && status.expiresAt)
         parts.push(`renew by ${formatCheckDate(status.expiresAt)}`);
       return parts.join(" · ");
@@ -235,10 +247,13 @@ export function checkDetail(kind: BusinessCheckKind, status: CheckStatus): strin
       if (kind === "seen")
         return status.scheduledFor
           ? `${status.method === "visit" ? "Visit" : "Video call"} booked for ${formatCheckDate(status.scheduledFor, true)}`
-          : "We'll book a time from the options you gave";
+          : "Waiting for confirmation of your requested hour";
       if (status.linked) return "We're confirming it's the same company";
       return `Sent ${formatCheckDate(status.submittedAt)} · usually 1 business day`;
     case "needs_you":
+      if (status.needsDocuments) return "Please send fresh registration and ID documents";
+      if (status.proposedFor)
+        return "Review the proposed time for " + formatCheckDate(status.proposedFor, true);
       return status.workEmail
         ? "Confirm your work email to continue"
         : "Our team needs something from you";
@@ -263,7 +278,9 @@ export function checkDetail(kind: BusinessCheckKind, status: CheckStatus): strin
     case "locked":
       return "Available once your ID is reviewed";
     case "not_started":
-      return kind === "cipc" ? "Upload your CIPC document" : "Book a short video call or visit";
+      return kind === "cipc"
+        ? "Upload your CIPC document and ID"
+        : "Book a short video call or visit";
   }
 }
 

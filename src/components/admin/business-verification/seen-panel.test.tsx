@@ -17,19 +17,19 @@ const base = {
 describe("SeenPanel", () => {
   it("shows the booking rows and form on an open case", () => {
     render(<SeenPanel {...base} seen={{ method: "visit", slots: [] }} />);
-    expect(screen.getByText("Owner's times")).toBeInTheDocument();
+    expect(screen.getByText("Requested hour")).toBeInTheDocument();
     expect(screen.getByText("Not yet")).toBeInTheDocument();
     expect(screen.getByText("Photos")).toBeInTheDocument();
-    expect(screen.getByLabelText("Book for")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /Date/ })).toBeInTheDocument();
   });
 
   it("shows only what is kept on a closed case whose details were cleared", () => {
     render(<SeenPanel {...base} open={false} seen={{ method: "visit", slots: [], photos: [] }} />);
     expect(screen.getByText("In-person visit")).toBeInTheDocument();
-    expect(screen.queryByText("Owner's times")).toBeNull();
+    expect(screen.queryByText("Requested hour")).toBeNull();
     expect(screen.queryByText("Booked")).toBeNull();
     expect(screen.queryByText("Photos")).toBeNull();
-    expect(screen.queryByLabelText("Book for")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /Date/ })).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("No visit details are kept for this case.")).toBeInTheDocument();
   });

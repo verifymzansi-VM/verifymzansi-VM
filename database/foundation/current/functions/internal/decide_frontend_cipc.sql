@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION internal.decide_frontend_cipc(p_case uuid, p_expected
  SET search_path TO 'pg_catalog'
 AS $function$
 declare actor uuid:=internal.staff_actor('verification:decide_routine');x private.frontend_business_checks;c private.evidence_cases;
-  d private.frontend_cipc_reviews;doc private.frontend_cipc_documents;root private.frontend_current_cipc_stickers;exception_row private.frontend_cipc_exceptions;
+  d private.frontend_cipc_reviews;doc private.frontend_cipc_documents;root private.current_account_companies;exception_row private.frontend_cipc_exceptions;
   now_at timestamptz;new_status text;note_text text;name text;role_text text;position_text text;office jsonb;expiry timestamptz;
 begin
   if p_action is null or p_action not in('approve','reject','request_info','propose_exception','confirm_exception','withdraw_exception')
@@ -39,21 +39,29 @@ begin
     perform internal.staff_actor('verification:decide_routine');return jsonb_build_object('caseId',x.id,'status','info_requested');
   end if;
   if p_action in('approve','propose_exception','confirm_exception') then
-    if p_action='approve' and x.kind<>'cipc_link' and p_confirmed is distinct from true
+    if p_action in ('approve','confirm_exception') and x.kind<>'cipc_link' and p_confirmed is distinct from true
       then raise exception 'confirm the official review findings' using errcode='22023';end if;
     if p_action<>'approve' and (x.kind<>'cipc' or d.route<>'director')
       then raise exception 'director name exception is unavailable for this case' using errcode='PT409';end if;
     perform pg_advisory_xact_lock(hashtextextended(d.registration_number,6509));
     if not internal.frontend_business_identity_reviewed(x.owner_id) or not exists(select 1 from private.current_account_access a where a.id=x.owner_id)
       then raise exception 'current reviewed owner required' using errcode='PT409';end if;
-    if exists(select 1 from private.frontend_current_cipc_stickers s where s.registration_number=d.registration_number and s.owner_id<>x.owner_id)
+    if exists(select 1 from private.account_companies s where s.registration_number=d.registration_number and s.owner_id<>x.owner_id and s.expires_at>statement_timestamp())
       then raise exception 'another owner already has this registration' using errcode='PT409';end if;
     if x.kind='cipc_link' then
-      select * into root from private.frontend_current_cipc_stickers s where s.business_id=d.linked_business_id and s.owner_id=x.owner_id
-        and s.registration_number=d.registration_number and s.kind='cipc';
+      select * into root from private.current_account_companies s where s.owner_id=x.owner_id
+        and s.registration_number=d.registration_number;
       if not found then raise exception 'source CIPC sticker changed or expired' using errcode='PT409';end if;
       name:=root.registered_name;role_text:=root.accepted_role;position_text:=root.position_title;office:=root.registered_office;expiry:=root.expires_at;
     else
+      if x.created_at+interval '30 days'<=now_at or not internal.cipc_files_ready(x.id) then raise exception 'current applicant documents required' using errcode='PT409';end if;
+      -- The reviewer must have fetched each current file under this claim.
+      -- A case summary logs several IDs together and cannot satisfy this check.
+      if exists(select 1 from private.frontend_business_seen_files f where f.check_id=x.id
+        and (f.artifact_id in (d.owner_file,d.official_file) or f.kind in ('applicant_id','director_id'))
+        and not exists(select 1 from private.evidence_access_log l where l.case_id=x.id and l.staff_id=actor
+          and l.claim_generation=c.claim_generation and l.artifact_ids=array[f.artifact_id]))
+        then raise exception 'review each current document' using errcode='PT409';end if;
       select e.* into doc from private.frontend_cipc_documents e join private.evidence_artifacts a on a.id=e.artifact_id
         where e.artifact_id=d.official_file and e.check_id=x.id and e.source='admin_copy' and e.actor_id<>x.owner_id
           and e.recorded_at is not null and a.state='clean' and a.content_sha256=e.content_digest
@@ -100,6 +108,13 @@ begin
     end if;
     update private.frontend_cipc_reviews set registered_name=name,accepted_role=role_text,position_title=position_text,registered_office=office where check_id=x.id;
     if x.kind='cipc' and d.use_registered_office then perform internal.apply_frontend_registered_office(x.business_id,x.owner_id,office);end if;
+    if x.kind='cipc' then
+      insert into private.account_companies(owner_id,registration_number,check_id,business_id,registered_name,accepted_role,position_title,decided_at,expires_at)
+        values(x.owner_id,d.registration_number,x.id,x.business_id,name,role_text,position_text,now_at,expiry)
+      on conflict(owner_id,registration_number) do update set check_id=excluded.check_id,business_id=excluded.business_id,
+        registered_name=excluded.registered_name,accepted_role=excluded.accepted_role,position_title=excluded.position_title,
+        decided_at=excluded.decided_at,expires_at=excluded.expires_at;
+    end if;
     new_status:='approved';
   else new_status:='rejected';end if;
   update private.frontend_business_checks set status=new_status,review_note=note_text,reviewed_by=actor,reason_code=p_reason,

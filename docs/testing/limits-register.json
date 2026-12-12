@@ -2633,7 +2633,7 @@
         {
           "file": "database/foundation/current/functions/internal/decide_frontend_seen_check.sql",
           "symbol": "internal.decide_frontend_seen_check",
-          "contains": "where p.check_id=x.id and p.verifier_id=x.report_by and a.state='clean' and a.content_sha256=p.content_digest)<3"
+          "contains": "where p.check_id=x.id and p.verifier_id=x.report_by and a.state='clean' and a.retain_until>now_at and a.content_sha256=p.content_digest)<3"
         }
       ],
       "tests": [
@@ -3735,7 +3735,7 @@
         {
           "file": "database/foundation/current/functions/internal/get_my_frontend_business_review_state.sql",
           "symbol": "internal.get_my_frontend_business_review_state",
-          "contains": "where s.owner_id=actor and s.business_id<>p_business order by p.title,s.business_id limit 100)x;"
+          "contains": "order by s.registered_name,s.registration_number limit 100)x;"
         }
       ],
       "tests": [
@@ -6301,7 +6301,7 @@
         {
           "file": "database/foundation/current/functions/internal/report_frontend_seen_check.sql",
           "symbol": "internal.report_frontend_seen_check",
-          "contains": "where p.check_id=x.id and p.verifier_id=actor and a.state='clean' and p.content_digest=a.content_sha256)<3"
+          "contains": "where p.check_id=x.id and p.verifier_id=actor and a.state='clean' and a.retain_until>now_at and p.content_digest=a.content_sha256)<3"
         }
       ],
       "tests": [
@@ -6352,13 +6352,13 @@
     {
       "id": "LIM-F-request_frontend_business_seen",
       "title": "internal.request_frontend_business_seen: method, availability and screenshot consent required",
-      "value": "1 to 3",
+      "value": "1",
       "category": "cap",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/request_frontend_business_seen.sql",
           "symbol": "internal.request_frontend_business_seen",
-          "contains": "or cardinality(p_slots) not between 1 and 3 or array_ndims(p_slots)<>1"
+          "contains": "or cardinality(p_slots)<>1 or p_slots[1] is null"
         }
       ],
       "tests": [
@@ -6377,13 +6377,37 @@
         {
           "file": "database/foundation/current/functions/internal/request_frontend_business_seen.sql",
           "symbol": "internal.request_frontend_business_seen",
-          "contains": "if p_method='visit' then address:=internal.privacy_text(p_address,5,300);end if;"
+          "contains": "if address is null or length(address) not between 5 and 300"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/get_my_frontend_business_review_state.sql",
+          "symbol": "internal.get_my_frontend_business_review_state",
+          "contains": "length(btrim(pp.data->>'location_address')) between 5 and 300"
         }
       ],
       "tests": [
         {
-          "kind": "declaration",
-          "mechanism": "LIM-MECH-PRIVACY-TEXT"
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-business-verification.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-validate_seen_hour",
+      "title": "Visit and video call start hours in South African time",
+      "value": "10 to 16",
+      "category": "cap",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/validate_seen_hour.sql",
+          "symbol": "internal.validate_seen_hour",
+          "contains": "extract(hour from t at time zone 'Africa/Johannesburg') not between 10 and 16"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-business-verification.mjs"
         }
       ]
     },

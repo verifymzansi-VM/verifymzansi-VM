@@ -1,3 +1,4 @@
+import { VisitCoverage } from "@/components/admin/business-verification/visit-coverage";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -110,6 +111,9 @@ export default async function AdminBusinessVerificationPage({
           })}
         </ul>
       </nav>
+      {tab === "visits" && data.cities && roleHasCapability(role, "decision:approve") && (
+        <VisitCoverage cities={data.cities} />
+      )}
 
       <QueueClaimsProvider
         claims={claims}

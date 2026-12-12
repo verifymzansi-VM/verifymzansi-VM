@@ -68,10 +68,10 @@ export default function PrivacyPolicyPage() {
     {
       dataType: "Business verification files",
       purpose:
-        "CIPC registered and Seen by VerifyMzansi checks: CIPC documents, call notes and visit photos",
+        "CIPC registered and Seen by VerifyMzansi checks: CIPC documents, applicant and director IDs, call notes and visit photos",
       recipients: "Restricted business-verification reviewers; never public",
       retention:
-        "Deleted 30 days after the decision. The badge, its date and the town visited stay on the profile for 12 months; the check record is deleted 12 months after the badge ends, or once older checks of the business are gone",
+        "Business check files expire within 30 days of upload even without a decision. Holds may delay deletion. Call notes are deleted 30 days after the decision. The verified company name, number and role can be reused on the same account until expiry, even if you remove a post. Badges last 12 months. We delete the check record 12 months after the badge ends or once older checks of the business are gone.",
       deletion: "Request through the data-rights workflow; calls are not recorded",
     },
     {

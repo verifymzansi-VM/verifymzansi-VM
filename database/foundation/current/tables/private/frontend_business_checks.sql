@@ -25,6 +25,8 @@ create table private.frontend_business_checks (
   revoked_at timestamp with time zone,
   created_at timestamp with time zone default clock_timestamp() not null,
   updated_at timestamp with time zone default clock_timestamp() not null,
+  proposed_for timestamp with time zone,
+  proposed_by uuid,
   constraint frontend_business_checks_assigned_to_fkey FOREIGN KEY (assigned_to) REFERENCES auth.users(id) ON DELETE SET NULL,
   constraint frontend_business_checks_business_id_fkey FOREIGN KEY (business_id) REFERENCES private.posts(id) ON DELETE CASCADE,
   constraint frontend_business_checks_check CHECK (kind <> 'seen'::text OR seen_method IS NOT NULL AND screenshots_consent_at IS NOT NULL AND available_slots IS NOT NULL AND cardinality(available_slots) >= 1 AND cardinality(available_slots) <= 3),
@@ -37,6 +39,7 @@ create table private.frontend_business_checks (
   constraint frontend_business_checks_kind_check CHECK (kind = ANY (ARRAY['seen'::text, 'cipc'::text, 'cipc_link'::text])),
   constraint frontend_business_checks_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE,
   constraint frontend_business_checks_pkey PRIMARY KEY (id),
+  constraint frontend_business_checks_proposed_by_fkey FOREIGN KEY (proposed_by) REFERENCES auth.users(id) ON DELETE SET NULL,
   constraint frontend_business_checks_public_city_check CHECK (length(public_city) >= 1 AND length(public_city) <= 80),
   constraint frontend_business_checks_reason_code_check CHECK (length(reason_code) >= 1 AND length(reason_code) <= 80),
   constraint frontend_business_checks_report_by_fkey FOREIGN KEY (report_by) REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -49,6 +52,8 @@ create table private.frontend_business_checks (
 );
 alter table private.frontend_business_checks owner to postgres;
 alter table private.frontend_business_checks enable row level security;
+CREATE INDEX business_appointments ON private.frontend_business_checks USING btree (assigned_to, scheduled_for) WHERE (status = ANY (ARRAY['pending'::text, 'info_requested'::text]));
+CREATE INDEX business_proposals_by ON private.frontend_business_checks USING btree (proposed_by);
 CREATE INDEX frontend_business_checks_business_idx ON private.frontend_business_checks USING btree (business_id, created_at DESC);
 CREATE UNIQUE INDEX frontend_business_checks_cipc_open_idx ON private.frontend_business_checks USING btree (business_id) WHERE ((kind = ANY (ARRAY['cipc'::text, 'cipc_link'::text])) AND (status = ANY (ARRAY['pending'::text, 'info_requested'::text])));
 CREATE UNIQUE INDEX frontend_business_checks_open_idx ON private.frontend_business_checks USING btree (business_id, kind) WHERE (status = ANY (ARRAY['pending'::text, 'info_requested'::text]));

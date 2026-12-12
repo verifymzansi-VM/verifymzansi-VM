@@ -7,7 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { MIN_SEEN_PHOTOS, PREMISES_TYPES, type SeenState } from "@/lib/business-verification/seen";
+import { AppointmentPicker } from "@/components/business-verification/appointment-picker";
+import {
+  isBookable,
+  formatAppointment,
+  MIN_SEEN_PHOTOS,
+  PREMISES_TYPES,
+  type SeenState,
+} from "@/lib/business-verification/seen";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
 const PREMISES_LABELS: Record<(typeof PREMISES_TYPES)[number], string> = {
@@ -81,7 +88,18 @@ export function SeenPanel({
   const mine = seen.assignedTo === viewerId;
   const myPhotos = (seen.photos ?? []).filter((p) => p.by === viewerId).length;
   const photoCount = (seen.photos ?? []).length;
-  const slots = (seen.slots ?? []).join(" · ");
+  const raw = seen.slots?.[0];
+  const requested = raw && isBookable(raw) ? raw : undefined;
+  const slots =
+    raw && raw.endsWith(".000Z") ? formatAppointment(raw) : (seen.slots ?? []).join(" · ");
+  const schedule = (scheduledFor: string) =>
+    run("schedule", () =>
+      post("/api/admin/business-verification/" + caseId + "/visit", {
+        action: "schedule",
+        expectedUpdatedAt: updatedAt,
+        scheduledFor,
+      })
+    );
   const nothingKept =
     !open && !seen.address && !slots && !seen.scheduledFor && photoCount === 0 && !seen.report;
 
@@ -134,7 +152,7 @@ export function SeenPanel({
         )}
         {(open || slots) && (
           <>
-            <dt className="text-muted-foreground">Owner&apos;s times</dt>
+            <dt className="text-muted-foreground">Requested hour</dt>
             <dd>{slots || "—"}</dd>
           </>
         )}
@@ -142,11 +160,7 @@ export function SeenPanel({
           <>
             <dt className="text-muted-foreground">Booked</dt>
             <dd>
-              {seen.scheduledFor
-                ? new Date(seen.scheduledFor).toLocaleString("en-ZA", {
-                    timeZone: "Africa/Johannesburg",
-                  })
-                : "Not yet"}
+              {seen.scheduledFor ? formatAppointment(seen.scheduledFor) : "Not yet"}
               {seen.assignedTo ? (mine ? " · you" : " · another verifier") : ""}
             </dd>
           </>
@@ -164,32 +178,44 @@ export function SeenPanel({
       )}
 
       {open && !seen.report && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="space-y-1">
-            <Label htmlFor="seen-when">{seen.scheduledFor ? "Rebook for" : "Book for"}</Label>
-            <Input
-              id="seen-when"
-              type="datetime-local"
-              value={when}
-              onChange={(e) => setWhen(e.target.value)}
-            />
-          </div>
-          <Button
-            variant="outline"
-            className="h-11"
-            disabled={blocked || !when || busy !== null}
-            onClick={() =>
-              run("schedule", () =>
-                post(`/api/admin/business-verification/${caseId}/visit`, {
-                  action: "schedule",
-                  expectedUpdatedAt: updatedAt,
-                  scheduledFor: new Date(when).toISOString(),
-                })
-              )
-            }
-          >
-            {seen.assignedTo && !mine ? "Take over and book" : "Book and tell the owner"}
-          </Button>
+        <div className="space-y-3">
+          {seen.proposedFor && (
+            <p role="status">
+              Waiting for the applicant to accept {formatAppointment(seen.proposedFor)}.
+            </p>
+          )}
+          {!seen.scheduledFor && requested && (
+            <Button disabled={blocked || !!busy} onClick={() => schedule(requested)}>
+              Accept requested hour
+            </Button>
+          )}
+          <details open={!requested && !seen.scheduledFor} className="rounded-xl border p-3">
+            <summary className="cursor-pointer font-medium">Suggest a different time</summary>
+            <div className="mt-3 space-y-3">
+              <AppointmentPicker
+                value={when}
+                onChange={setWhen}
+                initialDay={requested?.slice(0, 10)}
+              />
+              <p className="text-muted-foreground">
+                The applicant must accept before the booking changes.
+              </p>
+              <Button
+                variant="outline"
+                disabled={
+                  blocked ||
+                  !!busy ||
+                  !when ||
+                  (!seen.scheduledFor && when === requested) ||
+                  Date.parse(when) === Date.parse(seen.proposedFor ?? "") ||
+                  Date.parse(when) === Date.parse(seen.scheduledFor ?? "")
+                }
+                onClick={() => schedule(when)}
+              >
+                Send proposal
+              </Button>
+            </div>
+          </details>
         </div>
       )}
 

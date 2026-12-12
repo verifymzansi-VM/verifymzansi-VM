@@ -32,7 +32,7 @@ begin
       or x.visit_report->>'outcome' is distinct from 'seen' or x.visit_report->>'identityConfirmed' is distinct from 'true'
       or not internal.frontend_business_identity_reviewed(x.owner_id)
       or (select count(*) from private.frontend_business_seen_photos p join private.evidence_artifacts a on a.id=p.artifact_id
-        where p.check_id=x.id and p.verifier_id=x.report_by and a.state='clean' and a.content_sha256=p.content_digest)<3
+        where p.check_id=x.id and p.verifier_id=x.report_by and a.state='clean' and a.retain_until>now_at and a.content_sha256=p.content_digest)<3
       then raise exception 'confirmed identity and three current photographs required' using errcode='PT409';end if;
     if x.seen_method='visit' then
       select coalesce((select y.label from private.cities y where y.province_id=p.province_id

@@ -42,3 +42,15 @@ describe("readCipcFile and the PDF reader", () => {
     await expect(readCipcFile(pdf(), { pdfOnly: true })).rejects.toThrow("bug");
   });
 });
+
+it("does not send a standalone ID to the PDF extractor or create identity facts", async () => {
+  offload.readPdf.mockClear();
+  const result = await readCipcFile(pdf(), { identityOnly: true });
+  expect(offload.readPdf).not.toHaveBeenCalled();
+  expect(result).toMatchObject({
+    parsed: null,
+    stored: null,
+    extractedText: null,
+    directorIdHmacs: [],
+  });
+});

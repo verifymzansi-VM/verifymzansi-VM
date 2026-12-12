@@ -74,6 +74,7 @@ const row = item
     // 20261211133000: a business check notice's badge, what happened and the
     // booked time; a badge renewal reminder's badge and end date. Optional, so
     // this release reads the bell before and after that update.
+    visit_available: z.boolean().optional(),
     check_kind: z.enum(["cipc", "cipc_link", "seen"]).nullable().optional(),
     check_outcome: z
       .enum(["approved", "not_approved", "removed", "message", "visit_booked", "visit_cancelled"])
@@ -269,7 +270,15 @@ function presentedNotification(n: z.infer<typeof row>) {
       "/dashboard/slots",
       "warning",
     ],
-    business_check_update: [check.title, check.message, "/verification", check.tone],
+    business_check_update:
+      n.visit_available && n.post_id
+        ? [
+            "In-person visits are available",
+            "You can now request a visit for " + post + ". Choose a day and an hour.",
+            "/dashboard/businesses/" + n.post_id + "/verification",
+            "info",
+          ]
+        : [check.title, check.message, "/verification", check.tone],
     sticker_renewal_reminder: [
       "Your badge needs renewing soon",
       `${renewedBadge} on ${postName(n.post_title, "one of your businesses")} ends ${badgeEnds ? `on ${badgeEnds} (South African time)` : "soon"}. Renew it from its verification page so it does not lapse.`,

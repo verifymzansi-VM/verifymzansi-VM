@@ -42,7 +42,7 @@ const PATCHES: { kind: TrustPatchKind; name: string; means: string; not: string 
 const DOCUMENTS = [
   {
     name: "Free disclosure",
-    how: "CIPC eServices → search your company → free disclosure. It has limited information and is for initial review.",
+    how: "Sign in to CIPC BizPortal and use BizProfile to find your company. It has limited information and is for initial review.",
   },
   {
     name: "Disclosure Certificate",
@@ -115,7 +115,7 @@ export default function BusinessVerificationHelpPage() {
             <SectionHeading
               id="documents-title"
               title="CIPC documents we accept"
-              lede="Any one of these. Send the PDF exactly as CIPC gave it to you."
+              lede="Send one original CIPC PDF and a fresh copy of your ID."
             />
             <ul className="mt-6 grid gap-3 sm:grid-cols-3">
               {DOCUMENTS.map((d) => (
@@ -138,7 +138,10 @@ export default function BusinessVerificationHelpPage() {
             />
             <ol className="mt-6 list-decimal space-y-2 pl-5 text-sm leading-6">
               <li>Verify your own ID.</li>
-              <li>Send a CIPC document and tick &ldquo;I represent the company&rdquo;.</li>
+              <li>
+                Choose the representative option. Send your ID and the ID of a director or member on
+                the CIPC document, with their permission.
+              </li>
               <li>We send a code to your work email on the company&apos;s own website domain.</li>
               <li>
                 We phone the company on a number we find ourselves — never one you give us — to
@@ -151,13 +154,14 @@ export default function BusinessVerificationHelpPage() {
             <SectionHeading
               id="seen-title"
               title="Getting seen"
-              lede="A short live video call, or a visit where we can."
+              lede="Choose one date and a one-hour slot for video or a visit to your saved address. If visits are unavailable, request an alert. We’ll confirm your hour or suggest another for you to accept."
             />
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
               Have your premises, stock or recent work ready to show, and your ID card — the
               verifier checks it matches the name on your reviewed ID. Calls are not recorded.
               Photos and screenshots are taken only with your consent, stay private, and are deleted
-              30 days after the decision. Your profile shows only the city we visited.
+              within 30 days of upload unless a hold applies. Your profile shows only the city we
+              visited.
             </p>
           </section>
 
@@ -189,16 +193,18 @@ export default function BusinessVerificationHelpPage() {
                 logged.
               </li>
               <li>
-                Your document is kept encrypted until 30 days after a decision, then deleted. The ID
-                numbers we read from it are kept only as a one-way code used for matching.
+                Business check files are encrypted and expire within 30 days of upload, including
+                undecided requests. Legal and fraud holds can delay deletion. Your verified company
+                stays on your account if you delete the profile. Choose its registration number to
+                request a link on another profile.
               </li>
               <li>
                 Your profile shows the suburb, city and province of your registered office. The
                 street address appears only if you choose to show it.
               </li>
               <li>
-                The CIPC and Seen badges last 12 months. Renewing CIPC is a fresh records check;
-                renewing Seen needs a new visit or video call.
+                The CIPC and Seen badges last 12 months. Send fresh documents to renew CIPC.
+                Renewing Seen needs a new visit or video call.
               </li>
             </ul>
           </section>

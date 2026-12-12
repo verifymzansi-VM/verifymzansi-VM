@@ -207,10 +207,10 @@ export async function businessCase(
   await h.seed(`
     insert into private.evidence_cases(id,subject_id,kind,claimed_by,claim_expires_at,claim_generation,claim_nonce)
       values(${lit(id)},${lit(owner.id)},'business',${claimedBy ? `${lit(claimedBy.id)},now()+interval '30 minutes',1,${lit(nonce)}` : "null,null,0,null"});
-    insert into private.frontend_business_checks(id,business_id,owner_id,kind,seen_method,visit_address,available_slots,screenshots_consent_at,assigned_to)
+    insert into private.frontend_business_checks(id,business_id,owner_id,kind,seen_method,visit_address,available_slots,screenshots_consent_at,assigned_to,scheduled_for)
       values(${lit(id)},${lit(business)},${lit(owner.id)},${lit(kind)},
         ${kind === "seen" ? `${lit(method)},${method === "visit" ? "'1 Fixture Street'" : "null"},array['Monday morning'],now()` : "null,null,null,null"},
-        ${assignedTo ? lit(assignedTo.id) : "null"});
+        ${assignedTo ? lit(assignedTo.id) : "null"},${assignedTo ? "now()" : "null"});
     ${
       kind === "seen"
         ? ""
@@ -228,9 +228,9 @@ export async function businessCase(
 /** `count` clean evidence files of a case (fixture), one SQL statement each kind. */
 export const caseArtifacts = (caseId, owner, count, purpose, then) =>
   count
-    ? `with a as (insert into private.evidence_artifacts(id,case_id,owner_id,purpose,object_key,state,sha256,content_sha256)
+    ? `with a as (insert into private.evidence_artifacts(id,case_id,owner_id,purpose,object_key,state,sha256,content_sha256,retain_until)
          select gen_random_uuid(),${lit(caseId)},${lit(owner.id)},${lit(purpose)},'evidence/'||gen_random_uuid(),'clean',
-           ${sha("x")},encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex')
+           ${sha("x")},encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex'),now()+interval '30 days'
          from generate_series(1,${count}) returning id,content_sha256) ${then}`
     : "";
 

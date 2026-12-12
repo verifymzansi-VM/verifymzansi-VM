@@ -15,7 +15,10 @@ begin
     'registeredOffice',s.registered_office) into sticker from private.frontend_current_cipc_stickers s where s.business_id=p_business and s.owner_id=actor;
   select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'kind',x.kind,'status',case when x.revoked_at is not null then 'revoked' else x.status end,
     'route',d.route,'registrationNumber',d.registration_number,'reasonCode',x.reason_code,'note',x.review_note,
-    'createdAt',x.created_at,'decidedAt',x.decided_at,'expiresAt',x.expires_at,'seenMethod',x.seen_method,'seenScheduledFor',x.scheduled_for,
+    'createdAt',x.created_at,'decidedAt',x.decided_at,'expiresAt',x.expires_at,'updatedAt',x.updated_at,'proposedFor',x.proposed_for,
+    'needsDocuments',x.kind='cipc' and x.decided_at is null and not internal.cipc_files_ready(x.id),
+    'requestedFor',case when x.kind='seen' and x.available_slots[1] ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:00:00[.]000Z$' then x.available_slots[1] end,
+    'seenMethod',x.seen_method,'seenScheduledFor',x.scheduled_for,
     'representative',case when d.route='representative' then jsonb_build_object('email',d.representative_email,'position',d.representative_position,
       'emailVerified',d.representative_verified_at is not null,'codeSent',exists(select 1 from private.frontend_cipc_email_codes code where code.check_id=x.id and code.sent_at is not null)) end,
     'messages',coalesce((select jsonb_agg(jsonb_build_object('id',m.id,'from',case m.author_role when 'owner' then 'You' else 'VerifyMzansi team' end,
@@ -23,13 +26,20 @@ begin
       from (select * from private.frontend_business_check_messages where check_id=x.id order by created_at desc,id desc limit 100)m),'[]'::jsonb))
     order by x.created_at desc,x.id desc),'[]'::jsonb) into cases
     from (select b.* from private.frontend_business_checks b left join private.frontend_cipc_reviews d0 on d0.check_id=b.id
-      where b.business_id=p_business and b.owner_id=actor and (b.kind='seen' or d0.submitted_at is not null)
+      where b.business_id=p_business and b.owner_id=actor and (b.kind='seen' or d0.submitted_at is not null or b.decided_at is null)
       order by b.created_at desc,b.id desc limit 20)x left join private.frontend_cipc_reviews d on d.check_id=x.id;
   select coalesce(jsonb_agg(jsonb_build_object('businessId',x.business_id,'businessName',x.title,'registrationNumber',x.registration_number,'registeredName',x.registered_name)
     order by x.title,x.business_id),'[]'::jsonb) into links from (
-      select s.business_id,coalesce(p.title,'Business') title,s.registration_number,s.registered_name
-      from private.frontend_current_cipc_stickers s join private.posts p on p.id=s.business_id
-      where s.owner_id=actor and s.business_id<>p_business order by p.title,s.business_id limit 100)x;
+      select s.check_id business_id,s.registered_name title,s.registration_number,s.registered_name
+      from private.current_account_companies s where s.owner_id=actor
+        and s.registration_number is distinct from (sticker->>'registrationNumber')
+      order by s.registered_name,s.registration_number limit 100)x;
+  base:=base||jsonb_build_object('visits',(select jsonb_build_object('city',c.label,
+    'available',v.city_id is not null,'alert',a.business_id is not null,
+    'address',case when length(btrim(pp.data->>'location_address')) between 5 and 300 then btrim(pp.data->>'location_address') end)
+    from private.posts p left join private.cities c on c.id=p.city_id left join private.visit_cities v on v.city_id=p.city_id
+      left join private.visit_alerts a on a.business_id=p.id and a.owner_id=actor and a.city_id=p.city_id
+      left join private.post_presentations pp on pp.post_id=p.id where p.id=p_business and p.owner_id=actor));
   perform internal.price_draft_actor();
   return jsonb_set(base,'{stickers,cipc}',coalesce(sticker,'null'::jsonb))||jsonb_build_object('cases',cases,'linkable',links);
 end$function$;

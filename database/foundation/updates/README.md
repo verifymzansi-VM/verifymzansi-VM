@@ -97,6 +97,29 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Business verification, 12 December 2026
+
+`20261212152416_business_verification.sql` is pending owner approval.
+**Website-first.** Deploy and then apply immediately. Older readers reject new
+fields. Until the update lands, the new commands will be unavailable. Use a
+coordinated maintenance window for verification. No changes to the retired
+backend.
+
+- Backfill current independent companies. The account holds the registration,
+  company name, role and expiry independently of a post. A staff decision still
+  confirms each link. Account closure clears the reusable company records.
+- Require fresh evidence for independent approvals. Applicants with an older
+  pending request that lacks ID files can cancel and reapply. The existing
+  private evidence worker collects files 30 days from upload or earlier,
+  including pending files. Legal and fraud holds still defer physical deletion.
+  Confirm worker health and deletion receipts after rollout.
+- Video calls start enabled. Senior staff open cities in Admin → Verify
+  businesses → Visits. Subscribers get one in-app notice. Appointments use 08:00
+  to 18:00 South African time over the next 60 days.
+- Local coverage includes `scripts/test-foundation-business-verification.mjs`
+  and the business check retention suite. Test the full upload and deletion
+  cycle with synthetic documents in staging before release.
+
 ## Main button, app links and "T. Dlamini" names, 11 December 2026
 
 `20261211213000_main_button_and_surname_names.sql` is pending (see the applied
@@ -10630,5 +10653,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (one member joined in between), no problem rows; production fingerprint after
   it (fingerprint.sql, read-only, 00:38 UTC) matched the full replay (except the
   known schema grant difference)
+
+- `20261212152416_business_verification.sql`: pending
 
 <!-- applied-register:end -->

@@ -91,15 +91,16 @@ describe("owner business-verification routes on foundation", () => {
     expect(readMyBusinessChecks).toHaveBeenCalledExactlyOnceWith(api, id);
   });
 
-  it("asks to be seen, and needs an address only for a visit", async () => {
+  it("asks to be seen, and accepts only one future hour and uses the saved address", async () => {
     await seen(request("/seen"), params);
     const options = routeOptions();
     expect(options).toMatchObject({ mutate: true, successStatus: 201 });
     rpc.mockResolvedValue({ data: { caseId, status: "pending" }, error: null });
+    const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
     const visit = {
       method: "visit",
-      address: "12 Long Street, Cape Town",
-      slots: ["Monday morning"],
+
+      slots: [hour],
       consentScreenshots: true,
     };
     await expect(options.command(api, visit)).resolves.toEqual({ caseId, status: "pending" });
@@ -108,19 +109,24 @@ describe("owner business-verification routes on foundation", () => {
       {
         p_business: id,
         p_method: "visit",
-        p_slots: ["Monday morning"],
+        p_slots: [hour],
         p_consent: true,
-        p_address: "12 Long Street, Cape Town",
       },
       { get: false }
     );
-    await expect(options.command(api, { ...visit, address: undefined })).rejects.toThrow();
-    await expect(
-      options.command(api, { ...visit, method: "video", address: undefined })
-    ).resolves.toBeDefined();
+    for (const slots of [
+      [],
+      ["Monday"],
+      [hour, hour],
+      [hour.replace("08:00", "08:30")],
+      ["2020-01-01T08:00:00.000Z"],
+    ])
+      await expect(options.command(api, { ...visit, slots })).rejects.toThrow();
+    await expect(options.command(api, { ...visit, address: "Other street" })).rejects.toThrow();
+    await expect(options.command(api, { ...visit, method: "video" })).resolves.toBeDefined();
     expect(rpc).toHaveBeenLastCalledWith(
       "request_frontend_business_seen",
-      { p_business: id, p_method: "video", p_slots: ["Monday morning"], p_consent: true },
+      { p_business: id, p_method: "video", p_slots: [hour], p_consent: true },
       { get: false }
     );
   });
