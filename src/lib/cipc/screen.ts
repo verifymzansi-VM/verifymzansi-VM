@@ -451,7 +451,7 @@ export function suggestNextStep(findings: Finding[], hasAdminCopy: boolean): Sug
   if (!hasAdminCopy) {
     return {
       action: "review",
-      text: "Fetch the company from CIPC and attach your copy to compare.",
+      text: "Compare the documents with CIPC BizPortal.",
     };
   }
   return { action: "approve", text: "All checks match — approve if you agree." };

@@ -96,7 +96,7 @@ describe("readStaffCipcCase", () => {
       adminCopy: null,
       checks: null,
       findings: [],
-      suggestion: { action: "review", text: expect.stringContaining("attach your copy") },
+      suggestion: { action: "review", text: expect.stringContaining("BizPortal") },
       files: [{ id: fileId, producer: null, revision_count: null }],
     });
   });

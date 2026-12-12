@@ -123,7 +123,7 @@ describe("staff business-verification routes on foundation", () => {
         {
           action: "approve",
           expectedUpdatedAt: updatedAt,
-          checks: { inBusiness: true, ownerConfirmed: true },
+          checks: { companyMatched: true, inBusiness: true, ownerConfirmed: true },
         },
         staff
       )
@@ -139,6 +139,32 @@ describe("staff business-verification routes on foundation", () => {
         p_nonce: id,
         p_confirmed: true,
       },
+      { get: false }
+    );
+  });
+
+  it("requires a rejection note and limits CIPC decisions to approval or rejection", async () => {
+    await decide(request("decide"), params);
+    const command = routeOptions().command;
+    for (const body of [
+      { action: "request_info", note: "hello" },
+      { action: "reject", note: " " },
+      { action: "reject", note: "x".repeat(1001) },
+    ]) {
+      await expect(
+        command(api, { ...body, expectedUpdatedAt: updatedAt }, staff)
+      ).rejects.toMatchObject({ status: 422 });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValue({ data: { caseId: id, status: "rejected" }, error: null });
+    await command(
+      api,
+      { action: "reject", expectedUpdatedAt: updatedAt, note: "  Incorrect registration.  " },
+      staff
+    );
+    expect(rpc).toHaveBeenCalledWith(
+      "decide_frontend_cipc",
+      expect.objectContaining({ p_action: "reject", p_note: "Incorrect registration." }),
       { get: false }
     );
   });

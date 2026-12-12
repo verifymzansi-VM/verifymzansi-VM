@@ -29,7 +29,11 @@ const schema = z.object({
   reasonCode: z.enum(REASONS).optional(),
   note: z.string().trim().max(2000).optional(),
   checks: z
-    .object({ inBusiness: z.boolean().optional(), ownerConfirmed: z.boolean().optional() })
+    .object({
+      companyMatched: z.boolean().optional(),
+      inBusiness: z.boolean().optional(),
+      ownerConfirmed: z.boolean().optional(),
+    })
     .optional(),
 });
 
@@ -72,16 +76,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           input.action !== "request_info"
         )
           throw new FoundationStaffCommandError(422, "Choose an action for this visit check.");
+        if (!isSeen) {
+          if (input.action !== "approve" && input.action !== "reject")
+            throw new FoundationStaffCommandError(422, "Choose Approve or Reject.");
+          if (input.action === "reject" && (!input.note || input.note.length > 1000))
+            throw new FoundationStaffCommandError(
+              422,
+              "Add a rejection note of up to 1,000 characters."
+            );
+        }
         const claim = await currentBusinessClaim(api, caller.accountId, id, true);
         if (!claim) throw new Error("Current claim required");
         status =
-          input.action === "approve" || input.action === "confirm_exception"
+          input.action === "approve"
             ? "approved"
             : input.action === "reject"
               ? "rejected"
-              : input.action === "request_info"
-                ? "info_requested"
-                : "pending";
+              : "info_requested";
         rpc = api.rpc(
           isSeen ? "decide_frontend_seen_check" : "decide_frontend_cipc",
           {
@@ -93,7 +104,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             ...(input.note ? { p_note: input.note } : {}),
             ...(input.reasonCode ? { p_reason: input.reasonCode } : {}),
             ...(!isSeen
-              ? { p_confirmed: Boolean(input.checks?.inBusiness && input.checks.ownerConfirmed) }
+              ? {
+                  p_confirmed: Boolean(
+                    input.checks?.companyMatched &&
+                    input.checks.inBusiness &&
+                    input.checks.ownerConfirmed
+                  ),
+                }
               : {}),
           },
           { get: false }
