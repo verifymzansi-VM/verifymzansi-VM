@@ -1003,6 +1003,32 @@
     @apply mx-auto w-full max-w-container page-padding;
   }
 
+  /* Header buttons and area tabs: lift a little, glow green and nudge their icon on
+     hover, then press in on click. Mouse only; still for reduced-motion settings. */
+  .header-action {
+    transition-property: transform, box-shadow, background-color, color, border-color;
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .header-action svg:only-of-type {
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .header-action:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        0 8px 18px -8px rgb(11 122 85 / 0.45),
+        0 0 0 1px rgb(11 122 85 / 0.14);
+    }
+    .header-action:hover svg:only-of-type {
+      transform: scale(1.15) rotate(-6deg);
+    }
+    .header-action:active {
+      transform: translateY(0) scale(0.97);
+      box-shadow: none;
+    }
+  }
+
   /* ── VerifyMzansi 2.0 shared surface primitives ──────────── */
 
   /* Frosted-glass panel for sticky chrome, drawers and popovers */

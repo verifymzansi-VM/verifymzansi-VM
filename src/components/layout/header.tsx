@@ -134,7 +134,7 @@ function HeaderInner({
       onClick={handleThemeToggle}
       aria-label="Toggle theme"
       title="Toggle theme"
-      className={cn("rounded-full", className)}
+      className={cn("header-action rounded-full", className)}
     >
       <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
       <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
@@ -149,12 +149,22 @@ function HeaderInner({
       aria-label="Search"
       title="Search"
       className={cn(
-        "h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "header-action h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         className
       )}
     >
       <Search className="h-4 w-4" />
     </Link>
+  );
+
+  // Same shield and words as the phone tab bar's Get verified.
+  const renderVerifyLink = (className?: string) => (
+    <Button asChild variant="ghost" size="sm" className={cn("header-action gap-1.5", className)}>
+      <Link href="/verification" prefetch={false}>
+        <BrandShield className="h-4 w-4" aria-hidden="true" />
+        Get verified
+      </Link>
+    </Button>
   );
 
   // Close mobile menu on Escape key
@@ -215,7 +225,8 @@ function HeaderInner({
         </>
       ) : null}
 
-      <div className="container-page grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:h-[4.25rem] xl:grid-cols-[auto_minmax(0,1fr)_auto]">
+      {/* Wider than the page body on big screens, so the bar reaches towards the edges. */}
+      <div className="mx-auto grid h-16 w-full max-w-[2000px] grid-cols-[minmax(0,1fr)_auto] page-padding xl:px-10 2xl:px-12 items-center gap-3 md:h-[4.25rem] xl:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]">
         <div className="flex min-w-0 items-center gap-1.5 xl:justify-self-start">
           <Link
             href="/"
@@ -231,8 +242,30 @@ function HeaderInner({
               // stays, the wordmark steps aside so every button keeps a full-size target.
               className={cn(isAuthenticated && "max-[359px]:[&>span:last-child]:hidden")}
               imageClassName="transition-transform duration-200 group-hover:scale-105"
+              wordClassName="xl:text-[1.3rem]"
             />
           </Link>
+          {/* Desktop: Advertise and Pricing sit beside the logo so both sides weigh about the
+              same and the area tabs stay centred on the page. Pricing, and Get verified for
+              visitors, wait for 1440 px; narrower, they would push into the tabs. */}
+          <div className="ml-2 hidden items-center gap-0.5 xl:flex">
+            <Button asChild variant="ghost" size="sm" className="header-action px-2.5">
+              <Link href="/advertise" prefetch={false}>
+                Advertise
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="header-action hidden gap-1.5 px-2.5 2xl:inline-flex"
+            >
+              <Link href="/pricing" prefetch={false}>
+                <Tag className="h-4 w-4" aria-hidden="true" />
+                Pricing
+              </Link>
+            </Button>
+          </div>
         </div>
 
         {/* Marketplace Switcher — compact row below xl, where the full bar would overlap the actions */}
@@ -241,7 +274,7 @@ function HeaderInner({
         </div>
 
         {/* Desktop Right — Auth */}
-        <div className="hidden items-center gap-2 xl:flex xl:justify-self-end">
+        <div className="hidden items-center gap-2 xl:flex xl:justify-self-end 2xl:max-[1519px]:gap-1.5">
           {renderSearchLink("flex")}
           {/* Theme toggle */}
           {renderThemeToggle("relative")}
@@ -258,22 +291,13 @@ function HeaderInner({
                   <TrustPatch kind="id" interactive={false} label="ID reviewed: your badges" />
                 </Link>
               ) : !trustLevelProp && auth.isLoading ? null : (
-                <Button asChild variant="ghost" size="sm">
-                  <Link href="/verification" prefetch={false}>
-                    Get verified
-                  </Link>
-                </Button>
+                renderVerifyLink()
               )}
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/advertise" prefetch={false}>
-                  Advertise
-                </Link>
-              </Button>
               <Button
                 asChild
                 variant="tinted"
                 size="sm"
-                className="rounded-full px-4 font-semibold"
+                className="header-action rounded-full px-4 font-semibold"
               >
                 <Link href="/post/create" prefetch={false}>
                   + Post
@@ -293,15 +317,11 @@ function HeaderInner({
             </>
           ) : (
             <>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/advertise" prefetch={false}>
-                  Advertise
-                </Link>
-              </Button>
+              {renderVerifyLink("hidden 2xl:inline-flex")}
               <Button
                 asChild
                 variant="outline"
-                className="rounded-full border-brand-green/40 hover:border-brand-green hover:bg-brand-green/5 hover:text-link"
+                className="header-action rounded-full border-brand-green/40 hover:border-brand-green hover:bg-brand-green/5 hover:text-link"
                 size="sm"
               >
                 <a href={LOGIN_HREF}>Sign in</a>
@@ -310,7 +330,7 @@ function HeaderInner({
                 asChild
                 variant="tinted"
                 size="sm"
-                className="rounded-full px-4 font-semibold"
+                className="header-action rounded-full px-4 font-semibold"
               >
                 <a href={REGISTER_HREF}>Register</a>
               </Button>

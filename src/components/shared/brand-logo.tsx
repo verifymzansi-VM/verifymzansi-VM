@@ -10,6 +10,8 @@ interface BrandLogoProps {
   className?: string;
   /** Applied to the shield image. */
   imageClassName?: string;
+  /** Applied to the "Verify Mzansi" words. */
+  wordClassName?: string;
   size?: BrandLogoSize;
   /** Kept for API compatibility; the mark is always horizontal. */
   layout?: BrandLogoLayout;
@@ -28,6 +30,7 @@ interface BrandLogoProps {
 export function BrandLogo({
   className,
   imageClassName,
+  wordClassName,
   size = "md",
   tone = "auto",
   priority = false,
@@ -41,6 +44,7 @@ export function BrandLogo({
       decorative={decorative}
       className={className}
       shieldClassName={imageClassName}
+      wordClassName={wordClassName}
     />
   );
 }
