@@ -99,11 +99,10 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Business verification, 12 December 2026
 
-`20261212152416_business_verification.sql` is pending owner approval.
-**Website-first.** Deploy and then apply immediately. Older readers reject new
-fields. Until the update lands, the new commands will be unavailable. Use a
-coordinated maintenance window for verification. No changes to the retired
-backend.
+The deployment preflight checks for the four new commands. Apply the update
+before deploying the website in a coordinated maintenance window. Older
+verification screens may be unavailable until the website update completes. See
+the applied register for the production record.
 
 - Backfill current independent companies. The account holds the registration,
   company name, role and expiry independently of a post. A staff decision still
@@ -114,8 +113,8 @@ backend.
   including pending files. Legal and fraud holds still defer physical deletion.
   Confirm worker health and deletion receipts after rollout.
 - Video calls start enabled. Senior staff open cities in Admin → Verify
-  businesses → Visits. Subscribers get one in-app notice. Appointments use 08:00
-  to 18:00 South African time over the next 60 days.
+  businesses → Visits. Subscribers get one in-app notice. One-hour appointments
+  run from 10:00 to 17:00 South African time, up to 30 days ahead.
 - Local coverage includes `scripts/test-foundation-business-verification.mjs`
   and the business check retention suite. Test the full upload and deletion
   cycle with synthetic documents in staging before release.
@@ -10654,6 +10653,11 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   it (fingerprint.sql, read-only, 00:38 UTC) matched the full replay (except the
   known schema grant difference)
 
-- `20261212152416_business_verification.sql`: pending
+- `20261212152416_business_verification.sql`: applied 2026-12-12 19:42 UTC; with
+  owner approval, after PR #530 merged and before the website deployed. The
+  first deployment stopped at the runtime checks. Applied the complete file as a
+  single transaction through the Supabase connector. The read-only schema
+  fingerprint matched the previous release before and the full replay after,
+  allowing for the known schema grant difference.
 
 <!-- applied-register:end -->
