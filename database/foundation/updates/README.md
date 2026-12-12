@@ -10620,7 +10620,15 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   after `already applied; business check notices: 0; rejected post emails: 0`,
   no problem rows; production fingerprint after it (fingerprint.sql, read-only,
   20:33 UTC) matched the full replay (except the known schema grant difference)
-- `20261211213000_main_button_and_surname_names.sql`: pending; website-first,
-  awaiting the owner's approval
+- `20261211213000_main_button_and_surname_names.sql`: applied 2026-12-12 about
+  00:35 UTC; website-first, owner-approved, straight after PR #527 deployed;
+  whole file run as-is in one transaction through the Supabase connector
+  (execute_sql); preflight before and after as expected: before
+  `update not applied; posts with a main button or app link: 0; members with a name of two or more words: 4`,
+  after
+  `already applied; posts with a main button or app link: 0; members with a name of two or more words: 5`
+  (one member joined in between), no problem rows; production fingerprint after
+  it (fingerprint.sql, read-only, 00:38 UTC) matched the full replay (except the
+  known schema grant difference)
 
 <!-- applied-register:end -->
