@@ -6394,14 +6394,14 @@
     },
     {
       "id": "LIM-F-validate_seen_hour",
-      "title": "Visit and video call hours in South African time",
-      "value": "8 to 17",
+      "title": "Visit and video call start hours in South African time",
+      "value": "10 to 16",
       "category": "cap",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/validate_seen_hour.sql",
           "symbol": "internal.validate_seen_hour",
-          "contains": "extract(hour from t at time zone 'Africa/Johannesburg') not between 8 and 17"
+          "contains": "extract(hour from t at time zone 'Africa/Johannesburg') not between 10 and 16"
         }
       ],
       "tests": [

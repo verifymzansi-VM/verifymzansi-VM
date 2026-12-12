@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { hourLabel, hourOptions, isBookable } from "@/lib/business-verification/seen";
+import { BOOKING_DAYS, hourLabel, hourOptions, isBookable } from "@/lib/business-verification/seen";
 
 export function AppointmentPicker({
   value,
@@ -12,7 +12,7 @@ export function AppointmentPicker({
   initialDay?: string;
 }) {
   const [now] = useState(() => Date.now());
-  const days = Array.from({ length: 61 }, (_, i) =>
+  const days = Array.from({ length: BOOKING_DAYS + 1 }, (_, i) =>
     new Date(now + 7200000 + i * 86400000).toISOString().slice(0, 10)
   );
   const [day, setDay] = useState(initialDay ?? "");
@@ -23,6 +23,9 @@ export function AppointmentPicker({
   return (
     <fieldset className="space-y-2">
       <legend className="font-medium">Choose one hour · South African time</legend>
+      <p className="text-sm text-muted-foreground">
+        Book up to {BOOKING_DAYS} days ahead, from 10:00 to 17:00.
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
           Date

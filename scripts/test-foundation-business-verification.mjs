@@ -30,7 +30,7 @@ try {
     sql(`select updated_at from private.frontend_business_checks where id='${id}'`);
   const state = () => call("get_my_frontend_business_review_state", business, owner);
   const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
-  const next = hour.replace("T08:", "T09:");
+  const next = hour.replace("T08:", "T14:");
   const booking = { ...business, p_consent: true, p_method: "visit", p_slots: [hour] };
   await checks.check("saved address, coverage and one-time owner notice", async () => {
     sql(`insert into private.post_presentations(post_id,data) values('${post.id}','{"location_address":"1 Synthetic Street"}')
@@ -57,8 +57,9 @@ try {
     async () => {
       // LIM-F-validate_seen_hour
       for (const p_slots of [
-        [hour.replace("T08", "T05")],
-        [hour.replace("T08", "T16")],
+        [hour.replace("T08", "T07")],
+        [hour.replace("T08", "T15")],
+        [new Date(Date.parse(hour) + 30 * 86400000).toISOString()],
         ["morning"],
         [hour, next],
         ["2001-01-01T08:00:00.000Z"],

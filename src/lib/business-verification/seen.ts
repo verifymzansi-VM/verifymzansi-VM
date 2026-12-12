@@ -73,12 +73,14 @@ export type VisitArea = {
   available: boolean;
   alert: boolean;
 };
-export const hourOptions = Array.from({ length: 10 }, (_, index) => index + 8);
+export const BOOKING_DAYS = 30;
+export const hourOptions = Array.from({ length: 7 }, (_, index) => index + 10);
 export const hourLabel = (hour: number) =>
   String(hour).padStart(2, "0") + ":00 – " + String(hour + 1).padStart(2, "0") + ":00";
 export function isBookable(value: string, now = Date.now()) {
   const t = Date.parse(value);
-  if (!Number.isFinite(t) || t <= now || t > now + 60 * 86400000 || t % 3600000 !== 0) return false;
+  if (!Number.isFinite(t) || t <= now || t > now + BOOKING_DAYS * 86400000 || t % 3600000 !== 0)
+    return false;
   const instant = new Date(t);
   return instant.toISOString() === value && hourOptions.includes(instant.getUTCHours() + 2);
 }

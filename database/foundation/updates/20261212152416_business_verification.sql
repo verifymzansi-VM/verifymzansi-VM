@@ -477,8 +477,8 @@ revoke all on private.visit_cities,private.visit_alerts from public,anon,authent
 create or replace function internal.validate_seen_hour(t timestamptz) returns void
 language plpgsql set search_path = pg_catalog as $$
 begin
-  if t is null or not isfinite(t) or t<=clock_timestamp() or t>clock_timestamp()+interval '60 days'
-    or t<>date_trunc('hour',t) or extract(hour from t at time zone 'Africa/Johannesburg') not between 8 and 17
+  if t is null or not isfinite(t) or t<=clock_timestamp() or t>clock_timestamp()+interval '30 days'
+    or t<>date_trunc('hour',t) or extract(hour from t at time zone 'Africa/Johannesburg') not between 10 and 16
     then raise exception 'choose a future working hour' using errcode='22023';end if;
 end$$;
 revoke all on function internal.validate_seen_hour(timestamptz) from public,anon,authenticated,service_role;

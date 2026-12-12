@@ -6726,8 +6726,8 @@ Decision pending owner review.
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `src/components/admin/business-verification/visit-coverage.tsx` | visual | Manage visit coverage | Senior reviewers can open or pause visits per city. | keep | awaiting owner | 2026-12-12 | f91c0c093841 |
-| `src/components/business-verification/appointment-picker.tsx` | visual | Avoid free-text booking times | Select a day and one hour in South African time. | keep | awaiting owner | 2026-12-12 | 3a11169347fd |
-| `src/components/business-verification/seen-request.test.tsx` | test | Exercise the booking controls | No visible change. | keep | awaiting owner | 2026-12-12 | 37227b9a8d9e |
+| `src/components/business-verification/appointment-picker.tsx` | visual | Avoid free-text booking times | Select a day and one hour in South African time. | keep | awaiting owner | 2026-12-12 | b23b9e7b47b5 |
+| `src/components/business-verification/seen-request.test.tsx` | test | Exercise the booking controls | No visible change. | keep | awaiting owner | 2026-12-12 | 024a4043b77d |
 | `src/components/admin/business-verification/case-review.test.tsx` | test | Check document previews and approval controls | No visible change. | keep | awaiting owner | 2026-12-12 | 351f49cf67fb |
 
 <!-- frontend-ledger:end -->

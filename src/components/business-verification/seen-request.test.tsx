@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { isBookable } from "@/lib/business-verification/seen";
 import { SeenRequest, BookingStatus, VisitAlert } from "./seen-request";
 import { SeenPanel } from "@/components/admin/business-verification/seen-panel";
 vi.mock("@/lib/utils/csrf-client", () => ({ withCsrfHeaders: (headers: unknown) => headers }));
@@ -15,6 +16,11 @@ const mock = () => {
   return () => JSON.parse(String(submit.mock.calls[0][1].body));
 };
 afterEach(() => vi.unstubAllGlobals());
+it("allows bookings up to exactly 30 days ahead", () => {
+  const now = Date.parse("2026-12-01T08:00:00.000Z");
+  expect(isBookable("2026-12-31T08:00:00.000Z", now)).toBe(true);
+  expect(isBookable("2026-12-31T09:00:00.000Z", now)).toBe(false);
+});
 it("submits one South African hour without typing and resets the hour when the date changes", async () => {
   const body = mock(),
     done = vi.fn();
@@ -26,6 +32,9 @@ it("submits one South African hour without typing and resets the hour when the d
   fireEvent.change(day, { target: { value: tomorrow } });
   fireEvent.change(time, { target: { value: hour } });
   expect(time).toHaveDisplayValue("10:00 – 11:00");
+  expect(screen.getByRole("option", { name: "16:00 – 17:00" })).toBeVisible();
+  expect(screen.queryByRole("option", { name: "09:00 – 10:00" })).toBeNull();
+  expect(screen.queryByRole("option", { name: "17:00 – 18:00" })).toBeNull();
   fireEvent.change(day, { target: { value: "" } });
   expect(time).toHaveValue("");
   fireEvent.change(day, { target: { value: tomorrow } });
