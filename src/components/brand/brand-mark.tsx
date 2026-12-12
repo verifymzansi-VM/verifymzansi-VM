@@ -48,6 +48,8 @@ interface BrandMarkProps {
   decorative?: boolean;
   className?: string;
   shieldClassName?: string;
+  /** Applied to the "Verify Mzansi" words, e.g. to size them for one place. */
+  wordClassName?: string;
 }
 
 /**
@@ -62,6 +64,7 @@ export function BrandMark({
   decorative = false,
   className,
   shieldClassName,
+  wordClassName,
 }: BrandMarkProps) {
   const s = SIZES[size];
   return (
@@ -100,7 +103,8 @@ export function BrandMark({
           className={cn(
             "whitespace-nowrap font-display font-bold tracking-[-0.02em]",
             s.word,
-            !hideKicker && "mt-1"
+            !hideKicker && "mt-1",
+            wordClassName
           )}
         >
           <span className={inverse ? "text-white" : "text-foreground"}>Verify</span>{" "}
