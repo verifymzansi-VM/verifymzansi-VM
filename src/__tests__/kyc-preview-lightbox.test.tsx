@@ -254,6 +254,19 @@ describe("KycPreviewLightbox", () => {
     }
   );
 
+  it("sends queue reviewers to the pair before approval", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      blob: async () => new Blob(["img"], { type: "image/jpeg" }),
+    });
+    const onCompare = vi.fn();
+    await renderOpenLightbox({ onCompare });
+    expect(screen.queryByText("Approve")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Compare ID and selfie" }));
+    expect(onCompare).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Confirm Approve")).toBeNull();
+  });
+
   it("displays Approve, Reject, and Resubmit buttons", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,

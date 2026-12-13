@@ -308,7 +308,7 @@ export function KycQueueTable({
                                   title="Compare ID and selfie"
                                 >
                                   <Eye className="h-4 w-4 mr-1" />
-                                  <span className="text-xs">View documents</span>
+                                  <span className="text-xs">Compare ID &amp; selfie</span>
                                 </Button>
                                 <Button
                                   asChild
@@ -339,7 +339,7 @@ export function KycQueueTable({
                                 title="Compare ID and selfie"
                               >
                                 <Eye className="h-4 w-4 mr-1" />
-                                <span className="text-xs">View documents</span>
+                                <span className="text-xs">Compare ID &amp; selfie</span>
                               </Button>
                             )}
                             {claim.blocked && (
@@ -722,6 +722,14 @@ export function KycQueueTable({
           }}
           step={lightboxStep}
           artifact={lightboxArtifact}
+          onCompare={() => {
+            setLightboxArtifact(null);
+            setLightboxStep(null);
+            handleComparisonClick(
+              lightboxStep.user_id,
+              lightboxStep.account_display_name || lightboxStep.user_id
+            );
+          }}
           evidenceDeskEnabled={evidenceDeskEnabled}
           onDecisionComplete={onDecisionComplete}
         />

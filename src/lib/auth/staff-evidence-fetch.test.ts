@@ -47,7 +47,14 @@ describe("staff evidence re-verification", () => {
     vi.stubGlobal("fetch", mockFetch);
     const init = { method: "POST", headers: { "x-csrf-token": "synthetic" }, body: "synthetic" };
     expect(await fetchStaffEvidence("/api/admin/verification/evidence", init)).toBe(original);
-    expect(mockFetch).toHaveBeenCalledWith("/api/admin/verification/evidence", init);
+    expect(mockFetch).toHaveBeenCalledWith("/api/admin/verification/evidence", {
+      ...init,
+      mode: "same-origin",
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "error",
+      referrerPolicy: "strict-origin",
+    });
     expect(assign).not.toHaveBeenCalled();
     expect(await original.text()).toBe("synthetic result");
   });

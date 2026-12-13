@@ -13,20 +13,23 @@ vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: platformProxy }
 
 const scope = globalThis as Record<PropertyKey, unknown>;
 const key = Symbol.for("__cloudflare-context__");
-const original = scope[key];
+const original = Object.getOwnPropertyDescriptor(scope, key);
+function requestContext(context: object) {
+  Object.defineProperty(scope, key, { configurable: true, get: () => context });
+}
 afterEach(() => {
   if (original === undefined) delete scope[key];
-  else scope[key] = original;
+  else Object.defineProperty(scope, key, original);
   expect(platformProxy).not.toHaveBeenCalled();
 });
 
 describe("Cloudflare province aliases", () => {
   it.each(["GP", "GT", "ZA-GT"])("accepts Gauteng code %s", (regionCode) => {
-    scope[key] = { cf: { country: "ZA", regionCode, city: "Johannesburg" } };
+    requestContext({ cf: { country: "ZA", regionCode, city: "Johannesburg" } });
     expect(resolveIpGeolocation()).toMatchObject({ province: "Gauteng" });
   });
   it("uses region names if the code is unavailable", () => {
-    scope[key] = { cf: { country: "ZA", region: "Western Cape", city: "Cape Town" } };
+    requestContext({ cf: { country: "ZA", region: "Western Cape", city: "Cape Town" } });
     expect(resolveIpGeolocation()).toMatchObject({ province: "Western Cape" });
   });
 });
@@ -36,8 +39,12 @@ describe("only the request's own Cloudflare data", () => {
     delete scope[key];
     expect(resolveIpGeolocation()).toBeNull();
   });
+  it("ignores a static platform proxy cached by another local route", () => {
+    scope[key] = { cf: { country: "ZA", regionCode: "KZN", city: "Durban" } };
+    expect(resolveIpGeolocation()).toBeNull();
+  });
   it("returns null when the request context has no cf", () => {
-    scope[key] = { env: {}, ctx: {} };
+    requestContext({ env: {}, ctx: {} });
     expect(resolveIpGeolocation()).toBeNull();
   });
 });
@@ -48,7 +55,7 @@ describe("nothing about the visitor's location is logged", () => {
       vi.spyOn(console, method).mockImplementation(() => {})
     );
     try {
-      scope[key] = { cf: { country: "GB", regionCode: "ENG", city: "London" } };
+      requestContext({ cf: { country: "GB", regionCode: "ENG", city: "London" } });
       expect(resolveIpGeolocation()).toMatchObject({ country: "GB", province: null });
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     } finally {

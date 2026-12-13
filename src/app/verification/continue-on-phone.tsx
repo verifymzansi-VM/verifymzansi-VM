@@ -1,5 +1,6 @@
 "use client";
 
+import { privateRequest } from "@/lib/verification/private-request";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowLeft, Loader2, RefreshCw, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -78,10 +79,13 @@ export function ContinueOnPhonePanel({
         return;
       }
       setLoading(true);
+      setCode(null);
+      codeCacheRef.current = null;
       setError(null);
       setExpired(false);
       try {
         const response = await fetch("/api/verification/handoff", {
+          ...privateRequest,
           method: "POST",
           headers: withCsrfHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(details ?? {}),
@@ -89,7 +93,13 @@ export function ContinueOnPhonePanel({
         const payload = (await response.json().catch(() => ({}))) as Partial<HandoffCode> & {
           error?: string;
         };
-        if (!response.ok || !payload.qr || !payload.expiresAt) {
+        if (
+          !response.ok ||
+          !payload.qr ||
+          !payload.expiresAt ||
+          !Number.isFinite(Date.parse(payload.expiresAt)) ||
+          Date.parse(payload.expiresAt) <= Date.now()
+        ) {
           setCode(null);
           setError(payload.error ?? "We couldn't make a phone link right now. Please try again.");
           return;
@@ -117,19 +127,25 @@ export function ContinueOnPhonePanel({
   useEffect(() => {
     if (!code) return;
     let stopped = false;
+    let polling = false;
     const timer = window.setInterval(async () => {
       if (Date.parse(code.expiresAt) <= Date.now()) {
         setExpired(true);
         window.clearInterval(timer);
         return;
       }
+      if (polling) return;
+      polling = true;
       try {
         if ((await isDone()) && !stopped) {
+          stopped = true;
           window.clearInterval(timer);
           onDone();
         }
       } catch {
         // Try again on the next tick.
+      } finally {
+        polling = false;
       }
     }, POLL_MS);
     return () => {
@@ -172,8 +188,8 @@ export function ContinueOnPhonePanel({
         <div className="min-w-0 space-y-3 text-sm leading-6">
           <p className="font-semibold text-foreground">Scan this with your phone&apos;s camera</p>
           <p className="text-muted-foreground">
-            This computer has no camera we can use. Sign in on your phone with the same account,
-            then take the photos. This page updates when you&apos;re done.
+            Sign in on your phone with the same account, then take the photos. This page updates
+            when you&apos;re done.
           </p>
           <p className="text-muted-foreground">
             No QR scanner? Sign in on your phone and open{" "}

@@ -171,6 +171,8 @@ describe("KycComparisonViewer", () => {
     ).toBeInTheDocument();
     const approve = screen.getByRole("button", { name: "Approve ID" });
     expect(approve).toBeDisabled();
+    fireEvent.load(screen.getByTitle("ID Document"));
+    fireEvent.load(screen.getByAltText("Selfie"));
     checkAllReviewChecks();
     expect(
       screen.getAllByRole("checkbox").map((checkbox) => (checkbox as HTMLInputElement).checked)
@@ -200,6 +202,10 @@ describe("KycComparisonViewer", () => {
     const approve = screen.getByRole("button", { name: "Approve selfie" });
     expect(approve).toBeDisabled();
     checkAllReviewChecks();
+    expect(approve).toBeDisabled();
+    fireEvent.load(screen.getByAltText("ID Document"));
+    expect(approve).toBeDisabled();
+    fireEvent.load(screen.getByAltText("Selfie"));
     expect(approve).toBeEnabled();
     fireEvent.click(approve);
     expect(review).toHaveBeenCalledWith(
@@ -245,15 +251,11 @@ describe("KycComparisonViewer", () => {
     serveFoundation({ metadata });
     const review = vi.fn();
     renderViewer({ onReviewStep: review, reviewableSteps: ["id_doc", "selfie"] });
-    await screen.findByText("Identity Comparison: Fixture Member · ID 8001015009087");
-    // Both panels settle on an error instead of a preview.
-    await waitFor(() => expect(screen.queryAllByText("loading")).toHaveLength(0));
-    // Without a scope the evidence itself is never requested.
-    expect(evidenceRequests()).toEqual([]);
-    fireEvent.click(screen.getAllByRole("button", { name: "Reject" })[0]);
     expect(
       await screen.findByText("Reload the claimed evidence before deciding it.")
     ).toBeInTheDocument();
+    expect(evidenceRequests()).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
     expect(review).not.toHaveBeenCalled();
   });
 
@@ -376,5 +378,51 @@ describe("KycComparisonViewer", () => {
     });
     expect(screen.getByTitle("manual_review_only")).toHaveTextContent("manual review only");
     expect(screen.queryByText(/Face match/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("Paired review", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+    getNativeUser.mockResolvedValue(signedIn(STAFF_ACTOR));
+  });
+  it("refuses a pair with different review claims before requesting photos", async () => {
+    const metadata = identityMetadata();
+    metadata.artifacts[1].foundation = { ...REVIEW_SCOPE, caseVersion: 8 };
+    serveFoundation({ metadata });
+    renderViewer();
+    expect(
+      await screen.findByText("Reload the claimed evidence before deciding it.")
+    ).toBeVisible();
+    expect(evidenceRequests()).toEqual([]);
+  });
+  it("closes a hidden comparison and releases both previews", async () => {
+    serveFoundation();
+    const onClose = vi.fn();
+    const { unmount } = renderViewer({ onClose });
+    await screen.findByAltText("Selfie");
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    hidden.mockRestore();
+    expect(onClose).toHaveBeenCalledOnce();
+    unmount();
+    expect(mockRevokeObjectURL).toHaveBeenCalledWith("blob:12");
+    expect(mockRevokeObjectURL).toHaveBeenCalledWith("blob:16");
+  });
+  it("links zoom and clears checks if a preview cannot be displayed", async () => {
+    serveFoundation();
+    renderViewer({ onReviewStep: vi.fn(), reviewableSteps: ["id_doc", "selfie"] });
+    const selfie = await screen.findByAltText("Selfie");
+    fireEvent.click(screen.getByRole("button", { name: "Link zoom" }));
+    fireEvent.click(screen.getByLabelText("Zoom in ID Document"));
+    expect(selfie.parentElement?.className).toContain("w-[125%]");
+    checkAllReviewChecks();
+    fireEvent.error(selfie);
+    expect(screen.getByRole("button", { name: "Approve ID" })).toBeDisabled();
+    expect(screen.getByText("0 of 3 checks complete")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Reload both photos" }));
+    await waitFor(() => expect(evidenceRequests()).toHaveLength(4));
+    for (const [, init] of mockFetch.mock.calls)
+      expect(init).toMatchObject({ redirect: "error", mode: "same-origin", cache: "no-store" });
   });
 });

@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 
 import {
   AlertTriangle,
+  BookOpen,
   Camera,
   CheckCircle2,
   Circle,
@@ -22,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFaceLiveness } from "./use-face-liveness";
 import { SelfieCameraDialog } from "./selfie-camera-dialog";
-import { SelfieFaceGuide } from "./selfie-face-guide";
+import { DocumentGuide, SelfieFaceGuide } from "./selfie-face-guide";
 import {
   analyseFrame,
   cameraProblem,
@@ -30,7 +31,7 @@ import {
   isPhoneOrTablet,
   PHOTO_LIMITS,
   QUALITY_LIMITS,
-  qualityHint,
+  documentSample,
   scaledSize,
   shouldRetryWithPlainerSettings,
   type CameraProblem,
@@ -51,6 +52,8 @@ interface CameraCaptureProps {
    */
   requireLiveness?: boolean;
   documentGuide?: boolean;
+  /** The phone handoff uploads immediately on confirmation, so preview first. */
+  confirmSelfie?: boolean;
   /** Clear the previous submission when a new capture starts. */
   onReset?: () => void;
   /**
@@ -178,6 +181,7 @@ export function CameraCapture({
   telemetryContext,
   requireLiveness = false,
   documentGuide = false,
+  confirmSelfie = false,
   onReset,
   onContinueOnPhone,
   onReviewChange,
@@ -192,7 +196,7 @@ export function CameraCapture({
   const streamRef = useRef<MediaStream | null>(null);
   const streamContainerRef = useRef<HTMLDivElement>(null);
   const takePhotoButtonRef = useRef<HTMLButtonElement>(null);
-  const reviewFileRef = useRef<File | null>(null);
+  const reviewFileRef = useRef<{ file: File; meta: CaptureMeta } | null>(null);
   const captureTokenRef = useRef<string | null>(null);
   const [state, setState] = useState<CameraState>("idle");
   const [problem, setProblem] = useState<CameraProblem | null>(null);
@@ -239,6 +243,7 @@ export function CameraCapture({
     livenessStatus.livenessPassed ||
     (!livenessStatus.supported && manualCapture);
   const subject = documentGuide ? "photograph your ID" : "take your selfie";
+  const immersive = requireLiveness || documentGuide;
   const showPhoneOption = Boolean(onContinueOnPhone) && !onPhone;
 
   const reportCameraInitFailure = useCallback(
@@ -454,6 +459,8 @@ export function CameraCapture({
         throw new DOMException("No compatible camera configuration found.", "NotFoundError");
       }
 
+      // Closing the camera must stop the tracks even while the token is in flight.
+      streamRef.current = stream;
       captureTokenRef.current = null;
       if (getCaptureToken) {
         let token: string | null = null;
@@ -463,14 +470,14 @@ export function CameraCapture({
           token = null;
         }
         if (session !== sessionRef.current || !token) {
-          stream.getTracks().forEach((track) => track.stop());
-          if (session === sessionRef.current)
+          if (session === sessionRef.current) {
+            stopStream();
             showProblem("failed", "We couldn't prepare the camera. Please try again.");
+          }
           return;
         }
         captureTokenRef.current = token;
       }
-      streamRef.current = stream;
       const [track] = stream.getVideoTracks?.() ?? [];
       const capabilities = track?.getCapabilities?.() as TorchCapabilities | undefined;
       setTorchAvailable(Boolean(documentGuide && capabilities?.torch));
@@ -528,6 +535,7 @@ export function CameraCapture({
 
   const closeCamera = useCallback(() => {
     sessionRef.current += 1;
+    captureTokenRef.current = null;
     startingRef.current = false;
     capturingRef.current = false;
     stopStream();
@@ -556,7 +564,11 @@ export function CameraCapture({
   );
 
   useEffect(() => {
-    if (state !== "streaming") return;
+    if (state !== "streaming" && !isStartingCamera) return;
+    const background = () => {
+      if (document.hidden) closeCamera();
+    };
+    document.addEventListener("visibilitychange", background);
     const interrupt = () => {
       sessionRef.current += 1;
       stopStream();
@@ -570,33 +582,10 @@ export function CameraCapture({
     window.addEventListener("pagehide", closeCamera);
     return () => {
       tracks.forEach((track) => track.removeEventListener?.("ended", interrupt));
+      document.removeEventListener("visibilitychange", background);
       window.removeEventListener("pagehide", closeCamera);
     };
-  }, [state, closeCamera, stopStream, stopLiveness, showProblem]);
-
-  // Live hints for the ID photo: light, glare and stillness. They never block
-  // the shutter; they are announced politely to screen readers.
-  useEffect(() => {
-    if (state !== "streaming" || !documentGuide) return;
-    const sample = document.createElement("canvas");
-    const timer = window.setInterval(() => {
-      const video = videoRef.current;
-      if (!video || video.readyState < 2 || !video.videoWidth) return;
-      const { width, height } = scaledSize(video.videoWidth, video.videoHeight, 160);
-      sample.width = width;
-      sample.height = height;
-      const ctx = sample.getContext("2d", { willReadFrequently: true });
-      if (!ctx) return;
-      try {
-        ctx.drawImage(video, 0, 0, width, height);
-        const pixels = ctx.getImageData(0, 0, width, height).data;
-        setHint(qualityHint(analyseFrame(pixels, width, height)));
-      } catch {
-        // A frame that cannot be read gives no hint.
-      }
-    }, HINT_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [state, documentGuide]);
+  }, [state, isStartingCamera, closeCamera, stopStream, stopLiveness, showProblem]);
 
   const toggleTorch = useCallback(async () => {
     const [track] = streamRef.current?.getVideoTracks?.() ?? [];
@@ -612,36 +601,15 @@ export function CameraCapture({
     }
   }, [torchOn]);
 
-  // Bring the camera frame into view as soon as streaming starts so the user
-  // never has to scroll to find it (the "Open Camera" button can sit low on
-  // the page, and the video + capture button render below the fold).
-  // block:"start" + scroll-margin keeps the frame right under the sticky
-  // header — block:"center" gets clamped when the capture card sits near the
-  // bottom of a short page, leaving the frame cut off.
-  // The scroll must wait for loadedmetadata: before that the video has zero
-  // height, so the browser clamps the scroll to a too-short page and the
-  // expanded frame ends up below the fold.
+  // The document shutter lives in a portal. Focus it once video is attached.
   useEffect(() => {
     if (state !== "streaming" || requireLiveness) return;
-
-    const container = streamContainerRef.current;
-    const video = videoRef.current;
-    if (!container) return;
-
-    const scrollToFrame = () => {
-      container.scrollIntoView({ behavior: "smooth", block: "start" });
-      // Move keyboard/screen-reader focus to the capture control without an
-      // extra scroll jump.
+    const frame = requestAnimationFrame(() => {
+      if (!documentGuide) streamContainerRef.current?.scrollIntoView({ block: "start" });
       takePhotoButtonRef.current?.focus({ preventScroll: true });
-    };
-
-    if (video && video.readyState < 1) {
-      video.addEventListener("loadedmetadata", scrollToFrame, { once: true });
-      return () => video.removeEventListener("loadedmetadata", scrollToFrame);
-    }
-
-    scrollToFrame();
-  }, [state, requireLiveness]);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [state, requireLiveness, documentGuide]);
 
   const takePhoto = useCallback(() => {
     const video = videoRef.current;
@@ -701,6 +669,7 @@ export function CameraCapture({
       canvas.toBlob(
         (blob) => {
           if (session !== sessionRef.current) return;
+          canvas.width = 0;
           capturingRef.current = false;
           setIsCapturing(false);
           if (!blob || blob.size === 0) {
@@ -714,18 +683,18 @@ export function CameraCapture({
           setCapturedUrl(url);
           stopStream();
           stopLiveness();
-          if (documentGuide) {
-            // The ID photo is checked by the member before it is used (01b).
-            reviewFileRef.current = file;
+          const meta = {
+            livenessPassed: requireLiveness && livenessStatus.livenessPassed,
+            captureToken: captureTokenRef.current ?? undefined,
+          };
+          if (documentGuide || confirmSelfie) {
+            reviewFileRef.current = { file, meta };
             setPhotoQuality(quality);
             setState("review");
             return;
           }
           setState("captured");
-          onCapture(file, {
-            livenessPassed: requireLiveness ? livenessStatus.livenessPassed : false,
-            captureToken: captureTokenRef.current ?? undefined,
-          });
+          onCapture(file, meta);
         },
         "image/jpeg",
         PHOTO_LIMITS.jpegQuality
@@ -742,11 +711,61 @@ export function CameraCapture({
     onCapture,
     requireLiveness,
     documentGuide,
+    confirmSelfie,
     livenessStatus,
     captureAllowed,
     livenessActive,
     canCaptureLiveFrame,
   ]);
+
+  const snapDocument = useEffectEvent(takePhoto);
+
+  // Sample locally. Never auto-snap the same paused frame, a hidden tab or
+  // an interrupted stream. The member still chooses whether to use the photo.
+  useEffect(() => {
+    if (state !== "streaming" || !documentGuide || disabled || captureError) return;
+    const sample = document.createElement("canvas");
+    const ctx = sample.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    let previous: Uint8ClampedArray | undefined;
+    let steady = 0;
+    let lastTime = -1;
+    const timer = window.setInterval(() => {
+      const video = videoRef.current;
+      if (
+        !video ||
+        document.hidden ||
+        video.readyState < 2 ||
+        !video.videoWidth ||
+        video.currentTime <= lastTime
+      ) {
+        previous = undefined;
+        steady = 0;
+        return;
+      }
+      lastTime = video.currentTime;
+      const { width, height } = scaledSize(video.videoWidth, video.videoHeight, 200);
+      if (sample.width !== width || sample.height !== height) {
+        sample.width = width;
+        sample.height = height;
+        previous = undefined;
+        steady = 0;
+      }
+      try {
+        ctx.drawImage(video, 0, 0, width, height);
+        const pixels = ctx.getImageData(0, 0, width, height).data;
+        const result = documentSample(pixels, width, height, documentFormat, previous);
+        previous = pixels;
+        setHint(result.hint);
+        steady = result.ready ? steady + 1 : 0;
+        if (steady >= 2) snapDocument();
+      } catch {
+        previous = undefined;
+        steady = 0;
+      }
+    }, HINT_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [state, documentGuide, documentFormat, disabled, captureError]);
 
   // Capture while the fresh, centred frame is eligible; no race to reach a shutter.
   useEffect(() => {
@@ -769,11 +788,12 @@ export function CameraCapture({
   }, [capturedUrl, startCamera, resetLiveness]);
 
   const usePhoto = useCallback(() => {
-    const file = reviewFileRef.current;
-    if (!file) return;
+    const review = reviewFileRef.current;
+    if (!review || disabled) return;
+    reviewFileRef.current = null;
     setState("captured");
-    onCapture(file, { livenessPassed: false, captureToken: captureTokenRef.current ?? undefined });
-  }, [onCapture]);
+    onCapture(review.file, review.meta);
+  }, [onCapture, disabled]);
 
   // Cleanup captured object URL
   useEffect(() => {
@@ -886,34 +906,45 @@ export function CameraCapture({
       <div className="space-y-3">
         <div className="relative overflow-hidden rounded-2xl border border-border bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={capturedUrl} alt="Your ID photo" className="max-h-80 w-full object-contain" />
+          <img
+            src={capturedUrl}
+            alt={documentGuide ? "Your ID photo" : "Your selfie"}
+            className="max-h-80 w-full object-contain"
+          />
           <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-brand-green-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             Photo taken
           </span>
         </div>
-        <ul className="space-y-1.5 text-sm">
-          {checks.map(({ label, ok }) => (
-            <li key={label} className="flex items-center gap-2 text-foreground">
-              {ok === false ? (
-                <AlertTriangle className="h-4 w-4 shrink-0 text-meaning-star" aria-hidden="true" />
-              ) : ok ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-meaning-ok" aria-hidden="true" />
-              ) : (
-                <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              )}
-              <span>
-                {ok === false
-                  ? label === "Sharp enough to read"
-                    ? "Looks blurry: retake it"
-                    : "Strong glare: retake it"
-                  : label}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-xs leading-5 text-muted-foreground">
-          Can you read your name and ID number in the photo? If not, retake it.
+        {documentGuide && (
+          <ul className="space-y-1.5 text-sm">
+            {checks.map(({ label, ok }) => (
+              <li key={label} className="flex items-center gap-2 text-foreground">
+                {ok === false ? (
+                  <AlertTriangle
+                    className="h-4 w-4 shrink-0 text-meaning-star"
+                    aria-hidden="true"
+                  />
+                ) : ok ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-meaning-ok" aria-hidden="true" />
+                ) : (
+                  <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                )}
+                <span>
+                  {ok === false
+                    ? label === "Sharp enough to read"
+                      ? "Looks blurry: retake it"
+                      : "Strong glare: retake it"
+                    : label}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-sm leading-5 text-muted-foreground">
+          {documentGuide
+            ? "Can you read your name and ID number in the photo? If not, retake it."
+            : "Is your whole face clear? Use this photo to send your selfie for review."}
         </p>
         <div className="grid grid-cols-2 gap-2.5">
           <Button
@@ -985,7 +1016,7 @@ export function CameraCapture({
           <div
             ref={streamContainerRef}
             className={
-              requireLiveness
+              immersive
                 ? "relative min-h-[180px] flex-1 overflow-hidden bg-black [@media(max-height:500px)]:min-h-0 [@media(max-height:500px)]:h-full"
                 : "relative scroll-mt-32 overflow-hidden rounded-2xl border border-border bg-black"
             }
@@ -995,44 +1026,14 @@ export function CameraCapture({
               autoPlay
               playsInline
               muted
-              className={`${requireLiveness ? "absolute inset-0 h-full w-full object-contain" : "w-full"} ${facingMode === "user" ? "scale-x-[-1]" : ""}`}
+              className={`${immersive ? "absolute inset-0 h-full w-full object-contain" : "w-full"} ${facingMode === "user" ? "scale-x-[-1]" : ""}`}
             />
             {documentGuide && (
-              <div className="pointer-events-none absolute inset-0 p-6" aria-hidden="true">
-                <svg
-                  className="h-full w-full overflow-visible"
-                  viewBox={documentFormat === "card" ? "0 0 856 540" : "0 0 540 750"}
-                  preserveAspectRatio="xMidYMid meet"
-                >
-                  <rect
-                    x="2"
-                    y="2"
-                    width={documentFormat === "card" ? 852 : 536}
-                    height={documentFormat === "card" ? 536 : 746}
-                    rx="20"
-                    fill="none"
-                    stroke="white"
-                    strokeWidth="2"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-                <span className="absolute left-3 top-2 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
-                  {documentFormat === "card" ? "Smart ID card, front" : "ID book, photo page"}
-                </span>
-              </div>
-            )}
-            {documentGuide && (
-              <p
-                className={cn(
-                  "absolute inset-x-0 bottom-2 mx-auto flex w-fit max-w-[90%] items-center gap-1.5 rounded-full bg-brand-gold-50 px-3 py-1 text-xs font-medium text-brand-gold-900 shadow-sm",
-                  !hint && "sr-only"
-                )}
-                role="status"
-                aria-live="polite"
-              >
-                {hint && <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                {hint ?? ""}
-              </p>
+              <DocumentGuide
+                videoRef={videoRef}
+                format={documentFormat}
+                steady={hint === "Hold steady"}
+              />
             )}
             {requireLiveness && (
               <SelfieFaceGuide videoRef={videoRef} passed={livenessStatus.livenessPassed} />
@@ -1040,11 +1041,20 @@ export function CameraCapture({
           </div>
           <div
             className={
-              requireLiveness
+              immersive
                 ? "shrink-0 space-y-3 bg-[#07130f] px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] [@media(max-height:500px)]:min-h-0 [@media(max-height:500px)]:overflow-y-auto"
                 : "space-y-3"
             }
           >
+            {documentGuide && (
+              <p
+                role="status"
+                className="flex min-h-9 items-center justify-center gap-2 text-center font-semibold text-brand-green-200"
+              >
+                <IdCard className="h-5 w-5" aria-hidden />
+                {hint ?? "Place your ID inside the frame"}
+              </p>
+            )}
             {livenessActive && (
               <div className="mx-auto max-w-md text-center">
                 <div className="mb-3 flex justify-center gap-2" aria-hidden="true">
@@ -1110,7 +1120,7 @@ export function CameraCapture({
                 </div>
               </div>
             )}
-            <div className="flex gap-2.5">
+            <div className="mx-auto flex max-w-md gap-2.5">
               {torchAvailable && (
                 <Button
                   type="button"
@@ -1120,7 +1130,7 @@ export function CameraCapture({
                   aria-label={torchOn ? "Turn the light off" : "Turn the light on"}
                   onClick={() => void toggleTorch()}
                   disabled={disabled}
-                  className="w-12 shrink-0 px-0"
+                  className="w-12 shrink-0 px-0 text-foreground"
                 >
                   <Flashlight className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -1145,9 +1155,8 @@ export function CameraCapture({
               </Button>
             </div>
             {documentGuide && (
-              <p className="text-xs leading-5 text-muted-foreground">
-                Lay the card on a dark, flat surface in good light. Fill the frame and keep all four
-                corners in view.
+              <p className="text-center text-xs leading-5 text-white/75">
+                You can also take the photo yourself. Check it before sending.
               </p>
             )}
             {captureError && (
@@ -1155,7 +1164,7 @@ export function CameraCapture({
                 role="alert"
                 className={cn(
                   "text-center text-sm",
-                  requireLiveness ? "text-brand-red-300" : "text-destructive"
+                  immersive ? "text-brand-red-300" : "text-destructive"
                 )}
               >
                 {captureError}
@@ -1174,7 +1183,7 @@ export function CameraCapture({
           <legend className="mb-2 text-sm font-medium text-foreground">
             Which ID do you have?
           </legend>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          <div className="grid grid-cols-2 gap-3">
             {(["card", "book"] as const).map((format) => (
               <Button
                 key={format}
@@ -1183,12 +1192,17 @@ export function CameraCapture({
                 aria-pressed={documentFormat === format}
                 onClick={() => setDocumentFormat(format)}
                 className={cn(
-                  "h-11 rounded-lg",
+                  "h-auto min-h-28 flex-col gap-3 whitespace-normal rounded-2xl border p-3",
                   documentFormat === format
-                    ? "bg-card text-foreground shadow-sm hover:bg-card"
+                    ? "border-brand-green-600 bg-brand-green-600/10 text-link hover:bg-brand-green-600/15"
                     : "text-muted-foreground"
                 )}
               >
+                {format === "card" ? (
+                  <IdCard className="size-9!" aria-hidden />
+                ) : (
+                  <BookOpen className="size-9!" aria-hidden />
+                )}
                 {format === "card" ? "Smart ID card" : "Green ID book"}
               </Button>
             ))}
@@ -1210,7 +1224,7 @@ export function CameraCapture({
         </p>
       )}
       {state === "idle" && (
-        <div className="rounded-2xl border-2 border-dashed border-border bg-muted/30 p-4 sm:p-5">
+        <div className="rounded-2xl bg-muted/40 p-4 sm:p-5">
           {requireLiveness ? (
             <ul className="mb-4 space-y-2.5 text-sm text-foreground">
               {[
@@ -1242,6 +1256,24 @@ export function CameraCapture({
               </span>
             </div>
           )}
+          {showPhoneOption && (
+            <div className="mb-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="w-full"
+                onClick={onContinueOnPhone}
+                disabled={disabled || isStartingCamera}
+              >
+                <Smartphone aria-hidden className="h-5 w-5" />
+                Continue on your phone
+              </Button>
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Scan a QR code or use this computer’s camera below.
+              </p>
+            </div>
+          )}
           <Button
             type="button"
             ref={openButtonRef}
@@ -1264,8 +1296,15 @@ export function CameraCapture({
         </div>
       )}
 
-      {requireLiveness && (state === "streaming" || isStartingCamera) ? (
+      {immersive && (state === "streaming" || isStartingCamera) ? (
         <SelfieCameraDialog
+          documentTitle={
+            documentGuide
+              ? documentFormat === "card"
+                ? "Front of your Smart ID"
+                : "ID book photo page"
+              : undefined
+          }
           onClose={closeCamera}
           onRestoreFocus={() => openButtonRef.current?.focus()}
         >

@@ -112,3 +112,54 @@ export function scaledSize(width: number, height: number, maxEdge: number) {
 
 /** Long edge of the saved ID photo and selfie, and the JPEG quality. */
 export const PHOTO_LIMITS = { idLongEdge: 2000, selfieLongEdge: 1280, jpegQuality: 0.85 } as const;
+
+/** Same centred guide in camera pixels for the preview and the small, local sample. */
+export function documentRect(width: number, height: number, format: "card" | "book") {
+  const ratio = format === "card" ? 856 / 540 : 540 / 750;
+  const w = Math.min(width, height * ratio) * 0.86;
+  const h = w / ratio;
+  return { left: (width - w) / 2, top: (height - h) / 2, width: w, height: h };
+}
+
+/**
+ * A framing aid, never evidence that the document is genuine. Look for a
+ * consistent transition near each edge, then compare consecutive samples.
+ * A busy background, motion or poor light leaves the manual shutter available.
+ */
+export function documentSample(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  format: "card" | "book",
+  previous?: Uint8ClampedArray
+) {
+  const hint = qualityHint(analyseFrame(pixels, width, height));
+  if (hint) return { hint, ready: false };
+  const box = documentRect(width, height, format);
+  function light(x: number, y: number) {
+    const offset =
+      (Math.round(box.top + y * box.height) * width + Math.round(box.left + x * box.width)) * 4;
+    return (pixels[offset] + 2 * pixels[offset + 1] + pixels[offset + 2]) / 4;
+  }
+  for (const side of [0, 1]) {
+    const inset = side ? -0.06 : 0.06;
+    let horizontal = 0,
+      vertical = 0;
+    for (let i = 1; i <= 9; i++) {
+      const t = i / 10;
+      if (Math.abs(light(t, side + inset) - light(t, side - inset)) > 30) horizontal++;
+      if (Math.abs(light(side + inset, t) - light(side - inset, t)) > 30) vertical++;
+    }
+    if (horizontal < 7 || vertical < 7) return { hint: "Line up all four edges", ready: false };
+  }
+  let change = 0;
+  if (previous?.length === pixels.length) {
+    for (let i = 0; i < pixels.length; i += 4) {
+      change += Math.abs(previous[i + 1] - pixels[i + 1]);
+    }
+  }
+  return {
+    hint: "Hold steady",
+    ready: previous?.length === pixels.length && change / (width * height) < 5,
+  };
+}

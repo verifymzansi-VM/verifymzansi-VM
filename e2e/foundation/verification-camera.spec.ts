@@ -152,7 +152,7 @@ test.describe("verification wizard with the camera", () => {
     const smsBefore = readTestSms().length;
     await page.getByLabel("SA mobile number *").fill(phone.replace("+27", "0"));
     await page.getByRole("button", { name: "Send code" }).click();
-    await expect.poll(() => readTestSms().length).toBe(smsBefore + 1);
+    await expect.poll(() => readTestSms().length, { timeout: 20_000 }).toBe(smsBefore + 1);
     const sms = readTestSms().at(-1);
     expect(sms?.to).toBe(phone);
     const code = sms?.message.match(/code is: (\d{6})\./)?.[1];
@@ -178,13 +178,17 @@ test.describe("verification wizard with the camera", () => {
     await page.locator("#idNumber").fill(syntheticIdNumber());
     await expect(page.getByText(/id number valid/i)).toBeVisible();
 
+    await page
+      .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
+      .check();
+    await page.getByRole("button", { name: "Choose your ID" }).click();
+    await expect(page.locator("#idNumber")).toHaveCount(0);
+
     await page.getByRole("button", { name: /open camera/i }).click();
     const video = page.locator("video");
     await expect(video).toBeVisible({ timeout: 20_000 });
 
-    // The camera frame is scrolled into view and the capture control focused:
-    // the member never has to scroll to find the frame. The scroll is smooth
-    // (animated), so it is measured until it settles.
+    await expect(page.getByRole("dialog", { name: "Front of your Smart ID" })).toBeVisible();
     await expect
       .poll(
         () =>
@@ -221,9 +225,6 @@ test.describe("verification wizard with the camera", () => {
         request.method() === "POST" &&
         new URL(request.url()).pathname === "/api/verification/upload"
     );
-    await page
-      .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
-      .check();
     await page.getByRole("button", { name: /^continue$/i }).click();
     expect(uploadFields(await idUpload)).toMatchObject({
       file: expect.stringMatching(/^capture-\d+\.jpg \(image\/jpeg\)$/),

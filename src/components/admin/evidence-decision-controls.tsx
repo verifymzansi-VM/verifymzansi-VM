@@ -46,9 +46,11 @@ const DECISION_LABELS: Record<Decision, string> = {
 export function EvidenceDecisionControls({
   step,
   onComplete,
+  approvalBlocked = false,
 }: {
   step: EvidenceStep;
   onComplete: () => void;
+  approvalBlocked?: boolean;
 }) {
   const { toast } = useToast();
   const [decision, setDecision] = useState<Decision | null>(null);
@@ -61,7 +63,7 @@ export function EvidenceDecisionControls({
   const needsOverride = decision === "approved" && isHighRisk;
 
   async function handleSubmit() {
-    if (!decision) return;
+    if (!decision || (decision === "approved" && approvalBlocked)) return;
 
     if (decision !== "approved" && !reasonCode) {
       toast({ title: "Please select a reason code", variant: "destructive" });
@@ -152,11 +154,17 @@ export function EvidenceDecisionControls({
           </div>
         )}
 
+        {approvalBlocked && (
+          <p className="text-sm text-muted-foreground">
+            Open Compare ID &amp; Selfie and check both previews before approving.
+          </p>
+        )}
         {/* Decision buttons */}
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             variant={decision === "approved" ? "default" : "outline"}
+            disabled={approvalBlocked}
             onClick={() => setDecision("approved")}
             className="gap-1"
           >
@@ -266,7 +274,7 @@ export function EvidenceDecisionControls({
             title={
               step.foundation && decision === "approved" ? identityApprovalMessage(step) : undefined
             }
-            disabled={submitting}
+            disabled={submitting || (decision === "approved" && approvalBlocked)}
             variant={
               decision === "approved"
                 ? "default"

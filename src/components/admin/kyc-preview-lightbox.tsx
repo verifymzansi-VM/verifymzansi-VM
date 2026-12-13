@@ -1,4 +1,5 @@
 "use client";
+import { privateRequest } from "@/lib/verification/private-request";
 import { handleStaffEvidenceResponse, fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 
 import {
@@ -91,6 +92,8 @@ interface KycPreviewLightboxProps {
   evidenceDeskEnabled?: boolean;
   /** Called after approve/reject/resubmit so the queue refreshes */
   onDecisionComplete?: () => void;
+  /** Queue approvals go through the paired viewer and its review checks. */
+  onCompare?: () => void;
 }
 
 /* ------------------------------------------------------------------ */
@@ -128,6 +131,7 @@ export function KycPreviewLightbox({
   artifact,
   evidenceDeskEnabled = false,
   onDecisionComplete,
+  onCompare,
 }: KycPreviewLightboxProps) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -209,6 +213,7 @@ export function KycPreviewLightbox({
             await fetchWithRetry(
               "/api/admin/verification/evidence",
               {
+                ...privateRequest,
                 method: "POST",
                 headers: withCsrfHeaders({ "Content-Type": "application/json" }),
                 body: JSON.stringify(
@@ -246,6 +251,7 @@ export function KycPreviewLightbox({
             await fetchWithRetry(
               "/api/admin/verification/evidence/metadata",
               {
+                ...privateRequest,
                 method: "POST",
                 headers: withCsrfHeaders({ "Content-Type": "application/json" }),
                 body: JSON.stringify({ userId: step.user_id }),
@@ -628,12 +634,16 @@ export function KycPreviewLightbox({
               variant="ghost"
               className="text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-950"
               onClick={() => {
+                if (onCompare) {
+                  onCompare();
+                  return;
+                }
                 setDeciding(true);
                 setDecision("approved");
               }}
             >
               <CheckCircle className="h-4 w-4 mr-1" />
-              Approve
+              {onCompare ? "Compare ID and selfie" : "Approve"}
             </Button>
             <Button
               size="sm"
