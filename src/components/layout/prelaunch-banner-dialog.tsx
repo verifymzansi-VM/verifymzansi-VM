@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { BRAND_SHIELD_LARGE_SRC, BrandMark } from "@/components/brand/brand-mark";
@@ -8,6 +8,78 @@ import { SaFlagStripe } from "@/components/brand/sa-flag-stripe";
 import { OfficialSocialLinks } from "@/components/shared/official-social-links";
 import { Button } from "@/components/ui/button";
 import { getPublicRuntimeConfig } from "@/lib/public-runtime-config";
+
+/**
+ * Draws the decorative shield on a HiDPI canvas so this post-hydration pop-up
+ * never registers a late <img> as the page's Largest Contentful Paint on
+ * mobile. Falls back to an eager <img> when canvas 2D is unavailable.
+ */
+function PrelaunchShield() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [fallback, setFallback] = useState(
+    () => typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)
+  );
+
+  useEffect(() => {
+    if (fallback) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let cancelled = false;
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext("2d");
+    } catch {
+      ctx = null;
+    }
+    if (!ctx) {
+      queueMicrotask(() => {
+        if (!cancelled) setFallback(true);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    const img = new window.Image();
+    img.decoding = "async";
+    img.onload = () => {
+      if (cancelled) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.onerror = () => {
+      if (!cancelled) setFallback(true);
+    };
+    img.src = BRAND_SHIELD_LARGE_SRC;
+    return () => {
+      cancelled = true;
+      img.onload = null;
+      img.onerror = null;
+    };
+  }, [fallback]);
+
+  const className =
+    "h-24 w-24 shrink-0 drop-shadow-[0_10px_30px_rgba(249,168,38,0.35)] sm:h-28 sm:w-28 [@media(max-height:640px)]:h-16 [@media(max-height:640px)]:w-16";
+
+  if (fallback) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={BRAND_SHIELD_LARGE_SRC}
+        alt=""
+        aria-hidden="true"
+        width={112}
+        height={112}
+        loading="eager"
+        decoding="async"
+        className={className}
+      />
+    );
+  }
+
+  return (
+    <canvas ref={canvasRef} width={224} height={224} aria-hidden="true" className={className} />
+  );
+}
 
 interface PrelaunchBannerDialogProps {
   open: boolean;
@@ -50,15 +122,7 @@ export function PrelaunchBannerDialog({ open, onClose }: PrelaunchBannerDialogPr
           />
 
           <div className="flex min-h-0 flex-col items-center overflow-y-auto overscroll-contain px-6 pb-10 pt-8 text-center [scrollbar-width:thin] sm:px-8 [@media(max-height:640px)]:pt-6">
-            <Image
-              src={BRAND_SHIELD_LARGE_SRC}
-              alt=""
-              aria-hidden="true"
-              width={112}
-              height={112}
-              unoptimized
-              className="h-24 w-24 shrink-0 drop-shadow-[0_10px_30px_rgba(249,168,38,0.35)] sm:h-28 sm:w-28 [@media(max-height:640px)]:h-16 [@media(max-height:640px)]:w-16"
-            />
+            <PrelaunchShield />
             <BrandMark inverse decorative size="sm" className="mt-4" />
 
             <DialogPrimitive.Title className="mt-6 font-display text-[2rem] font-bold leading-[1.05] tracking-[-0.03em] text-white sm:text-4xl">

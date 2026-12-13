@@ -147,6 +147,11 @@ export function ImmersiveDetailGate({
       >
         {children}
       </div>
+      {/* Keep main-column height while the portaled viewer covers the screen so
+          the sibling footer never jumps upward into the viewport (CLS). */}
+      {mode === "immersive" ? (
+        <div aria-hidden="true" data-immersive-spacer className="min-h-screen" />
+      ) : null}
       {mode === "immersive"
         ? createPortal(
             <ViewerBoundary onFail={fallBack}>

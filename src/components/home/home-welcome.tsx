@@ -1,8 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BRAND_SHIELD_LARGE_SRC, brandOutlineButtonClassName } from "@/components/brand";
+import { brandOutlineButtonClassName } from "@/components/brand";
 import { SaFlagStripe } from "@/components/brand/sa-flag-stripe";
 import { TrustPatchArt, type TrustPatchKind } from "@/components/trust/trust-patch";
 import { TRUST_PATCH_COPY } from "@/components/trust/trust-patch-copy";
@@ -36,14 +35,9 @@ export function HomeWelcome() {
         <div className="absolute inset-0 bg-brand-green-950" />
         <div className="brand-aurora absolute -inset-[12%] bg-[radial-gradient(ellipse_at_top_left,rgba(20,154,107,0.30),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(8,98,74,0.5),transparent_60%)]" />
         <div className="mzansi-pattern absolute inset-0 opacity-[0.09] invert" />
-        <Image
-          src={BRAND_SHIELD_LARGE_SRC}
-          alt=""
-          width={352}
-          height={352}
-          unoptimized
-          className="absolute -bottom-24 left-[22%] h-[34rem] w-[34rem] -translate-x-1/2 opacity-[0.06]"
-        />
+        {/* CSS background avoids upscaling the 352px shield <img> to 544px
+            (which failed Lighthouse image-size-responsive on desktop). */}
+        <div className="absolute -bottom-24 left-[22%] h-[34rem] w-[34rem] -translate-x-1/2 bg-[url('/images/brand-shield-large.webp?v=20261007')] bg-contain bg-center bg-no-repeat opacity-[0.06]" />
         {/* A warm light behind the front card and a soft floor under the
             stack, so the posts stand on a stage. */}
         <div className="absolute left-[71%] top-[46%] h-[60rem] w-[60rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(249,190,70,0.40)_0%,rgba(249,190,70,0.14)_30%,rgba(20,154,107,0.18)_48%,transparent_70%)]" />

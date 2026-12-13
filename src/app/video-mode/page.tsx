@@ -4,7 +4,7 @@ import { getImageProps } from "next/image";
 import { preload } from "react-dom";
 import { VideoModeLoader } from "./loader";
 import type { VideoModeStart } from "@/components/video-mode/use-video-mode-feed";
-import { parseBrowse, type FeedBrowse } from "@/lib/feed/browse";
+import { defaultBrowse, parseBrowse, type FeedBrowse } from "@/lib/feed/browse";
 import { encodeRef, refKey } from "@/lib/feed/refs";
 import { readPosition } from "@/lib/feed/video-mode";
 import { foundationBrowseSequence, foundationFeedSlides } from "@/lib/foundation/feed-read";
@@ -93,10 +93,13 @@ export default async function VideoModePage({
     if (typeof value === "string") search.set(key, value);
   }
   const browse = search.has("v") ? parseBrowse(search) : null;
-  // A refresh or Back resumes where the visitor was; only a fresh visit starts here.
+  // A refresh or Back resumes where the visitor was; a fresh visit (including
+  // bare /video-mode, which defaults to Market) preloads the first post and
+  // its picture on the server so mobile LCP does not wait for client hydration.
   const position = readPosition(search);
-  const start = browse && !position.ctx && !position.post ? await firstPost(browse) : null;
+  const startBrowse = browse ?? defaultBrowse("market");
+  const start = !position.ctx && !position.post ? await firstPost(startBrowse) : null;
   preloadFirstPicture(start);
 
-  return <VideoModeLoader browse={browse} start={start} />;
+  return <VideoModeLoader browse={browse} start={start} startVertical={startBrowse.vertical} />;
 }

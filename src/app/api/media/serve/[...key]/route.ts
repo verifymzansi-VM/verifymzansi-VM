@@ -663,7 +663,107 @@ function downloadParam(request: NextRequest): string | null {
   return request.url ? new URL(request.url).searchParams.get("download") : null;
 }
 
+/**
+ * Cloudflare Workers built-in edge cache (zero extra cost). Present in Workers
+ * production/preview runtimes; null in Node/Vitest where `caches.default` does
+ * not exist.
+ */
+function getEdgeCache(): Cache | null {
+  const storage = (globalThis as { caches?: { default?: Cache } }).caches;
+  const candidate = storage?.default;
+  if (candidate && typeof candidate.match === "function" && typeof candidate.put === "function") {
+    return candidate;
+  }
+  return null;
+}
+
+/**
+ * Canonical GET cache key for a public media object (no cookies, no client
+ * headers, no query params). Matches the exact URL purged by
+ * MEDIA_CACHE_PURGE_TOKEN when a post is removed.
+ */
+function buildEdgeCacheRequest(request: NextRequest, key: string): Request {
+  let origin = "";
+  try {
+    if (request.nextUrl?.origin && request.nextUrl.origin !== "null") {
+      origin = request.nextUrl.origin;
+    } else if (request.url) {
+      origin = new URL(request.url).origin;
+    }
+  } catch {
+    // Fall back to canonical app origin below.
+  }
+  if (!origin) {
+    origin = (process.env.NEXT_PUBLIC_APP_URL || "https://verifymzansi.com").replace(/\/+$/, "");
+  }
+  return new Request(`${origin}/api/media/serve/${key}`, { method: "GET" });
+}
+
+/**
+ * Persist a response into the Cloudflare edge cache without delaying the client
+ * response when Workers `ctx.waitUntil` is available.
+ */
+function putInEdgeCache(cache: Cache, cacheKey: Request, response: Response): void {
+  const write = cache.put(cacheKey, response).catch(() => {
+    // Edge cache write errors must never fail media delivery.
+  });
+  // Use OpenNext's already-bound Cloudflare execution context when present.
+  const contextSymbol = Symbol.for("__cloudflare-context__");
+  const globalScope = globalThis as Record<PropertyKey, unknown>;
+  const cfContext = globalScope[contextSymbol] as
+    { ctx?: { waitUntil?: (promise: Promise<unknown>) => void } } | undefined;
+  if (typeof cfContext?.ctx?.waitUntil === "function") {
+    cfContext.ctx.waitUntil(write);
+    return;
+  }
+  void write;
+}
+
 export async function GET(request: NextRequest, context: { params: Promise<{ key: string[] }> }) {
+  const segments = (await context.params).key;
+  const key = Array.isArray(segments) ? segments.join("/") : "";
+  const downloadName = requestedDownloadName(downloadParam(request));
+  const canUseEdgeCache =
+    !isPlaywrightFoundationCopy() &&
+    !request.headers.has("range") &&
+    !downloadName &&
+    Boolean(key) &&
+    key.startsWith("media/") &&
+    !key.includes("..") &&
+    !key.includes("\0") &&
+    !key.includes("\\");
+
+  const edgeCache = canUseEdgeCache ? getEdgeCache() : null;
+  const cacheKey = edgeCache ? buildEdgeCacheRequest(request, key) : null;
+
+  if (edgeCache && cacheKey) {
+    try {
+      const cached = await edgeCache.match(cacheKey);
+      if (cached) {
+        const ifNoneMatch = request.headers.get("if-none-match");
+        const cachedEtag = cached.headers.get("etag");
+        if (ifNoneMatch && cachedEtag && ifNoneMatch === cachedEtag) {
+          return new NextResponse(null, {
+            status: 304,
+            headers: {
+              ETag: cachedEtag,
+              "Cache-Control": cached.headers.get("cache-control") ?? MEDIA_CACHE_CONTROL,
+              "X-Media-Edge-Cache": "HIT",
+            },
+          });
+        }
+        const headers = new Headers(cached.headers);
+        headers.set("X-Media-Edge-Cache", "HIT");
+        return new NextResponse(cached.body, {
+          status: cached.status,
+          headers,
+        });
+      }
+    } catch {
+      // Cache lookup failures fall through transparently to origin.
+    }
+  }
+
   const response = await getMediaResponse(request, context);
   // Errors, throttling and redirects must not inherit immutable asset caching.
   if (!response.headers.has("Cache-Control")) {
@@ -671,10 +771,18 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
   }
   // Opt-in `?download=<name>` (the staff social sharing tool): a photo or video
   // is sent as an attachment with that name and its type's extension.
-  const name = requestedDownloadName(downloadParam(request));
-  if (name && (response.status === 200 || response.status === 206)) {
-    const disposition = downloadDisposition(name, response.headers.get("Content-Type"));
+  if (downloadName && (response.status === 200 || response.status === 206)) {
+    const disposition = downloadDisposition(downloadName, response.headers.get("Content-Type"));
     if (disposition) response.headers.set("Content-Disposition", disposition);
+  }
+  if (
+    edgeCache &&
+    cacheKey &&
+    response.status === 200 &&
+    response.headers.get("Cache-Control")?.startsWith("public,")
+  ) {
+    putInEdgeCache(edgeCache, cacheKey, response.clone());
+    response.headers.set("X-Media-Edge-Cache", "MISS");
   }
   return response;
 }

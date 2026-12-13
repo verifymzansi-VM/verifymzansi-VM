@@ -26,6 +26,7 @@ import { useVideoSource } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
 import { releaseVideoElement } from "@/lib/media/video-element";
 import { phoneVideoFullscreen, toggleFullscreen } from "@/lib/utils/fullscreen";
+import { useClassicSuppressed } from "@/components/immersive/classic-suppression";
 
 interface ProfileVideoPlayerProps {
   src: string;
@@ -81,6 +82,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     useImperativeHandle(forwardedRef, () => localVideoRef.current as HTMLVideoElement, []);
 
     const manager = useVideoPlaybackManager();
+    const isClassicSuppressed = useClassicSuppressed();
     const directSrc = normalizeVideoUrl(postedSrc) || postedSrc;
     // The light copy on mobile data, HD otherwise (or after the HD button).
     const playback = useVideoSource(directSrc);
@@ -118,6 +120,10 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
       const video = localVideoRef.current;
       const container = containerRef.current;
       if (!video || !container) return;
+      if (isClassicSuppressed()) {
+        releaseVideoElement(video);
+        return;
+      }
 
       manager.register(video);
 
@@ -138,7 +144,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
         observer.disconnect();
         manager.unregister(video);
       };
-    }, [manager, retryKey, autoplayBlocked]);
+    }, [manager, retryKey, autoplayBlocked, isClassicSuppressed]);
 
     // Release decoder buffers when this <video> unmounts (or remounts on retry).
     useEffect(() => {

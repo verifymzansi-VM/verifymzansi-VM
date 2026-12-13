@@ -27,7 +27,15 @@ const VideoModeViewer = dynamic(
   { ssr: false, loading: BrandLoading }
 );
 
-function Viewer({ browse, start }: { browse: FeedBrowse | null; start: VideoModeStart | null }) {
+function Viewer({
+  browse,
+  start,
+  startVertical,
+}: {
+  browse: FeedBrowse | null;
+  start: VideoModeStart | null;
+  startVertical?: FeedBrowse["vertical"];
+}) {
   const router = useRouter();
   // Without a section in the address, open the one used last (Market at first).
   const [initial] = useState(() => browse ?? defaultBrowse(readRememberedVertical()));
@@ -36,10 +44,14 @@ function Viewer({ browse, start }: { browse: FeedBrowse | null; start: VideoMode
   useEffect(() => {
     if (desktop) router.replace(listHrefForBrowse(initial));
   }, [desktop, initial, router]);
+  // Reuse the server-preloaded first post whenever the opened vertical matches
+  // what the server read (including bare /video-mode opening Market).
+  const matchingStart =
+    start && (browse || (startVertical && initial.vertical === startVertical)) ? start : null;
   return desktop ? (
     <BrandLoading />
   ) : (
-    <VideoModeViewer initialBrowse={initial} start={browse ? start : null} />
+    <VideoModeViewer initialBrowse={initial} start={matchingStart} />
   );
 }
 
@@ -48,9 +60,11 @@ const ClientViewer = dynamic(() => Promise.resolve(Viewer), { ssr: false, loadin
 export function VideoModeLoader({
   browse,
   start,
+  startVertical,
 }: {
   browse: FeedBrowse | null;
   start: VideoModeStart | null;
+  startVertical?: FeedBrowse["vertical"];
 }) {
-  return <ClientViewer browse={browse} start={start} />;
+  return <ClientViewer browse={browse} start={start} startVertical={startVertical} />;
 }
