@@ -227,31 +227,49 @@ test("a market listing is submitted through its form, then edited", async ({ pag
   // A post waiting for review cannot be edited (foundation rule); once a
   // moderator approves it, an edit goes back to review while the live post
   // keeps showing the approved version.
-  await approve(saved.id);
-  expect(savedPost(title).status).toBe("live");
-  const edited = `Foundation form phone edited ${ref}`;
-  await page.goto(`/post/edit-listing/${saved.id}`);
-  await expect(page.getByLabel(/^Title/)).toHaveValue(title, { timeout: 20_000 });
-  await page.getByLabel(/^Title/).fill(edited);
-  const update = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === `/api/listings/${saved.id}` &&
-      response.request().method() === "PUT",
-    { timeout: 45_000 }
-  );
-  // Edit forms never ask the sharing question.
-  await expect(
-    page.getByRole("group", { name: "Share this post on our social media?" })
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: /Save Changes/i }).click();
-  expect((await update).status()).toBeLessThan(300);
-  await expect(page).toHaveURL(/\/dashboard\/listings/, { timeout: 30_000 });
-  expect(savedPost(title)).toMatchObject({ id: saved.id, status: "live" });
-  expect(
-    queryTestCopy(
-      `select status from private.posts where edit_of = '${saved.id}' and title = '${edited}';`
-    )
-  ).toBe("pending_moderation");
+  try {
+    await approve(saved.id);
+    expect(savedPost(title).status).toBe("live");
+    const edited = `Foundation form phone edited ${ref}`;
+    await page.goto(`/post/edit-listing/${saved.id}`);
+    await expect(page.getByLabel(/^Title/)).toHaveValue(title, { timeout: 20_000 });
+    await page.getByLabel(/^Title/).fill(edited);
+    const update = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/api/listings/${saved.id}` &&
+        response.request().method() === "PUT",
+      { timeout: 45_000 }
+    );
+    // Edit forms never ask the sharing question.
+    await expect(
+      page.getByRole("group", { name: "Share this post on our social media?" })
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: /Save Changes/i }).click();
+    expect((await update).status()).toBeLessThan(300);
+    await expect(page).toHaveURL(/\/dashboard\/listings/, { timeout: 30_000 });
+    expect(savedPost(title)).toMatchObject({ id: saved.id, status: "live" });
+    expect(
+      queryTestCopy(
+        `select status from private.posts where edit_of = '${saved.id}' and title = '${edited}';`
+      )
+    ).toBe("pending_moderation");
+  } finally {
+    // The launch suite shares one test copy. Restore the empty Market even
+    // if an edit assertion fails. Owner deletion also removes the edit copy.
+    const copy = readTestCopy();
+    const owner = await signIn(copy, member);
+    const revision = Number(
+      queryTestCopy(`select revision from private.posts where id = '${saved.id}';`)
+    );
+    const removed = await rpc(
+      copy,
+      "delete_post",
+      { p_post_id: saved.id, p_expected_revision: revision },
+      owner.token
+    );
+    expect(removed.status).toBe(200);
+    expect(removed.data).toMatchObject({ id: saved.id, status: "deleted" });
+  }
 });
 
 test("a business is submitted through its form", async ({ page }) => {
