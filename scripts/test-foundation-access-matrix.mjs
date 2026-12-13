@@ -299,6 +299,7 @@ const OWNER_TABLES = [
   ["cipc_identity_files", ownChecks],
   ["visit_alerts", "owner_id=$1"],
   ["visit_cities", "changed_by=$1"],
+  ["viewing_lines", "verifier=$1"],
   ["frontend_business_checks", "owner_id=$1"],
   ["frontend_business_check_messages", ownChecks],
   // What each business check notice was about
