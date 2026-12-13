@@ -396,7 +396,7 @@ it("shows the events that were email-only in the bell", async () => {
   expect(response.status).toBe(200);
   const shown = (await response.json()).notifications as Array<Record<string, string>>;
   expect(shown.map((n) => [n.title, n.href])).toEqual([
-    ["Your badge needs renewing soon", `/dashboard/businesses/${business}/verification`],
+    ["Your badge needs renewing soon", `/dashboard/businesses/${business}/verification?check=cipc`],
     ["Your paid term is ending", "/dashboard/slots"],
     ["Your free credits end soon", "/dashboard/slots"],
     ["You were added to a package team", "/dashboard/slots"],

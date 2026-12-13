@@ -71,9 +71,10 @@ describe("public trust pages", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Posters choose their area. We only confirm a place during a Viewed by VerifyMzansi visit."
+        "Posters choose their area. We only confirm a location during an in-person visit."
       )
     ).toBeInTheDocument();
+    expect(screen.getByText(/No ID is needed on video/)).toBeInTheDocument();
     expect(screen.getByText("No badge means not checked yet, not a bad sign.")).toBeInTheDocument();
     // Account states are not badges, and only reviewed IDs show one.
     for (const state of ["Pending review", "Incomplete", "Unregistered", "ID reviewed Pro"]) {

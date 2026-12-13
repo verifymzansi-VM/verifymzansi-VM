@@ -157,10 +157,10 @@ export default function BusinessVerificationHelpPage() {
               lede="Choose one date and a one-hour slot for video or a visit to your saved address. If visits are unavailable, request an alert. We’ll confirm your hour or suggest another for you to accept."
             />
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              We call your verified number on WhatsApp. We compare your face with your account
-              selfie before you show the business or item. You don’t need to show ID on video. If
-              the faces don’t match, we stop. Another reviewer checks the report before approval. We
-              don’t record calls.
+              Your booking confirmation shows the WhatsApp number we’ll call from. We call your
+              verified number and compare your face with your account selfie before you show the
+              business or item. You don’t need to show ID on video. If the faces don’t match, we
+              stop. Another reviewer checks the report before approval. We don’t record calls.
             </p>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
               A business badge can return when you repost the same business with matching details on

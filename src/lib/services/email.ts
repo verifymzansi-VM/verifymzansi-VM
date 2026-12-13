@@ -224,7 +224,7 @@ const FREE_CREDIT_REMINDER_BODY =
  * (awaiting the owner's approval). */
 const STICKER_RENEWAL_BODY = {
   cipc: "Renew it now from the business's verification page so the badge does not lapse. Our team checks your company against CIPC's records again. A renewed badge lasts 365 days from the day it is approved.",
-  seen: "Book a new Seen check now from the business's verification page so the badge does not lapse. A renewed badge lasts 365 days from the day it is approved.",
+  seen: "Book another viewing from your post’s verification page before the badge expires. A renewed badge lasts 365 days from the day it is approved.",
 } as const;
 const STICKER_NAMES = { cipc: "CIPC registered", seen: "Viewed by VerifyMzansi" } as const;
 /** What the notification job knows about the post a lifecycle notice is about,
@@ -394,7 +394,7 @@ function postLifecycleIntro(kind: PlatformNoticeKind, details?: PostLifecycleDet
     const ends = deletionTime(details?.stickerEndsAt);
     const sticker = details?.stickerKind;
     if (!ends || (sticker !== "cipc" && sticker !== "seen")) return null;
-    return `The ${STICKER_NAMES[sticker]} badge on one of your businesses ends on ${ends} (South African time).`;
+    return `The ${STICKER_NAMES[sticker]} badge on one of your ${sticker === "seen" ? "posts" : "businesses"} ends on ${ends} (South African time).`;
   }
   const when = deletionTime(details?.deletesAt);
   if (!when) return null;
@@ -483,7 +483,7 @@ export async function sendPlatformNotice(
   const stickerKind = details?.stickerKind === "seen" ? "seen" : "cipc";
   const stickerPath =
     details?.stickerBusinessId && /^[0-9a-f-]{36}$/i.test(details.stickerBusinessId)
-      ? `/dashboard/businesses/${details.stickerBusinessId}/verification`
+      ? `/dashboard/businesses/${details.stickerBusinessId}/verification?check=${stickerKind}`
       : "/verification";
   // A package is renewed from its card on My slots (plan B4).
   const packageRenewal = renewal && details?.renewalKind === "package";
@@ -564,7 +564,7 @@ export async function sendPlatformNotice(
         ? "See my slots"
         : stickerRenewal
           ? stickerKind === "seen"
-            ? "Book a Seen check"
+            ? "Book a viewing"
             : "Renew my badge"
           : kind === "identity_accepted"
             ? "See your badges"

@@ -12,7 +12,6 @@ export const TRUST_PATCH_COPY: Record<TrustPatchKind, { name: string; meaning: s
   },
   seen: {
     name: "Viewed by VerifyMzansi",
-    meaning:
-      "We viewed this business or this specific item. A business badge covers the business only.",
+    meaning: "We viewed the business or item shown. Other items need their own viewing.",
   },
 };

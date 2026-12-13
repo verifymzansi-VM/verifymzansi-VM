@@ -59,11 +59,11 @@ const BADGES: ReadonlyArray<{
   },
   {
     kind: "seen",
-    forWho: "Any business, registered or not",
+    forWho: "Businesses and Market items",
     steps: [
-      "A short live video call, or a visit where we can.",
-      "We see the premises, stock or work, and the owner's ID card.",
-      "The profile shows only the town we visited.",
+      "Book a WhatsApp video call. No CIPC registration needed.",
+      "We compare your face with your account selfie. No ID is needed on video.",
+      "Show the business or item live. We also visit businesses in some areas.",
     ],
   },
 ];
@@ -198,13 +198,11 @@ export default async function TrustSafetyPage() {
 
             <div className="mt-6 space-y-2 text-sm leading-6 text-muted-foreground">
               <p>
-                ID reviewed is done once. CIPC registered and Viewed by VerifyMzansi last 12 months,
-                then the business renews them.
+                ID reviewed is done once. CIPC registered and Viewed by VerifyMzansi last 12 months.
               </p>
               <p className="flex items-start gap-2">
                 <MapPin className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
-                Posters choose their area. We only confirm a place during a Viewed by VerifyMzansi
-                visit.
+                Posters choose their area. We only confirm a location during an in-person visit.
               </p>
               <p>
                 <Link href="/help/business-verification" className={textLink}>
