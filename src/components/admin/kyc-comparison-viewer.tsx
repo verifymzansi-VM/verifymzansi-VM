@@ -553,11 +553,11 @@ function ComparisonSession({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <CardTitle className="text-base">{getStepLabel(artifact.step_type)}</CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground max-sm:sr-only">
                 Uploaded {formatDateTime(artifact.created_at)}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex w-full items-center justify-between sm:w-auto sm:gap-1 max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1">
               <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex">
                 {artifact.file_size_bytes === null
                   ? "Size available after loading"
@@ -574,9 +574,17 @@ function ComparisonSession({
               >
                 <ZoomOut className="h-4 w-4" />
               </Button>
-              <span className="w-10 text-center text-xs text-muted-foreground">
-                {Math.round(zoomLevel * 100)}%
-              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-10 min-w-10 px-1 text-xs tabular-nums disabled:opacity-100"
+                onClick={() => setPanelZoomLevel(artifact.step_type, 1)}
+                disabled={!canZoom || zoomLevel === 1}
+                aria-label={`Reset zoom ${getStepLabel(artifact.step_type)}`}
+                title="Reset zoom"
+              >
+                <span>{Math.round(zoomLevel * 100)}%</span>
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -587,16 +595,6 @@ function ComparisonSession({
                 title="Zoom in"
               >
                 <ZoomIn className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPanelZoomLevel(artifact.step_type, 1)}
-                disabled={!canZoom || zoomLevel === 1}
-                aria-label={`Reset zoom ${getStepLabel(artifact.step_type)}`}
-                title="Reset zoom"
-              >
-                Reset
               </Button>
             </div>
           </div>
@@ -722,8 +720,8 @@ function ComparisonSession({
                 Identity Comparison: {reviewSubjectLabel}
               </DialogTitle>
               <DialogDescription className="text-sm text-muted-foreground">
-                Compare the ID portrait with the selfie. Double-click a face to zoom in. Drag to
-                compare details.
+                Compare the ID portrait with the selfie. Drag to pan and select the percentage to
+                reset zoom.
               </DialogDescription>
             </div>
           </div>

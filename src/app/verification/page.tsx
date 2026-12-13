@@ -1724,7 +1724,10 @@ export default function VerificationPage() {
         <div className="container-page py-5 sm:py-8">
           <div className="mx-auto w-full max-w-5xl space-y-5 sm:space-y-6">
             {focusedCheck ? (
-              <div ref={stepAnchor} className="mx-auto max-w-xl scroll-mt-28 space-y-3">
+              <div
+                ref={stepAnchor}
+                className="mx-auto max-w-xl scroll-mt-40 space-y-3 md:scroll-mt-28"
+              >
                 <div className="flex items-center justify-between gap-3">
                   <h1 id="verification-title" className="font-display text-lg font-bold">
                     Verify your identity

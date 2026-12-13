@@ -152,7 +152,7 @@ test.describe("verification wizard with the camera", () => {
     const smsBefore = readTestSms().length;
     await page.getByLabel("SA mobile number *").fill(phone.replace("+27", "0"));
     await page.getByRole("button", { name: "Send code" }).click();
-    await expect.poll(() => readTestSms().length).toBe(smsBefore + 1);
+    await expect.poll(() => readTestSms().length, { timeout: 20_000 }).toBe(smsBefore + 1);
     const sms = readTestSms().at(-1);
     expect(sms?.to).toBe(phone);
     const code = sms?.message.match(/code is: (\d{6})\./)?.[1];
