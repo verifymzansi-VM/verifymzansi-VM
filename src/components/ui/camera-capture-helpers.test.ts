@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   analyseFrame,
+  documentRect,
+  documentSample,
   cameraProblem,
   isInAppBrowser,
   isPhoneOrTablet,
@@ -90,3 +92,32 @@ describe("photo size", () => {
     expect(scaledSize(640, 480, 2000)).toEqual({ width: 640, height: 480 });
   });
 });
+
+it.each(["card", "book"] as const)(
+  "requires aligned, stable edges to auto-capture a %s",
+  (format) => {
+    const w = 200,
+      h = 150;
+    const rect = documentRect(w, h, format);
+    const sample = (offset: number) =>
+      frame(w, h, (x, y) =>
+        x > rect.left + offset && x < w - rect.left + offset && y > rect.top && y < h - rect.top
+          ? 160 + ((x + y) % 2) * 40
+          : 40
+      );
+    const aligned = sample(0);
+    expect(documentSample(aligned, w, h, format).ready).toBe(false);
+    expect(documentSample(aligned, w, h, format, sample(28)).ready).toBe(false);
+    expect(documentSample(sample(28), w, h, format, sample(28)).ready).toBe(false);
+    expect(documentSample(aligned, w, h, format, aligned).ready).toBe(true);
+    expect(
+      documentSample(
+        frame(w, h, () => 255),
+        w,
+        h,
+        format,
+        aligned
+      ).ready
+    ).toBe(false);
+  }
+);

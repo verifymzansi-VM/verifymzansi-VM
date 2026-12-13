@@ -540,10 +540,12 @@ export async function handleCaptureHandoffUpload(request: NextRequest): Promise<
     });
     if (!stored) return reply(403, { error: IDENTITY_BLOCKED_MESSAGE });
     const next = await grantState(service, grant, caller.accountId);
+    // A lost grant cannot confirm that both photos arrived.
+    if (!next.ok) return refuse(request, context, next.refusal);
     return reply(200, {
       success: true,
       stepType: selfie ? "selfie" : "id_doc",
-      ...(next.ok ? phoneHandoffView(next.state) : { needsId: false, needsSelfie: false }),
+      ...phoneHandoffView(next.state),
     });
   } catch (error) {
     if (error instanceof CameraRequiredError)

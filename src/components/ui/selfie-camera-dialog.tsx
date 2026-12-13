@@ -8,10 +8,12 @@ import { X } from "lucide-react";
 /** A viewport-sized camera surface, including on browsers without Fullscreen API support. */
 export function SelfieCameraDialog({
   children,
+  documentTitle,
   onClose,
   onRestoreFocus,
 }: {
   children: ReactNode;
+  documentTitle?: string;
   onClose: () => void;
   onRestoreFocus: () => void;
 }) {
@@ -38,10 +40,12 @@ export function SelfieCameraDialog({
             </span>
             <div className="flex-1">
               <Dialog.Title className="font-body text-base font-semibold">
-                Selfie verification
+                {documentTitle ?? "Selfie verification"}
               </Dialog.Title>
               <Dialog.Description className="text-xs text-white/70">
-                Follow the guide. Your photo is taken automatically.
+                {documentTitle
+                  ? "Fit all four corners in the frame. Hold still for automatic capture."
+                  : "Follow the guide. Your photo is taken automatically."}
               </Dialog.Description>
             </div>
             <Dialog.Close

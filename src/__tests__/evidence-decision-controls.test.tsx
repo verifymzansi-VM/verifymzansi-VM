@@ -55,6 +55,12 @@ describe("EvidenceDecisionControls", () => {
     global.fetch = vi.fn();
   });
 
+  it("holds approval while the evidence desk waits for a pair", () => {
+    render(<EvidenceDecisionControls step={idStep} onComplete={onComplete} approvalBlocked />);
+    expect(screen.getByText("Approve")).toBeDisabled();
+    expect(screen.getByText("Resubmit")).toBeEnabled();
+  });
+
   it("renders decision buttons", () => {
     render(<EvidenceDecisionControls step={idStep} onComplete={onComplete} />);
     expect(screen.getByText("Approve")).toBeInTheDocument();

@@ -255,6 +255,23 @@ describe("EvidenceDeskClient", () => {
     expect(screen.getByText(/matchingArtifactId/)).toBeDefined();
   });
 
+  it("clears the previous case and decision when the search changes or fails", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce({ ok: true, json: async () => METADATA_RESPONSE } as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        json: async () => ({ error: "Unavailable" }),
+      } as Response);
+    render(<EvidenceDeskClient initialUserId="first" />);
+    await screen.findByTestId("evidence-viewer");
+    fireEvent.change(screen.getByLabelText(/User ID/i), { target: { value: "second" } });
+    expect(screen.queryByTestId("evidence-viewer")).toBeNull();
+    expect(screen.queryByTestId("decision-controls")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Load Evidence/i }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalled());
+    expect(screen.queryByText("Test Account")).toBeNull();
+  });
+
   it("aligns the selected artifact with the selected step", async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: true,

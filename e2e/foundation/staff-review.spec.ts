@@ -496,10 +496,11 @@ test.describe("staff review with an authenticator", () => {
         await page.getByLabel("Surname (as on your ID)").fill(member.lastName);
         await page.getByLabel("13-digit SA ID number").fill(member.idNumber);
         await expect(page.getByText("ID number valid")).toBeVisible();
-        await takeIdPhoto(page);
         await page
           .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
           .check();
+        await page.getByRole("button", { name: "Choose your ID" }).click();
+        await takeIdPhoto(page);
         await page.getByRole("button", { name: "Continue" }).click();
         await expect
           .poll(() => reply("/api/verification/upload").length, { timeout: 30_000 })
@@ -667,6 +668,12 @@ test.describe("staff review with an authenticator", () => {
       await expect(viewer.getByText("Selfie: Liveness not verified")).toBeVisible({
         timeout: 20_000,
       });
+      await expect(viewer.getByRole("button", { name: "Link zoom" })).toBeVisible();
+      await viewer.getByRole("button", { name: "Link zoom" }).click();
+      await viewer.getByLabel("Zoom in ID Document").click();
+      await expect(viewer.getByText("125%", { exact: true })).toHaveCount(2);
+      await viewer.getByLabel("Reset zoom ID Document").click();
+      await expect(viewer.getByText("100%", { exact: true })).toHaveCount(2);
       for (const check of REVIEW_CHECKS) await viewer.getByLabel(check).check();
       const approve = viewer.getByRole("button", { name: `Approve ${step}` });
       await expect(approve).toBeEnabled({ timeout: 20_000 });

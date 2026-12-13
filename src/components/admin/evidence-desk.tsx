@@ -3,7 +3,7 @@
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 
 import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,8 @@ export function EvidenceDeskClient({
   const [selectedStep, setSelectedStep] = useState<EvidenceStep | null>(null);
   const [selectedArtifact, setSelectedArtifact] = useState<Artifact | null>(null);
   const [comparisonMode, setComparisonMode] = useState(false);
+  const requestRef = useRef<AbortController | null>(null);
+  const [readyImages, setReadyImages] = useState<Record<string, boolean>>({});
   const recordInspectedArtifact = useCallback((inspected: Artifact) => {
     const merge = (current: Artifact) =>
       current.id === inspected.id &&
@@ -97,8 +99,40 @@ export function EvidenceDeskClient({
     setSelectedArtifact((current) => (current ? merge(current) : current));
   }, []);
   const accountProfile = metadata?.accountProfile ?? metadata?.sellerProfile ?? null;
-  const verificationStatus =
-    accountProfile?.account_verification_status ?? accountProfile?.account_verification_status;
+  const verificationStatus = accountProfile?.account_verification_status;
+  const idPhoto = metadata && getLatestArtifactForStep(metadata.artifacts, "id_doc");
+  const selfie = metadata && getLatestArtifactForStep(metadata.artifacts, "selfie");
+  const pairReady = Boolean(
+    comparisonMode &&
+    idPhoto &&
+    selfie &&
+    readyImages[idPhoto.id] &&
+    readyImages[selfie.id] &&
+    selectedStep?.foundation &&
+    [idPhoto, selfie].some((a) => a.id === selectedStep.id) &&
+    [idPhoto, selfie].every(
+      (a) => JSON.stringify(a.foundation) === JSON.stringify(selectedStep.foundation)
+    )
+  );
+  const clearReview = useCallback(() => {
+    requestRef.current?.abort();
+    setMetadata(null);
+    setSelectedStep(null);
+    setSelectedArtifact(null);
+    setReadyImages({});
+    setComparisonMode(false);
+    setLoading(false);
+  }, []);
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden) clearReview();
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      requestRef.current?.abort();
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [clearReview]);
 
   const fetchMetadata = useCallback(
     async (sid?: string, uid?: string) => {
@@ -106,10 +140,14 @@ export function EvidenceDeskClient({
       const queryUserId = uid ?? userId;
       if (!queryStepId && !queryUserId) return;
 
+      clearReview();
+      const controller = new AbortController();
+      requestRef.current = controller;
       setLoading(true);
       try {
         const res = await fetchStaffEvidence(`/api/admin/verification/evidence/metadata`, {
           method: "POST",
+          signal: controller.signal,
           headers: withCsrfHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
             ...(queryStepId ? { stepId: queryStepId } : {}),
@@ -121,11 +159,19 @@ export function EvidenceDeskClient({
           throw new Error(data.error || "Failed to fetch evidence");
         }
         const data: EvidenceMetadata = await res.json();
+        if (controller.signal.aborted) return;
         setMetadata(data);
+        setComparisonMode(
+          Boolean(
+            getLatestArtifactForStep(data.artifacts, "id_doc") &&
+            getLatestArtifactForStep(data.artifacts, "selfie")
+          )
+        );
 
         // Auto-select first step
         if (data.steps.length > 0) {
-          const initialSelectedStep = data.steps[0];
+          const initialSelectedStep =
+            data.steps.find((step) => step.id === queryStepId) ?? data.steps[0];
           setSelectedStep(initialSelectedStep);
           setSelectedArtifact(
             getLatestArtifactForStep(data.artifacts, initialSelectedStep.step_type)
@@ -136,16 +182,17 @@ export function EvidenceDeskClient({
           setSelectedArtifact(null);
         }
       } catch (err) {
+        if (controller.signal.aborted) return;
         toast({
           title: "Error loading evidence",
           description: err instanceof Error ? err.message : "Please try again.",
           variant: "destructive",
         });
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [stepId, userId, toast]
+    [stepId, userId, toast, clearReview]
   );
 
   // Auto-fetch if initial params provided
@@ -183,7 +230,10 @@ export function EvidenceDeskClient({
                 id="stepId"
                 placeholder="Verification step UUID"
                 value={stepId}
-                onChange={(e) => setStepId(e.target.value)}
+                onChange={(e) => {
+                  clearReview();
+                  setStepId(e.target.value);
+                }}
                 className="w-72"
               />
             </div>
@@ -195,7 +245,10 @@ export function EvidenceDeskClient({
                 id="userId"
                 placeholder="Account user UUID"
                 value={userId}
-                onChange={(e) => setUserId(e.target.value)}
+                onChange={(e) => {
+                  clearReview();
+                  setUserId(e.target.value);
+                }}
                 className="w-72"
               />
             </div>
@@ -263,7 +316,10 @@ export function EvidenceDeskClient({
                       key={s.id}
                       onClick={() => {
                         setSelectedStep(s);
-                        setComparisonMode(false);
+                        if (!["id_doc", "selfie"].includes(s.step_type)) {
+                          setComparisonMode(false);
+                          setReadyImages({});
+                        }
                         setSelectedArtifact(
                           getLatestArtifactForStep(metadata.artifacts, s.step_type)
                         );
@@ -355,7 +411,12 @@ export function EvidenceDeskClient({
 
             {/* Decision controls */}
             {selectedStep && selectedStep.status === "pending" && (
-              <EvidenceDecisionControls step={selectedStep} onComplete={handleDecisionComplete} />
+              <EvidenceDecisionControls
+                key={selectedStep.id}
+                step={selectedStep}
+                onComplete={handleDecisionComplete}
+                approvalBlocked={Boolean(selectedStep.foundation) && !pairReady}
+              />
             )}
           </div>
 
@@ -380,6 +441,10 @@ export function EvidenceDeskClient({
                           size="sm"
                           onClick={() => {
                             setComparisonMode(false);
+                            setReadyImages({});
+                            setSelectedStep(
+                              metadata.steps.find((step) => step.id === a.id) ?? null
+                            );
                             setSelectedArtifact(a);
                           }}
                           className="gap-1 text-xs"
@@ -392,7 +457,10 @@ export function EvidenceDeskClient({
                         <Button
                           variant={comparisonMode ? "default" : "outline"}
                           size="sm"
-                          onClick={() => setComparisonMode(!comparisonMode)}
+                          onClick={() => {
+                            setReadyImages({});
+                            setComparisonMode(!comparisonMode);
+                          }}
                           className="gap-1 text-xs"
                         >
                           <Columns2 className="h-3 w-3" />
@@ -412,8 +480,19 @@ export function EvidenceDeskClient({
 
                 return idArtifact && selfieArtifact ? (
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <EvidenceViewer artifact={idArtifact} onInspected={recordInspectedArtifact} />
                     <EvidenceViewer
+                      key={idArtifact.id}
+                      artifact={idArtifact}
+                      onInspected={recordInspectedArtifact}
+                      onPreviewReady={() =>
+                        setReadyImages((prev) => ({ ...prev, [idArtifact.id]: true }))
+                      }
+                    />
+                    <EvidenceViewer
+                      key={selfieArtifact.id}
+                      onPreviewReady={() =>
+                        setReadyImages((prev) => ({ ...prev, [selfieArtifact.id]: true }))
+                      }
                       artifact={selfieArtifact}
                       onInspected={recordInspectedArtifact}
                     />
@@ -423,7 +502,11 @@ export function EvidenceDeskClient({
 
             {!comparisonMode &&
               (selectedArtifact ? (
-                <EvidenceViewer artifact={selectedArtifact} onInspected={recordInspectedArtifact} />
+                <EvidenceViewer
+                  key={selectedArtifact.id}
+                  artifact={selectedArtifact}
+                  onInspected={recordInspectedArtifact}
+                />
               ) : (
                 <Card className="border-border">
                   <CardContent className="flex flex-col items-center justify-center py-6 text-center">

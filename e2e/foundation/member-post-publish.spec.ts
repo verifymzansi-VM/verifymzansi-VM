@@ -437,10 +437,11 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
     await page.getByLabel("13-digit SA ID number").fill(member.idNumber);
     await expect(page.getByText("ID number valid")).toBeVisible();
     await expect(page.locator('input[type="file"]')).toHaveCount(0);
-    await takeIdPhoto(page);
     await page
       .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
       .check();
+    await page.getByRole("button", { name: "Choose your ID" }).click();
+    await takeIdPhoto(page);
     await page.getByRole("button", { name: "Continue" }).click();
     await expect.poll(() => reply("/api/verification/upload").length, { timeout: 30_000 }).toBe(1);
 

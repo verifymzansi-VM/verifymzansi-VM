@@ -1,3 +1,4 @@
+import { privateRequest } from "@/lib/verification/private-request";
 import { staffVerifyHref } from "./staff-mfa-links";
 import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
 
@@ -11,7 +12,10 @@ export async function fetchStaffEvidence(
     path === "/api/admin/verification/evidence" ||
     path === "/api/admin/verification/evidence/metadata" ||
     path === "/api/foundation/verification/evidence";
-  return handleStaffEvidenceResponse(await fetch(input, init), sensitiveRead);
+  return handleStaffEvidenceResponse(
+    await fetch(input, { ...init, ...privateRequest }),
+    sensitiveRead
+  );
 }
 
 /** Also wraps the existing bounded/retrying evidence transport. */

@@ -423,6 +423,35 @@ describe("the phone's state, capture tokens and photos", () => {
     expect(completed.p_identity).toEqual(identity);
   });
 
+  it("does not report a completed pair when the phone grant expires during an upload", async () => {
+    const handler = serviceRpc.getMockImplementation()!;
+    let reads = 0;
+    serviceRpc.mockImplementation(async (name: string, ...args: unknown[]) => {
+      if (name === "capture_handoff_context" && ++reads === 2) {
+        return {
+          data: null,
+          error: { code: "PT409", details: "handoff_unavailable", message: "phone link expired" },
+        };
+      }
+      return handler(name, ...args);
+    });
+    const response = await upload(
+      form(
+        {
+          docType: "id_document",
+          uploadRequestId: receipt,
+          captureMethod: "camera",
+          captureToken: phoneTokenFor("id_front"),
+        },
+        cameraJpegFile(),
+        grantCookie
+      )
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "handoff_unavailable" });
+    expect(response.headers.get("set-cookie")).toContain("__Secure-vm_capture_grant=;");
+  });
+
   it("are closed, like the link itself, while the automatic ID check is open", async () => {
     const closed = () =>
       vi
