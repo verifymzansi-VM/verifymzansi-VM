@@ -278,6 +278,7 @@ export type PostLifecycleDetails = {
    * the business's name. */
   checkKind?: BusinessCheckKind | null;
   checkOutcome?: BusinessCheckOutcome | null;
+  checkCallerPhone?: string | null;
   checkVisitAt?: string | null;
   checkBusinessTitle?: string | null;
 };
@@ -317,6 +318,7 @@ function postLifecycleIntro(kind: PlatformNoticeKind, details?: PostLifecycleDet
       kind: details.checkKind,
       outcome: details.checkOutcome,
       visitAt: details.checkVisitAt,
+      callerPhone: details.checkCallerPhone,
       businessName: details.checkBusinessTitle,
     }).message;
   }
@@ -445,6 +447,7 @@ export async function sendPlatformNotice(
           kind: details.checkKind,
           outcome: details.checkOutcome,
           visitAt: details.checkVisitAt,
+          callerPhone: details.checkCallerPhone,
           businessName: details.checkBusinessTitle,
         }).title
       : null;

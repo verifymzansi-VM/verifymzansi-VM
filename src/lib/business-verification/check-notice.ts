@@ -13,6 +13,7 @@ export interface BusinessCheckNoticeInput {
   outcome?: BusinessCheckOutcome | null;
   /** The booked visit or call (visit_booked only). */
   visitAt?: string | null;
+  callerPhone?: string | null;
   /** The business's name as posted, if known. */
   businessName?: string | null;
 }
@@ -86,12 +87,20 @@ export function businessCheckNotice(input: BusinessCheckNoticeInput): BusinessCh
         tone: "info",
       };
     case "visit_booked": {
+      const number = kind === "seen" && input.callerPhone;
+      const safety = number
+        ? " Expect a WhatsApp video call from " +
+          number +
+          ". Check this number in your booking. Decline other numbers. Never share a code, ID or payment."
+        : "";
       const when = input.visitAt ? formatSouthAfricanTime(input.visitAt) : null;
       return {
         title: `${badge} check booked`,
         message: when
-          ? `Your ${badge} check for ${business} is booked for ${when} (South African time).`
-          : `Your ${badge} check for ${business} is booked. Open verification to see when.`,
+          ? `Your ${badge} check for ${business} is booked for ${when} (South African time).` +
+            safety
+          : `Your ${badge} check for ${business} is booked. Open verification to see when.` +
+            safety,
         tone: "info",
       };
     }

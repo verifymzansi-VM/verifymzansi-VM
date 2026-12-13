@@ -993,6 +993,9 @@ try {
     // Starting that checkout closed the earlier one; open a new pending
     // payment so the checkout commands still have one to act on.
     world.ids.paymentId = await startPayment(owner);
+    sql(
+      `insert into private.viewing_lines(verifier,phone) select user_id,'+2781000'||lpad(row_number() over(order by user_id)::text,4,'0') from (select distinct user_id from private.staff_roles where revoked_at is null) staff on conflict do nothing`
+    );
     const seen = await call("request_frontend_business_seen", {
       p_business: world.business.id,
       p_method: "video",

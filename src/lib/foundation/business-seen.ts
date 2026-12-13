@@ -149,6 +149,7 @@ export async function readMyBusinessChecks(api: FoundationAuthenticatedApi, busi
           available: z.boolean(),
           address: z.string().max(300).nullable(),
           alert: z.boolean(),
+          videoUnavailable: z.array(date).max(217).optional(),
           unavailable: z.array(date).max(217).optional(),
         })
         .optional(),
@@ -188,6 +189,11 @@ export async function readMyBusinessChecks(api: FoundationAuthenticatedApi, busi
             needsDocuments: z.boolean().optional(),
             seenMethod: method.nullable(),
             seenScheduledFor: date.nullable(),
+            callerPhone: z
+              .string()
+              .regex(/^[+]27[1-9][0-9]{8}$/)
+              .nullable()
+              .optional(),
             representative: z
               .strictObject({
                 email: z.email().max(254).nullable(),
@@ -347,6 +353,11 @@ export function readStaffSeenCase(api: FoundationAuthenticatedApi, id: string) {
           slots: z.array(z.string().max(80)).max(3).nullable(),
           postKind: z.enum(["listing", "business"]).optional(),
           unavailable: z.array(date).max(217).optional(),
+          callerPhone: z
+            .string()
+            .regex(/^[+]27[1-9][0-9]{8}$/)
+            .nullable()
+            .optional(),
           callPhone: z
             .string()
             .regex(/^\+27[0-9]{9}$/)

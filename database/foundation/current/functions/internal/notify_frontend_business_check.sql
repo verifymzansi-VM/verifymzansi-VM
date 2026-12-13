@@ -24,7 +24,8 @@ begin
       when new.scheduled_for is not null then 'visit_booked' else 'visit_cancelled' end;
     if outcome='visit_booked' then visit:=new.scheduled_for;end if;
   end if;
-  insert into private.business_check_notices(event_id,check_id,outcome,visit_at) values(event_id,x.id,outcome,visit);
+  insert into private.business_check_notices(event_id,check_id,outcome,visit_at,caller_phone)
+    values(event_id,x.id,outcome,visit,case when visit is not null then x.caller_phone end);
   insert into private.notifications(account_id,kind,subject_id,post_id) values(x.owner_id,'business_check_update',event_id,x.business_id);
   insert into private.outbox_events(kind,subject_id,owner_id,dedupe_key) values('business_check_update',event_id,x.owner_id,'business_check_update:'||event_id);
   perform internal.signal_owner_inbox(x.owner_id);

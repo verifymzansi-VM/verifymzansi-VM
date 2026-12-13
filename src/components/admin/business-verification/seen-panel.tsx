@@ -86,6 +86,7 @@ export function SeenPanel({
     notes: "",
     city: "",
   });
+  const noLine = seen.method === "video" && seen.callerPhone === null;
   const mine = seen.assignedTo === viewerId;
   const myPhotos = (seen.photos ?? []).filter((p) => p.by === viewerId).length;
   const photoCount = (seen.photos ?? []).length;
@@ -185,7 +186,19 @@ export function SeenPanel({
         <p className="text-muted-foreground">No visit details are kept for this case.</p>
       )}
 
-      {open && !seen.report && (
+      {open && !seen.report && seen.method === "video" && !blocked && (
+        <p className="rounded-xl border p-3" role="status">
+          {seen.callerPhone ? (
+            <>
+              Call from <strong>{seen.callerPhone}</strong> only. This is the number shown to the
+              applicant.
+            </>
+          ) : (
+            "No approved WhatsApp line for this call. Ask your team lead to check the line before confirming."
+          )}
+        </p>
+      )}
+      {open && !seen.report && !noLine && (
         <div className="space-y-3">
           {seen.proposedFor && (
             <p role="status">
@@ -228,7 +241,7 @@ export function SeenPanel({
         </div>
       )}
 
-      {open && mine && !seen.report && seen.method === "video" && seen.scheduledFor && (
+      {open && mine && !noLine && !seen.report && seen.method === "video" && seen.scheduledFor && (
         <VideoCall
           key={seen.scheduledFor}
           caseId={caseId}

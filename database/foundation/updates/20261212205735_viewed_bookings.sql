@@ -60,16 +60,42 @@ create trigger restore_business_viewing after update of status on private.posts 
 
 -- Count each eligible verifier once. Requests hold their hour immediately.
 -- A proposal also reserves the verifier until it is answered or replaced.
-create function internal.unavailable_viewing_hours(subject uuid, verifier uuid, skip_case uuid)
+-- Only operations can register a dedicated team line. Never use an applicant's
+-- or staff member's personal profile phone as the outbound number.
+create table private.viewing_lines(
+  verifier uuid primary key references auth.users(id) on delete cascade,
+  phone text not null unique check(phone ~ '^[+]27[1-9][0-9]{8}$')
+);
+alter table private.viewing_lines enable row level security;
+revoke all on private.viewing_lines from public, anon, authenticated, service_role;
+alter table private.frontend_business_checks add column caller_phone text;
+alter table private.business_check_notices add column caller_phone text;
+
+create function internal.set_viewing_line() returns trigger language plpgsql set search_path=pg_catalog as $$
+begin
+  new.caller_phone:=null;
+  if new.seen_method='video' and new.scheduled_for is not null then
+    select phone into new.caller_phone from private.viewing_lines where verifier=new.assigned_to for share;
+    if not found then raise exception 'verifier unavailable' using errcode='PT409';end if;
+  end if;
+  return new;
+end$$;
+revoke all on function internal.set_viewing_line() from public, anon, authenticated, service_role;
+create trigger set_viewing_line before update of assigned_to,scheduled_for on private.frontend_business_checks
+  for each row when (old.scheduled_for is distinct from new.scheduled_for or old.assigned_to is distinct from new.assigned_to)
+  execute function internal.set_viewing_line();
+
+create function internal.unavailable_viewing_hours(subject uuid, verifier uuid, skip_case uuid, video boolean)
 returns timestamptz[] language sql stable set search_path=pg_catalog as $$
   with capacity as (
-    select count(distinct r.user_id) n from private.staff_roles r
+    select count(distinct r.user_id) n,count(distinct l.verifier) lines from private.staff_roles r
+    left join private.viewing_lines l on l.verifier=r.user_id
     join private.current_account_access a on a.id=r.user_id
     join private.staff_capabilities c on c.role=r.role and c.capability='case:claim'
     join private.staff_capabilities v on v.role=r.role and v.capability='evidence:view'
     where r.revoked_at is null and r.user_id<>subject
   ), occupied as (
-    select b.id,b.owner_id,t.at_time,t.staff from private.frontend_business_checks b
+    select b.id,b.owner_id,t.at_time,t.staff,b.seen_method,exists(select 1 from private.viewing_lines vl where vl.verifier=t.staff) uses_line from private.frontend_business_checks b
     cross join lateral (values
       (coalesce(b.scheduled_for,case when b.available_slots[1] ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:00:00[.]000Z$'
         and pg_input_is_valid(b.available_slots[1],'timestamptz') then b.available_slots[1]::timestamptz end),b.assigned_to),
@@ -82,17 +108,20 @@ returns timestamptz[] language sql stable set search_path=pg_catalog as $$
   )
   select array(select h from hours cross join capacity left join occupied o
       on o.at_time>h-interval '1 hour' and o.at_time<h+interval '1 hour'
-    group by h,n having count(distinct o.id)>=n or bool_or(o.owner_id=subject or o.staff=verifier)
+    group by h,n,lines having count(distinct o.id)>=n
+      or (video and count(distinct o.id) filter(where o.seen_method='video' or o.uses_line)>=lines) or bool_or(o.owner_id=subject or o.staff=verifier)
     order by h);
 $$;
-revoke all on function internal.unavailable_viewing_hours(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+revoke all on function internal.unavailable_viewing_hours(uuid,uuid,uuid,boolean) from public,anon,authenticated,service_role;
 
 create or replace function internal.check_seen_conflict(x private.frontend_business_checks, verifier uuid, t timestamptz)
 returns void language plpgsql set search_path=pg_catalog as $$
 begin
   perform internal.validate_seen_hour(t);
   perform pg_advisory_xact_lock(9325,(extract(epoch from t)/3600)::integer);
-  if t=any(internal.unavailable_viewing_hours(x.owner_id,verifier,x.id)) then
+  if verifier is not null and x.seen_method='video' and not exists(select 1 from private.viewing_lines where viewing_lines.verifier=$2)
+    then raise exception 'verifier unavailable' using errcode='PT409';end if;
+  if t=any(internal.unavailable_viewing_hours(x.owner_id,verifier,x.id,x.seen_method='video')) then
     raise exception 'appointment conflict' using errcode='PT409';
   end if;
 end$$;
@@ -184,7 +213,7 @@ begin
       then return jsonb_build_object('caseId',x.id,'status','pending','reused',true);end if;
     raise exception 'this business already has a check in progress' using errcode='PT409';
   end if;
-  x.owner_id:=actor;
+  x.owner_id:=actor;x.seen_method:=p_method;
   perform internal.check_seen_conflict(x,null,p_slots[1]::timestamptz);
   insert into private.evidence_cases(subject_id,kind) values(actor,'business') returning id into requested;
   insert into private.frontend_business_checks(id,business_id,owner_id,kind,seen_method,visit_address,available_slots,viewed_scope,screenshots_consent_at,created_at,updated_at)
@@ -282,6 +311,7 @@ begin
     'createdAt',x.created_at,'decidedAt',x.decided_at,'expiresAt',x.expires_at,'updatedAt',x.updated_at,'proposedFor',x.proposed_for,
     'needsDocuments',x.kind='cipc' and x.decided_at is null and not internal.cipc_files_ready(x.id),
     'requestedFor',case when x.kind='seen' and x.available_slots[1] ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:00:00[.]000Z$' then x.available_slots[1] end,
+    'callerPhone',case when x.status='pending' and x.report_at is null then x.caller_phone end,
     'reported',x.report_at is not null,'seenMethod',x.seen_method,'seenScheduledFor',x.scheduled_for,
     'representative',case when d.route='representative' then jsonb_build_object('email',d.representative_email,'position',d.representative_position,
       'emailVerified',d.representative_verified_at is not null,'codeSent',exists(select 1 from private.frontend_cipc_email_codes code where code.check_id=x.id and code.sent_at is not null)) end,
@@ -299,7 +329,8 @@ begin
         and s.registration_number is distinct from (sticker->>'registrationNumber')
       order by s.registered_name,s.registration_number limit 100)x;
   base:=base||jsonb_build_object('visits',(select jsonb_build_object('city',c.label,
-    'unavailable',internal.unavailable_viewing_hours(actor,null,null),
+    'unavailable',internal.unavailable_viewing_hours(actor,null,null,false),
+    'videoUnavailable',internal.unavailable_viewing_hours(actor,null,null,true),
     'available',p.kind='business' and v.city_id is not null,'alert',a.business_id is not null,
     'address',case when length(btrim(pp.data->>'location_address')) between 5 and 300 then btrim(pp.data->>'location_address') end)
     from private.posts p left join private.cities c on c.id=p.city_id left join private.visit_cities v on v.city_id=p.city_id
@@ -361,8 +392,10 @@ begin
       'idReviewed',internal.frontend_business_identity_reviewed(x.owner_id)),
     'seen',jsonb_build_object('method',x.seen_method,'postKind',p.kind,
       'unavailable',case when private_read and x.visit_report is null and x.status='pending'
-        then internal.unavailable_viewing_hours(x.owner_id,actor,x.id) else '{}'::timestamptz[] end,
-      'callPhone',case when private_read and actor=x.assigned_to and x.seen_method='video' and x.status='pending'
+        then internal.unavailable_viewing_hours(x.owner_id,actor,x.id,x.seen_method='video') else '{}'::timestamptz[] end,
+      'callerPhone',case when private_read and x.seen_method='video' and x.status='pending'
+        then (select phone from private.viewing_lines where verifier=actor and (x.scheduled_for is null or actor is distinct from x.assigned_to or phone=x.caller_phone)) end,
+      'callPhone',case when private_read and exists(select 1 from private.viewing_lines where verifier=actor and phone=x.caller_phone) and actor=x.assigned_to and x.seen_method='video' and x.status='pending'
         and x.visit_report is null and clock_timestamp() between x.scheduled_for and x.scheduled_for+interval '1 hour'
         then (select phone from private.verification_phone_proofs where owner_id=x.owner_id and revoked_at is null) end,'address',case when private_read then x.visit_address end,
       'proposedFor',case when private_read then x.proposed_for end,'slots',case when private_read then x.available_slots end,'assignedTo',x.assigned_to,'scheduledFor',x.scheduled_for,
@@ -562,6 +595,238 @@ begin
     where case_id=x.id and state='clean';
   perform internal.staff_actor('verification:decide_routine');
   return jsonb_build_object('caseId',x.id,'status',new_status);
+end$function$;
+
+CREATE OR REPLACE FUNCTION internal.notify_frontend_business_check()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare x private.frontend_business_checks;event_id uuid:=gen_random_uuid();outcome text;visit timestamptz;
+begin
+  if tg_table_name='frontend_business_check_messages' then
+    if new.author_role<>'staff' then return new;end if;
+    select * into x from private.frontend_business_checks where id=new.check_id and status in('pending','info_requested');
+    if not found then return new;end if;
+    outcome:='message';
+  else
+    x:=new;
+    if not ((new.status is distinct from old.status and (new.status in('approved','rejected') or new.revoked_at is not null))
+      or new.scheduled_for is distinct from old.scheduled_for) then return new;end if;
+    -- A decision wins over a booking changed in the same step.
+    outcome:=case when new.status is distinct from old.status and new.revoked_at is not null then 'removed'
+      when new.status is distinct from old.status and new.status='approved' then 'approved'
+      when new.status is distinct from old.status and new.status='rejected' then 'not_approved'
+      when new.scheduled_for is not null then 'visit_booked' else 'visit_cancelled' end;
+    if outcome='visit_booked' then visit:=new.scheduled_for;end if;
+  end if;
+  insert into private.business_check_notices(event_id,check_id,outcome,visit_at,caller_phone)
+    values(event_id,x.id,outcome,visit,case when visit is not null then x.caller_phone end);
+  insert into private.notifications(account_id,kind,subject_id,post_id) values(x.owner_id,'business_check_update',event_id,x.business_id);
+  insert into private.outbox_events(kind,subject_id,owner_id,dedupe_key) values('business_check_update',event_id,x.owner_id,'business_check_update:'||event_id);
+  perform internal.signal_owner_inbox(x.owner_id);
+  return new;
+end$function$;
+
+CREATE OR REPLACE FUNCTION internal.list_my_frontend_notices(p_limit integer, p_unread boolean, p_before timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare actor uuid:=internal.price_draft_actor(); result jsonb;
+begin
+  if p_limit is null or p_limit not between 1 and 50 or p_unread is null then raise exception 'invalid notification query' using errcode='22023'; end if;
+  select jsonb_build_object('items',coalesce((select jsonb_agg(jsonb_build_object(
+    'id',n.id,'kind',n.kind,'post_id',n.post_id,'post_title',p.title,'organisation_name',o.name,'organisation_slug',o.slug,
+    'warning_reason',case when n.kind='account_warning' then (select r.reason from private.frontend_report_action_receipts r join private.frontend_account_warnings w on w.receipt_id=r.id where w.account_id=actor and r.id=n.subject_id) end,'created_at',n.created_at,'read_at',n.read_at,
+    -- 20261211133000: a business check update's badge, what happened and the
+    -- booked time; a badge renewal reminder's badge and end date.
+    'visit_available',coalesce(n.kind='business_check_update' and n.subject_id=n.post_id,false),'check_kind',c.kind,'check_outcome',b.outcome,'check_visit_at',b.visit_at,'check_caller_phone',b.caller_phone,
+    'check_ends_at',case when n.kind='sticker_renewal_reminder' then c.expires_at end) order by n.created_at desc,n.id desc)
+    from (select * from private.notifications n where n.account_id=actor and (n.kind<>'account_warning' or exists(
+    select 1 from private.frontend_account_warnings w where w.account_id=actor and w.receipt_id=n.subject_id))
+      and not exists(select 1 from private.notification_dismissals d where d.notification_id=n.id)
+      and (not p_unread or n.read_at is null) and (p_before is null or n.created_at<p_before)
+      order by n.created_at desc,n.id desc limit p_limit) n
+    left join private.posts p on p.id=n.post_id left join private.organisations o on o.id=n.organisation_id
+    left join private.business_check_notices b on n.kind='business_check_update' and b.event_id=n.subject_id
+    left join private.frontend_business_checks c on c.owner_id=actor and c.id=case n.kind
+      when 'business_check_update' then b.check_id when 'sticker_renewal_reminder' then n.subject_id end),'[]'::jsonb),
+    'unread_count',(select count(*) from private.notifications n where n.account_id=actor and (n.kind<>'account_warning' or exists(
+    select 1 from private.frontend_account_warnings w where w.account_id=actor and w.receipt_id=n.subject_id)) and n.read_at is null)) into result;
+  perform internal.price_draft_actor(); return result;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION internal.claim_supported_notification_outbox(p_supported_kinds text[], p_limit integer DEFAULT 20)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare result jsonb;
+begin
+  -- Each kind once; 37 kinds since the rejected post emails (20261211133000).
+  -- Payment messages are handed out before every other kind, so one claim
+  -- with every kind keeps their priority (20261210104628).
+  if p_supported_kinds is null or cardinality(p_supported_kinds) not between 1 and 37 or coalesce(array_ndims(p_supported_kinds),0)<>1
+    or (select count(distinct coalesce(k,'')) from unnest(p_supported_kinds) k)<>cardinality(p_supported_kinds) then raise exception 'supported mail kinds required' using errcode='22023';end if;
+  if exists(select 1 from unnest(p_supported_kinds) k where k is null or k not in('payment_completed','payment_reversed','payment_reconciliation_required','trial_started','post_expired','post_expiry_reminder','draft_deletion_warning','post_deleted','verification_phone_confirmed','identity_accepted','enquiry_received','account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update','post_sold','post_kept','verification_returned','slot_renewal_reminder','term_ending_notice','free_credit_reminder','staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite','organisation_application_received','organisation_application_decided','organisation_membership_ended','organisation_membership_ending','organisation_registration_decided','event_ended','post_rejected','post_changes_rejected')) then raise exception 'unsupported mail kind' using errcode='22023';end if;
+  if p_limit is null or p_limit not between 1 and 50 then raise exception 'invalid limit' using errcode='22023'; end if;
+  with due as (select id from private.outbox_events where kind=any(p_supported_kinds) and processed_at is null
+    and delivery_attempts<8 and delivery_after<=statement_timestamp()
+    and (delivery_until is null or delivery_until<statement_timestamp())
+    order by kind not in('payment_completed','payment_reversed','payment_reconciliation_required'),created_at,id
+    for update skip locked limit p_limit), claimed as (
+    update private.outbox_events o set delivery_attempts=o.delivery_attempts+1,
+      delivery_claim=pg_catalog.gen_random_uuid(),delivery_until=statement_timestamp()+interval '90 seconds'
+    from due where o.id=due.id returning o.*)
+  select coalesce(jsonb_agg(jsonb_build_object('id',o.id,'kind',o.kind,'subject_id',o.subject_id,
+    'owner_id',o.owner_id,'claim_token',o.delivery_claim,'locked_until',o.delivery_until,
+    'attempts',o.delivery_attempts,'recipient',case when u.email_confirmed_at is not null and not u.is_anonymous and (o.kind not in('account_warning','content_hidden','account_suspended','account_banned','appeal_decided','business_check_update','verification_returned','invoice_issued') or not exists(select 1 from private.account_closures c where c.user_id=u.id))
+      and (o.kind<>'slot_renewal_reminder' or internal.slot_renewal_due(o.subject_id,o.owner_id)
+        -- B4: a package's renewal reminder, while the package can still be renewed.
+        or (sg.package_id is not null and internal.slot_package_renewal_end(o.owner_id,sg.package_id) is not null))
+      and (o.kind<>'term_ending_notice' or internal.term_ending_notice_due(o.subject_id,o.owner_id))
+      -- B4: a package team invitation, while it waits for an answer.
+      and (o.kind<>'package_team_invite' or exists(select 1 from private.package_team_invites i
+        where i.package_id=o.subject_id and i.member_id=o.owner_id))
+      and (o.kind<>'free_credit_reminder' or o.dedupe_key=internal.free_credit_reminder_key(o.subject_id,o.owner_id))
+      and (o.kind not in('staff_privacy_request','staff_appeal','staff_report') or internal.staff_email_due(o.kind,o.subject_id,o.owner_id))
+      and (o.kind<>'sticker_renewal_reminder' or o.dedupe_key=internal.sticker_renewal_reminder_key(o.subject_id,o.owner_id)) then u.email end,
+    -- A business check update (20261211133000): which badge, what happened,
+    -- the booked time, and its business (none for a notice made before).
+    'check_kind',bc.kind,'check_outcome',bn.outcome,'check_visit_at',bn.visit_at,'check_caller_phone',bn.caller_phone,
+    'check_business_id',bc.business_id,'check_business_title',bp.title,
+    'post_title',p.title,'post_id',p.id,'created_at',o.created_at,'notice_reason',case when o.kind='account_warning' then (select r.reason from private.frontend_report_action_receipts r join private.frontend_account_warnings w on w.receipt_id=r.id where r.id=o.subject_id and w.account_id=o.owner_id) end,
+    'deletes_at',p.deletes_at,
+    'holds_slot',case when p.id is not null then exists(select 1 from private.post_activations a where a.post_id=p.id and a.released_at is null) end,
+    'trial_ends_at',tr.ends_at,
+    'trial_funds_post',case when tr.id is not null then exists(select 1 from private.post_activations a
+      join private.posts fp on fp.id=a.post_id where a.entitlement_id=tr.id and a.released_at is null and fp.status='live') end,
+    -- The renewal reminder: when the slot ends, and whether more than one of
+    -- the member's slots ends unrenewed within 7 days ("Renew all").
+    'slot_ends_at',sg.ends_at,
+    'renewal_kind',case when sg.package_id is not null then 'package' when sg.id is not null then 'individual' end,
+    'slot_renew_all',case when sg.id is not null and sg.package_id is null then (select count(*)>1 from private.entitlements x
+      where x.owner_id=o.owner_id and x.status='active' and x.ends_at<=statement_timestamp()+interval '7 days'
+        and internal.slot_renewal_due(x.id,o.owner_id)) end,
+    -- The term-ending notice: when the term ends, what it is, whether the
+    -- member can sign in now (not while banned or suspended) and, for an
+    -- Individual slot, whether the Multi-listing package its post moves into
+    -- when it ends (internal.slot_package_now) runs past that end.
+    'term_ends_at',tg.ends_at,
+    'term_has_access',case when tg.id is not null then exists(select 1 from private.current_account_access a where a.id=o.owner_id) end,
+    'term_kind',case when tg.id is null then null when tg.package_id is not null then 'package'
+      when exists(select 1 from private.payment_lines l join private.plan_versions v on v.id=l.plan_version_id
+        where l.id=tg.payment_line_id and internal.individual_slot_plan(v.plan_code)) then 'individual'
+      else 'other' end,
+    'term_package_continues',case when tg.id is not null and tg.package_id is null
+      and exists(select 1 from private.payment_lines l join private.plan_versions v on v.id=l.plan_version_id
+        where l.id=tg.payment_line_id and internal.individual_slot_plan(v.plan_code))
+      then exists(select 1 from internal.slot_package_now(o.owner_id) n where n.ends_at>tg.ends_at) end,
+    -- The free credit reminder: when the gift ends.
+    'credit_ends_at',fc.ends_at,
+    -- The staff deadline emails: the request type, appeal kind or report
+    -- reason, the report's severity, when it was received and its deadline
+    -- (an appeal 3 and a report 2 business days after it was received).
+    'staff_item_type',case o.kind when 'staff_privacy_request' then sp.type when 'staff_appeal' then sa.kind
+      when 'staff_report' then coalesce(sr.frontend_reason,sr.category) end,
+    'staff_severity',sr.severity,
+    'staff_received_at',coalesce(sp.received_at,sa.created_at,sr.created_at),
+    'staff_due_at',case o.kind when 'staff_privacy_request' then sp.effective_due_at
+      when 'staff_appeal' then internal.staff_due_after(sa.created_at,3)
+      when 'staff_report' then internal.staff_due_after(sr.created_at,2) end,
+    -- The sticker renewal reminder: which sticker, when it ends and its
+    -- business (the email links to that business's verification page).
+    'sticker_kind',sc.kind,
+    'sticker_expires_at',sc.expires_at,
+    'sticker_business_id',sc.business_id,
+    -- The package team invitation (B4): who invited the member.
+    'team_owner_name',case when o.kind='package_team_invite' then coalesce((select internal.profile_public_name(pr.display_name)
+      from private.slot_packages k join private.profiles pr on pr.account_id=k.owner_id where k.id=o.subject_id),'A member') end,
+    -- The organisation emails: which organisation, the decision and the
+    -- organisation's reason, the "member until" date, and whether a sponsored
+    -- place ended (its post stays live to the end of its 30 days).
+    'organisation_name',coalesce(oa_org.name,of_org.name,rg.name),
+    'organisation_slug',coalesce(oa_org.slug,of_org.slug,rg_org.slug),
+    'organisation_decision',coalesce(oa.status,rg.status),
+    'organisation_reason',case when o.kind='organisation_application_decided' then oa.decision_note
+      when o.kind='organisation_registration_decided' then rg.decision_reason
+      when o.kind='organisation_membership_ended' and o.dedupe_key not like 'organisation_place_ended:%' then ofx.revoke_reason end,
+    'member_until',ofx.member_until,
+    'organisation_place_ended',case when o.kind='organisation_membership_ended' then o.dedupe_key like 'organisation_place_ended:%' end)
+    order by o.created_at,o.id),'[]'::jsonb)
+    into result from claimed o left join auth.users u on u.id=o.owner_id
+    left join private.enquiries e on o.kind='enquiry_received' and e.id=o.subject_id
+    left join private.posts p on o.kind not in('staff_privacy_request','staff_appeal','staff_report','sticker_renewal_reminder','invoice_issued','package_team_invite',
+        'organisation_application_received','organisation_application_decided','organisation_membership_ended',
+        'organisation_membership_ending','organisation_registration_decided')
+      and p.id=case when o.kind='enquiry_received' then e.post_id else o.subject_id end
+    left join private.entitlements tr on o.kind='trial_started' and tr.id=o.subject_id and tr.source='intro_trial'
+      and tr.owner_id=o.owner_id and tr.status='active'
+    left join private.entitlements sg on o.kind='slot_renewal_reminder' and sg.id=o.subject_id and sg.owner_id=o.owner_id
+    left join private.entitlements tg on o.kind='term_ending_notice' and tg.id=o.subject_id and tg.owner_id=o.owner_id
+    left join private.entitlements fc on o.kind='free_credit_reminder' and fc.id=o.subject_id and fc.owner_id=o.owner_id
+      and fc.source='free_credit'
+    left join private.privacy_requests sp on o.kind='staff_privacy_request' and sp.id=o.subject_id
+    left join private.frontend_appeals sa on o.kind='staff_appeal' and sa.id=o.subject_id
+    left join private.reports sr on o.kind='staff_report' and sr.id=o.subject_id
+    left join private.frontend_business_checks sc on o.kind='sticker_renewal_reminder' and sc.id=o.subject_id
+      and sc.owner_id=o.owner_id and sc.kind in('cipc','seen')
+    left join private.business_check_notices bn on o.kind='business_check_update' and bn.event_id=o.subject_id
+    left join private.frontend_business_checks bc on bc.id=bn.check_id and bc.owner_id=o.owner_id
+    left join private.posts bp on bp.id=bc.business_id
+    left join private.organisation_applications oa on o.kind in('organisation_application_received','organisation_application_decided')
+      and oa.id=o.subject_id
+    left join private.organisations oa_org on oa_org.id=oa.organisation_id
+    left join private.organisation_affiliations ofx on o.kind in('organisation_membership_ended','organisation_membership_ending')
+      and ofx.id=o.subject_id
+    left join private.organisations of_org on of_org.id=ofx.organisation_id
+    left join private.organisation_registrations rg on o.kind='organisation_registration_decided' and rg.id=o.subject_id
+    left join private.organisations rg_org on rg_org.id=rg.organisation_id;
+  return result;
+end;
+$function$;
+
+-- A CIPC batch must leave appointments available for individual claims.
+CREATE OR REPLACE FUNCTION internal.claim_frontend_staff_items(p_queue text, p_limit integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare actor uuid;items jsonb:='[]'::jsonb;answer jsonb;r record;
+begin
+  if p_queue is null or p_queue not in('content','reports','kyc','business_kyc') or p_limit is null or p_limit not between 1 and 25 then
+    raise exception 'bounded staff queue required' using errcode='22023';end if;
+  if p_queue in('content','reports') then
+    items:=internal.claim_queue_items(p_queue,p_limit);
+  else
+    actor:=internal.staff_actor('case:claim');
+    -- Lock each subject before its evidence case, as the native claim command
+    -- does. A busy candidate is skipped; no failed mutation is replayed.
+    for r in select c.id,c.subject_id from private.evidence_cases c
+      left join private.verification_current_submissions v on v.case_id=c.id
+      left join private.verification_identity_submissions s on s.id=v.submission_id and s.case_version=c.version
+      where c.status='open' and c.kind=case p_queue when 'kyc' then 'kyc' else 'business' end and c.subject_id<>actor
+      and (c.claimed_by is null or c.claim_expires_at<=clock_timestamp())
+      and ((c.kind='kyc' and s.id is not null) or (c.kind='business' and ((exists(select 1 from private.frontend_cipc_reviews d join private.frontend_business_checks x on x.id=d.check_id
+      where d.check_id=c.id and d.submitted_at is not null and x.status='pending')
+     or (not exists(select 1 from private.frontend_cipc_reviews d where d.check_id=c.id)
+       and exists(select 1 from private.evidence_artifacts a where a.case_id=c.id and a.purpose='registration' and a.state='clean'))))))
+      order by coalesce(s.risk_score,0) desc,coalesce(s.created_at,c.created_at),c.id limit p_limit*2
+    loop
+      if not pg_try_advisory_xact_lock(hashtextextended(r.subject_id::text,2408)) then continue;end if;
+      begin answer:=internal.claim_evidence_case(r.id);
+      exception when sqlstate 'PT409' or sqlstate '22023' then continue;end;
+      items:=items||jsonb_build_array(answer);
+      exit when jsonb_array_length(items)>=p_limit;
+    end loop;
+    perform internal.staff_actor('case:claim');
+  end if;
+  return jsonb_build_object('items',items,'lease_minutes',case when p_queue in('content','reports') then 15 else 30 end);
 end$function$;
 
 notify pgrst,'reload schema';

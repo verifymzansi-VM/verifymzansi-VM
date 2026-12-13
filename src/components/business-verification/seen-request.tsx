@@ -75,6 +75,7 @@ export function BookingStatus({
     id: string;
     reported?: boolean;
     seenMethod?: string | null;
+    callerPhone?: string | null;
     seenScheduledFor?: string | null;
     requestedFor?: string | null;
     proposedFor?: string | null;
@@ -119,10 +120,25 @@ export function BookingStatus({
                 : "Waiting for a time from our team."}
           </p>
           {item.seenMethod === "video" && item.seenScheduledFor && (
-            <p>
-              Look out for a WhatsApp video call on your verified number. Show your face first, then
-              what’s in this post. Keep your ID private.
-            </p>
+            <div className="space-y-1 rounded-xl border bg-muted/40 p-3">
+              {item.callerPhone ? (
+                <>
+                  <p>Our WhatsApp video call will come from</p>
+                  <p className="select-all text-lg font-semibold tabular-nums">
+                    {item.callerPhone}
+                  </p>
+                  <p>
+                    Decline calls from any other number. Show your face first, then what’s in this
+                    post.
+                  </p>
+                </>
+              ) : (
+                <p>Wait for our official WhatsApp number to appear here before taking a call.</p>
+              )}
+              <p className="font-medium">
+                Never share your ID, a one-time code or a payment on this call.
+              </p>
+            </div>
           )}
         </>
       )}
@@ -216,6 +232,7 @@ export function SeenRequest({
                 checked={method === value}
                 onChange={() => {
                   setMethod(value);
+                  setSlot("");
                   setConsent(false);
                 }}
                 className="mt-1 h-4 w-4 accent-brand-green-700"
@@ -236,7 +253,13 @@ export function SeenRequest({
             ? "Show your business on WhatsApp. Individual items need their own call."
             : "This visit covers the business at your saved address."}
       </p>
-      <AppointmentPicker unavailable={area?.unavailable} value={slot} onChange={setSlot} />
+      <AppointmentPicker
+        unavailable={
+          method === "video" ? (area?.videoUnavailable ?? area?.unavailable) : area?.unavailable
+        }
+        value={slot}
+        onChange={setSlot}
+      />
       <p className="text-muted-foreground">
         We’ll confirm your hour or suggest another time.{" "}
         {method === "video" &&

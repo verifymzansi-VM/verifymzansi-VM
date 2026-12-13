@@ -179,6 +179,7 @@ function StepShell({
   title,
   earned,
   chip,
+  booking,
   children,
 }: {
   kind: TrustPatchKind;
@@ -186,6 +187,7 @@ function StepShell({
   /** The badge shows now: artwork in colour, otherwise greyed. */
   earned: boolean;
   chip: { label: string; tone: CheckTone };
+  booking?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -200,11 +202,12 @@ function StepShell({
             <div className="min-w-0">
               <h2 className="text-base font-semibold">{title}</h2>
               <p className="text-[13px] leading-snug text-muted-foreground">
-                {kind === "seen"
-                  ? earned
-                    ? "Approved for this post."
-                    : "Book a viewing without CIPC registration."
-                  : TRUST_PATCH_COPY[kind].meaning}
+                {booking ??
+                  (kind === "seen"
+                    ? earned
+                      ? "Approved for this post."
+                      : "Book a viewing without CIPC registration."
+                    : TRUST_PATCH_COPY[kind].meaning)}
               </p>
             </div>
           </div>
@@ -1183,6 +1186,15 @@ export function OwnerVerificationPanel({
           title="Viewed by VerifyMzansi"
           earned={seen.earned}
           chip={checkChip(seen)}
+          booking={
+            openSeen
+              ? openSeen.reported
+                ? "Awaiting a final decision."
+                : openSeen.seenScheduledFor
+                  ? "Appointment confirmed"
+                  : "Awaiting confirmation"
+              : undefined
+          }
         >
           {openSeen ? (
             <div className="space-y-3">

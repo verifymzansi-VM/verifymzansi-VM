@@ -25,6 +25,7 @@ import { ContentEnquiryAction } from "@/components/listings/content-enquiry-acti
 import { ContentLikeButton } from "@/components/listings/content-like-button";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
 import { ReportDialog } from "@/components/shared/report-dialog";
+import { TrustPatch } from "@/components/trust/trust-patch";
 import { BusinessStickers } from "@/components/trust/business-stickers";
 import {
   Sheet,
@@ -492,6 +493,12 @@ export function PostSummary({
       <Heading className="line-clamp-2 font-display text-lg font-bold leading-snug">
         {slide.title}
       </Heading>
+      {slide.kind === "listing" && slide.viewedItemAt && (
+        <p className="flex items-center gap-1.5 text-sm font-medium">
+          <TrustPatch kind="seen" size="sm" interactive={false} />
+          Item viewed by VerifyMzansi
+        </p>
+      )}
       <div className="flex min-w-0 items-center gap-2">
         <p className="truncate text-sm font-semibold">{slide.owner.name}</p>
         <BusinessStickers state={patches} interactive={false} className="shrink-0 flex-nowrap" />

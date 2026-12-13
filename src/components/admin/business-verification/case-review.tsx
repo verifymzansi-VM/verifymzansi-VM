@@ -661,6 +661,14 @@ export function CaseReview({
   const [claimError, setClaimError] = useState("");
   const open = detail.status === "pending" || detail.status === "info_requested";
 
+  const renderFile = (f: Detail["files"][number]) => (
+    <DocumentViewer
+      key={f.id}
+      file={f}
+      opened={opened.includes(f.id)}
+      onOpened={() => setOpened((list) => (list.includes(f.id) ? list : [...list, f.id]))}
+    />
+  );
   if (detail.kind === "seen" && detail.seen) {
     const seen = detail.seen as SeenState;
     const assigned = seen.assignedTo === viewerId && !seen.report;
@@ -731,11 +739,7 @@ export function CaseReview({
             <summary className="cursor-pointer font-medium">
               Private files ({detail.files.length})
             </summary>
-            <ul>
-              {detail.files.map((f) => (
-                <FileViewer key={f.id} file={f} onOpened={() => {}} />
-              ))}
-            </ul>
+            <ul>{detail.files.map(renderFile)}</ul>
           </details>
         )}
         {(!open || (!needClaim && seen.report && seen.report.by !== viewerId)) && (
@@ -843,16 +847,7 @@ export function CaseReview({
         {(files.length > 0 || (detail.kind === "cipc" && open && !blocked)) && (
           <Section title={detail.kind === "cipc" ? "Documents" : "Photos and attachments"}>
             <ul className="grid gap-2 sm:grid-cols-2">
-              {files.map((f) => (
-                <DocumentViewer
-                  key={f.id}
-                  file={f}
-                  opened={opened.includes(f.id)}
-                  onOpened={() =>
-                    setOpened((list) => (list.includes(f.id) ? list : [...list, f.id]))
-                  }
-                />
-              ))}
+              {files.map(renderFile)}
               {absent.map((label) => (
                 <li className="rounded-xl border border-dashed p-3 text-sm" key={label}>
                   {label} unavailable

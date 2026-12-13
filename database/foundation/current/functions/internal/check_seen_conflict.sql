@@ -9,7 +9,9 @@ AS $function$
 begin
   perform internal.validate_seen_hour(t);
   perform pg_advisory_xact_lock(9325,(extract(epoch from t)/3600)::integer);
-  if t=any(internal.unavailable_viewing_hours(x.owner_id,verifier,x.id)) then
+  if verifier is not null and x.seen_method='video' and not exists(select 1 from private.viewing_lines where viewing_lines.verifier=$2)
+    then raise exception 'verifier unavailable' using errcode='PT409';end if;
+  if t=any(internal.unavailable_viewing_hours(x.owner_id,verifier,x.id,x.seen_method='video')) then
     raise exception 'appointment conflict' using errcode='PT409';
   end if;
 end$function$;

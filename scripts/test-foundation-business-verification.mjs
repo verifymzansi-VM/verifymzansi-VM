@@ -14,6 +14,9 @@ try {
   applySteps(database, replaySteps().steps);
   area = await openAreaWorld(database, checks, { createTrustedPostingFixture });
   const { call, rpc, sql, fixture, admin, reviewer } = area;
+  sql(
+    `insert into private.viewing_lines(verifier,phone) select user_id,'+2781000'||lpad(row_number() over(order by user_id)::text,4,'0') from (select distinct user_id from private.staff_roles where revoked_at is null) staff on conflict do nothing`
+  );
   const owner = await area.createUser("fresh-applicant"),
     other = await area.createUser("another-applicant");
   const ready = await fixture.ready(owner);
@@ -130,7 +133,7 @@ try {
           { p_business: draft.id },
           applicant
         );
-        const unavailable = data.visits.unavailable.map((t) => new Date(t).toISOString());
+        const unavailable = data.visits.videoUnavailable.map((t) => new Date(t).toISOString());
         assert.equal(unavailable.includes(hour), i === 3);
         if (i === 3) {
           assert.equal(
@@ -162,6 +165,15 @@ try {
     const { caseId: id } = await call("request_frontend_business_seen", request, other);
     assert.equal((await read()).business.kind, "listing");
     assert.equal((await read()).stickers.seen, null);
+    await call("claim_frontend_staff_items", { p_queue: "business_kyc", p_limit: 1 }, admin);
+    assert.equal(
+      sql(
+        "select count(*) from private.evidence_cases where claimed_by is not null and id='" +
+          id +
+          "'"
+      ),
+      "0"
+    );
     const l = await call("claim_evidence_case", { p_case_id: id }, reviewer);
     await call(
       "schedule_frontend_seen_check",
@@ -174,6 +186,17 @@ try {
       },
       reviewer
     );
+    const line = sql(
+      "select phone from private.viewing_lines where verifier='" + reviewer.id + "'"
+    );
+    assert.match(line, /^[+]27[0-9]{9}$/);
+    assert.equal((await read()).cases.find((c) => c.id === id).callerPhone, line);
+    const alerts = await call(
+      "list_my_frontend_notices",
+      { p_limit: 50, p_unread: false, p_before: null },
+      other
+    );
+    assert.ok(JSON.stringify(alerts).includes('"check_caller_phone":"' + line + '"'));
     const selfie = { p_case: id, p_record: true };
     assert.notEqual((await rpc("authorize_viewing_selfie", selfie, reviewer)).status, 200);
     sql(

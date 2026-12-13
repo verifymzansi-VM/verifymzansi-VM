@@ -39,7 +39,7 @@ begin
       then return jsonb_build_object('caseId',x.id,'status','pending','reused',true);end if;
     raise exception 'this business already has a check in progress' using errcode='PT409';
   end if;
-  x.owner_id:=actor;
+  x.owner_id:=actor;x.seen_method:=p_method;
   perform internal.check_seen_conflict(x,null,p_slots[1]::timestamptz);
   insert into private.evidence_cases(subject_id,kind) values(actor,'business') returning id into requested;
   insert into private.frontend_business_checks(id,business_id,owner_id,kind,seen_method,visit_address,available_slots,viewed_scope,screenshots_consent_at,created_at,updated_at)

@@ -127,3 +127,16 @@ it("stops the call on a selfie mismatch and never asks for ID", async () => {
   await waitFor(() => expect(done).toHaveBeenCalled());
   expect(body()).toMatchObject({ identityConfirmed: false, outcome: "not_confirmed" });
 });
+
+it("shows the official number on a confirmed video call only", () => {
+  const item = { id: "c", seenScheduledFor: hour, callerPhone: "+27810000001" };
+  const { rerender } = render(
+    <BookingStatus businessId="b" item={{ ...item, seenMethod: "video" }} onDone={vi.fn()} />
+  );
+  expect(screen.getByText("+27810000001")).toBeVisible();
+  expect(screen.getByText(/Decline calls/)).toBeVisible();
+  rerender(
+    <BookingStatus businessId="b" item={{ ...item, seenMethod: "visit" }} onDone={vi.fn()} />
+  );
+  expect(screen.queryByText("+27810000001")).toBeNull();
+});

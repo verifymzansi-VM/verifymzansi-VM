@@ -100,6 +100,7 @@ export interface FeedSlide {
   /** Canonical public path, never carries a feed context. */
   href: string;
   title: string;
+  viewedItemAt?: string;
   /** Used for the share sheet and the WhatsApp greeting. */
   shareTitle: string;
   media: FeedMediaItem[];

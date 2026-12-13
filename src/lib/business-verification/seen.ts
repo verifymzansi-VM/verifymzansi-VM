@@ -40,6 +40,7 @@ export type SeenState = {
   method: "video" | "visit";
   postKind?: "business" | "listing";
   unavailable?: string[];
+  callerPhone?: string | null;
   callPhone?: string | null;
   address?: string | null;
   slots?: string[];
@@ -79,6 +80,7 @@ export type VisitArea = {
   address: string | null;
   available: boolean;
   alert: boolean;
+  videoUnavailable?: string[];
   unavailable?: string[];
 };
 export const BOOKING_DAYS = 30;

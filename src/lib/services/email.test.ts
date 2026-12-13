@@ -241,14 +241,17 @@ describe("email service", () => {
       {
         checkKind: "seen",
         checkOutcome: "visit_booked",
+        checkCallerPhone: "+27810000001",
         checkVisitAt: "2026-12-18T08:00:00+00:00",
         checkBusinessTitle: "Ndlovu Plumbing",
       }
     );
     const [booked] = mockSend.mock.calls.at(-1)!;
     expect(booked.subject).toBe("Viewed by VerifyMzansi check booked");
+    expect(booked.text).toContain("WhatsApp video call from +27810000001");
+    expect(booked.html).toContain("+27810000001");
     expect(booked.text).toMatch(
-      /^Viewed by VerifyMzansi check booked\n\nYour Viewed by VerifyMzansi check for \u201cNdlovu Plumbing\u201d is booked for .*18 Dec 2026.*10:00 \(South African time\)\.\n\nSign in to view the details: https:\/\/verifymzansi\.com\/verification$/
+      /^Viewed by VerifyMzansi check booked\n\nYour Viewed by VerifyMzansi check for \u201cNdlovu Plumbing\u201d is booked for .*18 Dec 2026.*10:00 \(South African time\)\..*\n\nSign in to view the details: https:\/\/verifymzansi\.com\/verification$/
     );
     expect(booked.html).toContain("Open verification");
     // A notice made before the database recorded what happened.

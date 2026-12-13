@@ -727,6 +727,10 @@ export async function testBusinessReviewCommands(world) {
   const decider = await createStaff("business-review-decider", "governor");
   const admin = world.admin;
   await fixture.ready(verifier);
+  sql(
+    `insert into private.viewing_lines(verifier,phone) select user_id,'+2781000'||lpad(row_number() over(order by user_id)::text,4,'0') from (select distinct user_id from private.staff_roles where revoked_at is null) staff on conflict do nothing`
+  );
+
   await fixture.ready(decider);
   // A live business of the owner's.
   let business = await call(

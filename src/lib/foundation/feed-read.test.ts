@@ -157,14 +157,20 @@ describe("foundationFeedSlides business stickers", () => {
         : (detail({ kind: "listing", area: "market" }, { id }) as never)
     );
     vi.mocked(readPublicBusinessStickers).mockResolvedValueOnce(
-      new Map([[business, { cipc_verified_at: "2026-11-01T00:00:00Z", seen_method: "visit" }]])
+      new Map<string, object>([
+        [business, { cipc_verified_at: "2026-11-01T00:00:00Z", seen_method: "visit" }],
+        [listing, { seen_verified_at: "2026-11-02T00:00:00Z" }],
+      ])
     );
     await foundationFeedSlides([
       { kind: "b", id: business },
       { kind: "l", id: listing },
     ]);
     expect(readPublicBusinessStickers).toHaveBeenCalledTimes(1);
-    expect(readPublicBusinessStickers).toHaveBeenCalledWith(publicApi, [business]);
+    expect(readPublicBusinessStickers).toHaveBeenCalledWith(publicApi, [business, listing]);
+    expect(vi.mocked(presentListingSlide).mock.calls[0]![0]).toMatchObject({
+      seen_verified_at: "2026-11-02T00:00:00Z",
+    });
     expect(vi.mocked(presentBusinessSlide).mock.calls[0]![0]).toMatchObject({
       id: business,
       cipc_verified_at: "2026-11-01T00:00:00Z",

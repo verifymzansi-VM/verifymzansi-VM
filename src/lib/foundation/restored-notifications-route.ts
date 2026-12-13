@@ -80,6 +80,11 @@ const row = item
       .enum(["approved", "not_approved", "removed", "message", "visit_booked", "visit_cancelled"])
       .nullable()
       .optional(),
+    check_caller_phone: z
+      .string()
+      .regex(/^[+]27[1-9][0-9]{8}$/)
+      .nullable()
+      .optional(),
     check_visit_at: item.shape.created_at.nullable().optional(),
     check_ends_at: item.shape.created_at.nullable().optional(),
   })
@@ -135,6 +140,7 @@ function presentedNotification(n: z.infer<typeof row>) {
     kind: n.check_kind,
     outcome: n.check_outcome,
     visitAt: n.check_visit_at,
+    callerPhone: n.check_caller_phone,
     businessName: n.post_title,
   });
   const badgeEnds = n.check_ends_at ? formatSouthAfricanTime(n.check_ends_at) : null;

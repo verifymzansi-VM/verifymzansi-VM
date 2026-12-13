@@ -312,6 +312,7 @@ it("says which badge a business check notice is about and what happened, and lin
         check(4, {
           check_kind: "seen",
           check_outcome: "visit_booked",
+          check_caller_phone: "+27810000001",
           check_visit_at: "2026-12-18T08:00:00+00:00",
         }),
         check(5, { check_kind: "cipc", check_outcome: "message" }),
@@ -350,6 +351,7 @@ it("says which badge a business check notice is about and what happened, and lin
   );
   expect(shown[2].message).toContain("linked to your main company profile");
   // 10:00 in South Africa.
+  expect(shown[3].message).toContain("WhatsApp video call from +27810000001");
   expect(shown[3].message).toMatch(/18 Dec 2026.*10:00 \(South African time\)/);
   expect(shown[7].message).toBe("Open verification to see the details.");
 });
