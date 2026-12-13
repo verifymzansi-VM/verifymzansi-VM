@@ -553,11 +553,11 @@ function ComparisonSession({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <CardTitle className="text-base">{getStepLabel(artifact.step_type)}</CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground max-sm:sr-only">
+              <p className="sr-only mt-1 text-xs text-muted-foreground sm:not-sr-only">
                 Uploaded {formatDateTime(artifact.created_at)}
               </p>
             </div>
-            <div className="flex w-full items-center justify-between sm:w-auto sm:gap-1 max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1">
+            <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
               <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex">
                 {artifact.file_size_bytes === null
                   ? "Size available after loading"
@@ -566,7 +566,7 @@ function ComparisonSession({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10"
+                className="h-10 w-10 min-w-0 flex-1 sm:flex-none"
                 onClick={() => setPanelZoomLevel(artifact.step_type, zoomLevel - 0.25)}
                 disabled={!canZoom || zoomLevel <= 0.5}
                 aria-label={`Zoom out ${getStepLabel(artifact.step_type)}`}
@@ -577,7 +577,7 @@ function ComparisonSession({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-10 min-w-10 px-1 text-xs tabular-nums disabled:opacity-100"
+                className="h-10 w-10 min-w-0 flex-1 sm:flex-none px-1 text-xs tabular-nums disabled:opacity-100"
                 onClick={() => setPanelZoomLevel(artifact.step_type, 1)}
                 disabled={!canZoom || zoomLevel === 1}
                 aria-label={`Reset zoom ${getStepLabel(artifact.step_type)}`}
@@ -588,7 +588,7 @@ function ComparisonSession({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10"
+                className="h-10 w-10 min-w-0 flex-1 sm:flex-none"
                 onClick={() => setPanelZoomLevel(artifact.step_type, zoomLevel + 0.25)}
                 disabled={!canZoom || zoomLevel >= 3}
                 aria-label={`Zoom in ${getStepLabel(artifact.step_type)}`}
@@ -601,16 +601,22 @@ function ComparisonSession({
         </CardHeader>
         <CardContent className="p-2 pt-0 sm:p-3">
           {artifactError ? (
-            <div className="flex min-h-52 flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-center [&>button]:h-auto [&>button]:whitespace-normal">
+            <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-center">
               <AlertTriangle className="h-8 w-8 text-destructive" />
               <p className="text-sm font-medium text-destructive">{artifactError}</p>
-              <Button size="sm" variant="outline" onClick={() => setRetryToken((n) => n + 1)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-auto whitespace-normal"
+                onClick={() => setRetryToken((n) => n + 1)}
+              >
                 Reload both photos
               </Button>
             </div>
           ) : blobUrl ? (
             <div
-              className={`${viewMode === "compare" ? "h-[31dvh] sm:h-[45dvh]" : "h-[55dvh]"} overflow-auto overscroll-contain rounded-lg bg-muted ${
+              style={{ height: viewMode === "compare" ? "clamp(31dvh, 60vw, 45dvh)" : "55dvh" }}
+              className={`overflow-auto overscroll-contain rounded-lg bg-muted ${
                 zoomLevel > 1 ? "cursor-grab active:cursor-grabbing" : ""
               }`}
               ref={(node) => {
@@ -673,9 +679,10 @@ function ComparisonSession({
           )}
         </CardContent>
         {onReviewStep && reviewableSteps.includes(artifact.step_type) && (
-          <div className="flex flex-wrap gap-2 border-t p-2 [&>button]:w-full sm:p-3 sm:[&>button]:w-auto">
+          <div className="flex flex-wrap gap-2 border-t p-2 sm:p-3">
             <Button
               size="sm"
+              className="w-full sm:w-auto"
               variant="outline"
               disabled={isLoading || disableActions}
               onClick={() => reviewArtifact(artifact, "needs_resubmission")}
@@ -684,6 +691,7 @@ function ComparisonSession({
             </Button>
             <Button
               size="sm"
+              className="w-full sm:w-auto"
               variant="destructive"
               disabled={isLoading || disableActions}
               onClick={() => reviewArtifact(artifact, "rejected")}
@@ -692,6 +700,7 @@ function ComparisonSession({
             </Button>
             <Button
               size="sm"
+              className="w-full sm:w-auto"
               disabled={
                 isLoading ||
                 disableActions ||

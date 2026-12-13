@@ -87,8 +87,9 @@ export function DocumentGuide({
   const box = documentRect(preview.width, preview.height, format);
   return (
     <div
-      className="pointer-events-none absolute rounded-xl border border-white/70 shadow-[0_0_0_100vmax_rgb(0_0_0/0.42)]"
+      className="pointer-events-none absolute rounded-xl border border-white/70"
       style={{
+        boxShadow: "0 0 0 100vmax rgb(0 0 0 / 0.42)",
         left: preview.left + box.left,
         top: preview.top + box.top,
         width: box.width,
@@ -97,14 +98,15 @@ export function DocumentGuide({
       aria-hidden="true"
     >
       {[
-        "-top-px -left-px rounded-tl-xl border-t-4 border-l-4",
-        "-top-px -right-px rounded-tr-xl border-t-4 border-r-4",
-        "-bottom-px -left-px rounded-bl-xl border-b-4 border-l-4",
-        "-bottom-px -right-px rounded-br-xl border-b-4 border-r-4",
+        "top-0 left-0",
+        "top-0 right-0 rotate-90",
+        "bottom-0 right-0 rotate-180",
+        "bottom-0 left-0 -rotate-90",
       ].map((position) => (
         <span
           key={position}
           className={`absolute h-7 w-7 ${position} ${steady ? "border-brand-green-300" : "border-white"}`}
+          style={{ margin: -1, borderWidth: "4px 0 0 4px", borderTopLeftRadius: "0.75rem" }}
         />
       ))}
     </div>
