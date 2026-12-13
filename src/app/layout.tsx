@@ -37,7 +37,6 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { PrelaunchBanner } from "@/components/layout/prelaunch-banner";
 import { PRELAUNCH_BANNER_ENABLED } from "@/lib/prelaunch-banner";
 import { FeedSourceCapture } from "@/components/immersive/feed-source-capture";
-import { SiteVisitTracker } from "@/components/analytics/site-visit-tracker";
 import { HELLO_CONTACT_EMAIL } from "@/lib/contact-email";
 import { VERIFY_MZANSI_SITE_DESCRIPTION } from "@/lib/seo/public-categories";
 import "@/styles/globals.css";
@@ -253,6 +252,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     currentPathname === "/reset-password" ||
     currentPathname.startsWith("/auth/");
   const isPlaywrightTestMode = process.env.PLAYWRIGHT_TEST_MODE === "1";
+  const shouldPreconnectMedia =
+    currentPathname === "" ||
+    currentPathname === "/" ||
+    currentPathname.startsWith("/mzansi-market") ||
+    currentPathname.startsWith("/mzansi-business") ||
+    currentPathname.startsWith("/tourism-events") ||
+    currentPathname.startsWith("/listing/") ||
+    currentPathname.startsWith("/video-mode") ||
+    currentPathname.startsWith("/search") ||
+    currentPathname.startsWith("/advertise") ||
+    currentPathname.startsWith("/sponsors") ||
+    currentPathname.startsWith("/organisation/") ||
+    currentPathname.startsWith("/dashboard");
   // Lets the header render its signed-in shell on the first paint instead of
   // swapping to it once the browser finishes its session lookup.
   const hasSessionCookie = hasAuthSessionCookie(
@@ -285,9 +297,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             and addresses — it wraps detected content in <a> tags which causes
             React 19 hydration mismatches ("Something went wrong" crash). */}
         <meta name="format-detection" content="telephone=no, date=no, email=no, address=no" />
-        <link rel="preconnect" href="https://media.verifymzansi.com" />
-        <link rel="preconnect" href="https://media.verifymzansi.com" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://media.verifymzansi.com" />
+        {shouldPreconnectMedia ? (
+          <link rel="preconnect" href="https://media.verifymzansi.com" crossOrigin="anonymous" />
+        ) : null}
         {csrfToken ? <meta name="csrf-token" content={csrfToken} /> : null}
       </head>
       <body className="min-h-screen antialiased">
@@ -322,8 +334,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <AutoReveal />
               <DeferredPwaInstallPrompt />
               <ServiceWorkerRegistrar />
-              {/* /api/analytics/visit is closed (M2.8 204 no-op); avoid sending empty beacons until rebuilt. */}
-              <SiteVisitTracker enabled={false} />
               <FeedSourceCapture />
               <AcquisitionCapture />
             </DesktopPageShell>

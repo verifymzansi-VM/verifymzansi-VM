@@ -32,9 +32,21 @@ export async function loadLiveVideoPosts(): Promise<CarouselItem[]> {
     .slice(0, MAX_VIDEOS);
 }
 
+/** Cap showroom lookups so /advertise falls back cleanly instead of stalling SSR. */
+const LIVE_VIDEOS_TIMEOUT_MS = 3_500;
+
 async function LiveVideos() {
   await connection();
-  const videos = await loadLiveVideoPosts();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const fallback = new Promise<CarouselItem[]>((resolve) => {
+    timer = setTimeout(() => resolve([]), LIVE_VIDEOS_TIMEOUT_MS);
+  });
+  let videos: CarouselItem[] = [];
+  try {
+    videos = await Promise.race([loadLiveVideoPosts().catch(() => []), fallback]);
+  } finally {
+    clearTimeout(timer);
+  }
   if (videos.length === 0) return <VideoShowcase />;
   return (
     <div>

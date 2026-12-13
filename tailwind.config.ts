@@ -26,7 +26,14 @@ const shortViewportVariant = plugin(({ addVariant }) => {
 
 const config: Config = {
   darkMode: ["class"],
-  content: ["./src/components/**/*.{ts,tsx}", "./src/app/**/*.{ts,tsx}", "./src/lib/**/*.{ts,tsx}"],
+  content: [
+    "./src/components/**/*.{ts,tsx}",
+    "./src/app/**/*.{ts,tsx}",
+    "./src/lib/**/*.{ts,tsx}",
+    "!./src/**/*.test.{ts,tsx}",
+    "!./src/**/*.spec.{ts,tsx}",
+    "!./src/**/*.stories.{ts,tsx}",
+  ],
   theme: {
     /* ── Responsive Breakpoint Scale ─────────────────────── */
     screens: {

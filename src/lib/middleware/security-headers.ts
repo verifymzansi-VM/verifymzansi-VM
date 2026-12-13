@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ensureCsrfCookie, CSRF_HEADER_NAME } from "@/lib/utils/csrf";
+import { hasAuthSessionCookie } from "@/lib/supabase/auth-session-cookie";
 import { env } from "@/lib/config/env";
 import { IDENTITY_CHECK_FRAME_ORIGIN } from "@/lib/verification/identity-check-frame";
 import { isPlaywrightTestMode } from "@/lib/supabase/playwright-mode";
@@ -91,6 +92,22 @@ export function buildCsp(
     process.env.NODE_ENV !== "production" || isPlaywrightTestMode()
       ? " https://images.unsplash.com"
       : "";
+  const imgSrcValues = [
+    "'self'",
+    "blob:",
+    ...(supabaseOrigin ? [supabaseOrigin] : []),
+    ...(cdnOrigin ? [cdnOrigin] : []),
+    "https://media.verifymzansi.com",
+    ...(stagingMediaHost ? [stagingMediaHost.trim()] : []),
+    ...(devPreviewImgHost ? [devPreviewImgHost.trim()] : []),
+  ];
+  const mediaSrcValues = [
+    "'self'",
+    "blob:",
+    ...(cdnOrigin ? [cdnOrigin] : []),
+    "https://media.verifymzansi.com",
+    ...(stagingMediaHost ? [stagingMediaHost.trim()] : []),
+  ];
   const directives = [
     "default-src 'self'",
     "base-uri 'none'",
@@ -104,8 +121,8 @@ export function buildCsp(
     ...(nonce ? ["style-src-attr 'unsafe-inline'"] : []),
     // Media hosts: media.verifymzansi.com is the R2 public custom domain that
     // serves videos directly (and is the canonical host for platform media).
-    `img-src 'self' blob:${supabaseOrigin ? " " + supabaseOrigin : ""}${cdnOrigin ? " " + cdnOrigin : ""} https://media.verifymzansi.com${stagingMediaHost}${devPreviewImgHost}`,
-    `media-src 'self' blob:${cdnOrigin ? " " + cdnOrigin : ""} https://media.verifymzansi.com${stagingMediaHost}`,
+    `img-src ${[...new Set(imgSrcValues)].join(" ")}`,
+    `media-src ${[...new Set(mediaSrcValues)].join(" ")}`,
     "font-src 'self'",
     connectSrc,
     // blob: lets staff read decrypted PDF evidence in an iframe (KYC and CIPC
@@ -201,6 +218,33 @@ function getAssetCacheControl(pathname: string): string | null {
   return null;
 }
 
+const NO_STORE_DOCUMENT_PREFIXES = [
+  "/dashboard",
+  "/admin",
+  "/staff",
+  "/billing",
+  "/verification",
+  "/verify",
+  "/post",
+  "/account",
+  "/appeals",
+  "/dsar",
+  "/banned",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/auth",
+  "/pay-invoice",
+  "/organisation-invite",
+];
+
+function isSensitiveDocumentPath(pathname: string): boolean {
+  return NO_STORE_DOCUMENT_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 function shouldRelaxDocumentCache(pathname: string): boolean {
   return !pathname.startsWith("/api/") && !pathname.startsWith("/_next/");
 }
@@ -211,6 +255,16 @@ function shouldPreventApiCaching(pathname: string): boolean {
 
 function applyNoStoreCacheControl(response: NextResponse): void {
   response.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
+}
+
+/**
+ * Anonymous public pages stay private and always revalidate on navigation
+ * (never stored by shared caches because each response carries a per-visit CSP
+ * nonce and CSRF cookie), but omit `no-store` so browsers can use back/forward
+ * cache (bfcache) for instant Back navigation on mobile.
+ */
+function applyPrivateRevalidateCacheControl(response: NextResponse): void {
+  response.headers.set("Cache-Control", "private, no-cache, must-revalidate");
 }
 
 /** Attach all standard security headers to a response. */
@@ -422,7 +476,23 @@ export function withSecurityHeaders(
     !response.headers.has("Cache-Control") &&
     (request.method === "GET" || request.method === "HEAD")
   ) {
-    applyNoStoreCacheControl(response);
+    const requestHasSession = hasAuthSessionCookie(
+      request.cookies.getAll().map((cookie) => cookie.name)
+    );
+    const responseSetsSession = hasAuthSessionCookie(
+      proxyResponse.cookies.getAll().map((cookie) => cookie.name)
+    );
+    const isErrorStatus = response.status >= 400;
+    if (
+      requestHasSession ||
+      responseSetsSession ||
+      isErrorStatus ||
+      isSensitiveDocumentPath(request.nextUrl.pathname)
+    ) {
+      applyNoStoreCacheControl(response);
+    } else {
+      applyPrivateRevalidateCacheControl(response);
+    }
   }
   if (shouldPreventApiCaching(request.nextUrl.pathname) && !response.headers.has("Cache-Control")) {
     applyNoStoreCacheControl(response);
