@@ -1,6 +1,7 @@
 import { ShowroomCardCarousel } from "@/components/showrooms/showroom-card-carousel";
 import { generatedMzansiShowroomBackground } from "@/components/showrooms/showroom-backgrounds";
 import { loadShowroomItems } from "@/lib/showroom/feed";
+import { preloadHeroImage } from "@/lib/media/preload-hero-image";
 import { HomeWelcome } from "@/components/home/home-welcome";
 
 /**
@@ -10,6 +11,15 @@ import { HomeWelcome } from "@/components/home/home-welcome";
  */
 export async function HeroBannerWithData() {
   const carouselItems = await loadShowroomItems("home");
+  // On desktop Home, HomeWelcome covers the showroom background photo so the
+  // front showroom card's cover image is the LCP element.
+  const firstCard = carouselItems[0];
+  if (firstCard) {
+    preloadHeroImage(firstCard.posterUrl || firstCard.mediaUrl, {
+      sizes: "(max-width: 767px) 260px, (max-width: 1023px) 300px, 440px",
+      media: "(min-width: 1024px)",
+    });
+  }
 
   return (
     <ShowroomCardCarousel
