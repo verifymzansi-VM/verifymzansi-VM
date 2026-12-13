@@ -14,6 +14,9 @@ try {
   applySteps(database, replaySteps().steps);
   area = await openAreaWorld(database, checks, { createTrustedPostingFixture });
   const { call, rpc, sql, fixture, admin, reviewer } = area;
+  sql(
+    `insert into private.viewing_lines(verifier,phone) select user_id,'+2781000'||lpad(row_number() over(order by user_id)::text,4,'0') from (select distinct user_id from private.staff_roles where revoked_at is null) staff on conflict do nothing`
+  );
   const owner = await area.createUser("fresh-applicant"),
     other = await area.createUser("another-applicant");
   const ready = await fixture.ready(owner);
@@ -99,6 +102,227 @@ try {
       await call("answer_seen_proposal", { ...body, p_expected: version(id) }, owner);
       item = (await state()).cases.find((x) => x.id === id);
       assert.equal(new Date(item.seenScheduledFor).toISOString(), next);
+    }
+  );
+
+  await checks.check(
+    "pending bookings reserve capacity and cancellation frees the hour",
+    async () => {
+      const applicants = [
+        owner,
+        other,
+        await area.createUser("third"),
+        await area.createUser("fourth"),
+      ];
+      const requests = [];
+      for (const [i, applicant] of applicants.entries()) {
+        if (i > 1) await fixture.ready(applicant);
+        const draft = await call(
+          "create_core_draft",
+          {
+            p_kind: "business",
+            p_area: "business",
+            p_category_key: "automotive_services",
+            p_detail: {},
+          },
+          applicant
+        );
+        const request = { ...booking, p_business: draft.id, p_method: "video" };
+        const data = await call(
+          "get_my_frontend_business_review_state",
+          { p_business: draft.id },
+          applicant
+        );
+        const unavailable = data.visits.videoUnavailable.map((t) => new Date(t).toISOString());
+        assert.equal(unavailable.includes(hour), i === 3);
+        if (i === 3) {
+          assert.equal(
+            (await rpc("request_frontend_business_seen", request, applicant)).status,
+            409
+          );
+          const first = requests.shift();
+          await call("withdraw_frontend_business_check", first.args, first.applicant);
+        }
+        const { caseId } = await call("request_frontend_business_seen", request, applicant);
+        requests.push({ applicant, args: { p_case: caseId, p_business: draft.id } });
+      }
+      // Two independent staff can share a time only with separate phones.
+      const bookLine = async (index, staff) => {
+        const id = requests[index].args.p_case;
+        const lease = await call("claim_evidence_case", { p_case_id: id }, staff);
+        return {
+          p_case: id,
+          p_expected: version(id),
+          p_scheduled: hour,
+          p_phone: "+27810000001",
+          p_generation: lease.claim_generation,
+          p_nonce: lease.claim_nonce,
+        };
+      };
+      await call("schedule_viewing_call", await bookLine(0, admin), admin);
+      const second = await bookLine(1, reviewer);
+      assert.equal((await rpc("schedule_viewing_call", second, reviewer)).status, 409);
+      await call("schedule_viewing_call", { ...second, p_phone: "+27810000002" }, reviewer);
+      for (const r of requests) await call("withdraw_frontend_business_check", r.args, r.applicant);
+    }
+  );
+  await checks.check("one item, one video report and an independent decision", async () => {
+    const item = await call(
+      "create_core_draft",
+      { p_kind: "listing", p_area: "market", p_category_key: "electronics", p_detail: {} },
+      other
+    );
+    // Isolate the viewing workflow from payment and publication.
+    sql(
+      `set session_replication_role=replica;update private.posts set title='Synthetic camera',status='live',published_at=now(),visible_until=now()+interval '30 days' where id='${item.id}';set session_replication_role=origin;`
+    );
+    const request = { ...booking, p_business: item.id, p_method: "video" };
+    const read = () =>
+      call("get_my_frontend_business_review_state", { p_business: item.id }, other);
+    const { caseId: id } = await call("request_frontend_business_seen", request, other);
+    assert.equal((await read()).business.kind, "listing");
+    assert.equal((await read()).stickers.seen, null);
+    await call("claim_frontend_staff_items", { p_queue: "business_kyc", p_limit: 1 }, admin);
+    assert.equal(
+      sql(
+        "select count(*) from private.evidence_cases where claimed_by is not null and id='" +
+          id +
+          "'"
+      ),
+      "0"
+    );
+    const l = await call("claim_evidence_case", { p_case_id: id }, reviewer);
+    await call(
+      "schedule_frontend_seen_check",
+      {
+        p_case: id,
+        p_scheduled: hour,
+        p_generation: l.claim_generation,
+        p_nonce: l.claim_nonce,
+        p_expected: version(id),
+      },
+      reviewer
+    );
+    const line = sql(
+      "select caller_phone from private.frontend_business_checks where id='" + id + "'"
+    );
+    assert.match(line, /^[+]27[0-9]{9}$/);
+    assert.equal((await read()).cases.find((c) => c.id === id).callerPhone, line);
+    const alerts = await call(
+      "list_my_frontend_notices",
+      { p_limit: 50, p_unread: false, p_before: null },
+      other
+    );
+    assert.ok(JSON.stringify(alerts).includes('"check_caller_phone":"' + line + '"'));
+    const alternate = "+27819999991";
+    const add = { p_phone: alternate, p_enabled: true };
+    assert.equal((await rpc("manage_viewing_line", add, other)).status, 403);
+    const change = { p_case: id, p_expected: version(id), p_scheduled: hour, p_phone: alternate };
+    assert.equal((await rpc("schedule_viewing_call", change, reviewer)).status, 409);
+    await call("manage_viewing_line", add, admin);
+    await call("schedule_viewing_call", change, reviewer);
+    assert.equal((await read()).cases.find((c) => c.id === id).callerPhone, alternate);
+    const changed = await call(
+      "list_my_frontend_notices",
+      { p_limit: 50, p_unread: false, p_before: null },
+      other
+    );
+    assert.ok(JSON.stringify(changed).includes('"check_caller_phone":"' + alternate + '"'));
+    assert.equal(
+      (await rpc("manage_viewing_line", { ...add, p_enabled: false }, admin)).status,
+      409
+    );
+    const selfie = { p_case: id, p_record: true };
+    assert.notEqual((await rpc("authorize_viewing_selfie", selfie, reviewer)).status, 200);
+    sql(
+      `update private.frontend_business_checks set scheduled_for=clock_timestamp()-interval '1 minute' where id='${id}'`
+    );
+    const staffRead = async (who) =>
+      (await call("get_frontend_seen_case", { p_case: id }, who)).seen;
+    assert.equal((await staffRead(admin)).callPhone, null);
+    assert.match((await staffRead(reviewer)).callPhone, /^\+27/);
+    const report = {
+      p_case: id,
+      p_expected: version(id),
+      p_report: {
+        outcome: "seen",
+        identityConfirmed: true,
+        signage: false,
+        productsSeen: "Camera with case",
+        premisesType: null,
+        notes: null,
+      },
+    };
+    assert.equal((await rpc("report_frontend_seen_check", report, reviewer)).status, 409);
+    await call("authorize_viewing_selfie", selfie, reviewer);
+    await call("report_frontend_seen_check", report, reviewer);
+    assert.equal((await read()).cases[0].reported, true);
+    assert.notEqual((await rpc("authorize_viewing_selfie", selfie, reviewer)).status, 200);
+    const lease = await call("claim_evidence_case", { p_case_id: id }, admin);
+    await call(
+      "decide_frontend_seen_check",
+      {
+        p_case: id,
+        p_expected: version(id),
+        p_action: "approve",
+        p_nonce: lease.claim_nonce,
+        p_generation: lease.claim_generation,
+      },
+      admin
+    );
+    assert.ok((await read()).stickers.seen);
+    sql(`update private.posts set title='Different camera' where id='${item.id}'`);
+    assert.equal((await read()).stickers.seen, null);
+  });
+
+  await checks.check(
+    "an unchanged repost keeps its original expiry, never a revoked badge",
+    async () => {
+      const publish = () =>
+        publishFixtureBusiness({
+          call,
+          sql,
+          owner: other,
+          reviewer,
+          title: "Synthetic repair studio",
+        });
+      const read = async (id) =>
+        (await call("get_my_frontend_business_review_state", { p_business: id }, other)).stickers
+          .seen;
+      const original = await publish();
+      const { caseId: id } = await call(
+        "request_frontend_business_seen",
+        { ...booking, p_business: original.id, p_method: "video" },
+        other
+      );
+      // Start with a successful decision. Exercise real deletion and republication.
+      sql(
+        `update private.frontend_business_checks set status='approved',decided_at=now(),expires_at=now()+interval '25 days' where id='${id}';update private.evidence_cases set status='decided' where id='${id}'`
+      );
+      const sticker = await read(original.id);
+      assert.ok(sticker);
+      sql(`delete from private.posts where id='${original.id}'`);
+      const replacement = await publish();
+      assert.deepEqual(await read(replacement.id), sticker);
+      const publicResult = await call(
+        "get_public_frontend_business_seen",
+        { p_post_ids: [replacement.id] },
+        null
+      );
+      assert.equal(publicResult.length, 1);
+      await call(
+        "revoke_frontend_seen_check",
+        {
+          p_case: id,
+          p_expected: version(id),
+          p_note: "Synthetic withdrawn viewing",
+          p_reason: "other",
+        },
+        admin
+      );
+      sql(`delete from private.posts where id='${replacement.id}'`);
+      const after = await publish();
+      assert.equal(await read(after.id), null);
     }
   );
   const number = "2020/123456/07";

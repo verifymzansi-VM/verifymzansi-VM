@@ -777,11 +777,11 @@ function ListingList({
                     </Link>
                   </Button>
                   <LifecycleActions item={listing} />
-                  {listing.source === "business" && (
+                  {(listing.source === "business" || (listing.source === "listing" && isLive)) && (
                     <Button asChild variant="ghost" size="sm" className="h-11 gap-1.5 px-3">
                       <Link href={`/dashboard/businesses/${listing.id}/verification`}>
                         <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-                        Verify
+                        {listing.source === "listing" ? "Book a viewing" : "Verify"}
                       </Link>
                     </Button>
                   )}

@@ -981,6 +981,7 @@ it("passes a business check's badge, outcome, booked time and business to the em
       kind: "business_check_update",
       check_kind: "seen",
       check_outcome: "visit_booked",
+      check_caller_phone: "+27810000001",
       check_visit_at: "2026-12-18T08:00:00+00:00",
       check_business_id: "00000000-0000-4000-8000-0000000000b1",
       check_business_title: "Ndlovu Plumbing",
@@ -995,6 +996,7 @@ it("passes a business check's badge, outcome, booked time and business to the em
     {
       checkKind: "seen",
       checkOutcome: "visit_booked",
+      checkCallerPhone: "+27810000001",
       checkVisitAt: "2026-12-18T08:00:00+00:00",
       checkBusinessTitle: "Ndlovu Plumbing",
     }

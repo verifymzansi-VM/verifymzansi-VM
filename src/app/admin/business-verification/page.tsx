@@ -1,4 +1,9 @@
-import { VisitCoverage } from "@/components/admin/business-verification/visit-coverage";
+import { getTrustPublicConfig } from "@/lib/trust-public-config";
+import { formatAppointment } from "@/lib/business-verification/seen";
+import {
+  VisitCoverage,
+  ViewingLines,
+} from "@/components/admin/business-verification/visit-coverage";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -68,6 +73,21 @@ export default async function AdminBusinessVerificationPage({
       </p>
     );
   }
+  if (tab === "visits") {
+    const priority = (r: (typeof data.rows)[number]) =>
+      r.assignedToMe && r.stage === "booked"
+        ? 0
+        : r.stage === "review"
+          ? 1
+          : r.stage === "requested"
+            ? 2
+            : 3;
+    data.rows.sort(
+      (a, b) =>
+        priority(a) - priority(b) ||
+        Date.parse(a.appointment ?? a.createdAt) - Date.parse(b.appointment ?? b.createdAt)
+    );
+  }
   const claims = await getClaimsForItems(
     user.id,
     data.rows.map((r) => ({ type: "business_verification" as const, id: r.id }))
@@ -77,15 +97,21 @@ export default async function AdminBusinessVerificationPage({
     <div className="space-y-6">
       <PageHeader
         title="Verify businesses"
-        description="Claim cases to review them. The longest waiting come first."
+        description={
+          tab === "visits"
+            ? "Open a booking to confirm the time, make the call or review the report."
+            : "Claim cases to review them. The longest waiting come first."
+        }
         breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Business verification" }]}
       />
 
-      <QueueClaimBar
-        queue="business_kyc"
-        myClaims={myClaims}
-        canClaim={roleHasCapability(role, "queue:claim")}
-      />
+      {tab !== "visits" && (
+        <QueueClaimBar
+          queue="business_kyc"
+          myClaims={myClaims}
+          canClaim={roleHasCapability(role, "queue:claim")}
+        />
+      )}
 
       <nav aria-label="Queue sections" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <ul className="flex w-max gap-1 rounded-2xl bg-muted p-1">
@@ -111,8 +137,17 @@ export default async function AdminBusinessVerificationPage({
           })}
         </ul>
       </nav>
+      {tab === "visits" && data.lines && roleHasCapability(role, "decision:approve") && (
+        <ViewingLines
+          lines={data.lines}
+          initialNumber={getTrustPublicConfig().informationOfficerWhatsapp}
+        />
+      )}
       {tab === "visits" && data.cities && roleHasCapability(role, "decision:approve") && (
-        <VisitCoverage cities={data.cities} />
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">Manage visit areas</summary>
+          <VisitCoverage cities={data.cities} />
+        </details>
       )}
 
       <QueueClaimsProvider
@@ -150,6 +185,22 @@ export default async function AdminBusinessVerificationPage({
                         {r.registrationNumber ? ` · ${r.registrationNumber}` : ""}
                         {r.kind === "cipc_link" ? " · linked profile" : ""}
                       </p>
+                      {r.stage && tab !== "decided" && (
+                        <p className="mt-1 text-sm font-medium text-link">
+                          {r.method === "video" ? "Video" : "Visit"} ·{" "}
+                          {
+                            {
+                              requested: "Confirm time",
+                              booked: r.assignedToMe ? "Your booking" : "Booked",
+                              proposed: "Waiting on owner",
+                              review: "Review report",
+                            }[r.stage]
+                          }
+                          {r.appointment && r.stage !== "review"
+                            ? " · " + formatAppointment(r.appointment)
+                            : ""}
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                       {r.red > 0 && (
@@ -166,7 +217,7 @@ export default async function AdminBusinessVerificationPage({
                           <span className="sr-only">items to check</span>
                         </span>
                       )}
-                      {tab !== "decided" ? (
+                      {tab === "visits" ? null : tab !== "decided" ? (
                         <span
                           className={cn(
                             "inline-flex items-center gap-1",

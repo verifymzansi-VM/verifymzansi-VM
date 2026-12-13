@@ -299,6 +299,7 @@ const OWNER_TABLES = [
   ["cipc_identity_files", ownChecks],
   ["visit_alerts", "owner_id=$1"],
   ["visit_cities", "changed_by=$1"],
+  ["viewing_lines", "verifier=$1"],
   ["frontend_business_checks", "owner_id=$1"],
   ["frontend_business_check_messages", ownChecks],
   // What each business check notice was about
@@ -993,6 +994,9 @@ try {
     // Starting that checkout closed the earlier one; open a new pending
     // payment so the checkout commands still have one to act on.
     world.ids.paymentId = await startPayment(owner);
+    sql(
+      `insert into private.viewing_lines(verifier,phone) select user_id,'+2781000'||lpad(row_number() over(order by user_id)::text,4,'0') from (select distinct user_id from private.staff_roles where revoked_at is null) staff on conflict do nothing`
+    );
     const seen = await call("request_frontend_business_seen", {
       p_business: world.business.id,
       p_method: "video",

@@ -19,10 +19,12 @@ begin
   select array_agg(internal.privacy_text(s.slot,3,80) order by s.n) into slots from unnest(p_slots) with ordinality s(slot,n);
   perform internal.lock_verification_subject(actor);
   actor:=internal.price_draft_actor();
-  select * into post from private.posts p where p.id=p_business and p.owner_id=actor and p.kind='business'
+  select * into post from private.posts p where p.id=p_business and p.owner_id=actor and p.kind in ('business','listing')
     and p.edit_of is null and p.status not in('archived','sold') for update;
   if not found then raise exception 'business unavailable for this member' using errcode='PT404';end if;
   if not internal.frontend_business_identity_reviewed(actor) then raise exception 'reviewed owner identity required' using errcode='42501';end if;
+  if post.kind='listing' and (post.status<>'live' or p_method<>'video') then
+    raise exception 'live item and video required' using errcode='PT409';end if;
   if p_method='visit' then
     perform pg_advisory_xact_lock(hashtextextended(post.city_id,9254));
     select nullif(btrim(data->>'location_address'),'') into address from private.post_presentations where post_id=p_business;
@@ -37,9 +39,11 @@ begin
       then return jsonb_build_object('caseId',x.id,'status','pending','reused',true);end if;
     raise exception 'this business already has a check in progress' using errcode='PT409';
   end if;
+  x.owner_id:=actor;x.seen_method:=p_method;
+  perform internal.check_seen_conflict(x,null,p_slots[1]::timestamptz);
   insert into private.evidence_cases(subject_id,kind) values(actor,'business') returning id into requested;
-  insert into private.frontend_business_checks(id,business_id,owner_id,kind,seen_method,visit_address,available_slots,screenshots_consent_at,created_at,updated_at)
-    values(requested,post.id,actor,'seen',p_method,address,slots,now_at,now_at,now_at);
+  insert into private.frontend_business_checks(id,business_id,owner_id,kind,seen_method,visit_address,available_slots,viewed_scope,screenshots_consent_at,created_at,updated_at)
+    values(requested,post.id,actor,'seen',p_method,address,slots,internal.viewed_scope(post),now_at,now_at,now_at);
   perform internal.price_draft_actor();
   return jsonb_build_object('caseId',requested,'status','pending');
 end$function$;

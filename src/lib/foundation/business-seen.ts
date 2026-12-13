@@ -25,7 +25,11 @@ const seen = z.strictObject({
   method,
   city: z.string().max(80).nullable(),
 });
-async function readPublicBusinessSeen(api: FoundationPublicApi, ids: string[], withExpiry = false) {
+export async function readPublicBusinessSeen(
+  api: FoundationPublicApi,
+  ids: string[],
+  withExpiry = false
+) {
   if (!ids.length)
     return new Map<
       string,
@@ -134,13 +138,19 @@ export async function readMyBusinessChecks(api: FoundationAuthenticatedApi, busi
   return settleStaffCommand(
     Promise.resolve(response),
     z.strictObject({
-      business: z.strictObject({ id: z.literal(businessId), name: z.string().nullable() }),
+      business: z.strictObject({
+        id: z.literal(businessId),
+        name: z.string().nullable(),
+        kind: z.enum(["business", "listing"]).optional(),
+      }),
       visits: z
         .strictObject({
           city: z.string().nullable(),
           available: z.boolean(),
           address: z.string().max(300).nullable(),
           alert: z.boolean(),
+          videoUnavailable: z.array(date).max(217).optional(),
+          unavailable: z.array(date).max(217).optional(),
         })
         .optional(),
       stickers: z.strictObject({
@@ -172,12 +182,18 @@ export async function readMyBusinessChecks(api: FoundationAuthenticatedApi, busi
             createdAt: date,
             decidedAt: date.nullable(),
             expiresAt: date.nullable(),
+            reported: z.boolean().optional(),
             requestedFor: date.nullable().optional(),
             proposedFor: date.nullable().optional(),
             updatedAt: date.optional(),
             needsDocuments: z.boolean().optional(),
             seenMethod: method.nullable(),
             seenScheduledFor: date.nullable(),
+            callerPhone: z
+              .string()
+              .regex(/^[+]27[1-9][0-9]{8}$/)
+              .nullable()
+              .optional(),
             representative: z
               .strictObject({
                 email: z.email().max(254).nullable(),
@@ -235,6 +251,10 @@ export async function currentBusinessClaim(
 
 const count = z.number().int().nonnegative();
 const row = z.strictObject({
+  method: method.optional(),
+  appointment: date.nullable().optional(),
+  stage: z.enum(["requested", "proposed", "booked", "review"]).optional(),
+  assignedToMe: z.boolean().optional(),
   id: z.uuid(),
   kind: businessKind,
   route: cipcRoute.nullable(),
@@ -256,6 +276,7 @@ export function readStaffSeenQueue(api: FoundationAuthenticatedApi, actor: strin
     api.rpc("get_frontend_business_review_queue", { p_tab: tab }, { get: false }),
     z.strictObject({
       actor_id: z.literal(actor),
+      lines: z.array(z.string().regex(/^[+]27[1-9][0-9]{8}$/)).optional(),
       cities: z
         .array(
           z.strictObject({
@@ -295,7 +316,7 @@ const visitReport = z.strictObject({
   identityConfirmed: z.boolean(),
   signage: z.boolean(),
   productsSeen: z.string().max(500),
-  premisesType: z.enum(PREMISES_TYPES),
+  premisesType: z.enum(PREMISES_TYPES).nullable(),
   notes: z.string().max(1000).nullable(),
   city: z.string().max(80).nullable(),
 });
@@ -331,6 +352,19 @@ export function readStaffSeenCase(api: FoundationAuthenticatedApi, id: string) {
           method,
           address: z.string().max(300).nullable(),
           slots: z.array(z.string().max(80)).max(3).nullable(),
+          postKind: z.enum(["listing", "business"]).optional(),
+          unavailable: z.array(date).max(217).optional(),
+          callerPhone: z
+            .string()
+            .regex(/^[+]27[1-9][0-9]{8}$/)
+            .nullable()
+            .optional(),
+          lines: z.array(z.string().regex(/^[+]27[1-9][0-9]{8}$/)).optional(),
+          callPhone: z
+            .string()
+            .regex(/^\+27[0-9]{9}$/)
+            .nullable()
+            .optional(),
           assignedTo: z.uuid().nullable(),
           scheduledFor: date.nullable(),
           proposedFor: date.nullable().optional(),

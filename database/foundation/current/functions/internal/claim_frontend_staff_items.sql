@@ -25,9 +25,7 @@ begin
       and ((c.kind='kyc' and s.id is not null) or (c.kind='business' and ((exists(select 1 from private.frontend_cipc_reviews d join private.frontend_business_checks x on x.id=d.check_id
       where d.check_id=c.id and d.submitted_at is not null and x.status='pending')
      or (not exists(select 1 from private.frontend_cipc_reviews d where d.check_id=c.id)
-       and exists(select 1 from private.evidence_artifacts a where a.case_id=c.id and a.purpose='registration' and a.state='clean')))
-      or exists(select 1 from private.frontend_business_checks x where x.id=c.id and x.kind='seen' and x.status='pending'
-        and (x.assigned_to is null or x.visit_report is not null)))))
+       and exists(select 1 from private.evidence_artifacts a where a.case_id=c.id and a.purpose='registration' and a.state='clean'))))))
       order by coalesce(s.risk_score,0) desc,coalesce(s.created_at,c.created_at),c.id limit p_limit*2
     loop
       if not pg_try_advisory_xact_lock(hashtextextended(r.subject_id::text,2408)) then continue;end if;

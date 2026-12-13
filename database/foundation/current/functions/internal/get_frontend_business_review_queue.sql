@@ -31,7 +31,7 @@ begin
       'businessName',x.business_name,'ownerName',x.owner_name,'registrationNumber',x.registration_number,
       'red',case when x.conflict then 1 else 0 end,'amber',case when x.renewal then 1 else 0 end,
       'createdAt',x.created_at,'updatedAt',x.updated_at,'exceptionPending',x.exception_pending,'conflict',x.conflict,'renewal',x.renewal)
-    from labelled x where x.tab=p_tab or (p_tab<>'decided' and x.tab<>'decided' and x.mine)
+    from labelled x where x.tab=p_tab or (p_tab not in ('decided','visits') and x.tab<>'decided' and x.mine)
   )
   select jsonb_build_object('actor_id',actor,
     'counts',(select jsonb_object_agg(k,case when k='decided' then null else (seen->'counts'->>k)::bigint+(select count(*) from labelled where tab=k) end)
@@ -40,7 +40,7 @@ begin
       case when p_tab='decided' then -(extract(epoch from (item->>'updatedAt')::timestamptz)) else -(item->>'red')::integer end,
       (item->>'createdAt')::timestamptz,item->>'id' limit 200)r),'[]'::jsonb)) into result;
   if p_tab='visits' then
-    result:=result||jsonb_build_object('cities',(select coalesce(jsonb_agg(jsonb_build_object(
+    result:=result||jsonb_build_object('lines',array(select phone from private.viewing_lines order by added_at,phone),'cities',(select coalesce(jsonb_agg(jsonb_build_object(
       'id',c.id,'label',c.label||', '||p.label,'enabled',v.city_id is not null,
       'waiting',(select count(*) from private.visit_alerts a where a.city_id=c.id)) order by c.label,c.id),'[]'::jsonb)
       from private.cities c join private.provinces p on p.id=c.province_id left join private.visit_cities v on v.city_id=c.id));

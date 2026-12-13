@@ -34,9 +34,24 @@ export async function readStoredEvidence(
   object: {
     object_key: string;
     sha256: string;
-    content_sha256: string;
     size_bytes: number;
+    content_sha256: string;
     mime: string;
+  },
+  caseId: string
+) {
+  const bytes = await readEncryptedEvidence(object, caseId);
+  if (sha(bytes) !== object.content_sha256 || detectMimeFromMagicBytes(bytes) !== object.mime)
+    throw new Error("Evidence content changed");
+  return bytes;
+}
+
+export async function readEncryptedEvidence(
+  object: {
+    object_key: string;
+    sha256: string;
+
+    size_bytes: number;
   },
   caseId: string
 ) {
@@ -45,10 +60,7 @@ export async function readStoredEvidence(
   const stored = await getR2ObjectBytes(privateBucket(), object.object_key);
   if (!stored || stored.bytes.length !== object.size_bytes || sha(stored.bytes) !== object.sha256)
     throw new Error("Evidence integrity could not be confirmed");
-  const bytes = await decryptData(Buffer.from(stored.bytes));
-  if (sha(bytes) !== object.content_sha256 || detectMimeFromMagicBytes(bytes) !== object.mime)
-    throw new Error("Evidence content changed");
-  return bytes;
+  return decryptData(Buffer.from(stored.bytes));
 }
 
 type Caller = Awaited<

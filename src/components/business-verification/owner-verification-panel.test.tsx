@@ -227,10 +227,18 @@ describe("Check states", () => {
     vi.stubGlobal("fetch", fetchMock);
   };
 
+  it("opens a video booking independently without the CIPC upload", async () => {
+    render(<OwnerVerificationPanel businessId="b1" initialCheck="seen" />);
+    expect(
+      await screen.findByRole("heading", { name: "Viewed by VerifyMzansi" })
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Upload your CIPC/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Book my check" })).toBeDisabled();
+  });
   it("shows each check with its badge artwork, its meaning and a text chip", async () => {
     render(<OwnerVerificationPanel businessId="b1" />);
     expect(await screen.findByRole("heading", { name: "CIPC registered" })).toBeInTheDocument();
-    expect(screen.getByText(/We saw the business operating/)).toBeInTheDocument();
+    expect(screen.getByText(/Book a viewing without CIPC/)).toBeInTheDocument();
     expect(screen.getAllByText("Not yet")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "CIPC registered" })).toBeInTheDocument();
   });

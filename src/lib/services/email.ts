@@ -166,7 +166,7 @@ const platformNotices = {
   // which the claim always supplies: without it nothing is sent. Wording
   // awaiting the owner's approval (FRONTEND-CHANGES.md group 94).
   free_credit_reminder: ["Your free credits end soon", null],
-  // 30 days before a CIPC registered or Seen by VerifyMzansi sticker ends
+  // 30 days before a CIPC registered or Viewed by VerifyMzansi sticker ends
   // (update 20261125150215_small_lifecycle_rules.sql); always worded with the
   // sticker and its end date, which the claim always supplies: without them
   // nothing is sent. Wording awaiting the owner's approval
@@ -224,9 +224,9 @@ const FREE_CREDIT_REMINDER_BODY =
  * (awaiting the owner's approval). */
 const STICKER_RENEWAL_BODY = {
   cipc: "Renew it now from the business's verification page so the badge does not lapse. Our team checks your company against CIPC's records again. A renewed badge lasts 365 days from the day it is approved.",
-  seen: "Book a new Seen check now from the business's verification page so the badge does not lapse. A renewed badge lasts 365 days from the day it is approved.",
+  seen: "Book another viewing from your post’s verification page before the badge expires. A renewed badge lasts 365 days from the day it is approved.",
 } as const;
-const STICKER_NAMES = { cipc: "CIPC registered", seen: "Seen by VerifyMzansi" } as const;
+const STICKER_NAMES = { cipc: "CIPC registered", seen: "Viewed by VerifyMzansi" } as const;
 /** What the notification job knows about the post a lifecycle notice is about,
  * or, for trial_started, when the introductory trial ends and whether it
  * already pays for a post (a staff or service grant does not), or, for
@@ -278,6 +278,7 @@ export type PostLifecycleDetails = {
    * the business's name. */
   checkKind?: BusinessCheckKind | null;
   checkOutcome?: BusinessCheckOutcome | null;
+  checkCallerPhone?: string | null;
   checkVisitAt?: string | null;
   checkBusinessTitle?: string | null;
 };
@@ -317,6 +318,7 @@ function postLifecycleIntro(kind: PlatformNoticeKind, details?: PostLifecycleDet
       kind: details.checkKind,
       outcome: details.checkOutcome,
       visitAt: details.checkVisitAt,
+      callerPhone: details.checkCallerPhone,
       businessName: details.checkBusinessTitle,
     }).message;
   }
@@ -392,7 +394,7 @@ function postLifecycleIntro(kind: PlatformNoticeKind, details?: PostLifecycleDet
     const ends = deletionTime(details?.stickerEndsAt);
     const sticker = details?.stickerKind;
     if (!ends || (sticker !== "cipc" && sticker !== "seen")) return null;
-    return `The ${STICKER_NAMES[sticker]} badge on one of your businesses ends on ${ends} (South African time).`;
+    return `The ${STICKER_NAMES[sticker]} badge on one of your ${sticker === "seen" ? "posts" : "businesses"} ends on ${ends} (South African time).`;
   }
   const when = deletionTime(details?.deletesAt);
   if (!when) return null;
@@ -445,6 +447,7 @@ export async function sendPlatformNotice(
           kind: details.checkKind,
           outcome: details.checkOutcome,
           visitAt: details.checkVisitAt,
+          callerPhone: details.checkCallerPhone,
           businessName: details.checkBusinessTitle,
         }).title
       : null;
@@ -480,7 +483,7 @@ export async function sendPlatformNotice(
   const stickerKind = details?.stickerKind === "seen" ? "seen" : "cipc";
   const stickerPath =
     details?.stickerBusinessId && /^[0-9a-f-]{36}$/i.test(details.stickerBusinessId)
-      ? `/dashboard/businesses/${details.stickerBusinessId}/verification`
+      ? `/dashboard/businesses/${details.stickerBusinessId}/verification?check=${stickerKind}`
       : "/verification";
   // A package is renewed from its card on My slots (plan B4).
   const packageRenewal = renewal && details?.renewalKind === "package";
@@ -561,7 +564,7 @@ export async function sendPlatformNotice(
         ? "See my slots"
         : stickerRenewal
           ? stickerKind === "seen"
-            ? "Book a Seen check"
+            ? "Book a viewing"
             : "Renew my badge"
           : kind === "identity_accepted"
             ? "See your badges"

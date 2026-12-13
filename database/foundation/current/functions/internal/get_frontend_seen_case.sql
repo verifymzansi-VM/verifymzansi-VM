@@ -28,9 +28,16 @@ begin
   select jsonb_build_object('id',x.id,'ownerId',x.owner_id,'kind','seen','status',x.status,'createdAt',x.created_at,'updatedAt',x.updated_at,
     'decidedAt',x.decided_at,'expiresAt',x.expires_at,'reviewNote',case when private_read then x.review_note end,'reasonCode',x.reason_code,
     'business',jsonb_build_object('id',p.id,'business_name',p.title,'slug',s.slug,'status',p.status,'location_city',city.label,'location_province',prov.label),
-    'owner',jsonb_build_object('displayName',internal.profile_public_name(pr.display_name),'legalName',case when private_read then nullif(concat_ws(' ',pr.legal_first_name,pr.legal_last_name),'') end,
+    'owner',jsonb_build_object('displayName',internal.profile_public_name(pr.display_name),'legalName',case when private_read and x.seen_method='visit' then nullif(concat_ws(' ',pr.legal_first_name,pr.legal_last_name),'') end,
       'idReviewed',internal.frontend_business_identity_reviewed(x.owner_id)),
-    'seen',jsonb_build_object('method',x.seen_method,'address',case when private_read then x.visit_address end,
+    'seen',jsonb_build_object('method',x.seen_method,'postKind',p.kind,
+      'unavailable',case when private_read and x.visit_report is null and x.status='pending'
+        then internal.unavailable_viewing_hours(x.owner_id,actor,x.id,x.seen_method='video') else '{}'::timestamptz[] end,
+      'lines',case when private_read and x.seen_method='video' and x.status='pending' then array(select phone from private.viewing_lines order by added_at,phone) else '{}'::text[] end,
+      'callerPhone',case when private_read and x.seen_method='video' and x.status='pending' then x.caller_phone end,
+      'callPhone',case when private_read and exists(select 1 from private.viewing_lines where phone=x.caller_phone) and actor=x.assigned_to and x.seen_method='video' and x.status='pending'
+        and x.visit_report is null and clock_timestamp() between x.scheduled_for and x.scheduled_for+interval '1 hour'
+        then (select phone from private.verification_phone_proofs where owner_id=x.owner_id and revoked_at is null) end,'address',case when private_read then x.visit_address end,
       'proposedFor',case when private_read then x.proposed_for end,'slots',case when private_read then x.available_slots end,'assignedTo',x.assigned_to,'scheduledFor',x.scheduled_for,
       'photos',case when private_read then coalesce((select jsonb_agg(jsonb_build_object('fileId',ph.artifact_id,'by',ph.verifier_id,'takenAt',ph.created_at,
         'lat',ph.latitude,'lng',ph.longitude) order by ph.created_at,ph.artifact_id) from private.frontend_business_seen_photos ph

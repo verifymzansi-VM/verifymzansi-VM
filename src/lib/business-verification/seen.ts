@@ -1,6 +1,6 @@
 /**
- * Seen by VerifyMzansi (spec §4). A verifier schedules a live video call or a
- * visit, reports what they saw with at least three photos, and a different
+ * Viewed by VerifyMzansi (spec §4). A verifier schedules a live video call or a
+ * visit, reports what they saw, and a different
  * staff member approves. Visited addresses and photos are never public.
  */
 
@@ -28,7 +28,7 @@ export type SeenReport = {
   identityConfirmed: boolean;
   signage: boolean;
   productsSeen: string;
-  premisesType: (typeof PREMISES_TYPES)[number];
+  premisesType: (typeof PREMISES_TYPES)[number] | null;
   notes: string | null;
   /** Visits: the town or city seen; falls back to the profile's city. */
   city?: string | null;
@@ -38,6 +38,11 @@ export type SeenReport = {
 
 export type SeenState = {
   method: "video" | "visit";
+  postKind?: "business" | "listing";
+  unavailable?: string[];
+  lines?: string[];
+  callerPhone?: string | null;
+  callPhone?: string | null;
   address?: string | null;
   slots?: string[];
   consentScreenshots?: boolean;
@@ -60,8 +65,12 @@ export function seenApprovalGaps(seen: SeenState | null, approverId: string): st
   }
   if (seen.report.outcome !== "seen") gaps.push("The verifier could not confirm the business.");
   if (!seen.report.identityConfirmed)
-    gaps.push("The person seen didn't show an ID matching the owner's verified name.");
-  if ((seen.photos?.length ?? 0) < MIN_SEEN_PHOTOS) {
+    gaps.push(
+      seen.method === "video"
+        ? "The caller could not be matched to the account selfie."
+        : "The person seen didn't show an ID matching the owner's verified name."
+    );
+  if (seen.method === "visit" && (seen.photos?.length ?? 0) < MIN_SEEN_PHOTOS) {
     gaps.push(`Add at least ${MIN_SEEN_PHOTOS} photos or screenshots.`);
   }
   return gaps;
@@ -72,6 +81,8 @@ export type VisitArea = {
   address: string | null;
   available: boolean;
   alert: boolean;
+  videoUnavailable?: string[];
+  unavailable?: string[];
 };
 export const BOOKING_DAYS = 30;
 export const hourOptions = Array.from({ length: 7 }, (_, index) => index + 10);
@@ -105,4 +116,9 @@ export function formatAppointment(value: string) {
         })) +
     " SAST"
   );
+}
+
+/** Show the local spelling of a dedicated South African call line. */
+export function viewingPhone(phone: string) {
+  return phone.replace(/^[+]27([0-9]{2})([0-9]{3})([0-9]{4})$/, "0$1 $2 $3");
 }

@@ -187,6 +187,7 @@ export function presentListingSlide(
     id: listing.id,
     href,
     title: listing.title,
+    ...(listing.seen_verified_at ? { viewedItemAt: listing.seen_verified_at } : {}),
     shareTitle: listing.title,
     media,
     headline: {

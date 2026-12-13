@@ -241,14 +241,19 @@ describe("email service", () => {
       {
         checkKind: "seen",
         checkOutcome: "visit_booked",
+        checkCallerPhone: "+27810000001",
         checkVisitAt: "2026-12-18T08:00:00+00:00",
         checkBusinessTitle: "Ndlovu Plumbing",
       }
     );
     const [booked] = mockSend.mock.calls.at(-1)!;
-    expect(booked.subject).toBe("Seen by VerifyMzansi check booked");
+    expect(booked.subject).toBe("Viewed by VerifyMzansi check booked");
+    expect(booked.text).toContain(
+      "VerifyMzansi will call your verified number on WhatsApp from 081 000 0001"
+    );
+    expect(booked.html).toContain("081 000 0001");
     expect(booked.text).toMatch(
-      /^Seen by VerifyMzansi check booked\n\nYour Seen by VerifyMzansi check for \u201cNdlovu Plumbing\u201d is booked for .*18 Dec 2026.*10:00 \(South African time\)\.\n\nSign in to view the details: https:\/\/verifymzansi\.com\/verification$/
+      /^Viewed by VerifyMzansi check booked\n\nYour Viewed by VerifyMzansi check for \u201cNdlovu Plumbing\u201d is booked for .*18 Dec 2026.*10:00 \(South African time\)\..*\n\nSign in to view the details: https:\/\/verifymzansi\.com\/verification$/
     );
     expect(booked.html).toContain("Open verification");
     // A notice made before the database recorded what happened.
@@ -507,7 +512,7 @@ The CIPC registered badge on one of your businesses ends on 20 December 2026 at 
 
 Renew it now from the business's verification page so the badge does not lapse. Our team checks your company against CIPC's records again. A renewed badge lasts 365 days from the day it is approved.
 
-Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verification`
+Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verification?check=cipc`
     );
     expect(message.html).toContain(
       `https://verifymzansi.com/dashboard/businesses/${business}/verification`
@@ -522,13 +527,13 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
     );
     const [seen] = mockSend.mock.calls.at(-1)!;
     expect(seen.text).toContain(
-      "The Seen by VerifyMzansi badge on one of your businesses ends on 20 December 2026"
+      "The Viewed by VerifyMzansi badge on one of your posts ends on 20 December 2026"
     );
     expect(seen.text).toContain(
-      "Book a new Seen check now from the business's verification page so the badge does not lapse. A renewed badge lasts 365 days from the day it is approved."
+      "Book another viewing from your post’s verification page before the badge expires. A renewed badge lasts 365 days from the day it is approved."
     );
     expect(seen.text).toContain(
-      `Book a Seen check: https://verifymzansi.com/dashboard/businesses/${business}/verification`
+      `Book a viewing: https://verifymzansi.com/dashboard/businesses/${business}/verification?check=seen`
     );
     // Without the sticker or its end nothing is sent (the job retries, then reports it).
     const sent = mockSend.mock.calls.length;

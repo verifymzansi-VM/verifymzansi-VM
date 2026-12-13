@@ -28,6 +28,7 @@ import { BrandShield } from "@/components/shared/brand-shield";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { ContentContactActions } from "@/components/listings/content-contact-actions";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
+import { TrustPatch } from "@/components/trust/trust-patch";
 import { BusinessStickers } from "@/components/trust/business-stickers";
 import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { getOpenStatus, type OpenStatus } from "@/lib/business/open-status";
@@ -194,6 +195,12 @@ export function SlideHeadline({
       <TitleTag className="break-words font-display text-[1.65rem] font-bold leading-[1.12] tracking-[-0.02em] text-[color:var(--viewer-foreground)] xl:text-[1.85rem]">
         {slide.title}
       </TitleTag>
+      {slide.kind === "listing" && slide.viewedItemAt && (
+        <p className="flex items-center gap-1.5 text-sm font-medium">
+          <TrustPatch kind="seen" size="sm" interactive={false} />
+          Item viewed by VerifyMzansi
+        </p>
+      )}
 
       {slide.headline.figure ? (
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

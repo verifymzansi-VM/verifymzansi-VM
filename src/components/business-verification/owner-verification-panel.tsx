@@ -52,6 +52,7 @@ type Case = {
   decidedAt: string | null;
   expiresAt: string | null;
   messages: Message[];
+  reported?: boolean;
   requestedFor?: string | null;
   proposedFor?: string | null;
   updatedAt?: string;
@@ -67,7 +68,7 @@ type Case = {
 };
 type State = {
   visits?: VisitArea;
-  business: { id: string; name: string };
+  business: { id: string; name: string; kind?: "business" | "listing" };
   stickers: {
     idReviewed: boolean;
     cipc: {
@@ -178,6 +179,7 @@ function StepShell({
   title,
   earned,
   chip,
+  booking,
   children,
 }: {
   kind: TrustPatchKind;
@@ -185,6 +187,7 @@ function StepShell({
   /** The badge shows now: artwork in colour, otherwise greyed. */
   earned: boolean;
   chip: { label: string; tone: CheckTone };
+  booking?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -199,7 +202,12 @@ function StepShell({
             <div className="min-w-0">
               <h2 className="text-base font-semibold">{title}</h2>
               <p className="text-[13px] leading-snug text-muted-foreground">
-                {TRUST_PATCH_COPY[kind].meaning}
+                {booking ??
+                  (kind === "seen"
+                    ? earned
+                      ? "Approved for this post."
+                      : "Book a viewing without CIPC registration."
+                    : TRUST_PATCH_COPY[kind].meaning)}
               </p>
             </div>
           </div>
@@ -889,7 +897,13 @@ function CipcUpload({ businessId, onSubmitted }: { businessId: string; onSubmitt
   );
 }
 
-export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
+export function OwnerVerificationPanel({
+  businessId,
+  initialCheck,
+}: {
+  businessId: string;
+  initialCheck?: "seen" | "cipc";
+}) {
   const [state, setState] = useState<State | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // Errors from actions on a loaded page (renew, link, cancel, visibility).
@@ -984,6 +998,8 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
   }
 
   const { stickers } = state;
+  const listing = state.business.kind === "listing";
+  const selected = listing ? "seen" : initialCheck;
   const cipcCases = state.cases.filter((c) => c.kind !== "seen");
   const openCipc = cipcCases.find((c) => c.status === "pending" || c.status === "info_requested");
   const seenCases = state.cases.filter((c) => c.kind === "seen");
@@ -995,7 +1011,7 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <p className="text-sm text-muted-foreground">Business</p>
+            <p className="text-sm text-muted-foreground">{listing ? "Market item" : "Business"}</p>
             <p className="text-lg font-semibold">{state.business.name}</p>
           </div>
           <BusinessStickers
@@ -1020,17 +1036,13 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
         </p>
       )}
 
-      <StepShell
-        kind="id"
-        title="ID reviewed"
-        earned={stickers.idReviewed}
-        chip={
-          stickers.idReviewed ? { label: "Done", tone: "ok" } : { label: "Not yet", tone: "muted" }
-        }
-      >
-        {stickers.idReviewed ? (
-          <p className="text-sm text-muted-foreground">Your ID and selfie were reviewed.</p>
-        ) : (
+      {!stickers.idReviewed && (
+        <StepShell
+          kind="id"
+          title="ID reviewed"
+          earned={false}
+          chip={{ label: "Not yet", tone: "muted" }}
+        >
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
               Verify your ID first. The other badges build on it.
@@ -1039,162 +1051,213 @@ export function OwnerVerificationPanel({ businessId }: { businessId: string }) {
               <Link href="/verification">Verify my ID</Link>
             </Button>
           </div>
-        )}
-      </StepShell>
+        </StepShell>
+      )}
+      {!listing && (
+        <nav
+          aria-label="Choose a check"
+          className="flex rounded-xl bg-muted p-1 text-sm font-medium"
+        >
+          {(["seen", "cipc"] as const).map((kind) => (
+            <Link
+              key={kind}
+              className={cn(
+                "flex min-h-11 flex-1 items-center justify-center rounded-lg px-2 text-center",
+                selected === kind && "bg-background shadow-sm"
+              )}
+              aria-current={selected === kind ? "page" : undefined}
+              href={`/dashboard/businesses/${businessId}/verification?check=${kind}`}
+            >
+              {kind === "seen" ? "Video call or visit" : "CIPC registration"}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {selected !== "seen" && (
+        <StepShell kind="cipc" title="CIPC registered" earned={cipc.earned} chip={checkChip(cipc)}>
+          <div className="space-y-4">
+            {stickers.cipc && (
+              <div className="space-y-3 text-sm">
+                <p>
+                  Registered as <span className="font-medium">{stickers.cipc.registeredName}</span>{" "}
+                  · {stickers.cipc.registrationNumber}
+                  {stickers.cipc.position ? ` · you: ${stickers.cipc.position}` : ""}
+                </p>
+                <p className="text-muted-foreground">
+                  Checked {formatDate(stickers.cipc.verifiedAt)}
+                  {stickers.cipc.expiresAt
+                    ? ` · renew by ${formatDate(stickers.cipc.expiresAt)}`
+                    : ""}
+                </p>
+                <label className="flex min-h-11 cursor-pointer items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={stickers.cipc.showFullRegisteredOffice}
+                    disabled={savingOffice}
+                    onChange={(e) => setOfficeVisibility(e.target.checked)}
+                    className="mt-1 h-4 w-4 accent-brand-green-700"
+                  />
+                  <span>
+                    Show the full street address of my registered office.{" "}
+                    <span className="text-muted-foreground">
+                      {savingOffice ? "Saving…" : "Off: only suburb, city and province show."}
+                    </span>
+                  </span>
+                </label>
+              </div>
+            )}
+            {!openCipc && stickers.idReviewed && state.linkable.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="font-medium">Verified companies on your account</h3>
+                <p className="text-sm text-muted-foreground">
+                  Choose the company this profile represents. We’ll confirm the link before
+                  displaying its badge.
+                </p>
+                {state.linkable.map((l) => (
+                  <Button
+                    className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal text-left"
+                    key={l.businessId}
+                    variant="outline"
+                    disabled={!!linking}
+                    onClick={() => link(l.businessId)}
+                  >
+                    <Link2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {l.registeredName ?? l.businessName} · {l.registrationNumber}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {openCipc ? (
+              <div className="space-y-3">
+                <p className="text-sm">
+                  {openCipc.needsDocuments
+                    ? "We need fresh documents. Cancel this request and apply again with the required IDs."
+                    : openCipc.status === "info_requested"
+                      ? "Our team needs something from you — see the message below."
+                      : openCipc.kind === "cipc_link"
+                        ? "We're confirming this profile belongs to your verified company."
+                        : "We're checking your document against CIPC's records. This usually takes one business day."}
+                </p>
+                {!openCipc.needsDocuments && openCipc.route === "representative" && (
+                  <RepresentativeSteps caseItem={openCipc} businessId={businessId} onDone={load} />
+                )}
+                <Thread caseItem={openCipc} businessId={businessId} onSent={load} />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="ghost"
+                    className="h-11"
+                    onClick={() => withdraw(openCipc.id, "request")}
+                  >
+                    Cancel this request
+                  </Button>
+                </div>
+              </div>
+            ) : stickers.cipc ? (
+              <details open={renewDue(stickers.cipc.expiresAt)}>
+                <summary className="cursor-pointer font-medium">
+                  {renewDue(stickers.cipc.expiresAt)
+                    ? "Renew with fresh documents"
+                    : "Verify another company"}
+                </summary>
+                <p className="my-3 text-sm">
+                  Approval changes the badge on this profile. Your other verified companies stay on
+                  your account until expiry.
+                </p>
+                <CipcUpload businessId={businessId} onSubmitted={load} />
+              </details>
+            ) : cipc.state === "paused" ? (
+              <PausedNote />
+            ) : !stickers.idReviewed ? (
+              <p className="text-sm text-muted-foreground">Available once your ID is reviewed.</p>
+            ) : (
+              <div className="space-y-4">
+                {cipc.state === "expired" && <p>Renew with a fresh CIPC document and ID.</p>}
+                <ClosedNote status={cipc} />
+                <CipcUpload businessId={businessId} onSubmitted={load} />
+              </div>
+            )}
+          </div>
+        </StepShell>
+      )}
 
-      <StepShell kind="cipc" title="CIPC registered" earned={cipc.earned} chip={checkChip(cipc)}>
-        <div className="space-y-4">
-          {stickers.cipc && (
-            <div className="space-y-3 text-sm">
-              <p>
-                Registered as <span className="font-medium">{stickers.cipc.registeredName}</span> ·{" "}
-                {stickers.cipc.registrationNumber}
-                {stickers.cipc.position ? ` · you: ${stickers.cipc.position}` : ""}
-              </p>
-              <p className="text-muted-foreground">
-                Checked {formatDate(stickers.cipc.verifiedAt)}
-                {stickers.cipc.expiresAt
-                  ? ` · renew by ${formatDate(stickers.cipc.expiresAt)}`
+      {selected !== "cipc" && (
+        <StepShell
+          kind="seen"
+          title="Viewed by VerifyMzansi"
+          earned={seen.earned}
+          chip={checkChip(seen)}
+          booking={
+            openSeen
+              ? openSeen.reported
+                ? "Awaiting a final decision."
+                : openSeen.seenScheduledFor
+                  ? "Appointment confirmed"
+                  : "Awaiting confirmation"
+              : undefined
+          }
+        >
+          {openSeen ? (
+            <div className="space-y-3">
+              <BookingStatus businessId={businessId} item={openSeen} onDone={load} />
+              <details open={!!openSeen.messages.length}>
+                <summary className="cursor-pointer text-sm font-medium">
+                  Messages ({openSeen.messages.length})
+                </summary>
+                <Thread caseItem={openSeen} businessId={businessId} onSent={load} />
+              </details>
+              <Button
+                variant="ghost"
+                className="h-11"
+                onClick={() => withdraw(openSeen.id, "check")}
+              >
+                Cancel this check
+              </Button>
+            </div>
+          ) : stickers.seen ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {stickers.seen.method === "visit" ? "Visited" : "Seen on live video"} ·{" "}
+                {formatDate(stickers.seen.verifiedAt)}
+                {renewDue(stickers.seen.expiresAt)
+                  ? ` · renew by ${formatDate(stickers.seen.expiresAt as string)}`
                   : ""}
               </p>
-              <label className="flex min-h-11 cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={stickers.cipc.showFullRegisteredOffice}
-                  disabled={savingOffice}
-                  onChange={(e) => setOfficeVisibility(e.target.checked)}
-                  className="mt-1 h-4 w-4 accent-brand-green-700"
+              {/* Renewal opens 60 days before expiry, as for CIPC: book the next check now. */}
+              {renewDue(stickers.seen.expiresAt) && stickers.idReviewed && (
+                <SeenRequest
+                  listing={listing}
+                  area={state.visits}
+                  businessId={businessId}
+                  onBooked={load}
                 />
-                <span>
-                  Show the full street address of my registered office.{" "}
-                  <span className="text-muted-foreground">
-                    {savingOffice ? "Saving…" : "Off: only suburb, city and province show."}
-                  </span>
-                </span>
-              </label>
-            </div>
-          )}
-          {!openCipc && stickers.idReviewed && state.linkable.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="font-medium">Verified companies on your account</h3>
-              <p className="text-sm text-muted-foreground">
-                Choose the company this profile represents. We’ll confirm the link before displaying
-                its badge.
-              </p>
-              {state.linkable.map((l) => (
-                <Button
-                  className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal text-left"
-                  key={l.businessId}
-                  variant="outline"
-                  disabled={!!linking}
-                  onClick={() => link(l.businessId)}
-                >
-                  <Link2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {l.registeredName ?? l.businessName} · {l.registrationNumber}
-                </Button>
-              ))}
-            </div>
-          )}
-          {openCipc ? (
-            <div className="space-y-3">
-              <p className="text-sm">
-                {openCipc.needsDocuments
-                  ? "We need fresh documents. Cancel this request and apply again with the required IDs."
-                  : openCipc.status === "info_requested"
-                    ? "Our team needs something from you — see the message below."
-                    : openCipc.kind === "cipc_link"
-                      ? "We're confirming this profile belongs to your verified company."
-                      : "We're checking your document against CIPC's records. This usually takes one business day."}
-              </p>
-              {!openCipc.needsDocuments && openCipc.route === "representative" && (
-                <RepresentativeSteps caseItem={openCipc} businessId={businessId} onDone={load} />
               )}
-              <Thread caseItem={openCipc} businessId={businessId} onSent={load} />
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="ghost"
-                  className="h-11"
-                  onClick={() => withdraw(openCipc.id, "request")}
-                >
-                  Cancel this request
-                </Button>
-              </div>
             </div>
-          ) : stickers.cipc ? (
-            <details open={renewDue(stickers.cipc.expiresAt)}>
-              <summary className="cursor-pointer font-medium">
-                {renewDue(stickers.cipc.expiresAt)
-                  ? "Renew with fresh documents"
-                  : "Verify another company"}
-              </summary>
-              <p className="my-3 text-sm">
-                Approval changes the badge on this profile. Your other verified companies stay on
-                your account until expiry.
-              </p>
-              <CipcUpload businessId={businessId} onSubmitted={load} />
-            </details>
-          ) : cipc.state === "paused" ? (
+          ) : seen.state === "paused" ? (
             <PausedNote />
           ) : !stickers.idReviewed ? (
             <p className="text-sm text-muted-foreground">Available once your ID is reviewed.</p>
           ) : (
             <div className="space-y-4">
-              {cipc.state === "expired" && <p>Renew with a fresh CIPC document and ID.</p>}
-              <ClosedNote status={cipc} />
-              <CipcUpload businessId={businessId} onSubmitted={load} />
+              {seen.state === "expired" && (
+                <p className="text-sm">
+                  Your badge ended{seen.expiresAt ? ` on ${formatDate(seen.expiresAt)}` : ""}. Book
+                  a new check to renew it.
+                </p>
+              )}
+              <ClosedNote status={seen} />
+              <SeenRequest
+                listing={listing}
+                area={state.visits}
+                businessId={businessId}
+                onBooked={load}
+              />
             </div>
           )}
-        </div>
-      </StepShell>
-
-      <StepShell
-        kind="seen"
-        title="Seen by VerifyMzansi"
-        earned={seen.earned}
-        chip={checkChip(seen)}
-      >
-        {stickers.idReviewed && (
-          <VisitAlert businessId={businessId} area={state.visits} onDone={load} />
-        )}
-        {openSeen ? (
-          <div className="space-y-3">
-            <BookingStatus businessId={businessId} item={openSeen} onDone={load} />
-            <Thread caseItem={openSeen} businessId={businessId} onSent={load} />
-            <Button variant="ghost" className="h-11" onClick={() => withdraw(openSeen.id, "check")}>
-              Cancel this check
-            </Button>
-          </div>
-        ) : stickers.seen ? (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              {stickers.seen.method === "visit" ? "Visited" : "Seen on live video"} ·{" "}
-              {formatDate(stickers.seen.verifiedAt)}
-              {renewDue(stickers.seen.expiresAt)
-                ? ` · renew by ${formatDate(stickers.seen.expiresAt as string)}`
-                : ""}
-            </p>
-            {/* Renewal opens 60 days before expiry, as for CIPC: book the next check now. */}
-            {renewDue(stickers.seen.expiresAt) && stickers.idReviewed && (
-              <SeenRequest area={state.visits} businessId={businessId} onBooked={load} />
-            )}
-          </div>
-        ) : seen.state === "paused" ? (
-          <PausedNote />
-        ) : !stickers.idReviewed ? (
-          <p className="text-sm text-muted-foreground">Available once your ID is reviewed.</p>
-        ) : (
-          <div className="space-y-4">
-            {seen.state === "expired" && (
-              <p className="text-sm">
-                Your badge ended{seen.expiresAt ? ` on ${formatDate(seen.expiresAt)}` : ""}. Book a
-                new check to renew it.
-              </p>
-            )}
-            <ClosedNote status={seen} />
-            <SeenRequest area={state.visits} businessId={businessId} onBooked={load} />
-          </div>
-        )}
-      </StepShell>
+          {!listing && !openSeen && !stickers.seen && stickers.idReviewed && (
+            <VisitAlert businessId={businessId} area={state.visits} onDone={load} />
+          )}
+        </StepShell>
+      )}
 
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <FileUp aria-hidden="true" className="h-4 w-4" />

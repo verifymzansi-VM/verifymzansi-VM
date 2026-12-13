@@ -252,6 +252,11 @@ const jobSchema = z
       .enum(["approved", "not_approved", "removed", "message", "visit_booked", "visit_cancelled"])
       .nullable()
       .optional(),
+    check_caller_phone: z
+      .string()
+      .regex(/^[+]27[1-9][0-9]{8}$/)
+      .nullable()
+      .optional(),
     check_visit_at: z.iso.datetime({ offset: true }).nullable().optional(),
     check_business_id: z.uuid().nullable().optional(),
     check_business_title: z.string().max(200).nullable().optional(),
@@ -663,6 +668,7 @@ export async function runFoundationOperationJobs(
                                   checkKind: job.check_kind ?? null,
                                   checkOutcome: job.check_outcome ?? null,
                                   checkVisitAt: job.check_visit_at ?? null,
+                                  checkCallerPhone: job.check_caller_phone ?? null,
                                   checkBusinessTitle: job.check_business_title ?? null,
                                 })
                               : job.kind === "post_rejected" || job.kind === "post_changes_rejected"

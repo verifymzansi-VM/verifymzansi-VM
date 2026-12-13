@@ -1,5 +1,7 @@
 "use client";
 
+import { ViewingLines } from "./visit-coverage";
+import { VideoCall } from "./video-call";
 import { useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
 
@@ -10,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AppointmentPicker } from "@/components/business-verification/appointment-picker";
 import {
   isBookable,
+  viewingPhone,
   formatAppointment,
   MIN_SEEN_PHOTOS,
   PREMISES_TYPES,
@@ -58,6 +61,7 @@ export function SeenPanel({
   ownerLegalName,
   viewerId,
   blocked,
+  canManageLines = false,
   open = true,
   onDone,
 }: {
@@ -70,6 +74,7 @@ export function SeenPanel({
   /** Pending or waiting on the owner. A decided or withdrawn case shows only
    * what is kept: the daily clean-up clears a closed account's undecided
    * checks, so their times, booking and photos may be gone. */
+  canManageLines?: boolean;
   open?: boolean;
   onDone: () => void;
 }) {
@@ -85,11 +90,19 @@ export function SeenPanel({
     notes: "",
     city: "",
   });
+  const [choice, setChoice] = useState("");
+  const lines = seen.lines ?? [];
+  const selected = lines.includes(choice) ? choice : (seen.callerPhone ?? lines[0]);
+  const noLine = seen.method === "video" && seen.lines !== undefined && !selected;
+  const changing = Boolean(seen.scheduledFor && selected && selected !== seen.callerPhone);
   const mine = seen.assignedTo === viewerId;
   const myPhotos = (seen.photos ?? []).filter((p) => p.by === viewerId).length;
   const photoCount = (seen.photos ?? []).length;
   const raw = seen.slots?.[0];
-  const requested = raw && isBookable(raw) ? raw : undefined;
+  const requested =
+    raw && isBookable(raw) && !seen.unavailable?.some((t) => Date.parse(t) === Date.parse(raw))
+      ? raw
+      : undefined;
   const slots =
     raw && raw.endsWith(".000Z") ? formatAppointment(raw) : (seen.slots ?? []).join(" · ");
   const schedule = (scheduledFor: string) =>
@@ -98,6 +111,7 @@ export function SeenPanel({
         action: "schedule",
         expectedUpdatedAt: updatedAt,
         scheduledFor,
+        ...(seen.method === "video" && selected ? { callerPhone: selected } : {}),
       })
     );
   const nothingKept =
@@ -142,21 +156,25 @@ export function SeenPanel({
   return (
     <div className="space-y-4 text-sm">
       <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1">
-        <dt className="text-muted-foreground">Method</dt>
-        <dd>{seen.method === "visit" ? "In-person visit" : "Live video call"}</dd>
+        {(!open || seen.method === "visit") && (
+          <>
+            <dt className="text-muted-foreground">Method</dt>
+            <dd>{seen.method === "visit" ? "In-person visit" : "Live video call"}</dd>
+          </>
+        )}
         {seen.address && (
           <>
             <dt className="text-muted-foreground">Address</dt>
             <dd>{seen.address}</dd>
           </>
         )}
-        {(open || slots) && (
+        {!seen.scheduledFor && (open || slots) && (
           <>
             <dt className="text-muted-foreground">Requested hour</dt>
             <dd>{slots || "—"}</dd>
           </>
         )}
-        {(open || seen.scheduledFor) && (
+        {((open && seen.method === "visit") || seen.scheduledFor) && (
           <>
             <dt className="text-muted-foreground">Booked</dt>
             <dd>
@@ -165,7 +183,7 @@ export function SeenPanel({
             </dd>
           </>
         )}
-        {(open || photoCount > 0) && (
+        {((open && seen.method === "visit") || photoCount > 0) && (
           <>
             <dt className="text-muted-foreground">Photos</dt>
             <dd>{photoCount}</dd>
@@ -177,14 +195,61 @@ export function SeenPanel({
         <p className="text-muted-foreground">No visit details are kept for this case.</p>
       )}
 
-      {open && !seen.report && (
+      {open && !seen.report && seen.method === "video" && !blocked && (
+        <div className="space-y-2">
+          {seen.scheduledFor && seen.callerPhone && !changing && (
+            <p className="rounded-xl border p-3">
+              Call from <strong>{viewingPhone(seen.callerPhone)}</strong> on WhatsApp. The applicant
+              has this number.
+            </p>
+          )}
+          {(!seen.scheduledFor || isBookable(seen.scheduledFor)) && (
+            <>
+              {lines.length > 0 && (
+                <label className="block font-medium">
+                  Call from
+                  <select
+                    className="mt-1 block h-11 w-full rounded-xl border bg-background px-3"
+                    value={selected ?? ""}
+                    onChange={(e) => setChoice(e.target.value)}
+                    disabled={!!busy}
+                  >
+                    {lines.map((line) => (
+                      <option key={line} value={line}>
+                        {viewingPhone(line)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {canManageLines && seen.lines && <ViewingLines inline lines={lines} />}
+              {noLine && !canManageLines && <p>Ask a team lead to add a WhatsApp number.</p>}
+              {selected && (!seen.scheduledFor || changing) && (
+                <div className="space-y-1 rounded-xl bg-muted p-3">
+                  <p className="font-medium">Message to applicant</p>
+                  <p>
+                    VerifyMzansi will call your verified number on WhatsApp from{" "}
+                    {viewingPhone(selected)}.
+                  </p>
+                </div>
+              )}
+              {changing && seen.scheduledFor && mine && (
+                <Button disabled={!!busy} onClick={() => schedule(seen.scheduledFor!)}>
+                  Update number and notify applicant
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {open && !seen.report && !noLine && (
         <div className="space-y-3">
           {seen.proposedFor && (
             <p role="status">
               Waiting for the applicant to accept {formatAppointment(seen.proposedFor)}.
             </p>
           )}
-          {!seen.scheduledFor && requested && (
+          {!seen.scheduledFor && !seen.proposedFor && requested && (
             <Button disabled={blocked || !!busy} onClick={() => schedule(requested)}>
               Accept requested hour
             </Button>
@@ -193,6 +258,7 @@ export function SeenPanel({
             <summary className="cursor-pointer font-medium">Suggest a different time</summary>
             <div className="mt-3 space-y-3">
               <AppointmentPicker
+                unavailable={seen.unavailable}
                 value={when}
                 onChange={setWhen}
                 initialDay={requested?.slice(0, 10)}
@@ -219,7 +285,36 @@ export function SeenPanel({
         </div>
       )}
 
-      {open && mine && !seen.report && (
+      {open &&
+        mine &&
+        !changing &&
+        !noLine &&
+        !seen.report &&
+        seen.method === "video" &&
+        seen.scheduledFor && (
+          <VideoCall
+            key={seen.scheduledFor}
+            caseId={caseId}
+            phone={seen.callPhone}
+            scheduledFor={seen.scheduledFor}
+            disabled={blocked || !!busy}
+            submit={(matched, description) =>
+              run("report", () =>
+                post("/api/admin/business-verification/" + caseId + "/visit", {
+                  action: "report",
+                  expectedUpdatedAt: updatedAt,
+                  outcome: matched ? "seen" : "not_confirmed",
+                  identityConfirmed: matched,
+                  signage: false,
+                  productsSeen: description,
+                  premisesType: null,
+                  notes: null,
+                })
+              )
+            }
+          />
+        )}
+      {open && mine && !seen.report && seen.method === "visit" && (
         <>
           <div className="space-y-1">
             <Label htmlFor="seen-photo" className="flex items-center gap-1.5">
@@ -369,14 +464,18 @@ export function SeenPanel({
       {seen.report && (
         <div className="rounded-xl border p-3">
           <p className="font-medium">
-            Report: {seen.report.outcome === "seen" ? "business seen" : "could not confirm"}
+            Report: {seen.report.outcome === "seen" ? "viewing complete" : "could not confirm"}
             {seen.report.by === viewerId ? " (yours — another staff member approves)" : ""}
           </p>
-          <p>
-            ID matched owner: {seen.report.identityConfirmed ? "yes" : "no"} · Signage:{" "}
-            {seen.report.signage ? "yes" : "no"}
-          </p>
-          <p>Premises: {PREMISES_LABELS[seen.report.premisesType]}</p>
+          {seen.method === "video" ? (
+            <p>Account selfie · {seen.report.identityConfirmed ? "Matched" : "No match"}</p>
+          ) : (
+            <p>
+              ID matched owner: {seen.report.identityConfirmed ? "yes" : "no"} · Signage:{" "}
+              {seen.report.signage ? "yes" : "no"}
+            </p>
+          )}
+          {seen.report.premisesType && <p>Premises: {PREMISES_LABELS[seen.report.premisesType]}</p>}
           <p>Seen: {seen.report.productsSeen}</p>
           {seen.report.notes && <p className="text-muted-foreground">{seen.report.notes}</p>}
         </div>

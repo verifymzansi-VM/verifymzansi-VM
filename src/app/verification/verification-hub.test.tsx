@@ -60,16 +60,16 @@ describe("VerificationHub", () => {
     expect(screen.getByText("We couldn't confirm the business.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Reply: CIPC registered" })).toHaveAttribute(
       "href",
-      "/dashboard/businesses/b1/verification"
+      "/dashboard/businesses/b1/verification?check=cipc"
     );
-    expect(screen.getByRole("link", { name: "Apply: Seen by VerifyMzansi" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Apply: Viewed by VerifyMzansi" })).toBeInTheDocument();
     expect(screen.getByText(/Showing 1 of 12/)).toBeInTheDocument();
   });
 
   it("offers a business profile when there is none", async () => {
     answer({ idReviewed: null, total: 0, businesses: [] });
     render(<VerificationHub idState="not_started" collapsed={false} />);
-    expect(await screen.findByText("CIPC and Seen badges are for businesses")).toBeInTheDocument();
+    expect(await screen.findByText("Verify a business or an item")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create a business profile" })).toHaveAttribute(
       "href",
       "/post/create-business"
@@ -119,6 +119,6 @@ describe("VerificationHub", () => {
     expect(screen.queryByRole("heading", { name: "Your badges" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Show all/ }));
     expect(screen.getByRole("heading", { name: "Your badges" })).toBeInTheDocument();
-    expect(await screen.findByText("CIPC and Seen badges are for businesses")).toBeInTheDocument();
+    expect(await screen.findByText("Verify a business or an item")).toBeInTheDocument();
   });
 });

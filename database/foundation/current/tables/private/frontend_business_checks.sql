@@ -3,7 +3,7 @@
 
 create table private.frontend_business_checks (
   id uuid not null,
-  business_id uuid not null,
+  business_id uuid,
   owner_id uuid not null,
   kind text not null,
   status text default 'pending'::text not null,
@@ -27,6 +27,11 @@ create table private.frontend_business_checks (
   updated_at timestamp with time zone default clock_timestamp() not null,
   proposed_for timestamp with time zone,
   proposed_by uuid,
+  viewed_scope bytea,
+  matched_selfie uuid,
+  caller_phone text,
+  proposed_phone text,
+  constraint detached_viewing_only CHECK (business_id IS NOT NULL OR kind = 'seen'::text AND decided_at IS NOT NULL AND viewed_scope IS NOT NULL),
   constraint frontend_business_checks_assigned_to_fkey FOREIGN KEY (assigned_to) REFERENCES auth.users(id) ON DELETE SET NULL,
   constraint frontend_business_checks_business_id_fkey FOREIGN KEY (business_id) REFERENCES private.posts(id) ON DELETE CASCADE,
   constraint frontend_business_checks_check CHECK (kind <> 'seen'::text OR seen_method IS NOT NULL AND screenshots_consent_at IS NOT NULL AND available_slots IS NOT NULL AND cardinality(available_slots) >= 1 AND cardinality(available_slots) <= 3),
@@ -62,5 +67,5 @@ CREATE INDEX frontend_business_checks_reporter_idx ON private.frontend_business_
 CREATE INDEX frontend_business_checks_reviewer_idx ON private.frontend_business_checks USING btree (reviewed_by);
 CREATE INDEX frontend_business_checks_verifier_idx ON private.frontend_business_checks USING btree (assigned_to);
 CREATE TRIGGER close_deleted_frontend_business_check AFTER DELETE ON private.frontend_business_checks FOR EACH ROW EXECUTE FUNCTION internal.close_deleted_frontend_business_check();
-CREATE TRIGGER notify_frontend_business_outcome AFTER UPDATE OF status, scheduled_for ON private.frontend_business_checks FOR EACH ROW EXECUTE FUNCTION internal.notify_frontend_business_check();
+CREATE TRIGGER notify_frontend_business_outcome AFTER UPDATE OF status, scheduled_for, caller_phone ON private.frontend_business_checks FOR EACH ROW EXECUTE FUNCTION internal.notify_frontend_business_check();
 revoke all on private.frontend_business_checks from public;

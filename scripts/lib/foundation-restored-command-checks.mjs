@@ -727,6 +727,10 @@ export async function testBusinessReviewCommands(world) {
   const decider = await createStaff("business-review-decider", "governor");
   const admin = world.admin;
   await fixture.ready(verifier);
+  sql(
+    `insert into private.viewing_lines(verifier,phone) select user_id,'+2781000'||lpad(row_number() over(order by user_id)::text,4,'0') from (select distinct user_id from private.staff_roles where revoked_at is null) staff on conflict do nothing`
+  );
+
   await fixture.ready(decider);
   // A live business of the owner's.
   let business = await call(
@@ -886,6 +890,42 @@ export async function testBusinessReviewCommands(world) {
     ),
     409,
     "PT409"
+  );
+  const selfie = { p_case: seenCase, p_record: true };
+  assert.notEqual((await rpc("authorize_viewing_selfie", selfie, verifier)).status, 200);
+  sql(
+    `update private.frontend_business_checks set scheduled_for=clock_timestamp()-interval '1 minute' where id='${seenCase}'`
+  );
+  assert.notEqual((await rpc("authorize_viewing_selfie", selfie, decider)).status, 200);
+  const submitReport = () =>
+    rpc(
+      "report_frontend_seen_check",
+      { p_case: seenCase, p_expected: updatedAt(seenCase), p_report: visit },
+      verifier
+    );
+  assert.equal((await submitReport()).status, 409);
+  const allowed = await call("authorize_viewing_selfie", selfie, verifier);
+  const target = await call(
+    "viewing_selfie_object",
+    { p_case: seenCase, p_artifact: allowed.artifact_id },
+    null,
+    true
+  );
+  assert.ok(target.object_key);
+  assert.equal(Object.hasOwn(target, "encrypted_number"), false);
+  assert.equal(
+    (
+      await rpc(
+        "report_frontend_seen_check",
+        {
+          p_case: seenCase,
+          p_expected: updatedAt(seenCase),
+          p_report: { ...visit, identityConfirmed: false },
+        },
+        verifier
+      )
+    ).status,
+    409
   );
   for (let n = 1; n <= 3; n++) {
     const photo = await call(

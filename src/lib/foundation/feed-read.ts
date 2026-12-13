@@ -17,14 +17,18 @@ import { restoredPostEngagement, restoredPublicDetailWithoutTotals } from "./mar
 
 export async function foundationFeedSlides(refs: FeedRef[]) {
   // One totals read for every slide, not one per post,
-  // and one CIPC/Seen sticker read for the refs that can be businesses.
-  const businessIds = [
-    ...new Set(refs.filter((ref) => ref.kind === "b" || ref.kind === "t").map((ref) => ref.id)),
+  // and one CIPC/Seen sticker read for the businesses and individual items.
+  const stickerIds = [
+    ...new Set(
+      refs
+        .filter((ref) => ref.kind === "l" || ref.kind === "b" || ref.kind === "t")
+        .map((ref) => ref.id)
+    ),
   ];
   const [totals, stickers, details] = await Promise.all([
     restoredPostEngagement(refs.map((ref) => ref.id)),
     // Patches are extra: a failed sticker read must not blank the whole feed.
-    readPublicBusinessStickers(foundationServerPublicApi(), businessIds).catch(
+    readPublicBusinessStickers(foundationServerPublicApi(), stickerIds).catch(
       () => new Map<string, never>()
     ),
     Promise.all(refs.map((ref) => restoredPublicDetailWithoutTotals(ref.id))),
@@ -57,7 +61,10 @@ export async function foundationFeedSlides(refs: FeedRef[]) {
       };
       const row = { ...restoredPublicRow(post, post), owner_id: "", category_key: null };
       if (post.kind === "listing") {
-        return [refKey(ref), presentListingSlide(row, owner, engagement)];
+        return [
+          refKey(ref),
+          presentListingSlide({ ...row, ...stickers.get(post.id) }, owner, engagement),
+        ];
       }
       if (post.kind === "business") {
         const business = { ...row, ...stickers.get(post.id) };

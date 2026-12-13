@@ -77,6 +77,9 @@ describe("deriveCheckStatus", () => {
     );
     expect(status.state).toBe("in_review");
     expect(checkDetail("seen", status)).toBe("Video call booked for 12 Dec, 10:00");
+    expect(checkDetail("seen", { ...status, callerPhone: "+27810000001" })).toContain(
+      "VerifyMzansi will call from 081 000 0001"
+    );
   });
 
   it("is expired when the newest approved case ended and the badge is gone", () => {

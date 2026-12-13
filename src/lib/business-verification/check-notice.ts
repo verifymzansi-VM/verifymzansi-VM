@@ -1,3 +1,4 @@
+import { viewingPhone } from "./seen";
 /**
  * What a business check notice says, in the bell and in its email
  * (20261211133000_clearer_notices_and_emails.sql records which badge and what
@@ -13,6 +14,7 @@ export interface BusinessCheckNoticeInput {
   outcome?: BusinessCheckOutcome | null;
   /** The booked visit or call (visit_booked only). */
   visitAt?: string | null;
+  callerPhone?: string | null;
   /** The business's name as posted, if known. */
   businessName?: string | null;
 }
@@ -25,7 +27,7 @@ export interface BusinessCheckNotice {
 
 /** The badge a check earns, as members see it. */
 export function businessCheckBadge(kind: BusinessCheckKind): string {
-  return kind === "seen" ? "Seen by VerifyMzansi" : "CIPC registered";
+  return kind === "seen" ? "Viewed by VerifyMzansi" : "CIPC registered";
 }
 
 /** A time in South African time, e.g. "Fri 18 Dec 2026, 10:00". */
@@ -86,12 +88,20 @@ export function businessCheckNotice(input: BusinessCheckNoticeInput): BusinessCh
         tone: "info",
       };
     case "visit_booked": {
+      const number = kind === "seen" && input.callerPhone;
+      const caller = number
+        ? " VerifyMzansi will call your verified number on WhatsApp from " +
+          viewingPhone(number) +
+          "."
+        : "";
       const when = input.visitAt ? formatSouthAfricanTime(input.visitAt) : null;
       return {
         title: `${badge} check booked`,
         message: when
-          ? `Your ${badge} check for ${business} is booked for ${when} (South African time).`
-          : `Your ${badge} check for ${business} is booked. Open verification to see when.`,
+          ? `Your ${badge} check for ${business} is booked for ${when} (South African time).` +
+            caller
+          : `Your ${badge} check for ${business} is booked. Open verification to see when.` +
+            caller,
         tone: "info",
       };
     }

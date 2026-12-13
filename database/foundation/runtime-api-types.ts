@@ -455,6 +455,19 @@ export type FoundationRuntimeAuthenticatedDatabase = {
         Args: { p_business: string; p_case: string; p_digest: string; p_mime: string };
         Returns: Json;
       };
+      manage_viewing_line: { Args: { p_phone: string; p_enabled: boolean }; Returns: Json };
+      schedule_viewing_call: {
+        Args: {
+          p_case: string;
+          p_expected: string;
+          p_scheduled: string;
+          p_phone: string;
+          p_generation?: string;
+          p_nonce?: string;
+        };
+        Returns: Json;
+      };
+      authorize_viewing_selfie: { Args: { p_case: string; p_record: boolean }; Returns: Json };
       authorize_frontend_seen_file: {
         Args: { p_artifact: string; p_record?: boolean };
         Returns: Json;
@@ -957,6 +970,7 @@ export type FoundationRuntimeServiceDatabase = {
         Args: { p_owner: string; p_session: string; p_business: string; p_fingerprints: string[] };
         Returns: Json;
       };
+      viewing_selfie_object: { Args: { p_case: string; p_artifact: string }; Returns: Json };
       frontend_seen_file_object: { Args: { p_case: string; p_artifact: string }; Returns: Json };
       submit_frontend_support: {
         Args: { p_name: string; p_email: string; p_category: string; p_message: string };
