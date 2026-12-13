@@ -182,6 +182,7 @@ function SmartFitBackdrop({
         className="absolute inset-0 scale-110 object-cover blur-none saturate-100 brightness-95 md:blur-2xl md:brightness-90 md:saturate-150 md:dark:brightness-110 md:motion-reduce:blur-none md:motion-reduce:saturate-100"
         sizes={sizes}
         priority={priority}
+        fetchPriority={priority ? "high" : undefined}
         {...(priority ? {} : { loading: "lazy" as const })}
         unoptimized={useUnoptimized ? true : undefined}
       />
@@ -599,7 +600,11 @@ function ImageCardPlayer({
   return (
     <div className={cn("relative h-full w-full", className)} data-media-fit="smart">
       {canHover ? (
-        <SmartFitBackdrop src={normalizedPoster || normalizedSrc} sizes={sizes} priority={false} />
+        <SmartFitBackdrop
+          src={normalizedPoster || normalizedSrc}
+          sizes={sizes}
+          priority={priority}
+        />
       ) : (
         <SmartFitStaticBackdrop />
       )}

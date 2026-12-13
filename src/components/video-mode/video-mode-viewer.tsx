@@ -1004,6 +1004,7 @@ export function VideoModeViewer({
 
   return (
     <div
+      id="main-content"
       ref={viewerRootRef}
       data-viewer-theme="dark"
       data-chrome={cleanView ? "hidden" : "shown"}

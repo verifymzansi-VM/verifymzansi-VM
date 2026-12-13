@@ -1,30 +1,60 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { defaultBrowse, type FeedBrowse } from "@/lib/feed/browse";
 import { listHrefForBrowse, readRememberedVertical } from "@/lib/feed/video-mode";
 import { VIDEO_MODE_DESKTOP_QUERY } from "@/lib/feed/video-mode-keys";
 import type { VideoModeStart } from "@/components/video-mode/use-video-mode-feed";
 
-function BrandLoading() {
+const FirstPictureContext = createContext<string | null>(null);
+
+function firstPictureOf(start: VideoModeStart | null): string | null {
+  const item = start?.slide?.media[0];
+  if (!item) return null;
+  return item.kind === "photo" ? item.url : (item.poster ?? null);
+}
+
+function BrandLoading({ firstPicture }: { firstPicture?: string | null }) {
   return (
     <div
+      id="main-content"
       className="fixed inset-0 z-50 bg-brand-green-950"
       role="status"
       aria-label="Loading Video mode"
     >
       <div className="mzansi-pattern pointer-events-none absolute inset-0 opacity-[0.09] invert" />
+      {/* Paint the server-preloaded first post cover immediately on phones while
+          the interactive viewer chunk downloads so mobile LCP is never delayed. */}
+      {firstPicture ? (
+        <div className="absolute inset-0 bg-black lg:hidden">
+          <Image
+            src={firstPicture}
+            alt=""
+            fill
+            sizes="100vw"
+            priority
+            fetchPriority="high"
+            className="object-contain"
+          />
+        </div>
+      ) : null}
     </div>
   );
+}
+
+function DynamicBrandLoading() {
+  const firstPicture = useContext(FirstPictureContext);
+  return <BrandLoading firstPicture={firstPicture} />;
 }
 
 // Browser only: the viewer reads the address, storage and the screen before its first render.
 const VideoModeViewer = dynamic(
   () =>
     import("@/components/video-mode/video-mode-viewer").then((module) => module.VideoModeViewer),
-  { ssr: false, loading: BrandLoading }
+  { ssr: false, loading: DynamicBrandLoading }
 );
 
 function Viewer({
@@ -48,14 +78,13 @@ function Viewer({
   // what the server read (including bare /video-mode opening Market).
   const matchingStart =
     start && (browse || (startVertical && initial.vertical === startVertical)) ? start : null;
-  return desktop ? (
-    <BrandLoading />
-  ) : (
-    <VideoModeViewer initialBrowse={initial} start={matchingStart} />
+  if (desktop) return <BrandLoading />;
+  return (
+    <FirstPictureContext.Provider value={firstPictureOf(matchingStart)}>
+      <VideoModeViewer initialBrowse={initial} start={matchingStart} />
+    </FirstPictureContext.Provider>
   );
 }
-
-const ClientViewer = dynamic(() => Promise.resolve(Viewer), { ssr: false, loading: BrandLoading });
 
 export function VideoModeLoader({
   browse,
@@ -66,5 +95,12 @@ export function VideoModeLoader({
   start: VideoModeStart | null;
   startVertical?: FeedBrowse["vertical"];
 }) {
-  return <ClientViewer browse={browse} start={start} startVertical={startVertical} />;
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    queueMicrotask(() => setHydrated(true));
+  }, []);
+  if (!hydrated) {
+    return <BrandLoading firstPicture={firstPictureOf(start)} />;
+  }
+  return <Viewer browse={browse} start={start} startVertical={startVertical} />;
 }

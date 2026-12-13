@@ -173,6 +173,7 @@ export function ImmersiveStage({
                 }}
                 src={item.url}
                 poster={item.poster}
+                prioritizePoster={active}
                 posterSizes={MEDIA_SIZES}
                 title={slide.title}
                 mediaFit="contain"
@@ -212,6 +213,7 @@ export function ImmersiveStage({
               alt=""
               fill
               sizes="120px"
+              priority={active}
               className="scale-110 object-cover opacity-50 blur-2xl"
               aria-hidden="true"
             />
