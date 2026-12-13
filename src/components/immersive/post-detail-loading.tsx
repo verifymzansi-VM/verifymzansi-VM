@@ -79,6 +79,10 @@ export function PostDetailLoading({ desktopOnly = false }: { desktopOnly?: boole
         </div>
       </div>
 
+      {/* Desktop flow spacer: keeps sibling footers below the viewport while the
+          fixed desktop skeleton streams inside MarketplaceLayout (0 CLS). */}
+      {!desktopOnly ? <div className="hidden min-h-[200vh] lg:block" aria-hidden="true" /> : null}
+
       {/* Mobile & tablet: mirrors the 9:16 portrait detail layout */}
       {!desktopOnly ? (
         <div

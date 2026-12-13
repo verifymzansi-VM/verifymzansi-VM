@@ -220,6 +220,7 @@ export function RetryOnceImage({ alt, onError, ...props }: ComponentProps<typeof
   return (
     <Image
       {...props}
+      fetchPriority={props.fetchPriority ?? (props.priority ? "high" : undefined)}
       alt={alt}
       onError={(event) => {
         if (attempt === "first") setAttempt("waiting");
