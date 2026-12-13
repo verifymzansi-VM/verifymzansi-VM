@@ -1181,13 +1181,13 @@ Owner steps (the agent never changes live settings):
    12, confirm email on, secure email change on, secure password change on,
    require current password when updating on; Authentication → Emails → SMTP
    settings: host `smtp.resend.com`, port 465, user `resend`, sender
-   `noreply@verifymzansi.com` / `VerifyMzansi`, minimum interval 60 seconds;
-   Authentication → Rate Limits: emails sent 30 an hour (100 on a paid Resend
-   plan; tell the agent which); Authentication → URL Configuration: site URL
-   `https://verifymzansi.com`, redirect URL
-   `https://verifymzansi.com/auth/callback**`; Authentication → Attack
-   Protection: CAPTCHA on with Turnstile. Also switch on the Auth audit log copy
-   in the database.
+   `noreply@verifymzansi.com` / `VerifyMzansi Accounts`, minimum interval 60
+   seconds; Authentication → Rate Limits: emails sent 30 an hour (100 on a paid
+   Resend plan; tell the agent which); Authentication → URL Configuration: site
+   URL `https://verifymzansi.com`, redirect URL
+   `https://verifymzansi.com/auth/callback` (exact path). Under Authentication →
+   Attack Protection: CAPTCHA on with Turnstile. Also switch on the Auth audit
+   log copy in the database.
 2. Supabase → Account → Access Tokens → create a token named
    `verifymzansi-release-check`. GitHub → Settings → Environments → `production`
    → add the secret `SUPABASE_ACCESS_TOKEN` with that token. (A Supabase access

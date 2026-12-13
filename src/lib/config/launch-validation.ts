@@ -1,3 +1,5 @@
+import { bucketsSeparated } from "../services/bucket-names";
+
 export type LaunchValidationMode = "development" | "e2e" | "production";
 export type LaunchCheckStatus = "pass" | "warn" | "fail";
 
@@ -511,7 +513,14 @@ export function validateLaunchConfiguration(
   const hasNativeR2 = hasNativeR2BindingConfig(env);
   const hasS3R2 = hasS3R2CredentialConfig(env);
 
-  if (hasNativeR2 && hasS3R2) {
+  if (!bucketsSeparated(env)) {
+    addCheck(
+      checks,
+      "R2 storage",
+      "fail",
+      "Use separate public media and private document buckets"
+    );
+  } else if (hasNativeR2 && hasS3R2) {
     addCheck(
       checks,
       "R2 storage",
