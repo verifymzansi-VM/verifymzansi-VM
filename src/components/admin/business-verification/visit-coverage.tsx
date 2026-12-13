@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { viewingPhone } from "@/lib/business-verification/seen";
+import { isValidSaPhone, normalizeSaPhone } from "@/lib/utils/phone";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 export function VisitCoverage({
@@ -66,6 +69,85 @@ export function VisitCoverage({
         </Button>
       </div>
       <p role="status">{message}</p>
+    </details>
+  );
+}
+
+export function ViewingLines({
+  lines,
+  inline = false,
+  initialNumber = "",
+}: {
+  lines: string[];
+  inline?: boolean;
+  initialNumber?: string;
+}) {
+  const router = useRouter();
+  const [number, setNumber] = useState(lines.length ? "" : initialNumber);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  async function save(phone: string, enabled: boolean) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/admin/business-verification/whatsapp/visit", {
+        method: "POST",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ action: "line", phone, enabled }),
+      });
+      if (!res.ok) throw new Error();
+      setNumber("");
+      setMessage(enabled ? "Number saved." : "Number removed.");
+      router.refresh();
+    } catch {
+      setMessage(
+        enabled
+          ? "Could not save this number. Please try again."
+          : "Check for upcoming calls or proposed times on this number before removing it."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details open={!lines.length || undefined} className="rounded-xl border p-3 text-sm">
+      <summary className="cursor-pointer font-medium">
+        {inline ? "Add a WhatsApp number" : "VerifyMzansi WhatsApp numbers (" + lines.length + ")"}
+      </summary>
+      <div className="mt-3 space-y-3">
+        {!inline &&
+          lines.map((phone) => (
+            <div key={phone} className="flex items-center justify-between">
+              <span>{viewingPhone(phone)}</span>
+              <Button variant="outline" disabled={busy} onClick={() => save(phone, false)}>
+                Remove
+              </Button>
+            </div>
+          ))}
+        <label className="block" htmlFor="team-whatsapp">
+          Team WhatsApp number
+          <Input
+            id="team-whatsapp"
+            className="mt-1"
+            type="tel"
+            autoComplete="off"
+            maxLength={18}
+            value={number}
+            onChange={(e) => setNumber(e.target.value)}
+            placeholder="0XX XXX XXXX"
+          />
+        </label>
+        <p className="text-muted-foreground">
+          Use a team phone you control. Each number can take one call per hour.
+        </p>
+        <Button
+          disabled={busy || !isValidSaPhone(number) || lines.includes(normalizeSaPhone(number))}
+          onClick={() => save(normalizeSaPhone(number), true)}
+        >
+          Save number
+        </Button>
+        {message && <p role="status">{message}</p>}
+      </div>
     </details>
   );
 }

@@ -455,6 +455,18 @@ export type FoundationRuntimeAuthenticatedDatabase = {
         Args: { p_business: string; p_case: string; p_digest: string; p_mime: string };
         Returns: Json;
       };
+      manage_viewing_line: { Args: { p_phone: string; p_enabled: boolean }; Returns: Json };
+      schedule_viewing_call: {
+        Args: {
+          p_case: string;
+          p_expected: string;
+          p_scheduled: string;
+          p_phone: string;
+          p_generation?: string;
+          p_nonce?: string;
+        };
+        Returns: Json;
+      };
       authorize_viewing_selfie: { Args: { p_case: string; p_record: boolean }; Returns: Json };
       authorize_frontend_seen_file: {
         Args: { p_artifact: string; p_record?: boolean };

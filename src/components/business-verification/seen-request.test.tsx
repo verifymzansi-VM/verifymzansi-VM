@@ -61,15 +61,22 @@ it("confirms the exact requested hour in one action", async () => {
       caseId="b"
       viewerId="c"
       updatedAt="v1"
-      seen={{ method: "video", slots: [hour] }}
+      seen={{ method: "video", slots: [hour], lines: ["+27810000001", "+27810000002"] }}
       ownerLegalName={null}
       blocked={false}
       onDone={done}
     />
   );
+  fireEvent.change(screen.getByLabelText(/Call from/), { target: { value: "+27810000002" } });
+  expect(screen.getByText(/WhatsApp from 081 000 0002/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Accept requested hour" }));
   await waitFor(() => expect(done).toHaveBeenCalled());
-  expect(body()).toEqual({ action: "schedule", expectedUpdatedAt: "v1", scheduledFor: hour });
+  expect(body()).toEqual({
+    action: "schedule",
+    expectedUpdatedAt: "v1",
+    scheduledFor: hour,
+    callerPhone: "+27810000002",
+  });
 });
 it("binds the response to the proposal version, with no client-supplied time", async () => {
   const body = mock(),
@@ -133,10 +140,33 @@ it("shows the official number on a confirmed video call only", () => {
   const { rerender } = render(
     <BookingStatus businessId="b" item={{ ...item, seenMethod: "video" }} onDone={vi.fn()} />
   );
-  expect(screen.getByText("+27810000001")).toBeVisible();
-  expect(screen.getByText(/Decline calls/)).toBeVisible();
+  expect(screen.getByText("081 000 0001")).toBeVisible();
+  expect(screen.getByText(/VerifyMzansi will call from/)).toBeVisible();
   rerender(
     <BookingStatus businessId="b" item={{ ...item, seenMethod: "visit" }} onDone={vi.fn()} />
   );
-  expect(screen.queryByText("+27810000001")).toBeNull();
+  expect(screen.queryByText("081 000 0001")).toBeNull();
+});
+
+it("lets a senior reviewer register a team number in local format", async () => {
+  const body = mock();
+  render(
+    <SeenPanel
+      caseId="b"
+      viewerId="c"
+      updatedAt="v1"
+      canManageLines
+      seen={{ method: "video", slots: [hour], lines: [] }}
+      ownerLegalName={null}
+      blocked={false}
+      onDone={vi.fn()}
+    />
+  );
+  expect(screen.queryByRole("button", { name: "Accept requested hour" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Team WhatsApp number"), {
+    target: { value: "081 000 0001" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save number" }));
+  expect(await screen.findByText("Number saved.")).toBeVisible();
+  expect(body()).toEqual({ action: "line", phone: "+27810000001", enabled: true });
 });

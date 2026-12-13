@@ -40,6 +40,7 @@ export type SeenState = {
   method: "video" | "visit";
   postKind?: "business" | "listing";
   unavailable?: string[];
+  lines?: string[];
   callerPhone?: string | null;
   callPhone?: string | null;
   address?: string | null;
@@ -115,4 +116,9 @@ export function formatAppointment(value: string) {
         })) +
     " SAST"
   );
+}
+
+/** Show the local spelling of a dedicated South African call line. */
+export function viewingPhone(phone: string) {
+  return phone.replace(/^[+]27([0-9]{2})([0-9]{3})([0-9]{4})$/, "0$1 $2 $3");
 }

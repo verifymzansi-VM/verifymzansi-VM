@@ -51,32 +51,32 @@
       "fingerprint": "5e5623672e80b927048d8553487d5442"
     },
     "columns": {
-      "items": 1668,
-      "fingerprint": "695cff8208672ba8ac48539501262a92"
+      "items": 1670,
+      "fingerprint": "0ba6cead0946634d75ab78ddbdfd4e67"
     },
     "constraints": {
-      "items": 1434,
-      "fingerprint": "fcea48d4e77873975a30d68f3a65ace8"
+      "items": 1433,
+      "fingerprint": "39950fd3c7348b915f1473787581eb38"
     },
     "event_triggers": {
       "items": 1,
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1343,
-      "fingerprint": "8c3c0d81c1665d3e3d3174892624119d"
+      "items": 1347,
+      "fingerprint": "52d5da939de661f69b05302a1e1190fb"
     },
     "function_grants": {
-      "items": 968,
-      "fingerprint": "8e048bd604a0744b2d573abc38fc4f2b"
+      "items": 972,
+      "fingerprint": "18b6bef008ded542f8c199411abf562a"
     },
     "function_metadata": {
-      "items": 1343,
-      "fingerprint": "73954959d725bf48e1d0e22f9da7532c"
+      "items": 1347,
+      "fingerprint": "eb563e7ca0748e89988039f1e715995f"
     },
     "indexes": {
-      "items": 670,
-      "fingerprint": "4d38b31037296649c2f9888997245d44"
+      "items": 669,
+      "fingerprint": "0c0d07e200e3a18804f0528d9eac5c6c"
     },
     "policies": {
       "items": 4,
@@ -91,8 +91,8 @@
       "fingerprint": "a68294e7a9bcf7c20492a72f7c724252"
     },
     "triggers": {
-      "items": 170,
-      "fingerprint": "76d264def1e06d630da64c465e8f00ea"
+      "items": 169,
+      "fingerprint": "06640305fe8ba69869a4a384d5aca54c"
     }
   }
 }

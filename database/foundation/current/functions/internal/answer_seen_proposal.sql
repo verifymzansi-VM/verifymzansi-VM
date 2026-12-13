@@ -20,8 +20,9 @@ begin
         join private.current_account_access a on a.id=r.user_id where r.user_id=x.proposed_by and r.revoked_at is null)
       then raise exception 'verifier unavailable' using errcode='PT409'; end if;
     perform internal.check_seen_conflict(x,x.proposed_by,x.proposed_for);
+    if x.seen_method='video' then x.proposed_phone:=internal.reserve_viewing_line(x.id,x.proposed_phone,x.proposed_for);end if;
   end if;
-  update private.frontend_business_checks set proposed_for=null,proposed_by=null,updated_at=clock_timestamp(),
+  update private.frontend_business_checks set caller_phone=case when p_accept then x.proposed_phone else x.caller_phone end,proposed_phone=null,proposed_for=null,proposed_by=null,updated_at=clock_timestamp(),
     scheduled_for=case when p_accept then x.proposed_for else x.scheduled_for end,
     assigned_to=case when p_accept then x.proposed_by else x.assigned_to end where id=x.id;
   insert into private.frontend_business_check_messages(check_id,author_id,author_role,body)

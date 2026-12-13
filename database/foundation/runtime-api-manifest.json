@@ -1981,6 +1981,74 @@
       "authority": "Current owner or current authorized staff for the represented open Seen check; closed private text thread."
     },
     {
+      "name": "manage_viewing_line",
+      "updates": ["updates/20261212205735_viewed_bookings.sql"],
+      "arguments": [
+        {
+          "name": "p_phone",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_enabled",
+          "sqlType": "boolean",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Senior reviewer manages official WhatsApp work numbers."
+    },
+    {
+      "name": "schedule_viewing_call",
+      "updates": ["updates/20261212205735_viewed_bookings.sql"],
+      "arguments": [
+        {
+          "name": "p_case",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_expected",
+          "sqlType": "timestamp with time zone",
+          "optional": false
+        },
+        {
+          "name": "p_scheduled",
+          "sqlType": "timestamp with time zone",
+          "optional": false
+        },
+        {
+          "name": "p_phone",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_generation",
+          "sqlType": "text",
+          "optional": true
+        },
+        {
+          "name": "p_nonce",
+          "sqlType": "uuid",
+          "optional": true
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Assigned or claiming staff select a registered line and notify the applicant."
+    },
+    {
       "name": "authorize_viewing_selfie",
       "updates": ["updates/20261212205735_viewed_bookings.sql"],
       "arguments": [

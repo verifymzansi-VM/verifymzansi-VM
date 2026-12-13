@@ -60,42 +60,68 @@ create trigger restore_business_viewing after update of status on private.posts 
 
 -- Count each eligible verifier once. Requests hold their hour immediately.
 -- A proposal also reserves the verifier until it is answered or replaced.
--- Only operations can register a dedicated team line. Never use an applicant's
--- or staff member's personal profile phone as the outbound number.
+-- Senior reviewers manage the list of official work phones. Only a booked
+-- applicant sees the selected line, and no personal profile number is used.
 create table private.viewing_lines(
-  verifier uuid primary key references auth.users(id) on delete cascade,
-  phone text not null unique check(phone ~ '^[+]27[1-9][0-9]{8}$')
+  phone text primary key check(phone ~ '^[+]27[1-9][0-9]{8}$'),
+  verifier uuid references auth.users(id) on delete set null,
+  added_at timestamptz not null default statement_timestamp()
 );
 alter table private.viewing_lines enable row level security;
 revoke all on private.viewing_lines from public, anon, authenticated, service_role;
-alter table private.frontend_business_checks add column caller_phone text;
+alter table private.frontend_business_checks add column caller_phone text, add column proposed_phone text;
 alter table private.business_check_notices add column caller_phone text;
 
-create function internal.set_viewing_line() returns trigger language plpgsql set search_path=pg_catalog as $$
+create function internal.manage_viewing_line(p_phone text,p_enabled boolean) returns jsonb
+language plpgsql security definer set search_path=pg_catalog as $$
+declare actor uuid:=internal.staff_actor('decision:approve');
 begin
-  new.caller_phone:=null;
-  if new.seen_method='video' and new.scheduled_for is not null then
-    select phone into new.caller_phone from private.viewing_lines where verifier=new.assigned_to for share;
-    if not found then raise exception 'verifier unavailable' using errcode='PT409';end if;
+  if p_phone is null or p_phone !~ '^[+]27[1-9][0-9]{8}$' or p_enabled is null then
+    raise exception 'invalid viewing line' using errcode='22023';end if;
+  if p_enabled then
+    insert into private.viewing_lines(phone,verifier) values(p_phone,actor) on conflict do nothing;
+  else
+    perform 1 from private.viewing_lines where phone=p_phone for update;
+    if exists(select 1 from private.frontend_business_checks b where b.status in ('pending','info_requested') and b.visit_report is null
+      and ((b.caller_phone=p_phone and b.scheduled_for+interval '1 hour'>clock_timestamp())
+        or (b.proposed_phone=p_phone and b.proposed_for>clock_timestamp()))) then
+      raise exception 'appointment conflict' using errcode='PT409';end if;
+    delete from private.viewing_lines where phone=p_phone;
   end if;
-  return new;
+  perform internal.staff_actor('decision:approve');
+  return jsonb_build_object('ok',true);
 end$$;
-revoke all on function internal.set_viewing_line() from public, anon, authenticated, service_role;
-create trigger set_viewing_line before update of assigned_to,scheduled_for on private.frontend_business_checks
-  for each row when (old.scheduled_for is distinct from new.scheduled_for or old.assigned_to is distinct from new.assigned_to)
-  execute function internal.set_viewing_line();
+create function api.manage_viewing_line(p_phone text,p_enabled boolean) returns jsonb
+language sql set search_path=pg_catalog as $$select internal.manage_viewing_line(p_phone,p_enabled)$$;
+revoke all on function internal.manage_viewing_line(text,boolean),api.manage_viewing_line(text,boolean) from public,anon,service_role;
+grant execute on function internal.manage_viewing_line(text,boolean),api.manage_viewing_line(text,boolean) to authenticated;
+
+create function internal.reserve_viewing_line(p_case uuid,p_phone text,t timestamptz) returns text
+language plpgsql set search_path=pg_catalog as $$
+declare chosen text;
+begin
+  perform pg_advisory_xact_lock(9325,(extract(epoch from t)/3600)::integer);
+  select l.phone into chosen from private.viewing_lines l where (p_phone is null or l.phone=p_phone)
+    and not exists(select 1 from private.frontend_business_checks b where b.kind='seen'
+      and b.status in('pending','info_requested') and b.id<>p_case and
+      ((b.caller_phone=l.phone and b.scheduled_for between t-interval '59 minutes' and t+interval '59 minutes')
+        or (b.proposed_phone=l.phone and b.proposed_for between t-interval '59 minutes' and t+interval '59 minutes')))
+    order by l.added_at,l.phone limit 1 for share;
+  if chosen is null then raise exception 'appointment conflict' using errcode='PT409';end if;
+  return chosen;
+end$$;
+revoke all on function internal.reserve_viewing_line(uuid,text,timestamptz) from public,anon,authenticated,service_role;
 
 create function internal.unavailable_viewing_hours(subject uuid, verifier uuid, skip_case uuid, video boolean)
 returns timestamptz[] language sql stable set search_path=pg_catalog as $$
   with capacity as (
-    select count(distinct r.user_id) n,count(distinct l.verifier) lines from private.staff_roles r
-    left join private.viewing_lines l on l.verifier=r.user_id
+    select count(distinct r.user_id) n,(select count(*) from private.viewing_lines) lines from private.staff_roles r
     join private.current_account_access a on a.id=r.user_id
     join private.staff_capabilities c on c.role=r.role and c.capability='case:claim'
     join private.staff_capabilities v on v.role=r.role and v.capability='evidence:view'
     where r.revoked_at is null and r.user_id<>subject
   ), occupied as (
-    select b.id,b.owner_id,t.at_time,t.staff,b.seen_method,exists(select 1 from private.viewing_lines vl where vl.verifier=t.staff) uses_line from private.frontend_business_checks b
+    select b.id,b.owner_id,t.at_time,t.staff,b.seen_method from private.frontend_business_checks b
     cross join lateral (values
       (coalesce(b.scheduled_for,case when b.available_slots[1] ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:00:00[.]000Z$'
         and pg_input_is_valid(b.available_slots[1],'timestamptz') then b.available_slots[1]::timestamptz end),b.assigned_to),
@@ -109,7 +135,7 @@ returns timestamptz[] language sql stable set search_path=pg_catalog as $$
   select array(select h from hours cross join capacity left join occupied o
       on o.at_time>h-interval '1 hour' and o.at_time<h+interval '1 hour'
     group by h,n,lines having count(distinct o.id)>=n
-      or (video and count(distinct o.id) filter(where o.seen_method='video' or o.uses_line)>=lines) or bool_or(o.owner_id=subject or o.staff=verifier)
+      or (video and count(distinct o.id) filter(where o.seen_method='video')>=lines) or bool_or(o.owner_id=subject or o.staff=verifier)
     order by h);
 $$;
 revoke all on function internal.unavailable_viewing_hours(uuid,uuid,uuid,boolean) from public,anon,authenticated,service_role;
@@ -119,8 +145,6 @@ returns void language plpgsql set search_path=pg_catalog as $$
 begin
   perform internal.validate_seen_hour(t);
   perform pg_advisory_xact_lock(9325,(extract(epoch from t)/3600)::integer);
-  if verifier is not null and x.seen_method='video' and not exists(select 1 from private.viewing_lines where viewing_lines.verifier=$2)
-    then raise exception 'verifier unavailable' using errcode='PT409';end if;
   if t=any(internal.unavailable_viewing_hours(x.owner_id,verifier,x.id,x.seen_method='video')) then
     raise exception 'appointment conflict' using errcode='PT409';
   end if;
@@ -393,9 +417,9 @@ begin
     'seen',jsonb_build_object('method',x.seen_method,'postKind',p.kind,
       'unavailable',case when private_read and x.visit_report is null and x.status='pending'
         then internal.unavailable_viewing_hours(x.owner_id,actor,x.id,x.seen_method='video') else '{}'::timestamptz[] end,
-      'callerPhone',case when private_read and x.seen_method='video' and x.status='pending'
-        then (select phone from private.viewing_lines where verifier=actor and (x.scheduled_for is null or actor is distinct from x.assigned_to or phone=x.caller_phone)) end,
-      'callPhone',case when private_read and exists(select 1 from private.viewing_lines where verifier=actor and phone=x.caller_phone) and actor=x.assigned_to and x.seen_method='video' and x.status='pending'
+      'lines',case when private_read and x.seen_method='video' and x.status='pending' then array(select phone from private.viewing_lines order by added_at,phone) else '{}'::text[] end,
+      'callerPhone',case when private_read and x.seen_method='video' and x.status='pending' then x.caller_phone end,
+      'callPhone',case when private_read and exists(select 1 from private.viewing_lines where phone=x.caller_phone) and actor=x.assigned_to and x.seen_method='video' and x.status='pending'
         and x.visit_report is null and clock_timestamp() between x.scheduled_for and x.scheduled_for+interval '1 hour'
         then (select phone from private.verification_phone_proofs where owner_id=x.owner_id and revoked_at is null) end,'address',case when private_read then x.visit_address end,
       'proposedFor',case when private_read then x.proposed_for end,'slots',case when private_read then x.available_slots end,'assignedTo',x.assigned_to,'scheduledFor',x.scheduled_for,
@@ -493,7 +517,7 @@ begin
       case when p_tab='decided' then -(extract(epoch from (item->>'updatedAt')::timestamptz)) else -(item->>'red')::integer end,
       (item->>'createdAt')::timestamptz,item->>'id' limit 200)r),'[]'::jsonb)) into result;
   if p_tab='visits' then
-    result:=result||jsonb_build_object('cities',(select coalesce(jsonb_agg(jsonb_build_object(
+    result:=result||jsonb_build_object('lines',array(select phone from private.viewing_lines order by added_at,phone),'cities',(select coalesce(jsonb_agg(jsonb_build_object(
       'id',c.id,'label',c.label||', '||p.label,'enabled',v.city_id is not null,
       'waiting',(select count(*) from private.visit_alerts a where a.city_id=c.id)) order by c.label,c.id),'[]'::jsonb)
       from private.cities c join private.provinces p on p.id=c.province_id left join private.visit_cities v on v.city_id=c.id));
@@ -597,6 +621,86 @@ begin
   return jsonb_build_object('caseId',x.id,'status',new_status);
 end$function$;
 
+create function internal.schedule_viewing_call(p_case uuid, p_expected timestamp with time zone, p_scheduled timestamp with time zone, p_phone text, p_generation text DEFAULT NULL::text, p_nonce uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare actor uuid:=internal.staff_actor('case:claim');x private.frontend_business_checks;c private.evidence_cases;now_at timestamptz;line text;
+begin
+  x:=internal.lock_frontend_seen_case(p_case);actor:=internal.staff_actor('case:claim');now_at:=clock_timestamp();
+  if x.owner_id=actor then raise exception 'self review is not allowed' using errcode='42501';end if;
+  if x.updated_at is distinct from p_expected or x.visit_report is not null then raise exception 'business check changed' using errcode='PT409';end if;
+  perform internal.check_seen_conflict(x,actor,p_scheduled);
+  if x.assigned_to is distinct from actor then
+    if x.assigned_to is not null then perform internal.staff_actor('decision:approve');end if;
+    select * into c from private.evidence_cases where id=x.id;
+    perform internal.assert_evidence_claim(c,actor,p_generation,p_nonce);
+  end if;
+  if x.seen_method='video' then
+    perform internal.staff_actor('evidence:view');
+    line:=internal.reserve_viewing_line(x.id,p_phone,p_scheduled);
+  elsif p_phone is not null then raise exception 'appointment conflict' using errcode='PT409';end if;
+  if x.seen_method='video' and x.scheduled_for=p_scheduled and x.assigned_to=actor and line is distinct from x.caller_phone then
+    update private.frontend_business_checks set caller_phone=line,updated_at=now_at where id=x.id;
+  elsif x.scheduled_for is null and x.available_slots=array[to_char(p_scheduled at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')] then
+    update private.frontend_business_checks set assigned_to=actor,scheduled_for=p_scheduled,caller_phone=line,proposed_phone=null,proposed_for=null,proposed_by=null,updated_at=now_at where id=x.id;
+  else
+    if x.scheduled_for=p_scheduled or x.proposed_for=p_scheduled then raise exception 'choose another hour' using errcode='PT409';end if;
+    update private.frontend_business_checks set proposed_phone=line,proposed_by=actor,proposed_for=p_scheduled,updated_at=now_at where id=x.id;
+    insert into private.frontend_business_check_messages(check_id,author_id,author_role,body)
+      values(x.id,actor,'staff','Can you make a one-hour check on '||to_char(p_scheduled at time zone 'Africa/Johannesburg','DD Mon YYYY at HH24:MI')||' SAST? Open the booking to respond.');
+  end if;
+  perform internal.staff_actor('case:claim');
+  return jsonb_build_object('ok',true,'updatedAt',now_at);
+end$function$;
+revoke all on function internal.schedule_viewing_call(uuid,timestamptz,timestamptz,text,text,uuid) from public,anon,service_role;
+grant execute on function internal.schedule_viewing_call(uuid,timestamptz,timestamptz,text,text,uuid) to authenticated;
+create function api.schedule_viewing_call(p_case uuid,p_expected timestamptz,p_scheduled timestamptz,p_phone text,p_generation text default null,p_nonce uuid default null)
+returns jsonb language sql set search_path=pg_catalog as $$
+  select internal.schedule_viewing_call(p_case,p_expected,p_scheduled,p_phone,p_generation,p_nonce)
+$$;
+revoke all on function api.schedule_viewing_call(uuid,timestamptz,timestamptz,text,text,uuid) from public,anon,service_role;
+grant execute on function api.schedule_viewing_call(uuid,timestamptz,timestamptz,text,text,uuid) to authenticated;
+
+create or replace function internal.schedule_frontend_seen_check(p_case uuid,p_expected timestamptz,p_scheduled timestamptz,p_generation text default null,p_nonce uuid default null)
+returns jsonb language sql security definer set search_path=pg_catalog as $$
+  select internal.schedule_viewing_call(p_case,p_expected,p_scheduled,null,p_generation,p_nonce)
+$$;
+
+CREATE OR REPLACE FUNCTION internal.answer_seen_proposal(p_business uuid, p_case uuid, p_expected timestamp with time zone, p_accept boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+
+declare actor uuid:=internal.price_draft_actor(); x private.frontend_business_checks;
+begin
+  x:=internal.lock_frontend_seen_case(p_case);
+  if x.business_id<>p_business or x.owner_id<>actor then raise exception 'owner required' using errcode='42501';end if;
+  if x.updated_at is distinct from p_expected or x.visit_report is not null or x.proposed_for is null or p_accept is null
+    then raise exception 'booking changed' using errcode='PT409'; end if;
+  if p_accept then
+    if not internal.frontend_business_identity_reviewed(actor) then raise exception 'reviewed owner required' using errcode='PT409';end if;
+    if not exists(select 1 from private.staff_roles r join private.staff_capabilities c on c.role=r.role and c.capability='case:claim'
+        join private.current_account_access a on a.id=r.user_id where r.user_id=x.proposed_by and r.revoked_at is null)
+      then raise exception 'verifier unavailable' using errcode='PT409'; end if;
+    perform internal.check_seen_conflict(x,x.proposed_by,x.proposed_for);
+    if x.seen_method='video' then x.proposed_phone:=internal.reserve_viewing_line(x.id,x.proposed_phone,x.proposed_for);end if;
+  end if;
+  update private.frontend_business_checks set caller_phone=case when p_accept then x.proposed_phone else x.caller_phone end,proposed_phone=null,proposed_for=null,proposed_by=null,updated_at=clock_timestamp(),
+    scheduled_for=case when p_accept then x.proposed_for else x.scheduled_for end,
+    assigned_to=case when p_accept then x.proposed_by else x.assigned_to end where id=x.id;
+  insert into private.frontend_business_check_messages(check_id,author_id,author_role,body)
+    values(x.id,actor,'owner',case when p_accept then 'I accepted the proposed time.' else 'I cannot make the proposed time. Please offer another hour.' end);
+  return jsonb_build_object('ok',true);
+end
+$function$;
+
+create or replace trigger notify_frontend_business_outcome after update of status, scheduled_for, caller_phone on private.frontend_business_checks for each row execute function internal.notify_frontend_business_check();
+
 CREATE OR REPLACE FUNCTION internal.notify_frontend_business_check()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -612,7 +716,7 @@ begin
   else
     x:=new;
     if not ((new.status is distinct from old.status and (new.status in('approved','rejected') or new.revoked_at is not null))
-      or new.scheduled_for is distinct from old.scheduled_for) then return new;end if;
+      or new.scheduled_for is distinct from old.scheduled_for or new.caller_phone is distinct from old.caller_phone) then return new;end if;
     -- A decision wins over a booking changed in the same step.
     outcome:=case when new.status is distinct from old.status and new.revoked_at is not null then 'removed'
       when new.status is distinct from old.status and new.status='approved' then 'approved'

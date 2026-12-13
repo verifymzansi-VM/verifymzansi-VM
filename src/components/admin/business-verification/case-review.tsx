@@ -725,6 +725,7 @@ export function CaseReview({
             <SeenPanel
               caseId={detail.id}
               updatedAt={detail.updatedAt}
+              canManageLines={canDecideSenior}
               seen={seen}
               ownerLegalName={detail.owner.legalName}
               viewerId={viewerId}

@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { AppointmentPicker } from "./appointment-picker";
-import { formatAppointment, type VisitArea } from "@/lib/business-verification/seen";
+import { formatAppointment, viewingPhone, type VisitArea } from "@/lib/business-verification/seen";
 import { cn } from "@/lib/utils";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 
@@ -121,23 +121,17 @@ export function BookingStatus({
           </p>
           {item.seenMethod === "video" && item.seenScheduledFor && (
             <div className="space-y-1 rounded-xl border bg-muted/40 p-3">
+              <p>We’ll video call your verified number on WhatsApp.</p>
               {item.callerPhone ? (
-                <>
-                  <p>Our WhatsApp video call will come from</p>
+                <div className="pt-2">
+                  <p className="text-muted-foreground">VerifyMzansi will call from</p>
                   <p className="select-all text-lg font-semibold tabular-nums">
-                    {item.callerPhone}
+                    {viewingPhone(item.callerPhone)}
                   </p>
-                  <p>
-                    Decline calls from any other number. Show your face first, then what’s in this
-                    post.
-                  </p>
-                </>
+                </div>
               ) : (
-                <p>Wait for our official WhatsApp number to appear here before taking a call.</p>
+                <p>We’ll send you our WhatsApp number before the call.</p>
               )}
-              <p className="font-medium">
-                Never share your ID, a one-time code or a payment on this call.
-              </p>
             </div>
           )}
         </>

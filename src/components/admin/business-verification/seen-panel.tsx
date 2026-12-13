@@ -1,5 +1,6 @@
 "use client";
 
+import { ViewingLines } from "./visit-coverage";
 import { VideoCall } from "./video-call";
 import { useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
@@ -11,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AppointmentPicker } from "@/components/business-verification/appointment-picker";
 import {
   isBookable,
+  viewingPhone,
   formatAppointment,
   MIN_SEEN_PHOTOS,
   PREMISES_TYPES,
@@ -59,6 +61,7 @@ export function SeenPanel({
   ownerLegalName,
   viewerId,
   blocked,
+  canManageLines = false,
   open = true,
   onDone,
 }: {
@@ -71,6 +74,7 @@ export function SeenPanel({
   /** Pending or waiting on the owner. A decided or withdrawn case shows only
    * what is kept: the daily clean-up clears a closed account's undecided
    * checks, so their times, booking and photos may be gone. */
+  canManageLines?: boolean;
   open?: boolean;
   onDone: () => void;
 }) {
@@ -86,7 +90,11 @@ export function SeenPanel({
     notes: "",
     city: "",
   });
-  const noLine = seen.method === "video" && seen.callerPhone === null;
+  const [choice, setChoice] = useState("");
+  const lines = seen.lines ?? [];
+  const selected = lines.includes(choice) ? choice : (seen.callerPhone ?? lines[0]);
+  const noLine = seen.method === "video" && seen.lines !== undefined && !selected;
+  const changing = Boolean(seen.scheduledFor && selected && selected !== seen.callerPhone);
   const mine = seen.assignedTo === viewerId;
   const myPhotos = (seen.photos ?? []).filter((p) => p.by === viewerId).length;
   const photoCount = (seen.photos ?? []).length;
@@ -103,6 +111,7 @@ export function SeenPanel({
         action: "schedule",
         expectedUpdatedAt: updatedAt,
         scheduledFor,
+        ...(seen.method === "video" && selected ? { callerPhone: selected } : {}),
       })
     );
   const nothingKept =
@@ -187,16 +196,51 @@ export function SeenPanel({
       )}
 
       {open && !seen.report && seen.method === "video" && !blocked && (
-        <p className="rounded-xl border p-3" role="status">
-          {seen.callerPhone ? (
-            <>
-              Call from <strong>{seen.callerPhone}</strong> only. This is the number shown to the
-              applicant.
-            </>
-          ) : (
-            "No approved WhatsApp line for this call. Ask your team lead to check the line before confirming."
+        <div className="space-y-2">
+          {seen.scheduledFor && seen.callerPhone && !changing && (
+            <p className="rounded-xl border p-3">
+              Call from <strong>{viewingPhone(seen.callerPhone)}</strong> on WhatsApp. The applicant
+              has this number.
+            </p>
           )}
-        </p>
+          {(!seen.scheduledFor || isBookable(seen.scheduledFor)) && (
+            <>
+              {lines.length > 0 && (
+                <label className="block font-medium">
+                  Call from
+                  <select
+                    className="mt-1 block h-11 w-full rounded-xl border bg-background px-3"
+                    value={selected ?? ""}
+                    onChange={(e) => setChoice(e.target.value)}
+                    disabled={!!busy}
+                  >
+                    {lines.map((line) => (
+                      <option key={line} value={line}>
+                        {viewingPhone(line)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {canManageLines && seen.lines && <ViewingLines inline lines={lines} />}
+              {noLine && !canManageLines && <p>Ask a team lead to add a WhatsApp number.</p>}
+              {selected && (!seen.scheduledFor || changing) && (
+                <div className="space-y-1 rounded-xl bg-muted p-3">
+                  <p className="font-medium">Message to applicant</p>
+                  <p>
+                    VerifyMzansi will call your verified number on WhatsApp from{" "}
+                    {viewingPhone(selected)}.
+                  </p>
+                </div>
+              )}
+              {changing && seen.scheduledFor && mine && (
+                <Button disabled={!!busy} onClick={() => schedule(seen.scheduledFor!)}>
+                  Update number and notify applicant
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       )}
       {open && !seen.report && !noLine && (
         <div className="space-y-3">
@@ -241,29 +285,35 @@ export function SeenPanel({
         </div>
       )}
 
-      {open && mine && !noLine && !seen.report && seen.method === "video" && seen.scheduledFor && (
-        <VideoCall
-          key={seen.scheduledFor}
-          caseId={caseId}
-          phone={seen.callPhone}
-          scheduledFor={seen.scheduledFor}
-          disabled={blocked || !!busy}
-          submit={(matched, description) =>
-            run("report", () =>
-              post("/api/admin/business-verification/" + caseId + "/visit", {
-                action: "report",
-                expectedUpdatedAt: updatedAt,
-                outcome: matched ? "seen" : "not_confirmed",
-                identityConfirmed: matched,
-                signage: false,
-                productsSeen: description,
-                premisesType: null,
-                notes: null,
-              })
-            )
-          }
-        />
-      )}
+      {open &&
+        mine &&
+        !changing &&
+        !noLine &&
+        !seen.report &&
+        seen.method === "video" &&
+        seen.scheduledFor && (
+          <VideoCall
+            key={seen.scheduledFor}
+            caseId={caseId}
+            phone={seen.callPhone}
+            scheduledFor={seen.scheduledFor}
+            disabled={blocked || !!busy}
+            submit={(matched, description) =>
+              run("report", () =>
+                post("/api/admin/business-verification/" + caseId + "/visit", {
+                  action: "report",
+                  expectedUpdatedAt: updatedAt,
+                  outcome: matched ? "seen" : "not_confirmed",
+                  identityConfirmed: matched,
+                  signage: false,
+                  productsSeen: description,
+                  premisesType: null,
+                  notes: null,
+                })
+              )
+            }
+          />
+        )}
       {open && mine && !seen.report && seen.method === "visit" && (
         <>
           <div className="space-y-1">

@@ -1,5 +1,9 @@
+import { getTrustPublicConfig } from "@/lib/trust-public-config";
 import { formatAppointment } from "@/lib/business-verification/seen";
-import { VisitCoverage } from "@/components/admin/business-verification/visit-coverage";
+import {
+  VisitCoverage,
+  ViewingLines,
+} from "@/components/admin/business-verification/visit-coverage";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -133,6 +137,12 @@ export default async function AdminBusinessVerificationPage({
           })}
         </ul>
       </nav>
+      {tab === "visits" && data.lines && roleHasCapability(role, "decision:approve") && (
+        <ViewingLines
+          lines={data.lines}
+          initialNumber={getTrustPublicConfig().informationOfficerWhatsapp}
+        />
+      )}
       {tab === "visits" && data.cities && roleHasCapability(role, "decision:approve") && (
         <details>
           <summary className="cursor-pointer text-sm font-medium">Manage visit areas</summary>

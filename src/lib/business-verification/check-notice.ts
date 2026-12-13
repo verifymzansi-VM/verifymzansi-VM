@@ -1,3 +1,4 @@
+import { viewingPhone } from "./seen";
 /**
  * What a business check notice says, in the bell and in its email
  * (20261211133000_clearer_notices_and_emails.sql records which badge and what
@@ -88,19 +89,19 @@ export function businessCheckNotice(input: BusinessCheckNoticeInput): BusinessCh
       };
     case "visit_booked": {
       const number = kind === "seen" && input.callerPhone;
-      const safety = number
-        ? " Expect a WhatsApp video call from " +
-          number +
-          ". Check this number in your booking. Decline other numbers. Never share a code, ID or payment."
+      const caller = number
+        ? " VerifyMzansi will call your verified number on WhatsApp from " +
+          viewingPhone(number) +
+          "."
         : "";
       const when = input.visitAt ? formatSouthAfricanTime(input.visitAt) : null;
       return {
         title: `${badge} check booked`,
         message: when
           ? `Your ${badge} check for ${business} is booked for ${when} (South African time).` +
-            safety
+            caller
           : `Your ${badge} check for ${business} is booked. Open verification to see when.` +
-            safety,
+            caller,
         tone: "info",
       };
     }

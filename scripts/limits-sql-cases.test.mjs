@@ -393,11 +393,11 @@ describe("seen (visit or video) cases", () => {
     );
   });
 
-  test("LIM-F-report_frontend_seen_check-4: a seen report needs 3 confirmed photos", async () => {
+  test("LIM-F-report_frontend_seen_check-4: an in-person visit report needs 3 confirmed photos", async () => {
     const verifier = await h.staff("report-photos");
     const send = async (count) => {
       const { owner, business } = await businessOwner(`report-photos-${count}`);
-      const c = await businessCase(h, owner, business, { assignedTo: verifier });
+      const c = await businessCase(h, owner, business, { assignedTo: verifier, method: "visit" });
       await photos(c, owner, verifier, count);
       return h.asStaff(
         verifier,
@@ -408,13 +408,14 @@ describe("seen (visit or video) cases", () => {
     await refused(send(2), "PT409", /three distinct confirmed photographs required/);
   });
 
-  test("LIM-F-decide_frontend_seen_check-3: approval needs 3 confirmed photos of the reporting verifier", async () => {
+  test("LIM-F-decide_frontend_seen_check-3: visit approval needs 3 confirmed photos of the reporting verifier", async () => {
     const verifier = await h.staff("decide-verifier");
     const reviewer = await h.staff("decide-reviewer");
     const decide = async (count) => {
       const { owner, business } = await businessOwner(`decide-${count}`);
       const c = await businessCase(h, owner, business, {
         assignedTo: verifier,
+        method: "visit",
         claimedBy: reviewer,
         extra: `update private.frontend_business_checks set report_by=${lit(verifier.id)},report_at=now(),
           visit_report='{"outcome":"seen","identityConfirmed":true}'::jsonb where id=$CASE;`,
@@ -426,7 +427,7 @@ describe("seen (visit or video) cases", () => {
       );
     };
     assert.equal((await decide(3))[0].r.status, "approved");
-    await refused(decide(2), "PT409", /three current photographs required/);
+    await refused(decide(2), "PT409", /current viewing evidence required/);
   });
 
   test("LIM-F-reserve_frontend_seen_photo: at most 12 photos a check", async () => {

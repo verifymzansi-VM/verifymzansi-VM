@@ -276,6 +276,7 @@ export function readStaffSeenQueue(api: FoundationAuthenticatedApi, actor: strin
     api.rpc("get_frontend_business_review_queue", { p_tab: tab }, { get: false }),
     z.strictObject({
       actor_id: z.literal(actor),
+      lines: z.array(z.string().regex(/^[+]27[1-9][0-9]{8}$/)).optional(),
       cities: z
         .array(
           z.strictObject({
@@ -358,6 +359,7 @@ export function readStaffSeenCase(api: FoundationAuthenticatedApi, id: string) {
             .regex(/^[+]27[1-9][0-9]{8}$/)
             .nullable()
             .optional(),
+          lines: z.array(z.string().regex(/^[+]27[1-9][0-9]{8}$/)).optional(),
           callPhone: z
             .string()
             .regex(/^\+27[0-9]{9}$/)

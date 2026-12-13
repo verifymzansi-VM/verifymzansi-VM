@@ -40,7 +40,7 @@ begin
       case when p_tab='decided' then -(extract(epoch from (item->>'updatedAt')::timestamptz)) else -(item->>'red')::integer end,
       (item->>'createdAt')::timestamptz,item->>'id' limit 200)r),'[]'::jsonb)) into result;
   if p_tab='visits' then
-    result:=result||jsonb_build_object('cities',(select coalesce(jsonb_agg(jsonb_build_object(
+    result:=result||jsonb_build_object('lines',array(select phone from private.viewing_lines order by added_at,phone),'cities',(select coalesce(jsonb_agg(jsonb_build_object(
       'id',c.id,'label',c.label||', '||p.label,'enabled',v.city_id is not null,
       'waiting',(select count(*) from private.visit_alerts a where a.city_id=c.id)) order by c.label,c.id),'[]'::jsonb)
       from private.cities c join private.provinces p on p.id=c.province_id left join private.visit_cities v on v.city_id=c.id));

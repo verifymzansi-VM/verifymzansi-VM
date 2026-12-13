@@ -1,3 +1,4 @@
+import { viewingPhone } from "./seen";
 /**
  * One status per business check (CIPC registered, Viewed by VerifyMzansi),
  * shared by the verification hub, the dashboard "Your badges" card and the
@@ -16,6 +17,7 @@ export type CheckCase = {
   createdAt: string;
   decidedAt: string | null;
   expiresAt: string | null;
+  callerPhone?: string | null;
   reported?: boolean;
   seenMethod?: string | null;
   proposedFor?: string | null;
@@ -56,6 +58,7 @@ export type CheckStatus = {
   linked: boolean;
   method: "video" | "visit" | null;
   /** A booked Seen check. */
+  callerPhone?: string | null;
   reported?: boolean;
   scheduledFor: string | null;
   /** When the open request was sent. */
@@ -155,6 +158,9 @@ export function deriveCheckStatus(
           ? "needs_you"
           : "in_review",
       linked: newest.kind === "cipc_link" || base.linked,
+      ...(newest.seenMethod === "video" && newest.callerPhone
+        ? { callerPhone: newest.callerPhone }
+        : {}),
       scheduledFor: newest.seenScheduledFor ?? null,
       submittedAt: newest.createdAt,
       workEmail,
@@ -251,7 +257,10 @@ export function checkDetail(kind: BusinessCheckKind, status: CheckStatus): strin
       if (kind === "seen" && status.reported) return "Viewing complete · waiting for a decision";
       if (kind === "seen")
         return status.scheduledFor
-          ? `${status.method === "visit" ? "Visit" : "Video call"} booked for ${formatCheckDate(status.scheduledFor, true)}`
+          ? `${status.method === "visit" ? "Visit" : "Video call"} booked for ${formatCheckDate(status.scheduledFor, true)}` +
+              (status.callerPhone
+                ? " · VerifyMzansi will call from " + viewingPhone(status.callerPhone)
+                : "")
           : "Waiting for confirmation of your requested hour";
       if (status.linked) return "We're confirming it's the same company";
       return `Sent ${formatCheckDate(status.submittedAt)} · usually 1 business day`;

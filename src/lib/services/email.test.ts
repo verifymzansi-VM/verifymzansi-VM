@@ -248,8 +248,10 @@ describe("email service", () => {
     );
     const [booked] = mockSend.mock.calls.at(-1)!;
     expect(booked.subject).toBe("Viewed by VerifyMzansi check booked");
-    expect(booked.text).toContain("WhatsApp video call from +27810000001");
-    expect(booked.html).toContain("+27810000001");
+    expect(booked.text).toContain(
+      "VerifyMzansi will call your verified number on WhatsApp from 081 000 0001"
+    );
+    expect(booked.html).toContain("081 000 0001");
     expect(booked.text).toMatch(
       /^Viewed by VerifyMzansi check booked\n\nYour Viewed by VerifyMzansi check for \u201cNdlovu Plumbing\u201d is booked for .*18 Dec 2026.*10:00 \(South African time\)\..*\n\nSign in to view the details: https:\/\/verifymzansi\.com\/verification$/
     );

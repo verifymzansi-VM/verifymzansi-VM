@@ -102,15 +102,14 @@ preflight then reports the database ahead, and a forward fix is preferred.
 `20261212205735_viewed_bookings.sql` is pending owner approval. Deploy the
 website first and apply this update immediately in a coordinated verification
 window, after the BizPortal update. Older strict readers cannot consume the
-extra booking fields. Before opening bookings, operations must register each
-dedicated WhatsApp line in private.viewing_lines with the corresponding staff
-account UUID and a unique South African number in +27 format. Use no personal
-numbers. Confirm ownership, test the team phone and finish or rebook any open
-appointments before changing a line. Existing appointments without a number need
-a new time. Video capacity counts active staff with a line who can claim and
-review evidence. The confirmation, email and appointment show the same number.
-The verifier opens WhatsApp on the matching team device. One-hour slots start at
-10:00 through 16:00 SAST within 30 days. Requests and proposals reserve
+extra booking fields. Before opening bookings, a senior reviewer adds the team’s
+WhatsApp numbers under Video calls & visits. Test ownership and use dedicated
+team phones only. For each hour, video capacity is limited by both the available
+numbers and the active staff who can claim and review evidence. Staff choose the
+outgoing line on the booking. Changing the confirmed line before the appointment
+sends a new notice. The confirmation, email and appointment show the same
+number. The verifier opens WhatsApp on the matching team device. One-hour slots
+start at 10:00 through 16:00 SAST within 30 days. Requests and proposals reserve
 capacity.
 
 Verify using the business verification and business check retention suites. A

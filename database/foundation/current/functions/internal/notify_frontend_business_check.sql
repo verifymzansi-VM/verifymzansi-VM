@@ -16,7 +16,7 @@ begin
   else
     x:=new;
     if not ((new.status is distinct from old.status and (new.status in('approved','rejected') or new.revoked_at is not null))
-      or new.scheduled_for is distinct from old.scheduled_for) then return new;end if;
+      or new.scheduled_for is distinct from old.scheduled_for or new.caller_phone is distinct from old.caller_phone) then return new;end if;
     -- A decision wins over a booking changed in the same step.
     outcome:=case when new.status is distinct from old.status and new.revoked_at is not null then 'removed'
       when new.status is distinct from old.status and new.status='approved' then 'approved'

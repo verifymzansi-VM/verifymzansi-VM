@@ -146,6 +146,23 @@ try {
         const { caseId } = await call("request_frontend_business_seen", request, applicant);
         requests.push({ applicant, args: { p_case: caseId, p_business: draft.id } });
       }
+      // Two independent staff can share a time only with separate phones.
+      const bookLine = async (index, staff) => {
+        const id = requests[index].args.p_case;
+        const lease = await call("claim_evidence_case", { p_case_id: id }, staff);
+        return {
+          p_case: id,
+          p_expected: version(id),
+          p_scheduled: hour,
+          p_phone: "+27810000001",
+          p_generation: lease.claim_generation,
+          p_nonce: lease.claim_nonce,
+        };
+      };
+      await call("schedule_viewing_call", await bookLine(0, admin), admin);
+      const second = await bookLine(1, reviewer);
+      assert.equal((await rpc("schedule_viewing_call", second, reviewer)).status, 409);
+      await call("schedule_viewing_call", { ...second, p_phone: "+27810000002" }, reviewer);
       for (const r of requests) await call("withdraw_frontend_business_check", r.args, r.applicant);
     }
   );
@@ -187,7 +204,7 @@ try {
       reviewer
     );
     const line = sql(
-      "select phone from private.viewing_lines where verifier='" + reviewer.id + "'"
+      "select caller_phone from private.frontend_business_checks where id='" + id + "'"
     );
     assert.match(line, /^[+]27[0-9]{9}$/);
     assert.equal((await read()).cases.find((c) => c.id === id).callerPhone, line);
@@ -197,6 +214,24 @@ try {
       other
     );
     assert.ok(JSON.stringify(alerts).includes('"check_caller_phone":"' + line + '"'));
+    const alternate = "+27819999991";
+    const add = { p_phone: alternate, p_enabled: true };
+    assert.equal((await rpc("manage_viewing_line", add, other)).status, 403);
+    const change = { p_case: id, p_expected: version(id), p_scheduled: hour, p_phone: alternate };
+    assert.equal((await rpc("schedule_viewing_call", change, reviewer)).status, 409);
+    await call("manage_viewing_line", add, admin);
+    await call("schedule_viewing_call", change, reviewer);
+    assert.equal((await read()).cases.find((c) => c.id === id).callerPhone, alternate);
+    const changed = await call(
+      "list_my_frontend_notices",
+      { p_limit: 50, p_unread: false, p_before: null },
+      other
+    );
+    assert.ok(JSON.stringify(changed).includes('"check_caller_phone":"' + alternate + '"'));
+    assert.equal(
+      (await rpc("manage_viewing_line", { ...add, p_enabled: false }, admin)).status,
+      409
+    );
     const selfie = { p_case: id, p_record: true };
     assert.notEqual((await rpc("authorize_viewing_selfie", selfie, reviewer)).status, 200);
     sql(
