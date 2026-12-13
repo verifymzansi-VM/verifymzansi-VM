@@ -10702,8 +10702,16 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   application and the full replay afterwards, allowing for the known schema
   grant difference.
 
-- `20261212205735_viewed_bookings.sql`: pending
+- `20261212205735_viewed_bookings.sql`: applied 2026-12-13 06:42 UTC; with owner
+  approval, through the Supabase connector in one transaction before PR #534
+  merged. The production fingerprint matched the previous release before
+  application and the intermediate replay afterwards, allowing for the known
+  schema grant difference.
 
-- `20261213062205_activate_viewed_bookings.sql`: pending
+- `20261213062205_activate_viewed_bookings.sql`: applied 2026-12-13 07:30 UTC;
+  with owner approval, through the Supabase connector in one transaction after
+  PR #534 deployed. The production fingerprint matched the intermediate replay
+  before application and the full replay afterwards, allowing for the known
+  schema grant difference.
 
 <!-- applied-register:end -->
