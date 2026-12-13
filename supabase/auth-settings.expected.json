@@ -6,6 +6,7 @@
     "password_required_characters": "",
     "password_hibp_enabled": false,
     "mailer_autoconfirm": false,
+    "audit_log_disable_postgres": false,
     "mailer_secure_email_change_enabled": true,
     "security_update_password_require_reauthentication": true,
     "security_update_password_require_current_password": true,
