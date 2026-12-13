@@ -19,13 +19,7 @@ export function ShieldOverText() {
     // Without line measuring (older browsers) the shield stays centred on the column.
     if (!shield || !column || typeof Range.prototype.getClientRects !== "function") return;
 
-    const desktopQuery =
-      typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 1024px)") : null;
-    const isVisibleDesktop = () => (desktopQuery ? desktopQuery.matches : true);
-
     const place = () => {
-      // HomeWelcome is hidden below lg (1024px): skip DOM range measurement on phones/tablets.
-      if (!isVisibleDesktop()) return;
       let left = Infinity;
       let right = -Infinity;
       for (let el = shield.nextElementSibling; el; el = el.nextElementSibling) {
@@ -48,21 +42,10 @@ export function ShieldOverText() {
 
     place();
     void document.fonts?.ready.then(place);
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
-    if (observer && isVisibleDesktop()) observer.observe(column);
-    const onBreakpointChange = () => {
-      if (isVisibleDesktop()) {
-        place();
-        observer?.observe(column);
-      } else {
-        observer?.disconnect();
-      }
-    };
-    desktopQuery?.addEventListener?.("change", onBreakpointChange);
-    return () => {
-      observer?.disconnect();
-      desktopQuery?.removeEventListener?.("change", onBreakpointChange);
-    };
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(column);
+    return () => observer.disconnect();
   }, []);
 
   return (
@@ -81,7 +64,7 @@ export function ShieldOverText() {
         width={352}
         height={352}
         unoptimized
-        loading="eager"
+        priority
         className="relative h-full w-full object-contain drop-shadow-[0_16px_28px_rgba(0,0,0,0.42)]"
       />
     </div>
