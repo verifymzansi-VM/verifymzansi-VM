@@ -1,6 +1,22 @@
 /* Viewer appearance stays local, including portalled form surfaces.
    Same values as the site tokens: neutral charcoal in dark (.dark), neutral
    off-white in light (:root). Brand green stays on fills; gold on accents. */
+/* Desktop post viewer: how long the current photo has left before the next one. */
+@keyframes immersive-photo-timer {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.immersive-photo-timer {
+  animation-name: immersive-photo-timer;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
 [data-viewer-theme] {
   color-scheme: dark;
   --viewer-background: #111315;

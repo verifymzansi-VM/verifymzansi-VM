@@ -22,7 +22,7 @@ import { useGlobalMute } from "@/hooks/use-global-mute";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
-import { useVideoSource } from "@/hooks/use-video-source";
+import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
 import { releaseVideoElement } from "@/lib/media/video-element";
 import { phoneVideoFullscreen, toggleFullscreen } from "@/lib/utils/fullscreen";
@@ -86,6 +86,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     const directSrc = normalizeVideoUrl(postedSrc) || postedSrc;
     // The light copy on mobile data, HD otherwise (or after the HD button).
     const playback = useVideoSource(directSrc);
+    const playbackReady = useVideoSourceHydrated();
     const src = playback.src ?? directSrc;
     const containerRef = useRef<HTMLDivElement>(null);
     const isPausedByUserRef = useRef(
@@ -345,9 +346,17 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
             <video
               key={retryKey}
               ref={localVideoRef}
-              src={src}
+              src={
+                isClassicSuppressed() || (!playbackReady && playback.canChoose) ? undefined : src
+              }
               poster={nativePoster}
-              preload={autoPlayOnMobile ? "metadata" : "none"}
+              preload={
+                isClassicSuppressed() || (!playbackReady && playback.canChoose)
+                  ? "none"
+                  : autoPlayOnMobile
+                    ? "metadata"
+                    : "none"
+              }
               muted
               loop={loop}
               playsInline

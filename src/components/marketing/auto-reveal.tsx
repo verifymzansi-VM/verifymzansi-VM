@@ -82,13 +82,26 @@ export function AutoReveal() {
       observer.disconnect();
     };
 
-    // Once now, and again after streamed sections have had a moment to land.
-    const first = requestAnimationFrame(scan);
+    // Defer the initial scan off the hydration/first-paint frame so measuring
+    // below-the-fold cards never forces synchronous layout during startup, then
+    // scan once more after streamed sections have landed.
+    let firstIdle: number | undefined;
+    let firstTimer: number | undefined;
+    if (typeof window.requestIdleCallback === "function") {
+      firstIdle = window.requestIdleCallback(scan, { timeout: 500 });
+    } else {
+      firstTimer = window.setTimeout(scan, 160);
+    }
     const late = window.setTimeout(scan, 900);
     window.addEventListener("beforeprint", showAll);
 
     return () => {
-      cancelAnimationFrame(first);
+      if (firstIdle !== undefined && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(firstIdle);
+      }
+      if (firstTimer !== undefined) {
+        window.clearTimeout(firstTimer);
+      }
       window.clearTimeout(late);
       window.removeEventListener("beforeprint", showAll);
       for (const animation of pending.values()) animation.cancel();

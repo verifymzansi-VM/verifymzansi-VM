@@ -1,33 +1,29 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Toast,
-  ToastClose,
-  ToastDescription,
-  ToastProvider,
-  ToastTitle,
-  ToastViewport,
-} from "@/components/ui/toast";
 
+const ToasterRenderer = dynamic(
+  () => import("./toaster-renderer").then((mod) => mod.ToasterRenderer),
+  { ssr: false }
+);
+
+/**
+ * Keeps `@radix-ui/react-toast` and its primitives out of every page's initial
+ * JS bundle. Once any toast is dispatched, the Radix renderer chunk mounts and
+ * stays mounted so dismiss animations complete smoothly.
+ */
 export function Toaster() {
   const { toasts } = useToast();
+  const [activated, setActivated] = useState(false);
 
-  return (
-    <ToastProvider>
-      {toasts.map(function ({ id, title, description, action, ...props }) {
-        return (
-          <Toast key={id} {...props}>
-            <div className="grid gap-1">
-              {title && <ToastTitle>{title}</ToastTitle>}
-              {description && <ToastDescription>{description}</ToastDescription>}
-            </div>
-            {action}
-            <ToastClose />
-          </Toast>
-        );
-      })}
-      <ToastViewport />
-    </ToastProvider>
-  );
+  useEffect(() => {
+    if (toasts.length > 0 && !activated) {
+      queueMicrotask(() => setActivated(true));
+    }
+  }, [toasts.length, activated]);
+
+  if (!activated && toasts.length === 0) return null;
+  return <ToasterRenderer />;
 }
