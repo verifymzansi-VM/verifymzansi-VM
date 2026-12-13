@@ -13,7 +13,7 @@ type Line = { earned: boolean; text: string };
 
 /** Where one business badge stands across all the owner's businesses. */
 function businessLine(summary: VerificationSummary, kind: BusinessCheckKind): Line {
-  const list = summary.businesses;
+  const list = summary.businesses.filter((b) => kind === "seen" || !b.listing);
   const earned = list.filter((b) => b[kind].earned).length;
   if (list.length && earned === list.length) return { earned: true, text: "Earned" };
   const prefix = earned > 0 ? `Earned on ${earned} of ${list.length} · ` : "";

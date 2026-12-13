@@ -151,6 +151,7 @@ it("preserves selected public contact methods without putting a phone number in 
     "get_public_post",
     "get_public_contact_channels",
     "search_post_cards",
+    "get_public_frontend_business_seen",
   ]);
   expect(JSON.stringify(row)).not.toContain("+27");
 });

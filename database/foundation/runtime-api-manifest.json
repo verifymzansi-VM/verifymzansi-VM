@@ -1981,6 +1981,30 @@
       "authority": "Current owner or current authorized staff for the represented open Seen check; closed private text thread."
     },
     {
+      "name": "authorize_viewing_selfie",
+      "updates": ["updates/20261212205735_viewed_bookings.sql"],
+      "arguments": [
+        {
+          "name": "p_case",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_record",
+          "sqlType": "boolean",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Assigned independent verifier during the active video appointment with evidence access. Records the accepted selfie read."
+    },
+    {
       "name": "authorize_frontend_seen_file",
       "updates": ["updates/20261105094316_restored_business_seen_requests.sql"],
       "arguments": [
@@ -2003,6 +2027,30 @@
         "service_role": false
       },
       "authority": "Fresh staff MFA and assigned, final reviewer or live claim relationship; no object key returned; access must be logged before download."
+    },
+    {
+      "name": "viewing_selfie_object",
+      "updates": ["updates/20261212205735_viewed_bookings.sql"],
+      "arguments": [
+        {
+          "name": "p_case",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_artifact",
+          "sqlType": "uuid",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "s",
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": true
+      },
+      "authority": "Backend only after authorizing this appointment and accepted selfie."
     },
     {
       "name": "frontend_seen_file_object",

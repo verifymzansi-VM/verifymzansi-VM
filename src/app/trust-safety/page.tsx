@@ -30,7 +30,7 @@ export const metadata = {
   title: "Trust & Safety",
   alternates: { canonical: "/trust-safety" },
   description:
-    "What the ID reviewed, CIPC registered and Seen by VerifyMzansi badges mean, how we check them, and how VerifyMzansi protects identity data and payments.",
+    "What the ID reviewed, CIPC registered and Viewed by VerifyMzansi badges mean, how we check them, and how VerifyMzansi protects identity data and payments.",
 };
 
 /** The three verification badges: who each is for and how we check it. */
@@ -198,12 +198,12 @@ export default async function TrustSafetyPage() {
 
             <div className="mt-6 space-y-2 text-sm leading-6 text-muted-foreground">
               <p>
-                ID reviewed is done once. CIPC registered and Seen by VerifyMzansi last 12 months,
+                ID reviewed is done once. CIPC registered and Viewed by VerifyMzansi last 12 months,
                 then the business renews them.
               </p>
               <p className="flex items-start gap-2">
                 <MapPin className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
-                Posters choose their area. We only confirm a place during a Seen by VerifyMzansi
+                Posters choose their area. We only confirm a place during a Viewed by VerifyMzansi
                 visit.
               </p>
               <p>

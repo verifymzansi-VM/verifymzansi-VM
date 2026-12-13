@@ -2,7 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { NextRequest, type NextResponse } from "next/server";
-import { readSeenEvidenceFile, sendSeenOwnerMessage, uploadSeenPhoto } from "./seen-media-route";
+import {
+  readViewingSelfie,
+  readSeenEvidenceFile,
+  sendSeenOwnerMessage,
+  uploadSeenPhoto,
+} from "./seen-media-route";
 import { attachNativeCipcReplyFile } from "./cipc-document-route";
 import { readMyBusinessChecks } from "./business-seen";
 import { storeBusinessEvidence } from "./business-evidence-route";
@@ -374,4 +379,38 @@ describe("sendSeenOwnerMessage", () => {
     ).toBe(status);
     expect(api.rpc).not.toHaveBeenCalled();
   });
+});
+
+describe("viewing selfie", () => {
+  const read = () => readViewingSelfie(new NextRequest("https://verifymzansi.com/api/x"), caseId);
+  const access = { artifact_id: artifact, scheduled_for: "2026-12-10T08:00:00Z" };
+  for (const changed of [true, false])
+    it(
+      changed ? "discards bytes after reassignment" : "serves an audited, private image",
+      async () => {
+        api.rpc
+          .mockResolvedValueOnce(ok(access))
+          .mockResolvedValueOnce(ok(changed ? { ...access, artifact_id: other } : access));
+        service.rpc.mockResolvedValueOnce(
+          ok({
+            case_id: other,
+            object_key: "evidence/" + other + "/" + artifact,
+            sha256: sha(stored),
+            size_bytes: stored.length,
+          })
+        );
+        vi.mocked(getR2ObjectBytes).mockResolvedValueOnce({ bytes: stored } as never);
+        const res = await read();
+        expect(res.status).toBe(changed ? 409 : 200);
+        expect(api.rpc).toHaveBeenLastCalledWith(
+          "authorize_viewing_selfie",
+          { p_case: caseId, p_record: true },
+          { get: false }
+        );
+        if (!changed) {
+          expect(res.headers.get("cache-control")).toContain("no-store");
+          expect(Buffer.from(await res.arrayBuffer())).toEqual(png);
+        }
+      }
+    );
 });

@@ -80,7 +80,13 @@ export default async function BusinessVerificationCasePage({
           title={name}
           breadcrumbs={[
             { label: "Admin", href: "/admin" },
-            { label: "Business verification", href: "/admin/business-verification" },
+            {
+              label: "Business verification",
+              href:
+                detail.kind === "seen"
+                  ? "/admin/business-verification?tab=visits"
+                  : "/admin/business-verification",
+            },
             { label: name },
           ]}
         />
@@ -95,10 +101,16 @@ export default async function BusinessVerificationCasePage({
     <div className="space-y-6">
       <PageHeader
         title={name}
-        description={detail.kind === "seen" ? "Seen by VerifyMzansi" : "CIPC registered"}
+        description={detail.kind === "seen" ? "Viewed by VerifyMzansi" : "CIPC registered"}
         breadcrumbs={[
           { label: "Admin", href: "/admin" },
-          { label: "Business verification", href: "/admin/business-verification" },
+          {
+            label: "Business verification",
+            href:
+              detail.kind === "seen"
+                ? "/admin/business-verification?tab=visits"
+                : "/admin/business-verification",
+          },
           { label: name },
         ]}
       />

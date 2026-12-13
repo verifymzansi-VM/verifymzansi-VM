@@ -87,7 +87,7 @@ const MANUAL_TEXT = [
       "• Finance and tax: accounting records, invoices, payment records from Ozow, tax returns and correspondence with SARS",
       "• People who work with us: contracts, payroll and statutory records, where applicable",
       "• Members: account details, verification records (phone confirmation, ID and selfie review decisions), posts, media, enquiries, plans bought, reports, moderation and appeal records",
-      "• Businesses: business profiles, CIPC registered and Seen by VerifyMzansi verification cases, decisions and correspondence",
+      "• Businesses: business profiles, CIPC registered and Viewed by VerifyMzansi verification cases, decisions and correspondence",
       "• Suppliers and partners: contracts, Business Sponsor agreements and correspondence",
       "• Technology and security: system, audit and access logs, and incident records",
     ],

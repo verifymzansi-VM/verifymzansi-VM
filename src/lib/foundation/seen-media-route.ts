@@ -5,6 +5,7 @@ import { createFoundationServiceApi } from "./service-api";
 import {
   key,
   readStoredEvidence,
+  readEncryptedEvidence,
   protectBusinessEvidenceRoute,
   reservation,
   sha,
@@ -210,4 +211,38 @@ export function sendSeenOwnerMessage(incoming: NextRequest, id: string) {
       return NextResponse.json({ ok: true }, { status: 201 });
     }
   );
+}
+
+export function readViewingSelfie(request: NextRequest, id: string) {
+  return protectBusinessEvidenceRoute(request, "admin:evidence:view", false, async ({ api }) => {
+    const p_case = z.uuid().parse(id);
+    const authorize = (p_record: boolean) =>
+      settleStaffCommand(
+        api.rpc("authorize_viewing_selfie", { p_case, p_record }, { get: false }),
+        z.strictObject({ artifact_id: z.uuid(), scheduled_for: z.iso.datetime({ offset: true }) })
+      );
+    const before = await authorize(false);
+    const object = await settleStaffCommand(
+      createFoundationServiceApi().rpc(
+        "viewing_selfie_object",
+        { p_case, p_artifact: before.artifact_id },
+        { get: false }
+      ),
+      z.strictObject({
+        case_id: z.uuid(),
+        object_key: key,
+        sha256: digest,
+        size_bytes: z.number().int().positive().max(20000000),
+      })
+    );
+    const bytes = await readEncryptedEvidence(object, object.case_id);
+    imageMime.parse(detectMimeFromMagicBytes(bytes));
+    const after = await authorize(true);
+    if (before.artifact_id !== after.artifact_id || before.scheduled_for !== after.scheduled_for)
+      throw new FoundationStaffCommandError(
+        409,
+        "The appointment changed. Reload before continuing."
+      );
+    return evidenceViewResponse(bytes);
+  });
 }

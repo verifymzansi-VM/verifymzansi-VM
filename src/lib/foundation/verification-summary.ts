@@ -33,13 +33,21 @@ export async function buildVerificationSummary(
   api: FoundationAuthenticatedApi,
   now: number = Date.now()
 ): Promise<VerificationSummary> {
-  const posts = await listRestoredOwnerPosts(api, "business");
+  const [businessesList, listings] = await Promise.all([
+    listRestoredOwnerPosts(api, "business"),
+    listRestoredOwnerPosts(api, "listing"),
+  ]);
+  const posts = [
+    ...businessesList,
+    ...listings.filter((p) => p.kind === "listing" && p.status === "live"),
+  ];
   const eligible = posts.filter((post) => !post.deletes_at && !NOT_ELIGIBLE.has(post.status));
   const read = eligible.slice(0, SUMMARY_READ);
   const checks = await Promise.all(read.map((post) => readMyBusinessChecks(api, post.id)));
   const businesses = read.map((post, index) => {
     const { business, stickers, cases } = checks[index];
     return {
+      listing: post.kind === "listing",
       id: post.id,
       name: business.name?.trim() || post.content.title?.trim() || "Your business",
       public: post.status === "live",
@@ -69,7 +77,7 @@ export const readMyVerificationSummary = cache(async (): Promise<VerificationSum
 export function unbadgedBusinessIds(summary: VerificationSummary): string[] {
   const idle = (s: CheckStatus) => !s.earned && s.state !== "in_review" && s.state !== "needs_you";
   return summary.businesses
-    .filter((b) => b.public && idle(b.cipc) && idle(b.seen))
+    .filter((b) => !b.listing && b.public && idle(b.cipc) && idle(b.seen))
     .map((b) => b.id);
 }
 

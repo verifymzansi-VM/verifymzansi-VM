@@ -19,7 +19,7 @@ import {
   type StorefrontSummary,
 } from "../presentation/storefront";
 import type { FoundationPublicPostCore } from "./public-post-contract";
-import { readPublicBusinessStickers } from "./business-seen";
+import { readPublicBusinessSeen, readPublicBusinessStickers } from "./business-seen";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
 import type {
   LinkedBusinessRecord,
@@ -166,7 +166,11 @@ export async function restoredSharePreview(kind: FoundationPublicPostCore["kind"
 
 export const restoredListingDetail = cache(async (id: string) => {
   const post = await restoredPublicDetail(id);
-  return post?.kind === "listing" ? restoredPublicRow(post, post) : null;
+  if (post?.kind !== "listing") return null;
+  const viewed = await readPublicBusinessSeen(foundationServerPublicApi(), [id]).catch(
+    () => new Map<string, never>()
+  );
+  return { ...restoredPublicRow(post, post), ...viewed.get(id) };
 });
 
 export const restoredBusinessDetail = cache(async (id: string) => {

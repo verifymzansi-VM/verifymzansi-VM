@@ -12,7 +12,7 @@ begin
   if subject is null then raise exception 'business check unavailable' using errcode='PT404';end if;
   perform internal.lock_verification_subject(subject);
   perform p.id from private.posts p join private.frontend_business_checks b on b.business_id=p.id
-    where b.id=p_case and p.owner_id=subject and p.kind='business' for update of p;
+    where b.id=p_case and p.owner_id=subject and p.kind in ('business','listing') for update of p;
   if not found then raise exception 'business owner changed' using errcode='PT409';end if;
   perform 1 from private.evidence_cases e where e.id=p_case and e.subject_id=subject and e.status='open' for update;
   if not found then raise exception 'business check is no longer open' using errcode='PT409';end if;

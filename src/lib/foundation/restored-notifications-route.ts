@@ -278,7 +278,14 @@ function presentedNotification(n: z.infer<typeof row>) {
             "/dashboard/businesses/" + n.post_id + "/verification",
             "info",
           ]
-        : [check.title, check.message, "/verification", check.tone],
+        : [
+            check.title,
+            check.message,
+            n.post_id && n.check_kind
+              ? `/dashboard/businesses/${n.post_id}/verification?check=${n.check_kind === "seen" ? "seen" : "cipc"}`
+              : "/verification",
+            check.tone,
+          ],
     sticker_renewal_reminder: [
       "Your badge needs renewing soon",
       `${renewedBadge} on ${postName(n.post_title, "one of your businesses")} ends ${badgeEnds ? `on ${badgeEnds} (South African time)` : "soon"}. Renew it from its verification page so it does not lapse.`,

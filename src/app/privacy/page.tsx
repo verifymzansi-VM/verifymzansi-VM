@@ -68,7 +68,7 @@ export default function PrivacyPolicyPage() {
     {
       dataType: "Business verification files",
       purpose:
-        "CIPC registered and Seen by VerifyMzansi checks: CIPC documents, applicant and director IDs, call notes and visit photos",
+        "CIPC registered and Viewed by VerifyMzansi checks: CIPC documents, applicant and director IDs, call notes and visit photos",
       recipients: "Restricted business-verification reviewers; never public",
       retention:
         "Business check files expire within 30 days of upload even without a decision. Holds may delay deletion. Call notes are deleted 30 days after the decision. The verified company name, number and role can be reused on the same account until expiry, even if you remove a post. Badges last 12 months. We delete the check record 12 months after the badge ends or once older checks of the business are gone.",
@@ -138,7 +138,7 @@ export default function PrivacyPolicyPage() {
       content: [
         "ID numbers, ID document images, selfies, phone numbers, and location data are used to run verification checks, reduce fraud, review account safety, and support legal compliance.",
         "We check IDs in one of two ways, which we set: our own staff review them, or Didit, our independent verification partner, checks your ID and face. Didit also notes the network address and kind of device used for the check, which we compare with where the check started. On the ID step we tell you when Didit is used and ask for your consent first. Didit's result may be applied automatically; if it declines you, you can ask a person to look again within 5 days. We do not check IDs against Home Affairs or run criminal or credit checks.",
-        "Businesses can also ask for two optional verification badges. CIPC registered: we check CIPC's records that the company is In Business and that the person running the profile is a director or confirmed representative. Seen by VerifyMzansi: we see the business operating, in person or on a live video call. Without these badges, business-profile signals refer only to the person running the profile.",
+        "Businesses can also ask for two optional verification badges. CIPC registered: we check CIPC's records that the company is In Business and that the person running the profile is a director or confirmed representative. Viewed by VerifyMzansi: we view the business in person or the business or Market item on a WhatsApp video call. During your appointment the assigned verifier uses your verified phone number and compares your face with the selfie from your reviewed account. We log selfie access and do not record calls. Without these badges, business-profile signals refer only to the person running the profile.",
         "Verification does not guarantee that a person, business profile, product, rental, event, job, or transaction is safe. It only means specific platform checks were completed or reviewed.",
       ],
     },

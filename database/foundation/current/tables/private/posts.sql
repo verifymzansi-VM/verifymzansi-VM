@@ -66,6 +66,7 @@ CREATE CONSTRAINT TRIGGER core_post_price_category AFTER INSERT OR UPDATE ON pri
 CREATE TRIGGER frontend_edit_copy_created AFTER INSERT ON private.posts FOR EACH ROW EXECUTE FUNCTION internal.frontend_edit_copy_created();
 CREATE TRIGGER guard_frontend_content_hold BEFORE INSERT OR UPDATE ON private.posts FOR EACH ROW EXECUTE FUNCTION internal.guard_frontend_content_hold();
 CREATE TRIGGER guard_frontend_content_hold_delete BEFORE DELETE ON private.posts FOR EACH ROW EXECUTE FUNCTION internal.guard_frontend_content_hold_delete();
+CREATE TRIGGER keep_business_viewing BEFORE DELETE ON private.posts FOR EACH ROW WHEN (old.kind = 'business'::text) EXECUTE FUNCTION internal.repost_viewing();
 CREATE CONSTRAINT TRIGGER listing_attributes_category AFTER INSERT OR UPDATE ON private.posts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION internal.listing_attributes_category_guard();
 CREATE TRIGGER post_activity_guard BEFORE INSERT OR UPDATE OF category_key, activity_key ON private.posts FOR EACH ROW EXECUTE FUNCTION internal.post_activity_guard();
 CREATE TRIGGER post_edit_link BEFORE INSERT OR UPDATE ON private.posts FOR EACH ROW EXECUTE FUNCTION internal.post_edit_guard();
@@ -73,5 +74,6 @@ CREATE TRIGGER post_lifecycle_clock BEFORE INSERT OR UPDATE OF status ON private
 CREATE TRIGGER post_status_clock BEFORE UPDATE OF status ON private.posts FOR EACH ROW EXECUTE FUNCTION internal.post_status_clock();
 CREATE TRIGGER posting_terms_submission_guard BEFORE INSERT OR UPDATE OF status ON private.posts FOR EACH ROW EXECUTE FUNCTION internal.guard_posting_terms_submission();
 CREATE TRIGGER posts_release_activation BEFORE DELETE ON private.posts FOR EACH ROW EXECUTE FUNCTION internal.release_activation_on_post_delete();
+CREATE TRIGGER restore_business_viewing AFTER UPDATE OF status ON private.posts FOR EACH ROW WHEN (new.kind = 'business'::text) EXECUTE FUNCTION internal.repost_viewing();
 CREATE TRIGGER video_length_submission_guard BEFORE INSERT OR UPDATE OF status ON private.posts FOR EACH ROW EXECUTE FUNCTION internal.guard_video_length_submission();
 revoke all on private.posts from public;

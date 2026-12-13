@@ -8,11 +8,10 @@ CREATE OR REPLACE FUNCTION internal.check_seen_conflict(x private.frontend_busin
 AS $function$
 begin
   perform internal.validate_seen_hour(t);
-  perform pg_advisory_xact_lock(hashtextextended(verifier::text,9325));
-  if exists(select 1 from private.frontend_business_checks b where b.id<>x.id and b.kind='seen'
-    and b.status in ('pending','info_requested') and (b.assigned_to=verifier or b.owner_id=x.owner_id)
-    and b.scheduled_for>t-interval '1 hour' and b.scheduled_for<t+interval '1 hour')
-    then raise exception 'appointment conflict' using errcode='PT409';end if;
+  perform pg_advisory_xact_lock(9325,(extract(epoch from t)/3600)::integer);
+  if t=any(internal.unavailable_viewing_hours(x.owner_id,verifier,x.id)) then
+    raise exception 'appointment conflict' using errcode='PT409';
+  end if;
 end$function$;
 alter function internal.check_seen_conflict(private.frontend_business_checks,uuid,timestamp with time zone) owner to postgres;
 revoke all on function internal.check_seen_conflict(private.frontend_business_checks,uuid,timestamp with time zone) from public;

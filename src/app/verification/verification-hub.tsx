@@ -108,9 +108,9 @@ async function readSummary(signal: AbortSignal): Promise<Load> {
 /** How many businesses hold a badge kind, for the strip at the top. */
 function businessEarned(summary: VerificationSummary | null, kind: BusinessCheckKind) {
   if (!summary?.businesses.length) return { earned: false, text: "Not yet" };
-  const list = summary.businesses;
+  const list = summary.businesses.filter((b) => kind === "seen" || !b.listing);
   const earned = list.filter((b) => b[kind].earned).length;
-  if (earned === list.length) return { earned: true, text: "Earned" };
+  if (list.length && earned === list.length) return { earned: true, text: "Earned" };
   if (earned > 0) return { earned: true, text: `Earned on ${earned} of ${list.length}` };
   if (list.some((b) => b[kind].state === "needs_you")) return { earned: false, text: "Needs you" };
   if (list.some((b) => b[kind].state === "in_review")) return { earned: false, text: "In review" };
@@ -236,7 +236,7 @@ export function VerificationHub({
 
       <div>
         <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Your businesses
+          Your businesses and items
         </h3>
         <div className="mt-2">
           <BusinessSection load={load} idReviewed={idReviewed} />
@@ -279,9 +279,12 @@ function BusinessSection({ load, idReviewed }: { load: Load; idReviewed: boolean
       <div className="rounded-xl border-2 border-dashed border-border p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold text-foreground">
           <Building2 aria-hidden="true" className="h-4 w-4" />
-          CIPC and Seen badges are for businesses
+          Verify a business or an item
         </p>
-        <p className="mt-1 text-muted-foreground">Create a business profile to apply for them.</p>
+        <p className="mt-1 text-muted-foreground">
+          Book a video call from a live Market post or business profile. Only the company check
+          needs CIPC registration.
+        </p>
         <Link
           href="/post/create-business"
           prefetch={false}
@@ -305,7 +308,9 @@ function BusinessSection({ load, idReviewed }: { load: Load; idReviewed: boolean
               {!business.public ? <Chip label="Not public yet" tone="muted" /> : null}
             </div>
             <ul className="mt-2 divide-y divide-border/70">
-              <CheckRow businessId={business.id} kind="cipc" status={business.cipc} />
+              {!business.listing && (
+                <CheckRow businessId={business.id} kind="cipc" status={business.cipc} />
+              )}
               <CheckRow businessId={business.id} kind="seen" status={business.seen} />
             </ul>
           </li>
@@ -315,7 +320,7 @@ function BusinessSection({ load, idReviewed }: { load: Load; idReviewed: boolean
         <p className="text-sm text-muted-foreground">
           Showing {summary.businesses.length} of {summary.total}.{" "}
           <Link
-            href="/dashboard/listings?area=MZANSI_BUSINESS"
+            href="/dashboard/listings"
             prefetch={false}
             className="font-semibold text-link underline-offset-4 hover:underline"
           >
@@ -350,7 +355,7 @@ function CheckRow({
       <Chip {...checkChip(status)} />
       {action ? (
         <Link
-          href={`/dashboard/businesses/${businessId}/verification`}
+          href={`/dashboard/businesses/${businessId}/verification?check=${kind}`}
           prefetch={false}
           aria-label={`${action}: ${name}`}
           className="inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

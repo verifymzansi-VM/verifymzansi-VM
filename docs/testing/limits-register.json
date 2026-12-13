@@ -6373,6 +6373,11 @@
           "file": "database/foundation/current/functions/internal/validate_seen_hour.sql",
           "symbol": "internal.validate_seen_hour",
           "contains": "extract(hour from t at time zone 'Africa/Johannesburg') not between 10 and 16"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/unavailable_viewing_hours.sql",
+          "symbol": "internal.unavailable_viewing_hours",
+          "contains": "extract(hour from h at time zone 'Africa/Johannesburg') between 10 and 16"
         }
       ],
       "tests": [

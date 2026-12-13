@@ -10,7 +10,7 @@ AS $function$
 declare actor uuid:=internal.price_draft_actor();now_at timestamptz;current_case private.frontend_business_checks;
 begin
   perform internal.lock_verification_subject(actor);
-  perform 1 from private.posts p where p.id=p_business and p.owner_id=actor and p.kind='business' for update;
+  perform 1 from private.posts p where p.id=p_business and p.owner_id=actor and p.kind in ('business','listing') for update;
   if not found then raise exception 'business unavailable for this member' using errcode='PT404';end if;
   perform 1 from private.evidence_cases e where e.id=p_case and e.subject_id=actor and e.status='open' for update;
   if not found then raise exception 'no open check' using errcode='PT409';end if;

@@ -4,12 +4,17 @@ import { z } from "zod";
 import { isBookable, PREMISES_TYPES } from "@/lib/business-verification/seen";
 import { createLogger } from "@/lib/utils/logger";
 import { handleFoundationOwnerRoute } from "@/lib/foundation/owner-route";
-import { settleStaffCommand, staffCommandRefusal } from "@/lib/foundation/staff-command";
-import { currentBusinessClaim } from "@/lib/foundation/business-seen";
+import {
+  FoundationStaffCommandError,
+  settleStaffCommand,
+  staffCommandRefusal,
+} from "@/lib/foundation/staff-command";
+import { currentBusinessClaim, readStaffSeenCase } from "@/lib/foundation/business-seen";
 
 const log = createLogger("AdminBusinessVerificationVisit");
 
 const schema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("claim") }),
   z.object({
     action: z.literal("schedule"),
     expectedUpdatedAt: z.string().min(10).max(64),
@@ -22,7 +27,7 @@ const schema = z.discriminatedUnion("action", [
     identityConfirmed: z.boolean(),
     signage: z.boolean(),
     productsSeen: z.string().trim().min(3).max(500),
-    premisesType: z.enum(PREMISES_TYPES),
+    premisesType: z.enum(PREMISES_TYPES).nullable(),
     notes: z.string().trim().max(1000).nullable(),
     /** Visits: the town or city where the business was seen (public on the sticker). */
     city: z.string().trim().max(80).nullable().optional(),
@@ -66,6 +71,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
       const id = z.uuid().parse((await params).id);
       const input = schema.parse(payload);
+      if (input.action === "claim") {
+        const item = await readStaffSeenCase(api, id);
+        if (!item || item.status !== "pending" || item.seen.report?.by === caller?.accountId)
+          throw new FoundationStaffCommandError(
+            409,
+            "Choose a pending viewing that another person has not already claimed."
+          );
+        const claim = await settleStaffCommand(
+          api.rpc("claim_evidence_case", { p_case_id: id }, { get: false }),
+          z.object({ case_id: z.literal(id) })
+        );
+        return { ok: claim.case_id === id };
+      }
       const expected = z.iso.datetime({ offset: true }).parse(input.expectedUpdatedAt);
       if (!caller) throw new Error("Verified reviewer required");
       let rpc;

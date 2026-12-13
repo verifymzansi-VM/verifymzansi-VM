@@ -100,7 +100,7 @@ const CHECKS = {
     "Phone number verified",
     "SA ID or SA passport and a selfie reviewed by our team or Didit, our independent verification partner",
     "Every post reviewed before it goes live",
-    "Badges show what we reviewed and when: ID reviewed, CIPC registered, Seen by VerifyMzansi",
+    "Badges show what we reviewed and when: ID reviewed, CIPC registered, Viewed by VerifyMzansi",
   ],
   no: [
     "We only visit a business (in person or on live video) if it asks for the Seen badge",

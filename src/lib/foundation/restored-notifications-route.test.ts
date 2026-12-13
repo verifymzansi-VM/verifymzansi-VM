@@ -330,19 +330,23 @@ it("says which badge a business check notice is about and what happened, and lin
   );
   expect(response.status).toBe(200);
   const shown = (await response.json()).notifications as Array<Record<string, string>>;
-  expect(shown.map((n) => n.href)).toEqual(Array(8).fill("/verification"));
+  expect(shown.map((n) => n.href)).toEqual(
+    ["seen", "cipc", "cipc", "seen", "cipc", "seen", "seen", null].map((kind) =>
+      kind ? `/dashboard/businesses/${business}/verification?check=${kind}` : "/verification"
+    )
+  );
   expect(shown.map((n) => [n.title, n.type])).toEqual([
-    ["Seen by VerifyMzansi badge approved", "success"],
+    ["Viewed by VerifyMzansi badge approved", "success"],
     ["CIPC registered check not approved", "warning"],
     ["CIPC registered badge approved", "success"],
-    ["Seen by VerifyMzansi check booked", "info"],
+    ["Viewed by VerifyMzansi check booked", "info"],
     ["Message about your CIPC registered check", "info"],
-    ["Seen by VerifyMzansi badge removed", "warning"],
-    ["Seen by VerifyMzansi booking changed", "warning"],
+    ["Viewed by VerifyMzansi badge removed", "warning"],
+    ["Viewed by VerifyMzansi booking changed", "warning"],
     ["Business verification update", "info"],
   ]);
   expect(shown[0].message).toBe(
-    "\u201cNdlovu Plumbing\u201d now shows the Seen by VerifyMzansi badge."
+    "\u201cNdlovu Plumbing\u201d now shows the Viewed by VerifyMzansi badge."
   );
   expect(shown[2].message).toContain("linked to your main company profile");
   // 10:00 in South Africa.

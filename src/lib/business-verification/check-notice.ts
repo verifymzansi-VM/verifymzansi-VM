@@ -25,7 +25,7 @@ export interface BusinessCheckNotice {
 
 /** The badge a check earns, as members see it. */
 export function businessCheckBadge(kind: BusinessCheckKind): string {
-  return kind === "seen" ? "Seen by VerifyMzansi" : "CIPC registered";
+  return kind === "seen" ? "Viewed by VerifyMzansi" : "CIPC registered";
 }
 
 /** A time in South African time, e.g. "Fri 18 Dec 2026, 10:00". */

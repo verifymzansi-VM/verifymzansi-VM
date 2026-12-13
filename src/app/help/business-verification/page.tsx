@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: "Business verification",
   alternates: { canonical: "/help/business-verification" },
   description:
-    "What the ID reviewed, CIPC registered and Seen by VerifyMzansi badges mean, and how to get them.",
+    "What the ID reviewed, CIPC registered and Viewed by VerifyMzansi badges mean, and how to get them.",
 };
 
 const PATCHES: { kind: TrustPatchKind; name: string; means: string; not: string }[] = [
@@ -32,9 +32,9 @@ const PATCHES: { kind: TrustPatchKind; name: string; means: string; not: string 
   },
   {
     kind: "seen",
-    name: "Seen by VerifyMzansi",
+    name: "Viewed by VerifyMzansi",
     means:
-      "We saw the business operating — in person or on a live video call — including its premises, stock or work. Open to every business, registered or not.",
+      "We viewed this business or this specific Market item. Anyone with a reviewed account can book without CIPC registration.",
     not: "It is not a quality rating or a guarantee.",
   },
 ];
@@ -153,15 +153,24 @@ export default function BusinessVerificationHelpPage() {
           <section aria-labelledby="seen-title">
             <SectionHeading
               id="seen-title"
-              title="Getting seen"
+              title="Book a viewing"
               lede="Choose one date and a one-hour slot for video or a visit to your saved address. If visits are unavailable, request an alert. We’ll confirm your hour or suggest another for you to accept."
             />
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              Have your premises, stock or recent work ready to show, and your ID card — the
-              verifier checks it matches the name on your reviewed ID. Calls are not recorded.
-              Photos and screenshots are taken only with your consent, stay private, and are deleted
-              within 30 days of upload unless a hold applies. Your profile shows only the city we
-              visited.
+              We call your verified number on WhatsApp. We compare your face with your account
+              selfie before you show the business or item. You don’t need to show ID on video. If
+              the faces don’t match, we stop. Another reviewer checks the report before approval. We
+              don’t record calls.
+            </p>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              A business badge can return when you repost the same business with matching details on
+              the same account, until its original expiry. A Market badge is for one post only.
+              Changing the item or its photos needs a new check.
+            </p>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              For an in-person visit, have your ID ready. Photos and screenshots are taken only with
+              your consent, stay private, and are deleted within 30 days of upload unless a hold
+              applies. Your profile shows only the city we visited.
             </p>
           </section>
 
@@ -203,8 +212,8 @@ export default function BusinessVerificationHelpPage() {
                 street address appears only if you choose to show it.
               </li>
               <li>
-                The CIPC and Seen badges last 12 months. Send fresh documents to renew CIPC.
-                Renewing Seen needs a new visit or video call.
+                The CIPC and Viewed badges last 12 months. Send fresh documents to renew CIPC.
+                Renewing Viewed needs a new visit or video call.
               </li>
             </ul>
           </section>

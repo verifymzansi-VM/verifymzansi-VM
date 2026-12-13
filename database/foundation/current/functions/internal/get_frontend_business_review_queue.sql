@@ -31,7 +31,7 @@ begin
       'businessName',x.business_name,'ownerName',x.owner_name,'registrationNumber',x.registration_number,
       'red',case when x.conflict then 1 else 0 end,'amber',case when x.renewal then 1 else 0 end,
       'createdAt',x.created_at,'updatedAt',x.updated_at,'exceptionPending',x.exception_pending,'conflict',x.conflict,'renewal',x.renewal)
-    from labelled x where x.tab=p_tab or (p_tab<>'decided' and x.tab<>'decided' and x.mine)
+    from labelled x where x.tab=p_tab or (p_tab not in ('decided','visits') and x.tab<>'decided' and x.mine)
   )
   select jsonb_build_object('actor_id',actor,
     'counts',(select jsonb_object_agg(k,case when k='decided' then null else (seen->'counts'->>k)::bigint+(select count(*) from labelled where tab=k) end)

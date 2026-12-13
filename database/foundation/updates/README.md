@@ -97,6 +97,22 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Video bookings, 12 December 2026
+
+`20261212205735_viewed_bookings.sql` is pending owner approval. Deploy the
+website first and apply this update immediately in a coordinated verification
+window, after the business verification update. Older strict readers cannot
+consume the extra booking fields. Confirm that the team uses a dedicated
+WhatsApp number. The booking pool counts distinct active staff who can claim and
+review evidence. One-hour slots start at 10:00 through 16:00 SAST within 30
+days. Requests and proposals reserve capacity.
+
+Verify using the business verification and business check retention suites. A
+new business approval can move to a matching repost by the same owner after
+deletion. The original expiry stays in force. Item approvals remain tied to the
+post and its reviewed content. Existing approvals stay on their post. Pending
+legacy video reports without a selfie comparison need a fresh call.
+
 ## CIPC BizPortal review, 12 December 2026
 
 `20261212203425_cipc_bizportal_review.sql` is pending owner approval. **Apply
@@ -126,8 +142,8 @@ backend.
   including pending files. Legal and fraud holds still defer physical deletion.
   Confirm worker health and deletion receipts after rollout.
 - Video calls start enabled. Senior staff open cities in Admin → Verify
-  businesses → Visits. Subscribers get one in-app notice. Appointments use 08:00
-  to 18:00 South African time over the next 60 days.
+  businesses → Visits. Subscribers get one in-app notice. Appointments use 10:00
+  to 17:00 South African time over the next 30 days.
 - Local coverage includes `scripts/test-foundation-business-verification.mjs`
   and the business check retention suite. Test the full upload and deletion
   cycle with synthetic documents in staging before release.
@@ -10669,5 +10685,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
 - `20261212152416_business_verification.sql`: pending
 
 - `20261212203425_cipc_bizportal_review.sql`: pending
+- `20261212205735_viewed_bookings.sql`: pending
 
 <!-- applied-register:end -->

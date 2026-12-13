@@ -62,8 +62,8 @@ const REASONS: Array<{ code: string; label: string; note: string }> = [
 const SEEN_REASONS: typeof REASONS = [
   {
     code: "visit_not_confirmed",
-    label: "Couldn't confirm the business",
-    note: "We couldn't confirm the business on the check. You can book a new check when you're ready.",
+    label: "Couldn't confirm the viewing",
+    note: "We couldn’t confirm what was shown during the viewing. You can book a new check when you're ready.",
   },
   { code: "other", label: "Other", note: "" },
 ];
@@ -656,8 +656,112 @@ export function CaseReview({
   const [, startTransition] = useTransition();
   const refresh = () => startTransition(() => router.refresh());
   const [opened, setOpened] = useState<string[]>([]);
-  const { blocked, blockedReason } = useQueueClaim("business_verification", detail.id);
+  const { blocked, blockedReason, heldByOther } = useQueueClaim("business_verification", detail.id);
+  const [claiming, setClaiming] = useState(false);
+  const [claimError, setClaimError] = useState("");
   const open = detail.status === "pending" || detail.status === "info_requested";
+
+  if (detail.kind === "seen" && detail.seen) {
+    const seen = detail.seen as SeenState;
+    const assigned = seen.assignedTo === viewerId && !seen.report;
+    const needClaim =
+      open && blocked && !assigned && seen.report?.by !== viewerId && detail.status === "pending";
+    const listing = seen.postKind === "listing";
+    const claim = async () => {
+      setClaiming(true);
+      setClaimError("");
+      try {
+        await postJson("/api/admin/business-verification/" + detail.id + "/visit", {
+          action: "claim",
+        });
+        refresh();
+      } catch {
+        setClaimError("Could not claim this booking. Refresh and try again.");
+      } finally {
+        setClaiming(false);
+      }
+    };
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <Section title={seen.method === "video" ? "WhatsApp video call" : "In-person visit"}>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm">
+            <span>
+              {[detail.owner.displayName, detail.business?.location_city]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {detail.business?.status === "live" && (
+              <a
+                className="font-medium text-link underline"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={(listing ? "/listing/" : "/mzansi-business/") + detail.business.id}
+              >
+                Open {listing ? "item" : "business"} ↗
+              </a>
+            )}
+            <ClaimBadge type="business_verification" id={detail.id} />
+          </div>
+          {needClaim ? (
+            <div className="space-y-2 text-sm">
+              {heldByOther ? (
+                <p>{blockedReason}</p>
+              ) : (
+                <Button disabled={claiming} onClick={claim}>
+                  Claim this viewing
+                </Button>
+              )}
+              {claimError && <p role="alert">{claimError}</p>}
+            </div>
+          ) : (
+            <SeenPanel
+              caseId={detail.id}
+              updatedAt={detail.updatedAt}
+              seen={seen}
+              ownerLegalName={detail.owner.legalName}
+              viewerId={viewerId}
+              blocked={blocked && !assigned}
+              open={detail.status === "pending"}
+              onDone={refresh}
+            />
+          )}
+        </Section>
+        {detail.files.length > 0 && (
+          <details>
+            <summary className="cursor-pointer font-medium">
+              Private files ({detail.files.length})
+            </summary>
+            <ul>
+              {detail.files.map((f) => (
+                <FileViewer key={f.id} file={f} onOpened={() => {}} />
+              ))}
+            </ul>
+          </details>
+        )}
+        {(!open || (!needClaim && seen.report && seen.report.by !== viewerId)) && (
+          <Section title="Decision">
+            <Decide
+              key={detail.updatedAt}
+              detail={detail}
+              viewerId={viewerId}
+              canDecideSenior={canDecideSenior}
+              blocked={blocked}
+              unread={0}
+              onDone={refresh}
+            />
+          </Section>
+        )}
+        {open && !needClaim && !seen.report && (
+          <details open={detail.status === "info_requested"}>
+            <summary className="cursor-pointer font-medium">
+              Messages ({detail.messages.length})
+            </summary>
+            <Messages detail={detail} onDone={refresh} />
+          </details>
+        )}
+      </div>
+    );
+  }
 
   const files = detail.files.filter((file) => !open || file.kind !== "admin_copy");
   const required = [
@@ -755,22 +859,6 @@ export function CaseReview({
                 </li>
               ))}
             </ul>
-          </Section>
-        )}
-        {detail.kind === "seen" && (
-          <Section
-            title={(detail.seen as SeenState | null)?.method === "visit" ? "Visit" : "Video check"}
-          >
-            <SeenPanel
-              caseId={detail.id}
-              updatedAt={detail.updatedAt}
-              seen={(detail.seen ?? { method: "video" }) as SeenState}
-              ownerLegalName={detail.owner.legalName}
-              viewerId={viewerId}
-              blocked={blocked}
-              open={open}
-              onDone={refresh}
-            />
           </Section>
         )}
 

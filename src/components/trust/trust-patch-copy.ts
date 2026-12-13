@@ -11,7 +11,8 @@ export const TRUST_PATCH_COPY: Record<TrustPatchKind, { name: string; meaning: s
     meaning: "In Business on CIPC's own records, managed by a director or company representative.",
   },
   seen: {
-    name: "Seen by VerifyMzansi",
-    meaning: "We saw the business operating, in person or on a live video call.",
+    name: "Viewed by VerifyMzansi",
+    meaning:
+      "We viewed this business or this specific item. A business badge covers the business only.",
   },
 };

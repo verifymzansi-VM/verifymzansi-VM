@@ -39,7 +39,7 @@ export function VisitAlert({
   return (
     <div className="rounded-xl bg-muted p-3 text-sm">
       <p>
-        Only video calls are available in {area.city}.{" "}
+        Want an in-person visit in {area.city}?{" "}
         {area.alert ? "We’ll notify you here when visits open." : ""}
       </p>
       <Button
@@ -73,6 +73,8 @@ export function BookingStatus({
   businessId: string;
   item: {
     id: string;
+    reported?: boolean;
+    seenMethod?: string | null;
     seenScheduledFor?: string | null;
     requestedFor?: string | null;
     proposedFor?: string | null;
@@ -102,13 +104,28 @@ export function BookingStatus({
   }
   return (
     <div className="space-y-2 text-sm">
-      <p>
-        {item.seenScheduledFor
-          ? "Booked for " + formatAppointment(item.seenScheduledFor)
-          : item.requestedFor
-            ? "Requested " + formatAppointment(item.requestedFor) + ". Awaiting confirmation."
-            : "Waiting for a time from our team."}
-      </p>
+      {item.reported ? (
+        <p role="status">
+          In review · The verifier sent the report. We’ll notify you of the decision.
+        </p>
+      ) : (
+        <>
+          {" "}
+          <p>
+            {item.seenScheduledFor
+              ? "Booked for " + formatAppointment(item.seenScheduledFor)
+              : item.requestedFor
+                ? "Requested " + formatAppointment(item.requestedFor) + ". Awaiting confirmation."
+                : "Waiting for a time from our team."}
+          </p>
+          {item.seenMethod === "video" && item.seenScheduledFor && (
+            <p>
+              Look out for a WhatsApp video call on your verified number. Show your face first, then
+              what’s in this post. Keep your ID private.
+            </p>
+          )}
+        </>
+      )}
       {item.proposedFor && (
         <div className="space-y-2 rounded-xl border p-3">
           <p className="font-semibold">Our team suggests {formatAppointment(item.proposedFor)}</p>
@@ -137,9 +154,11 @@ export function BookingStatus({
 export function SeenRequest({
   businessId,
   onBooked,
+  listing = false,
   area,
 }: {
   businessId: string;
+  listing?: boolean;
   onBooked: () => void;
   area?: VisitArea;
 }) {
@@ -164,54 +183,64 @@ export function SeenRequest({
 
   return (
     <div className="space-y-4 text-sm">
-      <fieldset className="space-y-2">
-        <legend className="font-medium">How should we see your business?</legend>
-        {(
-          [
+      {!listing && area?.available && (
+        <fieldset className="space-y-2">
+          <legend className="font-medium">How should we see your business?</legend>
+          {(
             [
-              "video",
-              "Live video call",
-              "A short call where you show us your premises, stock or work. Works anywhere.",
-            ],
-            [
-              "visit",
-              "In-person visit",
-              area?.available
-                ? area.address
-                  ? "Visit " + area.address + ", " + area.city
-                  : "Add a street address to your business profile first."
-                : "Visits are not available in this area yet.",
-            ],
-          ] as const
-        ).map(([value, label, hint]) => (
-          <label
-            key={value}
-            aria-label={`${label}. ${hint}`}
-            className={cn(
-              "flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border p-3",
-              method === value && "border-link bg-muted"
-            )}
-          >
-            <input
-              type="radio"
-              name="seen-method"
-              value={value}
-              disabled={value === "visit" && !canVisit}
-              checked={method === value}
-              onChange={() => setMethod(value)}
-              className="mt-1 h-4 w-4 accent-brand-green-700"
-            />
-            <span>
-              <span className="font-medium">{label}</span>
-              <span className="block text-muted-foreground">{hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+              ["video", "Live video call", "Show your premises, stock or work on WhatsApp."],
+              [
+                "visit",
+                "In-person visit",
+                area?.available
+                  ? area.address
+                    ? "Visit " + area.address + ", " + area.city
+                    : "Add a street address to your business profile first."
+                  : "Visits are not available in this area yet.",
+              ],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <label
+              key={value}
+              aria-label={`${label}. ${hint}`}
+              className={cn(
+                "flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border p-3",
+                method === value && "border-link bg-muted"
+              )}
+            >
+              <input
+                type="radio"
+                name="seen-method"
+                value={value}
+                disabled={value === "visit" && !canVisit}
+                checked={method === value}
+                onChange={() => {
+                  setMethod(value);
+                  setConsent(false);
+                }}
+                className="mt-1 h-4 w-4 accent-brand-green-700"
+              />
+              <span>
+                <span className="font-medium">{label}</span>
+                <span className="block text-muted-foreground">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
 
-      <AppointmentPicker value={slot} onChange={setSlot} />
+      <p className="rounded-xl bg-muted p-3">
+        {listing
+          ? "Show this item on WhatsApp. The badge covers this post only."
+          : method === "video"
+            ? "Show your business on WhatsApp. Individual items need their own call."
+            : "This visit covers the business at your saved address."}
+      </p>
+      <AppointmentPicker unavailable={area?.unavailable} value={slot} onChange={setSlot} />
       <p className="text-muted-foreground">
-        We’ll confirm your hour or send a new time for you to accept.
+        We’ll confirm your hour or suggest another time.{" "}
+        {method === "video" &&
+          "We’ll compare your face with your account selfie. No ID document needed."}
       </p>
       <label className="flex min-h-11 cursor-pointer items-start gap-2.5">
         <input
@@ -221,16 +250,19 @@ export function SeenRequest({
           className="mt-1 h-4 w-4 accent-brand-green-700"
         />
         <span>
-          I agree that the verifier may take photos or screenshots of my business for this check.
+          {method === "video"
+            ? "I agree to a WhatsApp video call on my verified number, a selfie check and private screenshots of what I show."
+            : "I agree that the verifier may photograph my business for this check."}
           <span className="block text-muted-foreground">
-            Calls are not recorded. Photos are private and deleted within 30 days of upload, unless
-            a hold applies.
+            {method === "video"
+              ? "Calls aren’t recorded. Screenshots are deleted within 30 days unless a hold applies."
+              : "Photos stay private and are deleted within 30 days of upload unless a hold applies."}
           </span>
         </span>
       </label>
 
       <Button
-        className="h-11"
+        className="h-11 w-full sm:w-auto"
         disabled={busy || !consent || !slot || (method === "visit" && !canVisit)}
         onClick={book}
       >

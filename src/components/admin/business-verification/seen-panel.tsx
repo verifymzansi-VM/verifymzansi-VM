@@ -1,5 +1,6 @@
 "use client";
 
+import { VideoCall } from "./video-call";
 import { useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
 
@@ -89,7 +90,10 @@ export function SeenPanel({
   const myPhotos = (seen.photos ?? []).filter((p) => p.by === viewerId).length;
   const photoCount = (seen.photos ?? []).length;
   const raw = seen.slots?.[0];
-  const requested = raw && isBookable(raw) ? raw : undefined;
+  const requested =
+    raw && isBookable(raw) && !seen.unavailable?.some((t) => Date.parse(t) === Date.parse(raw))
+      ? raw
+      : undefined;
   const slots =
     raw && raw.endsWith(".000Z") ? formatAppointment(raw) : (seen.slots ?? []).join(" · ");
   const schedule = (scheduledFor: string) =>
@@ -142,21 +146,25 @@ export function SeenPanel({
   return (
     <div className="space-y-4 text-sm">
       <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1">
-        <dt className="text-muted-foreground">Method</dt>
-        <dd>{seen.method === "visit" ? "In-person visit" : "Live video call"}</dd>
+        {(!open || seen.method === "visit") && (
+          <>
+            <dt className="text-muted-foreground">Method</dt>
+            <dd>{seen.method === "visit" ? "In-person visit" : "Live video call"}</dd>
+          </>
+        )}
         {seen.address && (
           <>
             <dt className="text-muted-foreground">Address</dt>
             <dd>{seen.address}</dd>
           </>
         )}
-        {(open || slots) && (
+        {!seen.scheduledFor && (open || slots) && (
           <>
             <dt className="text-muted-foreground">Requested hour</dt>
             <dd>{slots || "—"}</dd>
           </>
         )}
-        {(open || seen.scheduledFor) && (
+        {((open && seen.method === "visit") || seen.scheduledFor) && (
           <>
             <dt className="text-muted-foreground">Booked</dt>
             <dd>
@@ -165,7 +173,7 @@ export function SeenPanel({
             </dd>
           </>
         )}
-        {(open || photoCount > 0) && (
+        {((open && seen.method === "visit") || photoCount > 0) && (
           <>
             <dt className="text-muted-foreground">Photos</dt>
             <dd>{photoCount}</dd>
@@ -184,7 +192,7 @@ export function SeenPanel({
               Waiting for the applicant to accept {formatAppointment(seen.proposedFor)}.
             </p>
           )}
-          {!seen.scheduledFor && requested && (
+          {!seen.scheduledFor && !seen.proposedFor && requested && (
             <Button disabled={blocked || !!busy} onClick={() => schedule(requested)}>
               Accept requested hour
             </Button>
@@ -193,6 +201,7 @@ export function SeenPanel({
             <summary className="cursor-pointer font-medium">Suggest a different time</summary>
             <div className="mt-3 space-y-3">
               <AppointmentPicker
+                unavailable={seen.unavailable}
                 value={when}
                 onChange={setWhen}
                 initialDay={requested?.slice(0, 10)}
@@ -219,7 +228,30 @@ export function SeenPanel({
         </div>
       )}
 
-      {open && mine && !seen.report && (
+      {open && mine && !seen.report && seen.method === "video" && seen.scheduledFor && (
+        <VideoCall
+          key={seen.scheduledFor}
+          caseId={caseId}
+          phone={seen.callPhone}
+          scheduledFor={seen.scheduledFor}
+          disabled={blocked || !!busy}
+          submit={(matched, description) =>
+            run("report", () =>
+              post("/api/admin/business-verification/" + caseId + "/visit", {
+                action: "report",
+                expectedUpdatedAt: updatedAt,
+                outcome: matched ? "seen" : "not_confirmed",
+                identityConfirmed: matched,
+                signage: false,
+                productsSeen: description,
+                premisesType: null,
+                notes: null,
+              })
+            )
+          }
+        />
+      )}
+      {open && mine && !seen.report && seen.method === "visit" && (
         <>
           <div className="space-y-1">
             <Label htmlFor="seen-photo" className="flex items-center gap-1.5">
@@ -369,14 +401,18 @@ export function SeenPanel({
       {seen.report && (
         <div className="rounded-xl border p-3">
           <p className="font-medium">
-            Report: {seen.report.outcome === "seen" ? "business seen" : "could not confirm"}
+            Report: {seen.report.outcome === "seen" ? "viewing complete" : "could not confirm"}
             {seen.report.by === viewerId ? " (yours — another staff member approves)" : ""}
           </p>
-          <p>
-            ID matched owner: {seen.report.identityConfirmed ? "yes" : "no"} · Signage:{" "}
-            {seen.report.signage ? "yes" : "no"}
-          </p>
-          <p>Premises: {PREMISES_LABELS[seen.report.premisesType]}</p>
+          {seen.method === "video" ? (
+            <p>Account selfie · {seen.report.identityConfirmed ? "Matched" : "No match"}</p>
+          ) : (
+            <p>
+              ID matched owner: {seen.report.identityConfirmed ? "yes" : "no"} · Signage:{" "}
+              {seen.report.signage ? "yes" : "no"}
+            </p>
+          )}
+          {seen.report.premisesType && <p>Premises: {PREMISES_LABELS[seen.report.premisesType]}</p>}
           <p>Seen: {seen.report.productsSeen}</p>
           {seen.report.notes && <p className="text-muted-foreground">{seen.report.notes}</p>}
         </div>

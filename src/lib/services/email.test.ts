@@ -246,9 +246,9 @@ describe("email service", () => {
       }
     );
     const [booked] = mockSend.mock.calls.at(-1)!;
-    expect(booked.subject).toBe("Seen by VerifyMzansi check booked");
+    expect(booked.subject).toBe("Viewed by VerifyMzansi check booked");
     expect(booked.text).toMatch(
-      /^Seen by VerifyMzansi check booked\n\nYour Seen by VerifyMzansi check for \u201cNdlovu Plumbing\u201d is booked for .*18 Dec 2026.*10:00 \(South African time\)\.\n\nSign in to view the details: https:\/\/verifymzansi\.com\/verification$/
+      /^Viewed by VerifyMzansi check booked\n\nYour Viewed by VerifyMzansi check for \u201cNdlovu Plumbing\u201d is booked for .*18 Dec 2026.*10:00 \(South African time\)\.\n\nSign in to view the details: https:\/\/verifymzansi\.com\/verification$/
     );
     expect(booked.html).toContain("Open verification");
     // A notice made before the database recorded what happened.
@@ -522,7 +522,7 @@ Renew my badge: https://verifymzansi.com/dashboard/businesses/${business}/verifi
     );
     const [seen] = mockSend.mock.calls.at(-1)!;
     expect(seen.text).toContain(
-      "The Seen by VerifyMzansi badge on one of your businesses ends on 20 December 2026"
+      "The Viewed by VerifyMzansi badge on one of your businesses ends on 20 December 2026"
     );
     expect(seen.text).toContain(
       "Book a new Seen check now from the business's verification page so the badge does not lapse. A renewed badge lasts 365 days from the day it is approved."

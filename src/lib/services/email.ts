@@ -166,7 +166,7 @@ const platformNotices = {
   // which the claim always supplies: without it nothing is sent. Wording
   // awaiting the owner's approval (FRONTEND-CHANGES.md group 94).
   free_credit_reminder: ["Your free credits end soon", null],
-  // 30 days before a CIPC registered or Seen by VerifyMzansi sticker ends
+  // 30 days before a CIPC registered or Viewed by VerifyMzansi sticker ends
   // (update 20261125150215_small_lifecycle_rules.sql); always worded with the
   // sticker and its end date, which the claim always supplies: without them
   // nothing is sent. Wording awaiting the owner's approval
@@ -226,7 +226,7 @@ const STICKER_RENEWAL_BODY = {
   cipc: "Renew it now from the business's verification page so the badge does not lapse. Our team checks your company against CIPC's records again. A renewed badge lasts 365 days from the day it is approved.",
   seen: "Book a new Seen check now from the business's verification page so the badge does not lapse. A renewed badge lasts 365 days from the day it is approved.",
 } as const;
-const STICKER_NAMES = { cipc: "CIPC registered", seen: "Seen by VerifyMzansi" } as const;
+const STICKER_NAMES = { cipc: "CIPC registered", seen: "Viewed by VerifyMzansi" } as const;
 /** What the notification job knows about the post a lifecycle notice is about,
  * or, for trial_started, when the introductory trial ends and whether it
  * already pays for a post (a staff or service grant does not), or, for

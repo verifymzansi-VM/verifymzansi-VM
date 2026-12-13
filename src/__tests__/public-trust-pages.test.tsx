@@ -56,7 +56,7 @@ describe("public trust pages", () => {
     expect(
       screen.getByText(/Verification badges \(called stickers in our Posting Terms\)/)
     ).toBeInTheDocument();
-    for (const name of ["ID reviewed", "CIPC registered", "Seen by VerifyMzansi"]) {
+    for (const name of ["ID reviewed", "CIPC registered", "Viewed by VerifyMzansi"]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: `How to get it: ${name}` })).toHaveAttribute(
         "href",
@@ -71,7 +71,7 @@ describe("public trust pages", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Posters choose their area. We only confirm a place during a Seen by VerifyMzansi visit."
+        "Posters choose their area. We only confirm a place during a Viewed by VerifyMzansi visit."
       )
     ).toBeInTheDocument();
     expect(screen.getByText("No badge means not checked yet, not a bad sign.")).toBeInTheDocument();

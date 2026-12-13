@@ -35,7 +35,8 @@
     },
     "pendingApplication": [
       "20261212152416_business_verification.sql",
-      "20261212203425_cipc_bizportal_review.sql"
+      "20261212203425_cipc_bizportal_review.sql",
+      "20261212205735_viewed_bookings.sql"
     ]
   },
   "knownDifferences": [
@@ -43,35 +44,35 @@
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
   "updateCount": 165,
-  "lastUpdate": "20261212203425_cipc_bizportal_review.sql",
+  "lastUpdate": "20261212205735_viewed_bookings.sql",
   "categories": {
     "column_grants": {
       "items": 10,
       "fingerprint": "5e5623672e80b927048d8553487d5442"
     },
     "columns": {
-      "items": 1662,
-      "fingerprint": "7983df92e60777216b05b1a814d2a29e"
+      "items": 1664,
+      "fingerprint": "0efe3412c4abd15681174113c879d467"
     },
     "constraints": {
-      "items": 1429,
-      "fingerprint": "12994e2f06875d19063e359eac48a558"
+      "items": 1430,
+      "fingerprint": "9f92bb7c5a958462b6f51c4bb476dcde"
     },
     "event_triggers": {
       "items": 1,
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1334,
-      "fingerprint": "8b69cef67ae17a40c030f32ace431471"
+      "items": 1342,
+      "fingerprint": "dc890f853a859161b30cb70193c727ff"
     },
     "function_grants": {
-      "items": 964,
-      "fingerprint": "b2d9588a88a53ad71c5e56e9e184d98f"
+      "items": 968,
+      "fingerprint": "8e048bd604a0744b2d573abc38fc4f2b"
     },
     "function_metadata": {
-      "items": 1334,
-      "fingerprint": "249689440eb861071bbbfef7587bc2a0"
+      "items": 1342,
+      "fingerprint": "05f65d2a3487e2b7651fdd19033198f6"
     },
     "indexes": {
       "items": 668,
@@ -90,8 +91,8 @@
       "fingerprint": "a68294e7a9bcf7c20492a72f7c724252"
     },
     "triggers": {
-      "items": 167,
-      "fingerprint": "15144b54a74e4bddf70176dac0fdb80f"
+      "items": 169,
+      "fingerprint": "576377e44d759d5dfae7ba0a3006a609"
     }
   }
 }
