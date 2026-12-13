@@ -396,7 +396,7 @@ function HeaderInner({
                       <img
                         src={avatarUrl}
                         alt=""
-                        className="absolute inset-0 h-full w-full object-cover"
+                        className="absolute inset-0 aspect-square h-full w-full"
                       />
                     ) : (
                       initials
