@@ -4,5 +4,7 @@ export const privateRequest = {
   credentials: "same-origin",
   cache: "no-store",
   redirect: "error",
-  referrerPolicy: "no-referrer",
+  // WebKit also strips the POST Origin under no-referrer. Keep the origin
+  // required by the mutation guard without including paths or query strings.
+  referrerPolicy: "strict-origin",
 } as const satisfies RequestInit;

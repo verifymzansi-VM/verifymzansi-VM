@@ -1090,7 +1090,7 @@ describe("VerificationPage", () => {
         mode: "same-origin",
         redirect: "error",
         cache: "no-store",
-        referrerPolicy: "no-referrer",
+        referrerPolicy: "strict-origin",
       });
       expect(body.get("captureMethod")).toBe("camera");
       expect(body.get("captureToken")).toBe(

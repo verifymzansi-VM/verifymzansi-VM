@@ -53,7 +53,7 @@ describe("staff evidence re-verification", () => {
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
-      referrerPolicy: "no-referrer",
+      referrerPolicy: "strict-origin",
     });
     expect(assign).not.toHaveBeenCalled();
     expect(await original.text()).toBe("synthetic result");
