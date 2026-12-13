@@ -165,11 +165,12 @@ export async function restoredSharePreview(kind: FoundationPublicPostCore["kind"
 }
 
 export const restoredListingDetail = cache(async (id: string) => {
-  const post = await restoredPublicDetail(id);
+  if (!z.uuid().safeParse(id).success) return null;
+  const [post, viewed] = await Promise.all([
+    restoredPublicDetail(id),
+    readPublicBusinessSeen(foundationServerPublicApi(), [id]).catch(() => new Map<string, never>()),
+  ]);
   if (post?.kind !== "listing") return null;
-  const viewed = await readPublicBusinessSeen(foundationServerPublicApi(), [id]).catch(
-    () => new Map<string, never>()
-  );
   return { ...restoredPublicRow(post, post), ...viewed.get(id) };
 });
 
