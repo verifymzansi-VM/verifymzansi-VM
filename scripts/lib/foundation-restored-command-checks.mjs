@@ -1050,7 +1050,7 @@ export async function testBusinessReviewCommands(world) {
       },
       who
     );
-  // The owner's own PDF alone never grants the badge.
+  // Approval needs individual file views. Prior staff copies can still exist.
   refused(await decide(verifier), 409, "PT409");
   const official = await call(
     "reserve_frontend_cipc_official",
@@ -1096,7 +1096,7 @@ export async function testBusinessReviewCommands(world) {
     owner
   );
   assert.equal(state.stickers.cipc.registeredName, "Fixture Registered Company");
-  record("restored-cipc-approval-needs-the-official-document-and-a-fenced-claim");
+  record("restored-cipc-approval-with-a-prior-staff-copy-and-a-fenced-claim");
 
   const show = (who, value) =>
     rpc("set_frontend_cipc_office_visibility", { p_business: business.id, p_show: value }, who);

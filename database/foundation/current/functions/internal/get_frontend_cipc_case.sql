@@ -25,7 +25,7 @@ begin
     perform internal.staff_actor('evidence:view');
     select * into exception_row from private.frontend_cipc_exceptions where check_id=x.id and official_file=d.official_file;
     select coalesce(array_agg(e.artifact_id),'{}') into ids from private.frontend_business_seen_files e join private.evidence_artifacts a on a.id=e.artifact_id
-      where e.check_id=x.id and (e.artifact_id in(d.owner_file,d.official_file) or e.kind in ('applicant_id','director_id'))
+      where e.check_id=x.id and ((e.artifact_id=d.owner_file or (x.status not in ('pending','info_requested') and e.artifact_id=d.official_file)) or e.kind in ('applicant_id','director_id'))
         and a.case_id=x.id and a.content_sha256=e.content_digest and a.state='clean' and (a.retain_until is null or a.retain_until>clock_timestamp());
     select * into owner_doc from private.frontend_cipc_documents where artifact_id=d.owner_file and artifact_id=any(ids);
     select * into official_doc from private.frontend_cipc_documents where artifact_id=d.official_file and artifact_id=any(ids);
@@ -37,29 +37,28 @@ begin
       company_name:=root.registered_name;role_text:=root.accepted_role;position_text:=root.position_title;
     else
       if x.created_at+interval '30 days'<=clock_timestamp() or not internal.cipc_files_ready(x.id) then
-        hard:=array_append(hard,'Missing, expired or mismatched documents. Ask for a fresh application.');
+        hard:=array_append(hard,'Documents are missing, expired or inconsistent.');
+      elsif owner_doc.summary->>'registrationNumber' is distinct from d.registration_number then
+        hard:=array_append(hard,'The document must show the same enterprise number.');
+      elsif coalesce(length(btrim(owner_doc.summary->>'registeredName')),0) not between 2 and 250 then
+        hard:=array_append(hard,'No readable enterprise name.');
+      elsif lower(btrim(owner_doc.summary->>'enterpriseStatus')) <> 'in business' then
+        hard:=array_append(hard,'The document does not show In Business.');
       end if;
-      if official_doc.artifact_id is null or not (official_doc.artifact_id=any(ids)) then
-        hard:=array_append(hard,'Attach the current copy you fetched from CIPC.');
-      elsif official_doc.summary->>'registrationNumber' is distinct from d.registration_number then
-        hard:=array_append(hard,'The official copy is for a different registration number.');
-      elsif lower(btrim(official_doc.summary->>'enterpriseStatus')) is distinct from 'in business' then
-        hard:=array_append(hard,'The official register must show the company as In Business.');
-      end if;
-      company_name:=official_doc.summary->>'registeredName';
+      company_name:=owner_doc.summary->>'registeredName';
       if d.route='representative' then
         if d.representative_verified_at is null or not d.domain_confirmed or not d.callback_confirmed then
           hard:=array_append(hard,'Confirm the representative by work email and independent callback.');
         end if;
         role_text:='representative';position_text:=d.representative_position;
-      elsif official_doc.owner_match_fingerprint is null or not exists(select 1 from private.accepted_identity_facts f
-        where f.owner_id=x.owner_id and f.identity_hmac=official_doc.owner_match_fingerprint and f.revoked_at is null) then
-        if internal.frontend_cipc_legal_name_match(x.owner_id,official_doc.summary) then
-          missing:=array_append(missing,'The official copy does not include a matching ID. A second reviewer must confirm the unique legal name.');
-        else hard:=array_append(hard,'The current owner does not match a director on the official copy.');end if;
-      else
-        role_text:=case when official_doc.owner_match_position ilike '%member%' then 'member' else 'director' end;
-        position_text:=official_doc.owner_match_position;
+      elsif owner_doc.artifact_id is not null then
+        if owner_doc.owner_match_fingerprint is null or not exists(select 1 from private.accepted_identity_facts f
+          where f.owner_id=x.owner_id and f.identity_hmac=owner_doc.owner_match_fingerprint and f.revoked_at is null) then
+          hard:=array_append(hard,'No matching director or member ID on the document.');
+        else
+          role_text:=case when owner_doc.owner_match_position ilike '%member%' then 'member' else 'director' end;
+          position_text:=owner_doc.owner_match_position;
+        end if;
       end if;
     end if;
     if exists(select 1 from private.account_companies s where s.registration_number=d.registration_number and s.owner_id<>x.owner_id and s.expires_at>statement_timestamp())

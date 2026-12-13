@@ -186,6 +186,31 @@ try {
     }
   );
   await checks.check(
+    "a rejection note reaches the applicant without an extra message",
+    async () => {
+      const { id } = await start("director");
+      const lease = await call("claim_evidence_case", { p_case_id: id }, reviewer);
+      const p_note = "The enterprise name does not match BizPortal.";
+      await call(
+        "decide_frontend_cipc",
+        {
+          p_case: id,
+          p_expected: version(id),
+          p_action: "reject",
+          p_note,
+          p_reason: "other",
+          p_generation: lease.claim_generation,
+          p_nonce: lease.claim_nonce,
+        },
+        reviewer
+      );
+      const item = (await state()).cases.find((x) => x.id === id);
+      assert.equal(item.status, "rejected");
+      assert.equal(item.note, p_note);
+      assert.deepEqual(item.messages, []);
+    }
+  );
+  await checks.check(
     "only claimed staff see ID, and deleting the original check leaves a reusable company",
     async () => {
       const { id, identity } = await start("director");
@@ -204,13 +229,21 @@ try {
         p_generation: lease.claim_generation,
         p_nonce: lease.claim_nonce,
       };
-      const official = await call(
-        "reserve_frontend_cipc_official",
-        { ...scope, p_expected: version(id), p_digest: "3".repeat(64) },
-        reviewer
-      );
-      await upload(official, "3");
-      await parse(official, reviewer);
+      const decide = (p_action, extra = {}) =>
+        rpc(
+          "decide_frontend_cipc",
+          { ...scope, p_expected: version(id), p_action, ...extra },
+          reviewer
+        );
+      for (const action of [
+        "request_info",
+        "propose_exception",
+        "confirm_exception",
+        "withdraw_exception",
+      ])
+        assert.notEqual((await decide(action)).status, 200);
+      for (const p_note of [null, "  ", "\n\t"])
+        assert.notEqual((await decide("reject", { p_note })).status, 200);
       assert.equal(
         (
           await rpc(
@@ -228,6 +261,8 @@ try {
           reviewer
         );
       assert.equal((await detail()).evidence.ready, true);
+      assert.notEqual((await decide("approve")).status, 200);
+      assert.notEqual((await decide("approve", { p_confirmed: false })).status, 200);
       await call(
         "decide_frontend_cipc",
         { ...scope, p_action: "approve", p_confirmed: true, p_expected: version(id) },
