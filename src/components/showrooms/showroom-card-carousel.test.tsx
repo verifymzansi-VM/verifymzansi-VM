@@ -721,4 +721,26 @@ describe("ShowroomCardCarousel desktop aside", () => {
     expect(screen.getByLabelText("Carousel slides").className).not.toContain("lg:ml-[42%]");
     expect(screen.getByRole("button", { name: "Previous slide" }).className).toContain("left-4");
   });
+
+  it("defers media on hidden offscreen slides until rotation brings them near the visible stack", () => {
+    const { container } = render(
+      <ShowroomCardCarousel items={expandedItems} desktopAside={<span />} />
+    );
+    const mediaAt = (index: number) =>
+      container
+        .querySelector(`[data-showroom-index="${index}"] [data-testid="poster-card"]`)
+        ?.getAttribute("data-media-url");
+
+    // In split mode (maxVisibleDepth = 2), offsets -2..+2 load immediately; hidden
+    // offscreen slides (e.g. index 3..12) skip media until the user interacts.
+    expect(mediaAt(0)).toBe("/expanded-1.jpg");
+    expect(mediaAt(2)).toBe("/expanded-3.jpg");
+    expect(mediaAt(3)).toBeNull();
+    expect(mediaAt(7)).toBeNull();
+
+    // Advancing to slide 1 expands the preload window one slide ahead (offset 3 loads too).
+    fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+    expect(mediaAt(3)).toBe("/expanded-4.jpg");
+    expect(mediaAt(4)).toBe("/expanded-5.jpg");
+  });
 });

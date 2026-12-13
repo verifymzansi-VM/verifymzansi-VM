@@ -309,6 +309,7 @@ function MediaColumn({
                   fill
                   className="object-contain"
                   priority
+                  fetchPriority="high"
                   sizes="(max-width: 640px) 320px, 330px"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
@@ -424,6 +425,7 @@ function MediaColumn({
                       fill
                       className="object-cover transition-transform group-hover:scale-105"
                       sizes="80px"
+                      fetchPriority="low"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-slate-950 text-white/70">
@@ -444,6 +446,7 @@ function MediaColumn({
                   fill
                   className="object-cover"
                   sizes="80px"
+                  fetchPriority="low"
                 />
               )}
             </button>

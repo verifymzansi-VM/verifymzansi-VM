@@ -81,7 +81,15 @@ function stillOf(item: FeedMediaItem | undefined) {
  */
 function Still({ src, alt, priority }: { src: string; alt: string; priority: boolean }) {
   return (
-    <Image src={src} alt={alt} fill sizes="100vw" priority={priority} className="object-contain" />
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      sizes="100vw"
+      priority={priority}
+      fetchPriority={priority ? "high" : undefined}
+      className="object-contain"
+    />
   );
 }
 
