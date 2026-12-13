@@ -22,10 +22,11 @@ import { useGlobalMute } from "@/hooks/use-global-mute";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
-import { useVideoSource } from "@/hooks/use-video-source";
+import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
 import { releaseVideoElement } from "@/lib/media/video-element";
 import { phoneVideoFullscreen, toggleFullscreen } from "@/lib/utils/fullscreen";
+import { useClassicSuppressed } from "@/components/immersive/classic-suppression";
 
 interface ProfileVideoPlayerProps {
   src: string;
@@ -81,9 +82,11 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     useImperativeHandle(forwardedRef, () => localVideoRef.current as HTMLVideoElement, []);
 
     const manager = useVideoPlaybackManager();
+    const isClassicSuppressed = useClassicSuppressed();
     const directSrc = normalizeVideoUrl(postedSrc) || postedSrc;
     // The light copy on mobile data, HD otherwise (or after the HD button).
     const playback = useVideoSource(directSrc);
+    const playbackReady = useVideoSourceHydrated();
     const src = playback.src ?? directSrc;
     const containerRef = useRef<HTMLDivElement>(null);
     const isPausedByUserRef = useRef(
@@ -118,6 +121,10 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
       const video = localVideoRef.current;
       const container = containerRef.current;
       if (!video || !container) return;
+      if (isClassicSuppressed()) {
+        releaseVideoElement(video);
+        return;
+      }
 
       manager.register(video);
 
@@ -138,7 +145,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
         observer.disconnect();
         manager.unregister(video);
       };
-    }, [manager, retryKey, autoplayBlocked]);
+    }, [manager, retryKey, autoplayBlocked, isClassicSuppressed]);
 
     // Release decoder buffers when this <video> unmounts (or remounts on retry).
     useEffect(() => {
@@ -339,9 +346,17 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
             <video
               key={retryKey}
               ref={localVideoRef}
-              src={src}
+              src={
+                isClassicSuppressed() || (!playbackReady && playback.canChoose) ? undefined : src
+              }
               poster={nativePoster}
-              preload={autoPlayOnMobile ? "metadata" : "none"}
+              preload={
+                isClassicSuppressed() || (!playbackReady && playback.canChoose)
+                  ? "none"
+                  : autoPlayOnMobile
+                    ? "metadata"
+                    : "none"
+              }
               muted
               loop={loop}
               playsInline

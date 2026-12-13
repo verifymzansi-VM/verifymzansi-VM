@@ -306,14 +306,21 @@ describe("withSecurityHeaders", () => {
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 
-  it("prevents successful document responses from being cached", () => {
+  it("keeps signed-out public document responses private and revalidated while allowing bfcache", () => {
     const request = createRequest("/");
     const proxyResponse = NextResponse.next();
     const response = withSecurityHeaders(request, proxyResponse);
 
-    expect(response.headers.get("Cache-Control")).toBe(
-      "private, no-store, no-cache, must-revalidate"
-    );
+    expect(response.headers.get("Cache-Control")).toBe("private, no-cache, must-revalidate");
+  });
+
+  it("keeps auth and protected document responses strictly no-store", () => {
+    for (const path of ["/login", "/dashboard", "/admin", "/verification", "/post/create"]) {
+      const response = withSecurityHeaders(createRequest(path), NextResponse.next());
+      expect(response.headers.get("Cache-Control"), path).toBe(
+        "private, no-store, no-cache, must-revalidate"
+      );
+    }
   });
 
   it("prevents non-media API responses from being cached", () => {
@@ -352,6 +359,7 @@ describe("withSecurityHeaders", () => {
 // shared cache. Pages carry a per-visit CSP nonce and CSRF token and set the
 // CSRF cookie, so even a signed-out page is private.
 describe("cache policy for signed-out and signed-in visitors", () => {
+  const PRIVATE_REVALIDATE = "private, no-cache, must-revalidate";
   const NO_STORE = "private, no-store, no-cache, must-revalidate";
   const SESSION_COOKIE = "sb-project-auth-token=signed-in";
 
@@ -361,16 +369,16 @@ describe("cache policy for signed-out and signed-in visitors", () => {
     });
   }
 
-  it("keeps a public post page private for a signed-out visitor (it sets the CSRF cookie)", () => {
+  it("keeps a public post page private and revalidated for a signed-out visitor (bfcache-safe)", () => {
     const response = withSecurityHeaders(
       visit("/listing/11111111-1111-4111-8111-111111111111"),
       NextResponse.next()
     );
-    expect(response.headers.get("Cache-Control")).toBe(NO_STORE);
+    expect(response.headers.get("Cache-Control")).toBe(PRIVATE_REVALIDATE);
     expect(response.headers.get("set-cookie")).toContain("vm_csrf=");
   });
 
-  it("gives the same page the same private policy for a signed-in visitor", () => {
+  it("keeps the same page strictly no-store for a signed-in visitor", () => {
     const response = withSecurityHeaders(
       visit("/listing/11111111-1111-4111-8111-111111111111", SESSION_COOKIE),
       NextResponse.next()

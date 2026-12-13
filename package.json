@@ -7,6 +7,14 @@
     "node": "^22.19.0 || ^24.0.0",
     "pnpm": ">=10.16.0"
   },
+  "browserslist": [
+    "Chrome >= 109",
+    "Edge >= 109",
+    "Firefox >= 115",
+    "Safari >= 16",
+    "iOS >= 16",
+    "ChromeAndroid >= 109"
+  ],
   "scripts": {
     "preinstall": "npx only-allow pnpm",
     "dev": "node scripts/vendor-wasm-assets.mjs && node ./node_modules/next/dist/bin/next dev",

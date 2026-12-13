@@ -29,6 +29,7 @@ import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { useDialogReturnFocus } from "@/hooks/use-dialog-return-focus";
 
 import { CONTACT_REVEAL_ACTION } from "@/lib/contact-reveal-action";
+import { useClassicSuppressed } from "@/components/immersive/classic-suppression";
 
 import type { ContactActionConfig } from "./contact-action-types";
 
@@ -95,6 +96,7 @@ function ContactActionsForTarget({
   const tappedRef = useRef(false);
   const challengeFailedRef = useRef(false);
   const actionsRef = useRef<HTMLDivElement>(null);
+  const isClassicSuppressed = useClassicSuppressed();
   if (revealed) {
     phone = revealed.phone;
     whatsapp = revealed.whatsapp;
@@ -105,7 +107,7 @@ function ContactActionsForTarget({
   const revealedNoNumber = revealed !== null && !revealed.phone && !revealed.whatsapp;
 
   useEffect(() => {
-    if (!canReveal || prewarm) return;
+    if (!canReveal || prewarm || isClassicSuppressed()) return;
     const node = actionsRef.current;
     if (!node || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
@@ -119,7 +121,7 @@ function ContactActionsForTarget({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [canReveal, prewarm]);
+  }, [canReveal, prewarm, isClassicSuppressed]);
 
   /** A fresh challenge for the next tap: tokens are single-use. */
   function renewChallenge() {

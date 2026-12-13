@@ -175,6 +175,11 @@ export function chooseVideoQuality(choice: Choice) {
   switchTo(choice);
 }
 
+/** True once client hydration has read the browser's connection/quality choice. */
+export function useVideoSourceHydrated(): boolean {
+  return useSyncExternalStore(subscribe, getVersion, getServerVersion) !== 0;
+}
+
 /**
  * The address to play for `url` and whether the HD choice applies to it. On
  * the server and the first render it is `url` (HD), so pages hydrate as they
