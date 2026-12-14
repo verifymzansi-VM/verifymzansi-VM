@@ -247,13 +247,13 @@ function MainActionPreview({
           </span>
         )}
         {whatsapp ? (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-900 text-[#25D366]">
-            <WhatsAppIcon className="h-5 w-5" aria-hidden="true" />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#25D366] shadow-sm ring-1 ring-black/10">
+            <WhatsAppIcon className="h-[22px] w-[22px]" aria-hidden="true" />
             <span className="sr-only">WhatsApp</span>
           </span>
         ) : null}
         {enquiry ? (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-900 text-white">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-green-700 shadow-sm ring-1 ring-black/10">
             <MessageSquare className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only">Send an enquiry</span>
           </span>

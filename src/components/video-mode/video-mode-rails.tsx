@@ -218,30 +218,50 @@ export function CircleButton({
 
 /* ─────────────────────────── Right: views, like, contact, share ─────────────────────────── */
 
-/** WhatsApp's own mark (green bubble, white handset), filling the circle. */
-function WhatsAppCircle() {
-  return (
-    <span className={VM_CIRCLE}>
-      <WhatsAppIcon className="h-5 w-5 text-[#25D366]" />
-    </span>
-  );
-}
+/**
+ * Buttons that reach the poster (WhatsApp, Call, Enquire) are white with a
+ * green symbol, so they stand out from views, like and share (dark circles)
+ * and read as "tap to contact". Same 40 px circle as the others.
+ */
+const VM_CONTACT_CIRCLE =
+  "flex h-10 w-10 items-center justify-center rounded-full bg-white text-brand-green-700 shadow-sm ring-1 ring-black/10 transition-colors";
+
+type SideContact =
+  | { kind: "whatsapp"; href: string; reveal: boolean }
+  | { kind: "call"; href: string; phone: string | null; reveal: boolean }
+  | { kind: "enquiry" };
 
 /**
- * The contact under views and like: never the same as the action bar's main
- * button, so WhatsApp (or Call) does not show twice.
+ * The ways to reach the poster under views and like: WhatsApp, Call and
+ * Enquire, each one the poster offers, leaving out the one the action bar
+ * already shows as its main button (so nothing shows twice).
  */
-function sideContact(slide: FeedSlide) {
+function sideContacts(slide: FeedSlide): SideContact[] {
   const main = slide.mainAction?.action;
-  return primaryContact(slide, main === "whatsapp" || main === "call" ? main : undefined);
+  const list: SideContact[] = [];
+  if (main !== "whatsapp") {
+    const whatsapp = primaryContact(slide, "call");
+    if (whatsapp?.kind === "whatsapp")
+      list.push({ kind: "whatsapp", href: whatsapp.href, reveal: false });
+    else if (whatsapp?.kind === "reveal" && whatsapp.via === "whatsapp")
+      list.push({ kind: "whatsapp", href: whatsapp.href, reveal: true });
+  }
+  if (main !== "call") {
+    const call = primaryContact(slide, "whatsapp");
+    if (call?.kind === "call")
+      list.push({ kind: "call", href: call.href, phone: call.phone, reveal: false });
+    else if (call?.kind === "reveal" && call.via === "call")
+      list.push({ kind: "call", href: call.href, phone: null, reveal: true });
+  }
+  if (main !== "enquiry" && slide.contact.showMessageButton) list.push({ kind: "enquiry" });
+  return list;
 }
 
 const RAIL_ITEM = cn("flex min-w-11 flex-col items-center gap-1 rounded-2xl p-0.5", FOCUS);
 
 /**
- * Four buttons at most: views, like, the post's main contact (WhatsApp, else
- * Call, else a private enquiry) and share. Other ways to reach the owner are
- * in the More sheet.
+ * Views, like, then the ways to reach the poster that are not already the
+ * action bar's main button (sideContacts), then share.
  */
 export function ActionRail({
   slide,
@@ -253,7 +273,7 @@ export function ActionRail({
   analytics: boolean;
 }) {
   const { share, copied, shareCount, sharing, shareError } = useSharePost(slide, analytics);
-  const contact = sideContact(slide);
+  const contacts = sideContacts(slide);
   return (
     <div
       role="group"
@@ -282,61 +302,73 @@ export function ActionRail({
         initialLiked={slide.engagement.viewerHasLiked}
       />
 
-      {contact?.kind === "whatsapp" ? (
-        <a
-          href={contact.href}
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          aria-label={`WhatsApp ${slide.owner.name}`}
-          className={RAIL_ITEM}
-        >
-          <WhatsAppCircle />
-          <span className={RAIL_TEXT} aria-hidden="true">
-            WhatsApp
-          </span>
-        </a>
-      ) : contact?.kind === "call" ? (
-        <a
-          href={contact.href}
-          aria-label={`Call ${slide.owner.name} on ${contact.phone}`}
-          className={RAIL_ITEM}
-        >
-          <span className={cn(VM_CIRCLE, "bg-brand-green-700")}>
-            <Phone className={VM_GLYPH} aria-hidden="true" />
-          </span>
-          <span className={RAIL_TEXT} aria-hidden="true">
-            Call
-          </span>
-        </a>
-      ) : contact?.kind === "reveal" ? (
-        <Link
-          href={contact.href}
-          prefetch={false}
-          aria-label={`${contact.label} ${slide.owner.name}`}
-          className={RAIL_ITEM}
-        >
-          {contact.via === "whatsapp" ? (
-            <WhatsAppCircle />
-          ) : (
-            <span className={cn(VM_CIRCLE, "bg-brand-green-700")}>
-              <Phone className={VM_GLYPH} aria-hidden="true" />
+      {contacts.map((item) => {
+        if (item.kind === "enquiry")
+          return (
+            <ContentEnquiryAction
+              key="enquiry"
+              config={feedContactConfig(slide)}
+              contentClassName={VM_DIALOG_SHEET}
+              renderTrigger={(open) => (
+                <button
+                  type="button"
+                  onClick={open}
+                  aria-label="Send a private enquiry"
+                  className={RAIL_ITEM}
+                >
+                  <span className={VM_CONTACT_CIRCLE}>
+                    <MessageSquare className={VM_GLYPH} aria-hidden="true" />
+                  </span>
+                  <span className={RAIL_TEXT} aria-hidden="true">
+                    Enquire
+                  </span>
+                </button>
+              )}
+            />
+          );
+        const whatsapp = item.kind === "whatsapp";
+        const label = whatsapp ? "WhatsApp" : "Call";
+        const inner = (
+          <>
+            <span className={VM_CONTACT_CIRCLE}>
+              {whatsapp ? (
+                <WhatsAppIcon className="h-[22px] w-[22px] text-[#25D366]" />
+              ) : (
+                <Phone className={VM_GLYPH} aria-hidden="true" />
+              )}
             </span>
-          )}
-          <span className={RAIL_TEXT} aria-hidden="true">
-            {contact.label}
-          </span>
-        </Link>
-      ) : slide.contact.showMessageButton && slide.mainAction?.action !== "enquiry" ? (
-        <ContentEnquiryAction
-          config={feedContactConfig(slide)}
-          contentClassName={VM_DIALOG_SHEET}
-          renderTrigger={(open) => (
-            <CircleButton label="Send a private enquiry" text="Enquire" onClick={open}>
-              <MessageSquare className={VM_GLYPH} aria-hidden="true" />
-            </CircleButton>
-          )}
-        />
-      ) : null}
+            <span className={RAIL_TEXT} aria-hidden="true">
+              {label}
+            </span>
+          </>
+        );
+        const ariaLabel =
+          item.kind === "call" && item.phone
+            ? `Call ${slide.owner.name} on ${item.phone}`
+            : `${label} ${slide.owner.name}`;
+        // A private seller's number is revealed on the details page.
+        return item.reveal ? (
+          <Link
+            key={item.kind}
+            href={item.href}
+            prefetch={false}
+            aria-label={ariaLabel}
+            className={RAIL_ITEM}
+          >
+            {inner}
+          </Link>
+        ) : (
+          <a
+            key={item.kind}
+            href={item.href}
+            aria-label={ariaLabel}
+            className={RAIL_ITEM}
+            {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer nofollow ugc" } : {})}
+          >
+            {inner}
+          </a>
+        );
+      })}
 
       <CircleButton
         label={
@@ -385,15 +417,8 @@ export function MoreSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  // A call already in the right column (no WhatsApp) is not offered twice; the booking or
-  // ticket button sits with the post itself.
-  const contact = sideContact(slide);
-  const phone =
-    slide.contact.showPhoneButton && contact?.kind !== "call"
-      ? contactPhone(slide.contact.phone)
-      : null;
-  // The column's third button is the enquiry only when there is no number to use.
-  const enquiry = Boolean(contact) && slide.contact.showMessageButton;
+  // WhatsApp, Call and Enquire are in the right column or the action bar, so
+  // the sheet keeps the rest: directions, website and reporting.
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -402,27 +427,9 @@ export function MoreSheet({
       >
         <SheetHeader className="px-2 pb-2 text-left">
           <SheetTitle className="line-clamp-1 pr-10">{slide.title}</SheetTitle>
-          <SheetDescription>More ways to reach the owner, and reporting.</SheetDescription>
+          <SheetDescription>Directions, website and reporting.</SheetDescription>
         </SheetHeader>
         <div className="space-y-1">
-          {phone ? (
-            <a href={`tel:${phone}`} className={ROW}>
-              <Phone className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-              Call {phone}
-            </a>
-          ) : null}
-          {enquiry ? (
-            <ContentEnquiryAction
-              config={feedContactConfig(slide)}
-              contentClassName={VM_DIALOG_SHEET}
-              renderTrigger={(open) => (
-                <button type="button" onClick={open} className={ROW}>
-                  <MessageSquare className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                  Send a private enquiry
-                </button>
-              )}
-            />
-          ) : null}
           {slide.mapUrl ? (
             <a
               href={slide.mapUrl}

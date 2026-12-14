@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Eye, MapPin, Phone, Share2 } from "lucide-react";
+import { Check, Eye, MapPin, MessageSquare, Phone, Share2 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
 import { useSharePost } from "@/components/immersive/use-share-post";
@@ -13,6 +13,10 @@ import { formatCompactCount } from "@/lib/utils/format";
 
 const CIRCLE =
   "flex h-12 w-12 items-center justify-center rounded-full border border-[color:var(--viewer-border)] bg-[var(--viewer-surface)] text-[color:var(--viewer-foreground)] transition-colors duration-200";
+
+/** Buttons that reach the poster: white with a green symbol, so they read as "tap to contact". */
+const CONTACT_CIRCLE =
+  "flex h-12 w-12 items-center justify-center rounded-full bg-white text-brand-green-700 shadow-sm ring-1 ring-black/10 transition-colors duration-200";
 
 const RAIL_LINK =
   "viewer-rail-action group flex flex-col items-center gap-1.5 rounded-full focus-visible:outline-none";
@@ -40,11 +44,11 @@ export function ImmersiveActionRail({
     contact?.kind === "whatsapp" || (contact?.kind === "reveal" && contact.via === "whatsapp");
   const contactLabel = contactIsWhatsApp ? "WhatsApp" : "Call";
   const contactIcon = contactIsWhatsApp ? (
-    <span className={`${CIRCLE} ${RING}`} aria-hidden="true">
-      <WhatsAppIcon className="h-5 w-5 text-[#25D366]" />
+    <span className={`${CONTACT_CIRCLE} ${RING}`} aria-hidden="true">
+      <WhatsAppIcon className="h-6 w-6 text-[#25D366]" />
     </span>
   ) : (
-    <span className={`${CIRCLE} ${RING}`} aria-hidden="true">
+    <span className={`${CONTACT_CIRCLE} ${RING}`} aria-hidden="true">
       <Phone className="h-5 w-5" />
     </span>
   );
@@ -119,7 +123,25 @@ export function ImmersiveActionRail({
       ) : null}
 
       {slide.contact.showMessageButton ? (
-        <ContentEnquiryAction config={feedContactConfig(slide)} rail />
+        <ContentEnquiryAction
+          config={feedContactConfig(slide)}
+          renderTrigger={(open) => (
+            <button
+              type="button"
+              onClick={open}
+              className={RAIL_LINK}
+              aria-label="Send a private enquiry"
+              tabIndex={active ? 0 : -1}
+            >
+              <span className={`${CONTACT_CIRCLE} ${RING}`} aria-hidden="true">
+                <MessageSquare className="h-5 w-5" />
+              </span>
+              <span className="viewer-action-label" aria-hidden="true">
+                Enquire
+              </span>
+            </button>
+          )}
+        />
       ) : null}
 
       <button

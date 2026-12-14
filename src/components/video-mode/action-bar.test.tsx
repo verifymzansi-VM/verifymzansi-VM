@@ -4,7 +4,7 @@ import { buildFixtureSlides } from "@/app/dev/immersive/fixtures";
 import type { FeedMainAction, FeedSlide } from "@/lib/feed/types";
 
 vi.mock("@/components/listings/content-like-button", () => ({ ContentLikeButton: () => null }));
-import { ActionBar, PostSummary } from "./video-mode-rails";
+import { ActionBar, ActionRail, PostSummary } from "./video-mode-rails";
 
 const base = buildFixtureSlides()[0]!;
 function slide(mainAction: FeedMainAction | null, extra: Partial<FeedSlide> = {}): FeedSlide {
@@ -76,5 +76,59 @@ describe("the title block", () => {
     render(<PostSummary slide={base} headingLevel="h1" withDescription />);
     expect(screen.queryByText(base.owner.name)).toBeNull();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(base.title);
+  });
+});
+
+describe("the side column's contact buttons", () => {
+  const all = {
+    ...base.contact,
+    phone: "0821234567",
+    whatsapp: "0821234567",
+    showPhoneButton: true,
+    showMessageButton: true,
+    revealable: null,
+  };
+  const names = () =>
+    screen
+      .getByRole("group", { name: "Post actions" })
+      .querySelectorAll("a[aria-label], button[aria-label]");
+  const labels = () => [...names()].map((el) => el.getAttribute("aria-label") ?? "");
+
+  it("shows WhatsApp, Call and Enquire when the main button is something else", () => {
+    render(
+      <ActionRail
+        slide={slide(
+          {
+            action: "website",
+            label: "Visit website",
+            href: "https://shop.example.co.za",
+            stores: null,
+          },
+          { contact: all } as Partial<FeedSlide>
+        )}
+        views={10}
+        analytics={false}
+      />
+    );
+    const shown = labels();
+    expect(shown.some((l) => l.startsWith("WhatsApp"))).toBe(true);
+    expect(shown.some((l) => l.startsWith("Call"))).toBe(true);
+    expect(shown).toContain("Send a private enquiry");
+  });
+
+  it("leaves out the one the action bar already shows", () => {
+    render(
+      <ActionRail
+        slide={slide({ action: "whatsapp", label: "WhatsApp", href: null, stores: null }, {
+          contact: all,
+        } as Partial<FeedSlide>)}
+        views={10}
+        analytics={false}
+      />
+    );
+    const shown = labels();
+    expect(shown.some((l) => l.startsWith("WhatsApp"))).toBe(false);
+    expect(shown.some((l) => l.startsWith("Call"))).toBe(true);
+    expect(shown).toContain("Send a private enquiry");
   });
 });
