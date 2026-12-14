@@ -82,12 +82,21 @@ export function ServiceWorkerRegistrar() {
 
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       if (process.env.NODE_ENV === "production") {
-        navigator.serviceWorker
-          .register(`/sw.js?v=${SERVICE_WORKER_VERSION}`, { updateViaCache: "none" })
-          .then((registration) => registration.update())
-          .catch((err) => {
-            log.warn("Registration failed", { error: String(err) });
-          });
+        const register = () =>
+          navigator.serviceWorker
+            .register(`/sw.js?v=${SERVICE_WORKER_VERSION}`, { updateViaCache: "none" })
+            .then((registration) => registration.update())
+            .catch((err) => {
+              log.warn("Registration failed", { error: String(err) });
+            });
+        // After the page has loaded, so the worker's download never competes
+        // with the first render.
+        if (document.readyState === "complete") {
+          void register();
+          return;
+        }
+        window.addEventListener("load", register, { once: true });
+        return () => window.removeEventListener("load", register);
       } else {
         void cleanupDevServiceWorkers({
           serviceWorker: navigator.serviceWorker,

@@ -1479,6 +1479,8 @@
   position: absolute;
   z-index: -1;
   pointer-events: none;
+  /* water-surface.tsx shows it once it is placed over the surface (no layout shift). */
+  visibility: hidden;
 }
 
 [data-emblem] > .emblem-shield {

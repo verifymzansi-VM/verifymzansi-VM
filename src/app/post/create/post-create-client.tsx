@@ -184,16 +184,24 @@ export function PostCreateClient({
     void refreshVerificationStatus();
 
     // Poll every 30 s while unverified so status updates without a
-    // full page refresh (e.g. after admin approves verification).
+    // full page refresh (e.g. after admin approves verification). A hidden tab
+    // skips the check and catches up as soon as it is shown again.
     const intervalId = setInterval(() => {
-      if (!isCancelled) {
+      if (!isCancelled && document.visibilityState === "visible") {
         void refreshVerificationStatus();
       }
     }, 30_000);
+    const onVisible = () => {
+      if (!isCancelled && document.visibilityState === "visible") {
+        void refreshVerificationStatus();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
     return () => {
       isCancelled = true;
       clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [initialVerificationStatus, isAuthenticated, resolvedVerificationStatus]);
 

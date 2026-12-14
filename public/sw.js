@@ -4,9 +4,11 @@
  * VerifyMzansi Service Worker — offline support & caching strategy.
  *
  * Strategy:
- *  - Next.js build assets: Network-only (hashed chunks must never be stale)
- *  - Public images/icons: Revalidate online, cached fallback offline
- *  - HTML pages: Network-only with offline fallback
+ *  - Next.js build assets: not handled (the browser fetches them directly;
+ *    hashed chunks must never be stale)
+ *  - Public images/icons: HTTP cache online, Cache Storage fallback offline
+ *  - HTML pages: Network-only with offline fallback; navigations use
+ *    Navigation Preload so the request starts while the worker boots
  *  - API calls: Network-only (no caching of dynamic data)
  */
 
@@ -42,6 +44,8 @@ self.addEventListener("activate", (event) => {
             .map((key) => caches.delete(key))
         )
       )
+      // Start navigation requests in parallel with the worker's boot.
+      .then(() => self.registration?.navigationPreload?.enable().catch(() => {}))
       .then(() => self.clients.claim())
   );
 });
@@ -63,10 +67,8 @@ self.addEventListener("fetch", (event) => {
   // Next.js build assets are content-hashed and deployment-scoped. Serving an
   // older HTML shell or stale chunk from the service worker can make Safari
   // request deleted files after a deploy ("Loading chunk ... failed").
-  if (url.pathname.startsWith("/_next/static/")) {
-    event.respondWith(networkOnly(request));
-    return;
-  }
+  // Not handled at all: the browser fetches them as if there were no worker.
+  if (url.pathname.startsWith("/_next/static/")) return;
 
   // Public static assets — cache-first
   if (url.pathname.startsWith("/icons/") || url.pathname.startsWith("/images/")) {
@@ -77,7 +79,7 @@ self.addEventListener("fetch", (event) => {
   // HTML pages — network-only with offline fallback. Do not cache app shells:
   // old HTML can reference Next chunks that no longer exist after deploy.
   if (request.headers.get("accept")?.includes("text/html")) {
-    event.respondWith(networkOnlyWithOffline(request));
+    event.respondWith(networkOnlyWithOffline(request, event));
     return;
   }
 
@@ -92,7 +94,10 @@ async function networkFirst(request, event) {
     // of revalidating every image on every load. Cache Storage remains the
     // offline fallback only.
     const response = await fetch(request);
-    if (response.ok) {
+    // The offline copy is written once per worker; it is only a fallback, so
+    // rewriting it on every image hit would just cost disk writes.
+    if (response.ok && !offlineCopies.has(request.url)) {
+      offlineCopies.add(request.url);
       const copy = response.clone();
       // Persist in the background so image rendering never waits for a full
       // cache write. Quota/private-mode errors must not discard a fresh response.
@@ -110,12 +115,14 @@ async function networkFirst(request, event) {
   }
 }
 
-async function networkOnly(request) {
-  return fetch(request);
-}
+/** Artwork URLs this worker has already stored for offline use. */
+const offlineCopies = new Set();
 
-async function networkOnlyWithOffline(request) {
+async function networkOnlyWithOffline(request, event) {
   try {
+    // A navigation the browser already started (Navigation Preload).
+    const preloaded = await event?.preloadResponse;
+    if (preloaded) return preloaded;
     return await fetch(request);
   } catch {
     const offlinePage = await caches.match(OFFLINE_URL);
