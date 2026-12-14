@@ -6798,8 +6798,8 @@ Decision pending owner review.
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `public/sw.js` | rewiring | Group 1020: leaves /_next/static files to the browser, serves page loads through Navigation Preload, and stores each image's offline copy once per worker instead of on every hit. | Nothing (pages start loading sooner on repeat visits). | keep | awaiting owner | 2026-12-14 | 532461f24629 |
-| `src/components/service-worker-registrar.test.tsx` | test | Group 1020: checks the worker leaves /_next/static alone and passes the fetch event to the page handler. | Nothing (test). | keep | awaiting owner | 2026-12-14 | d2046bb075e7 |
+| `public/sw.js` | rewiring | Group 1020: leaves /_next/static files to the browser, serves page loads through Navigation Preload, and stores each image's offline copy once per worker instead of on every hit. A failed page load offline now gets a self-contained offline page built into the worker (no app scripts), because the /offline route served at another address started the app, which then tried to load that address and stayed on "Loading". | Nothing (pages start loading sooner on repeat visits). Offline, every address shows "You're offline" with Try again and Go to homepage, in light or dark to match the phone; the home page and market pages no longer hang on "Loading". | keep | awaiting owner | 2026-12-14 | 220ce7f0a2c3 |
+| `src/components/service-worker-registrar.test.tsx` | test | Group 1020: checks the worker leaves /_next/static alone and passes the fetch event to the page handler. Expects the precache list to start with the offline shield picture. | Nothing (test). | keep | awaiting owner | 2026-12-14 | b33fea273fe8 |
 
 
 ### 1021. Contact buttons proposal, the rest: video mode layout and action bar, WhatsApp beside likes on desktop, links under the name, form preview, taps by post

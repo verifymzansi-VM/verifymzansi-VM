@@ -82,15 +82,24 @@ describe("service worker freshness and media streaming", () => {
     expect(caches.match).toHaveBeenCalled();
   });
 
-  it("retains the offline page fallback", async () => {
-    const { handlers, fetch } = worker();
+  it("answers a failed page load with the self-contained offline page", async () => {
+    const { handlers, fetch, caches } = worker();
     fetch.mockRejectedValue(new Error("offline"));
     const respondWith = vi.fn();
     handlers.fetch({
       request: new Request("https://verifymzansi.com/", { headers: { accept: "text/html" } }),
       respondWith,
     });
-    expect(await (await respondWith.mock.calls[0][0]).text()).toBe("old");
+    const response = await respondWith.mock.calls[0][0];
+    const html = await response.text();
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(html).toContain("You're offline");
+    expect(html).toContain('href="">Try again');
+    // No app scripts: a hydrated /offline route would try to render "/" and hang.
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("/_next/");
+    expect(caches.match).not.toHaveBeenCalled();
   });
 
   it("leaves hashed Next.js build files to the browser", () => {
