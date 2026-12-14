@@ -25,6 +25,7 @@ import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { useSharePost } from "@/components/immersive/use-share-post";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
+import { ContactRevealSheet } from "@/components/video-mode/contact-reveal-sheet";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { TrustPatch } from "@/components/trust/trust-patch";
@@ -218,14 +219,6 @@ export function CircleButton({
 
 /* ─────────────────────────── Right: views, like, contact, share ─────────────────────────── */
 
-/**
- * Buttons that reach the poster (WhatsApp, Call, Enquire) are white with a
- * green symbol, so they stand out from views, like and share (dark circles)
- * and read as "tap to contact". Same 40 px circle as the others.
- */
-const VM_CONTACT_CIRCLE =
-  "flex h-10 w-10 items-center justify-center rounded-full bg-white text-brand-green-700 shadow-sm ring-1 ring-black/10 transition-colors";
-
 type SideContact =
   | { kind: "whatsapp"; href: string; reveal: boolean }
   | { kind: "call"; href: string; phone: string | null; reveal: boolean }
@@ -316,7 +309,7 @@ export function ActionRail({
                   aria-label="Send a private enquiry"
                   className={RAIL_ITEM}
                 >
-                  <span className={VM_CONTACT_CIRCLE}>
+                  <span className={VM_CIRCLE}>
                     <MessageSquare className={VM_GLYPH} aria-hidden="true" />
                   </span>
                   <span className={RAIL_TEXT} aria-hidden="true">
@@ -330,7 +323,7 @@ export function ActionRail({
         const label = whatsapp ? "WhatsApp" : "Call";
         const inner = (
           <>
-            <span className={VM_CONTACT_CIRCLE}>
+            <span className={VM_CIRCLE}>
               {whatsapp ? (
                 <WhatsAppIcon className="h-[22px] w-[22px] text-[#25D366]" />
               ) : (
@@ -346,17 +339,18 @@ export function ActionRail({
           item.kind === "call" && item.phone
             ? `Call ${slide.owner.name} on ${item.phone}`
             : `${label} ${slide.owner.name}`;
-        // A private seller's number is revealed on the details page.
+        // A private seller's number is revealed in a sheet, in place.
         return item.reveal ? (
-          <Link
+          <ContactRevealSheet
             key={item.kind}
-            href={item.href}
-            prefetch={false}
-            aria-label={ariaLabel}
-            className={RAIL_ITEM}
-          >
-            {inner}
-          </Link>
+            slide={slide}
+            contentClassName={VM_DIALOG_SHEET}
+            renderTrigger={(open) => (
+              <button type="button" onClick={open} aria-label={ariaLabel} className={RAIL_ITEM}>
+                {inner}
+              </button>
+            )}
+          />
         ) : (
           <a
             key={item.kind}
@@ -610,9 +604,16 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
             ? `tel:${phone}`
             : `${slide.href}#contact`;
       button = href.startsWith("/") ? (
-        <Link href={href} prefetch={false} className={mainClass}>
-          {inner(main.label, icon)}
-        </Link>
+        // A private seller's number: revealed in a sheet, in place.
+        <ContactRevealSheet
+          slide={slide}
+          contentClassName={VM_DIALOG_SHEET}
+          renderTrigger={(open) => (
+            <button type="button" onClick={open} className={mainClass}>
+              {inner(main.label, icon)}
+            </button>
+          )}
+        />
       ) : (
         <a
           href={href}

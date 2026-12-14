@@ -407,7 +407,10 @@ describe("the action bar's main button on every slide", () => {
       label: "Buy tickets",
       href: "https://tickets.example.co.za",
     });
-    // No tickets link and no choice: no main button (as on the event page).
-    expect(presentEventSlide(event, owner, null, engagement).mainAction).toBeNull();
+    // No tickets link and no choice: the first way to reach the organiser (here
+    // the enquiry form), so video mode's bar always has a main button.
+    expect(presentEventSlide(event, owner, null, engagement).mainAction).toMatchObject({
+      action: "enquiry",
+    });
   });
 });

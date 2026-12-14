@@ -59,6 +59,8 @@ type ContentContactActionsProps = {
    * social links), so this card never says there are no contact details.
    */
   hasOtherContact?: boolean;
+  /** Fetch the number at once, as if "Show contact number" was tapped (video mode's sheet). */
+  autoReveal?: boolean;
 };
 
 export function ContentContactActions(props: ContentContactActionsProps) {
@@ -80,6 +82,7 @@ function ContactActionsForTarget({
   showShare = true,
   revealable = null,
   hasOtherContact = false,
+  autoReveal = false,
 }: ContentContactActionsProps) {
   const [revealed, setRevealed] = useState<{
     phone: string | null;
@@ -122,6 +125,14 @@ function ContactActionsForTarget({
     observer.observe(node);
     return () => observer.disconnect();
   }, [canReveal, prewarm, isClassicSuppressed]);
+
+  // Opened by a tap on WhatsApp or Call: start the reveal once, without a second tap.
+  const autoRevealedRef = useRef(false);
+  useEffect(() => {
+    if (!autoReveal || autoRevealedRef.current || !canReveal) return;
+    autoRevealedRef.current = true;
+    handleRevealTap();
+  });
 
   /** A fresh challenge for the next tap: tokens are single-use. */
   function renewChallenge() {

@@ -1,9 +1,14 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildFixtureSlides } from "@/app/dev/immersive/fixtures";
 import type { FeedMainAction, FeedSlide } from "@/lib/feed/types";
 
 vi.mock("@/components/listings/content-like-button", () => ({ ContentLikeButton: () => null }));
+vi.mock("@/components/listings/content-contact-actions", () => ({
+  ContentContactActions: (props: { autoReveal?: boolean }) => (
+    <p>{props.autoReveal ? "Revealing the number" : "Contact card"}</p>
+  ),
+}));
 import { ActionBar, ActionRail, PostSummary } from "./video-mode-rails";
 
 const base = buildFixtureSlides()[0]!;
@@ -38,7 +43,7 @@ describe("the video mode action bar", () => {
     expect(screen.getByRole("link", { name: /^Details/ })).toBeTruthy();
   });
 
-  it("sends a private seller's WhatsApp button to the details page, where the number is revealed", () => {
+  it("opens a private seller's WhatsApp in a sheet that reveals the number in place", () => {
     render(
       <ActionBar
         slide={slide(
@@ -55,9 +60,10 @@ describe("the video mode action bar", () => {
         onDetails={() => {}}
       />
     );
-    expect(screen.getByRole("link", { name: /WhatsApp/ }).getAttribute("href")).toBe(
-      `${base.href}#contact`
-    );
+    expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /WhatsApp/ }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(`Contact ${base.owner.name}`);
+    expect(screen.getByText("Revealing the number")).toBeInTheDocument();
   });
 
   it("shows only Details when the post has no main button", () => {

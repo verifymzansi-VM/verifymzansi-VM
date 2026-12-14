@@ -20,6 +20,7 @@ import { canonicalHref } from "@/lib/feed/refs";
 import {
   mainActionLabel,
   readMainAction,
+  mainActionAvailable,
   resolveMainAction,
   storeLink,
   type MainActionChannels,
@@ -127,9 +128,15 @@ function externalLink(href: string | null | undefined): string | null {
   return safe && safe !== "#" && /^https?:\/\//i.test(safe) ? safe : null;
 }
 
+/** When neither the poster's choice nor the usual one can be used: the first way to reach them. */
+const FEED_FALLBACK_ACTIONS = ["whatsapp", "call", "enquiry", "website"] as const;
+
 /**
  * The post's main button for the action bar: the same choice its page makes
- * (resolveMainAction), with the link it opens.
+ * (resolveMainAction), with the link it opens. Video mode always has one:
+ * when the poster chose nothing usable and the usual button for the post
+ * cannot work (a stay with no booking page, an event with no ticket link), it
+ * falls back to WhatsApp, then Call, then Enquire, then the website.
  */
 function feedMainAction(
   area: PostArea,
@@ -137,7 +144,9 @@ function feedMainAction(
   chosen: unknown,
   channels: MainActionChannels
 ): FeedMainAction | null {
-  const action = resolveMainAction(area, category, chosen, channels);
+  const action =
+    resolveMainAction(area, category, chosen, channels) ??
+    FEED_FALLBACK_ACTIONS.find((fallback) => mainActionAvailable(fallback, channels));
   if (!action) return null;
   const links: Partial<Record<string, string | null | undefined>> = {
     website: channels.website,
