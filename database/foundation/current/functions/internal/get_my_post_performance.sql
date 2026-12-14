@@ -105,7 +105,10 @@ begin
         'unique_viewers', coalesce(sum(unique_viewers), 0)) from per_post),
     'top_posts', coalesce((select jsonb_agg(jsonb_build_object('post_id', t.id, 'title', t.title, 'area', t.area,
         'appearances', t.appearances, 'views', t.detail_views, 'unique_viewers', t.unique_viewers,
-        'contacts', t.contacts, 'saves', t.saves, 'shares', t.shares)
+        'contacts', t.contacts, 'saves', t.saves, 'shares', t.shares,
+        'taps', jsonb_build_object('whatsapp', t.whatsapp_taps, 'phone', t.phone_taps,
+          'website', t.website_taps, 'directions', t.directions_taps, 'booking', t.booking_taps,
+          'tickets', t.ticket_taps))
         order by t.detail_views + t.contacts desc, t.appearances desc, t.id)
       from (select * from per_post
         where appearances + detail_views + unique_viewers + contacts + saves + shares > 0

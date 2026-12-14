@@ -163,7 +163,7 @@ const performanceSchema = z.strictObject({
         contacts: count,
         saves: count,
         shares: count,
-        // Taps by type (20261212062533_taps_by_post.sql); absent before that update.
+        // Taps by type (20261214140622_taps_by_post.sql); absent before that update.
         taps: z
           .strictObject({
             whatsapp: count,

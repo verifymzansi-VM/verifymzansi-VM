@@ -17,8 +17,8 @@
 -- after; the old website's strict reader would refuse the new field.
 -- It refuses with 55000 unless the function has its reviewed body (or this
 -- update's).
--- Read-only preflight: ../preflight/20261212062533_taps_by_post.check.sql.
--- Rollback: ../rollback/20261212062533_taps_by_post.down.sql.
+-- Read-only preflight: ../preflight/20261214140622_taps_by_post.check.sql.
+-- Rollback: ../rollback/20261214140622_taps_by_post.down.sql.
 begin;
 -- Never wait more than 5 seconds for anything this update needs.
 set local lock_timeout='5s';

@@ -1,4 +1,4 @@
--- Read-only preflight for updates/20261212062533_taps_by_post.sql.
+-- Read-only preflight for updates/20261214140622_taps_by_post.sql.
 --
 -- Run this file unchanged in the Supabase SQL editor before applying the
 -- update, and again after it. It changes nothing: the first statement makes

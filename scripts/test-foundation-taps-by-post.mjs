@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Behaviour checks for 20261212062533_taps_by_post.sql: the Performance page
+// Behaviour checks for 20261214140622_taps_by_post.sql: the Performance page
 // read (api.get_my_post_performance) returns each listed post's taps by type
 // (top_posts[].taps: whatsapp, phone, website, directions, booking, tickets)
 // from the daily counters, only for the member's own posts, and nothing else
@@ -23,7 +23,7 @@ import {
   runTwoAdminUpdateCheck,
 } from "./lib/foundation-staff-payment-world.mjs";
 
-const UPDATE = "20261212062533_taps_by_post.sql";
+const UPDATE = "20261214140622_taps_by_post.sql";
 const SIGNATURE = "internal.get_my_post_performance()";
 const REVIEWED = "878af98d80deaf44d148e4f10bcf580a";
 const UPDATED = "51583684b5062015fb7106e550f3c3a7";
@@ -62,7 +62,7 @@ await runTwoAdminUpdateCheck(
       label: LABEL,
       signatures: [SIGNATURE],
       notApplied: NOT_APPLIED,
-      rows: 1,
+      rows: 2,
     });
 
     await applyAndProveRollback(kit, database, check, {

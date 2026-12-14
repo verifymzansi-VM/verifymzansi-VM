@@ -1,4 +1,4 @@
--- Reviewed rollback for updates/20261212062533_taps_by_post.sql.
+-- Reviewed rollback for updates/20261214140622_taps_by_post.sql.
 -- Not part of the replay. Run it only if that update must be undone, after the
 -- owner has decided so; prefer a forward fix. Afterwards each post's row on the
 -- Performance page shows only its total contact taps again.
