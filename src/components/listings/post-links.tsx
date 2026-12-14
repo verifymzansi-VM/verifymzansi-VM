@@ -54,6 +54,7 @@ export function PostLinks({
               href={href}
               target="_blank"
               rel="noopener noreferrer nofollow ugc"
+              data-contact-action={key === "website" ? undefined : "social_click"}
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm font-medium hover:bg-muted"
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -82,8 +83,8 @@ type TopLink = {
   label: string;
   href: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  /** Counted as its own kind of tap (booking, tickets); the rest by address. */
-  action?: "booking_click" | "ticket_click";
+  /** Counted as its own kind of tap; the website by its address. */
+  action?: "booking_click" | "ticket_click" | "order_click" | "app_click" | "social_click";
 };
 
 /** The website's address as people type it: "mzansibites.co.za". */
@@ -124,14 +125,34 @@ function topLinkItems(input: TopLinkInput): TopLink[] {
       action: "ticket_click",
     });
   const order = safe(input.order);
-  if (order) items.push({ key: "order", label: "Order online", href: order, icon: ShoppingBag });
+  if (order)
+    items.push({
+      key: "order",
+      label: "Order online",
+      href: order,
+      icon: ShoppingBag,
+      action: "order_click",
+    });
   const appStore = safe(input.appStore);
   if (appStore)
-    items.push({ key: "app-store", label: "App Store", href: appStore, icon: Smartphone });
+    items.push({
+      key: "app-store",
+      label: "App Store",
+      href: appStore,
+      icon: Smartphone,
+      action: "app_click",
+    });
   const playStore = safe(input.playStore);
   if (playStore)
-    items.push({ key: "play-store", label: "Google Play", href: playStore, icon: Smartphone });
-  for (const link of postLinkItems(null, input.social)) items.push(link);
+    items.push({
+      key: "play-store",
+      label: "Google Play",
+      href: playStore,
+      icon: Smartphone,
+      action: "app_click",
+    });
+  for (const link of postLinkItems(null, input.social))
+    items.push({ ...link, action: "social_click" });
   return items;
 }
 

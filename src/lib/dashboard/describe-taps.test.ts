@@ -16,6 +16,12 @@ describe("each post's taps by type on the Performance page", () => {
     );
   });
 
+  it("names order, app and social taps once the database counts them", () => {
+    expect(describeTaps({ ...none, order: 3, app: 1, social: 2 })).toBe(
+      "3 order taps, 1 app tap, 2 social page visits"
+    );
+  });
+
   it("says nothing when there were no taps or before the database update", () => {
     expect(describeTaps(none)).toBeNull();
     expect(describeTaps(null)).toBeNull();

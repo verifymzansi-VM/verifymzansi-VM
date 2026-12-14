@@ -184,6 +184,31 @@ the applied register for the production record.
   and the business check retention suite. Test the full upload and deletion
   cycle with synthetic documents in staging before release.
 
+## Order, app and social taps, 14 December 2026
+
+`20261214213000_more_tap_types.sql` is pending (see the applied register). Three
+new daily counters and two replaced function bodies; no api command, argument or
+grant is added, removed or renamed (expand only).
+
+- **Order online, Get the app and social links are counted.**
+  `private.post_activity_days` gets `order_taps`, `app_taps` and `social_taps`;
+  `internal.record_post_activity` accepts them with the same rules as the other
+  taps (a publicly live post the visitor does not own, staff never counted, at
+  most 1 per post and counter per call).
+- **The Performance page shows them.** `internal.get_my_post_performance` adds
+  `last_30_days` `order_click`, `app_click` and `social_click`,
+  `top_posts[].taps` `order`, `app` and `social`, and includes them in each
+  post's contacts total.
+
+**Order: apply first, once a website whose Performance reader treats the new
+fields as optional is live (PR #550).** Then merge the website that sends the
+new taps: an older database refuses a batch carrying one. Read-only preflight:
+`../preflight/20261214213000_more_tap_types.check.sql` (expect one summary row
+reading "more tap types: update not applied; posts with taps in the last 30
+days: N"; after: "already applied; ..."). Rollback:
+`../rollback/20261214213000_more_tap_types.down.sql`. Behaviour test:
+`scripts/test-foundation-more-tap-types.mjs`.
+
 ## Taps by type for each post, 14 December 2026
 
 `20261214140622_taps_by_post.sql` is applied (see the applied register). One
@@ -10776,5 +10801,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   read-only preflight read "taps by post: update not applied" before and "taps
   by post: already applied" afterwards. The production fingerprint afterwards
   matched the full replay (except the known schema grant difference).
+- `20261214213000_more_tap_types.sql`: pending; apply first, once PR #550 is
+  live, then merge the website that sends the new taps, once the owner approves
 
 <!-- applied-register:end -->

@@ -258,6 +258,10 @@ describe("StickyContactBar with the poster's main button", () => {
       "href",
       "https://order.example.co.za"
     );
+    expect(screen.getByRole("link", { name: "Order online" })).toHaveAttribute(
+      "data-contact-action",
+      "order_click"
+    );
     unmount();
     render(
       <StickyContactBar
@@ -285,6 +289,10 @@ describe("StickyContactBar with the poster's main button", () => {
     expect(screen.getByRole("link", { name: "Get the app" })).toHaveAttribute(
       "href",
       "https://play.google.com/store/apps/details?id=za.demo"
+    );
+    expect(screen.getByRole("link", { name: "Get the app" })).toHaveAttribute(
+      "data-contact-action",
+      "app_click"
     );
     unmount();
     render(

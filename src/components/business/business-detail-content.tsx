@@ -310,6 +310,7 @@ export function BusinessDetailsCard({
                   href={safeExternalHref(businessDetails.order_url)}
                   target="_blank"
                   rel="noopener noreferrer nofollow ugc"
+                  data-contact-action="order_click"
                 >
                   <Globe className="h-4 w-4" />
                   Order online

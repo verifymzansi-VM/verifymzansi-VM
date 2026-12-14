@@ -11,7 +11,8 @@ import {
 
 /**
  * Records one detail view and classifies contact clicks on the page
- * (WhatsApp, phone, external website) for the owner's and organisation's
+ * (WhatsApp, phone, external website, and buttons marked with their kind:
+ * directions, booking, tickets, ordering, the app and social pages) for the owner's and organisation's
  * aggregate reports. Uses a delegated listener so contact buttons stay plain links.
  *
  * The desktop viewer runs exactly one tracker, for the post on screen, scoped
@@ -62,6 +63,9 @@ export function ContactActionTracker({
         action === "directions_click" ||
         action === "booking_click" ||
         action === "ticket_click" ||
+        action === "order_click" ||
+        action === "app_click" ||
+        action === "social_click" ||
         action === "whatsapp_click" ||
         action === "phone_click"
       ) {

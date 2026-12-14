@@ -20,7 +20,7 @@ begin
       'showroom_home', 'showroom_business', 'showroom_market', 'showroom_tourism', 'showroom_programme',
       'directory_appearances', 'views_direct', 'views_internal', 'views_search', 'views_social',
       'views_referral', 'whatsapp_taps', 'phone_taps', 'website_taps', 'directions_taps', 'booking_taps',
-      'ticket_taps', 'shares', 'engaged_views']
+      'ticket_taps', 'order_taps', 'app_taps', 'social_taps', 'shares', 'engaged_views']
     or (p_device is null and 'engaged_views' = any(p_metrics)) then
     raise exception 'activity details are invalid' using errcode='22023', detail='activity_invalid';
   end if;
@@ -71,7 +71,8 @@ begin
   insert into private.post_activity_days as a (post_id, day, list_impressions, search_appearances,
       homepage_appearances, showroom_home, showroom_business, showroom_market, showroom_tourism,
       showroom_programme, directory_appearances, views_direct, views_internal, views_search, views_social,
-      views_referral, whatsapp_taps, phone_taps, website_taps, directions_taps, booking_taps, ticket_taps, shares)
+      views_referral, whatsapp_taps, phone_taps, website_taps, directions_taps, booking_taps, ticket_taps,
+      order_taps, app_taps, social_taps, shares)
   select e.post_id, today,
     count(*) filter (where e.metric = 'list_impressions'),
     count(*) filter (where e.metric = 'search_appearances'),
@@ -93,6 +94,9 @@ begin
     count(*) filter (where e.metric = 'directions_taps'),
     count(*) filter (where e.metric = 'booking_taps'),
     count(*) filter (where e.metric = 'ticket_taps'),
+    count(*) filter (where e.metric = 'order_taps'),
+    count(*) filter (where e.metric = 'app_taps'),
+    count(*) filter (where e.metric = 'social_taps'),
     count(*) filter (where e.metric = 'shares')
   from (select distinct x.post_id, x.metric from unnest(p_post_ids, p_metrics) x(post_id, metric)) e
   join private.posts p on p.id = e.post_id
@@ -126,6 +130,9 @@ begin
     directions_taps = a.directions_taps + excluded.directions_taps,
     booking_taps = a.booking_taps + excluded.booking_taps,
     ticket_taps = a.ticket_taps + excluded.ticket_taps,
+    order_taps = a.order_taps + excluded.order_taps,
+    app_taps = a.app_taps + excluded.app_taps,
+    social_taps = a.social_taps + excluded.social_taps,
     shares = a.shares + excluded.shares;
   get diagnostics moved = row_count;
 

@@ -550,6 +550,8 @@ const MAIN_ICONS = {
 const TRACKED: Partial<Record<FeedMainAction["action"], string>> = {
   booking: "booking_click",
   tickets: "ticket_click",
+  order: "order_click",
+  app: "app_click",
 };
 
 /** "Get the app": the store for this phone, else whichever the post has. */

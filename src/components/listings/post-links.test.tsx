@@ -19,6 +19,14 @@ describe("PostLinks", () => {
       "https://youtube.com/@shop"
     );
     expect(screen.queryByRole("link", { name: "Facebook" })).toBeNull();
+    // Social pages are counted as social taps; the website by its address.
+    expect(screen.getByRole("link", { name: "YouTube" })).toHaveAttribute(
+      "data-contact-action",
+      "social_click"
+    );
+    expect(screen.getByRole("link", { name: "Website" })).not.toHaveAttribute(
+      "data-contact-action"
+    );
   });
 
   it("drops unsafe links and renders nothing without links", () => {
