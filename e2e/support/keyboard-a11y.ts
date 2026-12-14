@@ -86,7 +86,7 @@ export function registerKeyboardA11yChecks() {
       await expectFocusReturnsAfterEscape(
         page,
         page.getByRole("group", { name: "Post actions" }).getByRole("button", {
-          name: "Message account holder",
+          name: "Send a private enquiry",
         })
       );
     });
