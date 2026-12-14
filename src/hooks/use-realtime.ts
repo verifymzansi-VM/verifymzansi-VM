@@ -19,6 +19,8 @@ interface UseRealtimeOptions {
   filterValue?: string;
   /** Callback when a matching event is received */
   onEvent: (payload: Record<string, unknown>) => void;
+  /** Optional callback reporting whether the Realtime channel is currently connected */
+  onConnectionChange?: (connected: boolean) => void;
   /** Whether the subscription is active (default: true) */
   enabled?: boolean;
 }
@@ -47,14 +49,17 @@ export function useRealtime({
   filterColumn,
   filterValue,
   onEvent,
+  onConnectionChange,
   enabled = true,
 }: UseRealtimeOptions) {
   const channelRef = useRef<RealtimeChannel | null>(null);
   const privateCleanupRef = useRef<(() => void) | null>(null);
   const channelInstanceId = useId().replace(/:/g, "_");
   const callbackRef = useRef(onEvent);
+  const connectionCallbackRef = useRef(onConnectionChange);
   useEffect(() => {
     callbackRef.current = onEvent;
+    connectionCallbackRef.current = onConnectionChange;
   });
 
   const cleanup = useCallback(() => {
@@ -66,6 +71,7 @@ export function useRealtime({
       supabase.removeChannel(channelRef.current);
       channelRef.current = null;
     }
+    connectionCallbackRef.current?.(false);
   }, []);
 
   useEffect(() => {
@@ -90,13 +96,19 @@ export function useRealtime({
             data.session.access_token,
             () => {
               if (!cancelled) callbackRef.current({ eventType: "REVALIDATE" });
+            },
+            (connected) => {
+              if (!cancelled) connectionCallbackRef.current?.(connected);
             }
           );
           if (cancelled) stop();
           else privateCleanupRef.current = stop;
         })
         .catch(() => {
-          if (!cancelled) log.warn("Inbox realtime is unavailable");
+          if (!cancelled) {
+            connectionCallbackRef.current?.(false);
+            log.warn("Inbox realtime is unavailable");
+          }
         });
       return () => {
         cancelled = true;
@@ -124,7 +136,9 @@ export function useRealtime({
         }
       )
       .subscribe((status, err) => {
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        if (status === "SUBSCRIBED") {
+          connectionCallbackRef.current?.(true);
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           log.warn("Realtime subscription degraded", { table, status, error: err?.message });
           // Graceful degradation — don't let WebSocket failures crash the app.
           // iOS Safari throws SecurityError when CSP blocks wss:// connections;

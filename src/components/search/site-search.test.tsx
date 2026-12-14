@@ -141,7 +141,14 @@ describe("SiteSearch", () => {
     const market = screen.getByRole("region", { name: "Mzansi Market" });
     fireEvent.click(await within(market).findByRole("button", { name: "Next" }));
     expect(await within(market).findByRole("link", { name: "Match page 2" })).toBeInTheDocument();
-    expect(contentCalls(fetcher)).toHaveLength(4);
+    // 3 preview calls (limit=4), 1 upgrade to full page 1 (limit=12) for listings, 1 page 2 call for listings.
+    const calls = contentCalls(fetcher).map(([url]) => new URL(String(url), "https://example.com"));
+    expect(calls).toHaveLength(5);
+    expect(calls.slice(0, 3).every((u) => u.searchParams.get("limit") === "4")).toBe(true);
+    expect(calls.filter((u) => u.pathname === "/api/businesses")).toHaveLength(1);
+    expect(calls.filter((u) => u.pathname === "/api/promotions")).toHaveLength(1);
+    expect(calls[3]?.searchParams.get("limit")).toBe("12");
+    expect(calls[4]?.searchParams.get("page")).toBe("2");
     expect(within(market).getByRole("button", { name: "Next" })).toBeDisabled();
   });
 
@@ -171,7 +178,7 @@ describe("SiteSearch", () => {
     fireEvent.click(await screen.findByRole("button", { name: "See all Mzansi Market results" }));
     const market = screen.getByRole("region", { name: "Mzansi Market" });
     fireEvent.click(await within(market).findByRole("button", { name: "Next" }));
-    await waitFor(() => expect(requests).toHaveLength(4));
+    await waitFor(() => expect(requests).toHaveLength(5));
     view.rerender(<SiteSearch query="bike" />);
     await waitFor(() =>
       expect(screen.getAllByRole("link", { name: "bike result" })).toHaveLength(1)
@@ -192,35 +199,46 @@ describe("SiteSearch", () => {
 
   it("groups results into area tabs with counts and keeps the open tab in the URL", async () => {
     const totals: Record<string, number> = { listings: 5, businesses: 0, promotions: 2 };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string) => {
-        const key = new URL(input, "https://example.com").pathname.split("/").pop()!;
-        const total = totals[key] ?? 0;
-        return {
-          ok: true,
-          json: async () => ({
-            [key]: Array.from({ length: total }, (_, index) => ({
-              id: `${key}-${index}`,
-              title: `${key} ${index}`,
-            })),
-            total,
-          }),
-        };
-      })
-    );
+    const fetcher = vi.fn(async (input: string) => {
+      const url = new URL(input, "https://example.com");
+      const key = url.pathname.split("/").pop()!;
+      const total = totals[key] ?? 0;
+      const limit = Number(url.searchParams.get("limit") || 12);
+      const count = Math.min(total, limit);
+      return {
+        ok: true,
+        json: async () => ({
+          [key]: Array.from({ length: count }, (_, index) => ({
+            id: `${key}-${index}`,
+            title: `${key} ${index}`,
+          })),
+          total,
+        }),
+      };
+    });
+    vi.stubGlobal("fetch", fetcher);
     render(<SiteSearch query="phone" />);
     expect(
       await screen.findByRole("button", { name: "All 9 results", pressed: true })
     ).toBeInTheDocument();
-    // "All" previews each area; an area with no matches is left out.
+    // "All" previews each area with limit=4; an area with no matches is left out.
     expect(screen.getAllByRole("link", { name: /^listings / })).toHaveLength(4);
     expect(screen.queryByRole("region", { name: "Businesses" })).not.toBeInTheDocument();
+    expect(contentCalls(fetcher)).toHaveLength(3);
 
+    // Opening a tab with total > 4 upgrades only that source to limit=12.
     fireEvent.click(screen.getByRole("button", { name: "Mzansi Market 5 results" }));
-    expect(screen.getAllByRole("link", { name: /^listings / })).toHaveLength(5);
+    await waitFor(() =>
+      expect(screen.getAllByRole("link", { name: /^listings / })).toHaveLength(5)
+    );
+    expect(contentCalls(fetcher)).toHaveLength(4);
     expect(screen.queryByRole("link", { name: /^promotions / })).not.toBeInTheDocument();
     expect(new URL(window.location.href).searchParams.get("area")).toBe("listings");
+
+    // Opening a tab with total <= 4 reuses preview rows with zero extra requests.
+    fireEvent.click(screen.getByRole("button", { name: "Tourism & Events 2 results" }));
+    expect(screen.getAllByRole("link", { name: /^promotions / })).toHaveLength(2);
+    expect(contentCalls(fetcher)).toHaveLength(4);
 
     fireEvent.click(screen.getByRole("button", { name: "All 9 results" }));
     expect(new URL(window.location.href).searchParams.has("area")).toBe(false);

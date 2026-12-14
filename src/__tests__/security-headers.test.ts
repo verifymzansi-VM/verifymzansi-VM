@@ -389,12 +389,34 @@ describe("cache policy for signed-out and signed-in visitors", () => {
   it("keeps signed-in API reads private, including organisation addresses beside the public [slug] read", () => {
     for (const path of [
       "/api/notifications",
+      "/api/businesses?mine=true",
       "/api/foundation/organisations/mine",
       "/api/foundation/organisations/applications",
       "/api/foundation/organisations/sponsorships",
     ]) {
       const response = withSecurityHeaders(visit(path, SESSION_COOKIE), NextResponse.next());
       expect(response.headers.get("Cache-Control"), path).toBe(NO_STORE);
+    }
+    const postListings = new NextRequest("https://verifymzansi.com/api/listings", {
+      method: "POST",
+    });
+    expect(
+      withSecurityHeaders(postListings, NextResponse.next()).headers.get("Cache-Control")
+    ).toBe(NO_STORE);
+  });
+
+  it("allows anonymous public discovery and org search GET APIs to own their short-TTL cache headers", () => {
+    for (const path of [
+      "/api/listings?limit=24",
+      "/api/businesses?page=1&limit=24",
+      "/api/promotions?page=1&limit=12",
+      "/api/feed/browse?v=market",
+      "/api/feed/slides?refs=l.1",
+      "/api/feed/direct?ref=l.1",
+      "/api/organisations/search?purpose=filter",
+    ]) {
+      const response = withSecurityHeaders(visit(path), NextResponse.next());
+      expect(response.headers.has("Cache-Control"), path).toBe(false);
     }
   });
 

@@ -71,7 +71,8 @@ export function sharedInboxRead(
   return current.after;
 }
 
-type Poll = { listeners: Set<() => void>; stop: () => void };
+export type SharedPollReason = "interval" | "focus" | "visibility";
+type Poll = { listeners: Set<(reason: SharedPollReason) => void>; stop: () => void };
 const polls = new Map<string, Poll>();
 
 /**
@@ -82,24 +83,27 @@ const polls = new Map<string, Poll>();
 export function subscribeSharedPoll(
   key: string,
   intervalMs: number,
-  listener: () => void
+  listener: (reason: SharedPollReason) => void
 ): () => void {
   let poll = polls.get(key);
   if (!poll) {
-    const listeners = new Set<() => void>();
-    const runIfVisible = () => {
+    const listeners = new Set<(reason: SharedPollReason) => void>();
+    const runIfVisible = (reason: SharedPollReason) => {
       if (document.visibilityState !== "visible") return;
-      for (const run of [...listeners]) run();
+      for (const run of [...listeners]) run(reason);
     };
-    const timer = window.setInterval(runIfVisible, intervalMs);
-    window.addEventListener("focus", runIfVisible);
-    document.addEventListener("visibilitychange", runIfVisible);
+    const onInterval = () => runIfVisible("interval");
+    const onFocus = () => runIfVisible("focus");
+    const onVisibility = () => runIfVisible("visibility");
+    const timer = window.setInterval(onInterval, intervalMs);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
     poll = {
       listeners,
       stop: () => {
         window.clearInterval(timer);
-        window.removeEventListener("focus", runIfVisible);
-        document.removeEventListener("visibilitychange", runIfVisible);
+        window.removeEventListener("focus", onFocus);
+        document.removeEventListener("visibilitychange", onVisibility);
       },
     };
     polls.set(key, poll);

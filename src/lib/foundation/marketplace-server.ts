@@ -69,8 +69,12 @@ export async function restoredProgrammeShowcases(
   }
 }
 
-export async function restoredHomeCollection(collection: PublicCollection, tourism = false) {
-  const params = new URLSearchParams({ limit: "8" });
+export async function restoredHomeCollection(
+  collection: PublicCollection,
+  tourism = false,
+  limit = 8
+) {
+  const params = new URLSearchParams({ limit: String(limit) });
   if (tourism) params.set("category", "tourism_hospitality");
   try {
     const result = await readRestoredCollection(foundationServerPublicApi(), collection, params, {

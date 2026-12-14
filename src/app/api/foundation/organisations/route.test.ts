@@ -9,7 +9,7 @@ import { POST as apply } from "./applications/route";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { createFoundationPublicApi } from "@/lib/foundation/public-api";
 import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
-import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { checkPublicReadLimit, checkRateLimit } from "@/lib/utils/rate-limit";
 
 vi.mock("@/lib/foundation/request-route", () => ({ createFoundationRouteContext: vi.fn() }));
 vi.mock("@/lib/foundation/public-api", () => ({ createFoundationPublicApi: vi.fn() }));
@@ -18,6 +18,7 @@ vi.mock("@/lib/foundation/runtime-connection", () => ({
 }));
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
+  checkPublicReadLimit: vi.fn(),
   getClientRateLimitIdentity: () => ({ key: "synthetic-ip" }),
 }));
 const id = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
@@ -50,6 +51,7 @@ beforeEach(() => {
     publishableKey: "sb_publishable_synthetic",
   });
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false });
+  vi.mocked(checkPublicReadLimit).mockReturnValue({ limited: false });
   vi.mocked(createFoundationPublicApi).mockReturnValue({ rpc: publicRpc } as never);
   publicRpc.mockResolvedValue({ data: [], error: null });
   rpc.mockResolvedValue({ data: { id, status: "submitted" }, error: null });
@@ -71,7 +73,7 @@ it("serves the public directory briefly cacheable and fails closed", async () =>
 
 it("bounds badge lookups and rate limits public reads", async () => {
   expect((await badges(request("/badges?ids=" + Array(101).fill(id).join(",")))).status).toBe(400);
-  vi.mocked(checkRateLimit).mockResolvedValueOnce({ limited: true, retryAfter: 5 });
+  vi.mocked(checkPublicReadLimit).mockReturnValueOnce({ limited: true, retryAfter: 5 });
   expect((await badges(request("/badges?ids=" + id))).status).toBe(429);
   expect(publicRpc).not.toHaveBeenCalled();
 });

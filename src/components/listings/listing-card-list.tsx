@@ -100,6 +100,7 @@ export const ListingCardList = memo(function ListingCardList({
       />
       <Link
         href={`/listing/${id}`}
+        prefetch={false}
         className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <Card

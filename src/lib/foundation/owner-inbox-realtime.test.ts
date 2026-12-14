@@ -87,3 +87,40 @@ it("drops failed joins so a later valid subscription can recover", async () => {
   expect(client.channel).toHaveBeenCalledOnce();
   stop();
 });
+
+it("does not trigger an initial SUBSCRIBED double-fetch, revalidates on reconnect, and reports health", async () => {
+  let onStatusChange: ((status: string) => void) | undefined;
+  const channel = {
+    on: vi.fn(() => channel),
+    subscribe: vi.fn((cb?: (status: string) => void) => {
+      onStatusChange = cb;
+      return channel;
+    }),
+  };
+  const client = {
+    channel: vi.fn(() => channel),
+    removeChannel: vi.fn(),
+    realtime: { setAuth: vi.fn() },
+  };
+  const onChange = vi.fn();
+  const statuses: boolean[] = [];
+  const owner = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+  const stop = await subscribeFoundationOwnerInbox(
+    client as never,
+    owner,
+    "token",
+    onChange,
+    (connected) => statuses.push(connected)
+  );
+  // Initial join marks connected without double-fetching.
+  onStatusChange?.("SUBSCRIBED");
+  expect(onChange).not.toHaveBeenCalled();
+  expect(statuses).toEqual([true]);
+
+  // Drop + reconnect triggers a catch-up refresh.
+  onStatusChange?.("CLOSED");
+  onStatusChange?.("SUBSCRIBED");
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(statuses).toEqual([true, false, true]);
+  stop();
+});

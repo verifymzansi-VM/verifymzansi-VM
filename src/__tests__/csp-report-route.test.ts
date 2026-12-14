@@ -111,4 +111,28 @@ describe("POST /api/csp-report", () => {
     expect(res.status).toBe(413);
     expect(mockWarn).not.toHaveBeenCalled();
   });
+
+  it("accepts standard browser application/csp-report content-type", async () => {
+    const res = await POST(
+      new Request("http://localhost/api/csp-report", {
+        method: "POST",
+        headers: { "content-type": "application/csp-report" },
+        body: JSON.stringify({
+          "csp-report": {
+            "blocked-uri": "https://blocked.example/a.js",
+            "violated-directive": "script-src",
+          },
+        }),
+      }) as never
+    );
+
+    expect(res.status).toBe(204);
+    expect(mockWarn).toHaveBeenCalledWith(
+      "CSP violation",
+      expect.objectContaining({
+        blockedUri: "https://blocked.example/a.js",
+        violatedDirective: "script-src",
+      })
+    );
+  });
 });

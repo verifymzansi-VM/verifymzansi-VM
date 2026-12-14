@@ -245,4 +245,24 @@ describe("Health route", () => {
     await vi.advanceTimersByTimeAsync(1800);
     expect((await responsePromise).status).toBe(200);
   });
+
+  it("rate-limits excessive deep health probes from the same IP", async () => {
+    vi.mocked(getLaunchHealthSnapshot).mockResolvedValue({
+      status: "ok",
+      mode: "production",
+      timestamp: "2026-10-25T00:00:00Z",
+      checks: {},
+    } as Awaited<ReturnType<typeof getLaunchHealthSnapshot>>);
+
+    const { GET } = await import("@/app/api/health/route");
+    for (let i = 0; i < 20; i++) {
+      const ok = await GET(deepRequest({ "cf-connecting-ip": "203.0.113.77" }));
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await GET(deepRequest({ "cf-connecting-ip": "203.0.113.77" }));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("Retry-After")).toBeTruthy();
+    expect(getLaunchHealthSnapshot).toHaveBeenCalledTimes(20);
+  });
 });

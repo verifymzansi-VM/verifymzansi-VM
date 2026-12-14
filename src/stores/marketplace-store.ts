@@ -37,6 +37,40 @@ export function cloneMarketplaceFilters(
   };
 }
 
+function areAttributeValuesEqual(
+  a: string | boolean | string[] | undefined,
+  b: string | boolean | string[] | undefined
+): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((v, i) => v === b[i]);
+  }
+  return false;
+}
+
+function areMarketplaceFiltersEqual(a: MarketplaceFilters, b: MarketplaceFilters): boolean {
+  if (
+    a.category !== b.category ||
+    a.province !== b.province ||
+    a.city !== b.city ||
+    a.priceMin !== b.priceMin ||
+    a.priceMax !== b.priceMax ||
+    a.condition !== b.condition ||
+    a.sort !== b.sort ||
+    a.query !== b.query ||
+    a.businessType !== b.businessType ||
+    a.businessCategory !== b.businessCategory ||
+    a.businessSubcategory !== b.businessSubcategory ||
+    a.organisation !== b.organisation
+  ) {
+    return false;
+  }
+  const aKeys = Object.keys(a.attributes).filter((k) => a.attributes[k] !== undefined);
+  const bKeys = Object.keys(b.attributes).filter((k) => b.attributes[k] !== undefined);
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every((k) => areAttributeValuesEqual(a.attributes[k], b.attributes[k]));
+}
+
 interface MarketplaceState {
   activeArea: MarketplaceArea;
   filters: MarketplaceFilters;
@@ -65,10 +99,20 @@ export const useMarketplaceStore = create<MarketplaceState>((set) => ({
 
   setActiveArea: (activeArea) => set({ activeArea, filters: cloneMarketplaceFilters(), page: 1 }),
   hydrateFilters: (activeArea, filters, page = 1) =>
-    set({
-      activeArea,
-      filters: cloneMarketplaceFilters(filters),
-      page,
+    set((state) => {
+      const nextFilters = cloneMarketplaceFilters(filters);
+      if (
+        state.activeArea === activeArea &&
+        state.page === page &&
+        areMarketplaceFiltersEqual(state.filters, nextFilters)
+      ) {
+        return state;
+      }
+      return {
+        activeArea,
+        filters: nextFilters,
+        page,
+      };
     }),
   replaceFilters: (filters, page = 1) =>
     set({

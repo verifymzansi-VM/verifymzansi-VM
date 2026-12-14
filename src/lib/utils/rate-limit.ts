@@ -54,6 +54,12 @@ function inCloudflareWorker(): boolean {
  */
 export async function getRateLimiterBinding(): Promise<RateLimiterBinding | null> {
   if (!inCloudflareWorker()) return null;
+  const cfContext = (globalThis as Record<PropertyKey, unknown>)[
+    Symbol.for("__cloudflare-context__")
+  ] as { env?: Record<string, unknown> } | undefined;
+  if (cfContext?.env && isRateLimiterBinding(cfContext.env.RATE_LIMITER)) {
+    return cfContext.env.RATE_LIMITER;
+  }
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
     const env = (await getCloudflareContext({ async: true })).env as Record<string, unknown>;
@@ -103,7 +109,8 @@ function cleanupExpiredBuckets(): void {
 export function checkLocalRateLimit(
   key: string,
   action: string,
-  maxRequests: number = LOCAL_MAX_REQUESTS
+  maxRequests: number = LOCAL_MAX_REQUESTS,
+  windowMs: number = LOCAL_WINDOW_MS
 ): { limited: boolean; retryAfter?: number } {
   cleanupExpiredBuckets();
 
@@ -129,7 +136,7 @@ export function checkLocalRateLimit(
     if (firstKey !== undefined) LOCAL_BUCKETS.delete(firstKey);
   }
 
-  LOCAL_BUCKETS.set(bucketKey, { count: 1, expiresAt: now + LOCAL_WINDOW_MS });
+  LOCAL_BUCKETS.set(bucketKey, { count: 1, expiresAt: now + windowMs });
   return { limited: false };
 }
 
@@ -363,6 +370,7 @@ async function checkSharedRateLimit(opts: RateLimitOptions): Promise<RateLimitRe
       // the same degraded-mode fallback as network errors so protection
       // is never accidentally bypassed.
       if (!res.ok) {
+        void res.body?.cancel();
         logger.error("Rate limiter worker returned error status", {
           action: opts.action,
           status: res.status,
@@ -371,6 +379,7 @@ async function checkSharedRateLimit(opts: RateLimitOptions): Promise<RateLimitRe
         return degradedResult(opts);
       }
 
+      void res.body?.cancel();
       return { limited: false };
     } finally {
       clearTimeout(timer);

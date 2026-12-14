@@ -24,6 +24,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="relative flex items-center justify-between gap-4 px-4 pt-3 sm:px-8 sm:pt-5 lg:hidden">
           <Link
             href="/"
+            prefetch={false}
             aria-label="VerifyMzansi home"
             className="-m-1 rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
           >
@@ -57,18 +58,21 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           >
             <Link
               href="/terms"
+              prefetch={false}
               className="inline-flex min-h-11 items-center rounded-md px-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Terms of Service
             </Link>
             <Link
               href="/privacy"
+              prefetch={false}
               className="inline-flex min-h-11 items-center rounded-md px-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Privacy Policy
             </Link>
             <Link
               href="/contact"
+              prefetch={false}
               className="inline-flex min-h-11 items-center rounded-md px-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Contact us
@@ -88,6 +92,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <div className="flex items-center justify-between gap-4">
             <Link
               href="/"
+              prefetch={false}
               aria-label="VerifyMzansi home"
               className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >

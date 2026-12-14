@@ -10,6 +10,7 @@ import {
 } from "@/lib/engagement-cookie";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
+import { hasAuthSessionCookie } from "@/lib/supabase/auth-session-cookie";
 
 /**
  * Shared request rules of the view, like and identifier routes
@@ -81,9 +82,15 @@ export function isCountableRequest(request: Pick<Request, "headers">): boolean {
  * `respond` passes refreshed session cookies on to the response.
  */
 export async function engagementCaller(request: NextRequest) {
+  const cookieNames = request.cookies.getAll().map((cookie) => cookie.name);
+  if (!hasAuthSessionCookie(cookieNames)) {
+    return { account: null, respond: async <T>(response: NextResponse<T>) => response };
+  }
   let context: ReturnType<typeof createFoundationRouteContext> | null = null;
   try {
-    context = createFoundationRouteContext(readFoundationRuntimeConnection(), request);
+    context = createFoundationRouteContext(readFoundationRuntimeConnection(), request, undefined, {
+      sendQueuedEmails: false,
+    });
   } catch {
     return { account: null, respond: async <T>(response: NextResponse<T>) => response };
   }

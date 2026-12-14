@@ -252,6 +252,31 @@ describe("NotificationBell", () => {
     });
   });
 
+  it("skips 60s interval polling while Realtime is connected and resumes if it drops", async () => {
+    const fetchMock = vi.fn(() => mockNotificationsResponse([], 0));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<NotificationBell userId="admin-1" />);
+    await flushNotificationFetch();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const onConnectionChange = realtimeOptions[0]!.onConnectionChange as (
+      connected: boolean
+    ) => void;
+    act(() => onConnectionChange(true));
+
+    await act(async () => {
+      vi.advanceTimersByTime(120_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    act(() => onConnectionChange(false));
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("lets people dismiss a single notification without clearing the whole list", async () => {
     const fetchMock = vi
       .fn()

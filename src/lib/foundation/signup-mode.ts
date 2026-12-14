@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 import { createFoundationPublicApi } from "./public-api";
+import { createCachedPublicRpcFetch } from "./public-rpc-cache";
+import { createTimeoutFetch } from "../supabase/fetch-with-timeout";
 
 /**
  * The sign-up mode held in the database (update
@@ -20,7 +22,8 @@ export async function readFoundationSignupMode(
   fetcher?: typeof fetch
 ): Promise<FoundationSignupMode | null> {
   try {
-    const api = createFoundationPublicApi(connection, fetcher);
+    const effectiveFetcher = fetcher ?? createCachedPublicRpcFetch(createTimeoutFetch());
+    const api = createFoundationPublicApi(connection, effectiveFetcher);
     const { data, error } = await api.rpc("get_signup_mode", {}, { get: false });
     if (error) return null;
     const parsed = signupModeResult.safeParse(data);

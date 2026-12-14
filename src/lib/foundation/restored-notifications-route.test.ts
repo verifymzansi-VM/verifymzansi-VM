@@ -13,6 +13,7 @@ vi.mock("./account-context", async (original) => ({
 }));
 vi.mock("../utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
+  checkLocalRateLimit: vi.fn(() => ({ limited: false })),
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
 }));
 const owner = "11111111-1111-4111-8111-111111111111",

@@ -16,7 +16,7 @@ interface DashboardShellProps {
 }
 
 export function DashboardShell({ initialBadges, children }: DashboardShellProps) {
-  const { unreadCount: unreadLeads } = useLeadsUnread();
+  const { unreadCount: unreadLeads } = useLeadsUnread(initialBadges.unreadLeads);
   const sidebarBadges = useMemo(
     () => ({
       ...initialBadges,

@@ -110,6 +110,7 @@ function SearchResults({
 }) {
   const sectionRef = useRef<HTMLElement>(null);
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(view === "full" ? PAGE_SIZE : PREVIEW_SIZE);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     rows: Result[];
@@ -119,12 +120,23 @@ function SearchResults({
   }>({ rows: [], total: 0, loading: true, error: false });
 
   // Back on "All", the preview starts from the first page again.
+  // Moving into an area's own tab upgrades from the 4-item preview to a full page when more matches exist.
   const [lastView, setLastView] = useState(view);
   if (view !== lastView) {
     setLastView(view);
     if (view === "preview" && page !== 1) {
       setState({ rows: [], total: 0, loading: true, error: false });
       setPage(1);
+    } else if (
+      view === "full" &&
+      limit < PAGE_SIZE &&
+      (state.loading ||
+        (!state.error &&
+          state.total > PREVIEW_SIZE &&
+          state.rows.length < Math.min(state.total, PAGE_SIZE)))
+    ) {
+      setLimit(PAGE_SIZE);
+      setState({ ...state, loading: true, error: false });
     }
   }
 
@@ -134,7 +146,7 @@ function SearchResults({
       controller.abort();
       setState({ rows: [], total: 0, loading: false, error: true });
     }, 15_000);
-    const params = new URLSearchParams({ q: query, page: String(page), limit: String(PAGE_SIZE) });
+    const params = new URLSearchParams({ q: query, page: String(page), limit: String(limit) });
     if (province) params.set("province", province);
     if (city) params.set("city", city);
     if (org) params.set("org", org);
@@ -166,7 +178,7 @@ function SearchResults({
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [source.key, query, province, city, org, page, attempt]);
+  }, [source.key, query, province, city, org, page, limit, attempt]);
 
   const summary: SourceSummary = state.loading ? null : state.error ? "error" : state.total;
   useEffect(() => {
@@ -260,6 +272,7 @@ function SearchResults({
               variant="outline"
               className="h-11 shrink-0 rounded-full px-5"
               onClick={() => {
+                if (view === "full" && limit < PAGE_SIZE) setLimit(PAGE_SIZE);
                 setState({ ...state, loading: true, error: false });
                 setAttempt(attempt + 1);
               }}

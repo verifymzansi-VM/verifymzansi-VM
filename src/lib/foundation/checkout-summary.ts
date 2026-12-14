@@ -1,6 +1,5 @@
 import "server-only";
-import { createFoundationPublicApi } from "./public-api";
-import { readFoundationRuntimeConnection } from "./runtime-connection";
+import { foundationServerPublicApi } from "./server-public";
 import {
   individualSlotPlans,
   isIndividualSlotPlan,
@@ -18,9 +17,7 @@ const areas = {
 /** Keep the selected checkout summary interface and deterministic pricing links.
  * All chargeable terms come from the public catalogue, never legacy tables. */
 export async function readFoundationCheckoutSummary(planId: string) {
-  const catalogue = await readFoundationBillingCatalogue(
-    createFoundationPublicApi(readFoundationRuntimeConnection())
-  );
+  const catalogue = await readFoundationBillingCatalogue(foundationServerPublicApi());
   const plan = selectFoundationBillingPlan(catalogue, planId);
   // Refuse a partial/old catalogue instead of concealing purchase limits.
   if (!plan || plan.activation_period_days !== 30 || plan.activations_per_period === undefined)

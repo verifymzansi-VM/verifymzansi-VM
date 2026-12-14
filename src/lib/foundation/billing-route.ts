@@ -11,7 +11,7 @@ import { enforceMutationRequest } from "../utils/mutation-guard";
 import { parseJsonRequest } from "../utils/api";
 import { checkRateLimit, getClientRateLimitIdentity } from "../utils/rate-limit";
 import { createLogger } from "../utils/logger";
-import { createFoundationPublicApi } from "./public-api";
+import { foundationServerPublicApi } from "./server-public";
 import { readFoundationBillingCatalogue } from "./billing-catalogue";
 import { selectFoundationBillingPlan } from "./billing-plan-selection";
 import { toFoundationPaymentStatusView } from "../payments/status-view";
@@ -112,7 +112,7 @@ export async function handleFoundationBillingRoute(request: NextRequest, operati
       const [billing, posting, publicCatalogue] = await Promise.all([
         readFoundationBilling(caller.api),
         readPostingAllowance(caller.api, area),
-        readFoundationBillingCatalogue(createFoundationPublicApi(connection)),
+        readFoundationBillingCatalogue(foundationServerPublicApi()),
       ]);
       if (posting.account_id !== caller.accountId) throw new FoundationBillingError(503);
       const entries = billing.entitlements.filter(
@@ -304,7 +304,7 @@ export async function handleFoundationBillingRoute(request: NextRequest, operati
       );
       return context.respond(NextResponse.json({ ...result, account_id: caller.accountId }));
     }
-    const catalogue = await readFoundationBillingCatalogue(createFoundationPublicApi(connection));
+    const catalogue = await readFoundationBillingCatalogue(foundationServerPublicApi());
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://verifymzansi.com";
     // Paid slots are paused while the catalogue lists none (posting-v4).
     if (catalogue.plans.length === 0)

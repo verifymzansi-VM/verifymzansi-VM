@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
 import { SponsorLink } from "@/components/organisations/sponsor-link";
 import { SponsorLogo } from "@/components/organisations/sponsor-logo";
 import { Button } from "@/components/ui/button";
@@ -34,6 +33,7 @@ export async function HomeSponsorsSection() {
             <li key={sponsor.id}>
               <SponsorLink
                 href={`/organisation/${sponsor.slug}`}
+                prefetch={false}
                 organisationId={sponsor.id}
                 surface="sponsor_home"
                 aria-label={`${sponsor.name} — view supported businesses`}
@@ -49,16 +49,16 @@ export async function HomeSponsorsSection() {
         </ul>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
           <Button asChild variant="outline" className="h-11 rounded-full px-5">
-            <Link href="/sponsors">See supported businesses</Link>
+            <Link href="/sponsors" prefetch={false}>
+              See supported businesses
+            </Link>
           </Button>
           <Button asChild variant="outline" className="h-11 rounded-full px-5">
-            <Link href="/advertise#programmes">Become a Business Sponsor</Link>
+            <Link href="/advertise#programmes" prefetch={false}>
+              Become a Business Sponsor
+            </Link>
           </Button>
         </div>
-        <AnalyticsImpressions
-          items={sponsors.map((sponsor) => ({ table: "organisations", id: sponsor.id }))}
-          surface="sponsor_home"
-        />
       </div>
     </section>
   );

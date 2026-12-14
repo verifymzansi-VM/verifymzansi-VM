@@ -19,6 +19,7 @@ vi.mock("@/lib/foundation/request-route", () => ({
 }));
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: async () => ({ limited: false }),
+  checkLocalRateLimit: () => ({ limited: false }),
   getClientRateLimitIdentity: () => ({ key: "client" }),
 }));
 vi.mock("@/lib/security/security-events", () => ({

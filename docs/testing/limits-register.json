@@ -16844,6 +16844,11 @@
       "reason": "internal cache eligibility threshold preventing unusually large JSON responses from entering caches.default; oversized responses are still returned unchanged to the caller"
     },
     {
+      "file": "src/lib/cache/public-api-edge-cache.ts",
+      "contains": "const MAX_EDGE_CACHE_BYTES = 512 * 1024;",
+      "reason": "internal cache eligibility threshold preventing unusually large public API responses from entering caches.default; oversized responses are still returned unchanged to the caller"
+    },
+    {
       "file": "src/lib/media/isolate-upload-budget.ts",
       "contains": "export const MULTIPART_BUDGET_THRESHOLD_BYTES = 10 * 1024 * 1024;",
       "reason": "internal RAM accounting threshold deciding when a multipart upload reserves against the isolate memory budget; does not reject any single upload"
