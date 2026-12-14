@@ -16,17 +16,18 @@ import {
  * The page's one anti-spam check for showing private sellers' numbers. It runs
  * out of sight while a WhatsApp or Call button that needs it is on screen, so
  * a tap opens the chat or the dialer at once. Only when Cloudflare asks the
- * visitor to click does the check show itself, as a small card above
- * everything (video mode included).
+ * visitor to click, and only once they have tapped WhatsApp or Call, does the
+ * check show itself, as a small card above everything (video mode included).
+ * Before the tap it stays out of sight, so it never covers the page's buttons.
  */
 export function ContactChallengeHost() {
-  const { wanted, round, state } = useSyncExternalStore(
+  const { wanted, waiting, round, state } = useSyncExternalStore(
     subscribe,
     getChallengeSnapshot,
     getChallengeSnapshot
   );
   if (!wanted) return null;
-  const interactive = state === "interactive";
+  const interactive = state === "interactive" && waiting;
   return (
     <div
       data-contact-challenge

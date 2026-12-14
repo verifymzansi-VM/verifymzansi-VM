@@ -39,6 +39,8 @@ function makeSnapshot() {
     error: challengeError,
     round: challengeRound,
     wanted: armed > 0 || tokenWaiters.length > 0,
+    /** A tap is waiting for the check: only then may it ask the visitor to click. */
+    waiting: tokenWaiters.length > 0,
     revealedCount: revealed.size,
   };
 }
