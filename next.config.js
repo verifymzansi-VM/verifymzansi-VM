@@ -327,6 +327,11 @@ module.exports = withSentryConfig(nextConfig, {
   webpack: {
     treeshake: {
       removeDebugLogging: true,
+      // Session Replay is off (src/instrumentation-client.ts), so its iframe,
+      // shadow DOM and compression worker code never runs: leave it out.
+      excludeReplayIframe: true,
+      excludeReplayShadowDOM: true,
+      excludeReplayCompressionWorker: true,
     },
   },
 

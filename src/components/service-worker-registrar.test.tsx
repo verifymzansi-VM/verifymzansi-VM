@@ -108,8 +108,8 @@ describe("production service worker caching", () => {
       'const PRECACHE_URLS = ["/offline", "/manifest.webmanifest", "/icons/icon-192.png?v=20260924"]'
     );
     expect(serviceWorkerSource).toContain('url.pathname.startsWith("/_next/static/")');
-    expect(serviceWorkerSource).toContain("event.respondWith(networkOnly(request))");
-    expect(serviceWorkerSource).toContain("networkOnlyWithOffline(request)");
+    expect(serviceWorkerSource).toContain('if (url.pathname.startsWith("/_next/static/")) return;');
+    expect(serviceWorkerSource).toContain("networkOnlyWithOffline(request, event)");
     expect(serviceWorkerSource).not.toContain("networkFirstWithOffline(request)");
   });
 });
