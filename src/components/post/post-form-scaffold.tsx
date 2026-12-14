@@ -190,7 +190,7 @@ export function PostFormScaffold({
               onClick={(event) => {
                 if (
                   !window.confirm(
-                    "Change posting route? Your saved draft stays on this device, but unsaved uploads will need to be selected again."
+                    "Switch section? Your saved draft stays on this device, but any unsaved photos or videos will need to be selected again."
                   )
                 )
                   event.preventDefault();

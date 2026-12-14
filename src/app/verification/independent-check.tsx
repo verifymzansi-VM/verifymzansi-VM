@@ -674,12 +674,12 @@ function AskPersonForm({
       className="space-y-3 rounded-2xl border border-border p-4"
     >
       <h3 id="ask-person-title" className="font-display text-xl font-bold text-foreground">
-        Ask a person to look again
+        Ask our team to review
       </h3>
       <p className="text-sm leading-6 text-muted-foreground">
-        A computer made this decision, so you can ask for a person to review it. Someone from our
-        team will look at your ID photo, your selfie and the names you typed, and decide. You can
-        ask once for each check{askBy ? `, by ${askBy}` : ""}.
+        This check was completed automatically, so you can ask our team to review it by hand. A
+        reviewer will look at your ID photo, your selfie, and the names you typed, and let you know
+        the outcome. You can ask once for each check{askBy ? `, by ${askBy}` : ""}.
       </p>
       <div className="space-y-2">
         <Label htmlFor="ask-person-note">Anything we should know?</Label>
@@ -696,9 +696,9 @@ function AskPersonForm({
         </p>
       </div>
       <p className="text-xs leading-5 text-muted-foreground">
-        We keep your photos only while your request is open. If a person can&apos;t verify you
-        either, we delete your photos, ID number and names, and keep only a one-way code that stops
-        the same ID being used twice.
+        We keep your photos only while your review is open. If our team can&apos;t accept your check
+        either, we delete your photos, ID number, and names, and keep only a non-reversible security
+        token that stops the same ID being used twice.
       </p>
       {error && (
         <p className="inline-form-error" role="alert">
@@ -720,7 +720,7 @@ function AskPersonForm({
               aria-hidden="true"
             />
           )}
-          Send to a person
+          Ask our team to review
         </Button>
       </div>
     </section>

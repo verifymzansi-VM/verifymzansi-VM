@@ -53,7 +53,7 @@ async function sendEnquiry(tap: (element: HTMLElement) => void, submitLabel: str
   });
   await waitFor(() => expect(dialog.getByRole("button", { name: submitLabel })).toBeEnabled());
   tap(dialog.getByRole("button", { name: submitLabel }));
-  await waitFor(() => expect(dialog.getByText("Enquiry saved!")).toBeInTheDocument());
+  await waitFor(() => expect(dialog.getByText("Message sent!")).toBeInTheDocument());
 }
 
 function counter() {

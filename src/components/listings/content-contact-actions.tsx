@@ -365,7 +365,10 @@ function ContactActionsForTarget({
         ) : null}
 
         {showMessageButton ? (
-          <ContentEnquiryAction config={config}>
+          <ContentEnquiryAction
+            config={config}
+            primary={!canReveal && !whatsappUrl && !(showPhoneButton && phoneNumber)}
+          >
             <MessageIcon className="h-4 w-4" />
           </ContentEnquiryAction>
         ) : null}

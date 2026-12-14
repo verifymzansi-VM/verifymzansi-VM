@@ -5,8 +5,8 @@ import { restoredOwnerEnquiries } from "@/lib/foundation/restored-inbox-server";
 import { readFoundationServerUser } from "@/lib/foundation/server-session";
 
 export const metadata = {
-  title: "Leads",
-  description: "View and manage buyer enquiries and leads for your listings.",
+  title: "Enquiries",
+  description: "View and reply to buyer and customer enquiries for your posts.",
 };
 
 export default async function LeadsPage() {
@@ -23,9 +23,9 @@ export default async function LeadsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Leads"
-        description="Reply fast to win the sale."
-        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Leads" }]}
+        title="Enquiries"
+        description="Quick replies help customers choose you."
+        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Enquiries" }]}
       />
 
       <LeadsFeed

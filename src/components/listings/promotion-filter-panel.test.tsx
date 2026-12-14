@@ -47,9 +47,9 @@ describe("PromotionFilterPanel", () => {
   it("reveals event-state filtering when the tab is events", () => {
     const handlers = renderPanel({ type: "event", eventState: "upcoming" }, "events");
 
-    expect(screen.getByLabelText("Event state")).toBeInTheDocument();
+    expect(screen.getByLabelText("When")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Event state"), { target: { value: "ended" } });
+    fireEvent.change(screen.getByLabelText("When"), { target: { value: "ended" } });
     expect(handlers.onEventStateChange).toHaveBeenCalledWith("ended");
   });
 
@@ -88,7 +88,7 @@ describe("PromotionFilterPanel", () => {
   it("shows subcategory dropdown on tourism tab", () => {
     renderPanel({}, "tourism");
 
-    expect(screen.getByLabelText("Subcategory")).toBeInTheDocument();
+    expect(screen.getByLabelText("Category")).toBeInTheDocument();
     expect(screen.queryByLabelText("Event type")).not.toBeInTheDocument();
   });
 
@@ -96,6 +96,6 @@ describe("PromotionFilterPanel", () => {
     renderPanel({}, "events");
 
     expect(screen.getByLabelText("Event type")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Subcategory")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Category")).not.toBeInTheDocument();
   });
 });

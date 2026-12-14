@@ -2797,7 +2797,7 @@ function CreateTourismContent() {
 
                                   {/* Specializations */}
                                   <fieldset className="space-y-2">
-                                    <legend className="text-sm font-medium">Specializations</legend>
+                                    <legend className="text-sm font-medium">Specialities</legend>
                                     <p className="text-xs text-muted-foreground">
                                       Select your areas of travel expertise.
                                     </p>
@@ -3005,7 +3005,7 @@ function CreateTourismContent() {
                                       id="languagesSpoken"
                                       value={languagesSpoken}
                                       onChange={(e) => setLanguagesSpoken(e.target.value)}
-                                      placeholder="e.g. English, Zulu, Afrikaans"
+                                      placeholder="e.g. English, isiZulu, Afrikaans"
                                     />
                                   </div>
 
@@ -3086,7 +3086,7 @@ function CreateTourismContent() {
 
                                   {/* Booking URL */}
                                   <div className="space-y-2">
-                                    <Label htmlFor="bookingUrl">Booking URL</Label>
+                                    <Label htmlFor="bookingUrl">Booking link</Label>
                                     <p className="text-xs text-muted-foreground">
                                       Direct link where customers can make bookings online.
                                     </p>
@@ -3108,9 +3108,7 @@ function CreateTourismContent() {
 
                                   {/* SA Tourism additions */}
                                   <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
-                                    <p className="text-sm font-medium">
-                                      South African Tourism Details
-                                    </p>
+                                    <p className="text-sm font-medium">Place &amp; stay details</p>
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                       <div className="space-y-1">
                                         <Label htmlFor="tgcsaGrading">TGCSA Grading</Label>
@@ -3541,7 +3539,7 @@ function CreateTourismContent() {
                             value={lineup}
                             onChange={(e) => setLineup(e.target.value.slice(0, 2000))}
                             rows={3}
-                            placeholder="List performers, speakers, or program highlights..."
+                            placeholder="List performers, speakers, or programme highlights..."
                           />
                         </div>
 
@@ -3604,7 +3602,7 @@ function CreateTourismContent() {
 
                         {/* SA Event additions */}
                         <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
-                          <p className="text-sm font-medium">Event Details (SA)</p>
+                          <p className="text-sm font-medium">Event details</p>
                           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="space-y-1">
                               <Label htmlFor="rainPolicy">Rain Policy</Label>
@@ -3939,7 +3937,7 @@ function CreateTourismContent() {
                         <MediaUpload
                           id="tourism-images-input"
                           label="Upload photos"
-                          description={`Up to ${maxPhotos}. Portrait 9:16 works best.`}
+                          description={`Up to ${maxPhotos} photos. Your first photo is used as the wide page banner (adjusted below), and all photos show in full in your gallery.`}
                           error={fieldErrors.images}
                           maxFiles={maxPhotos}
                           files={photoFiles}
@@ -3974,7 +3972,7 @@ function CreateTourismContent() {
                         <MediaUpload
                           id="tourism-videos-input"
                           label="Upload video"
-                          description={`Up to ${maxVideos}. One portrait 9:16 clip works best. ${VIDEO_SOUND_OFF_TIP}`}
+                          description={`Up to ${maxVideos}. One upright phone clip works best. ${VIDEO_SOUND_OFF_TIP}`}
                           error={fieldErrors.videos}
                           maxFiles={maxVideos}
                           maxVideoSeconds={videoLimitSeconds(

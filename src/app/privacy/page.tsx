@@ -16,8 +16,14 @@ export const metadata = {
 
 export default function PrivacyPolicyPage() {
   const trustConfig = getTrustPublicConfig();
-  const evidenceRetention =
-    "ID photos are deleted 30 days after the decision on your check, and Didit's copy is deleted within 30 days of the final decision (after any request for a person to look again). The selfie and encrypted ID number of an accepted check are kept while your account is open and deleted 90 days after you close it. The names on your ID, your verified phone numbers and a one-way code made from your ID number are kept for 5 years after your account closes, so a banned identity cannot sign up again. If your ID number is banned, the one-way code is kept for 5 years from the ban; if your ID had been accepted, your selfie, encrypted ID number, the names on your ID and your verified phone numbers are kept for those 5 years too. Your ID photo is still deleted 30 days after the decision. If the ban is lifted, these are no longer kept for the ban. A check that is not accepted keeps only the one-way code: its photos are deleted 5 days after the decision (your time to ask a person to look again), then its ID number and names. Unfinished uploads are deleted after 90 days. An open report on your account or posts, a fraud hold or a legal hold pauses deletion.";
+  const evidenceRetentionSummary =
+    "ID photos are deleted 30 days after the decision (and Didit's copy within 30 days of the final decision). See Data retention and deletion below for accepted, declined, closed, and banned accounts.";
+  const evidenceRetentionBullets = [
+    "• Accepted ID check: ID photos are deleted 30 days after the decision on your check, and Didit's copy is deleted within 30 days of the final decision (after any request for a person to look again). The selfie and encrypted ID number of an accepted check are kept while your account is open and deleted 90 days after you close it. The names on your ID, your verified phone numbers and a one-way code made from your ID number are kept for 5 years after your account closes, so a banned identity cannot sign up again.",
+    "• Declined ID check: A check that is not accepted keeps only the one-way code: its photos are deleted 5 days after the decision (your time to ask a person to look again), then its ID number and names.",
+    "• Banned account: If your ID number is banned, the one-way code is kept for 5 years from the ban; if your ID had been accepted, your selfie, encrypted ID number, the names on your ID and your verified phone numbers are kept for those 5 years too. Your ID photo is still deleted 30 days after the decision. If the ban is lifted, these are no longer kept for the ban.",
+    "• Unfinished uploads and holds: Unfinished uploads are deleted after 90 days. An open report on your account or posts, a fraud hold or a legal hold pauses deletion.",
+  ] as const;
   const dataHandlingRows = [
     {
       dataType: "Introductory-offer identity token",
@@ -31,14 +37,14 @@ export default function PrivacyPolicyPage() {
       dataType: "ID number",
       purpose: "Identity verification, duplicate-account checks, fraud prevention",
       recipients: "Our verification staff, and Didit when your check runs through it",
-      retention: evidenceRetention,
+      retention: evidenceRetentionSummary,
       deletion: "Deleted with the case evidence; open fraud or legal holds pause deletion",
     },
     {
       dataType: "ID document image",
       purpose: "Evidence review and identity matching",
       recipients: "Our verification staff, and Didit when your check runs through it",
-      retention: evidenceRetention,
+      retention: evidenceRetentionSummary,
       deletion: "Reviewed against fraud, dispute, accounting, and legal-hold obligations",
     },
     {
@@ -46,7 +52,7 @@ export default function PrivacyPolicyPage() {
       purpose:
         "Taken live with your camera on our page (photos from your gallery or files are refused) and compared with your ID photo by our staff, or by Didit when your check runs through it",
       recipients: "Our verification staff, and Didit when your check runs through it",
-      retention: evidenceRetention,
+      retention: evidenceRetentionSummary,
       deletion: "Close your account (deleted 90 days later) or ask through the data-rights form",
     },
     {
@@ -126,7 +132,7 @@ export default function PrivacyPolicyPage() {
       title: "Cookies and browser storage",
       content: [
         "• Needed to run the site: sign-in cookies that keep you signed in, a form-protection cookie (vm_csrf, 12 hours), and short-lived cookies for phone codes, password recovery and continuing your ID check on your phone. Cloudflare may add its own security cookies to stop bots.",
-        "• View and like counting: after a Cloudflare Turnstile check, your browser gets a random identifier in a cookie that we sign (vmz_viewer), kept for a year. For views we store only a one-way hash of it mixed with a code that changes every day; both are deleted within 3 days, so a post counts you once a day but we cannot follow you from day to day. A post appearing at the front of a showroom stores the same kind of daily one-way hash, so it counts once a day for you. A like made while signed out stores a keyed one-way hash of the identifier for as long as the post is up, so you can undo it. A like made while signed in is stored with your account, appears in your data export and is deleted with your account. When you are signed in we use your account to leave out views of your own posts (and all views by our staff); it is not stored with a view. We do not store your network address for counting. Post owners only see totals.",
+        "• View and like counting: after a quick Cloudflare bot check, your browser receives a signed random viewer cookie (vmz_viewer, kept for 1 year) so each post counts you once per day without tracking you across days. Daily view tokens expire within 3 days, and we never store your IP address with view counts. Likes made while signed out use a non-reversible token so you can undo them; likes made while signed in stay with your account and are deleted if you close it. Views of your own posts and staff views are excluded, and post owners only ever see totals.",
         "• Where you came from: if you arrive through a partner's, organisation's or campaign link, or from a search engine or social media site, a cookie (vm_acq, 30 days) remembers the code or campaign, the page you landed on and the site that sent you, so a partner can be credited and we can see which channels bring sign-ups. If you sign up, this is stored with your account and deleted with it.",
         "• Browser storage: your browser notes the posts you viewed in the last 30 minutes and the posts you liked, so they count once, and keeps settings such as your theme and unsent post drafts. It stays on your device.",
       ],
@@ -161,9 +167,9 @@ export default function PrivacyPolicyPage() {
       title: "Data retention and deletion",
       content: [
         "We retain account data while your account is active. After account deletion, some records may be retained for fraud prevention, accounting, dispute handling, legal obligations, or platform integrity before deletion or anonymisation.",
-        "Posts are deleted 3 days after their plan ends or after you mark them sold, and events when they end, together with their photos, videos and enquiries. A pending payment, an open report or a legal hold can delay deletion.",
+        "Posts are deleted 3 days after their slot ends or after you mark them sold, and events when they end, together with their photos, videos and enquiries. A pending payment, an open report or a legal hold can delay deletion.",
         "Enquiries are deleted with the post, or 1 year after they were sent. Notices in your account are deleted after 90 days. Messages sent through the contact form are deleted 12 months after they are resolved.",
-        evidenceRetention,
+        ...evidenceRetentionBullets,
         "Staff access logs, moderation records and closed reports are kept for 2 years. Requests from authorities about you are logged and kept while your account exists and for 5 years after it closes. Sign-in and security records are kept for up to 180 days. For a data-rights request, your contact details are removed within 30 days after it is closed and the record of it is kept for 3 years.",
         "When you close your account, you are signed out at once and your posts leave public view within minutes. Thirty days later your account, posts, enquiries and media are erased, and your home area, your records of accepting our Terms, your email choices and your social media sharing choices are deleted. Payments and invoices are kept for tax and accounting, no longer linked to your account; an invoice made out to you keeps the name, address and registration number on it. Erasure waits while a payment, refund or invoice is unresolved, a report on your account or posts is open, or a fraud or legal hold applies. Limited records may remain where the law, abuse prevention or an unresolved dispute requires it.",
         "Our database backups are kept for 35 days, so deleted information leaves them within 35 days.",
@@ -181,7 +187,17 @@ export default function PrivacyPolicyPage() {
         "• Request information about the parties who received your personal information",
         "• Ask a person to look again at an automatic ID decision, within 5 days",
         "• Lodge a complaint with the Information Regulator: inforegulator.org.za (complaints through its eServices portal), enquiries@inforegulator.org.za",
-        "We provide a signed-in data-subject request form for access, correction, deletion, objection, and recipient-information requests.",
+        "Signed-in members can use our data-rights form for access, correction, deletion, and objection requests. To request recipient information — or if you do not have an account — email our Information Officer at privacy@verifymzansi.com.",
+      ],
+    },
+    {
+      id: "business-outreach",
+      navLabel: "Business outreach",
+      title: "One-time outreach to South African businesses",
+      content: [
+        "When launching in a local area, we may collect a business's publicly published contact details (from its own website, public business directory, or public business page) to send a single POPIA section 69 permission request inviting it to hear about VerifyMzansi.",
+        "We always state where we found those details, never follow up if a business does not reply, and record any opt-out or refusal on our Do-Not-Contact list indefinitely so we never contact that business again. Unanswered outreach records are deleted after 6 months.",
+        `Any business may object or ask to be removed at any time by replying "No" to the message or emailing ${trustConfig.informationOfficerEmail}.`,
       ],
     },
     {
@@ -309,6 +325,14 @@ export default function PrivacyPolicyPage() {
           meta="Updated December 2026"
           description="How we collect, use and protect your personal information under POPIA."
           breadcrumbs={[{ label: "Privacy Policy" }]}
+          summary={
+            <p>
+              In plain terms: you can browse VerifyMzansi without an account. To post, we review
+              your South African ID and live selfie privately — they are never shown publicly, and
+              ID photos are deleted 30 days after the decision. We never sell your personal
+              information.
+            </p>
+          }
           sections={sections}
         />
       </main>

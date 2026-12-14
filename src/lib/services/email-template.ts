@@ -222,7 +222,7 @@ export function brandedEmail(params: BrandedEmailParams): string {
                 </td>
                 <td style="vertical-align:middle;">
                   <p style="margin:0;color:rgba(255,255,255,0.7);font-size:9px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;line-height:1.2;">Trusted marketplace</p>
-                  <p style="margin:3px 0 0;font-size:22px;font-weight:800;letter-spacing:-0.4px;line-height:1.1;"><span style="color:#ffffff;">Verify</span> <span style="color:${C.green300};">Mzansi</span></p>
+                  <p style="margin:3px 0 0;font-size:22px;font-weight:800;letter-spacing:-0.4px;line-height:1.1;"><span style="color:#ffffff;">Verify</span><span style="color:${C.green300};">Mzansi</span></p>
                 </td>
               </tr>
             </table>

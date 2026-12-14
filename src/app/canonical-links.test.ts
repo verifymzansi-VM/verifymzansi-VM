@@ -11,6 +11,7 @@ import type { Metadata } from "next";
  */
 const PAGES: Array<[string, () => Promise<{ metadata: Metadata }>]> = [
   ["/", () => import("./page")],
+  ["/about", () => import("./about/page")],
   ["/pricing", () => import("./pricing/page")],
   ["/privacy", () => import("./privacy/page")],
   ["/terms", () => import("./terms/page")],

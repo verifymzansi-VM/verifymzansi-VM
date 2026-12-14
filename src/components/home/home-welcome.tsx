@@ -54,14 +54,14 @@ export function HomeWelcome() {
             <span lang="zu">Sawubona</span> <Dot /> <span lang="xh">Molo</span> <Dot />{" "}
             <span lang="tn">Dumela</span> <Dot /> <span lang="af">Welkom</span>
           </p>
-          {/* The approved positioning statement, as headline and one sentence. */}
-          <p className="mt-3.5 font-display text-[2.25rem] font-bold leading-[1.06] tracking-[-0.03em] text-white xl:text-[3.1rem] [@media(max-height:820px)]:mt-2 [@media(max-height:820px)]:text-[1.95rem]">
+          {/* The positioning statement, as headline and one sentence. */}
+          <p className="mt-3.5 font-display text-[2.25rem] font-bold leading-[1.06] tracking-[-0.03em] text-white xl:text-[3.1rem] [@media(max-height:820px)]:mt-2 [@media(max-height:820px)]:text-[2.25rem]">
             Discover, connect and do business{" "}
             <span className="gold-shine text-brand-gold-300">with confidence.</span>
           </p>
-          <p className="mt-4 max-w-[34rem] text-[1.0625rem] leading-7 text-white/75 xl:text-lg xl:leading-8 [@media(max-height:820px)]:mt-2.5 [@media(max-height:820px)]:text-[15px] [@media(max-height:820px)]:leading-6">
-            VerifyMzansi is a trusted South African platform connecting people with businesses,
-            products, services, tourism and events from ID-reviewed posters.
+          <p className="mt-4 max-w-[34rem] text-[1.0625rem] leading-7 text-white/80 xl:text-lg xl:leading-8 [@media(max-height:820px)]:mt-2.5 [@media(max-height:820px)]:text-[15px] [@media(max-height:820px)]:leading-6">
+            Find local businesses, items for sale, services, stays, and events across South Africa —
+            where every seller and owner has had their ID reviewed.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-3 xl:mt-7 [@media(max-height:820px)]:mt-3.5">
             {/* Gold outline, not filled: the footer band's gold "Post for free" is

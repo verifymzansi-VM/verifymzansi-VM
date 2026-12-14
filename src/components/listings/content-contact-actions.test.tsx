@@ -157,7 +157,7 @@ describe("seller contact actions", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Complete CAPTCHA" }));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(screen.getByText("Enquiry saved!")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Message sent!")).toBeInTheDocument());
     const body = JSON.parse(fetchMock.mock.calls[0][1]!.body as string);
     expect(body).toMatchObject({
       buyerName: "Buyer Name",

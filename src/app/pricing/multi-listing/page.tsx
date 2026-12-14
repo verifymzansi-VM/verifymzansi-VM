@@ -25,7 +25,7 @@ export const metadata = {
 const STEPS = [
   {
     title: "Choose your slots and a term",
-    text: `Type how many posts you want live at once (from ${PACKAGE_MIN_SLOTS}) and pick 30, 90 or 180 days. Pay securely with Ozow; above the most Ozow accepts in one payment, by invoice.`,
+    text: `Type how many posts you want live at once (from ${PACKAGE_MIN_SLOTS}) and pick 30, 90 or 180 days. Pay securely with Ozow; above Ozow's single-payment limit, by invoice.`,
   },
   {
     title: "Post as usual",
@@ -74,7 +74,7 @@ export default async function MultiListingPage() {
               <span className="gold-shine text-brand-gold-300">One package, many posts.</span>
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
-              {`From ${PACKAGE_MIN_SLOTS} slots at ${formatPlanPrice(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} per slot per 30 days, for 30, 90 or 180 days, in Mzansi Market, Mzansi Business or Tourism & Events. Each slot keeps one post live at a time.`}
+              {`Built for dealers, agencies, and active shops: from ${PACKAGE_MIN_SLOTS} slots at ${formatPlanPrice(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} per slot per 30 days (30, 90 or 180 days) across every section. Unlocks saved templates, one-click Copy post, bulk actions, and spreadsheet upload from one dashboard.`}
             </p>
             <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium text-white/90">
               {heroPoints.map(({ icon: Icon, label }) => (
@@ -97,7 +97,7 @@ export default async function MultiListingPage() {
             Choose your package
           </h2>
           <p className="section-lede mb-6">
-            {`Prices are the total for the term. Up to ${PACKAGE_MAX_ONLINE_SLOTS} slots and ${onlineMaxCents === null ? "the most Ozow accepts in one payment" : formatPlanPrice(onlineMaxCents)} are paid online. For 1 to 4 posts, Individual slots cost ${formatPlanPrice(RETAIL_OFFERS[0].priceCents)} each per 30 days.`}
+            {`Prices are the total for the term. Up to ${PACKAGE_MAX_ONLINE_SLOTS} slots and ${onlineMaxCents === null ? "Ozow's single-payment limit" : formatPlanPrice(onlineMaxCents)} are paid online (larger orders by invoice at the same price). Only need 1 to 4 posts? Individual slots cost ${formatPlanPrice(RETAIL_OFFERS[0].priceCents)} each per 30 days.`}
           </p>
           <MultiListingPlans onlineMaxCents={onlineMaxCents} />
         </section>

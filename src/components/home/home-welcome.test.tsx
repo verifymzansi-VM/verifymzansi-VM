@@ -10,7 +10,7 @@ describe("HomeWelcome", () => {
     expect(screen.getByText("with confidence.")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "VerifyMzansi is a trusted South African platform connecting people with businesses, products, services, tourism and events from ID-reviewed posters."
+        "Find local businesses, items for sale, services, stays, and events across South Africa — where every seller and owner has had their ID reviewed."
       )
     ).toBeInTheDocument();
   });

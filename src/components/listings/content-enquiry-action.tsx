@@ -26,12 +26,15 @@ import type { ContactActionConfig } from "./contact-action-types";
 export function ContentEnquiryAction({
   config,
   rail = false,
+  primary = false,
   children,
   renderTrigger,
   contentClassName,
 }: {
   config: ContactActionConfig;
   rail?: boolean;
+  /** Filled primary button when enquiry is the post's main contact option. */
+  primary?: boolean;
   children?: ReactNode;
   /** Own trigger (Video mode's rail); receives the function that opens the form. */
   renderTrigger?: (open: () => void) => ReactNode;
@@ -153,7 +156,12 @@ export function ContentEnquiryAction({
           </span>
         </button>
       ) : (
-        <Button variant="outline" className="w-full gap-2" size="lg" onClick={openEnquiry}>
+        <Button
+          variant={primary ? "trust-verified" : "outline"}
+          className="w-full gap-2"
+          size="lg"
+          onClick={openEnquiry}
+        >
           {children ?? <MessageSquare className="h-4 w-4" />}Send an enquiry
         </Button>
       )}
@@ -165,15 +173,14 @@ export function ContentEnquiryAction({
           <DialogHeader>
             <DialogTitle>{config.messageTitle}</DialogTitle>
             <DialogDescription>
-              This message is private and will not appear on the profile.{" "}
-              {config.messageDescription}
+              This message is private and is never shown publicly. {config.messageDescription}
             </DialogDescription>
           </DialogHeader>
 
           {messageSent ? (
             <div className="flex flex-col items-center gap-3 py-6">
               <CheckCircle className="h-10 w-10 text-meaning-ok" />
-              <p className="font-medium">Enquiry saved!</p>
+              <p className="font-medium">Message sent!</p>
               <p className="text-sm text-muted-foreground">{config.messageSuccessCopy}</p>
               <DialogClose asChild>
                 <Button variant="outline" size="sm" className="h-11 px-4 sm:h-10">
