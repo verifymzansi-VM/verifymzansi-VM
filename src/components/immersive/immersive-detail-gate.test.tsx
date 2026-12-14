@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ImmersiveDetailGate } from "./immersive-detail-gate";
+import { useClassicSuppressed } from "./classic-suppression";
 import type { FeedSlide } from "@/lib/feed/types";
 
 const mocks = vi.hoisted(() => ({ fail: false, track: vi.fn(() => () => {}) }));
@@ -8,7 +9,7 @@ vi.mock("next/dynamic", () => ({
   default: () =>
     function TestViewer() {
       if (mocks.fail) throw new Error("Viewer chunk unavailable");
-      return <div>Desktop viewer</div>;
+      return <div>Desktop viewer{useClassicSuppressed()() ? " (suppressed)" : ""}</div>;
     },
 }));
 vi.mock("@/lib/views/content-views", () => ({ trackContentViewAfterDwell: mocks.track }));
@@ -60,6 +61,21 @@ describe("desktop viewer gate", () => {
     expect(container.contains(screen.getByText("Desktop viewer"))).toBe(false);
     expect(container.querySelector("[data-desktop-scale]")).toHaveAttribute("inert");
     expect(mocks.track).not.toHaveBeenCalled();
+  });
+
+  it("lets the desktop viewer's own videos load while the classic page stays suppressed", () => {
+    matchDesktop(true);
+    function ClassicProbe() {
+      return <p>Classic {useClassicSuppressed()() ? "suppressed" : "live"}</p>;
+    }
+    render(
+      <ImmersiveDetailGate initialSlide={slide}>
+        <ClassicProbe />
+      </ImmersiveDetailGate>
+    );
+    expect(screen.getByText("Classic suppressed")).toBeInTheDocument();
+    // The viewer is portaled, and context passes through portals: it must not inherit.
+    expect(screen.getByText("Desktop viewer")).toBeInTheDocument();
   });
 
   it("restores the classic profile if the desktop viewer fails", () => {
