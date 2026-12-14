@@ -8,6 +8,7 @@ import fifth from "./terms-documents/posting-v5.json";
 import sixth from "./terms-documents/posting-v6.json";
 import seventh from "./terms-documents/posting-v7.json";
 import eighth from "./terms-documents/posting-v8.json";
+import ninth from "./terms-documents/posting-v9.json";
 import manifest from "./terms-documents/catalogue.json";
 import type { FoundationPostingTerms } from "@/lib/foundation/posting-terms";
 
@@ -20,6 +21,7 @@ const catalogue = {
   "posting-v6": { document: sixth, document_hash: manifest.versions["posting-v6"] },
   "posting-v7": { document: seventh, document_hash: manifest.versions["posting-v7"] },
   "posting-v8": { document: eighth, document_hash: manifest.versions["posting-v8"] },
+  "posting-v9": { document: ninth, document_hash: manifest.versions["posting-v9"] },
 } as const;
 
 /** Archived versions are pinned independently of the current Terms page.

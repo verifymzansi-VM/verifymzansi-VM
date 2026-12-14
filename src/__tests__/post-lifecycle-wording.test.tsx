@@ -88,7 +88,7 @@ describe("post lifecycle wording", () => {
       />
     );
     expect(
-      screen.getByText(/No active plan\. Ended posts are deleted after 3 days/)
+      screen.getByText(/No active slot right now\. Ended posts are deleted after 3 days/)
     ).toBeInTheDocument();
     expect(screen.queryByText(/Your posts are saved/)).not.toBeInTheDocument();
   });

@@ -404,7 +404,7 @@ describe("CreateBusinessPage", () => {
 
     expect(screen.getByText(/Step 4 of 4/i)).toBeInTheDocument();
     expect(screen.getByText("Business logo (optional)")).toBeInTheDocument();
-    expect(screen.getByText("Cover photo (optional)")).toBeInTheDocument();
+    expect(screen.getByText("Profile banner (optional)")).toBeInTheDocument();
     expect(screen.getByText(/Profile photos \(up to 5\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Video \(optional\)/i)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -501,7 +501,7 @@ describe("CreateBusinessPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Business logo (optional)" }));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Cover photo (optional)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Profile banner (optional)" }));
     });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Profile photos \(up to 5\)/i }));
@@ -700,7 +700,7 @@ describe("CreateBusinessPage", () => {
     await termsLoaded();
     await completeStandaloneStepOne();
     await completeLocationStep();
-    fireEvent.click(screen.getByRole("button", { name: "Cover photo (optional)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Profile banner (optional)" }));
     fireEvent.click(screen.getByRole("button", { name: /Video \(optional\)/i }));
     acceptBusinessTerms();
     const form = screen.getByRole("button", { name: /Submit for review/i }).closest("form")!;

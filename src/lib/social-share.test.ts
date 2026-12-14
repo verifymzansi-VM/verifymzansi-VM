@@ -16,6 +16,7 @@ describe("social media sharing", () => {
       getPublishedPostingTerms(version)!.sections.some((section) => section.id === "social-share")
     );
     expect([...SOCIAL_SHARE_TERMS_VERSIONS].sort()).toEqual(withSection.sort());
+    expect(socialShareOffered("posting-v9")).toBe(true);
     expect(socialShareOffered("posting-v8")).toBe(true);
     expect(socialShareOffered("posting-v7")).toBe(false);
     expect(socialShareOffered(null)).toBe(false);

@@ -312,7 +312,7 @@ test("message rail opens a private enquiry and action labels stay plain", async 
   await expect(message).not.toHaveAttribute("title");
   await message.click();
   await expect(page.getByRole("dialog")).toContainText(
-    "This message is private and will not appear on the profile"
+    "This message is private and is never shown publicly"
   );
   await expect(page.getByRole("dialog").getByLabel("Your message")).toBeVisible();
   await page.keyboard.press("Escape");

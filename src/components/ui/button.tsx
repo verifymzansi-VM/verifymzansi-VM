@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * final "yes, delete" in a confirm box.
  */
 const PRIMARY =
-  "btn-shine bg-primary text-primary-foreground shadow-sm shadow-brand-green/25 motion-safe:hover:-translate-y-0.5 hover:bg-brand-green-700 hover:shadow-md hover:shadow-brand-green/30 active:bg-brand-green-800 disabled:bg-brand-green-200 disabled:text-brand-green-900 disabled:opacity-100 dark:disabled:bg-muted dark:disabled:text-muted-foreground";
+  "btn-shine bg-brand-green-600 text-white shadow-sm shadow-brand-green/25 motion-safe:hover:-translate-y-0.5 hover:bg-brand-green-700 hover:shadow-md hover:shadow-brand-green/30 active:bg-brand-green-800 disabled:bg-brand-green-200 disabled:text-brand-green-900 disabled:opacity-100 dark:disabled:bg-muted dark:disabled:text-muted-foreground";
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold ring-offset-background transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none active:scale-[0.98] [&_svg]:shrink-0",

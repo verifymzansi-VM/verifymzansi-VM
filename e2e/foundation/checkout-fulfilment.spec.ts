@@ -394,7 +394,7 @@ test.describe("checkout to fulfilment", () => {
             postingTerms: { version: terms.version, document_hash: terms.document_hash },
             // The social media sharing answer the create forms require while
             // the terms offer sharing (src/lib/social-share.ts).
-            ...(["posting-v8"].includes(terms.version)
+            ...(["posting-v8", "posting-v9"].includes(terms.version)
               ? { socialShare: { granted: false, wording_version: "social-share-2026-12" } }
               : {}),
             business_name: name,

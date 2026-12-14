@@ -440,7 +440,7 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
     await page
       .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
       .check();
-    await page.getByRole("button", { name: "Choose your ID" }).click();
+    await page.getByRole("button", { name: "Select your ID type" }).click();
     await takeIdPhoto(page);
     await page.getByRole("button", { name: "Continue" }).click();
     await expect.poll(() => reply("/api/verification/upload").length, { timeout: 30_000 }).toBe(1);
