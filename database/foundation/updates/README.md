@@ -99,7 +99,7 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Posting terms posting-v9, 14 December 2026
 
-`20261214100500_posting_terms_v9.sql` is pending (see the applied register).
+`20261214100500_posting_terms_v9.sql` is applied (see the applied register).
 Publishes posting terms `posting-v9`
 (`src/lib/legal/terms-documents/posting-v9.json`, canonical hash
 `hCbFz8tn6t8dbSh4GsW4bRC5t1FFY-K7e-tetdbiFmM`, also in `catalogue.json`), adds
@@ -122,8 +122,9 @@ Read-only preflight: `../preflight/20261214100500_posting_terms_v9.check.sql`
 that accepted posting-v9: 0" before; "current posting-v9 (update already
 applied); posting-v9 published; accounts that accepted posting-v9: N" after).
 Rollback: `../rollback/20261214100500_posting_terms_v9.down.sql` (makes
-`posting-v8` current again and restores `internal.social_share_terms_versions()`).
-Behaviour test: `scripts/test-foundation-posting-terms-v9.mjs`.
+`posting-v8` current again and restores
+`internal.social_share_terms_versions()`). Behaviour test:
+`scripts/test-foundation-posting-terms-v9.mjs`.
 
 ## Video bookings, 12 December 2026
 
@@ -10763,7 +10764,12 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   PR #534 deployed. The production fingerprint matched the intermediate replay
   before application and the full replay afterwards, allowing for the known
   schema grant difference.
-- `20261214100500_posting_terms_v9.sql`: pending
+- `20261214100500_posting_terms_v9.sql`: applied 2026-12-14 18:32 UTC; with
+  owner approval, through the Supabase connector in one transaction, straight
+  after the website release with posting-v9 (PRs #545 and #547) deployed
+  (website-first). The read-only preflight read "current posting-v8 (update not
+  applied)" before; posting-v9 is current afterwards. The production fingerprint
+  afterwards matched the full replay (except the known schema grant difference).
 - `20261214140622_taps_by_post.sql`: pending; website-first, apply straight
   after the website deploys, once the owner approves
 

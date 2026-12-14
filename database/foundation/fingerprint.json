@@ -1,7 +1,7 @@
 {
   "description": "Fingerprint of the production (foundation) schema rebuilt from this repository: platform-prelude.sql, candidate.sql, baseline-supplement.sql and updates/*.sql in filename order. Produced by `pnpm db:foundation:replay -- --write` with database/foundation/fingerprint.sql. CI fails when the replay differs.",
   "productionCheck": {
-    "capturedOn": "2026-12-13",
+    "capturedOn": "2026-12-14",
     "method": "Read-only catalogue capture of production, same query formats. table_grants returns no row in production or in the replay (no table privileges for the API roles), so it is listed as matching without a fingerprint.",
     "matching": [
       "function_bodies",
@@ -19,13 +19,13 @@
     ],
     "notYetCompared": [],
     "howToCompare": "In the Supabase SQL editor (read-only), run `set search_path to \"$user\", public;` first, so pg_get_indexdef prints `extensions.gin_trgm_ops` as the replay does, then run database/foundation/fingerprint.sql unchanged and compare each row with categories below.",
-    "matchedThroughUpdate": "20261213062205_activate_viewed_bookings.sql",
+    "matchedThroughUpdate": "20261214100500_posting_terms_v9.sql",
     "matchedFingerprints": {
       "column_grants": "5e5623672e80b927048d8553487d5442",
       "columns": "0ba6cead0946634d75ab78ddbdfd4e67",
       "constraints": "39950fd3c7348b915f1473787581eb38",
       "event_triggers": "821f7d069c595c075754fad9309136ac",
-      "function_bodies": "52d5da939de661f69b05302a1e1190fb",
+      "function_bodies": "cdc32aa4510f09fd3ff54329fb1f3703",
       "function_grants": "18b6bef008ded542f8c199411abf562a",
       "function_metadata": "eb563e7ca0748e89988039f1e715995f",
       "indexes": "0c0d07e200e3a18804f0528d9eac5c6c",
@@ -33,10 +33,7 @@
       "row_level_security": "aa4ffb70e3cd7607aeadf7d216a45d58",
       "triggers": "06640305fe8ba69869a4a384d5aca54c"
     },
-    "pendingApplication": [
-      "20261214100500_posting_terms_v9.sql",
-      "20261214140622_taps_by_post.sql"
-    ]
+    "pendingApplication": ["20261214140622_taps_by_post.sql"]
   },
   "knownDifferences": [
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
