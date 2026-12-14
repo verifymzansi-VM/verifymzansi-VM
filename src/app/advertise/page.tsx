@@ -59,7 +59,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Advertise",
   description:
-    "Why advertise on VerifyMzansi, and which package fits: individual posts and Business Sponsor packages that support local businesses.",
+    "Why advertise on VerifyMzansi, and which option fits: Individual slots, Multi-listing packages with stock tools, and Business Sponsors.",
   alternates: { canonical: "https://verifymzansi.com/advertise" },
 };
 
@@ -98,12 +98,12 @@ const AREAS = [
 const CHECKS = {
   yes: [
     "Phone number verified",
-    "SA ID or SA passport and a selfie reviewed by our team or Didit, our independent verification partner",
+    "South African Smart ID card or green ID book and a live selfie reviewed by our team or Didit, our independent verification partner",
     "Every post reviewed before it goes live",
     "Badges show what we reviewed and when: ID reviewed, CIPC registered, Viewed by VerifyMzansi",
   ],
   no: [
-    "We only visit a business (in person or on live video) if it asks for the Seen badge",
+    "We only view a business or item (in person or on live video) if you ask for the Viewed by VerifyMzansi badge",
     "We do not check property, vehicles or quality",
     "We do not hold money or guarantee transactions",
     "“Supported by” means the sponsor pays for that business’s place, not a verification",
@@ -187,11 +187,10 @@ const PACKAGES: readonly PackageDetail[] = [
     ],
     includes: [
       "1 to 4 live slots at a time in Mzansi Market, Mzansi Business or Tourism & Events, one post each",
-      "An ID reviewed badge, plus optional CIPC registered and Seen badges for businesses",
+      "An ID reviewed badge, plus optional CIPC registered and Viewed by VerifyMzansi badges for businesses",
       "Photos and a short video on your post",
       "Calls and WhatsApp straight to you, with no commission",
       "Your first post free once your ID is reviewed (7 days), then 30, 90 or 180 days",
-      "Your package sets the posting limits and how long a post stays active",
       EDITS_LINE,
     ],
     notIncluded: "Not included: guaranteed views, enquiries or sales.",
@@ -216,10 +215,11 @@ const PACKAGES: readonly PackageDetail[] = [
     includes: [
       `${PACKAGE_MIN_SLOTS} or more live slots at the same time, across every section`,
       "30, 90 or 180 days; all your slots end together",
-      "Every poster ID reviewed and every post reviewed before it goes live",
+      "Built-in stock tools: saved templates, one-click Copy post, bulk actions, and spreadsheet upload",
+      "Every seller's ID reviewed and every post reviewed before it goes live",
       `Up to ${PACKAGE_POSTS_PER_SLOT_PER_30_DAYS} posts going live per slot per 30 days`,
       EDITS_LINE,
-      `Paid online up to the most Ozow accepts in one payment; more than that, or more than ${PACKAGE_MAX_ONLINE_SLOTS} slots, by invoice at the same price`,
+      `Paid online up to Ozow's single-payment limit; above that, or more than ${PACKAGE_MAX_ONLINE_SLOTS} slots, by invoice at the same price`,
     ],
     notIncluded: "Not included: guaranteed views, enquiries or sales.",
     cta: { href: "/pricing/multi-listing", label: "Choose a multi-listing plan" },
@@ -239,7 +239,7 @@ const PACKAGES: readonly PackageDetail[] = [
       "Companies and funders backing local businesses",
     ],
     includes: [
-      "Chambers and associations list their members for free; each business pays for its own posts.",
+      "Sponsor 10 to 250+ local businesses with active posting slots (chambers and associations can also list members for free when each business pays for its own posts).",
       "You decide who shows your tag. We review every person's ID before a request reaches you.",
       "A report of totals in your console: live posts, places used, views and enquiries.",
     ],

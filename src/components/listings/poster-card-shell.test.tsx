@@ -253,7 +253,7 @@ describe("PosterCardShell", () => {
 
     const heroCard = container.querySelector('[data-card-variant="hero"]');
     expect(heroCard).toBeTruthy();
-    expect(heroCard?.className).toContain("bg-white");
+    expect(heroCard?.className).toContain("bg-card");
     expect(heroCard?.className).not.toContain("bg-white/95");
     expect(heroCard?.className).not.toContain("backdrop-blur");
   });

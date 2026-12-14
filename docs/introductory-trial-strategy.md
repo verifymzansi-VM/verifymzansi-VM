@@ -1,3 +1,8 @@
+> Historical: describes the retired source backend and superseded 30-day launch
+> trial / paid add-on model. Current live rules: 7-day free first post, prepaid
+> slots (`R69`/`R207`/`R414` Individual, `R100`/slot Multi-listing, `R150`/place
+> Business Sponsors), and 3-day post-expiry removal.
+
 # Introductory trial strategy and implementation
 
 The proposal is a reasonable acquisition experiment for VerifyMzansi. Thirty

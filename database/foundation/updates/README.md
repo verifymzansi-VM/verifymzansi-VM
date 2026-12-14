@@ -97,6 +97,34 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Posting terms posting-v9, 14 December 2026
+
+`20261214100500_posting_terms_v9.sql` is pending (see the applied register).
+Publishes posting terms `posting-v9`
+(`src/lib/legal/terms-documents/posting-v9.json`, canonical hash
+`hCbFz8tn6t8dbSh4GsW4bRC5t1FFY-K7e-tetdbiFmM`, also in `catalogue.json`), adds
+`posting-v9` to `internal.social_share_terms_versions()`, and makes `posting-v9`
+current, in one transaction. `posting-v9` is `posting-v8` with two wording
+clarifications matching live platform operations:
+
+- **SA ID-only review.** "What our checks mean" (`verification-signals`) and
+  "Sharing your post on our social media" (`social-share`) state that ID review
+  accepts a South African ID (Smart ID card or green barcoded ID book) only and
+  that passports and foreign documents are not accepted.
+- **Viewed by VerifyMzansi badges.** "What our checks mean" and "Multi-listing
+  packages" use the live `Viewed by VerifyMzansi` badge wording (replacing the
+  older `Seen by VerifyMzansi` stickers wording).
+
+**Order: website-first**, as `posting-v8` was. Merge and deploy the website
+release with `posting-v9.json` first, then apply this update straight after.
+Read-only preflight: `../preflight/20261214100500_posting_terms_v9.check.sql`
+("current posting-v8 (update not applied); posting-v9 not published; accounts
+that accepted posting-v9: 0" before; "current posting-v9 (update already
+applied); posting-v9 published; accounts that accepted posting-v9: N" after).
+Rollback: `../rollback/20261214100500_posting_terms_v9.down.sql` (makes
+`posting-v8` current again and restores `internal.social_share_terms_versions()`).
+Behaviour test: `scripts/test-foundation-posting-terms-v9.mjs`.
+
 ## Video bookings, 12 December 2026
 
 The owner approved the release on 13 December. Apply
@@ -10737,5 +10765,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   schema grant difference.
 - `20261214140622_taps_by_post.sql`: pending; website-first, apply straight
   after the website deploys, once the owner approves
+
+- `20261214100500_posting_terms_v9.sql`: pending
 
 <!-- applied-register:end -->

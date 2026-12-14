@@ -329,7 +329,7 @@ export async function submitBusiness(
           postingTerms: { version: ticked.version, document_hash: ticked.document_hash },
           // The social media sharing answer the create forms require while
           // the terms offer sharing (src/lib/social-share.ts).
-          ...(["posting-v8"].includes(ticked.version)
+          ...(["posting-v8", "posting-v9"].includes(ticked.version)
             ? { socialShare: { granted: false, wording_version: "social-share-2026-12" } }
             : {}),
           business_name: name,

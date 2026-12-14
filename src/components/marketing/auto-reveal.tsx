@@ -8,10 +8,10 @@ const CANDIDATES = "main .surface-card, main .hero-panel, main .spotlight, main 
 /** Places where hiding content would fight another behaviour (Reveal, dialogs, sideways rails). */
 const SKIP_INSIDE =
   '.reveal, [role="dialog"], [role="alertdialog"], [data-no-reveal], .scrollbar-hide, [class*="overflow-x-auto"], [class*="overflow-x-scroll"], [class*="snap-x"]';
-const STAGGER_MS = 70;
-const MAX_STAGGER_STEPS = 5;
+const STAGGER_MS = 45;
+const MAX_STAGGER_STEPS = 3;
 const KEYFRAMES: Keyframe[] = [
-  { opacity: 0, transform: "translateY(26px)" },
+  { opacity: 0.15, transform: "translateY(14px)" },
   { opacity: 1, transform: "none" },
 ];
 
@@ -42,7 +42,7 @@ export function AutoReveal() {
           pending.delete(entry.target);
         }
       },
-      { rootMargin: "0px 0px -6% 0px" }
+      { rootMargin: "0px 0px 8% 0px" }
     );
 
     const scan = () => {
@@ -65,7 +65,7 @@ export function AutoReveal() {
         // Paused at the start of a backwards-filled animation, the card holds its hidden
         // first frame until it scrolls into view and the animation plays.
         const animation = el.animate(KEYFRAMES, {
-          duration: 650,
+          duration: 380,
           delay: Math.min(step, MAX_STAGGER_STEPS) * STAGGER_MS,
           easing: "cubic-bezier(0.2, 0.7, 0.2, 1)",
           fill: "backwards",

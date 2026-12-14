@@ -596,7 +596,7 @@ export async function sendPlatformNotice(
       intro,
       bodyHtml: paragraph(body),
       cta: termNoAccess ? undefined : { label: cta, href: appUrl + path },
-      reason: "This is an operational update about your VerifyMzansi account.",
+      reason: "This is an account update from VerifyMzansi.",
     }),
     text: `${shownSubject}\n\n${intro}${shownBody ? `\n\n${body}` : ""}${termNoAccess ? "" : `\n\n${linkLabel}${appUrl}${path}`}`,
   });
@@ -788,10 +788,10 @@ export async function sendDsarSubmissionEmail(
     tone: "neutral",
     eyebrow: "Data request",
     title: "Data request received",
-    intro: "This email confirms we received your VerifyMzansi data request.",
+    intro: "We received your VerifyMzansi data request and logged your reference below.",
     bodyHtml: `
       ${paragraph("Hi,")}
-      ${paragraph("We have received your VerifyMzansi data request. Our team will review and process it according to POPIA requirements.")}
+      ${paragraph("Our team will review and process your request according to POPIA requirements.")}
       ${detailList([
         ["Reference", reference],
         ["Target response date", dueDate],
@@ -1277,11 +1277,11 @@ export async function sendSupportAcknowledgement(
     subject: `VerifyMzansi request received (${reference})`,
     html: brandedEmail({
       title: "Request received",
-      intro: "Your request has been saved in our support inbox for review.",
+      intro: "We've received your message and our team will review it soon.",
       bodyHtml: `${detailList([["Reference", reference]])}${paragraph("Our team will reply after reviewing your request. Keep this reference when contacting us. If you did not submit a request, you can ignore this message.")}`,
       reason: "A request was submitted using this email address on VerifyMzansi.",
     }),
-    text: `Your request has been saved in our support inbox for review.\n\nReference: ${reference}\n\nOur team will reply after reviewing your request. Keep this reference when contacting us. If you did not submit a request, you can ignore this message.`,
+    text: `We've received your message and our team will review it soon.\n\nReference: ${reference}\n\nOur team will reply after reviewing your request. Keep this reference when contacting us. If you did not submit a request, you can ignore this message.`,
   });
 }
 

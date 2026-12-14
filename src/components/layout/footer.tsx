@@ -16,6 +16,7 @@ const footerSections = [
       { href: "/mzansi-business", label: "Mzansi Business" },
       { href: "/tourism-events", label: "Tourism & Events" },
       { href: "/sponsors", label: "Business Sponsors" },
+      { href: "/about", label: "About us" },
       { href: "/pricing", label: "Pricing" },
       { href: "/advertise", label: "Advertise" },
       { href: "/install", label: "Get the app" },
@@ -99,7 +100,7 @@ export function Footer({ showPostBand = true }: FooterProps = {}) {
                 <span className="gold-shine text-brand-gold-300">share or host?</span>
               </p>
               <p className="mt-2 text-sm text-white/70 sm:text-base">
-                Get verified once, post anywhere.
+                Complete your ID check once, post anywhere.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -134,8 +135,8 @@ export function Footer({ showPostBand = true }: FooterProps = {}) {
               <BrandLogo size="sm" tone="inverse" />
             </Link>
             <p className="max-w-xs text-sm text-white/70">
-              A South African platform connecting people with businesses, products, services,
-              tourism and events from ID-reviewed posters.{" "}
+              A South African platform connecting people with local businesses, products, services,
+              stays, and events from ID-reviewed sellers and owners.{" "}
               <Link
                 href="/help/business-verification"
                 prefetch={false}

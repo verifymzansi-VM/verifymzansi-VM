@@ -1,3 +1,7 @@
+> Historical: describes the retired source backend (Mumbai migrations and
+> retired add-ons). Production now runs on the London foundation backend
+> (`database/foundation/`).
+
 # Atomic payment fulfillment rollout
 
 Status: prepared locally; not applied to any remote database or deployed.

@@ -237,7 +237,7 @@ export function CommunicationHub() {
         <TabsTrigger value="emails" className="gap-2">
           <Mail className="h-4 w-4" />
           <span className="sm:hidden">Emails</span>
-          <span className="hidden sm:inline">Email Coverage</span>
+          <span className="hidden sm:inline">Email history</span>
         </TabsTrigger>
         <TabsTrigger value="preferences" className="gap-2">
           <Bell className="h-4 w-4" />
@@ -270,12 +270,12 @@ export function CommunicationHub() {
             {loadingNotifications ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Loading communication activity...
+                Loading your updates...
               </div>
             ) : sortedNotifications.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No communication activity yet. Notification history appears here as you use the
-                platform.
+                No updates yet. Account and post notifications will appear here as you use
+                VerifyMzansi.
               </p>
             ) : (
               <div className="space-y-3">
@@ -327,12 +327,12 @@ export function CommunicationHub() {
                   >
                     <div>
                       <p className="text-sm font-medium capitalize">
-                        {(item.metadata?.template || "transactional_email").replace(/_/g, " ")}
+                        {(item.metadata?.template || "account_email").replace(/_/g, " ")}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {item.action === "communication_email_sent"
-                          ? "Delivered to email provider"
-                          : item.metadata?.error || "Delivery failed"}
+                          ? "Sent to your email"
+                          : item.metadata?.error || "Could not be delivered"}
                       </p>
                     </div>
                     <div className="text-right">
@@ -352,8 +352,8 @@ export function CommunicationHub() {
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No recent email delivery events yet. Transactional emails will appear here after
-                important account actions.
+                No account emails sent yet. Important security, verification, and post emails will
+                appear here.
               </p>
             )}
 
@@ -370,8 +370,8 @@ export function CommunicationHub() {
               </div>
             ))}
             <p className="text-xs text-muted-foreground pt-1">
-              Transactional messages cannot be unsubscribed from because they contain service,
-              billing, security, or legal updates.
+              Essential account emails cannot be turned off because they carry billing, security,
+              verification, or legal updates.
             </p>
           </CardContent>
         </Card>

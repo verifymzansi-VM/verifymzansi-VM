@@ -22,7 +22,7 @@ describe("DashboardOnboarding", () => {
       />
     );
     expect(screen.queryByRole("link", { name: /Create your first post/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /Post your first item/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Publish your first post/ })).toHaveAttribute(
       "href",
       "/post/create"
     );
@@ -38,7 +38,7 @@ describe("DashboardOnboarding", () => {
       />
     );
     const step = firstStep();
-    expect(step.textContent).toContain("Verification in review");
+    expect(step.textContent).toContain("ID check in review");
     expect(step.textContent).not.toContain("(done)");
     expect(step.textContent).toContain("1");
   });
@@ -53,7 +53,7 @@ describe("DashboardOnboarding", () => {
       />
     );
     const step = firstStep();
-    expect(step.textContent).toContain("Verification approved");
+    expect(step.textContent).toContain("ID check accepted");
     expect(step.textContent).toContain("(done)");
   });
 
@@ -66,7 +66,7 @@ describe("DashboardOnboarding", () => {
         hasBusinesses={false}
       />
     );
-    expect(firstStep().textContent).toContain("Complete your verification");
+    expect(firstStep().textContent).toContain("Complete your ID check");
     expect(firstStep().textContent).not.toContain("(done)");
     const second = within(screen.getByRole("list", { name: "Getting started" })).getAllByRole(
       "listitem"

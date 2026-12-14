@@ -23,7 +23,7 @@ describe("SocialShareLine", () => {
         <SocialShareLine postId={post} title="Blue bicycle" />
       </SocialShareProvider>
     );
-    expect(screen.queryByText(/Shared on social/)).toBeNull();
+    expect(screen.queryByText(/Social sharing permission/)).toBeNull();
     unmount();
     renderLine({ [post]: true });
     expect(screen.getByText("Yes")).toBeVisible();

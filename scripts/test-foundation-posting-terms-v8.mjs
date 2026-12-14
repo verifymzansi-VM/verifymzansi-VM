@@ -69,7 +69,7 @@ await runTwoAdminUpdateCheck(
     // ---------------------------------------------------------- before
     const early = world.verified("terms-v8-early", admin);
     await check("before: posting-v7 is current and posting-v8 is not published", () => {
-      assert.equal(CATALOGUE.active_version, "posting-v8");
+      assert.ok(["posting-v8", "posting-v9"].includes(CATALOGUE.active_version));
       assert.match(V8.document_hash, /^[A-Za-z0-9_-]{43}$/);
       assert.ok(step.sql.includes(`values('posting-v8','${V8.document_hash}')`));
       assert.deepEqual(currentTerms(), V7);
@@ -144,7 +144,7 @@ await runTwoAdminUpdateCheck(
         json(
           "select to_jsonb(array(select unnest(internal.social_share_terms_versions()) order by 1));"
         ),
-        WITH_SHARE_SECTION
+        WITH_SHARE_SECTION.filter((version) => version <= "posting-v8")
       );
       assert.equal(
         json(member(early, "select api.list_my_post_social_share_choices();")).available,

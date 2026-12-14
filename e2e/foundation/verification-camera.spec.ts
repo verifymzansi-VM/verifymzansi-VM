@@ -181,7 +181,7 @@ test.describe("verification wizard with the camera", () => {
     await page
       .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
       .check();
-    await page.getByRole("button", { name: "Choose your ID" }).click();
+    await page.getByRole("button", { name: "Select your ID type" }).click();
     await expect(page.locator("#idNumber")).toHaveCount(0);
 
     await page.getByRole("button", { name: /open camera/i }).click();
@@ -272,7 +272,7 @@ test.describe("verification wizard with the camera", () => {
     await expect(selfieDialog).not.toBeVisible();
     await page.getByRole("button", { name: /open camera/i }).click();
     await expect(page.locator("video")).toBeVisible();
-    await expect(page.getByRole("button", { name: /complete liveness check/i })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /complete quick face check/i })).toBeDisabled();
     await page.getByRole("button", { name: /use manual review/i }).click();
     await page.getByRole("button", { name: /take photo/i }).click();
     await expect(page.getByRole("button", { name: /retake/i })).toBeVisible();

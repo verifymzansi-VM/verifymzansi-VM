@@ -353,11 +353,7 @@ function MediaColumn({
                 </div>
                 <div className="min-w-0 flex-1 text-left text-white">
                   <p className="text-xs font-semibold text-white/70">
-                    {family === "tourism"
-                      ? "Tourism & Hospitality"
-                      : family === "professional"
-                        ? "Business Profile"
-                        : "Featured Profile"}
+                    {family === "tourism" ? "Tourism & Hospitality" : "Business Profile"}
                   </p>
                   <p className="line-clamp-2 text-sm font-semibold leading-tight sm:text-lg">
                     {business.business_name}
@@ -535,7 +531,7 @@ export function UnifiedLayout({
     family === "tourism"
       ? "Stay & Experience"
       : family === "professional"
-        ? "Service Scope"
+        ? "Services & Expertise"
         : ctaConfig?.servicesHeading;
   const showStickyContactBar = layoutMode === "public" && showPublicActions;
   const acceptsEnquiries = acceptsInboxEnquiries(business.category_details);
@@ -706,7 +702,7 @@ export function UnifiedLayout({
     ) : family === "professional" ? (
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl bg-muted/40 p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Service model</p>
+          <p className="text-xs font-semibold text-muted-foreground">How we work</p>
           <p className="mt-1 text-sm font-medium">{typeLabel ?? "Not listed"}</p>
         </div>
         <div className="rounded-2xl bg-muted/40 p-3">
@@ -719,11 +715,11 @@ export function UnifiedLayout({
     ) : (
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl bg-muted/40 p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Photos and videos</p>
+          <p className="text-xs font-semibold text-muted-foreground">Photos</p>
           <p className="mt-1 text-sm font-medium">
             {galleryPhotos.length > 0
-              ? `${galleryPhotos.length} supporting photos`
-              : "Hero-led presentation"}
+              ? `${galleryPhotos.length} ${galleryPhotos.length === 1 ? "photo" : "photos"}`
+              : "Main photo shown"}
           </p>
         </div>
         {hideLiveOffers ? null : (

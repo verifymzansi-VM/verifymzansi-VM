@@ -17,7 +17,7 @@ export const metadata = {
 
 const ENGAGEMENT_METRICS: ReadonlyArray<[string, string]> = [
   ["impression", "Appearances in lists"],
-  ["detail_view", "Detail views"],
+  ["detail_view", "Post opens"],
   ["whatsapp_click", "WhatsApp clicks"],
   ["phone_click", "Phone clicks"],
   ["website_click", "Website clicks"],
@@ -149,21 +149,21 @@ export default async function MetricsPage() {
       label: "Views",
       value: totalViews.toLocaleString("en-ZA"),
       icon: Eye,
-      description: `${engagedViews.toLocaleString("en-ZA")} engaged`,
+      description: `${engagedViews.toLocaleString("en-ZA")} stayed or interacted`,
       tone: "area-business-tile",
     },
     {
-      label: "Leads",
+      label: "Enquiries",
       value: leadCount || 0,
       icon: MessageSquare,
-      description: "Contact requests",
+      description: "Direct contact requests",
       tone: "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/15",
     },
     {
-      label: "Lead rate",
+      label: "Enquiry rate",
       value: `${conversionRate}%`,
       icon: TrendingUp,
-      description: "Leads per view",
+      description: "Enquiries per view",
       tone: "area-tourism-tile",
     },
   ];
@@ -291,7 +291,7 @@ export default async function MetricsPage() {
               {engagement.sources.length > 0 ? (
                 <section aria-labelledby="traffic-heading">
                   <h3 id="traffic-heading" className="mb-2 text-sm font-semibold">
-                    Where detail views came from
+                    Where post opens came from
                   </h3>
                   <ul className="space-y-1 text-sm">
                     {engagement.sources.map((row) => (

@@ -265,7 +265,7 @@ describe("UnifiedLayout", () => {
     );
 
     // The video keeps a clear picture; the name and logo follow under it.
-    const overlay = screen.getByText("Featured Profile").closest("[data-post-caption]");
+    const overlay = screen.getByText("Business Profile").closest("[data-post-caption]");
     expect(overlay).toHaveClass("hidden");
     const heading = screen.getByRole("heading", { name: business.business_name });
     const logo = heading.parentElement?.querySelector("img");
@@ -298,7 +298,7 @@ describe("UnifiedLayout", () => {
     fireEvent.click(screen.getByRole("button", { name: "View cover photo" }));
 
     expect(screen.getByAltText("Unified Studio logo")).toBeInTheDocument();
-    const overlay = screen.getByText("Featured Profile").closest("[data-post-caption]");
+    const overlay = screen.getByText("Business Profile").closest("[data-post-caption]");
     // A repeat of the page heading: screen readers hear the name once.
     expect(overlay).toHaveAttribute("aria-hidden", "true");
     expect(overlay).toHaveClass("bottom-0");

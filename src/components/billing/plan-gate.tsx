@@ -95,9 +95,9 @@ const AREA_COLORS: Record<MarketplaceArea, string> = {
 };
 
 const AREA_ITEM_LABELS: Record<MarketplaceArea, string> = {
-  MZANSI_MARKET: "listings",
-  MZANSI_BUSINESS: "businesses",
-  PROMOTIONS_EVENTS: "events",
+  MZANSI_MARKET: "posts",
+  MZANSI_BUSINESS: "business profiles",
+  PROMOTIONS_EVENTS: "tourism posts",
 };
 
 /* ─────────────────────────────────────────────────────────────
@@ -495,8 +495,8 @@ export function PlanGate({
                       </Badge>{" "}
                       plan.{" "}
                       {upgradePlans.length > 0
-                        ? "Mark a sold item, deactivate a post from your dashboard, or add another slot below."
-                        : "Mark a sold item or deactivate a post from your dashboard."}
+                        ? "Delete a finished or sold post from your dashboard to free a slot, or add another slot below."
+                        : "Delete a finished or sold post from your dashboard to free a slot."}
                     </>
                   )}
                 </p>
@@ -592,7 +592,7 @@ function PlanPickerWithTrial({
               <p className="text-xs leading-5 text-muted-foreground">
                 {planInfo.postingLimitBypassEnabled
                   ? `Each post still uses free-tier media limits: ${FREE_POST_CONFIG.maxPhotos} photos and ${FREE_POST_CONFIG.maxVideos} video.`
-                  : `${trialLength(planInfo.offer)} days, once. Starts on approval; standard placement.`}
+                  : `${trialLength(planInfo.offer)} days, once. Starts when your post is approved.`}
               </p>
             </div>
             <Button

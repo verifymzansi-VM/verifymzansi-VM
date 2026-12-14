@@ -76,7 +76,7 @@ test.describe("contacting a business on a phone", () => {
       .getByLabel("Your message")
       .fill(`Do you service bakkies on Saturdays? Ref ${reference}`);
     await tap(dialog.getByRole("button", { name: "Send enquiry" }));
-    await expect(dialog.getByText("Enquiry saved!")).toBeVisible();
+    await expect(dialog.getByText("Message sent!")).toBeVisible();
     expect(enquiryCount(business.id)).toBe(saved + 1);
 
     expect(taps).toBeLessThanOrEqual(MARKET_SELLER_TAPS_TO_SENT_MESSAGE);

@@ -2370,7 +2370,7 @@ export default function VerificationPage() {
                             ) : showIdCamera || idSent ? (
                               "Continue"
                             ) : (
-                              "Choose your ID"
+                              "Select your ID type"
                             )}
                           </Button>
                         </StepActions>
@@ -2502,10 +2502,9 @@ export default function VerificationPage() {
 
                     <div className="space-y-4">
                       <p className="text-sm text-muted-foreground">
-                        Confirm your province and city. Your area is saved right away and we don't
-                        check it; you need it to post. No street address or proof of residence is
-                        required. If your city is not listed, select the nearest listed city in your
-                        province.
+                        Pick your province and city so nearby buyers can find your posts. Your area
+                        is saved straight away — no street address or proof of residence is needed.
+                        If your town is not listed, select the nearest city in your province.
                       </p>
                       {!locationSubmissionLocked && (
                         <>
