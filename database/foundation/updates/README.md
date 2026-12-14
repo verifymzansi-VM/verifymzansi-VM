@@ -10763,9 +10763,8 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   PR #534 deployed. The production fingerprint matched the intermediate replay
   before application and the full replay afterwards, allowing for the known
   schema grant difference.
+- `20261214100500_posting_terms_v9.sql`: pending
 - `20261214140622_taps_by_post.sql`: pending; website-first, apply straight
   after the website deploys, once the owner approves
-
-- `20261214100500_posting_terms_v9.sql`: pending
 
 <!-- applied-register:end -->
