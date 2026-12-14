@@ -1,9 +1,10 @@
 # Backend foundation implementation
 
-This is an unreleased backend candidate. It exposes explicit API functions while
-keeping domain tables and transaction helpers outside the Data API. The current
-website still uses its existing backend; publishing this code does not perform a
-cutover or approve real provider intake.
+> **Status update (December 2026):** The London foundation backend is now live
+> in production (`AGENTS.md`), and the old source backend is retired. Its
+> canonical SQL lives in `database/foundation/candidate.sql` and
+> `database/foundation/updates/`. The notes below are preserved for historical
+> context on the prototype and fixture tooling in this folder.
 
 The public folder contains implementation prototypes, local fixture tools and
 API contracts. The structural schema/source inventories derived from repository

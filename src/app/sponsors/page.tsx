@@ -68,7 +68,10 @@ export default async function SponsorsPage() {
           {sponsors.length === 0 ? (
             <div className="mt-8 rounded-2xl border border-dashed p-8 text-center">
               {/* No promise of sponsors joining (review of launch checklist item 71). */}
-              <p className="font-display text-lg font-semibold">No sponsors yet</p>
+              <p className="font-display text-lg font-semibold">No Business Sponsors listed yet</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Chambers, programmes, and organisations can apply below to support local businesses.
+              </p>
             </div>
           ) : (
             <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -104,10 +107,10 @@ export default async function SponsorsPage() {
                           <Users aria-hidden="true" className="h-4 w-4" />
                           {sponsor.live_businesses > 0
                             ? `${sponsor.live_businesses} supported ${sponsor.live_businesses === 1 ? "business" : "businesses"}`
-                            : "Onboarding businesses"}
+                            : "Adding businesses"}
                         </span>
                         {sponsor.programme_status === "founding_trial" ? (
-                          <Badge variant="secondary">Founding pilot</Badge>
+                          <Badge variant="secondary">Launch group</Badge>
                         ) : null}
                       </span>
                       <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-link">

@@ -352,7 +352,7 @@ export default async function OrganisationPage({
 
           {onboarding && !filtered ? (
             <section className="rounded-2xl border border-dashed p-6 text-center sm:p-10">
-              <h2 className="font-display text-xl font-bold">Businesses are being onboarded</h2>
+              <h2 className="font-display text-xl font-bold">First businesses arriving soon</h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
                 {org.name} is welcoming its first businesses. Their profiles appear here once they
                 pass VerifyMzansi&rsquo;s identity review and moderation.

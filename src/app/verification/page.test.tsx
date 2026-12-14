@@ -929,7 +929,7 @@ describe("VerificationPage", () => {
     });
 
     agreeToStaffReview();
-    fireEvent.click(screen.getByRole("button", { name: "Choose your ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select your ID type" }));
     await takeCameraPhoto();
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /^Continue$/i })).toBeEnabled();
@@ -982,7 +982,7 @@ describe("VerificationPage", () => {
     });
 
     agreeToStaffReview();
-    fireEvent.click(screen.getByRole("button", { name: "Choose your ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select your ID type" }));
     await takeCameraPhoto();
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /^Continue$/i })).toBeEnabled();
@@ -1022,7 +1022,7 @@ describe("VerificationPage", () => {
     });
 
     agreeToStaffReview();
-    fireEvent.click(screen.getByRole("button", { name: "Choose your ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select your ID type" }));
     photo.bytes = 5 * 1024 * 1024 + 1;
     await takeCameraPhoto();
     expect(await screen.findByText("File must be under 5MB")).toBeInTheDocument();
@@ -1061,7 +1061,7 @@ describe("VerificationPage", () => {
     });
 
     agreeToStaffReview();
-    fireEvent.click(screen.getByRole("button", { name: "Choose your ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select your ID type" }));
     await takeCameraPhoto();
 
     fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
@@ -1142,16 +1142,16 @@ describe("VerificationPage", () => {
       screen.getByText(/My ID photo is deleted 30 days after the decision on my check/i)
     ).toBeInTheDocument();
     // Everything else is ready: only the consent holds the photo back.
-    expect(screen.getByRole("button", { name: "Choose your ID" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Select your ID type" })).toBeDisabled();
     agreeToStaffReview();
-    expect(screen.getByRole("button", { name: "Choose your ID" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Select your ID type" })).toBeEnabled();
     agreeToStaffReview();
-    expect(screen.getByRole("button", { name: "Choose your ID" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Select your ID type" })).toBeDisabled();
     expect(fetchCalls().some(([input]) => String(input).includes("/api/verification/upload"))).toBe(
       false
     );
     agreeToStaffReview();
-    fireEvent.click(screen.getByRole("button", { name: "Choose your ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select your ID type" }));
     expect(screen.queryByLabelText(/13-digit SA ID number/i)).toBeNull();
     await takeCameraPhoto();
     fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
@@ -1187,7 +1187,7 @@ describe("VerificationPage", () => {
     ).toBeInTheDocument();
 
     // Without the details, the phone link is not made.
-    expect(screen.getByRole("button", { name: "Choose your ID" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Select your ID type" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Continue on your phone/i })).toBeNull();
     expect(
       fetchCalls().some(([input]) => String(input).includes("/api/verification/handoff"))
@@ -1203,13 +1203,13 @@ describe("VerificationPage", () => {
       target: { value: "8001015009087" },
     });
     // Without the consent for staff to compare the photos, no phone link either.
-    expect(screen.getByRole("button", { name: "Choose your ID" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Select your ID type" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Continue on your phone/i })).toBeNull();
     expect(
       fetchCalls().some(([input]) => String(input).includes("/api/verification/handoff"))
     ).toBe(false);
     agreeToStaffReview();
-    fireEvent.click(screen.getByRole("button", { name: "Choose your ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select your ID type" }));
     fireEvent.click(screen.getByRole("button", { name: /Continue on your phone/i }));
 
     await screen.findByRole("heading", { name: /Step 2: Continue on your phone/i });
@@ -1270,7 +1270,7 @@ describe("VerificationPage", () => {
         ).toBe(true)
       );
       expect(screen.getByLabelText(/13-digit SA ID number/i)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Choose your ID" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Select your ID type" })).toBeDisabled();
       expect(
         screen.getByText(/Our team checks your ID, usually within 1–2 working days/i)
       ).toBeTruthy();
@@ -1720,7 +1720,7 @@ describe("VerificationPage", () => {
       expect(await screen.findByText(/We couldn’t verify your ID/i)).toBeTruthy();
       expect(screen.getByText(/don't match the names on your ID/i)).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: /Ask a person to look again/i }));
-      const send = screen.getByRole("button", { name: /Send to a person/i });
+      const send = screen.getByRole("button", { name: /Ask our team to review/i });
       expect(send).toBeDisabled();
       fireEvent.change(screen.getByLabelText(/Anything we should know/i), {
         target: { value: "My ID book is old and the photo is faded." },
@@ -1770,7 +1770,7 @@ describe("VerificationPage", () => {
     });
 
     agreeToStaffReview();
-    fireEvent.click(screen.getByRole("button", { name: "Choose your ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select your ID type" }));
     await takeCameraPhoto();
 
     fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));

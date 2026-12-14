@@ -1093,7 +1093,7 @@ export function CameraCapture({
               >
                 <p>
                   The live face check could not run. Retry first, or take a photo for manual review.
-                  A photo alone cannot confirm liveness.
+                  A still photo alone cannot confirm it&apos;s really you live.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button
@@ -1148,7 +1148,7 @@ export function CameraCapture({
                 {isCapturing
                   ? "Saving photo..."
                   : requireLiveness && !captureAllowed
-                    ? "Complete liveness check"
+                    ? "Complete quick face check"
                     : manualCapture
                       ? "Take photo for manual review"
                       : "Take photo"}

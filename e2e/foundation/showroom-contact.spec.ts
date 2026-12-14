@@ -233,7 +233,7 @@ test.describe("showroom to contact the seller", () => {
     });
 
     expect(reply).toMatchObject({ status: 200, body: { success: true } });
-    await expect(dialog.getByText("Enquiry saved!")).toBeVisible();
+    await expect(dialog.getByText("Message sent!")).toBeVisible();
     expect(enquiryCount(post.id)).toBe(saved + 1);
     const [enquiryId, outboxId] = queryTestCopy(
       "select e.id, o.id from private.enquiries e join private.outbox_events o " +
@@ -327,7 +327,7 @@ test.describe("showroom to contact the seller", () => {
             postingTerms: { version: terms.version, document_hash: terms.document_hash },
             // The social media sharing answer the create forms require while
             // the terms offer sharing (src/lib/social-share.ts).
-            ...(["posting-v8"].includes(terms.version)
+            ...(["posting-v8", "posting-v9"].includes(terms.version)
               ? { socialShare: { granted: false, wording_version: "social-share-2026-12" } }
               : {}),
             title,

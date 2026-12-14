@@ -30,23 +30,23 @@ export function DashboardOnboarding({
   const steps: OnboardingStep[] = [
     {
       label: isVerified
-        ? "Verification approved"
+        ? "ID check accepted"
         : verificationSubmitted
-          ? "Verification in review"
-          : "Complete your verification",
+          ? "ID check in review"
+          : "Complete your ID check",
       href: "/verification",
       icon: BrandShield,
       // Done only once the ID is accepted; "in review" is still step 1.
       completed: isVerified,
     },
     {
-      label: "Post your first item",
+      label: "Publish your first post",
       href: "/post/create",
       icon: ImagePlus,
-      completed: hasListings,
+      completed: hasListings || hasBusinesses,
     },
     {
-      label: "Add your business profile",
+      label: "Optional: add a business profile",
       href: "/post/create-business",
       icon: Building2,
       completed: hasBusinesses,
@@ -71,7 +71,7 @@ export function DashboardOnboarding({
               You haven&apos;t posted yet
             </h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              Three steps to your first post.
+              Two quick steps to go live (plus a business profile if you run a business).
             </p>
           </div>
         </div>

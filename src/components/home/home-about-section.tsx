@@ -12,9 +12,10 @@ const STEPS = [
 ] as const;
 
 const LINKS = [
+  { href: "/about", label: "About us" },
   { href: "/pricing", label: "Pricing" },
   { href: "/advertise", label: "Advertise" },
-  { href: "/help/business-verification", label: "How we verify businesses" },
+  { href: "/help/business-verification", label: "How we check businesses" },
   { href: "/trust-safety", label: "Trust & Safety" },
   { href: "/safety", label: "Safety Centre" },
 ] as const;
@@ -43,19 +44,20 @@ export function HomeAboutSection() {
             </h2>
             {/* Desktop leaves this out: the welcome at the top already says it (group 982). */}
             <p className="mt-3 text-[15px] leading-7 text-muted-foreground sm:text-base lg:hidden">
-              VerifyMzansi connects people with businesses, products, services, tourism and events
-              from ID-reviewed posters. Discover, connect and do business with confidence.
+              VerifyMzansi connects you with local businesses, items for sale, services, stays, and
+              events from people whose IDs we&apos;ve reviewed. Discover, connect and do business
+              with confidence.
             </p>
           </div>
-          {/* Outlined: the footer band's gold "Post for free" is Home's one main button. */}
+          {/* Distinct from the footer's gold "Post for free" button so two identical CTAs never stack. */}
           <Button
             asChild
             size="lg"
             variant="outline"
             className="home-link-arrow h-12 w-full shrink-0 rounded-full px-7 text-base font-semibold sm:w-auto"
           >
-            <Link href="/post/create" prefetch={false}>
-              Post for free
+            <Link href="/about" prefetch={false}>
+              About VerifyMzansi
               <ArrowRight className="h-5 w-5" aria-hidden="true" />
             </Link>
           </Button>

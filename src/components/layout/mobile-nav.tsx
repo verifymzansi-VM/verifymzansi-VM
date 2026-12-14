@@ -73,7 +73,7 @@ function MobileNavBar({ pathname }: { pathname: string }) {
                   triggerHaptic("light");
                   openVideoMode(event);
                 }}
-                className="group relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="group relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 {/* Same plain icon as its neighbours. */}
                 <span aria-hidden="true" className="flex h-7 w-12 items-center justify-center">
@@ -92,7 +92,7 @@ function MobileNavBar({ pathname }: { pathname: string }) {
               onClick={() => triggerHaptic("light")}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "group relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "group relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-xl text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 isPostAction
                   ? "text-foreground"
                   : isActive

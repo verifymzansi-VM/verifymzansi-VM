@@ -411,7 +411,7 @@ try {
       // 20261203225627_posting_terms_v7.sql posting-v7 and
       // 20261205214600_posting_terms_v8.sql posting-v8.
       const terms = currentTerms();
-      if (["posting-v6", "posting-v7", "posting-v8"].includes(terms.version))
+      if (["posting-v6", "posting-v7", "posting-v8", "posting-v9"].includes(terms.version))
         assert.equal(terms.document_hash, CATALOGUE.versions[terms.version]);
       else assert.deepEqual(terms, V5);
     });

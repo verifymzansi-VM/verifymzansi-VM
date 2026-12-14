@@ -44,7 +44,7 @@ const BADGES: ReadonlyArray<{
     forWho: "Everyone who posts",
     steps: [
       "A one-time code to an SA mobile number.",
-      "A photo of an SA ID or SA passport, and a selfie.",
+      "A live photo of a South African Smart ID card or green ID book, and a selfie.",
       "Checked by our team or Didit, our independent verification partner, then encrypted.",
     ],
   },
@@ -320,8 +320,11 @@ export default async function TrustSafetyPage() {
               <InfoCard title="Payments" icon={CreditCard}>
                 <p>
                   Secure checkout in rand on Ozow&apos;s hosted page. Expect VerifyMzansi
-                  {trustConfig.ozowMerchantName ? ` or ${trustConfig.ozowMerchantName}` : ""} as the
-                  merchant.
+                  {trustConfig.ozowMerchantName &&
+                  trustConfig.ozowMerchantName.trim().toLowerCase() !== "verifymzansi"
+                    ? ` or ${trustConfig.ozowMerchantName}`
+                    : ""}{" "}
+                  as the merchant.
                 </p>
                 {vatStatus && <p>VAT status: {vatStatus}</p>}
               </InfoCard>

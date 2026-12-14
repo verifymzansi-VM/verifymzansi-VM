@@ -452,7 +452,7 @@ describe("CameraCapture", () => {
       expect(screen.getByText(/now blink your eyes/i)).toBeInTheDocument();
     });
 
-    const btn = screen.getByRole("button", { name: /complete liveness check/i });
+    const btn = screen.getByRole("button", { name: /complete quick face check/i });
     expect(btn).toBeDisabled();
   });
 
@@ -496,10 +496,12 @@ describe("CameraCapture", () => {
     render(<CameraCapture onCapture={vi.fn()} facingMode="user" requireLiveness />);
     await clickOpenCamera();
 
-    expect(await screen.findByRole("button", { name: /complete liveness check/i })).toBeDisabled();
+    expect(
+      await screen.findByRole("button", { name: /complete quick face check/i })
+    ).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /use manual review/i }));
     expect(screen.getByRole("button", { name: /take photo for manual review/i })).toBeEnabled();
-    expect(screen.getByText(/a photo alone cannot confirm liveness/i)).toBeInTheDocument();
+    expect(screen.getByText(/a still photo alone cannot confirm/i)).toBeInTheDocument();
   });
 
   it("shows error message when camera access is denied", async () => {

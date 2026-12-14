@@ -8,7 +8,7 @@ describe("HomeAboutSection", () => {
     render(<HomeAboutSection />);
 
     expect(
-      screen.getByText(/connects people with businesses, products, services/).className
+      screen.getByText(/connects you with local businesses, items for sale, services/).className
     ).toContain("lg:hidden");
     expect(screen.getByRole("list", { name: "Verification badges" }).className).toContain(
       "lg:hidden"

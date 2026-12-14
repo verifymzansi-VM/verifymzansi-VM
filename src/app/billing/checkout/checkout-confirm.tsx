@@ -620,7 +620,7 @@ export function CheckoutConfirm({
                 label="After expiry"
                 value={
                   summary.expiryNotice ??
-                  "Posts become inactive and stay saved in your dashboard for reactivation"
+                  "When a slot ends, your post is hidden for 3 days so you can renew before it is deleted"
                 }
               />
             </dl>

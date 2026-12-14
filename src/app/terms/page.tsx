@@ -129,9 +129,17 @@ export default async function TermsPage() {
       <main id="main-content" className="flex-1">
         <LegalDocument
           title="Terms of Service"
-          meta="Updated November 2026"
-          description="Governed by South African law."
+          meta="Updated December 2026"
+          description="Plain-English rules for using VerifyMzansi, governed by South African law."
           breadcrumbs={[{ label: "Terms of Service" }]}
+          summary={
+            <p>
+              In plain terms: browsing VerifyMzansi is free. To post, you complete a South African
+              ID check first, keep your posts honest, and deal directly with buyers — we never take
+              commission and we never hold buyer money. Paid slots are once-off via Ozow and never
+              auto-renew.
+            </p>
+          }
           sections={sections}
         />
       </main>

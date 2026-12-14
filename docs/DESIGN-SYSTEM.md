@@ -52,10 +52,11 @@ new palette.
 
 Semantic CSS variables (`bg-background`, `bg-card`, `text-foreground`,
 `text-muted-foreground`, `border-border`, `bg-primary`, `ring-ring`…) are
-defined for light and dark in `src/styles/globals.css`. Canvas is soft stone
-(`#f7f7f4`) with white cards; dark mode is a deep green-black. **Always prefer
-semantic tokens** (`bg-card`, `text-foreground`) over raw `slate-*`, `zinc-*`,
-`gray-*`, `amber-*`, `teal-*`, `emerald-*` so dark mode works.
+defined for light and dark in `src/styles/globals.css`. Canvas is warm stone
+(`#F7F7F5`) with white cards; dark mode is neutral charcoal (`#111315`) with
+emerald brand bands (`#03241D`). **Always prefer semantic tokens** (`bg-card`,
+`text-foreground`) over raw `slate-*`, `zinc-*`, `gray-*`, `amber-*`, `teal-*`,
+`emerald-*` so dark mode works.
 
 Text on white: use `-700` shades for coloured text (`text-brand-green-700`,
 `text-sunset-700`, `text-brand-blue-700`) and `dark:` `-300` shades. Solid
@@ -100,19 +101,18 @@ Area identity helpers: `.area-market-tile`, `.area-business-tile`,
 
 ## Components
 
-| Component                              | Use                                                                                                                                                                         |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button` (`@/components/ui/button`)    | variants: default, `trust-verified` (primary emerald), `outline`, `ghost`, `ink` (dark neutral), `trust-gold`, `destructive`. Sizes sm/default/lg/xl.                       |
-| `Badge`                                | adds `variant="verified"`.                                                                                                                                                  |
-| `BrandLogo` (`shared/brand-logo`)      | **The owner's original logo artwork — never redraw or restyle it.** Default `tone="auto"` swaps to the original inverse file in dark mode; `tone="inverse"` on dark panels. |
-| `BrandShield` / `BrandShieldAlert`     | The original shield artwork, used as an icon.                                                                                                                               |
-| `TrustBadge` (`trust/trust-badge`)     | labelled trust tier pill (legal wording from `trust-scale`).                                                                                                                |
-| `VerifiedTick` (`trust/verified-tick`) | compact emerald shield tick beside names; `decorative` when text already says it; `pro` for tier 4.                                                                         |
-| `PageHeader` (`layout/page-header`)    | h1 + description + breadcrumbs + actions for secondary pages.                                                                                                               |
-| `PosterCardShell` (`immersive`)        | **the one card shape**: full-bleed 9:16 media, title/price/place and logo overlaid at the bottom. Used by the showroom, home rails and every browse grid.                   |
-| `ShowroomCardCarousel`                 | coverflow showroom that opens the homepage and each area page over the platform photo; the active card always fits the viewport.                                            |
-| `HomeShowcaseShell`                    | a home rail: coloured area icon + area name + "View all". Only the three areas: Mzansi Market, Mzansi Business, Tourism & Events.                                           |
-| `.pill-link`, `.chip`                  | quick-filter pills and meta chips.                                                                                                                                          |
+| Component                                            | Use                                                                                                                                                                         |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button` (`@/components/ui/button`)                  | variants: default, `trust-verified` (primary emerald `#0B6B4C`), `outline`, `ghost`, `tinted` (soft emerald pill), `trust-gold`, `destructive`. Sizes sm/default/lg/xl.     |
+| `Badge`                                              | adds `variant="live"`, `variant="verified"`, `variant="pending"`.                                                                                                           |
+| `BrandLogo` (`shared/brand-logo`)                    | **The owner's original logo artwork — never redraw or restyle it.** Default `tone="auto"` swaps to the original inverse file in dark mode; `tone="inverse"` on dark panels. |
+| `BrandShield` / `BrandShieldAlert`                   | The original shield artwork, used as an icon.                                                                                                                               |
+| `TrustPatch` / `TrustPatchArt` (`trust/trust-patch`) | verification badge artwork and explainer popover (`ID reviewed`, `CIPC registered`, `Viewed by VerifyMzansi`).                                                              |
+| `PageHeader` (`layout/page-header`)                  | h1 + description + breadcrumbs + actions for secondary pages.                                                                                                               |
+| `PosterCardShell` (`immersive`)                      | **the one card shape**: full-bleed 9:16 media, title/price/place and logo overlaid at the bottom. Used by the showroom, home rails and every browse grid.                   |
+| `ShowroomCardCarousel`                               | coverflow showroom that opens the homepage and each area page over the platform photo; the active card always fits the viewport.                                            |
+| `HomeShowcaseShell`                                  | a home rail: coloured area icon + area name + "View all". Only the three areas: Mzansi Market, Mzansi Business, Tourism & Events.                                           |
+| `.pill-link`, `.chip`                                | quick-filter pills and meta chips.                                                                                                                                          |
 
 Global chrome: sticky single-row `Header` (logo · area tabs · actions), dark
 `Footer` with a post-for-free call-to-action band, and `MobileNav` tab bar (Home

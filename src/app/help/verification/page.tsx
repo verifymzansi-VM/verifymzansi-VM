@@ -64,7 +64,7 @@ const REJECTIONS: RejectionEntry[] = [
     description: "This document has passed its expiry date.",
     tips: [
       "Renew it at your nearest Home Affairs branch.",
-      "Or use your valid SA Smart ID card, green ID book, or SA passport instead.",
+      "Or use your valid South African Smart ID card or green barcoded ID book instead.",
     ],
   },
   {
@@ -82,8 +82,8 @@ const REJECTIONS: RejectionEntry[] = [
     title: "Unsupported document",
     description: "We couldn't recognise this as a valid South African identity document.",
     tips: [
-      "We accept a South African Smart ID card, green ID book, or SA passport.",
-      "Driver's licences and bank statements can't be used for ID review.",
+      "We accept a South African Smart ID card or green barcoded ID book only.",
+      "Passports, driver's licences, and bank statements can't be used for ID review.",
     ],
   },
   {
@@ -91,8 +91,8 @@ const REJECTIONS: RejectionEntry[] = [
     title: "Non-South African document",
     description: "Only South African identity documents are supported right now.",
     tips: [
-      "Upload a photo of your SA Smart ID card, green ID book, or SA passport.",
-      "Foreign passports and permits aren't supported.",
+      "Photograph your South African Smart ID card or green barcoded ID book.",
+      "Passports (South African or foreign) and foreign permits aren't supported.",
     ],
   },
   {
@@ -141,7 +141,7 @@ const STEPS = [
   {
     icon: FileText,
     name: "Identity document",
-    description: "A clear photo of your Smart ID, green ID book or SA passport.",
+    description: "A clear live photo of your South African Smart ID card or green ID book.",
   },
   {
     icon: Camera,
@@ -264,7 +264,7 @@ export default function VerificationHelpPage() {
             <SectionHeading
               id="steps-title"
               title="Getting ID reviewed"
-              lede="Three checks, plus your area (needed to post). Have your SA ID or SA passport ready."
+              lede="Three checks, plus your area (needed to post). Have your South African Smart ID card or green ID book ready."
             />
             <ol className="mt-6 grid gap-3 sm:grid-cols-2">
               {STEPS.map((step, index) => (
@@ -331,8 +331,10 @@ export default function VerificationHelpPage() {
               ))}
             </div>
             <p className="mt-4 rounded-2xl bg-muted/70 px-4 py-3 text-sm leading-6 text-muted-foreground">
-              Photos are taken with the camera on the verification page. Photos from your gallery or
-              files can&apos;t be used. No camera at all? Contact support.
+              Photos are taken live with the camera on the verification page — photos from your
+              gallery or files can&apos;t be used. Don&apos;t have a working camera? Ask a trusted
+              person to borrow their phone for 2 minutes using &ldquo;Continue on your phone&rdquo;,
+              or contact support for advice.
             </p>
           </section>
 

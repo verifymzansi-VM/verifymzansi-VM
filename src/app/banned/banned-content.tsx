@@ -8,9 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { clearClientAccountState } from "@/hooks/use-auth";
+import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
 import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
-
-const APPEALS_EMAIL = "appeals@verifymzansi.com";
 
 const CONSEQUENCES = [
   "Your listings are hidden from the marketplace",
@@ -89,9 +88,9 @@ export function BannedPageContent() {
                 <Link href="/appeals">See the decision and appeal</Link>
               </Button>
               <Button asChild variant="outline" className="h-11">
-                <a href={`mailto:${APPEALS_EMAIL}`}>
+                <a href={`mailto:${SUPPORT_CONTACT_EMAIL}`}>
                   <Mail className="h-4 w-4" aria-hidden="true" />
-                  Email {APPEALS_EMAIL}
+                  Email {SUPPORT_CONTACT_EMAIL}
                 </a>
               </Button>
             </div>

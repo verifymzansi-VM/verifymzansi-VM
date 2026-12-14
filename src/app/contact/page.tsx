@@ -182,7 +182,7 @@ export default function ContactPage() {
                   Request received
                 </h2>
                 <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-                  Your request is saved in our support inbox. Our team will review it and reply to{" "}
+                  Thanks — we&apos;ve received your message and will reply to{" "}
                   <strong className="text-foreground">{email.trim()}</strong>.{" "}
                   {selectedCategory?.response}
                 </p>
@@ -193,8 +193,8 @@ export default function ContactPage() {
                 )}
                 <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-muted-foreground">
                   {receipt.acknowledgement === "accepted"
-                    ? "An acknowledgement email has been queued. If it does not arrive, check spam. You do not need to submit again."
-                    : "Your request is saved, but we could not confirm the acknowledgement email was sent. Keep your reference; you do not need to submit again."}
+                    ? "We've sent a confirmation to your email (check spam if you don't see it). No need to submit again."
+                    : "Your message was received, though we could not confirm the confirmation email right away. Keep your reference; no need to submit again."}
                 </p>
                 <Button
                   variant="outline"

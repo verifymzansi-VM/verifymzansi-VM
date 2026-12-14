@@ -48,7 +48,7 @@ export function PosterCaption({
       <TitleTag
         className={cn(
           "line-clamp-2 font-semibold leading-tight",
-          isHero ? "text-sm sm:text-lg" : "text-[11px] sm:text-sm"
+          isHero ? "text-base sm:text-lg" : "text-[13px] sm:text-sm"
         )}
       >
         {title}
@@ -56,7 +56,7 @@ export function PosterCaption({
       {location ? (
         <CaptionPlace
           location={location}
-          className={cn("mt-1", isHero ? "text-xs sm:text-sm" : "text-[10px] sm:text-xs")}
+          className={cn("mt-1", isHero ? "text-xs sm:text-sm" : "text-xs")}
         />
       ) : null}
       {badges ? <div className="mt-1.5">{badges}</div> : null}

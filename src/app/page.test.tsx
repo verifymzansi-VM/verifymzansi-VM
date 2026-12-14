@@ -109,7 +109,7 @@ describe("HomePage", () => {
 
     const main = screen.getByRole("main");
     const showroom = screen.getByRole("region", { name: "Showroom" });
-    const line = within(main).getByText("Every poster ID-reviewed").closest("p");
+    const line = within(main).getByText("Every seller & business ID-reviewed").closest("p");
     expect(line).not.toBeNull();
     expect(showroom.nextElementSibling).toContainElement(line);
     expect(within(line!).getByRole("link", { name: "What we check" })).toHaveAttribute(
@@ -120,16 +120,16 @@ describe("HomePage", () => {
       Node.DOCUMENT_POSITION_FOLLOWING
     );
     // Said once: nothing else on the page repeats the line.
-    expect(within(main).getAllByText("Every poster ID-reviewed")).toHaveLength(1);
+    expect(within(main).getAllByText("Every seller & business ID-reviewed")).toHaveLength(1);
   });
 
-  it("links the post-for-free band to posting and pricing", async () => {
+  it("links the about band to about and pricing", async () => {
     const ui = await HomePage();
     render(ui);
 
-    expect(screen.getByRole("link", { name: /Post for Free/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /About VerifyMzansi/i })).toHaveAttribute(
       "href",
-      "/post/create"
+      "/about"
     );
     expect(screen.getByRole("link", { name: /Pricing/i })).toHaveAttribute("href", "/pricing");
   });
@@ -141,7 +141,9 @@ describe("HomePage", () => {
     expect(metadata.title).toBe("VerifyMzansi - Mzansi Market, Mzansi Business, Tourism & Events");
     // The description is the brand positioning statement; the categories live in
     // the title and the structured data below.
-    expect(metadata.description).toContain("businesses, products, services, tourism and events");
+    expect(metadata.description).toContain(
+      "local businesses, items for sale, services, stays, and events"
+    );
 
     const jsonLdScript = container.querySelector('script[type="application/ld+json"]');
     expect(jsonLdScript).not.toBeNull();
@@ -197,13 +199,13 @@ describe("HomePage", () => {
     ]);
   });
 
-  it("links the post-for-free actions to the expected pages", async () => {
+  it("links the about band actions to the expected pages", async () => {
     const ui = await HomePage();
     render(ui);
 
-    expect(screen.getByRole("link", { name: /Post for Free/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /About VerifyMzansi/i })).toHaveAttribute(
       "href",
-      "/post/create"
+      "/about"
     );
     expect(screen.getByRole("link", { name: /Pricing/i })).toHaveAttribute("href", "/pricing");
     expect(screen.getByRole("link", { name: /Advertise/i })).toHaveAttribute("href", "/advertise");
@@ -222,7 +224,7 @@ describe("HomePage", () => {
     const stickers = within(about).getByRole("list", { name: "Verification badges" });
     expect(within(stickers).getAllByRole("listitem")).toHaveLength(3);
     expect(within(about).getByRole("heading", { name: "CIPC registered" })).toBeInTheDocument();
-    expect(within(about).getByRole("link", { name: "How we verify businesses" })).toHaveAttribute(
+    expect(within(about).getByRole("link", { name: "How we check businesses" })).toHaveAttribute(
       "href",
       "/help/business-verification"
     );

@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION internal.social_share_terms_versions()
  STABLE
  SET search_path TO 'pg_catalog'
 AS $function$
-  select array['posting-v8']::text[];
+  select array['posting-v8', 'posting-v9']::text[];
 $function$;
 alter function internal.social_share_terms_versions() owner to postgres;
 revoke all on function internal.social_share_terms_versions() from public;

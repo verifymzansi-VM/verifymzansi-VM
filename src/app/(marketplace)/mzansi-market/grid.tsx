@@ -190,10 +190,10 @@ export function MzansiMarketGrid() {
           const nextError =
             payload.code === "PGRST205"
               ? {
-                  title: payload.error || "Marketplace temporarily unavailable",
+                  title: payload.error || "Listings are taking a moment",
                   body:
                     payload.detail ||
-                    "The marketplace database schema is not available yet. Please retry in a moment.",
+                    "Listings are taking a moment to load. Please refresh in a few seconds.",
                   code: payload.code,
                 }
               : {

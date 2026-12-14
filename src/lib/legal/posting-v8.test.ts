@@ -12,8 +12,9 @@ const section = (id: string) => v8.sections.find((entry) => entry.id === id)!.co
 const text = v8.sections.flatMap((entry) => entry.content).join("\n");
 
 describe("posting-v8", () => {
-  it("is the site's one set of Terms, with its pinned hash", () => {
-    expect(manifest.active_version).toBe("posting-v8");
+  it("is published with its pinned hash", () => {
+    // posting-v9 (SA ID-only & Viewed by VerifyMzansi badge wording) replaces it as the active version.
+    expect(Object.hasOwn(manifest.versions, "posting-v8")).toBe(true);
     expect(v8.document_hash).toBe("g_BuVTpXt59Uq1obnIdX9g2Ni9-4uyKDp3kY1S3PFyk");
     expect(text).not.toMatch(/version/i);
   });
