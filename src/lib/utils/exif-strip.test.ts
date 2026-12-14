@@ -77,11 +77,12 @@ describe("exif-strip", () => {
       expect(output).toEqual(pngHeader);
     });
 
-    it("handles JPEG without EXIF gracefully", () => {
+    it("handles JPEG without EXIF gracefully without allocating a copy", () => {
       const input = buildJpegWithoutExif();
       const output = stripExifFromJpeg(input);
 
-      // Should still be valid (starts with SOI)
+      // Should return the exact original Uint8Array when no metadata markers exist
+      expect(output).toBe(input);
       expect(output[0]).toBe(0xff);
       expect(output[1]).toBe(0xd8);
     });

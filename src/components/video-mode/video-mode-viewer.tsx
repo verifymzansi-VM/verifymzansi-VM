@@ -3,6 +3,7 @@
 import "@/styles/viewer.css";
 import "@/styles/video-mode.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ChevronUp, MoreHorizontal, RotateCcw, X } from "lucide-react";
 import { ContactActionTracker } from "@/components/analytics/contact-action-tracker";
@@ -59,8 +60,9 @@ import { AREA_ORDER, nextArea, rolloverBrowse, rolloverCue } from "@/lib/feed/ro
 import { useVideoMuteStore } from "@/stores/video-mute-store";
 import { cn } from "@/lib/utils";
 import { VideoQualityButton } from "@/components/ui/video-quality-button";
-import { useVideoSource } from "@/hooks/use-video-source";
+import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
 import { prefetchVideoStart } from "@/lib/media/video-prefetch";
+import { setBoundedRecord } from "@/lib/feed/slides-client";
 
 /** Movement before a gesture picks an axis, and the edge strip left to the system's back gesture. */
 const AXIS_LOCK_PX = 10;
@@ -447,18 +449,28 @@ export function VideoModeViewer({
   const autoHide = useAutoHide(Boolean(activeSlide) && !ended && !held && videoPlaying);
 
   // Pre-warm only the first 256 KB of the immediate next post's video once the
-  // active clip is playing (skipping Data Saver, slow links, reduced motion,
-  // and fixture previews) so swipes start cleanly without extra decoders.
+  // active clip is playing and quality hydration has settled (skipping Data Saver,
+  // slow links, reduced motion, and fixture previews).
   const nextVideoUrl = !ended
     ? posts[activeIndex + 1]?.slide?.media.find((entry) => entry.kind === "video")?.url
     : undefined;
   const nextVideoSrc = useVideoSource(nextVideoUrl).src;
+  const playbackReady = useVideoSourceHydrated();
   useEffect(() => {
-    if (preview || !videoPlaying || constrained || reducedMotion || ended || !nextVideoSrc) return;
+    if (
+      preview ||
+      !playbackReady ||
+      !videoPlaying ||
+      constrained ||
+      reducedMotion ||
+      ended ||
+      !nextVideoSrc
+    )
+      return;
     const controller = new AbortController();
     void prefetchVideoStart(nextVideoSrc, controller.signal);
     return () => controller.abort();
-  }, [preview, videoPlaying, constrained, reducedMotion, ended, nextVideoSrc]);
+  }, [preview, playbackReady, videoPlaying, constrained, reducedMotion, ended, nextVideoSrc]);
   const cleanView = autoHide.hidden;
   const noteActivity = autoHide.noteActivity;
   // Dragging the seek bar is activity too, so the controls never step aside mid-drag.
@@ -509,7 +521,8 @@ export function VideoModeViewer({
   useDwellView(
     activeSlide,
     activeSlide && !ended && analytics ? `video:${activeSlide.vertical}` : null,
-    (slide) => setViewCounts((counts) => ({ ...counts, [slide.key]: (counts[slide.key] ?? 0) + 1 }))
+    (slide) =>
+      setViewCounts((counts) => setBoundedRecord(counts, slide.key, (counts[slide.key] ?? 0) + 1))
   );
 
   /* ── First-visit hint: swipe up for the next post ── */
@@ -631,7 +644,7 @@ export function VideoModeViewer({
       setMediaByPost((current) => {
         const index = current[activePost.id] ?? 0;
         const next = Math.min(count - 1, Math.max(0, index + direction));
-        return next === index ? current : { ...current, [activePost.id]: next };
+        return next === index ? current : setBoundedRecord(current, activePost.id, next);
       });
     },
     [activePost, ended]
@@ -879,6 +892,28 @@ export function VideoModeViewer({
     }
   };
 
+  // Commit slide transitions synchronously inside the user's swipe/key gesture
+  // when audio is unmuted so iOS Safari unlocks playback on the newly mounted
+  // <video> element without forcing the visitor back to muted.
+  const commitAndPrimeAudio = useCallback(
+    (step: () => void) => {
+      if (muted || held || constrained) {
+        step();
+        return;
+      }
+      flushSync(step);
+      const nextVideo =
+        stageRef.current?.querySelector<HTMLVideoElement>("video[data-vm-active-video]") ?? null;
+      if (nextVideo) {
+        nextVideo.muted = false;
+        void nextVideo.play().catch(() => {
+          // ActiveVideo's own effect handles fallback to muted or play affordance.
+        });
+      }
+    },
+    [constrained, held, muted]
+  );
+
   const finishGesture = (event: React.PointerEvent, cancelled: boolean) => {
     const state = gesture.current;
     gesture.current = null;
@@ -897,17 +932,17 @@ export function VideoModeViewer({
           // Shift the track into the incoming slide's coordinate frame before
           // paint so it glides forward smoothly from the exact finger release.
           pendingTrackStartRef.current = direction * height + totalY;
-          go(direction);
+          commitAndPrimeAudio(() => go(direction));
           return;
         }
         clearTrackTransform();
-        go(direction);
+        commitAndPrimeAudio(() => go(direction));
         return;
       }
       animateTrackToZero(SNAP_BACK_MS);
     } else if (state.axis === "x" && !cancelled && Math.abs(state.dx) > SWIPE_MEDIA_PX) {
       if (state.baseY !== 0) animateTrackToZero(SNAP_BACK_MS);
-      moveMedia(state.dx < 0 ? 1 : -1);
+      commitAndPrimeAudio(() => moveMedia(state.dx < 0 ? 1 : -1));
     } else if (state.baseY !== 0) {
       animateTrackToZero(SNAP_BACK_MS);
     }
@@ -1090,10 +1125,13 @@ export function VideoModeViewer({
                     onUserPause={showControls}
                     onSoundBlocked={() => setMuted(true)}
                     onVideoViewRecorded={() =>
-                      setViewCounts((counts) => ({
-                        ...counts,
-                        [post.slide!.key]: (counts[post.slide!.key] ?? 0) + 1,
-                      }))
+                      setViewCounts((counts) =>
+                        setBoundedRecord(
+                          counts,
+                          post.slide!.key,
+                          (counts[post.slide!.key] ?? 0) + 1
+                        )
+                      )
                     }
                   />
                 ) : (

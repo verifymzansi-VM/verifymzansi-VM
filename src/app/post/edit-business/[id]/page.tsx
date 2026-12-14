@@ -115,6 +115,7 @@ import {
   type MarketplaceArea,
 } from "@/types/enums";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
+import { prewarmVideosForFastUpload } from "@/app/post/_lib/video-fast-upload";
 import { VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
 import { heldVideoStatus, isHeldVideoUrl, savedVideoUrl } from "../../_lib/held-video";
 import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
@@ -1780,6 +1781,7 @@ export default function EditBusinessPage() {
                   error={fieldErrors.cover_video}
                   onChange={(files) => {
                     setNewPromoVideoFile(files);
+                    prewarmVideosForFastUpload(files);
                     if (files.length === 0) setNewVideoThumbnailFile([]);
                     clearErrors("cover_video", "video_thumbnail");
                   }}

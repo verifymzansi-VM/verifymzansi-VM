@@ -1,3 +1,5 @@
+import { needsServerCover } from "@/lib/media/video-decode-client";
+
 export interface MediaDimensions {
   width: number;
   height: number;
@@ -14,12 +16,20 @@ export async function readMediaDimensions(file: File): Promise<MediaDimensions |
   }
 
   if (file.type.startsWith("video/")) {
+    // Skip decoding videos this browser cannot render (e.g. HEVC in Chrome) to avoid an 8 s submit stall.
+    if (needsServerCover(file)) {
+      return null;
+    }
+
     return new Promise((resolve) => {
       const url = URL.createObjectURL(file);
       const video = document.createElement("video");
       video.preload = "metadata";
 
       const cleanup = () => {
+        if (typeof video.pause === "function") video.pause();
+        if (typeof video.removeAttribute === "function") video.removeAttribute("src");
+        if (typeof video.load === "function") video.load();
         URL.revokeObjectURL(url);
       };
 

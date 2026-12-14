@@ -68,6 +68,7 @@ import {
 } from "@/lib/constants/categories";
 import { PromotionDetailContent } from "@/components/listings/promotion-detail-content";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
+import { prewarmVideosForFastUpload } from "@/app/post/_lib/video-fast-upload";
 import { MAX_EVENT_VIDEO_SECONDS, VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
 import { heldVideoStatus, isHeldVideoUrl, savedVideoUrl } from "../../_lib/held-video";
 import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
@@ -1403,7 +1404,10 @@ export default function EditPromotionPage() {
                   if (!window.confirm("Remove this video?")) return;
                   setExistingVideos((prev) => prev.filter((_, i) => i !== index));
                 }}
-                onChange={setNewVideoFiles}
+                onChange={(files) => {
+                  setNewVideoFiles(files);
+                  prewarmVideosForFastUpload(files);
+                }}
                 accept="video/*"
                 disabled={!videoAllowed}
                 previewShape="wide"

@@ -13,6 +13,51 @@ const ENGAGED_SHARE = 0.9;
 /** A video shorter than the view threshold counts once 97% of it has played. */
 const SHORT_VIDEO_SHARE = 0.97;
 
+/** Shared IntersectionObserver across all VideoViewTracker instances to avoid per-card observers. */
+let sharedVisibilityObserver: IntersectionObserver | null = null;
+const sharedVisibilitySubscribers = new Map<Element, Set<(ratio: number) => void>>();
+
+function subscribeVideoVisibility(
+  video: HTMLVideoElement,
+  onRatio: (ratio: number) => void
+): () => void {
+  if (typeof IntersectionObserver === "undefined") return () => {};
+  if (!sharedVisibilityObserver) {
+    sharedVisibilityObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const listeners = sharedVisibilitySubscribers.get(entry.target);
+          if (!listeners) continue;
+          const ratio = entry.isIntersecting ? entry.intersectionRatio : 0;
+          for (const listener of listeners) listener(ratio);
+        }
+      },
+      { threshold: [0, 0.25, VIEW_MIN_VISIBLE_RATIO, 0.75, 1] }
+    );
+  }
+  let listeners = sharedVisibilitySubscribers.get(video);
+  if (!listeners) {
+    listeners = new Set();
+    sharedVisibilitySubscribers.set(video, listeners);
+    sharedVisibilityObserver.observe(video);
+  }
+  listeners.add(onRatio);
+
+  return () => {
+    const current = sharedVisibilitySubscribers.get(video);
+    if (!current) return;
+    current.delete(onRatio);
+    if (current.size === 0) {
+      sharedVisibilitySubscribers.delete(video);
+      sharedVisibilityObserver?.unobserve(video);
+    }
+    if (sharedVisibilitySubscribers.size === 0 && sharedVisibilityObserver) {
+      sharedVisibilityObserver.disconnect();
+      sharedVisibilityObserver = null;
+    }
+  };
+}
+
 /** Public content links also identify cards shared by the showroom and feeds. */
 function targetFromHref(href?: string) {
   const match = href?.match(
@@ -77,21 +122,18 @@ export function VideoViewTracker({
   const type = targetType ?? inferred?.targetType;
   const states = useRef(new WeakMap<HTMLVideoElement, PlaybackState>());
   const visibility = useRef(new WeakMap<HTMLVideoElement, number>());
-  const observers = useRef(new Map<HTMLVideoElement, IntersectionObserver>());
+  const cleanups = useRef(new Map<HTMLVideoElement, () => void>());
   const onRecordedRef = useRef(onRecorded);
   useEffect(() => {
     onRecordedRef.current = onRecorded;
   }, [onRecorded]);
 
   const observe = (video: HTMLVideoElement) => {
-    if (observers.current.has(video) || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) =>
-        visibility.current.set(video, entry.isIntersecting ? entry.intersectionRatio : 0),
-      { threshold: [0, 0.25, VIEW_MIN_VISIBLE_RATIO, 0.75, 1] }
-    );
-    observer.observe(video);
-    observers.current.set(video, observer);
+    if (cleanups.current.has(video) || typeof IntersectionObserver === "undefined") return;
+    const unsubscribe = subscribeVideoVisibility(video, (ratio) => {
+      visibility.current.set(video, ratio);
+    });
+    cleanups.current.set(video, unsubscribe);
   };
 
   const isOnScreen = (video: HTMLVideoElement) => {
@@ -188,14 +230,14 @@ export function VideoViewTracker({
   };
 
   useEffect(() => {
-    const current = observers.current;
+    const current = cleanups.current;
     const resetAll = () => {
       states.current = new WeakMap();
     };
     document.addEventListener("visibilitychange", resetAll);
     return () => {
       document.removeEventListener("visibilitychange", resetAll);
-      current.forEach((observer) => observer.disconnect());
+      current.forEach((unsubscribe) => unsubscribe());
       current.clear();
     };
   }, []);

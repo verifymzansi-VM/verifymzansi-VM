@@ -58,12 +58,13 @@ beforeEach(() => {
 });
 
 describe("convertedSize", () => {
-  it("fits 1280 x 720 either way, keeps the shape, never upscales, stays even", () => {
-    expect(convertedSize(1920, 1080)).toEqual({ width: 1280, height: 720 });
-    expect(convertedSize(1080, 1920)).toEqual({ width: 720, height: 1280 });
-    expect(convertedSize(3840, 2160)).toEqual({ width: 1280, height: 720 });
+  it("fits 1920 x 1080 either way, keeps the shape, never upscales, stays even", () => {
+    expect(convertedSize(1920, 1080)).toEqual({ width: 1920, height: 1080 });
+    expect(convertedSize(1080, 1920)).toEqual({ width: 1080, height: 1920 });
+    expect(convertedSize(3840, 2160)).toEqual({ width: 1920, height: 1080 });
+    expect(convertedSize(2160, 3840)).toEqual({ width: 1080, height: 1920 });
     expect(convertedSize(640, 360)).toEqual({ width: 640, height: 360 });
-    expect(convertedSize(1001, 1001)).toEqual({ width: 720, height: 720 });
+    expect(convertedSize(1201, 1201)).toEqual({ width: 1080, height: 1080 });
     expect(convertedSize(853, 479)).toEqual({ width: 854, height: 480 });
     expect(convertedSize(0, 1080)).toEqual({ width: 2, height: 2 });
   });
@@ -95,8 +96,8 @@ describe("transcodeWithWebCodecs", () => {
       getDisplayHeight: async () => 1920,
     });
     expect(video).toMatchObject({
-      width: 720,
-      height: 1280,
+      width: 1080,
+      height: 1920,
       codec: "avc",
       keyFrameInterval: 2,
       frameRate: 30,

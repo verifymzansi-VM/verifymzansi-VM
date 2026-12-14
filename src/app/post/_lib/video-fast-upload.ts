@@ -17,6 +17,7 @@ import type { UploadArea } from "@/types/enums";
 const log = createLogger("VideoFastUpload");
 
 const preparedVideoUploads = new WeakMap<File, Promise<PreparedVideo>>();
+const pendingPrewarmTimers = new WeakMap<File, ReturnType<typeof setTimeout>>();
 const uploadedVideos = new WeakMap<
   File,
   Map<string, { promise: Promise<string>; expires: number }>
@@ -78,11 +79,13 @@ function watchPreparation(file: File, listener: PreparationListener): () => void
   entry.listeners.add(listener);
   return () => entry.listeners.delete(listener);
 }
+const MAX_CONCURRENT_VIDEO_UPLOADS = 1;
 let activeUploads = 0;
 const waitingUploads: Array<() => void> = [];
 
 async function withUploadSlot<T>(upload: () => Promise<T>): Promise<T> {
-  if (activeUploads >= 2) await new Promise<void>((resolve) => waitingUploads.push(resolve));
+  if (activeUploads >= MAX_CONCURRENT_VIDEO_UPLOADS)
+    await new Promise<void>((resolve) => waitingUploads.push(resolve));
   else activeUploads++;
   try {
     return await upload();
@@ -100,6 +103,11 @@ function assertVideoLength(seconds: number | null, maxSeconds: number): void {
 }
 
 async function prepareVideoForUpload(file: File): Promise<PreparedVideo> {
+  const pendingTimer = pendingPrewarmTimers.get(file);
+  if (pendingTimer !== undefined) {
+    clearTimeout(pendingTimer);
+    pendingPrewarmTimers.delete(file);
+  }
   // A larger original is accepted only to be converted; 50 MB caps the stored file.
   if (!file.size || file.size > MAX_VIDEO_ORIGINAL_BYTES) {
     throw new VideoTranscodeError("Select a non-empty video up to 300 MB.");
@@ -215,14 +223,29 @@ export function prewarmVideoForFastUpload(file: File): Promise<PreparedVideo> {
   return prepareVideoForUpload(file);
 }
 
-export function prewarmVideosForFastUpload(files: File[]): void {
+export function prewarmVideosForFastUpload(files: File[], options?: { delayMs?: number }): void {
+  const delayMs = options?.delayMs ?? 0;
   for (const file of files) {
-    void prewarmVideoForFastUpload(file).catch((error) => {
-      log.warn("Background video preparation failed; submit will surface the upload error", {
-        filename: file.name,
-        error: error instanceof Error ? error.message : String(error),
+    const start = () => {
+      pendingPrewarmTimers.delete(file);
+      void prewarmVideoForFastUpload(file).catch((error) => {
+        log.warn("Background video preparation failed; submit will surface the upload error", {
+          filename: file.name,
+          error: error instanceof Error ? error.message : String(error),
+        });
       });
-    });
+    };
+    const existingTimer = pendingPrewarmTimers.get(file);
+    if (existingTimer !== undefined) {
+      if (delayMs > 0) continue;
+      clearTimeout(existingTimer);
+      pendingPrewarmTimers.delete(file);
+    }
+    if (delayMs > 0 && !preparedVideoUploads.has(file)) {
+      pendingPrewarmTimers.set(file, setTimeout(start, delayMs));
+    } else {
+      start();
+    }
   }
 }
 
@@ -287,6 +310,8 @@ export async function uploadVideoWithFastPath({
       );
     });
     if (!url) throw new Error("Video upload returned no URL. Please retry.");
+    // Release the prepared blob once the uploaded URL is cached in uploadedVideos.
+    preparedVideoUploads.delete(file);
     entry.expires = Date.now() + 30 * 60_000;
     return url;
   })().catch((error) => {

@@ -1,6 +1,14 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from "vitest";
-import { coverFrameSize, posterFileName, releaseVideoElement } from "./video-element";
+import {
+  attachVideoResilience,
+  coverFrameSize,
+  createThrottledVideoSeeker,
+  offscreenVideoReleaseMs,
+  posterFileName,
+  releaseVideoElement,
+  seekVideoElement,
+} from "./video-element";
 
 describe("coverFrameSize", () => {
   it("caps 4K portrait and landscape frames at 1080 px without upscaling smaller frames", () => {
@@ -37,5 +45,73 @@ describe("releaseVideoElement", () => {
     expect(pause).toHaveBeenCalledTimes(2);
     expect(video.hasAttribute("src")).toBe(false);
     expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("offscreenVideoReleaseMs", () => {
+  it("uses 1 s on mobile viewports and 5 s on desktop", () => {
+    const original = window.matchMedia;
+    try {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: vi.fn().mockReturnValue({ matches: true }),
+      });
+      expect(offscreenVideoReleaseMs()).toBe(1_000);
+
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: vi.fn().mockReturnValue({ matches: false }),
+      });
+      expect(offscreenVideoReleaseMs()).toBe(5_000);
+    } finally {
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+    }
+  });
+});
+
+describe("seekVideoElement & createThrottledVideoSeeker", () => {
+  it("uses fastSeek during scrubbing and exact currentTime on flush", () => {
+    vi.useFakeTimers();
+    try {
+      const video = document.createElement("video");
+      Object.defineProperty(video, "duration", { configurable: true, value: 60 });
+      const fastSeek = vi.fn();
+      Object.assign(video, { fastSeek });
+
+      expect(seekVideoElement(video, 12, true)).toBe(12);
+      expect(fastSeek).toHaveBeenCalledWith(12);
+
+      const seeker = createThrottledVideoSeeker(() => video, 60);
+      seeker.seek(20, true);
+      seeker.seek(30, true);
+      seeker.flush();
+      expect(video.currentTime).toBe(30);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("attachVideoResilience", () => {
+  it("shows buffering after delay and clears it on pause, canplay, and playing", () => {
+    vi.useFakeTimers();
+    try {
+      const video = document.createElement("video");
+      Object.defineProperty(video, "paused", { configurable: true, value: false });
+      Object.defineProperty(video, "readyState", { configurable: true, value: 1 });
+      const states: boolean[] = [];
+      const detach = attachVideoResilience(video, (b) => states.push(b));
+
+      video.dispatchEvent(new Event("waiting"));
+      vi.advanceTimersByTime(450);
+      expect(states.at(-1)).toBe(true);
+
+      video.dispatchEvent(new Event("pause"));
+      expect(states.at(-1)).toBe(false);
+
+      detach();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

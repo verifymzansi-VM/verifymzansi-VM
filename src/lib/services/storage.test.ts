@@ -174,6 +174,47 @@ describe("storage service", () => {
       expect(put).toHaveBeenCalledTimes(1);
       expect(get).toHaveBeenCalledWith("evidence/fixture/object");
     });
+    it("verifies an existing winner via streaming SHA-256 without buffering when expectedSha256 is supplied", async () => {
+      const { createHash } = await import("node:crypto");
+      const bytes = Buffer.from("large-video-payload-chunk-1-chunk-2");
+      const expectedSha256 = createHash("sha256").update(bytes).digest("hex");
+      const arrayBuffer = vi.fn();
+      const put = vi.fn().mockResolvedValue(null);
+      const get = vi.fn().mockImplementation(async () => ({
+        size: bytes.byteLength,
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(bytes.subarray(0, 10)));
+            controller.enqueue(new Uint8Array(bytes.subarray(10)));
+            controller.close();
+          },
+        }),
+        arrayBuffer,
+      }));
+      (globalThis as Record<string, unknown>).__env__ = {
+        PUBLIC_BUCKET: { put, get, head: vi.fn(), delete: vi.fn() },
+      };
+
+      const actual = await putImmutableR2Bytes(
+        "verifymzansi-public",
+        "media/fixture/video.mp4",
+        bytes,
+        { contentType: "video/mp4", expectedSha256 }
+      );
+      expect(actual).not.toBe(bytes);
+      expect(actual.buffer).toBe(bytes.buffer);
+      expect(actual.equals(bytes)).toBe(true);
+      expect(arrayBuffer).not.toHaveBeenCalled();
+
+      // Different digest returns an empty buffer without throwing.
+      const mismatch = await putImmutableR2Bytes(
+        "verifymzansi-public",
+        "media/fixture/video.mp4",
+        bytes,
+        { contentType: "video/mp4", expectedSha256: "0".repeat(64) }
+      );
+      expect(mismatch.byteLength).toBe(0);
+    });
   });
 
   describe("uploadToR2", () => {

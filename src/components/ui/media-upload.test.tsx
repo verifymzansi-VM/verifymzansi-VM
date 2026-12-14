@@ -423,4 +423,13 @@ describe("MediaUpload", () => {
       "https://media.verifymzansi.com/media/12345678-1234-1234-1234-1234567890ab#t=0.001"
     );
   });
+
+  it("omits image/heic and image/heif from default accept so iOS Safari converts HEIC natively", () => {
+    render(<MediaUpload id="mixed-upload" label="Media" files={[]} onChange={vi.fn()} />);
+    const input = screen.getByLabelText("Media") as HTMLInputElement;
+    expect(input.accept).toContain("image/jpeg");
+    expect(input.accept).toContain("video/mp4");
+    expect(input.accept).not.toContain("image/heic");
+    expect(input.accept).not.toContain("image/heif");
+  });
 });

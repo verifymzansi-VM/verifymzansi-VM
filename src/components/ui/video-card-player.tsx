@@ -14,7 +14,7 @@ import { Play, Pause, AlertTriangle } from "lucide-react";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import { cn } from "@/lib/utils";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
-import { useVideoSource } from "@/hooks/use-video-source";
+import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
 import {
   getFocalPositionClassName,
@@ -80,39 +80,6 @@ function getInitialMediaAspectRatio(
   }
 
   return mediaWidth / mediaHeight;
-}
-
-function isVisuallyBlankImage(image: HTMLImageElement): boolean {
-  if (!image.naturalWidth || !image.naturalHeight) return true;
-  if (typeof navigator !== "undefined" && navigator.userAgent.includes("jsdom")) return false;
-
-  try {
-    const sampleSize = 16;
-    const canvas = document.createElement("canvas");
-    canvas.width = sampleSize;
-    canvas.height = sampleSize;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) return false;
-
-    context.drawImage(image, 0, 0, sampleSize, sampleSize);
-    const { data } = context.getImageData(0, 0, sampleSize, sampleSize);
-    let totalLuma = 0;
-    let minLuma = 255;
-    let maxLuma = 0;
-
-    for (let index = 0; index < data.length; index += 4) {
-      const luma = data[index] * 0.2126 + data[index + 1] * 0.7152 + data[index + 2] * 0.0722;
-      totalLuma += luma;
-      minLuma = Math.min(minLuma, luma);
-      maxLuma = Math.max(maxLuma, luma);
-    }
-
-    const pixelCount = data.length / 4;
-    const averageLuma = totalLuma / pixelCount;
-    return averageLuma < 10 && maxLuma - minLuma < 12;
-  } catch {
-    return false;
-  }
 }
 
 function getForegroundMediaClassName(
@@ -377,20 +344,25 @@ export function VideoCardPlayer({
   fallback,
 }: VideoCardPlayerProps) {
   const isVideoMedia = isVideo ?? isVideoUrl(src);
-  // Videos: the light copy on mobile data, HD otherwise (useVideoSource).
+  // Videos: the light copy on slow mobile data, HD otherwise (useVideoSource).
   const playback = useVideoSource(isVideoMedia && src ? src : undefined);
+  const playbackReady = useVideoSourceHydrated();
   // A video plays straight from the media host (edge-cached, Range requests),
   // even when its key has no extension; a picture goes through the media proxy.
   const normalize = isVideoMedia ? normalizeVideoUrl : normalizeMediaUrl;
-  const normalizedSrc =
-    playback.hd || !playback.src ? (src ? normalize(src) : undefined) : playback.src;
+  const canonicalSrc = src ? normalize(src) : undefined;
+  const resolvedVideoSrc = playback.hd || !playback.src ? canonicalSrc : playback.src;
+  const normalizedSrc = isVideoMedia
+    ? playback.canChoose && !playbackReady
+      ? undefined
+      : resolvedVideoSrc
+    : canonicalSrc;
   const normalizedPoster = posterUrl ? normalizeMediaUrl(posterUrl) : undefined;
   const canHover = useHoverCapability();
   const effectiveMode = mode === "hover" && !canHover ? "ambient" : mode;
-  // Exclude effectiveMode from the key so that the canHover hydration flip
-  // (false → true) does not unmount/remount the player and restart image loads.
-  // Image slides also retain their decoded frame when carousel controls change.
-  const mediaKey = `${normalizedSrc ?? "none"}|${normalizedPoster ?? "none"}|${isVideoMedia && showPlaybackControl ? "controls" : "no-controls"}`;
+  // Exclude effectiveMode and HD/light variant swaps (`normalizedSrc`) from the key
+  // so neither hydration flips nor quality toggles unmount the <video> element.
+  const mediaKey = `${canonicalSrc ?? "none"}|${normalizedPoster ?? "none"}|${isVideoMedia && showPlaybackControl ? "controls" : "no-controls"}`;
 
   // Image cards do not need playback subscriptions, video state or visibility
   // effects. Keep their server-rendered media while hydrating only image logic.
@@ -895,11 +867,8 @@ function VideoCardPlayerInner({
           value: image.naturalWidth / image.naturalHeight,
         });
       }
-      if (isVideo && isVisuallyBlankImage(image)) {
-        setPosterError(true);
-      }
     },
-    [aspectRatioKey, isVideo]
+    [aspectRatioKey]
   );
 
   const handlePosterError = useCallback(() => {
@@ -943,7 +912,7 @@ function VideoCardPlayerInner({
       if (!el) return;
 
       if (el.paused) {
-        if (!el.src && normalizedSrc) {
+        if (normalizedSrc && el.getAttribute("src") !== normalizedSrc) {
           el.src = normalizedSrc;
         }
         // play() already waits for buffering. A separate canplay listener could
@@ -1440,9 +1409,6 @@ function HoverVideoPlayer({
           value: image.naturalWidth / image.naturalHeight,
         });
       }
-      if (isVisuallyBlankImage(image)) {
-        setPosterError(true);
-      }
     },
     [aspectRatioKey]
   );
@@ -1781,9 +1747,6 @@ function FeedVideoPlayer({
           key: aspectRatioKey,
           value: image.naturalWidth / image.naturalHeight,
         });
-      }
-      if (isVisuallyBlankImage(image)) {
-        setPosterError(true);
       }
     },
     [aspectRatioKey]
