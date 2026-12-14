@@ -61,6 +61,9 @@ function pageShell(): HTMLElement | null {
  * never flashes. If the viewer fails, the classic page comes back and counts
  * the visit itself.
  */
+/** The viewer is never the suppressed classic page. */
+const notSuppressed = () => false;
+
 export function ImmersiveDetailGate({
   initialSlide,
   children,
@@ -161,14 +164,18 @@ export function ImmersiveDetailGate({
       </div>
       {mode === "immersive"
         ? createPortal(
-            <ViewerBoundary onFail={fallBack}>
-              <ImmersiveViewer
-                initialSlide={initialSlide}
-                onActiveHrefChange={(href) => {
-                  activeHref.current = href;
-                }}
-              />
-            </ViewerBoundary>,
+            // Context passes through portals: without this reset the viewer's own
+            // videos read the classic page's suppression and never get a source.
+            <ClassicSuppressionProvider value={notSuppressed}>
+              <ViewerBoundary onFail={fallBack}>
+                <ImmersiveViewer
+                  initialSlide={initialSlide}
+                  onActiveHrefChange={(href) => {
+                    activeHref.current = href;
+                  }}
+                />
+              </ViewerBoundary>
+            </ClassicSuppressionProvider>,
             document.body
           )
         : null}
