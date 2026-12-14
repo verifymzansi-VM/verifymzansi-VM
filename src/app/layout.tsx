@@ -27,6 +27,7 @@ import { hasAuthSessionCookie } from "@/lib/supabase/auth-session-cookie";
 import { PublicRuntimeConfigBridge } from "@/components/providers/public-runtime-config";
 import { VideoPlaybackProvider } from "@/contexts/video-playback-context";
 import { Toaster } from "@/components/ui/toaster";
+import { ContactChallengeHost } from "@/components/contact/contact-challenge-host";
 import { PointerGlow } from "@/components/marketing/pointer-glow";
 import { AutoReveal } from "@/components/marketing/auto-reveal";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
@@ -330,6 +331,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <VideoPlaybackProvider>{children}</VideoPlaybackProvider>
               <MobileNav />
               <Toaster />
+              <ContactChallengeHost />
               <PointerGlow />
               <AutoReveal />
               <DeferredPwaInstallPrompt />

@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Phone } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { Input } from "@/components/ui/input";
 import { PostLabel } from "@/components/post/post-label";
@@ -11,7 +11,7 @@ import {
   mainActionAvailable,
   mainActionLabel,
   mainActionNeeds,
-  resolveMainAction,
+  shownMainAction,
   STORE_LINK_ERRORS,
   storeLink,
   type MainAction,
@@ -214,8 +214,10 @@ export function MainActionFields({
 
 /**
  * A live preview of the bottom bar while the poster chooses: the main button
- * wide, then WhatsApp and enquiry as round icons when the post has them and
- * they are not already the main button. It updates as the form changes.
+ * wide (their choice, else the usual one, else the first way to reach them,
+ * as video mode shows it), then WhatsApp, Call and Enquire as round icons
+ * when the post has them and they are not already the main button. It
+ * updates as the form changes.
  */
 function MainActionPreview({
   area,
@@ -228,8 +230,9 @@ function MainActionPreview({
   chosen: MainAction | null;
   channels: MainActionChannels;
 }) {
-  const main = resolveMainAction(area, category, chosen, channels);
+  const main = shownMainAction(area, category, chosen, channels);
   const whatsapp = channels.contactMethods.includes("whatsapp") && main !== "whatsapp";
+  const call = channels.contactMethods.includes("call") && main !== "call";
   const enquiry = channels.contactMethods.includes("form") && main !== "enquiry";
   return (
     <figure className="space-y-2" data-main-action-preview>
@@ -243,13 +246,19 @@ function MainActionPreview({
           </span>
         ) : (
           <span className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-dashed border-border px-4 text-xs text-muted-foreground">
-            Your usual contact buttons
+            Add a way to reach you
           </span>
         )}
         {whatsapp ? (
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#25D366] shadow-sm ring-1 ring-black/10">
             <WhatsAppIcon className="h-[22px] w-[22px]" aria-hidden="true" />
             <span className="sr-only">WhatsApp</span>
+          </span>
+        ) : null}
+        {call ? (
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-green-700 shadow-sm ring-1 ring-black/10">
+            <Phone className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">Call</span>
           </span>
         ) : null}
         {enquiry ? (

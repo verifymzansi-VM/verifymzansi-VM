@@ -273,3 +273,25 @@ export function resolveMainAction(
   const fallback = defaultMainAction(area, category);
   return fallback && mainActionAvailable(fallback, channels) ? fallback : null;
 }
+
+/** When neither the poster's choice nor the usual one can be used: the first way to reach them. */
+const FALLBACK_ACTIONS = ["whatsapp", "call", "enquiry", "website"] as const;
+
+/**
+ * The main button video mode and the form's preview show: resolveMainAction,
+ * else (a stay with no booking page, an event with no ticket link) the first
+ * of WhatsApp, Call, Enquire and the website that the post has. Null only
+ * when the post offers none of them.
+ */
+export function shownMainAction(
+  area: PostArea,
+  category: string | null | undefined,
+  chosen: unknown,
+  channels: MainActionChannels
+): MainAction | null {
+  return (
+    resolveMainAction(area, category, chosen, channels) ??
+    FALLBACK_ACTIONS.find((fallback) => mainActionAvailable(fallback, channels)) ??
+    null
+  );
+}

@@ -3,11 +3,11 @@ import { E2E_FIXTURE } from "../../scripts/lib/foundation-e2e-target.mjs";
 import { enquiryCount, readTestCopy } from "./support/test-copy";
 
 // Contacting a business on a phone takes no more taps than contacting a Market
-// seller (roadmap M10.8). On the restored website a Market seller whose number
-// is protected is reached in four taps: the card, the sticky "Contact seller"
-// (which jumps to the contact card), "Send an enquiry", and the form's send
-// button (the number path is also four: card, "Contact seller", "Show contact
-// number", WhatsApp or Call). The test copy's seeded business offers only the
+// seller (roadmap M10.8). A Market seller whose number is protected is reached
+// in two taps by number (the card, then WhatsApp or Call in the sticky bar,
+// which fetches the number and opens the chat or the dialer), and in three by
+// enquiry (the card, the contact card's "Send an enquiry", and the form's send
+// button). The test copy's seeded business offers only the
 // enquiry form, the live default for business posts, which had no sticky bar
 // at all: the form sat about two and a half screens down the page.
 //
@@ -18,8 +18,8 @@ import { enquiryCount, readTestCopy } from "./support/test-copy";
 const APP_ORIGIN = `http://127.0.0.1:${E2E_FIXTURE.appPort}`;
 const API_ORIGIN = `http://127.0.0.1:${E2E_FIXTURE.apiPort}`;
 const BUSINESS_TITLE = "Fixture Mzansi Motor Workshop";
-/** Card, "Contact seller", "Send an enquiry", send: the Market seller's count. */
-const MARKET_SELLER_TAPS_TO_SENT_MESSAGE = 4;
+/** Card, "Send an enquiry", send: the Market seller's count. */
+const MARKET_SELLER_TAPS_TO_SENT_MESSAGE = 3;
 
 test.use({ serviceWorkers: "block", viewport: { width: 375, height: 812 }, hasTouch: true });
 

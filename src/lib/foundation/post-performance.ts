@@ -143,6 +143,10 @@ const performanceSchema = z.strictObject({
     directions_click: count,
     booking_click: count,
     ticket_click: count,
+    // Order, app and social taps (20261214213000_more_tap_types.sql); absent before that update.
+    order_click: count.optional(),
+    app_click: count.optional(),
+    social_click: count.optional(),
     showroom_appearance: count,
     organisation_directory_appearance: count,
     search_appearance: count,
@@ -172,6 +176,10 @@ const performanceSchema = z.strictObject({
             directions: count,
             booking: count,
             tickets: count,
+            // 20261214213000_more_tap_types.sql; absent before that update.
+            order: count.optional(),
+            app: count.optional(),
+            social: count.optional(),
           })
           .optional(),
       })

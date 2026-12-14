@@ -662,6 +662,7 @@ export function ListingDetailContent({
           phone={canCall ? sellerPhone : null}
           whatsapp={canWhatsapp ? sellerWhatsappUrl : null}
           revealable={revealable}
+          contact={listingContactConfig(listing.id, listing.title)}
           enquiry={
             showContactActions && listing.contact_methods?.includes("form")
               ? listingContactConfig(listing.id, listing.title)

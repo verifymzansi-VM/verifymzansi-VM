@@ -20,7 +20,7 @@ import { canonicalHref } from "@/lib/feed/refs";
 import {
   mainActionLabel,
   readMainAction,
-  resolveMainAction,
+  shownMainAction,
   storeLink,
   type MainActionChannels,
   type PostArea,
@@ -129,7 +129,8 @@ function externalLink(href: string | null | undefined): string | null {
 
 /**
  * The post's main button for the action bar: the same choice its page makes
- * (resolveMainAction), with the link it opens.
+ * (resolveMainAction), with the link it opens. Video mode always has one
+ * when the post can be reached at all (shownMainAction).
  */
 function feedMainAction(
   area: PostArea,
@@ -137,7 +138,7 @@ function feedMainAction(
   chosen: unknown,
   channels: MainActionChannels
 ): FeedMainAction | null {
-  const action = resolveMainAction(area, category, chosen, channels);
+  const action = shownMainAction(area, category, chosen, channels);
   if (!action) return null;
   const links: Partial<Record<string, string | null | undefined>> = {
     website: channels.website,

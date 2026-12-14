@@ -5,8 +5,8 @@
 // (roadmap M10.8). Both post pages are rendered with their real contact card
 // and sticky phone bar; each path is walked by tapping what a phone visitor
 // sees first and counting every tap, starting with the card that opened the
-// page. Typing in the form is not a tap. Following the sticky bar's "#contact"
-// link only scrolls, so the next tap is on the contact card.
+// page. Typing in the form is not a tap. A protected number is fetched on the
+// WhatsApp or Call tap itself, so reaching a seller is never a detour.
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -94,7 +94,7 @@ async function marketSellerTapsToSentMessage() {
         created_at: new Date().toISOString(),
       }}
       // A private seller: the number is protected. WhatsApp is the Market's main
-      // button, so the bar's WhatsApp opens the contact card.
+      // button: one tap fetches the number and opens the chat.
       seller={{
         display_name: "Thando D.",
         location_province: "KwaZulu-Natal",
@@ -106,8 +106,12 @@ async function marketSellerTapsToSentMessage() {
       showSimilarListings={false}
     />
   );
+  // WhatsApp is one tap from the page (the chat opens with the number).
+  expect(stickyBar().getByRole("button", { name: /WhatsApp/ })).toHaveAttribute(
+    "data-contact-action",
+    "whatsapp_click"
+  );
   const path = counter();
-  path.tap(stickyBar().getByRole("link", { name: /WhatsApp/ }));
   path.tap(screen.getByRole("button", { name: "Send an enquiry" }));
   await sendEnquiry(path.tap, "Send");
   return path.taps;
@@ -181,14 +185,14 @@ describe("taps from a card to a sent message on a phone", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("a Market seller takes four taps", async () => {
-    expect(await marketSellerTapsToSentMessage()).toBe(4);
+  it("a Market seller takes three taps", async () => {
+    expect(await marketSellerTapsToSentMessage()).toBe(3);
   });
 
   it("a business that takes enquiries takes no more than a Market seller", async () => {
     const business_ = await businessTapsToSentMessage(business);
     expect(business_).toBe(3);
-    expect(business_).toBeLessThanOrEqual(4);
+    expect(business_).toBeLessThanOrEqual(3);
   });
 
   it("a business that shows its numbers keeps Call and WhatsApp in the bar", () => {
