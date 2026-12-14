@@ -12,10 +12,51 @@
  *  - API calls: Network-only (no caching of dynamic data)
  */
 
-const CACHE_NAME = "verifymzansi-v9-single-manifest-cache";
-const OFFLINE_URL = "/offline";
+const CACHE_NAME = "verifymzansi-v10-static-offline-cache";
+const OFFLINE_SHIELD = "/images/brand-shield-small.png";
 
-const PRECACHE_URLS = ["/offline", "/manifest.webmanifest", "/icons/icon-192.png?v=20260924"];
+const PRECACHE_URLS = [OFFLINE_SHIELD, "/manifest.webmanifest", "/icons/icon-192.png?v=20260924"];
+
+// The page shown when a page load fails offline. It is plain HTML with no
+// Next.js scripts: the /offline route, served at another address, hydrates and
+// then tries to render that address's page, which cannot load offline and
+// stays on "Loading". "Try again" reloads the address the visitor asked for.
+const OFFLINE_HTML = `<!doctype html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b3d2e">
+<title>Offline | VerifyMzansi</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7f5; --card: #fff; --text: #14201b; --muted: #55605a; --line: #cfd4ce; --green: #0b7a55; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0c1411; --card: #14201b; --text: #eef2ef; --muted: #a9b5ae; --line: #2b3a33; --green: #17a673; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 64px 16px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { width: 100%; max-width: 28rem; padding: 40px 24px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08); }
+  img { width: 64px; height: 64px; }
+  h1 { margin: 20px 0 0; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.01em; }
+  p { margin: 8px 0 0; font-size: 0.875rem; line-height: 1.5rem; color: var(--muted); }
+  .actions { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border-radius: 10px; font-weight: 600; font-size: 0.9375rem; text-decoration: none; }
+  a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  .primary { background: var(--green); color: #fff; }
+  .secondary { border: 1px solid var(--line); color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <img src="${OFFLINE_SHIELD}" alt="" width="64" height="64">
+  <h1>You're offline</h1>
+  <p>Check your data or Wi-Fi and try again. Unsaved changes may be lost.</p>
+  <div class="actions">
+    <a class="primary" href="">Try again</a>
+    <a class="secondary" href="/">Go to homepage</a>
+  </div>
+</main>
+</body>
+</html>`;
 
 const DEFAULT_NOTIFICATION_ICON = "/icons/icon-192.png?v=20260924";
 const DEFAULT_NOTIFICATION_TAG = "verifymzansi-notification";
@@ -125,14 +166,10 @@ async function networkOnlyWithOffline(request, event) {
     if (preloaded) return preloaded;
     return await fetch(request);
   } catch {
-    const offlinePage = await caches.match(OFFLINE_URL);
-    return (
-      offlinePage ??
-      new Response(
-        "<html><body><h1>You are offline</h1><p>Please check your connection.</p></body></html>",
-        { headers: { "Content-Type": "text/html" } }
-      )
-    );
+    return new Response(OFFLINE_HTML, {
+      status: 503,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
   }
 }
 
