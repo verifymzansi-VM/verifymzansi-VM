@@ -93,6 +93,80 @@ describe("service worker freshness and media streaming", () => {
     expect(await (await respondWith.mock.calls[0][0]).text()).toBe("old");
   });
 
+  it("leaves hashed Next.js build files to the browser", () => {
+    const { handlers, fetch } = worker();
+    const respondWith = vi.fn();
+    handlers.fetch({
+      request: new Request("https://verifymzansi.com/_next/static/chunks/app-123.js"),
+      respondWith,
+    });
+    expect(respondWith).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("serves a page from the navigation the browser already started", async () => {
+    const { handlers, fetch } = worker();
+    const respondWith = vi.fn();
+    handlers.fetch({
+      request: new Request("https://verifymzansi.com/", { headers: { accept: "text/html" } }),
+      respondWith,
+      preloadResponse: Promise.resolve(new Response("preloaded")),
+    });
+    expect(await (await respondWith.mock.calls[0][0]).text()).toBe("preloaded");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("fetches the page itself when no preload was started", async () => {
+    const { handlers, fetch } = worker();
+    const respondWith = vi.fn();
+    handlers.fetch({
+      request: new Request("https://verifymzansi.com/", { headers: { accept: "text/html" } }),
+      respondWith,
+      preloadResponse: Promise.resolve(undefined),
+    });
+    expect(await (await respondWith.mock.calls[0][0]).text()).toBe("fresh");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores each artwork offline copy once per worker", async () => {
+    const { handlers, cache } = worker();
+    for (let i = 0; i < 3; i += 1) {
+      const respondWith = vi.fn();
+      const waitUntil = vi.fn();
+      handlers.fetch({
+        request: new Request("https://verifymzansi.com/images/banner.webp?v=2026"),
+        respondWith,
+        waitUntil,
+      });
+      await respondWith.mock.calls[0][0];
+      await Promise.all(waitUntil.mock.calls.map(([promise]) => promise));
+    }
+    expect(cache.put).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns on Navigation Preload when the worker activates", async () => {
+    const enable = vi.fn().mockResolvedValue(undefined);
+    const handlers: Record<string, (event: unknown) => void> = {};
+    runInNewContext(source, {
+      self: {
+        location: { origin: "https://verifymzansi.com" },
+        addEventListener: (name: string, fn: (event: unknown) => void) => {
+          handlers[name] = fn;
+        },
+        clients: { claim: vi.fn() },
+        registration: { navigationPreload: { enable } },
+      },
+      caches: { keys: vi.fn().mockResolvedValue([]), delete: vi.fn() },
+      fetch: vi.fn(),
+      URL,
+      Response,
+    });
+    const waitUntil = vi.fn();
+    handlers.activate({ waitUntil });
+    await waitUntil.mock.calls[0][0];
+    expect(enable).toHaveBeenCalledTimes(1);
+  });
+
   it("removes previous app and media caches without deleting other caches", async () => {
     const { handlers, caches } = worker();
     const waitUntil = vi.fn();

@@ -138,6 +138,9 @@ export function WaterSurface() {
       canvas!.style.top = `${area.top - box.top}px`;
       canvas!.style.width = `${area.width}px`;
       canvas!.style.height = `${area.height}px`;
+      // Shown only once it covers the surface: appearing is not a layout shift,
+      // moving from the default 300x150 box at the static position would be.
+      canvas!.style.visibility = "visible";
 
       scale = Math.max(CELL, Math.max(area.width, area.height) / MAX_CELLS);
       originX = (box.left + box.width / 2 - area.left) / scale;

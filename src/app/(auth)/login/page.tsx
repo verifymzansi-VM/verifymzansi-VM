@@ -496,6 +496,8 @@ export default function LoginPage() {
         />
 
         <TurnstileWidget
+          // Holds the visible widget's 65px so the form below does not jump when it loads.
+          className="min-h-[65px]"
           retryToken={turnstileRetryToken}
           onSuccess={handleTurnstileSuccess}
           onError={handleTurnstileError}
