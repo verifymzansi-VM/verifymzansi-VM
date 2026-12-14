@@ -122,7 +122,7 @@ export async function uploadRequiredBusinessMedia({
       files,
       area,
       fallbackMessage: FIELD_MESSAGES[field],
-      preferPayloadError: true,
+      preferPayloadError: "client-error",
       onProgress,
     });
   } catch (error) {

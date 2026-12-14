@@ -17,7 +17,7 @@ import type { UploadArea } from "@/types/enums";
 const log = createLogger("VideoFastUpload");
 
 const preparedVideoUploads = new WeakMap<File, Promise<PreparedVideo>>();
-const pendingPrewarmTimers = new WeakMap<File, ReturnType<typeof setTimeout>>();
+const transcodeReleases = new WeakMap<File, () => void>();
 const uploadedVideos = new WeakMap<
   File,
   Map<string, { promise: Promise<string>; expires: number }>
@@ -102,11 +102,46 @@ function assertVideoLength(seconds: number | null, maxSeconds: number): void {
   if (problem) throw new VideoTranscodeError(`${problem}.`);
 }
 
-async function prepareVideoForUpload(file: File): Promise<PreparedVideo> {
-  const pendingTimer = pendingPrewarmTimers.get(file);
-  if (pendingTimer !== undefined) {
-    clearTimeout(pendingTimer);
-    pendingPrewarmTimers.delete(file);
+function releaseDeferredTranscode(file: File): void {
+  const release = transcodeReleases.get(file);
+  if (!release) return;
+  transcodeReleases.delete(file);
+  release();
+}
+
+function createDeferredTranscodeGate(file: File, delayMs: number): () => Promise<void> {
+  let resolved = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let resolveWait: (() => void) | null = null;
+  const finish = () => {
+    if (resolved) return;
+    resolved = true;
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    if (transcodeReleases.get(file) === finish) {
+      transcodeReleases.delete(file);
+    }
+    resolveWait?.();
+    resolveWait = null;
+  };
+  transcodeReleases.set(file, finish);
+  return () => {
+    if (resolved) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      resolveWait = resolve;
+      timer = setTimeout(finish, delayMs);
+    });
+  };
+}
+
+async function prepareVideoForUpload(
+  file: File,
+  beforeTranscode?: () => Promise<void>
+): Promise<PreparedVideo> {
+  if (!beforeTranscode) {
+    releaseDeferredTranscode(file);
   }
   // A larger original is accepted only to be converted; 50 MB caps the stored file.
   if (!file.size || file.size > MAX_VIDEO_ORIGINAL_BYTES) {
@@ -143,13 +178,17 @@ async function prepareVideoForUpload(file: File): Promise<PreparedVideo> {
   // Kept as it is when it meets the keep rule, else remuxed or converted; a
   // video whose headers cannot be read is converted, so what is uploaded can
   // be measured (an empty track or a trailer can hide its length).
-  const prepared = prepareVideoUpload(file, { onProgress })
+  const prepared = prepareVideoUpload(
+    file,
+    beforeTranscode ? { onProgress, beforeTranscode } : { onProgress }
+  )
     .then((prepared) => ({ ...prepared, file: normalizeSelectedFile(prepared.file) }))
     .catch((error) => {
       preparedVideoUploads.delete(file);
       throw error;
     })
     .finally(() => {
+      releaseDeferredTranscode(file);
       progress.listeners.clear();
       if (preparationProgress.get(file) === progress) preparationProgress.delete(file);
     });
@@ -226,26 +265,16 @@ export function prewarmVideoForFastUpload(file: File): Promise<PreparedVideo> {
 export function prewarmVideosForFastUpload(files: File[], options?: { delayMs?: number }): void {
   const delayMs = options?.delayMs ?? 0;
   for (const file of files) {
-    const start = () => {
-      pendingPrewarmTimers.delete(file);
-      void prewarmVideoForFastUpload(file).catch((error) => {
-        log.warn("Background video preparation failed; submit will surface the upload error", {
-          filename: file.name,
-          error: error instanceof Error ? error.message : String(error),
-        });
+    if (delayMs > 0 && preparedVideoUploads.has(file)) {
+      continue;
+    }
+    const beforeTranscode = delayMs > 0 ? createDeferredTranscodeGate(file, delayMs) : undefined;
+    void prepareVideoForUpload(file, beforeTranscode).catch((error) => {
+      log.warn("Background video preparation failed; submit will surface the upload error", {
+        filename: file.name,
+        error: error instanceof Error ? error.message : String(error),
       });
-    };
-    const existingTimer = pendingPrewarmTimers.get(file);
-    if (existingTimer !== undefined) {
-      if (delayMs > 0) continue;
-      clearTimeout(existingTimer);
-      pendingPrewarmTimers.delete(file);
-    }
-    if (delayMs > 0 && !preparedVideoUploads.has(file)) {
-      pendingPrewarmTimers.set(file, setTimeout(start, delayMs));
-    } else {
-      start();
-    }
+    });
   }
 }
 

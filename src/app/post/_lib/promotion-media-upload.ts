@@ -117,7 +117,7 @@ export async function uploadRequiredPromotionMedia({
       files,
       area,
       fallbackMessage: FIELD_MESSAGES[field],
-      preferPayloadError: true,
+      preferPayloadError: "client-error",
       onProgress,
     });
   } catch (error) {

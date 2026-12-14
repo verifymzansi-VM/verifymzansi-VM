@@ -101,6 +101,8 @@ type VideoPreparationOptions = {
   timeoutMs?: number;
   /** Remux or conversion progress (0-100), from the encoder. */
   onProgress?: (percent: number) => void;
+  /** Optional gate awaited only when heavy remuxing or conversion is needed. */
+  beforeTranscode?: () => Promise<void>;
 };
 
 export function prepareVideoUpload(
@@ -207,6 +209,9 @@ async function outputProblem(output: File) {
 async function prepareVideo(file: File, options?: VideoPreparationOptions): Promise<PreparedVideo> {
   const { source, facts } = await planPreparation(file);
   if (source === "kept") return { file, source };
+  if (options?.beforeTranscode) {
+    await options.beforeTranscode();
+  }
   const { webCodecsAvailable } = await import("@/lib/media/video-webcodecs");
   const encoders: VideoEncoderName[] = webCodecsAvailable() ? ["webcodecs", "ffmpeg"] : ["ffmpeg"];
   // A remux takes seconds; one whose output still breaks the rule (a

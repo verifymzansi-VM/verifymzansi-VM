@@ -27,7 +27,7 @@ export async function uploadMediaViaServer({
   area: UploadArea;
   expectedCount?: number;
   fallbackMessage: string;
-  preferPayloadError?: boolean;
+  preferPayloadError?: boolean | "client-error";
   timeoutMs?: number;
   /** Percent of the request body sent (0-100); switches the request to XHR. */
   onProgress?: UploadProgressHandler;
@@ -86,8 +86,11 @@ export async function uploadMediaViaServer({
   if (!uploadSucceeded) {
     const traceId = getPayloadTraceId(payload, response);
     const payloadMessage = errors[0] ?? getPayloadError(payload);
+    const shouldPreferPayloadError =
+      preferPayloadError === true ||
+      (preferPayloadError === "client-error" && response.status >= 400 && response.status < 500);
     const message =
-      preferPayloadError && payloadMessage
+      shouldPreferPayloadError && payloadMessage
         ? normalizeCreatePostRuntimeError(new Error(payloadMessage), fallbackMessage)
         : fallbackMessage;
     throw new Error(appendTraceId(message, traceId));
@@ -108,7 +111,7 @@ export async function uploadMediaFileViaServer({
   file: File;
   area: UploadArea;
   fallbackMessage: string;
-  preferPayloadError?: boolean;
+  preferPayloadError?: boolean | "client-error";
   timeoutMs?: number;
   onProgress?: UploadProgressHandler;
   videoReport?: VideoReport;

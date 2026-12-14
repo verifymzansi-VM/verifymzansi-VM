@@ -42,6 +42,7 @@ const {
   prepareVideoForCover,
   videoCoverForSubmit,
   prewarmVideoForFastUpload,
+  prewarmVideosForFastUpload,
   uploadVideoWithFastPath,
   VideoCoverMissingError,
 } = await import("@/app/post/_lib/video-fast-upload");
@@ -600,5 +601,31 @@ describe("videoCoverForSubmit", () => {
     mockPrepare.mockResolvedValueOnce({ file: video, source: "kept", held: true });
     mockExtractFrame.mockResolvedValueOnce(null);
     await expect(videoCoverForSubmit(video, [], true)).resolves.toEqual([]);
+  });
+
+  it("defers heavy transcode via beforeTranscode when staggered and releases immediately when flushed", async () => {
+    vi.useFakeTimers();
+    try {
+      const video = new File(["mov"], "staggered.mov", { type: "video/quicktime" });
+      let gateResolved = false;
+      mockPrepare.mockImplementationOnce(async (file: File, options) => {
+        await options?.beforeTranscode?.();
+        gateResolved = true;
+        return { file, source: "converted" as const };
+      });
+
+      prewarmVideosForFastUpload([video], { delayMs: 1200 });
+      expect(mockPrepare).toHaveBeenCalledTimes(1);
+      expect(isVideoPreparing(video)).toBe(true);
+      await Promise.resolve();
+      expect(gateResolved).toBe(false);
+
+      // Flushing immediately releases the deferred transcode gate without waiting 1200 ms.
+      prewarmVideosForFastUpload([video]);
+      await vi.waitFor(() => expect(gateResolved).toBe(true));
+      expect(isVideoPreparing(video)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
