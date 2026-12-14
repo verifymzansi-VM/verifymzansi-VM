@@ -52,6 +52,7 @@ import {
   getR2ObjectSize,
   getR2ObjectBytes,
   putImmutableR2Bytes,
+  putR2Bytes,
 } from "./storage";
 
 describe("storage service", () => {
@@ -63,8 +64,53 @@ describe("storage service", () => {
     process.env.R2_SECRET_ACCESS_KEY = "test-secret";
     process.env.R2_PUBLIC_URL = "https://cdn.verifymzansi.com";
     process.env.R2_PRIVATE_BUCKET = "verifymzansi-private";
+    process.env.R2_PUBLIC_BUCKET = "verifymzansi-public";
     delete (globalThis as Record<string, unknown>).env;
     delete (globalThis as Record<string, unknown>).__env__;
+  });
+
+  describe("private storage policy", () => {
+    const key = "evidence/case/document";
+    const bytes = Buffer.from("ciphertext");
+    const metadata = { contentType: "application/octet-stream", cacheControl: "public" };
+    const upload = (bucket: string) =>
+      uploadToR2({
+        bucket,
+        key,
+        file: new Blob(["ciphertext"]),
+        contentType: metadata.contentType,
+      });
+
+    it("refuses evidence writes and copies to public storage before any I/O", async () => {
+      const media = "verifymzansi-public";
+      await expect(upload(media)).rejects.toThrow("Evidence requires private storage");
+      await expect(putImmutableR2Bytes(media, key, bytes)).rejects.toThrow("Evidence");
+      await expect(putR2Bytes(media, "%65vidence/case/document", bytes, metadata)).rejects.toThrow(
+        "Evidence"
+      );
+      await expect(copyR2Object("verifymzansi-private", media, key, metadata)).rejects.toThrow(
+        "Evidence"
+      );
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it("fails closed for unknown or shared destinations", async () => {
+      await expect(upload("unknown")).rejects.toThrow("bucket configuration");
+      process.env.R2_PRIVATE_BUCKET = "verifymzansi-public";
+      await expect(upload("verifymzansi-public")).rejects.toThrow("bucket configuration");
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it("returns no media URL and overrides cache hints for private S3 writes", async () => {
+      const bucket = "verifymzansi-private";
+      expect(await upload(bucket)).toEqual({ key, url: "" });
+      await putImmutableR2Bytes(bucket, key, bytes, metadata);
+      await putR2Bytes(bucket, "media/held", bytes, metadata);
+      await copyR2Object("verifymzansi-public", bucket, "media/held", metadata);
+      expect(mockSend).toHaveBeenCalledTimes(4);
+      for (const [command] of mockSend.mock.calls)
+        expect(command.params).toMatchObject({ Bucket: bucket, CacheControl: "private, no-store" });
+    });
   });
 
   describe("immutable evidence writes", () => {
@@ -80,6 +126,7 @@ describe("storage service", () => {
         contentType: "application/octet-stream",
       });
       expect(result.key).toBe("evidence/fixture/object");
+      expect(result.url).toBe("");
       expect(put).toHaveBeenCalledWith("evidence/fixture/object", expect.any(Uint8Array), {
         httpMetadata: {
           contentType: "application/octet-stream",
@@ -146,6 +193,7 @@ describe("storage service", () => {
 
     it("falls back to bucket URL when R2_PUBLIC_URL not set", async () => {
       delete process.env.R2_PUBLIC_URL;
+      process.env.R2_PUBLIC_BUCKET = "my-bucket";
       const file = new Blob(["data"]);
       const result = await uploadToR2({
         bucket: "my-bucket",
@@ -282,7 +330,7 @@ describe("storage service", () => {
       });
 
       await uploadToR2({
-        bucket: "b",
+        bucket: "verifymzansi-public",
         key: "k/a.jpg",
         file: new Blob(["x"]),
         contentType: "image/jpeg",
@@ -304,7 +352,7 @@ describe("storage service", () => {
       const bytes = Buffer.alloc(50 * 1024 * 1024);
       await putImmutableR2Bytes("verifymzansi-public", "media/fixture/video.mp4", bytes);
       await uploadToR2({
-        bucket: "b",
+        bucket: "verifymzansi-public",
         key: "k/a.jpg",
         file: new Blob(["x"]),
         contentType: "image/jpeg",
@@ -414,6 +462,8 @@ describe("storage service", () => {
     });
 
     it("copies objects server-side via CopyObjectCommand and returns false when missing", async () => {
+      process.env.R2_PUBLIC_BUCKET = "pub-bucket";
+      process.env.R2_PRIVATE_BUCKET = "priv-bucket";
       mockSend.mockResolvedValueOnce({});
       await expect(
         copyR2Object("pub-bucket", "priv-bucket", "media/clip", {
