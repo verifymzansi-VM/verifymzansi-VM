@@ -272,7 +272,7 @@ test.describe("verification wizard with the camera", () => {
     await expect(selfieDialog).not.toBeVisible();
     await page.getByRole("button", { name: /open camera/i }).click();
     await expect(page.locator("video")).toBeVisible();
-    await expect(page.getByRole("button", { name: /complete liveness check/i })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /complete quick face check/i })).toBeDisabled();
     await page.getByRole("button", { name: /use manual review/i }).click();
     await page.getByRole("button", { name: /take photo/i }).click();
     await expect(page.getByRole("button", { name: /retake/i })).toBeVisible();
