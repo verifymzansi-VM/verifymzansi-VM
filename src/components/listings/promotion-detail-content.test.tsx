@@ -499,7 +499,7 @@ describe("PromotionDetailContent", () => {
       "https://youtube.com/@jazz"
     );
     expect(screen.getAllByRole("link", { name: "Facebook" })).toHaveLength(1);
-    expect(screen.getAllByRole("link", { name: "Website" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "jazz.example.com" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: /Open location pin/ })).toBeInTheDocument();
   });
 });

@@ -145,8 +145,9 @@ describe("ListingDetailContent: Market answers on the public page", () => {
         social_links: { facebook: "https://facebook.com/shop", youtube: "https://youtube.com/@s" },
       })
     );
-    const links = screen.getByRole("region", { name: "Links" });
-    expect(within(links).getByRole("link", { name: "Website" })).toHaveAttribute(
+    // One row under the title; the website shows its address.
+    const links = screen.getByRole("navigation", { name: "Links" });
+    expect(within(links).getByRole("link", { name: "shop.example.co.za" })).toHaveAttribute(
       "href",
       "https://shop.example.co.za"
     );

@@ -201,8 +201,9 @@ describe("UnifiedLayout", () => {
         youtube: "https://youtube.com/@studio",
       },
     });
-    expect(screen.getAllByRole("link", { name: "Website" })).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Website" })).toHaveAttribute(
+    // One row under the name; the website shows its address.
+    expect(screen.getAllByRole("link", { name: "studio.example.com" })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "studio.example.com" })).toHaveAttribute(
       "href",
       expect.stringContaining("https://studio.example.com")
     );

@@ -1,7 +1,7 @@
 "use client";
 import { getBusinessVenuePhotoUrls } from "@/lib/business/venue-photos";
 import { CustomerAccessSummary } from "@/components/business/customer-access-summary";
-import { PostLinks, postLinkItems } from "@/components/listings/post-links";
+import { PostTopLinks } from "@/components/listings/post-links";
 import { isVisitOnlyDetails } from "@/lib/presentation/business-details-display";
 
 import { VideoViewTracker } from "@/components/ui/video-view-tracker";
@@ -9,7 +9,6 @@ import { VideoViewTracker } from "@/components/ui/video-view-tracker";
 import { useCallback, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -18,7 +17,6 @@ import {
   Play,
   MessageSquare,
   Store,
-  Smartphone,
 } from "lucide-react";
 import { ContentContactActions } from "@/components/listings/content-contact-actions";
 import { businessContactConfig } from "@/components/listings/contact-action-configs";
@@ -665,29 +663,7 @@ export function UnifiedLayout({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {/* The website and social links show once, in Contact. */}
-        {bookingUrl ? (
-          <Button asChild className="gap-2">
-            <a
-              href={safeExternalHref(bookingUrl)}
-              target="_blank"
-              rel="noopener noreferrer nofollow ugc"
-            >
-              <CalendarDays className="h-4 w-4" />
-              {family === "tourism" ? (ctaConfig?.primaryCta ?? "Book Now") : "Book online"}
-            </a>
-          </Button>
-        ) : null}
-
-        {appLinks.map((item) => (
-          <Button key={item.label} asChild variant="outline" className="gap-2">
-            <a href={item.href} target="_blank" rel="noopener noreferrer nofollow ugc">
-              <Smartphone className="h-4 w-4" />
-              {item.label}
-            </a>
-          </Button>
-        ))}
-
+        {/* The website, booking, order, app and social links show under the name. */}
         {business.map_directions ? (
           <Button asChild variant="outline" className="gap-2">
             <a
@@ -782,6 +758,26 @@ export function UnifiedLayout({
               </TitleTag>
             </div>
             {patches}
+            {/* The important links, under the name: on a phone's first screen. */}
+            <PostTopLinks
+              className="mt-3"
+              website={business.website}
+              social={business.social_links}
+              booking={
+                bookingUrl
+                  ? {
+                      href: bookingUrl,
+                      label:
+                        family === "tourism"
+                          ? (ctaConfig?.primaryCta ?? "Book now")
+                          : "Book online",
+                    }
+                  : null
+              }
+              order={orderUrl}
+              appStore={mainAction.appStoreUrl}
+              playStore={mainAction.playStoreUrl}
+            />
           </div>
         }
         title="About"
@@ -940,14 +936,10 @@ export function UnifiedLayout({
             position={business.owner_position_title ?? null}
             positionSource={business.owner_verified_role ?? null}
           />
-          {postLinkItems(business.website, business.social_links).length > 0 ||
-          business.email ||
-          business.map_directions ? (
+          {business.email || business.map_directions ? (
             <Card className="surface-card elev-sm">
               <CardContent className="space-y-4 p-5">
                 <h2 className="font-display text-lg font-semibold">Contact</h2>
-
-                <PostLinks website={business.website} social={business.social_links} />
 
                 {business.email || business.map_directions ? (
                   <div className="space-y-2 text-sm">

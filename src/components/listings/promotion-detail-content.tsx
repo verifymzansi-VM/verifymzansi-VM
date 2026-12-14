@@ -39,7 +39,7 @@ import { formatRandAmount, formatSaLongDate, formatZARShort } from "@/lib/utils/
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { cn } from "@/lib/utils";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
-import { PostLinks, postLinkItems } from "@/components/listings/post-links";
+import { PostTopLinks } from "@/components/listings/post-links";
 import {
   EVENT_ID_CHECK_LINE,
   eventChecksId,
@@ -748,6 +748,12 @@ export function PromotionDetailContent({
                   ) : null}
                 </div>
               ) : null}
+              {/* The organiser's links, under the title: on a phone's first screen. */}
+              <PostTopLinks
+                website={promotion.event_details?.website}
+                social={promotion.event_details?.social_links}
+                tickets={promotion.event_details?.tickets_url}
+              />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {whenLabel ? (
                   <div className="rounded-2xl border border-slate-200/70 bg-slate-50/90 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">
@@ -1076,12 +1082,10 @@ export function PromotionDetailContent({
               );
             })()}
 
-          {/* ═══ EVENT LINKS — map pin, website and social media ═══ */}
+          {/* ═══ EVENT MAP PIN (the website and social links show under the title) ═══ */}
           {(() => {
             const ed = promotion.event_details;
-            if (!ed) return null;
-            const hasLinks = postLinkItems(ed.website, ed.social_links).length > 0;
-            if (!ed.map_directions && !hasLinks) return null;
+            if (!ed?.map_directions) return null;
             return (
               <Card>
                 <CardContent className="space-y-3 p-4 text-sm">
@@ -1097,7 +1101,6 @@ export function PromotionDetailContent({
                       </a>
                     </Button>
                   )}
-                  <PostLinks website={ed.website} social={ed.social_links} />
                 </CardContent>
               </Card>
             );

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Building2,
@@ -15,18 +15,19 @@ import {
   Phone,
   Share2,
   ShoppingBag,
+  Smartphone,
   SlidersHorizontal,
   Ticket,
   TreePalm,
 } from "lucide-react";
 import { WhatsAppBrandIcon } from "@/components/icons/social-brand-icons";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { useSharePost } from "@/components/immersive/use-share-post";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { TrustPatch } from "@/components/trust/trust-patch";
-import { BusinessStickers } from "@/components/trust/business-stickers";
 import {
   Sheet,
   SheetContent,
@@ -35,11 +36,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { TourismKind } from "@/lib/feed/browse";
-import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { AREA_ORDER, AREA_SHORT_LABELS } from "@/lib/feed/rollover";
-import type { FeedSlide, FeedVertical } from "@/lib/feed/types";
+import type { FeedMainAction, FeedSlide, FeedVertical } from "@/lib/feed/types";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { primaryContact } from "@/lib/feed/primary-contact";
 import { cn } from "@/lib/utils";
-import { contactPhone, whatsappLink } from "@/lib/utils/contact-links";
+import { contactPhone } from "@/lib/utils/contact-links";
 import { formatCompactCount } from "@/lib/utils/format";
 
 /** Dark circle with a light ring: readable over any photo or video. 40px inside a 44px target. */
@@ -215,41 +218,50 @@ export function CircleButton({
 
 /* ─────────────────────────── Right: views, like, contact, share ─────────────────────────── */
 
-/** The quickest way to reach the owner: WhatsApp when they added it, else a phone call. */
-export function primaryContact(slide: FeedSlide) {
-  const whatsapp = whatsappLink(slide.contact.whatsapp, slide.shareTitle, slide.href);
-  if (whatsapp) return { kind: "whatsapp" as const, href: whatsapp };
-  const phone = slide.contact.showPhoneButton ? contactPhone(slide.contact.phone) : null;
-  if (phone) return { kind: "call" as const, href: `tel:${phone}`, phone };
-  // Numbers aren't in public slides: the details page reveals them on tap.
-  const revealable = slide.contact.revealable;
-  if (!revealable?.phone && !revealable?.whatsapp) return null;
-  // Named after what the owner chose: a WhatsApp-only seller is not a "Call".
-  const via =
-    revealable.phone && revealable.whatsapp ? "both" : revealable.whatsapp ? "whatsapp" : "call";
-  return {
-    kind: "reveal" as const,
-    href: `${slide.href}#contact`,
-    via,
-    label: via === "whatsapp" ? "WhatsApp" : via === "call" ? "Call" : "Contact",
-  };
-}
+/**
+ * Buttons that reach the poster (WhatsApp, Call, Enquire) are white with a
+ * green symbol, so they stand out from views, like and share (dark circles)
+ * and read as "tap to contact". Same 40 px circle as the others.
+ */
+const VM_CONTACT_CIRCLE =
+  "flex h-10 w-10 items-center justify-center rounded-full bg-white text-brand-green-700 shadow-sm ring-1 ring-black/10 transition-colors";
 
-/** WhatsApp's own mark (green bubble, white handset), filling the circle. */
-function WhatsAppCircle() {
-  return (
-    <span className={cn(VM_CIRCLE, "bg-transparent ring-0")}>
-      <WhatsAppBrandIcon className="h-10 w-10" />
-    </span>
-  );
+type SideContact =
+  | { kind: "whatsapp"; href: string; reveal: boolean }
+  | { kind: "call"; href: string; phone: string | null; reveal: boolean }
+  | { kind: "enquiry" };
+
+/**
+ * The ways to reach the poster under views and like: WhatsApp, Call and
+ * Enquire, each one the poster offers, leaving out the one the action bar
+ * already shows as its main button (so nothing shows twice).
+ */
+function sideContacts(slide: FeedSlide): SideContact[] {
+  const main = slide.mainAction?.action;
+  const list: SideContact[] = [];
+  if (main !== "whatsapp") {
+    const whatsapp = primaryContact(slide, "call");
+    if (whatsapp?.kind === "whatsapp")
+      list.push({ kind: "whatsapp", href: whatsapp.href, reveal: false });
+    else if (whatsapp?.kind === "reveal" && whatsapp.via === "whatsapp")
+      list.push({ kind: "whatsapp", href: whatsapp.href, reveal: true });
+  }
+  if (main !== "call") {
+    const call = primaryContact(slide, "whatsapp");
+    if (call?.kind === "call")
+      list.push({ kind: "call", href: call.href, phone: call.phone, reveal: false });
+    else if (call?.kind === "reveal" && call.via === "call")
+      list.push({ kind: "call", href: call.href, phone: null, reveal: true });
+  }
+  if (main !== "enquiry" && slide.contact.showMessageButton) list.push({ kind: "enquiry" });
+  return list;
 }
 
 const RAIL_ITEM = cn("flex min-w-11 flex-col items-center gap-1 rounded-2xl p-0.5", FOCUS);
 
 /**
- * Four buttons at most: views, like, the post's main contact (WhatsApp, else
- * Call, else a private enquiry) and share. Other ways to reach the owner are
- * in the More sheet.
+ * Views, like, then the ways to reach the poster that are not already the
+ * action bar's main button (sideContacts), then share.
  */
 export function ActionRail({
   slide,
@@ -261,7 +273,7 @@ export function ActionRail({
   analytics: boolean;
 }) {
   const { share, copied, shareCount, sharing, shareError } = useSharePost(slide, analytics);
-  const contact = primaryContact(slide);
+  const contacts = sideContacts(slide);
   return (
     <div
       role="group"
@@ -290,65 +302,73 @@ export function ActionRail({
         initialLiked={slide.engagement.viewerHasLiked}
       />
 
-      {contact?.kind === "whatsapp" ? (
-        <a
-          href={contact.href}
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          aria-label={`WhatsApp ${slide.owner.name}`}
-          className={RAIL_ITEM}
-        >
-          <WhatsAppCircle />
-          <span className={RAIL_TEXT} aria-hidden="true">
-            WhatsApp
-          </span>
-        </a>
-      ) : contact?.kind === "call" ? (
-        <a
-          href={contact.href}
-          aria-label={`Call ${slide.owner.name} on ${contact.phone}`}
-          className={RAIL_ITEM}
-        >
-          <span className={cn(VM_CIRCLE, "bg-brand-green-700")}>
-            <Phone className={VM_GLYPH} aria-hidden="true" />
-          </span>
-          <span className={RAIL_TEXT} aria-hidden="true">
-            Call
-          </span>
-        </a>
-      ) : contact?.kind === "reveal" ? (
-        <Link
-          href={contact.href}
-          prefetch={false}
-          aria-label={
-            contact.via === "both"
-              ? `Contact ${slide.owner.name}`
-              : `${contact.label} ${slide.owner.name}`
-          }
-          className={RAIL_ITEM}
-        >
-          {contact.via === "whatsapp" ? (
-            <WhatsAppCircle />
-          ) : (
-            <span className={cn(VM_CIRCLE, "bg-brand-green-700")}>
-              <Phone className={VM_GLYPH} aria-hidden="true" />
+      {contacts.map((item) => {
+        if (item.kind === "enquiry")
+          return (
+            <ContentEnquiryAction
+              key="enquiry"
+              config={feedContactConfig(slide)}
+              contentClassName={VM_DIALOG_SHEET}
+              renderTrigger={(open) => (
+                <button
+                  type="button"
+                  onClick={open}
+                  aria-label="Send a private enquiry"
+                  className={RAIL_ITEM}
+                >
+                  <span className={VM_CONTACT_CIRCLE}>
+                    <MessageSquare className={VM_GLYPH} aria-hidden="true" />
+                  </span>
+                  <span className={RAIL_TEXT} aria-hidden="true">
+                    Enquire
+                  </span>
+                </button>
+              )}
+            />
+          );
+        const whatsapp = item.kind === "whatsapp";
+        const label = whatsapp ? "WhatsApp" : "Call";
+        const inner = (
+          <>
+            <span className={VM_CONTACT_CIRCLE}>
+              {whatsapp ? (
+                <WhatsAppIcon className="h-[22px] w-[22px] text-[#25D366]" />
+              ) : (
+                <Phone className={VM_GLYPH} aria-hidden="true" />
+              )}
             </span>
-          )}
-          <span className={RAIL_TEXT} aria-hidden="true">
-            {contact.label}
-          </span>
-        </Link>
-      ) : slide.contact.showMessageButton ? (
-        <ContentEnquiryAction
-          config={feedContactConfig(slide)}
-          contentClassName={VM_DIALOG_SHEET}
-          renderTrigger={(open) => (
-            <CircleButton label="Send a private enquiry" text="Enquire" onClick={open}>
-              <MessageSquare className={VM_GLYPH} aria-hidden="true" />
-            </CircleButton>
-          )}
-        />
-      ) : null}
+            <span className={RAIL_TEXT} aria-hidden="true">
+              {label}
+            </span>
+          </>
+        );
+        const ariaLabel =
+          item.kind === "call" && item.phone
+            ? `Call ${slide.owner.name} on ${item.phone}`
+            : `${label} ${slide.owner.name}`;
+        // A private seller's number is revealed on the details page.
+        return item.reveal ? (
+          <Link
+            key={item.kind}
+            href={item.href}
+            prefetch={false}
+            aria-label={ariaLabel}
+            className={RAIL_ITEM}
+          >
+            {inner}
+          </Link>
+        ) : (
+          <a
+            key={item.kind}
+            href={item.href}
+            aria-label={ariaLabel}
+            className={RAIL_ITEM}
+            {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer nofollow ugc" } : {})}
+          >
+            {inner}
+          </a>
+        );
+      })}
 
       <CircleButton
         label={
@@ -397,15 +417,8 @@ export function MoreSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  // A call already in the right column (no WhatsApp) is not offered twice; the booking or
-  // ticket button sits with the post itself.
-  const contact = primaryContact(slide);
-  const phone =
-    slide.contact.showPhoneButton && contact?.kind !== "call"
-      ? contactPhone(slide.contact.phone)
-      : null;
-  // The column's third button is the enquiry only when there is no number to use.
-  const enquiry = Boolean(contact) && slide.contact.showMessageButton;
+  // WhatsApp, Call and Enquire are in the right column or the action bar, so
+  // the sheet keeps the rest: directions, website and reporting.
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -414,27 +427,9 @@ export function MoreSheet({
       >
         <SheetHeader className="px-2 pb-2 text-left">
           <SheetTitle className="line-clamp-1 pr-10">{slide.title}</SheetTitle>
-          <SheetDescription>More ways to reach the owner, and reporting.</SheetDescription>
+          <SheetDescription>Directions, website and reporting.</SheetDescription>
         </SheetHeader>
         <div className="space-y-1">
-          {phone ? (
-            <a href={`tel:${phone}`} className={ROW}>
-              <Phone className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-              Call {phone}
-            </a>
-          ) : null}
-          {enquiry ? (
-            <ContentEnquiryAction
-              config={feedContactConfig(slide)}
-              contentClassName={VM_DIALOG_SHEET}
-              renderTrigger={(open) => (
-                <button type="button" onClick={open} className={ROW}>
-                  <MessageSquare className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                  Send a private enquiry
-                </button>
-              )}
-            />
-          ) : null}
           {slide.mapUrl ? (
             <a
               href={slide.mapUrl}
@@ -475,19 +470,29 @@ export function MoreSheet({
 /* ─────────────────────────── Bottom: the post ─────────────────────────── */
 
 /** The title and, where the post has one, its price. Everything else is on the Details page. */
+/** The post's first description, for the two lines under the title. */
+function slideDescription(slide: FeedSlide): string | null {
+  const text = [...slide.left, ...slide.right].find((section) => section.type === "text");
+  const body = text?.type === "text" ? text.body.replace(/\s+/g, " ").trim() : "";
+  return body || null;
+}
+
+/**
+ * Title and price (every poster is verified, so no name or badges here), and
+ * when there is room under the picture, two lines of the description.
+ */
 export function PostSummary({
   slide,
   headingLevel,
+  withDescription = false,
 }: {
   slide: FeedSlide;
   headingLevel: "h1" | "h2";
+  withDescription?: boolean;
 }) {
   const Heading = headingLevel;
   const figure = slide.headline.figure;
-  // Businesses carry their patches; other posts show the poster's ID patch.
-  const patches = slide.owner.stickers ?? {
-    idReviewed: (slide.owner.trustLevel ?? 0) >= ID_REVIEWED_TRUST_LEVEL,
-  };
+  const description = withDescription ? slideDescription(slide) : null;
   return (
     <div className="vm-shadow space-y-1 text-white">
       <Heading className="line-clamp-2 font-display text-lg font-bold leading-snug">
@@ -499,10 +504,6 @@ export function PostSummary({
           Item viewed by VerifyMzansi
         </p>
       )}
-      <div className="flex min-w-0 items-center gap-2">
-        <p className="truncate text-sm font-semibold">{slide.owner.name}</p>
-        <BusinessStickers state={patches} interactive={false} className="shrink-0 flex-nowrap" />
-      </div>
       {figure ? (
         <p className="text-sm font-bold text-brand-gold-300">
           {figure.value}
@@ -511,47 +512,167 @@ export function PostSummary({
           ) : null}
         </p>
       ) : null}
+      {description ? <p className="line-clamp-2 text-sm text-white/80">{description}</p> : null}
     </div>
   );
 }
 
-/** Details, and for stays and events the booking or ticket button beside it. */
-export function DetailsRow({ slide, onDetails }: { slide: FeedSlide; onDetails: () => void }) {
-  const cta = slide.contact.cta;
+const MAIN_ICONS = {
+  booking: CalendarCheck,
+  tickets: Ticket,
+  order: ShoppingBag,
+  website: Globe,
+  app: Smartphone,
+  call: Phone,
+  enquiry: MessageSquare,
+} as const;
+
+const TRACKED: Partial<Record<FeedMainAction["action"], string>> = {
+  booking: "booking_click",
+  tickets: "ticket_click",
+};
+
+/** "Get the app": the store for this phone, else whichever the post has. */
+function appStoreFor(stores: FeedMainAction["stores"]): string | null {
+  if (!stores) return null;
+  const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  if (/iPhone|iPad|iPod|Macintosh/i.test(agent) && stores.appStore) return stores.appStore;
+  if (/Android/i.test(agent) && stores.playStore) return stores.playStore;
+  return stores.appStore ?? stores.playStore;
+}
+
+/**
+ * The bottom bar: the poster's main button, full width, then Details as a
+ * quiet outline. Like a video advert's button, the main button starts
+ * see-through and fills gold after about 2 seconds.
+ */
+export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: () => void }) {
+  const reducedMotion = useReducedMotion();
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setFilled(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const hydrated = useHydrated();
+  const main = slide.mainAction;
+  // After hydration: the store depends on the visitor's phone.
+  const appHref = hydrated && main?.action === "app" ? appStoreFor(main.stores) : null;
+
+  const mainClass = cn(
+    "inline-flex h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-4 text-sm font-bold",
+    filled || reducedMotion
+      ? "bg-brand-gold-300 text-brand-gold-950"
+      : "bg-white/20 text-white ring-1 ring-white/30",
+    reducedMotion ? null : "transition-colors duration-500",
+    FOCUS
+  );
+  const inner = (label: string, icon: ReactNode) => (
+    <>
+      <span className="flex min-w-0 items-center gap-2">
+        {icon}
+        <span className="truncate">{label}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+    </>
+  );
+
+  let button: ReactNode = null;
+  if (main) {
+    const Icon = main.action === "whatsapp" ? null : MAIN_ICONS[main.action];
+    const icon = Icon ? (
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+    ) : (
+      <WhatsAppBrandIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+    );
+    const contact = primaryContact(slide);
+    if (main.action === "enquiry") {
+      button = (
+        <ContentEnquiryAction
+          config={feedContactConfig(slide)}
+          contentClassName={VM_DIALOG_SHEET}
+          renderTrigger={(open) => (
+            <button type="button" onClick={open} className={mainClass}>
+              {inner(main.label, icon)}
+            </button>
+          )}
+        />
+      );
+    } else if (main.action === "whatsapp" || main.action === "call") {
+      // A business's own number, else the details page reveals the seller's.
+      const phone =
+        main.action === "call" && slide.contact.showPhoneButton
+          ? contactPhone(slide.contact.phone)
+          : null;
+      const href =
+        main.action === "whatsapp" && contact?.kind === "whatsapp"
+          ? contact.href
+          : phone
+            ? `tel:${phone}`
+            : `${slide.href}#contact`;
+      button = href.startsWith("/") ? (
+        <Link href={href} prefetch={false} className={mainClass}>
+          {inner(main.label, icon)}
+        </Link>
+      ) : (
+        <a
+          href={href}
+          className={mainClass}
+          {...(href.startsWith("https:")
+            ? { target: "_blank", rel: "noopener noreferrer nofollow ugc" }
+            : {})}
+        >
+          {inner(main.label, icon)}
+        </a>
+      );
+    } else {
+      const href = main.action === "app" ? appHref : main.href;
+      button = href ? (
+        <a
+          href={href}
+          data-contact-action={TRACKED[main.action]}
+          target="_blank"
+          rel="noopener noreferrer nofollow ugc"
+          className={mainClass}
+        >
+          {inner(main.label, icon)}
+        </a>
+      ) : null;
+    }
+  } else if (slide.contact.cta) {
+    const cta = slide.contact.cta;
+    const Icon = cta.icon === "tickets" ? Ticket : CalendarCheck;
+    button = (
+      <a
+        href={cta.href}
+        data-contact-action={cta.icon === "tickets" ? "ticket_click" : "booking_click"}
+        target="_blank"
+        rel="noopener noreferrer nofollow ugc"
+        className={mainClass}
+      >
+        {inner(cta.label, <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />)}
+      </a>
+    );
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-2" data-vm-control>
+    <div className="flex items-center gap-2" data-vm-control>
+      {button}
       <Link
         href={slide.href}
         prefetch={false}
         onClick={onDetails}
         className={cn(
-          "inline-flex h-11 items-center gap-1 rounded-full bg-white pl-4 pr-3 text-sm font-semibold text-brand-green-950",
+          "inline-flex h-11 shrink-0 items-center gap-1 rounded-xl px-3 text-sm font-semibold",
+          button
+            ? "text-white ring-1 ring-white/50"
+            : "rounded-full bg-white pl-4 text-brand-green-950",
           FOCUS
         )}
       >
         Details
-        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        {button ? null : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
         <span className="sr-only">for {slide.title}</span>
       </Link>
-      {cta ? (
-        <a
-          href={cta.href}
-          data-contact-action={cta.icon === "tickets" ? "ticket_click" : "booking_click"}
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          className={cn(
-            "inline-flex h-11 items-center gap-1.5 rounded-full bg-brand-gold-300 px-4 text-sm font-semibold text-brand-gold-950",
-            FOCUS
-          )}
-        >
-          {cta.icon === "tickets" ? (
-            <Ticket className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-          )}
-          {cta.label}
-        </a>
-      ) : null}
     </div>
   );
 }

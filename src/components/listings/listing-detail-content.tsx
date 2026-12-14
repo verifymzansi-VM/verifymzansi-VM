@@ -39,7 +39,7 @@ import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import type { AccountVerificationStatus } from "@/types/enums";
 import { placeLine } from "@/lib/utils/place-line";
 import { POST_MEDIA_FIRST_SCREEN_HEIGHT } from "@/components/listings/poster-caption";
-import { PostLinks } from "@/components/listings/post-links";
+import { PostTopLinks } from "@/components/listings/post-links";
 import {
   JOB_SAFETY_LINE,
   MEET_SAFELY_LINE,
@@ -355,6 +355,13 @@ export function ListingDetailContent({
                   {viewCount} {viewCount === 1 ? "view" : "views"}
                 </span>
               </div>
+
+              {/* The seller's links, under the title: on a phone's first screen. */}
+              <PostTopLinks
+                className="flex justify-center lg:justify-start [&>ul]:justify-center lg:[&>ul]:justify-start"
+                website={listing.website}
+                social={listing.social_links}
+              />
             </div>
 
             {quickFacts.length > 0 ? (
@@ -399,8 +406,6 @@ export function ListingDetailContent({
                 {JOB_SAFETY_LINE}
               </p>
             ) : null}
-
-            <PostLinks website={listing.website} social={listing.social_links} />
 
             {(listing.location_province ||
               listing.location_city ||

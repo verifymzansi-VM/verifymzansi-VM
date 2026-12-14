@@ -352,3 +352,62 @@ describe("presenters: tourism From price and event entry details", () => {
     expect(eventSlide.media[0]).toMatchObject({ kind: "video", url: videoUrl });
   });
 });
+
+describe("the action bar's main button on every slide", () => {
+  it("Market: the seller's choice, else WhatsApp when they offer it, else nothing", () => {
+    const withWhatsApp = { ...listing, contact_methods: ["call", "whatsapp", "form"] };
+    expect(presentListingSlide(withWhatsApp, owner, engagement).mainAction).toMatchObject({
+      action: "whatsapp",
+      label: "WhatsApp",
+    });
+    const chosen = { ...withWhatsApp, primary_action: "website", website: "https://shop.co.za" };
+    expect(presentListingSlide(chosen, owner, engagement).mainAction).toMatchObject({
+      action: "website",
+      label: "Visit website",
+      href: "https://shop.co.za",
+    });
+    // A choice the listing cannot use (no website) falls back to the default.
+    const unusable = { ...withWhatsApp, primary_action: "website" };
+    expect(presentListingSlide(unusable, owner, engagement).mainAction?.action).toBe("whatsapp");
+  });
+
+  it("Business: food orders online when there is an order link; never a bad link", () => {
+    const food = {
+      ...business,
+      category: "food_dining",
+      category_details: { contact_methods: ["call"], order_url: "https://order.example.co.za" },
+    } as unknown as BusinessDetailRecord;
+    expect(presentBusinessSlide(food, owner, [], engagement).mainAction).toMatchObject({
+      action: "order",
+      label: "Order online",
+      href: "https://order.example.co.za",
+    });
+    const app = {
+      ...business,
+      category_details: {
+        primary_action: "app",
+        app_store_url: "https://apps.apple.com/za/app/x/id1",
+        play_store_url: "https://evil.example.com/app",
+      },
+    } as unknown as BusinessDetailRecord;
+    expect(presentBusinessSlide(app, owner, [], engagement).mainAction).toMatchObject({
+      action: "app",
+      label: "Get the app",
+      stores: { appStore: "https://apps.apple.com/za/app/x/id1", playStore: null },
+    });
+  });
+
+  it("Events: Buy tickets when there is a tickets link", () => {
+    const ticketed = {
+      ...event,
+      event_details: { ...event.event_details, tickets_url: "https://tickets.example.co.za" },
+    };
+    expect(presentEventSlide(ticketed, owner, null, engagement).mainAction).toMatchObject({
+      action: "tickets",
+      label: "Buy tickets",
+      href: "https://tickets.example.co.za",
+    });
+    // No tickets link and no choice: no main button (as on the event page).
+    expect(presentEventSlide(event, owner, null, engagement).mainAction).toBeNull();
+  });
+});

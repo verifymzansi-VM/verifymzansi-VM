@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildFixtureSlides } from "@/app/dev/immersive/fixtures";
 import type { FeedSlide } from "@/lib/feed/types";
 
-vi.mock("@/components/listings/content-like-button", () => ({ ContentLikeButton: () => null }));
-import { primaryContact } from "./video-mode-rails";
+import { primaryContact } from "@/lib/feed/primary-contact";
 
 const base = buildFixtureSlides()[0]!;
 function slide(revealable: { phone: boolean; whatsapp: boolean }): FeedSlide {
@@ -22,16 +21,34 @@ describe("the video rail's contact button", () => {
     });
   });
 
-  it("is Call for a phone-only owner and Contact when they chose both", () => {
+  it("is Call for a phone-only owner and WhatsApp when they chose both", () => {
     expect(primaryContact(slide({ phone: true, whatsapp: false }))).toMatchObject({
       label: "Call",
     });
     expect(primaryContact(slide({ phone: true, whatsapp: true }))).toMatchObject({
-      label: "Contact",
+      via: "whatsapp",
+      label: "WhatsApp",
     });
   });
 
   it("is absent when there is no number to ask for", () => {
     expect(primaryContact(slide({ phone: false, whatsapp: false }))).toBeNull();
+  });
+});
+
+describe("when the main button already offers WhatsApp or Call", () => {
+  it("shows Call instead of a second WhatsApp, or nothing when there is no number", () => {
+    expect(primaryContact(slide({ phone: true, whatsapp: true }), "whatsapp")).toMatchObject({
+      via: "call",
+      label: "Call",
+    });
+    expect(primaryContact(slide({ phone: false, whatsapp: true }), "whatsapp")).toBeNull();
+  });
+
+  it("shows WhatsApp instead of a second Call", () => {
+    expect(primaryContact(slide({ phone: true, whatsapp: true }), "call")).toMatchObject({
+      via: "whatsapp",
+    });
+    expect(primaryContact(slide({ phone: true, whatsapp: false }), "call")).toBeNull();
   });
 });
