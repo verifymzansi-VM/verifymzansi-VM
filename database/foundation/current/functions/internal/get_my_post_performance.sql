@@ -32,6 +32,8 @@ begin
       coalesce(a.whatsapp_taps, 0) as whatsapp_taps, coalesce(a.phone_taps, 0) as phone_taps,
       coalesce(a.website_taps, 0) as website_taps, coalesce(a.directions_taps, 0) as directions_taps,
       coalesce(a.booking_taps, 0) as booking_taps, coalesce(a.ticket_taps, 0) as ticket_taps,
+      coalesce(a.order_taps, 0) as order_taps, coalesce(a.app_taps, 0) as app_taps,
+      coalesce(a.social_taps, 0) as social_taps,
       coalesce(a.shares, 0) as shares, coalesce(u.viewers, 0) as unique_viewers, coalesce(l.saves, 0) as saves
     from mine m
     left join private.post_engagement_totals t on t.post_id = m.id
@@ -42,7 +44,9 @@ begin
         sum(x.views_internal) as views_internal, sum(x.views_search) as views_search, sum(x.views_social) as views_social,
         sum(x.views_referral) as views_referral, sum(x.whatsapp_taps) as whatsapp_taps, sum(x.phone_taps) as phone_taps,
         sum(x.website_taps) as website_taps, sum(x.directions_taps) as directions_taps,
-        sum(x.booking_taps) as booking_taps, sum(x.ticket_taps) as ticket_taps, sum(x.shares) as shares
+        sum(x.booking_taps) as booking_taps, sum(x.ticket_taps) as ticket_taps,
+        sum(x.order_taps) as order_taps, sum(x.app_taps) as app_taps, sum(x.social_taps) as social_taps,
+        sum(x.shares) as shares
       from private.post_activity_days x where x.post_id = m.id and x.day >= today - 29) a on true
     left join lateral (select sum(x.views) as viewers from private.post_view_days x
       where x.post_id = m.id and x.day >= today - 29) u on true
@@ -52,7 +56,8 @@ begin
     select s.*,
       s.list_impressions + s.search_appearances + s.homepage_appearances + s.showroom + s.directory_appearances as appearances,
       s.views_direct + s.views_internal + s.views_search + s.views_social + s.views_referral as detail_views,
-      s.whatsapp_taps + s.phone_taps + s.website_taps + s.directions_taps + s.booking_taps + s.ticket_taps as contacts
+      s.whatsapp_taps + s.phone_taps + s.website_taps + s.directions_taps + s.booking_taps + s.ticket_taps
+        + s.order_taps + s.app_taps + s.social_taps as contacts
     from stats s
   ), surface_totals as (
     select v.surface, v.appearances from (
@@ -96,6 +101,9 @@ begin
         'directions_click', coalesce(sum(directions_taps), 0),
         'booking_click', coalesce(sum(booking_taps), 0),
         'ticket_click', coalesce(sum(ticket_taps), 0),
+        'order_click', coalesce(sum(order_taps), 0),
+        'app_click', coalesce(sum(app_taps), 0),
+        'social_click', coalesce(sum(social_taps), 0),
         'showroom_appearance', coalesce(sum(showroom), 0),
         'organisation_directory_appearance', coalesce(sum(directory_appearances), 0),
         'search_appearance', coalesce(sum(search_appearances), 0),
@@ -108,7 +116,8 @@ begin
         'contacts', t.contacts, 'saves', t.saves, 'shares', t.shares,
         'taps', jsonb_build_object('whatsapp', t.whatsapp_taps, 'phone', t.phone_taps,
           'website', t.website_taps, 'directions', t.directions_taps, 'booking', t.booking_taps,
-          'tickets', t.ticket_taps))
+          'tickets', t.ticket_taps, 'order', t.order_taps, 'app', t.app_taps,
+          'social', t.social_taps))
         order by t.detail_views + t.contacts desc, t.appearances desc, t.id)
       from (select * from per_post
         where appearances + detail_views + unique_viewers + contacts + saves + shares > 0

@@ -15,6 +15,9 @@ export const COMMERCIAL_EVENT_TYPES = [
   "directions_click",
   "booking_click",
   "ticket_click",
+  "order_click",
+  "app_click",
+  "social_click",
   "save",
   "search_appearance",
   "homepage_appearance",
@@ -129,6 +132,9 @@ export function trackContactAction(
     | "directions_click"
     | "booking_click"
     | "ticket_click"
+    | "order_click"
+    | "app_click"
+    | "social_click"
   >,
   surface?: string
 ) {

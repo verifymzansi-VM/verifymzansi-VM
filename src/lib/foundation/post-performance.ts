@@ -38,6 +38,9 @@ export const ACTIVITY_COUNTERS = [
   "directions_taps",
   "booking_taps",
   "ticket_taps",
+  "order_taps",
+  "app_taps",
+  "social_taps",
   "shares",
   "engaged_views",
 ] as const;
@@ -69,6 +72,9 @@ const DIRECT: Record<string, ActivityCounter> = {
   directions_click: "directions_taps",
   booking_click: "booking_taps",
   ticket_click: "ticket_taps",
+  order_click: "order_taps",
+  app_click: "app_taps",
+  social_click: "social_taps",
   share: "shares",
 };
 

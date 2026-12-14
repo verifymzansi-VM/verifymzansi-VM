@@ -19,13 +19,13 @@
     ],
     "notYetCompared": [],
     "howToCompare": "In the Supabase SQL editor (read-only), run `set search_path to \"$user\", public;` first, so pg_get_indexdef prints `extensions.gin_trgm_ops` as the replay does, then run database/foundation/fingerprint.sql unchanged and compare each row with categories below.",
-    "matchedThroughUpdate": "20261214140622_taps_by_post.sql",
+    "matchedThroughUpdate": "20261214213000_more_tap_types.sql",
     "matchedFingerprints": {
       "column_grants": "5e5623672e80b927048d8553487d5442",
-      "columns": "0ba6cead0946634d75ab78ddbdfd4e67",
-      "constraints": "39950fd3c7348b915f1473787581eb38",
+      "columns": "7f52ce026e911b06886cf3236643590d",
+      "constraints": "19bcbd8e26b8639356a432f7a0f85338",
       "event_triggers": "821f7d069c595c075754fad9309136ac",
-      "function_bodies": "6e5ec980131c2a87c874ef5b9c3d7b6b",
+      "function_bodies": "5d738783b3e5186f0abb5a68e12c8e7f",
       "function_grants": "18b6bef008ded542f8c199411abf562a",
       "function_metadata": "eb563e7ca0748e89988039f1e715995f",
       "indexes": "0c0d07e200e3a18804f0528d9eac5c6c",
@@ -39,20 +39,20 @@
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 169,
-  "lastUpdate": "20261214140622_taps_by_post.sql",
+  "updateCount": 170,
+  "lastUpdate": "20261214213000_more_tap_types.sql",
   "categories": {
     "column_grants": {
       "items": 10,
       "fingerprint": "5e5623672e80b927048d8553487d5442"
     },
     "columns": {
-      "items": 1670,
-      "fingerprint": "0ba6cead0946634d75ab78ddbdfd4e67"
+      "items": 1673,
+      "fingerprint": "7f52ce026e911b06886cf3236643590d"
     },
     "constraints": {
       "items": 1433,
-      "fingerprint": "39950fd3c7348b915f1473787581eb38"
+      "fingerprint": "19bcbd8e26b8639356a432f7a0f85338"
     },
     "event_triggers": {
       "items": 1,
@@ -60,7 +60,7 @@
     },
     "function_bodies": {
       "items": 1347,
-      "fingerprint": "6e5ec980131c2a87c874ef5b9c3d7b6b"
+      "fingerprint": "5d738783b3e5186f0abb5a68e12c8e7f"
     },
     "function_grants": {
       "items": 972,

@@ -128,8 +128,9 @@ export function StickyContactBar({
     apple ? (apps?.appStore ?? apps?.playStore) : (apps?.playStore ?? apps?.appStore)
   );
 
-  const link = (href: string, icon: ReactNode, label: string, style: string) => (
-    <a key={label} href={href} {...EXTERNAL} className={style}>
+  /** An outside page; `action` counts the tap as its own kind (booking, ordering, the app). */
+  const link = (href: string, icon: ReactNode, label: string, style: string, action?: string) => (
+    <a key={label} href={href} {...EXTERNAL} data-contact-action={action} className={style}>
       {icon}
       {label}
     </a>
@@ -140,7 +141,8 @@ export function StickyContactBar({
           bookingHref,
           <CalendarDays className="h-4 w-4" aria-hidden="true" />,
           booking?.label ?? "Book online",
-          style
+          style,
+          "booking_click"
         )
       : null;
   const callButton = (style: string) =>
@@ -201,7 +203,8 @@ export function StickyContactBar({
                 orderHref,
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />,
                 "Order online",
-                FILLED
+                FILLED,
+                "order_click"
               )
             : mainAction === "website"
               ? websiteHref &&
@@ -216,7 +219,8 @@ export function StickyContactBar({
                   appHref,
                   <Smartphone className="h-4 w-4" aria-hidden="true" />,
                   "Get the app",
-                  FILLED
+                  FILLED,
+                  "app_click"
                 );
       if (main) buttons = [main, ...contactButtons(() => OUTLINED)];
       break;

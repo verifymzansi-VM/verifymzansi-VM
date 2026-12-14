@@ -29,11 +29,19 @@ describe("the links row under a post's name", () => {
       "Google Play",
       "Instagram",
     ]);
-    // Booking and tickets taps are counted as their own kind.
-    expect(within(row).getByRole("link", { name: "Book online" })).toHaveAttribute(
-      "data-contact-action",
-      "booking_click"
-    );
+    // Every link but the website (counted by its address) is its own kind of tap.
+    const kinds = within(row)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("data-contact-action"));
+    expect(kinds).toEqual([
+      null,
+      "booking_click",
+      "ticket_click",
+      "order_click",
+      "app_click",
+      "app_click",
+      "social_click",
+    ]);
     for (const link of within(row).getAllByRole("link")) {
       expect(link).toHaveAttribute("target", "_blank");
     }
