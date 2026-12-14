@@ -348,10 +348,11 @@ describe("BusinessDetailPage", () => {
     expect(screen.getByText("Delivery")).toBeInTheDocument();
     expect(screen.getByText("Available")).toBeInTheDocument();
 
-    expect(screen.getByRole("link", { name: /Order Online/i })).toHaveAttribute(
-      "href",
-      "https://legacy-orders.example.com"
-    );
+    // In the links row under the name and on the phone's bottom bar.
+    const orders = screen.getAllByRole("link", { name: /Order Online/i });
+    expect(orders.length).toBeGreaterThan(0);
+    for (const order of orders)
+      expect(order).toHaveAttribute("href", "https://legacy-orders.example.com");
     expect(screen.queryByText("Nationwide")).not.toBeInTheDocument();
   });
 

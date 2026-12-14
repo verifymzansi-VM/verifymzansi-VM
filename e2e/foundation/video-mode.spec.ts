@@ -165,7 +165,7 @@ test("sections, Tourism choices and the roll-over into the next area", async ({ 
   await expect(page).toHaveURL(/kind=events/);
 });
 
-test("after 4 s of playback the left column, Details and top bar fade; the rest stays", async ({
+test("after 4 s of playback the left column and top bar fade; the action bar and the rest stay", async ({
   page,
 }) => {
   await page.clock.install();
@@ -179,9 +179,10 @@ test("after 4 s of playback the left column, Details and top bar fade; the rest 
   await expect(root).toHaveAttribute("data-chrome", "hidden");
 
   // Hidden controls cannot be reached by touch, keyboard or screen readers.
-  await expect(page.locator("[data-vm-chrome][inert]")).toHaveCount(3);
+  await expect(page.locator("[data-vm-chrome][inert]")).toHaveCount(2);
   for (const kept of [
     page.getByRole("group", { name: "Post actions" }),
+    page.getByRole("link", { name: /^Details/ }),
     heading(page),
     page.getByRole("slider", { name: "Seek playback" }),
     page.getByRole("button", { name: "Turn sound on" }),
@@ -257,19 +258,22 @@ test("Back closes a sheet before it leaves Video mode", async ({ page }) => {
   await expect(heading(page)).toHaveText(market[0].title);
 });
 
-test("enquiry opens as a bottom sheet from More and holds the video", async ({ page }) => {
+test("enquiry opens as a bottom sheet from the side column and holds the video", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dev/video-mode");
   await expect(heading(page)).toHaveText(market[0].title);
-  // Numbers are never in the feed: the right column's contact button opens the post's
-  // click-to-reveal number (no sign-in), so the private enquiry moves into More.
+  // The side column offers every way to reach the poster except the action bar's main
+  // button; the More sheet does not repeat them.
   const actions = page.getByRole("group", { name: "Post actions" });
-  const contact = actions.getByRole("link", { name: /^Contact / });
-  await expect(contact).toBeVisible();
-  await expect(contact).toHaveAttribute("href", /#contact$/);
-  await expect(actions.getByRole("button", { name: "Send a private enquiry" })).toHaveCount(0);
+  await expect(actions.getByRole("button", { name: "Send a private enquiry" })).toBeVisible();
   await page.getByRole("button", { name: "More options" }).click();
-  await page.getByRole("button", { name: "Send a private enquiry" }).click();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Send a private enquiry" })
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await actions.getByRole("button", { name: "Send a private enquiry" }).click();
   const dialog = page.getByRole("dialog").last();
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
@@ -318,10 +322,10 @@ test("the video's progress line is easy to grab and states the time and length",
 test("tickets stay in view and are not repeated under More", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dev/video-mode?v=tourism&kind=events");
-  const tickets = page.getByRole("link", { name: "Get tickets" });
+  const tickets = page.getByRole("link", { name: /tickets/i }).first();
   await expect(tickets).toBeVisible();
   await page.getByRole("button", { name: "More options" }).click();
-  await expect(page.getByRole("dialog").getByRole("link", { name: "Get tickets" })).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("link", { name: /tickets/i })).toHaveCount(0);
 });
 
 test("controls brought back with a tap fade again 4 s later", async ({ page }) => {

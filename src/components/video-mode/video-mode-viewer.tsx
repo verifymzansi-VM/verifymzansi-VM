@@ -1337,7 +1337,7 @@ export function VideoModeViewer({
                   : undefined
             }
             className={cn(
-              "vm-info absolute left-[max(12px,env(safe-area-inset-left))] right-[calc(max(8px,env(safe-area-inset-right))+64px)] z-20 max-w-xl",
+              "vm-info absolute left-[max(12px,env(safe-area-inset-left))] right-[calc(max(8px,env(safe-area-inset-right))+72px)] z-20 max-w-xl",
               captionAt !== null ? null : "bottom-[calc(env(safe-area-inset-bottom)+84px)]"
             )}
           >
