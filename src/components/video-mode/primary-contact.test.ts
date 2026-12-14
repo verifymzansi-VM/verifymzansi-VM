@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildFixtureSlides } from "@/app/dev/immersive/fixtures";
 import type { FeedSlide } from "@/lib/feed/types";
 
-vi.mock("@/components/listings/content-like-button", () => ({ ContentLikeButton: () => null }));
-import { primaryContact } from "./video-mode-rails";
+import { primaryContact } from "@/lib/feed/primary-contact";
 
 const base = buildFixtureSlides()[0]!;
 function slide(revealable: { phone: boolean; whatsapp: boolean }): FeedSlide {
@@ -22,12 +21,13 @@ describe("the video rail's contact button", () => {
     });
   });
 
-  it("is Call for a phone-only owner and Contact when they chose both", () => {
+  it("is Call for a phone-only owner and WhatsApp when they chose both", () => {
     expect(primaryContact(slide({ phone: true, whatsapp: false }))).toMatchObject({
       label: "Call",
     });
     expect(primaryContact(slide({ phone: true, whatsapp: true }))).toMatchObject({
-      label: "Contact",
+      via: "whatsapp",
+      label: "WhatsApp",
     });
   });
 

@@ -4,6 +4,7 @@ import { Eye, TrendingUp, MessageSquare, Package, BarChart3, Shuffle } from "luc
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
 import { readFoundationPostPerformance } from "@/lib/foundation/post-performance";
+import { describeTaps, type PostTaps } from "@/lib/dashboard/describe-taps";
 import {
   readFoundationServerSession,
   readFoundationServerUser,
@@ -55,6 +56,7 @@ type PostEngagement = {
   contacts: number;
   saves: number;
   shares: number;
+  taps: PostTaps | null;
 };
 
 type Engagement = {
@@ -104,6 +106,7 @@ async function loadPerformance() {
       contacts: post.contacts,
       saves: post.saves,
       shares: post.shares,
+      taps: post.taps ?? null,
     })),
     sources: performance.sources.map((row) => ({ source: row.source, events: row.views })),
   };
@@ -274,6 +277,11 @@ export default async function MetricsPage() {
                             </div>
                           ))}
                         </dl>
+                        {describeTaps(post.taps) ? (
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            {describeTaps(post.taps)}
+                          </p>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

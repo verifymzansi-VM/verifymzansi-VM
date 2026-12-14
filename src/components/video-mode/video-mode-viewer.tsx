@@ -19,7 +19,7 @@ import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import {
   ActionRail,
   CircleButton,
-  DetailsRow,
+  ActionBar,
   FilterButton,
   MoreSheet,
   PostSummary,
@@ -948,30 +948,37 @@ export function VideoModeViewer({
 
   /* ── A video that leaves black space under it gets the title there ── */
   const [captionAt, setCaptionAt] = useState<number | null>(null);
+  // Room between the title's top and the action bar: enough for two lines of description?
+  const [captionRoom, setCaptionRoom] = useState(0);
   // Over the video: just above Details, which can wrap onto two rows on narrow phones.
   const [captionAbove, setCaptionAbove] = useState<number | null>(null);
   const activeVideoKey = activeSlide && !ended ? `${activeSlide.key}:${mediaIndex}` : null;
   useEffect(() => {
     const measure = () => {
       const video = document.querySelector<HTMLVideoElement>("video[data-vm-active-video]");
+      // The video's own size once known, else the photo or the video's cover image.
+      const photo = document.querySelector<HTMLImageElement>("img[data-vm-active-photo]");
+      const media =
+        video && video.videoWidth > 0
+          ? { width: video.videoWidth, height: video.videoHeight }
+          : photo
+            ? { width: photo.naturalWidth, height: photo.naturalHeight }
+            : null;
       // The top of Details (it counts the phone's bottom safe area).
       const details = document.querySelector("[data-vm-details]");
       const detailsTop = details ? details.getBoundingClientRect().top : window.innerHeight - 72;
       setCaptionAbove(details ? captionBottom(window.innerHeight, detailsTop) : null);
-      setCaptionAt(
-        video
-          ? captionTop(
-              window.innerWidth,
-              window.innerHeight,
-              video.videoWidth,
-              video.videoHeight,
-              detailsTop
-            )
-          : null
-      );
+      const at = media
+        ? captionTop(window.innerWidth, window.innerHeight, media.width, media.height, detailsTop)
+        : null;
+      setCaptionAt(at);
+      setCaptionRoom(at === null ? 0 : detailsTop - at);
     };
     const onMeta = (event: Event) => {
-      if (event.target instanceof Element && event.target.matches("video[data-vm-active-video]")) {
+      if (
+        event.target instanceof Element &&
+        event.target.matches("video[data-vm-active-video], img[data-vm-active-photo]")
+      ) {
         measure();
       }
     };
@@ -979,10 +986,12 @@ export function VideoModeViewer({
     const frame = window.requestAnimationFrame(measure);
     // Media events do not bubble; the capture phase still sees them.
     document.addEventListener("loadedmetadata", onMeta, true);
+    document.addEventListener("load", onMeta, true);
     window.addEventListener("resize", measure);
     return () => {
       window.cancelAnimationFrame(frame);
       document.removeEventListener("loadedmetadata", onMeta, true);
+      document.removeEventListener("load", onMeta, true);
       window.removeEventListener("resize", measure);
     };
   }, [activeVideoKey]);
@@ -1265,10 +1274,11 @@ export function VideoModeViewer({
         </div>
       ) : null}
 
-      {/* ── Right: views, like, contact, share (never hidden); bottom: title, price, Details ── */}
+      {/* ── Right: views, like, WhatsApp, share (never hidden), above the action bar;
+          bottom: title and price, then the action bar ── */}
       {activeSlide && !ended ? (
         <>
-          <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+28px)] right-[max(8px,env(safe-area-inset-right))] z-20">
+          <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(8px,env(safe-area-inset-right))] z-20">
             <ActionRail
               key={activeSlide.key}
               slide={activeSlide}
@@ -1283,28 +1293,28 @@ export function VideoModeViewer({
             style={
               captionAt !== null
                 ? { top: captionAt }
-                : !cleanView && captionAbove !== null
+                : captionAbove !== null
                   ? { bottom: captionAbove }
                   : undefined
             }
             className={cn(
               "vm-info absolute left-[max(12px,env(safe-area-inset-left))] right-[calc(max(8px,env(safe-area-inset-right))+64px)] z-20 max-w-xl",
-              captionAt !== null
-                ? null
-                : cleanView
-                  ? "bottom-[calc(env(safe-area-inset-bottom)+28px)]"
-                  : "bottom-[calc(env(safe-area-inset-bottom)+84px)]"
+              captionAt !== null ? null : "bottom-[calc(env(safe-area-inset-bottom)+84px)]"
             )}
           >
-            <PostSummary slide={activeSlide} headingLevel="h1" />
+            <PostSummary
+              slide={activeSlide}
+              headingLevel="h1"
+              withDescription={captionAt !== null && captionRoom >= 140}
+            />
           </div>
+          {/* The action bar stays when the other controls fade. */}
           <div
             data-vm-details
-            data-vm-chrome
-            inert={cleanView}
-            className="vm-info vm-chrome absolute bottom-[calc(env(safe-area-inset-bottom)+28px)] left-[max(12px,env(safe-area-inset-left))] right-[calc(max(8px,env(safe-area-inset-right))+64px)] z-20 max-w-xl"
+            className="vm-info absolute bottom-[calc(env(safe-area-inset-bottom)+28px)] left-[max(12px,env(safe-area-inset-left))] right-[max(12px,env(safe-area-inset-right))] z-20 mx-auto max-w-xl"
           >
-            <DetailsRow
+            <ActionBar
+              key={activeSlide.key}
               slide={activeSlide}
               onDetails={() => {
                 // Keep the exact spot in the address bar before leaving.

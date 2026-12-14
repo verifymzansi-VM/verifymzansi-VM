@@ -12,6 +12,53 @@ import { useVideoSource } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
 import { releaseVideoElement } from "@/lib/media/video-element";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
+import { mediaTop } from "@/components/video-mode/letterbox";
+
+/**
+ * Pictures sit at the top of the screen, so the spare space collects at the
+ * bottom for the title and the action bar; a wide picture starts just below
+ * the top buttons (mediaTop). Returns the style and a size callback.
+ */
+function usePinnedTop(image: string | null | undefined) {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [stage, setStage] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const read = () => setStage({ width: window.innerWidth, height: window.innerHeight });
+    read();
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
+  }, []);
+  // The photo or the video's cover image gives the size first (also when it
+  // came from the cache before the page was ready), so a video's cover and
+  // the photo under it line up; the video's own size replaces it once known.
+  useEffect(() => {
+    if (!image) return;
+    const probe = new window.Image();
+    probe.onload = () =>
+      setSize((known) => known ?? { width: probe.naturalWidth, height: probe.naturalHeight });
+    probe.src = image;
+    return () => {
+      probe.onload = null;
+    };
+  }, [image]);
+  const top =
+    size && stage ? mediaTop(stage.width, stage.height, size.width, size.height) : 0;
+  // The middle of the picture, for the play button (null: the middle of the screen).
+  const centre =
+    size && stage
+      ? top +
+        (size.height * Math.min(stage.width / size.width, stage.height / size.height)) / 2
+      : null;
+  return {
+    centre,
+    style: {
+      objectPosition: top > 0 ? `50% calc(env(safe-area-inset-top) + ${top}px)` : "50% 0",
+    },
+    onSize: (width: number, height: number) => {
+      if (width > 0 && height > 0) setSize({ width, height });
+    },
+  };
+}
 
 const RESUME_KEY = "vm:video:resume";
 
@@ -79,9 +126,33 @@ function stillOf(item: FeedMediaItem | undefined) {
  * intentionally skip Gaussian-blurred backdrop duplicates — blurring three
  * full-viewport images at once tanks mobile GPU frame rates during swipes.
  */
-function Still({ src, alt, priority }: { src: string; alt: string; priority: boolean }) {
+function Still({
+  src,
+  alt,
+  priority,
+  measured = false,
+}: {
+  src: string;
+  alt: string;
+  priority: boolean;
+  /** The photo (or video cover) on screen: the viewer measures it to place the title under it. */
+  measured?: boolean;
+}) {
+  const pinned = usePinnedTop(cloudflareImageLoader({ src: normalizeMediaUrl(src), width: 800 }));
   return (
-    <Image src={src} alt={alt} fill sizes="100vw" priority={priority} className="object-contain" />
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      sizes="100vw"
+      priority={priority}
+      className="object-contain object-top"
+      style={pinned.style}
+      data-vm-active-photo={measured ? "" : undefined}
+      onLoad={(event) =>
+        pinned.onSize(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)
+      }
+    />
   );
 }
 
@@ -150,7 +221,12 @@ export function VideoModeMedia({
   return (
     <div className="absolute inset-0 bg-black">
       {still ? (
-        <Still src={still} alt={item.kind === "video" && active ? "" : alt} priority={active} />
+        <Still
+          src={still}
+          alt={item.kind === "video" && active ? "" : alt}
+          priority={active}
+          measured={active}
+        />
       ) : (
         <Fallback slide={slide} />
       )}
@@ -221,6 +297,11 @@ function ActiveVideo({
     report.current = { onPlayingChange, onSoundBlocked };
   });
   // Paused by the visitor; blocked by the browser; waiting for a tap on slow data.
+  const pinned = usePinnedTop(
+    item.poster
+      ? cloudflareImageLoader({ src: normalizeMediaUrl(item.poster), width: 800 })
+      : null
+  );
   const [paused, setPaused] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [started, setStarted] = useState(false);
@@ -352,7 +433,8 @@ function ActiveVideo({
         ref={videoRef}
         src={src}
         poster={nativePoster}
-        className="absolute inset-0 h-full w-full object-contain"
+        className="absolute inset-0 h-full w-full object-contain object-top"
+        style={pinned.style}
         data-vm-active-video
         playsInline
         muted={muted}
@@ -364,6 +446,7 @@ function ActiveVideo({
         onLoadedMetadata={(event) => {
           const resume = readResume();
           const video = event.currentTarget;
+          pinned.onSize(video.videoWidth, video.videoHeight);
           if (
             resume &&
             resume.post === slide.id &&
@@ -389,12 +472,19 @@ function ActiveVideo({
         aria-label={showsControls ? "Show controls" : showPlay ? "Play video" : "Pause video"}
         aria-pressed={showsControls ? undefined : !showPlay}
       >
-        {showPlay ? (
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45">
-            <Play className="h-8 w-8 translate-x-0.5 fill-white text-white" aria-hidden="true" />
+        {showPlay || buffering ? (
+          <span
+            className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+            style={pinned.centre !== null ? { top: pinned.centre } : undefined}
+          >
+            {showPlay ? (
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45">
+                <Play className="h-8 w-8 translate-x-0.5 fill-white text-white" aria-hidden="true" />
+              </span>
+            ) : (
+              <Loader2 className="h-10 w-10 animate-spin text-white/80" aria-hidden="true" />
+            )}
           </span>
-        ) : buffering ? (
-          <Loader2 className="h-10 w-10 animate-spin text-white/80" aria-hidden="true" />
         ) : null}
       </button>
       {failed ? (

@@ -17,9 +17,18 @@ import { computeTrustLevel } from "@/lib/constants/trust-scale";
 import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { getListingConditionLabel } from "@/lib/constants/listing-condition";
 import { canonicalHref } from "@/lib/feed/refs";
+import {
+  mainActionLabel,
+  readMainAction,
+  resolveMainAction,
+  storeLink,
+  type MainActionChannels,
+  type PostArea,
+} from "@/lib/business/main-action";
 import type {
   FeedFact,
   FeedLink,
+  FeedMainAction,
   FeedMediaItem,
   FeedOpeningHours,
   FeedSection,
@@ -116,6 +125,38 @@ function externalLink(href: string | null | undefined): string | null {
   if (!href) return null;
   const safe = safeExternalHref(href);
   return safe && safe !== "#" && /^https?:\/\//i.test(safe) ? safe : null;
+}
+
+/**
+ * The post's main button for the action bar: the same choice its page makes
+ * (resolveMainAction), with the link it opens.
+ */
+function feedMainAction(
+  area: PostArea,
+  category: string | null | undefined,
+  chosen: unknown,
+  channels: MainActionChannels
+): FeedMainAction | null {
+  const action = resolveMainAction(area, category, chosen, channels);
+  if (!action) return null;
+  const links: Partial<Record<string, string | null | undefined>> = {
+    website: channels.website,
+    booking: channels.bookingUrl,
+    order: channels.orderUrl,
+    tickets: channels.ticketsUrl,
+  };
+  return {
+    action,
+    label: mainActionLabel(action, area),
+    href: externalLink(links[action]),
+    stores:
+      action === "app"
+        ? {
+            appStore: storeLink("app_store_url", channels.appStoreUrl),
+            playStore: storeLink("play_store_url", channels.playStoreUrl),
+          }
+        : null,
+  };
 }
 
 function nonEmpty<T extends FeedSection>(section: T | null | false | undefined): section is T {
@@ -222,8 +263,16 @@ export function presentListingSlide(
       showMessageButton: true,
       cta: null,
     },
+    mainAction: feedMainAction("market", listing.category, listing.primary_action, {
+      contactMethods: [
+        ...(revealable.phone ? ["call"] : []),
+        ...(revealable.whatsapp ? ["whatsapp"] : []),
+        "form",
+      ],
+      website: externalLink(listing.website),
+    }),
     engagement,
-    website: null,
+    website: externalLink(listing.website),
     // The listing form has no map link, so there is no location button.
     mapUrl: null,
     left: sections(
@@ -411,6 +460,11 @@ export function presentBusinessSlide(
   ]);
   const hours = normalizeHours(business.operating_hours);
   const website = externalLink(business.website);
+  // The poster's main button and its links (as on the business page).
+  const chosen = readMainAction(details);
+  const businessDetails = (business.business_details ?? {}) as Record<string, unknown>;
+  const savedOrderUrl =
+    typeof businessDetails.order_url === "string" ? businessDetails.order_url : null;
   const bookingUrl =
     isTourism && typeof details.booking_url === "string" ? externalLink(details.booking_url) : null;
   // Home businesses never publish a map pin to their home.
@@ -675,6 +729,19 @@ export function presentBusinessSlide(
         ? { label: ctaConfig?.primaryCta ?? "Book now", href: bookingUrl, icon: "booking" }
         : null,
     },
+    mainAction: feedMainAction(isTourism ? "tourism" : "business", business.category, chosen.action, {
+      contactMethods: [
+        ...(business.phone || business.contact_available?.phone ? ["call"] : []),
+        ...(business.whatsapp || business.contact_available?.whatsapp ? ["whatsapp"] : []),
+        ...(acceptsInboxEnquiries(business.category_details) ? ["form"] : []),
+      ],
+      website,
+      // Any business's booking page (salons and clinics book), as on its page.
+      bookingUrl: typeof details.booking_url === "string" ? externalLink(details.booking_url) : null,
+      orderUrl: externalLink(chosen.orderUrl ?? savedOrderUrl),
+      appStoreUrl: chosen.appStoreUrl,
+      playStoreUrl: chosen.playStoreUrl,
+    }),
     engagement,
     website,
     mapUrl,
@@ -888,6 +955,15 @@ export function presentEventSlide(
       showMessageButton: methods.includes("form") || methods.includes("in_app"),
       cta: ticketsUrl ? { label: "Get tickets", href: ticketsUrl, icon: "tickets" } : null,
     },
+    mainAction: feedMainAction("events", null, details.primary_action, {
+      contactMethods: [
+        ...(revealable.phone ? ["call"] : []),
+        ...(revealable.whatsapp ? ["whatsapp"] : []),
+        ...(methods.includes("form") || methods.includes("in_app") ? ["form"] : []),
+      ],
+      website: externalLink(details.website),
+      ticketsUrl,
+    }),
     engagement,
     website: externalLink(details.website),
     mapUrl: externalLink(details.map_directions),

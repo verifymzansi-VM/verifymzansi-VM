@@ -1,5 +1,7 @@
 "use client";
 
+import { MessageSquare } from "lucide-react";
+import { WhatsAppBrandIcon } from "@/components/icons/social-brand-icons";
 import { Input } from "@/components/ui/input";
 import { PostLabel } from "@/components/post/post-label";
 import {
@@ -9,6 +11,7 @@ import {
   mainActionAvailable,
   mainActionLabel,
   mainActionNeeds,
+  resolveMainAction,
   STORE_LINK_ERRORS,
   storeLink,
   type MainAction,
@@ -122,6 +125,12 @@ export function MainActionFields({
           </p>
         ) : null}
       </fieldset>
+      <MainActionPreview
+        area={area}
+        category={category}
+        chosen={chosen}
+        channels={withOwnLinks(value, channels)}
+      />
       {business ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <LinkField
@@ -151,6 +160,57 @@ export function MainActionFields({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A live preview of the bottom bar while the poster chooses: the main button
+ * wide, then WhatsApp and enquiry as round icons when the post has them and
+ * they are not already the main button. It updates as the form changes.
+ */
+export function MainActionPreview({
+  area,
+  category,
+  chosen,
+  channels,
+}: {
+  area: PostArea;
+  category?: string | null;
+  chosen: MainAction | null;
+  channels: MainActionChannels;
+}) {
+  const main = resolveMainAction(area, category, chosen, channels);
+  const whatsapp = channels.contactMethods.includes("whatsapp") && main !== "whatsapp";
+  const enquiry = channels.contactMethods.includes("form") && main !== "enquiry";
+  return (
+    <figure className="space-y-2" data-main-action-preview>
+      <figcaption className="text-xs font-medium text-muted-foreground">
+        Preview: the bottom of your post on a phone
+      </figcaption>
+      <div className="flex max-w-sm items-center gap-2 rounded-2xl border border-border bg-muted/40 p-2">
+        {main ? (
+          <span className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-full bg-brand-green-700 px-4 text-sm font-semibold text-white">
+            <span className="truncate">{mainActionLabel(main, area)}</span>
+          </span>
+        ) : (
+          <span className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-dashed border-border px-4 text-xs text-muted-foreground">
+            Your usual contact buttons
+          </span>
+        )}
+        {whatsapp ? (
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white">
+            <WhatsAppBrandIcon className="h-7 w-7" aria-hidden="true" />
+            <span className="sr-only">WhatsApp</span>
+          </span>
+        ) : null}
+        {enquiry ? (
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-900 text-white">
+            <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">Send an enquiry</span>
+          </span>
+        ) : null}
+      </div>
+    </figure>
   );
 }
 
