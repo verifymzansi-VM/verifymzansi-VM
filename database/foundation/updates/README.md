@@ -186,7 +186,7 @@ the applied register for the production record.
 
 ## Order, app and social taps, 14 December 2026
 
-`20261214213000_more_tap_types.sql` is pending (see the applied register). Three
+`20261214213000_more_tap_types.sql` is applied (see the applied register). Three
 new daily counters and two replaced function bodies; no api command, argument or
 grant is added, removed or renamed (expand only).
 
@@ -10801,7 +10801,11 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   read-only preflight read "taps by post: update not applied" before and "taps
   by post: already applied" afterwards. The production fingerprint afterwards
   matched the full replay (except the known schema grant difference).
-- `20261214213000_more_tap_types.sql`: pending; apply first, once PR #550 is
-  live, then merge the website that sends the new taps, once the owner approves
+- `20261214213000_more_tap_types.sql`: applied 2026-12-14 22:16 UTC; with owner
+  approval, through the Supabase connector in one transaction, after PR #550
+  deployed and before the website that sends the new taps (PR #552). The
+  read-only preflight read "more tap types: update not applied" before;
+  afterwards both function bodies matched the update's and the three counters
+  existed, with grants unchanged.
 
 <!-- applied-register:end -->
