@@ -4,7 +4,7 @@ import { useDataSaver } from "./use-data-saver";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useAutoplayPolicy } from "@/contexts/autoplay-policy-context";
 import { useVideoAutoplayStore } from "@/stores/video-autoplay-store";
-import { OFFSCREEN_VIDEO_RELEASE_MS, releaseVideoElement } from "@/lib/media/video-element";
+import { offscreenVideoReleaseMs, releaseVideoElement } from "@/lib/media/video-element";
 
 /** Share of a card that must be on screen before it plays by itself. */
 const AUTOPLAY_MIN_RATIO = 0.5;
@@ -141,7 +141,7 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
             if (ratioRef.current === 0 && el.paused) {
               releaseVideoElement(el);
             }
-          }, OFFSCREEN_VIDEO_RELEASE_MS);
+          }, offscreenVideoReleaseMs());
         }
         sync(el);
       },

@@ -176,7 +176,8 @@ describe("useVideoVisibility", () => {
       {} as IntersectionObserver
     );
 
-    expect(video?.getAttribute("src")).toContain("https://example.com/demo.mp4");
+    // Never assign src or open decoders while autoplay is blocked by reduced motion.
+    expect(video?.hasAttribute("src")).toBe(false);
     vi.advanceTimersByTime(100);
     expect(playSpy).not.toHaveBeenCalled();
   });
@@ -212,8 +213,8 @@ describe("useVideoVisibility", () => {
       {} as IntersectionObserver
     );
 
-    // The video still lazy-loads (poster-frame extraction), but never plays.
-    expect(video?.getAttribute("src")).toContain("https://example.com/demo.mp4");
+    // Never assign src or open mobile decoders when page-level autoplay is disabled.
+    expect(video?.hasAttribute("src")).toBe(false);
     vi.advanceTimersByTime(100);
     expect(playSpy).not.toHaveBeenCalled();
   });

@@ -12,6 +12,7 @@ interface PastEvent {
   price: number | null;
   negotiable?: boolean;
   imageUrl?: string;
+  isVideo?: boolean;
   posterUrl?: string;
   logoUrl?: string | null;
   focalX?: number | null;
@@ -60,6 +61,7 @@ export function PastEventsAccordion({ events }: { events: PastEvent[] }) {
                 price={event.price}
                 negotiable={event.negotiable}
                 imageUrl={event.imageUrl}
+                isVideo={event.isVideo}
                 posterUrl={event.posterUrl}
                 logoUrl={event.logoUrl}
                 province={event.province}

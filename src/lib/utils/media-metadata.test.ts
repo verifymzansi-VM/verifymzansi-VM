@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { markServerCoverVideo } from "@/lib/media/video-decode-client";
 import { readMediaDimensions } from "./media-metadata";
 
 describe("readMediaDimensions", () => {
@@ -64,10 +65,16 @@ describe("readMediaDimensions", () => {
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:video");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
 
+    const removeAttribute = vi.fn();
+    const load = vi.fn();
+    const pause = vi.fn();
     class MockVideo extends EventTarget {
       preload = "";
       videoWidth = 1920;
       videoHeight = 1080;
+      removeAttribute = removeAttribute;
+      load = load;
+      pause = pause;
 
       set src(_value: string) {
         queueMicrotask(() => this.dispatchEvent(new Event("loadedmetadata")));
@@ -85,7 +92,24 @@ describe("readMediaDimensions", () => {
     const result = await readMediaDimensions(file);
 
     expect(result).toEqual({ width: 1920, height: 1080 });
+    expect(pause).toHaveBeenCalledOnce();
+    expect(removeAttribute).toHaveBeenCalledWith("src");
+    expect(load).toHaveBeenCalledOnce();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:video");
+  });
+
+  it("skips decoding immediately for videos marked for server cover generation", async () => {
+    Object.defineProperty(window.navigator, "userAgent", {
+      value: "Mozilla/5.0",
+      configurable: true,
+    });
+    const createObjectURL = vi.spyOn(URL, "createObjectURL");
+    const file = new File(["hevc-video"], "clip.mp4", { type: "video/mp4" });
+    markServerCoverVideo(file);
+
+    const result = await readMediaDimensions(file);
+    expect(result).toBeNull();
+    expect(createObjectURL).not.toHaveBeenCalled();
   });
 
   it("returns null when video metadata loads with zero dimensions", async () => {

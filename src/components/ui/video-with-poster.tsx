@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type VideoHTMLAttributes } fr
 import { Play, RotateCcw, AlertTriangle, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
-import { useVideoSource } from "@/hooks/use-video-source";
+import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
 import { releaseVideoElement } from "@/lib/media/video-element";
 import { normalizeVideoUrl } from "@/lib/utils/media-url";
@@ -69,12 +69,17 @@ export function VideoWithPoster({
   const mediaFitClassName = getMediaFitClassName(mediaFit);
   const directSrc = normalizeVideoUrl(src) || src;
   const playback = useVideoSource(directSrc);
-  const resolvedSrc = playback.src ?? directSrc;
+  const playbackReady = useVideoSourceHydrated();
+  const resolvedSrc =
+    playbackReady || !playback.canChoose ? (playback.src ?? directSrc) : undefined;
 
   /* ---- Register with global playback manager when video is active ---- */
   useEffect(() => {
     const video = videoRef.current;
-    if (!activated || !video) return;
+    if (!activated || !video || !resolvedSrc) return;
+    if (video.getAttribute("src") !== resolvedSrc) {
+      video.src = resolvedSrc;
+    }
 
     manager.register(video);
     manager.requestPriority(video);
@@ -84,7 +89,7 @@ export function VideoWithPoster({
       manager.unregister(video);
       releaseVideoElement(video);
     };
-  }, [activated, manager, retryCount]);
+  }, [activated, manager, resolvedSrc, retryCount]);
 
   /** Ref callback: set src when the <video> mounts (manager handles playback) */
   const mountVideo = useCallback(

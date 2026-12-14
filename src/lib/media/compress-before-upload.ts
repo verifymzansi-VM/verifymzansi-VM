@@ -50,16 +50,19 @@ export type PreparedVideo = { file: File } & VideoReport;
 const MIN_CONVERTED_BITS_PER_SECOND = 600_000;
 
 /**
- * A conversion's video bitrate: at most 2 Mbps, and never more than the
- * picked file's own average, so a small, efficiently coded original (an
- * iPhone HEVC clip) does not come out several times bigger.
+ * A conversion's video bitrate: at most `maxBitsPerSecond` (2 Mbps for FFmpeg
+ * WASM, 3 Mbps for hardware 1080p WebCodecs), and never more than the picked
+ * file's own average, so a small, efficiently coded original (an iPhone HEVC
+ * clip) does not come out several times bigger.
  */
-export function convertedVideoBitrate(facts: VideoFileFacts | null, sizeBytes: number): number {
-  if (!facts || !(facts.seconds > 0)) return MAX_CONVERTED_BITS_PER_SECOND;
+export function convertedVideoBitrate(
+  facts: VideoFileFacts | null,
+  sizeBytes: number,
+  maxBitsPerSecond = MAX_CONVERTED_BITS_PER_SECOND
+): number {
+  if (!facts || !(facts.seconds > 0)) return maxBitsPerSecond;
   const own = (sizeBytes * 8) / facts.seconds;
-  return Math.round(
-    Math.min(MAX_CONVERTED_BITS_PER_SECOND, Math.max(MIN_CONVERTED_BITS_PER_SECOND, own))
-  );
+  return Math.round(Math.min(maxBitsPerSecond, Math.max(MIN_CONVERTED_BITS_PER_SECOND, own)));
 }
 
 // Phone encodes can take several minutes, especially on a cold WASM download.
@@ -98,6 +101,8 @@ type VideoPreparationOptions = {
   timeoutMs?: number;
   /** Remux or conversion progress (0-100), from the encoder. */
   onProgress?: (percent: number) => void;
+  /** Optional gate awaited only when heavy remuxing or conversion is needed. */
+  beforeTranscode?: () => Promise<void>;
 };
 
 export function prepareVideoUpload(
@@ -172,19 +177,27 @@ async function encode(
   signal: AbortSignal,
   onProgress?: (percent: number) => void
 ): Promise<File> {
-  const options = {
+  if (encoder === "webcodecs") {
+    const { MAX_WEBCODECS_BITS_PER_SECOND, transcodeWithWebCodecs } =
+      await import("@/lib/media/video-webcodecs");
+    const maxBitrate =
+      typeof MAX_WEBCODECS_BITS_PER_SECOND === "number" ? MAX_WEBCODECS_BITS_PER_SECOND : 3_000_000;
+    return transcodeWithWebCodecs(file, {
+      mode,
+      facts,
+      bitrate: convertedVideoBitrate(facts, file.size, maxBitrate),
+      signal,
+      ...(onProgress ? { onProgress } : {}),
+    });
+  }
+  const { transcodeVideo } = await import("@/lib/media/video-compressor");
+  return transcodeVideo(file, {
     mode,
     facts,
     bitrate: convertedVideoBitrate(facts, file.size),
     signal,
     ...(onProgress ? { onProgress } : {}),
-  };
-  if (encoder === "webcodecs") {
-    const { transcodeWithWebCodecs } = await import("@/lib/media/video-webcodecs");
-    return transcodeWithWebCodecs(file, options);
-  }
-  const { transcodeVideo } = await import("@/lib/media/video-compressor");
-  return transcodeVideo(file, options);
+  });
 }
 
 /** The output's keep-rule problem (null when it can be stored as it is). */
@@ -196,6 +209,9 @@ async function outputProblem(output: File) {
 async function prepareVideo(file: File, options?: VideoPreparationOptions): Promise<PreparedVideo> {
   const { source, facts } = await planPreparation(file);
   if (source === "kept") return { file, source };
+  if (options?.beforeTranscode) {
+    await options.beforeTranscode();
+  }
   const { webCodecsAvailable } = await import("@/lib/media/video-webcodecs");
   const encoders: VideoEncoderName[] = webCodecsAvailable() ? ["webcodecs", "ffmpeg"] : ["ffmpeg"];
   // A remux takes seconds; one whose output still breaks the rule (a

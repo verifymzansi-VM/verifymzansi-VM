@@ -70,13 +70,32 @@ export async function POST(request: NextRequest) {
 
   let report: unknown = parsed;
   if (Array.isArray(parsed)) {
-    const firstReport = parsed[0];
+    const firstReport =
+      parsed.find(
+        (entry) =>
+          entry && typeof entry === "object" && "body" in entry && typeof entry.body === "object"
+      ) ?? parsed[0];
     report =
       firstReport && typeof firstReport === "object" && "body" in firstReport
         ? (firstReport as Record<string, unknown>).body
         : firstReport;
   } else if (parsed && typeof parsed === "object" && "csp-report" in parsed) {
     report = (parsed as Record<string, unknown>)["csp-report"];
+  }
+
+  // Normalize W3C Reporting API v1 camelCase CSP fields (sent by Safari/WebKit
+  // and modern Chromium with `application/reports+json`) to legacy kebab-case keys.
+  if (report && typeof report === "object" && !Array.isArray(report)) {
+    const raw = report as Record<string, unknown>;
+    report = {
+      ...raw,
+      "blocked-uri": raw["blocked-uri"] ?? raw.blockedURL,
+      "violated-directive": raw["violated-directive"] ?? raw.effectiveDirective,
+      "document-uri": raw["document-uri"] ?? raw.documentURL,
+      "effective-directive": raw["effective-directive"] ?? raw.effectiveDirective,
+      "source-file": raw["source-file"] ?? raw.sourceFile,
+      "line-number": raw["line-number"] ?? raw.lineNumber,
+    };
   }
 
   const parsedReport = cspReportSchema.safeParse(report);

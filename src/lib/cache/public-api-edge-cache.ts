@@ -65,6 +65,13 @@ export async function withPublicApiEdgeCache<T extends Response>(
     const hit = await cache.match(cacheKey);
     if (hit) {
       const headers = new Headers(hit.headers);
+      // Restore the route's original Cache-Control so Cloudflare's zone-level
+      // default Browser Cache TTL (e.g. 14400s) cannot inflate short browser max-age.
+      const originCacheControl = headers.get("x-origin-cache-control");
+      if (originCacheControl) {
+        headers.set("Cache-Control", originCacheControl);
+        headers.delete("x-origin-cache-control");
+      }
       headers.set("X-Public-Edge-Cache", "HIT");
       return new NextResponse(hit.body, { status: hit.status, headers });
     }
@@ -90,6 +97,7 @@ export async function withPublicApiEdgeCache<T extends Response>(
   const storeClone = response.clone();
   const storeHeaders = new Headers(storeClone.headers);
   storeHeaders.delete("set-cookie");
+  storeHeaders.set("x-origin-cache-control", cacheControl);
   const toStore = new Response(storeClone.body, {
     status: storeClone.status,
     headers: storeHeaders,

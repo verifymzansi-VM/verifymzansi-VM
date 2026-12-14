@@ -292,6 +292,16 @@ export function ShowroomCardCarousel({
   const focusHeldRef = useRef(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isHalfVisible, setIsHalfVisible] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+
+  useLayoutEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsCompactViewport(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
 
   /* ── Drag / pointer state ──────────────────────────────── */
   const [isDragging, setIsDragging] = useState(false);
@@ -1061,7 +1071,7 @@ export function ShowroomCardCarousel({
         {/* Absolutely positioned coverflow cards */}
         {carouselItems.map((item, i) => {
           const offset = signedOffset(i);
-          const maxVisibleDepth = sideCards ?? (split ? 2 : 3);
+          const maxVisibleDepth = sideCards ?? (isCompactViewport ? 1 : split ? 2 : 3);
           // Only mount media for visible slides at initial paint so stacked
           // offscreen cards (opacity: 0) do not download High-priority images
           // inside the hero viewport. Once the visitor interacts or the stack

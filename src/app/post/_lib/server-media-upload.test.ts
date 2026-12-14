@@ -153,3 +153,56 @@ it("uses raw-body upload for parameterized mobile video MIME types and retries b
     vi.useRealTimers();
   }
 });
+
+it("prefers actionable 4xx server messages while keeping field fallbacks on 5xx and 207 in client-error mode", async () => {
+  fetchRetry.mockResolvedValueOnce({
+    ok: false,
+    status: 413,
+    headers: new Headers(),
+    json: async () => ({ error: "File exceeds the 10 MB photo limit." }),
+  });
+  await expect(
+    uploadMediaViaServer({
+      files: [new File(["img"], "huge.jpg", { type: "image/jpeg" })],
+      area: "business_logo",
+      fallbackMessage: "Business logo upload failed. Retry the selected image.",
+      preferPayloadError: "client-error",
+    })
+  ).rejects.toThrow("File exceeds the 10 MB photo limit.");
+
+  fetchRetry.mockResolvedValueOnce({
+    ok: false,
+    status: 500,
+    headers: new Headers(),
+    json: async () => ({ error: "Failed to upload media" }),
+  });
+  await expect(
+    uploadMediaViaServer({
+      files: [new File(["img"], "logo.jpg", { type: "image/jpeg" })],
+      area: "business_logo",
+      fallbackMessage: "Business logo upload failed. Retry the selected image.",
+      preferPayloadError: "client-error",
+    })
+  ).rejects.toThrow("Business logo upload failed. Retry the selected image.");
+
+  fetchRetry.mockResolvedValueOnce({
+    ok: true,
+    status: 207,
+    headers: new Headers(),
+    json: async () => ({
+      urls: ["https://media.example.com/1.jpg"],
+      errors: ['"2.jpg": upload failed'],
+    }),
+  });
+  await expect(
+    uploadMediaViaServer({
+      files: [
+        new File(["1"], "1.jpg", { type: "image/jpeg" }),
+        new File(["2"], "2.jpg", { type: "image/jpeg" }),
+      ],
+      area: "business_gallery",
+      fallbackMessage: "One or more profile photos failed to upload. Retry the selected files.",
+      preferPayloadError: "client-error",
+    })
+  ).rejects.toThrow("One or more profile photos failed to upload. Retry the selected files.");
+});

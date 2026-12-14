@@ -15,8 +15,9 @@ import { AREA_ORDER, nextArea, rolloverBrowse, rolloverCue } from "@/lib/feed/ro
 import { useFeedSequence, type FeedItem } from "@/components/immersive/use-feed-sequence";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
-import { useVideoSource } from "@/hooks/use-video-source";
+import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
 import { prefetchVideoStart } from "@/lib/media/video-prefetch";
+import { setBoundedRecord } from "@/lib/feed/slides-client";
 import { useDwellView } from "@/components/immersive/use-dwell-view";
 import type { FeedSlide, FeedVertical } from "@/lib/feed/types";
 import { cn } from "@/lib/utils";
@@ -501,18 +502,58 @@ function ViewerContent({
           ? `Post ${activeIndex + 1}: ${activeSlide.title}`
           : "Loading post";
 
-  // Pre-warm the first 256 KB of the immediate next post's video so clicking
-  // Next or scrolling down starts playback without a cold network stall.
+  // Pre-warm the first 256 KB of the immediate next post's video only after
+  // quality hydration settles and the current post's video is actively playing.
+  const [playingSlideId, setPlayingSlideId] = useState<string | null>(null);
+  const activeSlideIdRef = useRef<string | null>(activeSlide?.id ?? null);
+  useEffect(() => {
+    activeSlideIdRef.current = activeSlide?.id ?? null;
+  }, [activeSlide?.id]);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const onPlaying = (event: Event) => {
+      if (event.target instanceof HTMLVideoElement) {
+        setPlayingSlideId(activeSlideIdRef.current);
+      }
+    };
+    const onStopped = (event: Event) => {
+      if (event.target instanceof HTMLVideoElement) {
+        setPlayingSlideId(null);
+      }
+    };
+    stage.addEventListener("playing", onPlaying, true);
+    stage.addEventListener("pause", onStopped, true);
+    stage.addEventListener("ended", onStopped, true);
+    stage.addEventListener("emptied", onStopped, true);
+    return () => {
+      stage.removeEventListener("playing", onPlaying, true);
+      stage.removeEventListener("pause", onStopped, true);
+      stage.removeEventListener("ended", onStopped, true);
+      stage.removeEventListener("emptied", onStopped, true);
+    };
+  }, []);
+  const activeVideoPlaying = Boolean(activeSlide?.id && playingSlideId === activeSlide.id);
   const nextVideoUrl = !onEnd
     ? postItems[activeIndex + 1]?.slide?.media.find((entry) => entry.kind === "video")?.url
     : undefined;
   const nextVideoSrc = useVideoSource(nextVideoUrl).src;
+  const playbackReady = useVideoSourceHydrated();
   useEffect(() => {
-    if (preview || onEnd || reducedMotion || dataSaver || !nextVideoSrc) return;
+    if (
+      preview ||
+      onEnd ||
+      !playbackReady ||
+      !activeVideoPlaying ||
+      reducedMotion ||
+      dataSaver ||
+      !nextVideoSrc
+    )
+      return;
     const controller = new AbortController();
     void prefetchVideoStart(nextVideoSrc, controller.signal);
     return () => controller.abort();
-  }, [preview, onEnd, reducedMotion, dataSaver, nextVideoSrc]);
+  }, [preview, onEnd, playbackReady, activeVideoPlaying, reducedMotion, dataSaver, nextVideoSrc]);
 
   /* ── Roll-over: past an area's last post the next area carries on (and back) ── */
   const [browseBusy, setBrowseBusy] = useState<"section" | "province" | "filters" | null>(null);
@@ -615,7 +656,8 @@ function ViewerContent({
   useDwellView(
     activeSlide,
     onEnd || preview ? null : `feed:${(activeSlide ?? initialSlide).vertical}`,
-    (slide) => setViewCounts((counts) => ({ ...counts, [slide.key]: (counts[slide.key] ?? 0) + 1 }))
+    (slide) =>
+      setViewCounts((counts) => setBoundedRecord(counts, slide.key, (counts[slide.key] ?? 0) + 1))
   );
 
   /* ── Section, province and filters from the top bar: stay in the viewer ── */
@@ -828,10 +870,9 @@ function ViewerContent({
                   active={isActive}
                   views={item.slide.engagement.views + (viewCounts[item.slide.key] ?? 0)}
                   onVideoView={() =>
-                    setViewCounts((counts) => ({
-                      ...counts,
-                      [item.slide!.key]: (counts[item.slide!.key] ?? 0) + 1,
-                    }))
+                    setViewCounts((counts) =>
+                      setBoundedRecord(counts, item.slide!.key, (counts[item.slide!.key] ?? 0) + 1)
+                    )
                   }
                   tabsMode={tabsMode}
                   analytics={!preview}

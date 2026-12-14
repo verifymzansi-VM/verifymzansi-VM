@@ -82,4 +82,26 @@ describe("MediaLightbox video", () => {
       HTMLElement.prototype.requestFullscreen = original;
     }
   });
+
+  it("serves full-resolution original photos in the lightbox instead of .w800.webp thumbnails", () => {
+    const mediaId = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    render(
+      <MediaLightbox
+        items={[{ url: `/api/media/serve/media/${mediaId}`, kind: "photo" }]}
+        startIndex={0}
+        isOpen
+        onClose={() => {}}
+      />
+    );
+    const img = screen.getByAltText("Photo 1 of 1") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe(`/api/media/serve/media/${mediaId}`);
+    expect(img.getAttribute("src")).not.toContain(".w800.webp");
+  });
+
+  it("shows a retry state when a non-light video fails to load", () => {
+    render(<MediaLightbox items={items} startIndex={1} isOpen onClose={() => {}} />);
+    fireEvent.error(videoElement());
+    expect(screen.getByText("Video failed to load")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+  });
 });

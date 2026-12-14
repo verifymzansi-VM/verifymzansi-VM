@@ -25,10 +25,19 @@ function rememberPrefetched(url: string): void {
   prefetchedUrls.add(url);
 }
 
+function isIosWebKit(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent ?? "";
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  // iPadOS 13+ reports Macintosh with multi-touch support.
+  return /Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
+}
+
 /**
  * Warm the Cloudflare edge and browser connection for the start of `url`
  * using a low-priority 256 KB byte-range fetch. Never throws and never
- * allocates a `<video>` decoder.
+ * allocates a `<video>` decoder. Skips iOS WebKit (AVFoundation does not share
+ * the Fetch cache) and cancels non-206 or oversized streams immediately.
  */
 export async function prefetchVideoStart(
   rawUrl: string | null | undefined,
@@ -36,6 +45,7 @@ export async function prefetchVideoStart(
 ): Promise<boolean> {
   if (!rawUrl || signal?.aborted) return false;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+  if (isIosWebKit()) return false;
   const url = (rawUrl.split("#")[0] ?? "").trim();
   if (!url || !isPrefetchableUrl(url) || prefetchedUrls.has(url)) return false;
 
@@ -47,15 +57,36 @@ export async function prefetchVideoStart(
       // Standard Fetch Priority hint (ignored safely by older browsers).
       ...({ priority: "low" } as RequestInit),
     });
-    if (!response.ok) {
+    // Strictly require 206 Partial Content: if an intermediary ignores Range
+    // and answers 200 OK with a 50 MB MP4, abort immediately instead of
+    // draining the whole video into RAM.
+    if (response.status !== 206) {
       await response.body?.cancel?.().catch(() => {
         // Speculative prefetch cleanup: ignoring cancel errors leaves playback unaffected.
       });
       return false;
     }
-    // Drain up to the range payload (or cancel cleanly if aborted) so the
-    // bytes actually land in cache without holding large buffers.
-    await response.arrayBuffer();
+    const reader = response.body?.getReader?.();
+    if (reader) {
+      let total = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value?.byteLength ?? 0;
+          if (total > VIDEO_PREFETCH_BYTES) {
+            await reader.cancel().catch(() => {
+              // Speculative prefetch cleanup: ignoring cancel errors leaves playback unaffected.
+            });
+            break;
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+    } else {
+      await response.arrayBuffer();
+    }
     if (!signal?.aborted) rememberPrefetched(url);
     return !signal?.aborted;
   } catch {

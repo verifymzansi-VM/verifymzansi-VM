@@ -13,6 +13,7 @@ import { markServerCoverVideo } from "@/lib/media/video-decode-client";
 const transcodeVideo = vi.hoisted(() => vi.fn());
 const webCodecs = vi.hoisted(() => ({ available: false, transcode: vi.fn() }));
 vi.mock("@/lib/media/video-webcodecs", () => ({
+  MAX_WEBCODECS_BITS_PER_SECOND: 3_000_000,
   webCodecsAvailable: () => webCodecs.available,
   transcodeWithWebCodecs: webCodecs.transcode,
 }));
@@ -336,12 +337,14 @@ describe("the phone's own encoder first (video plan, phase 2)", () => {
     }
   });
 
-  it("caps a conversion at 2 Mbps and at the picked file's own bitrate (finding 268)", () => {
+  it("caps a conversion at the encoder bitrate ceiling and at the picked file's own bitrate (finding 268)", () => {
     const facts = { seconds: 20 } as Parameters<typeof convertedVideoBitrate>[0];
     // A 2.2 MB, 20 s HEVC clip (0.88 Mbps) is not converted to 3 Mbps.
     expect(convertedVideoBitrate(facts, 2_200_000)).toBe(880_000);
     expect(convertedVideoBitrate(facts, 50_000_000)).toBe(2_000_000);
+    expect(convertedVideoBitrate(facts, 50_000_000, 3_000_000)).toBe(3_000_000);
     expect(convertedVideoBitrate(facts, 100_000)).toBe(600_000);
     expect(convertedVideoBitrate(null, 2_200_000)).toBe(2_000_000);
+    expect(convertedVideoBitrate(null, 2_200_000, 3_000_000)).toBe(3_000_000);
   });
 });
