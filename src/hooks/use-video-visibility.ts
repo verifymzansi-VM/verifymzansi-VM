@@ -3,7 +3,7 @@ import { useReducedMotion } from "./use-reduced-motion";
 import { useDataSaver } from "./use-data-saver";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useAutoplayPolicy } from "@/contexts/autoplay-policy-context";
-import { OFFSCREEN_VIDEO_RELEASE_MS, releaseVideoElement } from "@/lib/media/video-element";
+import { offscreenVideoReleaseMs, releaseVideoElement } from "@/lib/media/video-element";
 
 /**
  * Hook that lazily loads and plays a video only when it scrolls into view.
@@ -35,6 +35,11 @@ export function useVideoVisibility(
   const manager = useVideoPlaybackManager();
   const autoplayAllowedRef = useRef(shouldAutoplay && (!autoplayBlocked || manualPlayback));
   const visibilityRef = useRef(0);
+  const videoSrcRef = useRef(videoSrc);
+
+  useEffect(() => {
+    videoSrcRef.current = videoSrc;
+  }, [videoSrc]);
 
   useEffect(() => {
     const allowed = shouldAutoplay && (!autoplayBlocked || manualPlayback);
@@ -52,6 +57,11 @@ export function useVideoVisibility(
         manager.updateVisibility(el, 0);
       }
     } else {
+      if (visibilityRef.current > 0 && videoSrcRef.current) {
+        if (el.getAttribute("src") !== videoSrcRef.current) {
+          el.src = videoSrcRef.current;
+        }
+      }
       manager.updateVisibility(el, visibilityRef.current);
     }
   }, [shouldAutoplay, autoplayBlocked, manualPlayback, manager]);
@@ -81,12 +91,12 @@ export function useVideoVisibility(
         visibilityRef.current = entry.isIntersecting ? entry.intersectionRatio : 0;
         if (entry.isIntersecting) {
           clearReleaseTimer();
-          // Lazily assign src the first time the element is visible
-          if (el.getAttribute("src") !== videoSrc) {
-            el.src = videoSrc;
-          }
-
           if (autoplayAllowedRef.current) {
+            // Only assign src when playback is actually permitted; avoids opening
+            // network connections & mobile hardware decoders on autoplay-blocked feeds.
+            if (el.getAttribute("src") !== videoSrc) {
+              el.src = videoSrc;
+            }
             // Report visibility to the global manager — it decides which video plays
             manager.updateVisibility(el, entry.intersectionRatio);
           } else {
@@ -102,7 +112,7 @@ export function useVideoVisibility(
             if (visibilityRef.current === 0 && el.paused) {
               releaseVideoElement(el);
             }
-          }, OFFSCREEN_VIDEO_RELEASE_MS);
+          }, offscreenVideoReleaseMs());
         }
       },
       { threshold: [0, 0.15, 0.5, 0.75, 1] }

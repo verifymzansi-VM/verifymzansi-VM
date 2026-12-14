@@ -8,9 +8,9 @@ import { VideoViewTracker } from "@/components/ui/video-view-tracker";
 import type { FeedMediaItem, FeedSlide } from "@/lib/feed/types";
 import cloudflareImageLoader from "@/lib/image-loader";
 import { cn } from "@/lib/utils";
-import { useVideoSource } from "@/hooks/use-video-source";
+import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
-import { releaseVideoElement } from "@/lib/media/video-element";
+import { attachVideoResilience, releaseVideoElement } from "@/lib/media/video-element";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
 
 const RESUME_KEY = "vm:video:resume";
@@ -221,8 +221,11 @@ function ActiveVideo({
   onSoundBlocked: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  // The light copy on mobile data, HD otherwise (the HD button is the viewer's).
-  const src = useVideoSource(item.url).src;
+  // The light copy on slow mobile data, HD otherwise (the HD button is the viewer's).
+  // Gate initial src on hydration so mobile devices do not briefly fetch HD before settling.
+  const playback = useVideoSource(item.url);
+  const playbackReady = useVideoSourceHydrated();
+  const src = playbackReady || !playback.canChoose ? playback.src : undefined;
   // The latest callbacks, so new ones never restart playback.
   const report = useRef({ onPlayingChange, onSoundBlocked });
   useEffect(() => {
@@ -240,9 +243,12 @@ function ActiveVideo({
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !src) return;
     if (!shouldPlay) {
       video.pause();
+      return;
+    }
+    if (!video.paused) {
       return;
     }
     let cancelled = false;
@@ -311,22 +317,12 @@ function ActiveVideo({
     };
   }, [slide.id, index, attempt]);
 
-  // A slow connection shows a spinner only when waiting is noticeable.
-  const bufferTimer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (bufferTimer.current) window.clearTimeout(bufferTimer.current);
-    },
-    []
-  );
-  const onWaiting = () => {
-    if (bufferTimer.current) window.clearTimeout(bufferTimer.current);
-    bufferTimer.current = window.setTimeout(() => setBuffering(true), 400);
-  };
-  const onPlaying = () => {
-    if (bufferTimer.current) window.clearTimeout(bufferTimer.current);
-    setBuffering(false);
-  };
+  // Shared buffering spinner (clears on playing/canplay/pause/ended/error) + stall recovery.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    return attachVideoResilience(video, setBuffering);
+  }, [attempt, src]);
 
   function toggle(fromPointer: boolean) {
     if (ignoreTap(fromPointer)) return;
@@ -365,7 +361,7 @@ function ActiveVideo({
         playsInline
         muted={muted}
         loop
-        preload={constrained ? "none" : "auto"}
+        preload={!src || constrained ? "none" : "auto"}
         disablePictureInPicture
         disableRemotePlayback
         aria-label={`${slide.title} video`}
@@ -381,8 +377,6 @@ function ActiveVideo({
             video.currentTime = resume.time;
           }
         }}
-        onWaiting={onWaiting}
-        onPlaying={onPlaying}
         onError={(event) => {
           // A missing light copy switches to HD by itself (useVideoSource).
           if (!isLightCopyUrl(event.currentTarget.currentSrc || event.currentTarget.src))

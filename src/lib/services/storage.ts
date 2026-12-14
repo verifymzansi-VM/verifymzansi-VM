@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   S3Client,
   CopyObjectCommand,
@@ -455,12 +456,14 @@ export async function uploadToR2(params: UploadParams): Promise<UploadResult> {
 }
 
 /** A retried evidence request must never overwrite a previously written
- * ciphertext. Return the winning bytes so SQL journals their actual digest. */
+ * ciphertext. Return the winning bytes so SQL journals their actual digest.
+ * When `metadata.expectedSha256` is supplied, conditional conflicts verify the
+ * existing R2 object via streaming SHA-256 without buffering a second copy in RAM. */
 export async function putImmutableR2Bytes(
   bucket: string,
   key: string,
   bytes: Buffer,
-  metadata: { contentType?: string; cacheControl?: string } = {}
+  metadata: { contentType?: string; cacheControl?: string; expectedSha256?: string } = {}
 ): Promise<Buffer> {
   const { cacheControl } = writePolicy(bucket, key, metadata.cacheControl ?? "private, no-store");
   const fixture = await playwrightStoragePath(bucket, key);
@@ -507,6 +510,35 @@ export async function putImmutableR2Bytes(
       if ((error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode !== 412)
         throw error;
     }
+  }
+  if (metadata.expectedSha256) {
+    const existingStream = await getR2ObjectStream(bucket, key);
+    if (!existingStream) throw new Error("Immutable object is unavailable");
+    if (existingStream.size !== bytes.byteLength) {
+      await existingStream.body.cancel().catch(() => {
+        // Length mismatch already guarantees a hash conflict; ignoring stream cancel errors is safe.
+      });
+      return Buffer.alloc(0);
+    }
+    const hash = createHash("sha256");
+    const reader = existingStream.body.getReader();
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        hash.update(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    if (total === bytes.byteLength && hash.digest("hex") === metadata.expectedSha256) {
+      // Identical winner already stored: return a distinct zero-copy view so
+      // callers know the object was pre-existing without doubling isolate RAM.
+      return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    }
+    return Buffer.alloc(0);
   }
   const existing = await getR2ObjectBytes(bucket, key);
   if (!existing) throw new Error("Immutable object is unavailable");

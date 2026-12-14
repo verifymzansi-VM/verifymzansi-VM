@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import { VideoQualityButton } from "@/components/ui/video-quality-button";
-import { useVideoSource } from "@/hooks/use-video-source";
+import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
+import { isLightCopyUrl } from "@/lib/media/video-copies";
 import { useGlobalMute } from "@/hooks/use-global-mute";
-import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, RotateCcw, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
 import { triggerHaptic } from "@/lib/utils/haptics";
@@ -98,7 +99,16 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
 
   /* ---- video state ---- */
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const attachVideoRef = useCallback((node: HTMLVideoElement | null) => {
+    const previous = videoRef.current;
+    if (previous && previous !== node) {
+      releaseVideoElement(previous);
+    }
+    videoRef.current = node;
+  }, []);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [failedVideoUrl, setFailedVideoUrl] = useState<string | null>(null);
+  const [videoRetryKey, setVideoRetryKey] = useState(0);
   const { isMuted, toggleMute } = useGlobalMute(videoRef);
   // The shown video's width / height, so its box (and the controls on it)
   // fits a portrait or landscape video instead of a 16:9 frame.
@@ -366,27 +376,27 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
     onClose();
   }, [onClose, resetZoom]);
 
-  // The light copy on mobile data, HD otherwise (or after the HD button).
+  // The light copy on slow mobile data, HD otherwise (or after the HD button).
   const playback = useVideoSource(item?.kind === "video" ? item.url : undefined);
+  const playbackReady = useVideoSourceHydrated();
 
-  // Release mobile hardware video decoder buffers on close, slide change, or unmount.
+  // Release mobile hardware video decoder buffers when the lightbox closes while mounted.
   const activeVideoKey = item?.kind === "video" ? item.url : null;
   useEffect(() => {
     const video = videoRef.current;
     if (!isOpen && video) {
       releaseVideoElement(video);
     }
-    return () => {
-      if (video) releaseVideoElement(video);
-    };
-  }, [isOpen, activeVideoKey, playback.src]);
+  }, [isOpen, activeVideoKey, videoRetryKey]);
 
   if (!item) return null;
 
   // A video plays straight from the media host, even when its key has no extension.
   const normalizedUrl =
     item.kind === "video" ? normalizeVideoUrl(item.url) : normalizeMediaUrl(item.url);
-  const videoUrl = playback.hd ? normalizedUrl : (playback.src ?? normalizedUrl);
+  const resolvedVideoUrl = playback.hd ? normalizedUrl : (playback.src ?? normalizedUrl);
+  const videoUrl = playbackReady || !playback.canChoose ? resolvedVideoUrl : undefined;
+  const videoFailed = Boolean(videoUrl && failedVideoUrl === videoUrl);
   const normalizedPoster = item.poster ? normalizeMediaUrl(item.poster) : undefined;
   const videoRatio =
     item.kind === "video" && videoShape?.url === normalizedUrl ? videoShape.ratio : null;
@@ -493,25 +503,54 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
               {item.kind === "video" ? (
                 <>
                   <video
-                    ref={videoRef}
-                    key={videoUrl}
+                    ref={attachVideoRef}
+                    key={`${activeVideoKey ?? "video"}:${videoRetryKey}`}
                     src={videoUrl}
                     autoPlay
                     muted
                     loop
                     playsInline
-                    onPlay={() => setIsPlaying(true)}
+                    onPlay={() => {
+                      setIsPlaying(true);
+                      setFailedVideoUrl(null);
+                    }}
                     onPause={() => setIsPlaying(false)}
                     onLoadedMetadata={(event) => {
+                      setFailedVideoUrl(null);
                       const { videoWidth, videoHeight } = event.currentTarget;
                       if (videoWidth && videoHeight)
                         setVideoShape({ url: normalizedUrl, ratio: videoWidth / videoHeight });
+                    }}
+                    onError={(event) => {
+                      const failedSrc = event.currentTarget.currentSrc || event.currentTarget.src;
+                      // A missing light copy auto-falls back to HD via useVideoSource.
+                      if (isLightCopyUrl(failedSrc)) return;
+                      setIsPlaying(false);
+                      setFailedVideoUrl(videoUrl ?? normalizedUrl);
                     }}
                     className="absolute inset-0 h-full w-full rounded-xl object-contain bg-black"
                     aria-label="Video player"
                   >
                     <track kind="captions" />
                   </video>
+
+                  {videoFailed ? (
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-black/75 p-4 text-center">
+                      <p className="text-sm font-medium text-white">Video failed to load</p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFailedVideoUrl(null);
+                          setVideoRetryKey((k) => k + 1);
+                        }}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-brand-green-950"
+                      >
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                        Try again
+                      </button>
+                    </div>
+                  ) : null}
 
                   {/* Poster overlay — fades in when paused */}
                   {normalizedPoster && (
@@ -569,6 +608,7 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
                   className="rounded-xl object-contain"
                   sizes="100vw"
                   priority
+                  unoptimized
                   draggable={false}
                 />
               )}

@@ -50,6 +50,45 @@ describe("withPublicApiEdgeCache", () => {
     );
   });
 
+  it("restores the route's original Cache-Control even if caches.default inflates max-age", async () => {
+    const store = new Map<string, Response>();
+    const cache = {
+      match: vi.fn(async (req: RequestInfo | URL) => {
+        const key = typeof req === "string" ? req : req instanceof URL ? req.href : req.url;
+        const hit = store.get(key);
+        if (!hit) return undefined;
+        // Simulate Cloudflare zone default Browser Cache TTL (14400s) rewriting Cache-Control.
+        const inflatedHeaders = new Headers(hit.headers);
+        inflatedHeaders.set("Cache-Control", "public, max-age=14400, s-maxage=30");
+        return new Response(hit.clone().body, { status: hit.status, headers: inflatedHeaders });
+      }),
+      put: vi.fn(async (req: RequestInfo | URL, res: Response) => {
+        const key = typeof req === "string" ? req : req instanceof URL ? req.href : req.url;
+        store.set(key, res.clone());
+      }),
+    };
+
+    const req = new Request("https://verifymzansi.com/api/listings?limit=4");
+    const produce = async () =>
+      NextResponse.json(
+        { ok: true },
+        {
+          headers: {
+            "Cache-Control": "public, max-age=15, s-maxage=30, stale-while-revalidate=60",
+          },
+        }
+      );
+
+    await withPublicApiEdgeCache(req, produce, { cache, waitUntil: null });
+    const hit = await withPublicApiEdgeCache(req, produce, { cache, waitUntil: null });
+
+    expect(hit.headers.get("X-Public-Edge-Cache")).toBe("HIT");
+    expect(hit.headers.get("Cache-Control")).toBe(
+      "public, max-age=15, s-maxage=30, stale-while-revalidate=60"
+    );
+    expect(hit.headers.has("X-Origin-Cache-Control")).toBe(false);
+  });
+
   it("never caches non-public, error, or Set-Cookie responses", async () => {
     const { cache, put } = memoryCache();
 

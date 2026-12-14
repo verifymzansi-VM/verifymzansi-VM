@@ -135,4 +135,39 @@ describe("POST /api/csp-report", () => {
       })
     );
   });
+
+  it("accepts W3C Reporting API v1 camelCase arrays with application/reports+json", async () => {
+    const res = await POST(
+      new Request("http://localhost/api/csp-report", {
+        method: "POST",
+        headers: { "content-type": "application/reports+json" },
+        body: JSON.stringify([
+          {
+            type: "csp-violation",
+            url: "https://verifymzansi.com/login",
+            body: {
+              blockedURL: "https://blocked.example/webkit.js?secret=1",
+              effectiveDirective: "script-src-elem",
+              documentURL: "https://verifymzansi.com/login?token=abc",
+              sourceFile: "https://verifymzansi.com/app.js",
+              lineNumber: 12,
+            },
+          },
+        ]),
+      }) as never
+    );
+
+    expect(res.status).toBe(204);
+    expect(mockWarn).toHaveBeenCalledWith(
+      "CSP violation",
+      expect.objectContaining({
+        blockedUri: "https://blocked.example/webkit.js",
+        effectiveDirective: "script-src-elem",
+        violatedDirective: "script-src-elem",
+        documentUri: "https://verifymzansi.com/login",
+        sourceFile: "https://verifymzansi.com/app.js",
+        lineNumber: 12,
+      })
+    );
+  });
 });

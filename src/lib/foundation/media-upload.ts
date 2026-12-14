@@ -240,13 +240,18 @@ export async function uploadFoundationMedia(
   write: typeof uploadToR2 | undefined = undefined,
   environment = process.env,
   /** How the posting form prepared the video, as it says (stored with the facts). */
-  videoReport?: VideoReport
+  videoReport?: VideoReport,
+  /** Optional request-scoped Images allowance shared across multi-photo batches
+   * so KV is written once per request instead of per photo. */
+  sharedAllowance?: ImagesAllowance
 ): Promise<FoundationUploadedMedia> {
-  const usage: { allowance?: ImagesAllowance } = {};
+  const usage: { allowance?: ImagesAllowance } = { allowance: sharedAllowance };
   try {
     return await uploadCheckedMedia(api, service, file, write, environment, usage, videoReport);
   } finally {
-    await usage.allowance?.save();
+    if (!sharedAllowance) {
+      await usage.allowance?.save();
+    }
   }
 }
 
@@ -332,7 +337,7 @@ async function uploadCheckedMedia(
     if (broken && enforce) throw new FoundationMediaError(400, "video_format", VIDEO_RULE_MESSAGE);
   }
   if (isReencodableImageType(file.type)) {
-    usage.allowance = await openImagesAllowance();
+    usage.allowance ??= await openImagesAllowance();
     bytes = new Uint8Array(await reencodeUploadedPhoto(bytes, file.type, usage.allowance));
     usage.allowance.add(1);
   } else {
@@ -399,11 +404,18 @@ async function uploadCheckedMedia(
       const actual = await putImmutableR2Bytes(targetBucket, reserved.object_key, sent, {
         contentType: file.type,
         cacheControl: held ? "private, no-store" : MEDIA_CACHE_CONTROL,
+        expectedSha256: digest,
       });
-      // The bytes just sent are already hashed; only an earlier winner is checked.
+      // The bytes just sent are already hashed; an earlier winner verified via
+      // streaming SHA-256 shares the same backing buffer view without copying.
       isBrandNew = actual === sent;
+      const sameBackingBytes =
+        actual.buffer === sent.buffer &&
+        actual.byteOffset === sent.byteOffset &&
+        actual.byteLength === sent.byteLength;
       if (
         !isBrandNew &&
+        !sameBackingBytes &&
         (actual.length !== bytes.length ||
           createHash("sha256").update(actual).digest("hex") !== digest)
       )

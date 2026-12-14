@@ -89,6 +89,7 @@ import { ListingDetailContent } from "@/components/listings/listing-detail-conte
 import { createLogger } from "@/lib/utils/logger";
 import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
+import { prewarmVideosForFastUpload } from "@/app/post/_lib/video-fast-upload";
 import { VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
 import { SaveTemplateButton } from "@/components/post-templates/save-template-button";
 import { templateDataFromForm } from "@/lib/post-templates";
@@ -967,6 +968,7 @@ export default function EditListingPage() {
                     error={fieldErrors.videos}
                     onChange={(files) => {
                       setNewVideoFile(files);
+                      prewarmVideosForFastUpload(files);
                       if (files.length === 0) {
                         setNewVideoCoverFile([]);
                       }

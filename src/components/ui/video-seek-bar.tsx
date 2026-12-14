@@ -31,24 +31,28 @@ export function VideoSeekBar({
   currentTime,
   duration,
   onSeek,
+  onScrubStart,
+  onScrubEnd,
   className,
   label = "Seek playback",
 }: {
   currentTime: number;
   duration: number;
   onSeek: (time: number) => void;
+  onScrubStart?: () => void;
+  onScrubEnd?: () => void;
   className?: string;
   label?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const latest = useRef({ currentTime, duration, onSeek });
+  const latest = useRef({ currentTime, duration, onSeek, onScrubStart, onScrubEnd });
   // While a finger is on the bar the browser's own slider jumps to it on touch
   // down, even when the visitor is only scrolling; those changes are ignored and
   // the gesture below decides. Cleared just after the finger lifts, so the
   // slider's own change event at touch end is ignored as well.
   const touching = useRef(false);
   useEffect(() => {
-    latest.current = { currentTime, duration, onSeek };
+    latest.current = { currentTime, duration, onSeek, onScrubStart, onScrubEnd };
   });
 
   useEffect(() => {
@@ -56,9 +60,16 @@ export function VideoSeekBar({
     if (!input) return;
     let gesture: TouchGesture | null = null;
     let release = 0;
+    let scrubbing = false;
     const hold = () => {
       window.clearTimeout(release);
       touching.current = true;
+    };
+    const endScrub = () => {
+      if (scrubbing) {
+        scrubbing = false;
+        latest.current.onScrubEnd?.();
+      }
     };
     const letGo = () => {
       window.clearTimeout(release);
@@ -90,6 +101,7 @@ export function VideoSeekBar({
       const touch = event.touches[0];
       if (!gesture || !touch || event.touches.length !== 1) {
         gesture = null;
+        endScrub();
         return;
       }
       if (!gesture.axis) {
@@ -102,6 +114,10 @@ export function VideoSeekBar({
       if (gesture.axis === "y") return;
       // Until the length is known there is nothing to seek, so the finger stays the page's.
       if (!(latest.current.duration > 0)) return;
+      if (!scrubbing) {
+        scrubbing = true;
+        latest.current.onScrubStart?.();
+      }
       if (event.cancelable) event.preventDefault();
       seekToX(touch.clientX);
     };
@@ -110,6 +126,7 @@ export function VideoSeekBar({
       const state = gesture;
       gesture = null;
       if (event.touches.length === 0) letGo();
+      endScrub();
       // A tap (no movement past the lock) jumps to where the finger lifted.
       if (!state || state.axis) return;
       const touch = event.changedTouches[0];
@@ -118,6 +135,7 @@ export function VideoSeekBar({
 
     const cancel = (event: TouchEvent) => {
       gesture = null;
+      endScrub();
       if (event.touches.length === 0) letGo();
     };
 
@@ -132,6 +150,7 @@ export function VideoSeekBar({
       input.removeEventListener("touchend", end);
       input.removeEventListener("touchcancel", cancel);
       window.clearTimeout(release);
+      endScrub();
       touching.current = false;
     };
   }, []);
@@ -160,6 +179,15 @@ export function VideoSeekBar({
         // React puts the slider back at the current time when this is ignored.
         if (!touching.current) onSeek(Number(event.target.value));
       }}
+      onPointerDown={() => {
+        if (!touching.current) onScrubStart?.();
+      }}
+      onPointerUp={() => {
+        if (!touching.current) onScrubEnd?.();
+      }}
+      onPointerCancel={() => {
+        if (!touching.current) onScrubEnd?.();
+      }}
       onKeyDown={onKeyDown}
       style={TARGET_STYLE}
       className={cn(
@@ -185,11 +213,15 @@ export function VideoProgressLine({
   currentTime,
   duration,
   onSeek,
+  onScrubStart,
+  onScrubEnd,
   className,
 }: {
   currentTime: number;
   duration: number;
   onSeek: (time: number) => void;
+  onScrubStart?: () => void;
+  onScrubEnd?: () => void;
   className?: string;
 }) {
   const played = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
@@ -199,6 +231,8 @@ export function VideoProgressLine({
         currentTime={currentTime}
         duration={duration}
         onSeek={onSeek}
+        onScrubStart={onScrubStart}
+        onScrubEnd={onScrubEnd}
         className="peer absolute inset-0 block opacity-0"
       />
       <div

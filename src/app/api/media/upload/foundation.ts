@@ -10,6 +10,8 @@ import {
   type FoundationUploadedMedia,
   type UploadFile,
 } from "@/lib/foundation/media-upload";
+import { openImagesAllowance } from "@/lib/media/images-allowance";
+import { isReencodableImageType } from "@/lib/utils/image-reencode";
 import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
 import {
   MULTIPART_BUDGET_THRESHOLD_BYTES,
@@ -115,28 +117,36 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
       const objects: FoundationUploadedMedia[] = [];
       const errors: string[] = [];
       let status = 400;
-      for (const file of files) {
-        try {
-          objects.push(
-            await uploadFoundationMedia(
-              caller.api,
-              createFoundationServiceApi(),
-              file,
-              undefined,
-              process.env,
-              videoReport
-            )
-          );
-        } catch (error) {
-          status = error instanceof FoundationMediaError ? error.status : 503;
-          errors.push(
-            error instanceof FoundationMediaError && error.reason === "images_allowance_exhausted"
-              ? IMAGES_ALLOWANCE_EXHAUSTED_MESSAGE
-              : error instanceof FoundationMediaError && error.detail
-                ? error.detail
-                : "A file could not be uploaded. Check the format and storage allowance."
-          );
+      const sharedAllowance = files.some((file) => isReencodableImageType(file.type))
+        ? await openImagesAllowance()
+        : undefined;
+      try {
+        for (const file of files) {
+          try {
+            objects.push(
+              await uploadFoundationMedia(
+                caller.api,
+                createFoundationServiceApi(),
+                file,
+                undefined,
+                process.env,
+                videoReport,
+                sharedAllowance
+              )
+            );
+          } catch (error) {
+            status = error instanceof FoundationMediaError ? error.status : 503;
+            errors.push(
+              error instanceof FoundationMediaError && error.reason === "images_allowance_exhausted"
+                ? IMAGES_ALLOWANCE_EXHAUSTED_MESSAGE
+                : error instanceof FoundationMediaError && error.detail
+                  ? error.detail
+                  : "A file could not be uploaded. Check the format and storage allowance."
+            );
+          }
         }
+      } finally {
+        await sharedAllowance?.save();
       }
       return context.respond(
         NextResponse.json(

@@ -1821,7 +1821,7 @@ function CreateListingForm() {
                           files={videoFile}
                           onChange={(files) => {
                             setVideoFile(files);
-                            prewarmVideosForFastUpload(files);
+                            prewarmVideosForFastUpload(files, { delayMs: 1200 });
                             // The cover belongs to the first video.
                             if (files[0] !== videoFile[0]) setVideoCoverFile([]);
                             clearErrors("videos");
@@ -1855,6 +1855,7 @@ function CreateListingForm() {
                               setVideoCoverFile(frame ? [frame] : []);
                               clearErrors("videoThumbnail");
                               clearErrors("images");
+                              prewarmVideosForFastUpload(videoFile);
                             }}
                           />
                           <details

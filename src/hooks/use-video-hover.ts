@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "./use-reduced-motion";
 import { useDataSaver } from "./use-data-saver";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
-import { OFFSCREEN_VIDEO_RELEASE_MS, releaseVideoElement } from "@/lib/media/video-element";
+import { offscreenVideoReleaseMs, releaseVideoElement } from "@/lib/media/video-element";
 
 /**
  * Hook that lazily loads a video on viewport visibility but only plays on hover.
@@ -102,7 +102,7 @@ export function useVideoHover(videoSrc?: string) {
             if (!inViewportRef.current && el.paused) {
               releaseVideoElement(el);
             }
-          }, OFFSCREEN_VIDEO_RELEASE_MS);
+          }, offscreenVideoReleaseMs());
         }
       },
       { threshold: 0.15 }

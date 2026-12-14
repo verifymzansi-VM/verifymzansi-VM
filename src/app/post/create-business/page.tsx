@@ -2122,7 +2122,7 @@ function CreateBusinessContent() {
                           files={promoVideoFile}
                           onChange={(files) => {
                             setPromoVideoFile(files);
-                            prewarmVideosForFastUpload(files);
+                            prewarmVideosForFastUpload(files, { delayMs: 1200 });
                             // The thumbnail belongs to this video.
                             if (files[0] !== promoVideoFile[0]) setVideoThumbnailFile([]);
                             clearErrors("cover_video", "video_thumbnail");
@@ -2157,6 +2157,7 @@ function CreateBusinessContent() {
                             onFrameSelect={(frame) => {
                               setVideoThumbnailFile(frame ? [frame] : []);
                               clearErrors("video_thumbnail");
+                              prewarmVideosForFastUpload(promoVideoFile);
                             }}
                           />
                           <details className="group">

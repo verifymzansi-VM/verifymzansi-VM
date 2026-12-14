@@ -91,6 +91,9 @@ const BUDGET_SECONDS = Math.floor(MONTHLY_BUDGET_USD / CONTAINER_USD_PER_SECOND)
 /** This month's counted running time (UTC months) and whether its alert was logged. */
 type Usage = { month: string; seconds: number; alerted: boolean };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
+/** Avoid waking the VideoCopier DO on every idle 5-minute tick while budget is confirmed open. */
+const BUDGET_IDLE_CACHE_MS = 30 * 60_000;
+let idleOpenBudget: { month: string; checkedAt: number } | null = null;
 
 type Job = {
   objectId: string;
@@ -339,9 +342,8 @@ async function copyVideo(env: Env, copier: CopierStub, job: Job) {
       objectId: job.objectId,
       claimToken: job.claimToken,
       light,
-      // Every job may store a file at the video's own address (the converted
-      // or the cleaned one): a video removed meanwhile loses that file too.
-      hd: true,
+      // Only conversion jobs hold a private original that must be cleaned up on finish.
+      hd: job.convert,
       outcome,
     }),
   });
@@ -423,7 +425,19 @@ async function run(env: Env, scheduledTime: number) {
   await checkHealth(env, scheduledTime);
   await moveWithheld(env);
   const copier = env.VIDEO_COPIER.getByName("copier-0");
-  if (!(await budgetOpen(copier))) return;
+  const month = thisMonth();
+  const skippedPreBudgetCheck =
+    idleOpenBudget !== null &&
+    idleOpenBudget.month === month &&
+    scheduledTime > idleOpenBudget.checkedAt &&
+    scheduledTime - idleOpenBudget.checkedAt < BUDGET_IDLE_CACHE_MS;
+  if (!skippedPreBudgetCheck) {
+    if (!(await budgetOpen(copier))) {
+      idleOpenBudget = null;
+      return;
+    }
+    idleOpenBudget = { month, checkedAt: scheduledTime };
+  }
   const claimed = await appRequest(env, APP_PATH, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -435,6 +449,23 @@ async function run(env: Env, scheduledTime: number) {
   }
   const { jobs } = (await claimed.json()) as { jobs: Job[] };
   if (!jobs[0]) return;
+  idleOpenBudget = null;
+  if (skippedPreBudgetCheck && !(await budgetOpen(copier))) {
+    const released = await appRequest(env, APP_PATH, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "finish",
+        objectId: jobs[0].objectId,
+        claimToken: jobs[0].claimToken,
+        light: false,
+        hd: false,
+        outcome: "busy",
+      }),
+    });
+    await released.body?.cancel();
+    return;
+  }
   const startedAt = Date.now();
   try {
     await copyVideo(env, copier, jobs[0]);

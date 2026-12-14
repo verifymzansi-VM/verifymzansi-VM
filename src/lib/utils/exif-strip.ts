@@ -26,19 +26,28 @@ export function stripExifFromJpeg(buffer: Uint8Array): Uint8Array {
     return buffer; // Not a JPEG, return as-is
   }
 
-  const result: number[] = [];
+  // Zero-copy segment scanning: collect Uint8Array subarrays instead of pushing
+  // boxed numbers into a V8 array (which caused 40-80 MB heap spikes on 5 MB photos).
+  const segments: Uint8Array[] = [];
+  let totalLength = 0;
+  let segmentStart = 0;
+  let modified = false;
 
-  // Copy SOI marker (Start of Image)
-  result.push(0xff, 0xd8);
+  const pushSegment = (start: number, end: number) => {
+    if (end > start) {
+      const slice = buffer.subarray(start, end);
+      segments.push(slice);
+      totalLength += slice.byteLength;
+    }
+  };
 
   let offset = 2;
+  let hitScanOrData = false;
   while (offset < buffer.length - 1) {
     // Find next marker
     if (buffer[offset] !== 0xff) {
       // We've hit the image data stream — copy the rest as-is
-      for (let i = offset; i < buffer.length; i++) {
-        result.push(buffer[i]);
-      }
+      hitScanOrData = true;
       break;
     }
 
@@ -46,49 +55,74 @@ export function stripExifFromJpeg(buffer: Uint8Array): Uint8Array {
 
     // End of markers — SOS (Start of Scan) means rest is image data
     if (marker === 0xda) {
-      // Copy SOS and everything after it (compressed image data)
-      for (let i = offset; i < buffer.length; i++) {
-        result.push(buffer[i]);
-      }
+      hitScanOrData = true;
       break;
     }
 
     // Skip padding bytes (0xFF followed by 0xFF)
     if (marker === 0xff) {
+      pushSegment(segmentStart, offset);
+      modified = true;
       offset++;
+      segmentStart = offset;
       continue;
     }
 
     // Markers without length (RST0-RST7, SOI, EOI, TEM)
     if ((marker >= 0xd0 && marker <= 0xd9) || marker === 0x01) {
-      result.push(0xff, marker);
       offset += 2;
       continue;
     }
 
     // Read segment length
-    if (offset + 3 >= buffer.length) break;
+    if (offset + 3 >= buffer.length) {
+      pushSegment(segmentStart, offset);
+      modified = true;
+      segmentStart = buffer.length;
+      break;
+    }
     const segmentLength = (buffer[offset + 2] << 8) | buffer[offset + 3];
-    if (segmentLength < 2) break;
+    if (segmentLength < 2) {
+      pushSegment(segmentStart, offset);
+      modified = true;
+      segmentStart = buffer.length;
+      break;
+    }
 
-    const segmentEnd = offset + 2 + segmentLength;
+    const segmentEnd = Math.min(offset + 2 + segmentLength, buffer.length);
 
     // Skip APP1 (0xE1) — contains EXIF and XMP data
     // Skip APP2 (0xE2) — contains ICC profile (can contain PII)
     // Skip APP13 (0xED) — contains IPTC/Photoshop data
     if (marker === 0xe1 || marker === 0xe2 || marker === 0xed) {
+      pushSegment(segmentStart, offset);
+      modified = true;
       offset = segmentEnd;
+      segmentStart = offset;
       continue;
     }
 
-    // Copy all other segments as-is
-    for (let i = offset; i < segmentEnd && i < buffer.length; i++) {
-      result.push(buffer[i]);
-    }
+    // Keep all other segments contiguous without copying yet
     offset = segmentEnd;
   }
 
-  return new Uint8Array(result);
+  if (hitScanOrData) {
+    if (!modified) return buffer;
+    pushSegment(segmentStart, buffer.length);
+  } else if (segmentStart < offset) {
+    if (!modified && offset === buffer.length) return buffer;
+    pushSegment(segmentStart, offset);
+  } else if (!modified && offset === buffer.length) {
+    return buffer;
+  }
+
+  const output = new Uint8Array(totalLength);
+  let writeOffset = 0;
+  for (const segment of segments) {
+    output.set(segment, writeOffset);
+    writeOffset += segment.byteLength;
+  }
+  return output;
 }
 
 /**
@@ -156,8 +190,9 @@ export function stripMetadataFromPng(buffer: Uint8Array): Uint8Array {
     return buffer; // Not a PNG, return as-is
   }
 
-  const chunks: Uint8Array[] = [buffer.slice(0, 8)];
+  const chunks: Uint8Array[] = [buffer.subarray(0, 8)];
   let outputLength = 8;
+  let stripped = false;
 
   let offset = 8;
   while (offset + 12 <= buffer.length) {
@@ -183,9 +218,11 @@ export function stripMetadataFromPng(buffer: Uint8Array): Uint8Array {
     if (chunkLength > buffer.length - offset - 12) break; // Truncated or corrupt
 
     if (!PNG_PII_CHUNKS.has(chunkType)) {
-      const chunk = buffer.slice(offset, offset + totalChunkSize);
+      const chunk = buffer.subarray(offset, offset + totalChunkSize);
       chunks.push(chunk);
       outputLength += chunk.length;
+    } else {
+      stripped = true;
     }
 
     offset += totalChunkSize;
@@ -193,6 +230,8 @@ export function stripMetadataFromPng(buffer: Uint8Array): Uint8Array {
     // IEND marks end of PNG
     if (chunkType === "IEND") break;
   }
+
+  if (!stripped && outputLength === buffer.length) return buffer;
 
   const result = new Uint8Array(outputLength);
   let writeOffset = 0;
