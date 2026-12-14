@@ -48,7 +48,9 @@ describe("posting-v9", () => {
     expect(checks).toContain("South African ID (Smart ID card or green barcoded ID book)");
     expect(checks).toContain("Passports and foreign documents are not accepted.");
     expect(checks).toContain("Viewed by VerifyMzansi (optional, any business)");
-    expect(checks).toContain("The CIPC registered and Viewed by VerifyMzansi badges last 12 months");
+    expect(checks).toContain(
+      "The CIPC registered and Viewed by VerifyMzansi badges last 12 months"
+    );
     expect(text).not.toMatch(/SA passport/i);
     expect(text).not.toMatch(/\bSeen by VerifyMzansi\b/);
     expect(text).not.toMatch(/sticker/i);

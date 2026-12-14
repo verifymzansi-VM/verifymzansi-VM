@@ -238,7 +238,17 @@ test("posting terms published after the baseline must come from a database updat
     () =>
       check(
         recorded,
-        [v3, v4, switchToV4, v5, switchToV5, publishV6Only, publishV7Only, publishV8Only, publishV9Only].join("\n")
+        [
+          v3,
+          v4,
+          switchToV4,
+          v5,
+          switchToV5,
+          publishV6Only,
+          publishV7Only,
+          publishV8Only,
+          publishV9Only,
+        ].join("\n")
       ),
     /differ from the version the database updates make current/
   );
@@ -246,7 +256,9 @@ test("posting terms published after the baseline must come from a database updat
     () =>
       check(
         recorded,
-        [v3, v4, switchToV4, v5, switchToV5, v6, publishV7Only, publishV8Only, publishV9Only].join("\n")
+        [v3, v4, switchToV4, v5, switchToV5, v6, publishV7Only, publishV8Only, publishV9Only].join(
+          "\n"
+        )
       ),
     /differ from the version the database updates make current/
   );
@@ -259,7 +271,8 @@ test("posting terms published after the baseline must come from a database updat
     /differ from the version the database updates make current/
   );
   assert.throws(
-    () => check(recorded, [v3, v4, switchToV4, v5, switchToV5, v6, v7, v8, publishV9Only].join("\n")),
+    () =>
+      check(recorded, [v3, v4, switchToV4, v5, switchToV5, v6, v7, v8, publishV9Only].join("\n")),
     /differ from the version the database updates make current/
   );
   assert.throws(
