@@ -384,6 +384,16 @@ export type FoundationRuntimeAuthenticatedDatabase = {
       };
       get_public_frontend_business_seen: { Args: { p_post_ids: string[] }; Returns: Json };
       get_public_frontend_business_cipc: { Args: { p_post_ids: string[] }; Returns: Json };
+      reserve_cipc_identity: {
+        Args: { p_case: string; p_kind: string; p_digest: string; p_mime: string };
+        Returns: Json;
+      };
+      set_visit_alert: { Args: { p_business: string; p_enabled: boolean }; Returns: Json };
+      set_visit_coverage: { Args: { p_city: string; p_enabled: boolean }; Returns: Json };
+      answer_seen_proposal: {
+        Args: { p_business: string; p_case: string; p_expected: string; p_accept: boolean };
+        Returns: Json;
+      };
       request_frontend_business_seen: {
         Args: {
           p_business: string;
@@ -445,6 +455,19 @@ export type FoundationRuntimeAuthenticatedDatabase = {
         Args: { p_business: string; p_case: string; p_digest: string; p_mime: string };
         Returns: Json;
       };
+      manage_viewing_line: { Args: { p_phone: string; p_enabled: boolean }; Returns: Json };
+      schedule_viewing_call: {
+        Args: {
+          p_case: string;
+          p_expected: string;
+          p_scheduled: string;
+          p_phone: string;
+          p_generation?: string;
+          p_nonce?: string;
+        };
+        Returns: Json;
+      };
+      authorize_viewing_selfie: { Args: { p_case: string; p_record: boolean }; Returns: Json };
       authorize_frontend_seen_file: {
         Args: { p_artifact: string; p_record?: boolean };
         Returns: Json;
@@ -947,6 +970,7 @@ export type FoundationRuntimeServiceDatabase = {
         Args: { p_owner: string; p_session: string; p_business: string; p_fingerprints: string[] };
         Returns: Json;
       };
+      viewing_selfie_object: { Args: { p_case: string; p_artifact: string }; Returns: Json };
       frontend_seen_file_object: { Args: { p_case: string; p_artifact: string }; Returns: Json };
       submit_frontend_support: {
         Args: { p_name: string; p_email: string; p_category: string; p_message: string };

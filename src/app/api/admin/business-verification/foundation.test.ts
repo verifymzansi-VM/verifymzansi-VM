@@ -123,7 +123,7 @@ describe("staff business-verification routes on foundation", () => {
         {
           action: "approve",
           expectedUpdatedAt: updatedAt,
-          checks: { inBusiness: true, ownerConfirmed: true },
+          checks: { companyMatched: true, inBusiness: true, ownerConfirmed: true },
         },
         staff
       )
@@ -139,6 +139,32 @@ describe("staff business-verification routes on foundation", () => {
         p_nonce: id,
         p_confirmed: true,
       },
+      { get: false }
+    );
+  });
+
+  it("requires a rejection note and limits CIPC decisions to approval or rejection", async () => {
+    await decide(request("decide"), params);
+    const command = routeOptions().command;
+    for (const body of [
+      { action: "request_info", note: "hello" },
+      { action: "reject", note: " " },
+      { action: "reject", note: "x".repeat(1001) },
+    ]) {
+      await expect(
+        command(api, { ...body, expectedUpdatedAt: updatedAt }, staff)
+      ).rejects.toMatchObject({ status: 422 });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValue({ data: { caseId: id, status: "rejected" }, error: null });
+    await command(
+      api,
+      { action: "reject", expectedUpdatedAt: updatedAt, note: "  Incorrect registration.  " },
+      staff
+    );
+    expect(rpc).toHaveBeenCalledWith(
+      "decide_frontend_cipc",
+      expect.objectContaining({ p_action: "reject", p_note: "Incorrect registration." }),
       { get: false }
     );
   });
@@ -186,17 +212,18 @@ describe("staff business-verification routes on foundation", () => {
   it("schedules and reports a visit", async () => {
     await visit(request("visit"), params);
     const options = routeOptions();
+    const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
     const result = { ok: true, updatedAt };
     rpc.mockResolvedValue({ data: result, error: null });
     vi.mocked(currentBusinessClaim).mockResolvedValueOnce(null);
     await options.command(
       api,
-      { action: "schedule", expectedUpdatedAt: updatedAt, scheduledFor: updatedAt },
+      { action: "schedule", expectedUpdatedAt: updatedAt, scheduledFor: hour },
       staff
     );
     expect(rpc).toHaveBeenLastCalledWith(
       "schedule_frontend_seen_check",
-      { p_case: id, p_expected: updatedAt, p_scheduled: updatedAt },
+      { p_case: id, p_expected: updatedAt, p_scheduled: hour },
       { get: false }
     );
     const report = {

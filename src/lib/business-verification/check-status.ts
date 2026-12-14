@@ -1,5 +1,6 @@
+import { viewingPhone } from "./seen";
 /**
- * One status per business check (CIPC registered, Seen by VerifyMzansi),
+ * One status per business check (CIPC registered, Viewed by VerifyMzansi),
  * shared by the verification hub, the dashboard "Your badges" card and the
  * business verification page so all three always agree. Pure: no reads.
  */
@@ -16,7 +17,11 @@ export type CheckCase = {
   createdAt: string;
   decidedAt: string | null;
   expiresAt: string | null;
+  callerPhone?: string | null;
+  reported?: boolean;
   seenMethod?: string | null;
+  proposedFor?: string | null;
+  needsDocuments?: boolean;
   seenScheduledFor?: string | null;
   representative?: { emailVerified: boolean } | null;
 };
@@ -53,11 +58,15 @@ export type CheckStatus = {
   linked: boolean;
   method: "video" | "visit" | null;
   /** A booked Seen check. */
+  callerPhone?: string | null;
+  reported?: boolean;
   scheduledFor: string | null;
   /** When the open request was sent. */
   submittedAt: string | null;
   /** Waiting for the owner to confirm their work email (representative route). */
   workEmail: boolean;
+  proposedFor?: string | null;
+  needsDocuments?: boolean;
   /** Owner-facing reason for the last decision, if any. */
   reason: string | null;
   /** The note our team wrote with that decision, if any. */
@@ -138,8 +147,20 @@ export function deriveCheckStatus(
       newest.representative?.emailVerified !== true;
     return {
       ...base,
-      state: newest.status === "info_requested" || workEmail ? "needs_you" : "in_review",
+      reported: newest.reported,
+      proposedFor: newest.proposedFor,
+      needsDocuments: newest.needsDocuments,
+      state:
+        newest.status === "info_requested" ||
+        newest.proposedFor ||
+        newest.needsDocuments ||
+        workEmail
+          ? "needs_you"
+          : "in_review",
       linked: newest.kind === "cipc_link" || base.linked,
+      ...(newest.seenMethod === "video" && newest.callerPhone
+        ? { callerPhone: newest.callerPhone }
+        : {}),
       scheduledFor: newest.seenScheduledFor ?? null,
       submittedAt: newest.createdAt,
       workEmail,
@@ -159,6 +180,7 @@ export function deriveCheckStatus(
     const ends = newest.expiresAt ? Date.parse(newest.expiresAt) : NaN;
     if (Number.isFinite(ends) && ends <= now)
       return { ...base, state: "expired", expiresAt: newest.expiresAt };
+    if (kind === "seen" && stickers.idReviewed) return { ...base, state: "not_started" };
     // Approved and not ended, yet no badge: it is held back until the
     // owner's ID is reviewed again.
     return { ...base, state: "paused", expiresAt: newest.expiresAt };
@@ -226,19 +248,26 @@ export function checkDetail(kind: BusinessCheckKind, status: CheckStatus): strin
   switch (status.state) {
     case "done": {
       const parts = [`Checked ${formatCheckDate(status.checkedAt)}`];
-      if (status.linked) parts.push("renews with your main company profile");
+      if (status.linked) parts.push("linked to a verified company on your account");
       else if (status.renewSoon && status.expiresAt)
         parts.push(`renew by ${formatCheckDate(status.expiresAt)}`);
       return parts.join(" · ");
     }
     case "in_review":
+      if (kind === "seen" && status.reported) return "Viewing complete · waiting for a decision";
       if (kind === "seen")
         return status.scheduledFor
-          ? `${status.method === "visit" ? "Visit" : "Video call"} booked for ${formatCheckDate(status.scheduledFor, true)}`
-          : "We'll book a time from the options you gave";
+          ? `${status.method === "visit" ? "Visit" : "Video call"} booked for ${formatCheckDate(status.scheduledFor, true)}` +
+              (status.callerPhone
+                ? " · VerifyMzansi will call from " + viewingPhone(status.callerPhone)
+                : "")
+          : "Waiting for confirmation of your requested hour";
       if (status.linked) return "We're confirming it's the same company";
       return `Sent ${formatCheckDate(status.submittedAt)} · usually 1 business day`;
     case "needs_you":
+      if (status.needsDocuments) return "Please send fresh registration and ID documents";
+      if (status.proposedFor)
+        return "Review the proposed time for " + formatCheckDate(status.proposedFor, true);
       return status.workEmail
         ? "Confirm your work email to continue"
         : "Our team needs something from you";
@@ -263,7 +292,9 @@ export function checkDetail(kind: BusinessCheckKind, status: CheckStatus): strin
     case "locked":
       return "Available once your ID is reviewed";
     case "not_started":
-      return kind === "cipc" ? "Upload your CIPC document" : "Book a short video call or visit";
+      return kind === "cipc"
+        ? "Upload your CIPC document and ID"
+        : "Book a short video call or visit";
   }
 }
 
@@ -304,6 +335,7 @@ export type BusinessCheckSummary = {
   id: string;
   name: string;
   /** False while the post is not public (pending moderation, paused, expired, sold). */
+  listing?: boolean;
   public: boolean;
   cipc: CheckStatus;
   seen: CheckStatus;

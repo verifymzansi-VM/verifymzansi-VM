@@ -6,8 +6,7 @@ const mocks = vi.hoisted(() => ({ preview: vi.fn(), rate: vi.fn() }));
 // The foundation adapter's own reads are covered in marketplace-server.test.ts.
 vi.mock("@/lib/foundation/marketplace-server", () => ({ restoredSharePreview: mocks.preview }));
 vi.mock("@/lib/utils/rate-limit", () => ({
-  checkRateLimit: mocks.rate,
-  getClientRateLimitKey: () => "203.0.113.1",
+  checkPublicReadLimit: mocks.rate,
 }));
 import { GET } from "./route";
 const id = "00000000-0000-4000-8000-000000000001";
@@ -25,7 +24,7 @@ const post = {
 describe("public social image", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.rate.mockResolvedValue({ limited: false });
+    mocks.rate.mockReturnValue({ limited: false });
   });
   it("renders a video profile card with title, price and location", async () => {
     mocks.preview.mockResolvedValue({
@@ -103,20 +102,16 @@ describe("public social image", () => {
     expect(mocks.rate).not.toHaveBeenCalled();
   });
   it("blocks render work with 429 when the client is over its limit", async () => {
-    mocks.rate.mockResolvedValue({ limited: true, retryAfter: 42 });
+    mocks.rate.mockReturnValue({ limited: true, retryAfter: 42 });
     const response = await GET(request, { params: Promise.resolve({ type: "listing", id }) });
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("42");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(mocks.preview).not.toHaveBeenCalled();
-    expect(mocks.rate).toHaveBeenCalledWith({
-      key: "203.0.113.1",
-      action: "share-preview:render",
-      degradedMode: "open",
-    });
+    expect(mocks.rate).toHaveBeenCalledWith(request, "share-preview:render", 120);
   });
-  it("still answers when the shared limiter is down (a public read fails open)", async () => {
-    mocks.rate.mockResolvedValue({ limited: false, degraded: true });
+  it("still answers when below the local public read limit", async () => {
+    mocks.rate.mockReturnValue({ limited: false });
     mocks.preview.mockResolvedValue(null);
     const response = await GET(request, { params: Promise.resolve({ type: "listing", id }) });
     expect(response.status).toBe(404);

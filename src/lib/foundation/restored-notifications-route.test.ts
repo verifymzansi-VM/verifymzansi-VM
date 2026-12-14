@@ -13,6 +13,7 @@ vi.mock("./account-context", async (original) => ({
 }));
 vi.mock("../utils/rate-limit", () => ({
   checkRateLimit: vi.fn(),
+  checkLocalRateLimit: vi.fn(() => ({ limited: false })),
   getClientRateLimitIdentity: () => ({ key: "fixture" }),
 }));
 const owner = "11111111-1111-4111-8111-111111111111",
@@ -312,6 +313,7 @@ it("says which badge a business check notice is about and what happened, and lin
         check(4, {
           check_kind: "seen",
           check_outcome: "visit_booked",
+          check_caller_phone: "+27810000001",
           check_visit_at: "2026-12-18T08:00:00+00:00",
         }),
         check(5, { check_kind: "cipc", check_outcome: "message" }),
@@ -330,22 +332,29 @@ it("says which badge a business check notice is about and what happened, and lin
   );
   expect(response.status).toBe(200);
   const shown = (await response.json()).notifications as Array<Record<string, string>>;
-  expect(shown.map((n) => n.href)).toEqual(Array(8).fill("/verification"));
+  expect(shown.map((n) => n.href)).toEqual(
+    ["seen", "cipc", "cipc", "seen", "cipc", "seen", "seen", null].map((kind) =>
+      kind ? `/dashboard/businesses/${business}/verification?check=${kind}` : "/verification"
+    )
+  );
   expect(shown.map((n) => [n.title, n.type])).toEqual([
-    ["Seen by VerifyMzansi badge approved", "success"],
+    ["Viewed by VerifyMzansi badge approved", "success"],
     ["CIPC registered check not approved", "warning"],
     ["CIPC registered badge approved", "success"],
-    ["Seen by VerifyMzansi check booked", "info"],
+    ["Viewed by VerifyMzansi check booked", "info"],
     ["Message about your CIPC registered check", "info"],
-    ["Seen by VerifyMzansi badge removed", "warning"],
-    ["Seen by VerifyMzansi booking changed", "warning"],
+    ["Viewed by VerifyMzansi badge removed", "warning"],
+    ["Viewed by VerifyMzansi booking changed", "warning"],
     ["Business verification update", "info"],
   ]);
   expect(shown[0].message).toBe(
-    "\u201cNdlovu Plumbing\u201d now shows the Seen by VerifyMzansi badge."
+    "\u201cNdlovu Plumbing\u201d now shows the Viewed by VerifyMzansi badge."
   );
   expect(shown[2].message).toContain("linked to your main company profile");
   // 10:00 in South Africa.
+  expect(shown[3].message).toContain(
+    "VerifyMzansi will call your verified number on WhatsApp from 081 000 0001"
+  );
   expect(shown[3].message).toMatch(/18 Dec 2026.*10:00 \(South African time\)/);
   expect(shown[7].message).toBe("Open verification to see the details.");
 });
@@ -388,7 +397,7 @@ it("shows the events that were email-only in the bell", async () => {
   expect(response.status).toBe(200);
   const shown = (await response.json()).notifications as Array<Record<string, string>>;
   expect(shown.map((n) => [n.title, n.href])).toEqual([
-    ["Your badge needs renewing soon", `/dashboard/businesses/${business}/verification`],
+    ["Your badge needs renewing soon", `/dashboard/businesses/${business}/verification?check=cipc`],
     ["Your paid term is ending", "/dashboard/slots"],
     ["Your free credits end soon", "/dashboard/slots"],
     ["You were added to a package team", "/dashboard/slots"],

@@ -1,6 +1,6 @@
 "use client";
 
-import { fetchLatestKycArtifact } from "@/lib/auth/kyc-metadata-fetch";
+import { nativeIdentityScopeSchema } from "@/lib/admin/native-identity-review";
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 
 import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
@@ -39,10 +39,6 @@ import {
   IdentityCheckUnavailable,
   type CaseIdentityCheck,
 } from "./identity-check-panel";
-import {
-  getCachedKycArtifactBlob,
-  setCachedKycArtifactBlob,
-} from "@/lib/utils/kyc-artifact-blob-cache";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { getKycZoomWidthClass } from "./kyc-review-constants";
 import { LIVENESS_THRESHOLD } from "@/lib/constants/verification";
@@ -133,7 +129,12 @@ interface DocumentViewerProps {
  * Enhanced KYC document comparison viewer
  * Shows ID and Selfie side-by-side for easy comparison
  */
-export function KycComparisonViewer({
+export function KycComparisonViewer(props: DocumentViewerProps) {
+  // A case change must unmount every preview and confirmation before rendering another.
+  return props.isOpen ? <ComparisonSession key={props.userId} {...props} /> : null;
+}
+
+function ComparisonSession({
   isOpen,
   userId,
   displayName,
@@ -146,6 +147,8 @@ export function KycComparisonViewer({
   onReviewStep,
   reviewableSteps = [],
 }: DocumentViewerProps) {
+  const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const [linked, setLinked] = useState(false);
   const [viewMode, setViewMode] = useState("compare");
   const [reviewChecks, setReviewChecks] = useState<string[]>([]);
   const [reviewSubjectLabel, setReviewSubjectLabel] = useState(displayName);
@@ -175,6 +178,18 @@ export function KycComparisonViewer({
     selfie: null,
   });
 
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden) onClose();
+    };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", onClose);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", onClose);
+    };
+  }, [onClose]);
+
   // Fetch metadata and load artifacts
   useEffect(() => {
     if (!isOpen || !userId) return;
@@ -183,7 +198,7 @@ export function KycComparisonViewer({
     const controller = new AbortController();
     const createdUrls: string[] = [];
     const makeObjectUrl = (blob: Blob) => {
-      if (cancelled) return null;
+      if (cancelled || document.hidden) return null;
       const url = URL.createObjectURL(blob);
       createdUrls.push(url);
       return url;
@@ -201,6 +216,8 @@ export function KycComparisonViewer({
       setIdentityCheckUnavailable(false);
       setPanelZoom({ id_doc: 1, selfie: 1 });
       setReviewChecks([]);
+      setLoaded({});
+      setLinked(false);
       setReviewSubjectLabel(displayName);
       setViewMode("compare");
 
@@ -212,6 +229,7 @@ export function KycComparisonViewer({
           body: JSON.stringify({ userId }),
         });
 
+        if (cancelled) return;
         if (!metaRes.ok) {
           const data = await metaRes.json().catch(() => ({}));
           if (data?.code === "not_found" || data?.code === "not_linked") {
@@ -226,12 +244,30 @@ export function KycComparisonViewer({
         }
 
         const meta = await metaRes.json();
-        if (!cancelled)
-          setReviewSubjectLabel(
-            typeof meta.review_subject_label === "string" ? meta.review_subject_label : displayName
-          );
-        const loadedArtifacts: Artifact[] = (meta.artifacts || []).filter(
-          (artifact: Artifact) => artifact.step_type === "id_doc" || artifact.step_type === "selfie"
+        if (cancelled) return;
+        const scope = nativeIdentityScopeSchema.safeParse(meta.foundation);
+        const sorted: Artifact[] = Array.isArray(meta.artifacts) ? meta.artifacts : [];
+        // Only display the pair represented by this one metadata response.
+        // A changed submission must reload both previews and the review checklist.
+        if (
+          sorted.length !== 2 ||
+          !scope.success ||
+          !sorted.some((a) => a.step_type === "id_doc" && a.artifact_kind === "id_front") ||
+          !sorted.some((a) => a.step_type === "selfie" && a.artifact_kind === "selfie") ||
+          sorted[0].id === sorted[1].id ||
+          sorted.some((a) => {
+            const item = nativeIdentityScopeSchema.safeParse(a.foundation);
+            return (
+              !item.success ||
+              JSON.stringify(item.data) !== JSON.stringify(scope.data) ||
+              a.review_subject_label !== meta.review_subject_label
+            );
+          })
+        ) {
+          throw new Error("Reload the claimed evidence before deciding it.");
+        }
+        setReviewSubjectLabel(
+          typeof meta.review_subject_label === "string" ? meta.review_subject_label : displayName
         );
 
         // Capture risk signals + provider results so the admin can see fraud /
@@ -242,26 +278,6 @@ export function KycComparisonViewer({
           ? meta.providerResults
           : [];
 
-        if (loadedArtifacts.length === 0) {
-          setError("No ID document or selfie uploaded yet");
-          return;
-        }
-
-        const sorted = loadedArtifacts.sort((a, b) => {
-          const order: Record<string, number> = {
-            id_doc: 0,
-            selfie: 1,
-          };
-          const stepOrder = (order[a.step_type] ?? 99) - (order[b.step_type] ?? 99);
-          if (stepOrder !== 0) {
-            return stepOrder;
-          }
-
-          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-        });
-
-        if (cancelled) return;
-        setArtifacts(sorted);
         setRiskSignals(loadedSignals);
         setProviderResults(loadedProviderResults);
         setIdentityCheck(
@@ -269,138 +285,43 @@ export function KycComparisonViewer({
         );
         setIdentityCheckUnavailable(meta.identityCheckUnavailable === true);
 
-        // Preload artifacts in parallel and reuse cached blobs when available.
-        const results = await Promise.all(
+        const urls: Record<string, string> = {};
+        const errors: Record<string, string> = {};
+        const inspected = await Promise.all(
           sorted.map(async (artifact) => {
             try {
-              let resolvedArtifact = artifact;
-
-              const initialCachedBlob = getCachedKycArtifactBlob(artifact.id);
-              if (initialCachedBlob) {
-                const objectUrl = makeObjectUrl(initialCachedBlob);
-                return {
-                  requestedId: artifact.id,
-                  resolvedArtifact: inspectedEvidenceArtifact(resolvedArtifact, initialCachedBlob),
-                  objectUrl,
-                  error: null as string | null,
-                };
-              }
-
-              let evidenceRes = await fetchStaffEvidence(`/api/admin/verification/evidence`, {
+              const response = await fetchStaffEvidence("/api/admin/verification/evidence", {
                 method: "POST",
                 signal: controller.signal,
                 headers: withCsrfHeaders({ "Content-Type": "application/json" }),
                 body: JSON.stringify(nativeEvidenceBody(artifact)),
               });
-
-              if (!evidenceRes.ok) {
-                const firstErrorData = await evidenceRes.json().catch(() => null);
-
-                if (firstErrorData?.code === "not_found") {
-                  const replacement = await fetchLatestKycArtifact<Artifact>(
-                    userId,
-                    artifact.step_type,
-                    controller.signal
-                  );
-                  if (replacement && replacement.id !== artifact.id) {
-                    resolvedArtifact = replacement;
-                    const replacementCachedBlob = getCachedKycArtifactBlob(replacement.id);
-
-                    if (replacementCachedBlob) {
-                      const objectUrl = makeObjectUrl(replacementCachedBlob);
-                      return {
-                        requestedId: artifact.id,
-                        resolvedArtifact: inspectedEvidenceArtifact(
-                          resolvedArtifact,
-                          replacementCachedBlob
-                        ),
-                        objectUrl,
-                        error: null as string | null,
-                      };
-                    }
-
-                    evidenceRes = await fetchStaffEvidence(`/api/admin/verification/evidence`, {
-                      method: "POST",
-                      signal: controller.signal,
-                      headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-                      body: JSON.stringify(nativeEvidenceBody(replacement)),
-                    });
-                  }
-                } else {
-                  return {
-                    requestedId: artifact.id,
-                    resolvedArtifact,
-                    objectUrl: null,
-                    error: getKycEvidenceErrorMessage(
-                      firstErrorData?.code,
-                      firstErrorData?.error || "Failed to load document"
-                    ),
-                  };
-                }
+              if (!response.ok) {
+                const data = await response.json().catch(() => null);
+                throw new Error(
+                  getKycEvidenceErrorMessage(data?.code, data?.error || "Failed to load document")
+                );
               }
-
-              if (evidenceRes.ok) {
-                const blob = await evidenceRes.blob();
-                resolvedArtifact = inspectedEvidenceArtifact(resolvedArtifact, blob);
-                setCachedKycArtifactBlob(resolvedArtifact.id, blob);
-                const objectUrl = makeObjectUrl(blob);
-                return {
-                  requestedId: artifact.id,
-                  resolvedArtifact,
-                  objectUrl,
-                  error: null as string | null,
-                };
-              }
-
-              const data = await evidenceRes.json().catch(() => null);
-              return {
-                requestedId: artifact.id,
-                resolvedArtifact,
-                objectUrl: null,
-                error: getKycEvidenceErrorMessage(
-                  data?.code,
-                  data?.error || "Failed to load document"
-                ),
-              };
+              if (
+                response.headers.get("X-VerifyMzansi-Actor") !==
+                metaRes.headers.get("X-VerifyMzansi-Actor")
+              )
+                throw new Error("Staff account changed. Reload this page before viewing evidence.");
+              const blob = await response.blob();
+              const result = inspectedEvidenceArtifact(artifact, blob);
+              const url = makeObjectUrl(blob);
+              if (url) urls[artifact.id] = url;
+              return result;
             } catch (e) {
-              return {
-                requestedId: artifact.id,
-                resolvedArtifact: artifact,
-                objectUrl: null,
-                error: e instanceof Error ? e.message : "Failed to load document",
-              };
+              errors[artifact.id] = e instanceof Error ? e.message : "Failed to load document";
+              return artifact;
             }
           })
         );
-
-        const nextBlobUrls: Record<string, string> = {};
-        const nextArtifactErrors: Record<string, string> = {};
-        const replacementByRequestedId = new Map<string, Artifact>();
-
-        for (const result of results) {
-          if (result.objectUrl) {
-            nextBlobUrls[result.resolvedArtifact.id] = result.objectUrl;
-          }
-          if (result.error) {
-            nextArtifactErrors[result.resolvedArtifact.id] = result.error;
-          }
-          if (!result.error) {
-            replacementByRequestedId.set(result.requestedId, result.resolvedArtifact);
-          }
-        }
-
         if (cancelled) return;
-
-        if (Object.keys(nextBlobUrls).length > 0) {
-          setBlobUrls(nextBlobUrls);
-        }
-        setArtifactErrors(nextArtifactErrors);
-
-        if (replacementByRequestedId.size > 0) {
-          setArtifacts((prev) =>
-            prev.map((existing) => replacementByRequestedId.get(existing.id) ?? existing)
-          );
-        }
+        setArtifacts(inspected);
+        setBlobUrls(urls);
+        setArtifactErrors(errors);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load documents");
       } finally {
@@ -534,21 +455,35 @@ export function KycComparisonViewer({
     return labels[type] || type;
   };
 
-  const setPanelZoomLevel = useCallback((stepType: string, targetZoom: number) => {
-    const boundedZoom = Math.min(3, Math.max(0.5, targetZoom));
-    setPanelZoom((prev) => ({
-      ...prev,
-      [stepType]: boundedZoom,
-    }));
+  const previewsReady =
+    comparisonArtifacts.length === 2 &&
+    comparisonArtifacts.every((a) => blobUrls[a.id] && loaded[a.id] && !artifactErrors[a.id]);
 
-    if (boundedZoom <= 1) {
-      const viewport = panelViewportRef.current[stepType];
-      if (viewport) {
-        viewport.scrollLeft = 0;
-        viewport.scrollTop = 0;
-      }
+  function setPanelZoomLevel(
+    stepType: string,
+    targetZoom: number,
+    point?: { x: number; y: number }
+  ) {
+    const zoom = Math.min(3, Math.max(0.5, targetZoom));
+    const targets = linked ? ["id_doc", "selfie"] : [stepType];
+    const next = { ...panelZoom };
+    for (const id of targets) {
+      next[id] = zoom;
+      const viewport = panelViewportRef.current[id];
+      if (!viewport) continue;
+      const x =
+        (viewport.scrollLeft + (id === stepType && point ? point.x : viewport.clientWidth / 2)) /
+        viewport.scrollWidth;
+      const y =
+        (viewport.scrollTop + (id === stepType && point ? point.y : viewport.clientHeight / 2)) /
+        viewport.scrollHeight;
+      requestAnimationFrame(() => {
+        viewport.scrollLeft = zoom <= 1 ? 0 : x * viewport.scrollWidth - viewport.clientWidth / 2;
+        viewport.scrollTop = zoom <= 1 ? 0 : y * viewport.scrollHeight - viewport.clientHeight / 2;
+      });
     }
-  }, []);
+    setPanelZoom(next);
+  }
 
   const handlePanelMouseDown = useCallback(
     (zoomLevel: number, e: ReactMouseEvent<HTMLDivElement>) => {
@@ -603,18 +538,26 @@ export function KycComparisonViewer({
     const artifactError = artifactErrors[artifact.id];
     const zoomLevel = panelZoom[artifact.step_type] ?? 1;
     const canZoom = artifact.content_type?.startsWith("image");
+    const markReady = () => setLoaded((prev) => ({ ...prev, [artifact.id]: true }));
+    const failedPreview = () => {
+      setReviewChecks([]);
+      setArtifactErrors((prev) => ({
+        ...prev,
+        [artifact.id]: "This photo could not be displayed.",
+      }));
+    };
 
     return (
       <Card className="h-full min-w-0 overflow-hidden">
-        <CardHeader className="p-3 pb-2">
+        <CardHeader className="p-2 pb-1 sm:p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <CardTitle className="text-base">{getStepLabel(artifact.step_type)}</CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="sr-only mt-1 text-xs text-muted-foreground sm:not-sr-only">
                 Uploaded {formatDateTime(artifact.created_at)}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
               <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex">
                 {artifact.file_size_bytes === null
                   ? "Size available after loading"
@@ -623,7 +566,7 @@ export function KycComparisonViewer({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="h-10 w-10 min-w-0 flex-1 sm:flex-none"
                 onClick={() => setPanelZoomLevel(artifact.step_type, zoomLevel - 0.25)}
                 disabled={!canZoom || zoomLevel <= 0.5}
                 aria-label={`Zoom out ${getStepLabel(artifact.step_type)}`}
@@ -631,13 +574,21 @@ export function KycComparisonViewer({
               >
                 <ZoomOut className="h-4 w-4" />
               </Button>
-              <span className="w-10 text-center text-xs text-muted-foreground">
-                {Math.round(zoomLevel * 100)}%
-              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-10 w-10 min-w-0 flex-1 sm:flex-none px-1 text-xs tabular-nums disabled:opacity-100"
+                onClick={() => setPanelZoomLevel(artifact.step_type, 1)}
+                disabled={!canZoom || zoomLevel === 1}
+                aria-label={`Reset zoom ${getStepLabel(artifact.step_type)}`}
+                title="Reset zoom"
+              >
+                <span>{Math.round(zoomLevel * 100)}%</span>
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="h-10 w-10 min-w-0 flex-1 sm:flex-none"
                 onClick={() => setPanelZoomLevel(artifact.step_type, zoomLevel + 0.25)}
                 disabled={!canZoom || zoomLevel >= 3}
                 aria-label={`Zoom in ${getStepLabel(artifact.step_type)}`}
@@ -645,32 +596,39 @@ export function KycComparisonViewer({
               >
                 <ZoomIn className="h-4 w-4" />
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPanelZoomLevel(artifact.step_type, 1)}
-                disabled={!canZoom || zoomLevel === 1}
-                aria-label={`Reset zoom ${getStepLabel(artifact.step_type)}`}
-                title="Reset zoom"
-              >
-                Reset
-              </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent className="p-2 pt-0 sm:p-3">
           {artifactError ? (
-            <div className="flex min-h-[24rem] flex-col items-center justify-center gap-3 rounded-lg border border-red-200 bg-red-50 p-6 text-center">
+            <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-center">
               <AlertTriangle className="h-8 w-8 text-destructive" />
               <p className="text-sm font-medium text-destructive">{artifactError}</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-auto whitespace-normal"
+                onClick={() => setRetryToken((n) => n + 1)}
+              >
+                Reload both photos
+              </Button>
             </div>
           ) : blobUrl ? (
             <div
-              className={`h-[36dvh] sm:h-[48dvh] overflow-auto rounded-lg bg-muted ${
+              style={{ height: viewMode === "compare" ? "clamp(31dvh, 60vw, 45dvh)" : "55dvh" }}
+              className={`overflow-auto overscroll-contain rounded-lg bg-muted ${
                 zoomLevel > 1 ? "cursor-grab active:cursor-grabbing" : ""
               }`}
               ref={(node) => {
                 panelViewportRef.current[artifact.step_type] = node;
+              }}
+              onDoubleClick={(e) => {
+                if (!canZoom) return;
+                const bounds = e.currentTarget.getBoundingClientRect();
+                setPanelZoomLevel(artifact.step_type, zoomLevel > 1 ? 1 : 2.5, {
+                  x: e.clientX - bounds.left,
+                  y: e.clientY - bounds.top,
+                });
               }}
               onMouseDown={(e) => handlePanelMouseDown(zoomLevel, e)}
               onMouseMove={handlePanelMouseMove}
@@ -678,8 +636,11 @@ export function KycComparisonViewer({
               onMouseLeave={handlePanelMouseUp}
             >
               {artifact.content_type?.startsWith("image") ? (
-                <div className="flex min-h-full items-center justify-center p-1">
-                  <div className={`relative shrink-0 ${getKycZoomWidthClass(zoomLevel)}`}>
+                <div className="h-full w-full">
+                  <div
+                    style={{ height: zoomLevel * 100 + "%" }}
+                    className={`relative mx-auto ${getKycZoomWidthClass(zoomLevel)}`}
+                  >
                     <Image
                       src={blobUrl}
                       alt={getStepLabel(artifact.step_type)}
@@ -687,14 +648,19 @@ export function KycComparisonViewer({
                       height={900}
                       unoptimized
                       draggable={false}
-                      className={`h-auto w-full max-w-none object-contain select-none pointer-events-none ${zoomLevel <= 1 ? "max-h-[35dvh] sm:max-h-[47dvh]" : ""}`}
+                      loading="eager"
+                      onLoad={markReady}
+                      onError={failedPreview}
+                      className="h-full w-full max-w-none object-contain select-none pointer-events-none"
                     />
                   </div>
                 </div>
               ) : artifact.content_type === "application/pdf" ? (
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Load completion gates approval.
                 <iframe
                   src={blobUrl}
                   title={getStepLabel(artifact.step_type)}
+                  onLoad={markReady}
                   className="h-full w-full border-0"
                 />
               ) : (
@@ -713,9 +679,10 @@ export function KycComparisonViewer({
           )}
         </CardContent>
         {onReviewStep && reviewableSteps.includes(artifact.step_type) && (
-          <div className="flex flex-wrap gap-2 border-t p-3">
+          <div className="flex flex-wrap gap-2 border-t p-2 sm:p-3">
             <Button
               size="sm"
+              className="w-full sm:w-auto"
               variant="outline"
               disabled={isLoading || disableActions}
               onClick={() => reviewArtifact(artifact, "needs_resubmission")}
@@ -724,6 +691,7 @@ export function KycComparisonViewer({
             </Button>
             <Button
               size="sm"
+              className="w-full sm:w-auto"
               variant="destructive"
               disabled={isLoading || disableActions}
               onClick={() => reviewArtifact(artifact, "rejected")}
@@ -732,13 +700,14 @@ export function KycComparisonViewer({
             </Button>
             <Button
               size="sm"
+              className="w-full sm:w-auto"
               disabled={
                 isLoading ||
                 disableActions ||
                 reviewChecks.length < 3 ||
                 !idArtifact ||
                 !selfieArtifact ||
-                comparisonArtifacts.some((a) => !blobUrls[a.id] || artifactErrors[a.id])
+                !previewsReady
               }
               onClick={() => reviewArtifact(artifact, "approved")}
             >
@@ -754,13 +723,14 @@ export function KycComparisonViewer({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-6xl h-[94dvh] max-h-[94dvh] overflow-hidden flex flex-col gap-0 p-0 sm:p-0">
         <DialogHeader className="shrink-0 border-b p-4 pr-14 text-left">
-          <div className="flex items-center justify-between w-full gap-4">
+          <div className="flex w-full items-center justify-between gap-4">
             <div className="flex-1 min-w-0">
-              <DialogTitle className="text-lg font-semibold">
+              <DialogTitle className="break-words text-base font-semibold sm:text-lg">
                 Identity Comparison: {reviewSubjectLabel}
               </DialogTitle>
               <DialogDescription className="text-sm text-muted-foreground">
-                Compare the selfie against the ID document to verify the same person.
+                Compare the ID portrait with the selfie. Drag to pan and select the percentage to
+                reset zoom.
               </DialogDescription>
             </div>
           </div>
@@ -834,9 +804,10 @@ export function KycComparisonViewer({
                 </div>
               )}
 
-              <div className="flex gap-2" aria-label="Comparison layout">
+              <div className="flex flex-wrap gap-2" aria-label="Comparison layout">
                 {[
                   ["compare", "Side by side"],
+                  ["stack", "Stacked"],
                   ["id_doc", "ID only"],
                   ["selfie", "Selfie only"],
                 ].map(([value, label]) => (
@@ -845,11 +816,28 @@ export function KycComparisonViewer({
                     size="sm"
                     variant={viewMode === value ? "default" : "outline"}
                     aria-pressed={viewMode === value}
-                    onClick={() => setViewMode(value)}
+                    onClick={() => {
+                      setViewMode(value);
+                      setLinked(false);
+                    }}
                   >
                     {label}
                   </Button>
                 ))}
+                {(viewMode === "compare" || viewMode === "stack") &&
+                  comparisonArtifacts.every((a) => a.content_type.startsWith("image/")) && (
+                    <Button
+                      size="sm"
+                      variant={linked ? "default" : "outline"}
+                      aria-pressed={linked}
+                      onClick={() => {
+                        if (!linked) setPanelZoomLevel("selfie", panelZoom.id_doc);
+                        setLinked(!linked);
+                      }}
+                    >
+                      Link zoom
+                    </Button>
+                  )}
               </div>
               <div
                 className={`grid gap-2 sm:gap-4 ${viewMode === "compare" ? "grid-cols-2" : "grid-cols-1"}`}
@@ -933,7 +921,12 @@ export function KycComparisonViewer({
 
         {/* Action buttons footer */}
         {!loading && !error && comparisonArtifacts.length > 0 && (
-          <div className="shrink-0 border-t bg-background p-3 flex flex-wrap items-center justify-end gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-background p-3">
+            {onReviewStep && (
+              <span className="mr-auto text-sm text-muted-foreground" role="status">
+                {reviewChecks.length} of 3 checks complete
+              </span>
+            )}
             <Button variant="outline" onClick={onClose} disabled={isLoading || disableActions}>
               Cancel
             </Button>
@@ -963,7 +956,7 @@ export function KycComparisonViewer({
                   reviewChecks.length < 3 ||
                   !idArtifact ||
                   !selfieArtifact ||
-                  comparisonArtifacts.some((a) => !blobUrls[a.id] || artifactErrors[a.id])
+                  !previewsReady
                 }
               >
                 {isLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}

@@ -28,14 +28,16 @@ const IMAGE_TYPES = [
   "image/heif",
 ];
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
-/** HEIC/HEIF are accepted by the file-picker but converted client-side to JPEG before upload. */
+/** HEIC/HEIF are kept in validation (drag-drop / Files app fallback) but omitted from ALL_ACCEPT
+ * so iOS Safari's Photos picker natively hardware-converts HEIC → JPEG instead of downloading heic2any. */
 const HEIC_TYPES = new Set(["image/heic", "image/heif"]);
 /**
  * The server only stores JPEG, PNG and WebP (it re-encodes every photo), so
  * GIF (first frame) and AVIF are converted to WebP in the browser first.
  */
 const WEBP_CONVERT_TYPES = new Set(["image/gif", "image/avif"]);
-const ALL_ACCEPT = [...IMAGE_TYPES, ...VIDEO_TYPES].join(",");
+const PICKER_IMAGE_TYPES = IMAGE_TYPES.filter((type) => !HEIC_TYPES.has(type));
+const ALL_ACCEPT = [...PICKER_IMAGE_TYPES, ...VIDEO_TYPES].join(",");
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
 /** A larger phone original is accepted only to be converted; the stored file stays within 50 MB. */
 const MAX_VIDEO_SIZE = MAX_VIDEO_ORIGINAL_BYTES;

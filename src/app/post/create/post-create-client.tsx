@@ -22,6 +22,7 @@ import { buildPostCategoryHref } from "@/app/post/_lib/post-access";
 import { normalizeAccountVerificationStatus } from "@/lib/account/compat";
 import { cn } from "@/lib/utils";
 import type { AccountVerificationStatus } from "@/types/enums";
+import "@/styles/post-create.css";
 
 type OptionId = "listing" | "business" | "stay" | "event";
 

@@ -97,6 +97,64 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Video bookings, 12 December 2026
+
+The owner approved the release on 13 December. Apply
+`20261212205735_viewed_bookings.sql` before the website deploys. It adds the
+four commands checked by the deployment preflight and leaves existing responses
+unchanged. Apply `20261213062205_activate_viewed_bookings.sql` immediately after
+the updated website is live. It activates the new booking fields, notifications,
+queues and approval rules. Older readers reject the new fields. Check each step
+against a local schema replay. Before opening bookings, a senior reviewer adds
+the team’s WhatsApp numbers under Video calls & visits. Test ownership and use
+dedicated team phones only. For each hour, video capacity is limited by both the
+available numbers and the active staff who can claim and review evidence. Staff
+choose the outgoing line on the booking. Changing the confirmed line before the
+appointment sends a new notice. The confirmation, email and appointment show the
+same number. The verifier opens WhatsApp on the matching team device. One-hour
+slots start at 10:00 through 16:00 SAST within 30 days. Requests and proposals
+reserve capacity.
+
+Verify using the business verification and business check retention suites. A
+new business approval can move to a matching repost by the same owner after
+deletion. The original expiry stays in force. Item approvals remain tied to the
+post and its reviewed content. Existing approvals stay on their post. Pending
+legacy video reports without a selfie comparison need a fresh call.
+
+## CIPC BizPortal review, 12 December 2026
+
+The BizPortal review update was applied before merge, after the business
+verification update below. See the applied register. The two replacement
+functions keep the same arguments and response shapes. Reviewers compare the
+submitted documents with BizPortal and confirm the live status. The submitted
+PDF supplies the registered name, director match and office. Rejections require
+a note visible to the applicant. Prior staff copies remain available on decided
+cases during the existing review window.
+
+Run the business verification and business check retention suites locally.
+
+## Business verification, 12 December 2026
+
+The deployment preflight checks for the four new commands. Apply the update
+before deploying the website in a coordinated maintenance window. Older
+verification screens may be unavailable until the website update completes. See
+the applied register for the production record.
+
+- Backfill current independent companies. The account holds the registration,
+  company name, role and expiry independently of a post. A staff decision still
+  confirms each link. Account closure clears the reusable company records.
+- Require fresh evidence for independent approvals. Applicants with an older
+  pending request that lacks ID files can cancel and reapply. The existing
+  private evidence worker collects files 30 days from upload or earlier,
+  including pending files. Legal and fraud holds still defer physical deletion.
+  Confirm worker health and deletion receipts after rollout.
+- Video calls start enabled. Senior staff open cities in Admin → Verify
+  businesses → Visits. Subscribers get one in-app notice. One-hour appointments
+  run from 10:00 to 17:00 South African time, up to 30 days ahead.
+- Local coverage includes `scripts/test-foundation-business-verification.mjs`
+  and the business check retention suite. Test the full upload and deletion
+  cycle with synthetic documents in staging before release.
+
 ## Main button, app links and "T. Dlamini" names, 11 December 2026
 
 `20261211213000_main_button_and_surname_names.sql` is pending (see the applied
@@ -10630,5 +10688,30 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (one member joined in between), no problem rows; production fingerprint after
   it (fingerprint.sql, read-only, 00:38 UTC) matched the full replay (except the
   known schema grant difference)
+
+- `20261212152416_business_verification.sql`: applied 2026-12-12 19:42 UTC; with
+  owner approval, after PR #530 merged and before the website deployed. The
+  first deployment stopped at the runtime checks. Applied the complete file as a
+  single transaction through the Supabase connector. The read-only schema
+  fingerprint matched the previous release before and the full replay after,
+  allowing for the known schema grant difference.
+
+- `20261212203425_cipc_bizportal_review.sql`: applied 2026-12-13 00:41 UTC; with
+  owner approval, through the Supabase connector in one transaction before PR
+  #532 merged. The production fingerprint matched the previous release before
+  application and the full replay afterwards, allowing for the known schema
+  grant difference.
+
+- `20261212205735_viewed_bookings.sql`: applied 2026-12-13 06:42 UTC; with owner
+  approval, through the Supabase connector in one transaction before PR #534
+  merged. The production fingerprint matched the previous release before
+  application and the intermediate replay afterwards, allowing for the known
+  schema grant difference.
+
+- `20261213062205_activate_viewed_bookings.sql`: applied 2026-12-13 07:30 UTC;
+  with owner approval, through the Supabase connector in one transaction after
+  PR #534 deployed. The production fingerprint matched the intermediate replay
+  before application and the full replay afterwards, allowing for the known
+  schema grant difference.
 
 <!-- applied-register:end -->

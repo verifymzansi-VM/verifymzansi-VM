@@ -35,8 +35,9 @@ const cspReportSchema = z
  * POST /api/csp-report
  *
  * Receives Content-Security-Policy violation reports from the browser.
- * Accepts both `application/csp-violation-report` (CSP Level 2)
- * and `application/reports+json` (Reporting API v1).
+ * Accepts `application/csp-report` (WebKit/Safari and CSP Level 2),
+ * `application/csp-violation-report`, `application/reports+json`
+ * (Reporting API v1), and `application/json`.
  */
 export async function POST(request: NextRequest) {
   // Rate-limit to prevent log flooding from a single IP
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
 
   const contentType = request.headers.get("content-type") ?? "";
   if (
+    !contentType.includes("application/csp-report") &&
     !contentType.includes("application/csp-violation-report") &&
     !contentType.includes("application/reports+json") &&
     !contentType.includes("application/json")
@@ -68,13 +70,32 @@ export async function POST(request: NextRequest) {
 
   let report: unknown = parsed;
   if (Array.isArray(parsed)) {
-    const firstReport = parsed[0];
+    const firstReport =
+      parsed.find(
+        (entry) =>
+          entry && typeof entry === "object" && "body" in entry && typeof entry.body === "object"
+      ) ?? parsed[0];
     report =
       firstReport && typeof firstReport === "object" && "body" in firstReport
         ? (firstReport as Record<string, unknown>).body
         : firstReport;
   } else if (parsed && typeof parsed === "object" && "csp-report" in parsed) {
     report = (parsed as Record<string, unknown>)["csp-report"];
+  }
+
+  // Normalize W3C Reporting API v1 camelCase CSP fields (sent by Safari/WebKit
+  // and modern Chromium with `application/reports+json`) to legacy kebab-case keys.
+  if (report && typeof report === "object" && !Array.isArray(report)) {
+    const raw = report as Record<string, unknown>;
+    report = {
+      ...raw,
+      "blocked-uri": raw["blocked-uri"] ?? raw.blockedURL,
+      "violated-directive": raw["violated-directive"] ?? raw.effectiveDirective,
+      "document-uri": raw["document-uri"] ?? raw.documentURL,
+      "effective-directive": raw["effective-directive"] ?? raw.effectiveDirective,
+      "source-file": raw["source-file"] ?? raw.sourceFile,
+      "line-number": raw["line-number"] ?? raw.lineNumber,
+    };
   }
 
   const parsedReport = cspReportSchema.safeParse(report);

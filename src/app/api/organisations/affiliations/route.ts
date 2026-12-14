@@ -11,12 +11,23 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * only where an organisation actually funds the visibility.
  */
 export async function GET(request: NextRequest) {
-  const ids = (request.nextUrl.searchParams.get("ids") ?? "")
-    .split(",")
-    .map((id) => id.trim())
-    .filter((id) => UUID.test(id))
+  const ids = [
+    ...new Set(
+      (request.nextUrl.searchParams.get("ids") ?? "")
+        .split(",")
+        .map((id) => id.trim())
+        .filter((id) => UUID.test(id))
+    ),
+  ]
+    .sort()
     .slice(0, 100);
-  if (ids.length === 0) return NextResponse.json({ affiliations: [] });
+  if (ids.length === 0)
+    return NextResponse.json(
+      { affiliations: [] },
+      {
+        headers: { "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300" },
+      }
+    );
   return handlePublicOrganisationRead(request, async (api) => ({
     affiliations: await readRestoredBusinessAffiliations(api, ids),
   }));

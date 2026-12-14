@@ -16,6 +16,7 @@
  * 2-second keyframes; AAC sound copied, other sound encoded as AAC 128 kbps;
  * faststart. The caller checks the output against the keep rule.
  */
+import { MAX_VIDEO_UPLOAD_BYTES } from "@/lib/media/upload-policy";
 import type { VideoFileFacts } from "@/lib/media/video-length";
 
 export interface TranscodeOptions {
@@ -32,8 +33,8 @@ export interface TranscodeOptions {
 }
 
 /** Converted size: long edge 1280, short edge 720, never upscaled. */
-export const MAX_CONVERTED_LONG_EDGE = 1280;
-export const MAX_CONVERTED_SHORT_EDGE = 720;
+const MAX_CONVERTED_LONG_EDGE = 1280;
+const MAX_CONVERTED_SHORT_EDGE = 720;
 /** The highest video bitrate of a conversion (finding 268: 3 Mbps made files bigger). */
 export const MAX_CONVERTED_BITS_PER_SECOND = 2_000_000;
 /** Clips up to this long use the sharper (slower) preset. */
@@ -106,6 +107,9 @@ export function transcodeArguments(
     "-g",
     "60",
     ...(facts?.audio === "aac" ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "128k"]),
+    // Safety ceiling matching the stored-video limit so WASM never emits an oversize MP4.
+    "-fs",
+    String(MAX_VIDEO_UPLOAD_BYTES),
     "-movflags",
     "+faststart",
   ];
@@ -221,7 +225,14 @@ export async function transcodeVideo(file: File, options: TranscodeOptions): Pro
       // Best-effort cleanup
     }
 
-    const blobPart: BlobPart = typeof data === "string" ? data : new Uint8Array(data);
+    // Avoid copying up to 50 MB into a second Uint8Array when readFile already returned
+    // a standard ArrayBuffer-backed view (only copy if backed by SharedArrayBuffer).
+    const blobPart: BlobPart =
+      typeof data === "string"
+        ? data
+        : data.buffer instanceof ArrayBuffer
+          ? (data as Uint8Array<ArrayBuffer>)
+          : new Uint8Array(data);
     const output = new File([blobPart], withMp4Extension(file.name), {
       type: "video/mp4",
       lastModified: Date.now(),

@@ -100,17 +100,11 @@ export const OPENAPI_RETRY_INTERVAL_MS = 30 * 1000;
 /** Deadline for the OpenAPI root request itself, under the health route's own
  * 5 s answer deadline. */
 const OPENAPI_REQUEST_TIMEOUT_MS = 4 * 1000;
-/** An in-flight root check older than this is treated as failed. On Workers a
- * request that ends first cancels the fetch and its timer, so the shared
- * promise may never settle. */
-export const OPENAPI_IN_FLIGHT_LIMIT_MS = 20 * 1000;
 
-type InFlight = { promise: Promise<unknown>; startedAt: number };
 type OpenapiState = {
   url: string;
   good?: { body: unknown; checkedAt: number };
   failure?: { error: unknown; failedAt: number };
-  inFlight?: InFlight;
 };
 let openapiState: OpenapiState | undefined;
 
@@ -119,47 +113,32 @@ export function resetFoundationGatewayCache() {
   openapiState = undefined;
 }
 
-function throttledOpenapi(url: string, run: () => Promise<unknown>): Promise<unknown> {
+async function throttledOpenapi(url: string, run: () => Promise<unknown>): Promise<unknown> {
   if (openapiState?.url !== url) openapiState = { url };
   const state = openapiState;
   const now = Date.now();
-  if (state.good && now - state.good.checkedAt < OPENAPI_CHECK_INTERVAL_MS)
-    return Promise.resolve(state.good.body);
-  if (state.inFlight) {
-    if (now - state.inFlight.startedAt < OPENAPI_IN_FLIGHT_LIMIT_MS) return state.inFlight.promise;
-    // Abandoned: drop it and count it as a failure from when it started.
-    state.good = undefined;
-    state.failure = {
-      error: new Error("Foundation service API exposure or credential check failed"),
-      failedAt: state.inFlight.startedAt,
-    };
-    state.inFlight = undefined;
+  if (state.good && now - state.good.checkedAt < OPENAPI_CHECK_INTERVAL_MS) {
+    return state.good.body;
   }
-  if (state.failure && now - state.failure.failedAt < OPENAPI_RETRY_INTERVAL_MS)
-    return Promise.reject(state.failure.error);
-  const entry: InFlight = { promise: Promise.resolve(), startedAt: now };
-  // A settlement that arrives after the entry was dropped changes nothing.
-  const current = () => state.inFlight === entry;
-  entry.promise = run().then(
-    (body) => {
-      if (current()) {
-        state.good = { body, checkedAt: Date.now() };
-        state.failure = undefined;
-        state.inFlight = undefined;
-      }
-      return body;
-    },
-    (error: unknown) => {
-      if (current()) {
-        state.good = undefined;
-        state.failure = { error, failedAt: Date.now() };
-        state.inFlight = undefined;
-      }
-      throw error;
+  if (state.failure && now - state.failure.failedAt < OPENAPI_RETRY_INTERVAL_MS) {
+    throw state.failure.error;
+  }
+  // Each cache miss runs its own request-scoped probe rather than sharing an
+  // in-flight I/O promise across requests (Cloudflare Workers I/O isolation).
+  try {
+    const body = await run();
+    if (openapiState === state) {
+      state.good = { body, checkedAt: Date.now() };
+      state.failure = undefined;
     }
-  );
-  state.inFlight = entry;
-  return entry.promise;
+    return body;
+  } catch (error) {
+    if (openapiState === state) {
+      state.good = undefined;
+      state.failure = { error, failedAt: Date.now() };
+    }
+    throw error;
+  }
 }
 
 /** The same checks as verifyFoundationGateway, for the deep health check. The
@@ -167,10 +146,10 @@ function throttledOpenapi(url: string, run: () => Promise<unknown>): Promise<unk
  * costly, so it runs at most once per OPENAPI_CHECK_INTERVAL_MS and its last
  * good body is reused. A failure is never cached as good: it is retried no
  * sooner than OPENAPI_RETRY_INTERVAL_MS, and until then the last failure is
- * reported. Concurrent callers share one in-flight root request, which has its
- * own OPENAPI_REQUEST_TIMEOUT_MS deadline and is treated as failed once older
- * than OPENAPI_IN_FLIGHT_LIMIT_MS. The public
- * read and the hidden-schema probes run on every call. */
+ * reported. Each cache miss runs its own request-scoped probe with an
+ * OPENAPI_REQUEST_TIMEOUT_MS deadline (never sharing I/O promises across
+ * Cloudflare Workers requests). The public read and the hidden-schema probes
+ * run on every call. */
 export async function verifyFoundationGatewayThrottled(
   environment: Readonly<Record<string, string | undefined>>,
   fetcher: typeof fetch = createTimeoutFetch()

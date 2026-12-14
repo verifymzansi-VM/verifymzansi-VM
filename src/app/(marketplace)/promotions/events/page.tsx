@@ -158,6 +158,7 @@ export default async function EventsPage() {
                             (event.video_thumbnail as string | null) ||
                             (event.photos as string[] | null)?.[0]
                           }
+                          isVideo={Boolean((event.videos as string[] | null)?.[0])}
                           posterUrl={
                             (event.video_thumbnail as string | null) ||
                             (event.photos as string[] | null)?.[0] ||
@@ -215,6 +216,7 @@ export default async function EventsPage() {
                 price: event.price_cents ?? null,
                 negotiable: event.price_negotiable as boolean,
                 imageUrl: videos?.[0] || (event.video_thumbnail as string | null) || photos?.[0],
+                isVideo: Boolean(videos?.[0]),
                 posterUrl: videos?.[0]
                   ? (event.video_thumbnail as string | null) || photos?.[0] || undefined
                   : undefined,

@@ -155,7 +155,7 @@ const AREA = {
   icon: MapPin,
   name: "Your area",
   description:
-    "Pick your province and town; you need it to post. We don't check it: we only confirm a place during a Seen by VerifyMzansi visit.",
+    "Pick your province and town; you need it to post. We don't check it: we only confirm a place during a Viewed by VerifyMzansi visit.",
 };
 
 const BADGE_KINDS: TrustPatchKind[] = ["id", "cipc", "seen"];

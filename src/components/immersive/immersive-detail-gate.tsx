@@ -68,6 +68,7 @@ export function ImmersiveDetailGate({
   initialSlide: FeedSlide;
   children: ReactNode;
 }) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const classicRef = useRef<HTMLDivElement>(null);
   // Decided in the first browser render, before any child effect reads it.
   // Never rendered, so it cannot cause a hydration mismatch.
@@ -85,6 +86,9 @@ export function ImmersiveDetailGate({
   useIsomorphicLayoutEffect(() => {
     const query = window.matchMedia(IMMERSIVE_MIN_WIDTH_QUERY);
     if (query.matches) {
+      // Reserve viewport height BEFORE hiding classic content so sibling footers
+      // never shift into the desktop viewport (even under .desktop-page-scale).
+      wrapperRef.current?.classList.add("min-h-[200vh]");
       // Hide synchronously so the classic player never starts behind the viewer.
       classicRef.current?.setAttribute("hidden", "");
       setMode("immersive");
@@ -126,6 +130,7 @@ export function ImmersiveDetailGate({
 
   const fallBack = useCallback(() => {
     fellBack.current = true;
+    wrapperRef.current?.classList.remove("min-h-[200vh]");
     classicRef.current?.removeAttribute("hidden");
     setMode("classic");
     // The classic page counts once it has been visible for two seconds.
@@ -140,12 +145,19 @@ export function ImmersiveDetailGate({
 
   return (
     <ClassicSuppressionProvider value={isSuppressed}>
-      <div
-        ref={classicRef}
-        data-immersive-pending={mode === "pending" ? "" : undefined}
-        hidden={mode === "immersive"}
-      >
-        {children}
+      <div ref={wrapperRef} className={mode === "immersive" ? "min-h-[200vh]" : undefined}>
+        <div
+          ref={classicRef}
+          data-immersive-pending={mode === "pending" ? "" : undefined}
+          hidden={mode === "immersive"}
+        >
+          {children}
+        </div>
+        {/* Keep main-column height while the portaled viewer covers the screen so
+            the sibling footer never jumps upward into the viewport (CLS). */}
+        {mode === "immersive" ? (
+          <div aria-hidden="true" data-immersive-spacer className="min-h-[200vh]" />
+        ) : null}
       </div>
       {mode === "immersive"
         ? createPortal(

@@ -239,4 +239,25 @@ describe("auth session request races", () => {
     await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
     expect(useAuthStore.getState().user).toBeNull();
   });
+
+  it("deduplicates concurrent useAuth consumers and ignores INITIAL_SESSION", async () => {
+    getUser.mockResolvedValue({ data: { user: user("dedup") } });
+    fetchFoundationAccountSession.mockResolvedValue(account("dedup"));
+    const first = renderHook(() => useAuth());
+    const second = renderHook(() => useAuth());
+    const third = renderHook(() => useAuth());
+    await waitFor(() => expect(useAuthStore.getState().user?.id).toBe("dedup"));
+    expect(getUser).toHaveBeenCalledTimes(1);
+    expect(fetchFoundationAccountSession).toHaveBeenCalledTimes(1);
+    expect(onAuthStateChange).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      authChanged("INITIAL_SESSION", { user: user("dedup") } as unknown as Session);
+    });
+    expect(getUser).toHaveBeenCalledTimes(1);
+
+    first.unmount();
+    second.unmount();
+    third.unmount();
+  });
 });

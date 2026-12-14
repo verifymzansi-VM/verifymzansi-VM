@@ -292,6 +292,16 @@ export function ShowroomCardCarousel({
   const focusHeldRef = useRef(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isHalfVisible, setIsHalfVisible] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+
+  useLayoutEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsCompactViewport(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
 
   /* ── Drag / pointer state ──────────────────────────────── */
   const [isDragging, setIsDragging] = useState(false);
@@ -1061,12 +1071,23 @@ export function ShowroomCardCarousel({
         {/* Absolutely positioned coverflow cards */}
         {carouselItems.map((item, i) => {
           const offset = signedOffset(i);
+          const maxVisibleDepth = sideCards ?? (isCompactViewport ? 1 : split ? 2 : 3);
+          // Only mount media for visible slides at initial paint so stacked
+          // offscreen cards (opacity: 0) do not download High-priority images
+          // inside the hero viewport. Once the visitor interacts or the stack
+          // advances, preload one full slide ahead for seamless swipes.
+          const mediaWindow =
+            interacted || isDragging || activeIndex !== 0 ? maxVisibleDepth + 1 : maxVisibleDepth;
+          const shouldLoadMedia = Math.abs(offset) <= mediaWindow;
           const itemIsVideo = isVideoItem(item);
           // A video without a cover shows the card's logo placeholder (no media URL).
           const sideMediaFallback = item.posterUrl ?? (itemIsVideo ? undefined : item.mediaUrl);
           const activeVideoNeedsCover = offset === 0 && itemIsVideo && !item.posterUrl;
           const cardMediaUrl =
             offset === 0 && !activeVideoNeedsCover ? item.mediaUrl : sideMediaFallback;
+          const renderedMediaUrl = shouldLoadMedia ? cardMediaUrl : undefined;
+          const renderedPosterUrl = shouldLoadMedia ? item.posterUrl : undefined;
+          const renderedLogoUrl = shouldLoadMedia ? item.logoUrl : undefined;
 
           return (
             <div
@@ -1105,10 +1126,10 @@ export function ShowroomCardCarousel({
                 viewSurface={surface}
                 title={item.title}
                 location={item.location}
-                mediaUrl={cardMediaUrl}
-                isVideo={itemIsVideo && cardMediaUrl === item.mediaUrl}
-                posterUrl={item.posterUrl}
-                logoUrl={item.logoUrl}
+                mediaUrl={renderedMediaUrl}
+                isVideo={itemIsVideo && renderedMediaUrl === item.mediaUrl}
+                posterUrl={renderedPosterUrl}
+                logoUrl={renderedLogoUrl}
                 eyebrow={item.eyebrow}
                 statusLabel={item.statusLabel}
                 statusClassName={item.statusClassName}

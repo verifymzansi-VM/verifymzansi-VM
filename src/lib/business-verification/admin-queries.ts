@@ -5,7 +5,7 @@ import type { RegisteredOfficeView } from "./public";
 export const QUEUE_TABS = [
   { key: "review", label: "CIPC" },
   { key: "representatives", label: "Representatives" },
-  { key: "visits", label: "Visits" },
+  { key: "visits", label: "Video calls & visits" },
   { key: "conflicts", label: "Conflicts" },
   { key: "renewals", label: "Renewals" },
   { key: "exceptions", label: "Second review" },
@@ -50,6 +50,8 @@ export type CaseDetail = {
   } | null;
   owner: {
     displayName: string | null;
+    bio?: string | null;
+    joinedAt?: string | null;
     legalName: string | null;
     idReviewed: boolean;
     hasIdHash: boolean;

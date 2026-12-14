@@ -25,7 +25,11 @@ const seen = z.strictObject({
   method,
   city: z.string().max(80).nullable(),
 });
-async function readPublicBusinessSeen(api: FoundationPublicApi, ids: string[], withExpiry = false) {
+export async function readPublicBusinessSeen(
+  api: FoundationPublicApi,
+  ids: string[],
+  withExpiry = false
+) {
   if (!ids.length)
     return new Map<
       string,
@@ -75,17 +79,26 @@ async function readPublicBusinessSeen(api: FoundationPublicApi, ids: string[], w
 
 /** Current public CIPC and Seen stickers per business. `withExpiry` also returns
  * cipc_expires_at and seen_expires_at, for callers that recheck expiry with
- * toPublicVerification. */
+ * toPublicVerification. `cipcIds` optionally restricts the CIPC lookup (for
+ * example, excluding Market listings that only carry Seen stickers). */
 export async function readPublicBusinessStickers(
   api: FoundationPublicApi,
   ids: string[],
-  { withExpiry = false }: { withExpiry?: boolean } = {}
+  { withExpiry = false, cipcIds }: { withExpiry?: boolean; cipcIds?: string[] } = {}
 ) {
   if (!ids.length) return new Map<string, object>();
   const allowed = new Set(z.array(z.uuid()).max(100).parse(ids));
+  const cipcAllowed =
+    cipcIds === undefined ? allowed : new Set(z.array(z.uuid()).max(100).parse(cipcIds));
   const [seen, cipc] = await Promise.all([
     readPublicBusinessSeen(api, [...allowed], withExpiry),
-    api.rpc("get_public_frontend_business_cipc", { p_post_ids: [...allowed] }, { get: false }),
+    cipcAllowed.size > 0
+      ? api.rpc(
+          "get_public_frontend_business_cipc",
+          { p_post_ids: [...cipcAllowed] },
+          { get: false }
+        )
+      : Promise.resolve({ data: [], error: null }),
   ]);
   if (cipc.error) throw new Error("Current CIPC stickers could not be loaded");
   const items = z
@@ -104,7 +117,7 @@ export async function readPublicBusinessStickers(
     .max(100)
     .parse(cipc.data);
   if (
-    items.some((item) => !allowed.has(item.business_id)) ||
+    items.some((item) => !cipcAllowed.has(item.business_id)) ||
     new Set(items.map((i) => i.business_id)).size !== items.length
   )
     throw new Error("Business sticker response changed");
@@ -134,7 +147,21 @@ export async function readMyBusinessChecks(api: FoundationAuthenticatedApi, busi
   return settleStaffCommand(
     Promise.resolve(response),
     z.strictObject({
-      business: z.strictObject({ id: z.literal(businessId), name: z.string().nullable() }),
+      business: z.strictObject({
+        id: z.literal(businessId),
+        name: z.string().nullable(),
+        kind: z.enum(["business", "listing"]).optional(),
+      }),
+      visits: z
+        .strictObject({
+          city: z.string().nullable(),
+          available: z.boolean(),
+          address: z.string().max(300).nullable(),
+          alert: z.boolean(),
+          videoUnavailable: z.array(date).max(217).optional(),
+          unavailable: z.array(date).max(217).optional(),
+        })
+        .optional(),
       stickers: z.strictObject({
         idReviewed: z.boolean(),
         seen: seen.nullable(),
@@ -164,8 +191,18 @@ export async function readMyBusinessChecks(api: FoundationAuthenticatedApi, busi
             createdAt: date,
             decidedAt: date.nullable(),
             expiresAt: date.nullable(),
+            reported: z.boolean().optional(),
+            requestedFor: date.nullable().optional(),
+            proposedFor: date.nullable().optional(),
+            updatedAt: date.optional(),
+            needsDocuments: z.boolean().optional(),
             seenMethod: method.nullable(),
             seenScheduledFor: date.nullable(),
+            callerPhone: z
+              .string()
+              .regex(/^[+]27[1-9][0-9]{8}$/)
+              .nullable()
+              .optional(),
             representative: z
               .strictObject({
                 email: z.email().max(254).nullable(),
@@ -223,6 +260,10 @@ export async function currentBusinessClaim(
 
 const count = z.number().int().nonnegative();
 const row = z.strictObject({
+  method: method.optional(),
+  appointment: date.nullable().optional(),
+  stage: z.enum(["requested", "proposed", "booked", "review"]).optional(),
+  assignedToMe: z.boolean().optional(),
   id: z.uuid(),
   kind: businessKind,
   route: cipcRoute.nullable(),
@@ -244,6 +285,17 @@ export function readStaffSeenQueue(api: FoundationAuthenticatedApi, actor: strin
     api.rpc("get_frontend_business_review_queue", { p_tab: tab }, { get: false }),
     z.strictObject({
       actor_id: z.literal(actor),
+      lines: z.array(z.string().regex(/^[+]27[1-9][0-9]{8}$/)).optional(),
+      cities: z
+        .array(
+          z.strictObject({
+            id: z.string(),
+            label: z.string(),
+            enabled: z.boolean(),
+            waiting: count,
+          })
+        )
+        .optional(),
       counts: z.strictObject({
         review: count,
         representatives: count,
@@ -273,7 +325,7 @@ const visitReport = z.strictObject({
   identityConfirmed: z.boolean(),
   signage: z.boolean(),
   productsSeen: z.string().max(500),
-  premisesType: z.enum(PREMISES_TYPES),
+  premisesType: z.enum(PREMISES_TYPES).nullable(),
   notes: z.string().max(1000).nullable(),
   city: z.string().max(80).nullable(),
 });
@@ -309,8 +361,22 @@ export function readStaffSeenCase(api: FoundationAuthenticatedApi, id: string) {
           method,
           address: z.string().max(300).nullable(),
           slots: z.array(z.string().max(80)).max(3).nullable(),
+          postKind: z.enum(["listing", "business"]).optional(),
+          unavailable: z.array(date).max(217).optional(),
+          callerPhone: z
+            .string()
+            .regex(/^[+]27[1-9][0-9]{8}$/)
+            .nullable()
+            .optional(),
+          lines: z.array(z.string().regex(/^[+]27[1-9][0-9]{8}$/)).optional(),
+          callPhone: z
+            .string()
+            .regex(/^\+27[0-9]{9}$/)
+            .nullable()
+            .optional(),
           assignedTo: z.uuid().nullable(),
           scheduledFor: date.nullable(),
+          proposedFor: date.nullable().optional(),
           photos: z.array(visitPhotoReceipt).max(12),
           report: visitReport.nullable(),
         }),

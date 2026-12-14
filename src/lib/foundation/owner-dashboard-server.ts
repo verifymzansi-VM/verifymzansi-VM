@@ -12,10 +12,22 @@ import { readIntroTrial, restoredTrialClaim } from "./intro-trial";
 import { restoredPostEngagement } from "./marketplace-server";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 
-export const readRestoredOwnerDashboard = cache(async (accountId: string) => {
+/** Lightweight dashboard snapshot for layout badges (avoids N+1 deletion dates,
+ * intro trial, and engagement totals on non-overview dashboard sub-routes). */
+export const readRestoredOwnerDashboardSnapshot = cache(async (accountId: string) => {
   const current = await readFoundationServerSession();
   if (current.user.id !== accountId) throw new Error("Dashboard account changed");
   const snapshot = await readFoundationOwnerDashboard(current.api, accountId);
+  return {
+    current,
+    snapshot,
+    verificationSteps: dashboardVerificationSteps(snapshot),
+  };
+});
+
+export const readRestoredOwnerDashboard = cache(async (accountId: string) => {
+  const { current, snapshot, verificationSteps } =
+    await readRestoredOwnerDashboardSnapshot(accountId);
   const rawPosts = dashboardPosts(snapshot);
   const [posts, introTrial, engagement] = await Promise.all([
     withDeletionDates(current.api, rawPosts),
@@ -29,7 +41,7 @@ export const readRestoredOwnerDashboard = cache(async (accountId: string) => {
   return {
     snapshot,
     profile: presentedDashboardProfile(snapshot, current.account, current.user),
-    verificationSteps: dashboardVerificationSteps(snapshot),
+    verificationSteps,
     posts,
     introTrial,
     engagement,

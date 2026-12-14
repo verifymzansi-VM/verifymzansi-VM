@@ -5,6 +5,9 @@ type RealtimeClient = Pick<SupabaseClient, "channel" | "removeChannel" | "realti
 type Subscription = {
   token: string;
   listeners: Set<() => void>;
+  statusListeners: Set<(connected: boolean) => void>;
+  hasSubscribed: boolean;
+  connected: boolean;
   ready: Promise<void>;
   channel?: ReturnType<RealtimeClient["channel"]>;
 };
@@ -20,7 +23,8 @@ export async function subscribeFoundationOwnerInbox(
   client: RealtimeClient,
   accountId: string,
   accessToken: string,
-  onChange: () => void
+  onChange: () => void,
+  onStatus?: (connected: boolean) => void
 ) {
   const topic = foundationOwnerInboxTopic(accountId);
   let topics = subscriptions.get(client);
@@ -30,7 +34,14 @@ export async function subscribeFoundationOwnerInbox(
   }
   let current = topics.get(topic);
   if (!current) {
-    current = { token: accessToken, listeners: new Set(), ready: Promise.resolve() };
+    current = {
+      token: accessToken,
+      listeners: new Set(),
+      statusListeners: new Set(),
+      hasSubscribed: false,
+      connected: false,
+      ready: Promise.resolve(),
+    };
     topics.set(topic, current);
     const entry = current;
     entry.ready = (async () => {
@@ -42,8 +53,22 @@ export async function subscribeFoundationOwnerInbox(
             for (const listener of entry.listeners) listener();
           })
           .subscribe((status) => {
-            // Catch changes between the server render and the channel join.
-            if (status === "SUBSCRIBED") for (const listener of entry.listeners) listener();
+            if (status === "SUBSCRIBED") {
+              // Skip initial mount double-fetch (callers already read on mount);
+              // revalidate only when recovering from a dropped channel.
+              const isReconnect = entry.hasSubscribed;
+              entry.hasSubscribed = true;
+              entry.connected = true;
+              for (const notifyStatus of entry.statusListeners) notifyStatus(true);
+              if (isReconnect) for (const listener of entry.listeners) listener();
+            } else if (
+              status === "CHANNEL_ERROR" ||
+              status === "TIMED_OUT" ||
+              status === "CLOSED"
+            ) {
+              entry.connected = false;
+              for (const notifyStatus of entry.statusListeners) notifyStatus(false);
+            }
           });
       } catch (error) {
         await Promise.resolve(client.removeChannel(entry.channel)).catch(() => {
@@ -59,10 +84,15 @@ export async function subscribeFoundationOwnerInbox(
   const entry = current;
   const listener = () => onChange();
   entry.listeners.add(listener);
+  if (onStatus) {
+    entry.statusListeners.add(onStatus);
+    if (entry.connected) onStatus(true);
+  }
   try {
     await entry.ready;
   } catch (error) {
     entry.listeners.delete(listener);
+    if (onStatus) entry.statusListeners.delete(onStatus);
     if (topics.get(topic) === entry) topics.delete(topic);
     throw error;
   }
@@ -71,6 +101,7 @@ export async function subscribeFoundationOwnerInbox(
     if (!active) return;
     active = false;
     entry.listeners.delete(listener);
+    if (onStatus) entry.statusListeners.delete(onStatus);
     if (entry.listeners.size === 0) {
       if (topics.get(topic) === entry) topics.delete(topic);
       if (entry.channel)

@@ -150,6 +150,18 @@ describe("launch env validation", () => {
     expect(env.STRICT_ENV_STARTUP_BLOCK).toBeUndefined();
   });
 
+  it.each([
+    ["shared", "shared"],
+    ["verifymzansi-private", "verifymzansi-public"],
+    ["custom-media", "verifymzansi-public-staging"],
+  ])("rejects mixed R2 destinations (%s, %s)", (media, documents) => {
+    const summary = validateLaunchConfiguration(
+      { ...validProductionEnv, R2_PUBLIC_BUCKET: media, R2_PRIVATE_BUCKET: documents },
+      { mode: "production" }
+    );
+    expect(summary.errors).toContainEqual(expect.objectContaining({ name: "R2 storage" }));
+  });
+
   it("requires S3-compatible R2 credentials in production when bucket names alone are set", () => {
     const bucketNamesOnlyEnv = {
       ...validProductionEnv,

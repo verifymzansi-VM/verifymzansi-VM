@@ -58,6 +58,10 @@ describe("createCachedPublicRpcFetch", () => {
     expect(put).toHaveBeenCalledTimes(1);
     expect(await first.json()).toEqual({ items: [{ id: "1" }] });
     expect(await second.json()).toEqual({ items: [{ id: "1" }] });
+    const storedKey = put.mock.calls[0]![0] as Request;
+    expect(storedKey.url).toMatch(
+      /^https:\/\/verifymzansi\.com\/__internal\/public-rpc-cache\/v1\/search_post_cards\/[a-f0-9]{64}$/
+    );
     const stored = put.mock.calls[0]![1] as Response;
     expect(stored.headers.get("cache-control")).toBe(
       `public, max-age=${PUBLIC_RPC_CACHE_TTL_SECONDS.search_post_cards}`
@@ -69,8 +73,8 @@ describe("createCachedPublicRpcFetch", () => {
     const inner = vi.fn(async () => Response.json({ ok: true }, { status: 200 }));
     const cachedFetch = createCachedPublicRpcFetch(inner, { cache, waitUntil: null });
 
-    await cachedFetch(`${URL_BASE}/get_signup_mode`, rpcInit({}));
-    await cachedFetch(`${URL_BASE}/get_signup_mode`, rpcInit({}));
+    await cachedFetch(`${URL_BASE}/preview_organisation_invite`, rpcInit({}));
+    await cachedFetch(`${URL_BASE}/preview_organisation_invite`, rpcInit({}));
     await cachedFetch(
       `${URL_BASE}/search_post_cards`,
       rpcInit({ p_request: { limit: 1 } }, { Authorization: "Bearer user-jwt-token" })
@@ -82,6 +86,34 @@ describe("createCachedPublicRpcFetch", () => {
 
     expect(inner).toHaveBeenCalledTimes(4);
     expect(put).not.toHaveBeenCalled();
+  });
+
+  it("caches corrected public RPC names including stickers, catalogues, storefront, and signup mode", async () => {
+    const { cache, put } = memoryCache();
+    const inner = vi.fn(async () => Response.json({ ok: true }, { status: 200 }));
+    const cachedFetch = createCachedPublicRpcFetch(inner, { cache, waitUntil: null });
+
+    for (const rpc of [
+      "get_public_frontend_business_seen",
+      "get_public_frontend_business_cipc",
+      "get_public_frontend_business_affiliations",
+      "get_post_engagement",
+      "reference_catalog",
+      "billing_catalogue",
+      "get_public_contact_channels",
+      "get_public_storefront",
+      "public_post_affiliations",
+      "search_posts",
+      "get_payment_limits",
+      "get_vat_registration",
+      "get_signup_mode",
+    ]) {
+      await cachedFetch(`${URL_BASE}/${rpc}`, rpcInit({}));
+      await cachedFetch(`${URL_BASE}/${rpc}`, rpcInit({}));
+    }
+
+    expect(inner).toHaveBeenCalledTimes(13);
+    expect(put).toHaveBeenCalledTimes(13);
   });
 
   it("never caches non-200 responses or null entity lookups", async () => {

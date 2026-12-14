@@ -73,7 +73,7 @@ const accountContext = {
 /** The Cloudflare request data the Worker sees for this request. */
 function withCf(cf: Record<string, string> | undefined) {
   if (cf === undefined) delete scope[CF_CONTEXT];
-  else scope[CF_CONTEXT] = { cf };
+  else Object.defineProperty(scope, CF_CONTEXT, { configurable: true, get: () => ({ cf }) });
 }
 
 function request(withCsrf = true) {

@@ -35,10 +35,10 @@ describe("cloudflareImageLoader", () => {
     [320, 800],
     [400, 800],
     [640, 800],
-    [1080, 1600],
-    [3840, 1600],
+    [1080, 800],
+    [3840, 800],
   ])(
-    "maps a live-backend key (no extension) at %i px to its %i px copy",
+    "maps a live-backend key (no extension) at %i px to its canonical %i px copy",
     async (width, variant) => {
       vi.stubEnv("NEXT_PUBLIC_CF_IMAGE_RESIZING", "true");
       const { default: loader } = await import("./image-loader");

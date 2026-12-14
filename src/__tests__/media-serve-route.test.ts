@@ -477,4 +477,107 @@ describe("GET /api/media/serve/[...key]", () => {
       expect(res.headers.get("Content-Disposition")).toBeNull();
     });
   });
+
+  describe("Cloudflare Workers edge cache (caches.default)", () => {
+    it("caches public 200 photo responses on miss and serves subsequent reads from edge cache without hitting S3", async () => {
+      const store = new Map<string, Response>();
+      const waitUntil = vi.fn();
+      const cache = {
+        match: vi.fn(async (req: Request) => store.get(req.url)?.clone()),
+        put: vi.fn(async (req: Request, res: Response) => {
+          store.set(req.url, res);
+        }),
+      };
+      vi.stubGlobal("caches", { default: cache });
+      const ctxSym = Symbol.for("__cloudflare-context__");
+      const globalRecord = globalThis as Record<PropertyKey, unknown>;
+      const prevCtx = globalRecord[ctxSym];
+      globalRecord[ctxSym] = { ctx: { waitUntil } };
+
+      try {
+        const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+        mockSend.mockResolvedValueOnce({
+          ContentType: "image/jpeg",
+          ContentLength: bytes.length,
+          ETag: '"etag-edge-1"',
+          Body: {
+            transformToWebStream: () =>
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(bytes);
+                  controller.close();
+                },
+              }),
+          },
+        });
+
+        const params = { params: Promise.resolve({ key: ["media", "edge-photo.jpg"] }) };
+        const first = await GET(createRequest(), params);
+        expect(first.status).toBe(200);
+        expect(first.headers.get("X-Media-Edge-Cache")).toBe("MISS");
+        expect(mockSend).toHaveBeenCalledTimes(1);
+        expect(cache.put).toHaveBeenCalledTimes(1);
+        expect(waitUntil).toHaveBeenCalledTimes(1);
+        await first.arrayBuffer();
+
+        // Second request hits the edge cache and never calls S3.
+        const second = await GET(createRequest(), params);
+        expect(second.status).toBe(200);
+        expect(second.headers.get("X-Media-Edge-Cache")).toBe("HIT");
+        expect(mockSend).toHaveBeenCalledTimes(1);
+
+        // Conditional If-None-Match on an edge-cached item returns 304 without S3,
+        // carries baseline security headers, and cancels the unused cached body stream.
+        const cancelCachedBody = vi.fn().mockResolvedValue(undefined);
+        cache.match.mockResolvedValueOnce({
+          status: 200,
+          headers: new Headers({
+            ETag: '"etag-edge-1"',
+            "Cache-Control": "public, max-age=604800",
+          }),
+          body: { cancel: cancelCachedBody },
+        } as unknown as Response);
+        const third = await GET(createRequest({ "if-none-match": '"etag-edge-1"' }), params);
+        expect(third.status).toBe(304);
+        expect(third.headers.get("X-Media-Edge-Cache")).toBe("HIT");
+        expect(third.headers.get("X-Content-Type-Options")).toBe("nosniff");
+        expect(third.headers.get("X-Frame-Options")).toBe("DENY");
+        expect(third.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+        expect(third.headers.get("Content-Security-Policy")).toContain("sandbox");
+        expect(cancelCachedBody).toHaveBeenCalledTimes(1);
+        expect(mockSend).toHaveBeenCalledTimes(1);
+      } finally {
+        if (prevCtx === undefined) delete globalRecord[ctxSym];
+        else globalRecord[ctxSym] = prevCtx;
+      }
+    });
+
+    it("never caches 404 errors or ?download= attachments in caches.default", async () => {
+      const cache = {
+        match: vi.fn(async () => undefined),
+        put: vi.fn(async () => {}),
+      };
+      vi.stubGlobal("caches", { default: cache });
+
+      mockSend.mockRejectedValueOnce(Object.assign(new Error("missing"), { name: "NoSuchKey" }));
+      const notFound = await GET(createRequest(), {
+        params: Promise.resolve({ key: ["media", "missing-edge.jpg"] }),
+      });
+      expect(notFound.status).toBe(404);
+      expect(cache.put).not.toHaveBeenCalled();
+
+      mockSend.mockResolvedValueOnce({
+        ContentType: "image/jpeg",
+        ContentLength: 3,
+        ETag: '"etag-dl"',
+        Body: { transformToWebStream: () => new ReadableStream() },
+      });
+      const download = await GET(createRequest({}, "?download=post-photo-1"), {
+        params: Promise.resolve({ key: ["media", "11111111-1111-4111-8111-111111111111"] }),
+      });
+      expect(download.status).toBe(200);
+      expect(cache.match).toHaveBeenCalledTimes(1); // Only the first request checked edge cache.
+      expect(cache.put).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -305,15 +305,9 @@ const READ_CAPS = [
       return { business: await businessPost(h, user), user: await h.withAuthenticator(user) };
     },
     seed: ({ user }, n) =>
-      `with p as (insert into private.posts(owner_id,kind,area,category_key,title,description,province_id,city_id,status)
-           select ${lit(user.id)},'business','business',${CATEGORY},'Fixture business '||i,'A synthetic description long enough for every rule.',
-             'gp','gp_johannesburg','draft' from generate_series(1,${n}) i returning id),
-         c as (insert into private.evidence_cases(id,subject_id,kind,status) select gen_random_uuid(),${lit(user.id)},'business','decided' from p returning id),
-         pc as (select p.id post, c.id check_id from (select id,row_number() over () r from p) p join (select id,row_number() over () r from c) c using (r)),
-         b as (insert into private.frontend_business_checks(id,business_id,owner_id,kind,status,decided_at,expires_at)
-           select check_id,post,${lit(user.id)},'cipc','approved',now(),now()+interval '300 days' from pc returning id)
-       insert into private.frontend_cipc_reviews(check_id,registration_number,route,submitted_at)
-       select id,'2021/'||lpad((row_number() over ())::text,6,'0')||'/07','director',now() from b;`,
+      `insert into private.account_companies(owner_id,registration_number,check_id,business_id,registered_name,accepted_role,decided_at,expires_at)
+       select ${lit(user.id)},'2021/'||lpad(i::text,6,'0')||'/07',gen_random_uuid(),gen_random_uuid(),'Synthetic '||i,'director',now(),now()+interval '300 days'
+       from generate_series(1,${n}) i;`,
     sql: ({ business }) =>
       `select api.get_my_frontend_business_review_state(${lit(business)}) as r`,
     count: (r) => r.linkable.length,

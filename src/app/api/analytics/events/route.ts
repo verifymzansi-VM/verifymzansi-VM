@@ -17,9 +17,11 @@ import { createFoundationServiceApi } from "@/lib/foundation/service-api";
 import { parseJsonRequest } from "@/lib/utils/api";
 import { createLogger } from "@/lib/utils/logger";
 import { enforceSameOriginMutation } from "@/lib/utils/mutation-origin";
-import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { checkLocalRateLimit, checkRateLimit } from "@/lib/utils/rate-limit";
 
 const log = createLogger("AnalyticsEventsRoute");
+const PER_POST_DAILY_LIMIT = 200;
+const PER_POST_WINDOW_MS = 86_400_000;
 
 const eventBatch = z.object({
   events: z
@@ -116,31 +118,29 @@ export async function POST(request: NextRequest) {
   if (limit.limited) return accepted();
   // Each post's page events (detail views, taps, shares), and separately its
   // showroom appearances: at most a few hundred requests per address and day.
-  // Other appearances come many posts at a time and rely on the per-request
-  // dedupe and the address limit above.
-  const allowedFor = async (kind: (counter: ActivityCounter) => boolean, action: string) => {
+  // Checked locally per isolate alongside the shared address limit above so a
+  // multi-post beacon never fans out into N remote Durable Object calls.
+  const allowedFor = (kind: (counter: ActivityCounter) => boolean, action: string) => {
     const posts = [
       ...new Set(
         [...pairs.values()].filter((pair) => kind(pair.counter)).map((pair) => pair.postId)
       ),
     ];
-    const results = await Promise.all(
-      posts.map(async (id) => {
-        const perPost = await checkRateLimit({
-          key: `${client}|${id}`,
-          action,
-          degradedMode: "local",
-        });
-        return perPost.limited ? null : id;
-      })
-    );
-    return new Set(results.filter((id): id is string => id !== null));
+    const allowed = new Set<string>();
+    for (const id of posts) {
+      const perPost = checkLocalRateLimit(
+        `${client}|${id}`,
+        action,
+        PER_POST_DAILY_LIMIT,
+        PER_POST_WINDOW_MS
+      );
+      if (!perPost.limited) allowed.add(id);
+    }
+    return allowed;
   };
-  const [pageAllowed, showroomAllowed, caller] = await Promise.all([
-    allowedFor(isPageEvent, "engagement:activity:post"),
-    allowedFor(isShowroom, "engagement:activity:showroom"),
-    engagementCaller(request),
-  ]);
+  const pageAllowed = allowedFor(isPageEvent, "engagement:activity:post");
+  const showroomAllowed = allowedFor(isShowroom, "engagement:activity:showroom");
+  const caller = await engagementCaller(request);
   const events = [...pairs.values()].filter((pair) =>
     isPageEvent(pair.counter)
       ? pageAllowed.has(pair.postId)

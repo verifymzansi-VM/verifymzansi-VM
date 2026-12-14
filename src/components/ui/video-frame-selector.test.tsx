@@ -84,6 +84,7 @@ describe("VideoFrameSelector", () => {
     const video = container.querySelector("video");
     expect(video).toBeInTheDocument();
     expect(video?.classList.contains("sr-only")).toBe(true);
+    expect(video?.getAttribute("preload")).toBe("metadata");
   });
 
   it("shows the hidden canvas element", () => {

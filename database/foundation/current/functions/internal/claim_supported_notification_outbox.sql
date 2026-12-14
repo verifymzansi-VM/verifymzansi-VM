@@ -39,7 +39,7 @@ begin
       and (o.kind<>'sticker_renewal_reminder' or o.dedupe_key=internal.sticker_renewal_reminder_key(o.subject_id,o.owner_id)) then u.email end,
     -- A business check update (20261211133000): which badge, what happened,
     -- the booked time, and its business (none for a notice made before).
-    'check_kind',bc.kind,'check_outcome',bn.outcome,'check_visit_at',bn.visit_at,
+    'check_kind',bc.kind,'check_outcome',bn.outcome,'check_visit_at',bn.visit_at,'check_caller_phone',bn.caller_phone,
     'check_business_id',bc.business_id,'check_business_title',bp.title,
     'post_title',p.title,'post_id',p.id,'created_at',o.created_at,'notice_reason',case when o.kind='account_warning' then (select r.reason from private.frontend_report_action_receipts r join private.frontend_account_warnings w on w.receipt_id=r.id where r.id=o.subject_id and w.account_id=o.owner_id) end,
     'deletes_at',p.deletes_at,

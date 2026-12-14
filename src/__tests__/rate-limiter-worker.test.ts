@@ -594,5 +594,40 @@ describe("rate-limiter worker", () => {
         "auth:login:1.2.3.4:3600": expect.objectContaining({ count: 1 }),
       })
     );
+    expect(storage.setAlarm).toHaveBeenCalledTimes(1);
+
+    // Subsequent increments within the scheduled alarm window skip redundant setAlarm writes.
+    for (let i = 0; i < 4; i++) {
+      const next = await instance.fetch(
+        new Request("https://do.internal/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            checks: [
+              { key: "auth:login:1.2.3.4:60", limit: 10, ttl: 60 },
+              { key: "auth:login:1.2.3.4:3600", limit: 100, ttl: 3600 },
+            ],
+            readOnly: false,
+          }),
+        })
+      );
+      expect(next.status).toBe(200);
+    }
+    expect(storage.setAlarm).toHaveBeenCalledTimes(1);
+
+    // After the alarm fires and clears counters, the next write schedules a fresh alarm.
+    await instance.alarm();
+    const afterAlarm = await instance.fetch(
+      new Request("https://do.internal/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          checks: [{ key: "auth:login:1.2.3.4:60", limit: 10, ttl: 60 }],
+          readOnly: false,
+        }),
+      })
+    );
+    expect(afterAlarm.status).toBe(200);
+    expect(storage.setAlarm).toHaveBeenCalledTimes(2);
   });
 });

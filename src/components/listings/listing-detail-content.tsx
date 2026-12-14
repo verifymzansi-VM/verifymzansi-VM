@@ -1,5 +1,6 @@
 "use client";
 
+import { TrustPatch } from "@/components/trust/trust-patch";
 import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
 import { feedSourceAttribute } from "@/lib/feed/session";
 import { useCallback, useMemo, useState } from "react";
@@ -46,6 +47,7 @@ import {
 } from "@/lib/domains/listings/market-extras";
 
 export interface ListingDetailRecord {
+  seen_verified_at?: string;
   id: string;
   owner_id?: string | null;
   title: string;
@@ -316,6 +318,18 @@ export function ListingDetailContent({
               <TitleTag className="break-words font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
                 {listing.title}
               </TitleTag>
+              {listing.seen_verified_at && (
+                <div className="flex items-center gap-2 text-sm font-medium text-link">
+                  <TrustPatch kind="seen" size="sm" />
+                  Viewed by VerifyMzansi · This item ·{" "}
+                  {new Date(listing.seen_verified_at).toLocaleDateString("en-ZA", {
+                    timeZone: "Africa/Johannesburg",
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-end justify-center gap-3 lg:justify-start">
                 <p

@@ -24,6 +24,7 @@ import { normalizeOwnerRecord, normalizeOwnerRecords } from "@/lib/account/compa
 import { ImmersiveDetailGate } from "@/components/immersive/immersive-detail-gate";
 import { publicPageMetadata } from "@/lib/sharing/page-metadata";
 import { presentListingSlide } from "@/lib/feed/presenters";
+import { preloadHeroImage } from "@/lib/media/preload-hero-image";
 import { initialsOf } from "@/lib/utils/initials";
 
 interface ListingDetailPageProps {
@@ -66,6 +67,8 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
   const listing = rawListing ? normalizeOwnerRecord(rawListing) : null;
 
   if (!listing) notFound();
+
+  preloadHeroImage(listing.video_thumbnail || listing.photos?.[0]);
 
   const publicPost = await restoredPublicDetail(id);
   const seller = publicPost

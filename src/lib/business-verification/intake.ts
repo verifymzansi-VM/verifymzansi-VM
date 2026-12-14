@@ -104,7 +104,7 @@ function storedParse(parsed: ParsedCipcDocument, secret: string | null): StoredP
  */
 export async function readCipcFile(
   file: File,
-  { pdfOnly = false }: { pdfOnly?: boolean } = {}
+  { pdfOnly = false, identityOnly = false }: { pdfOnly?: boolean; identityOnly?: boolean } = {}
 ): Promise<CipcFile | IntakeError> {
   if (file.size <= 0) return { error: "The file is empty.", code: "empty_file", status: 400 };
   if (file.size > CIPC_MAX_FILE_BYTES) {
@@ -132,13 +132,12 @@ export async function readCipcFile(
   }
   const scan = scanForMalware(raw, mime);
   const activeContent = scan.safe ? null : (scan.threat ?? "unknown");
-  // A PDF with active content is kept as fraud evidence but quarantined:
-  // staff only ever get its extracted text, never the file.
+  // Standalone identity files are scanned, but never sent to the text reader.
   const bytes = isPdf ? raw : await reencodePhoto(raw, mime);
   if (!(bytes instanceof Uint8Array)) return bytes;
 
   let extracted: Awaited<ReturnType<typeof readPdf>> = null;
-  if (isPdf) {
+  if (isPdf && !identityOnly) {
     try {
       extracted = await readPdf(raw);
     } catch (error) {
@@ -154,7 +153,7 @@ export async function readCipcFile(
   }
   const parsed = extracted?.structure.hasTextLayer ? parseCipcText(extracted.items) : null;
 
-  const secret = getIdNumberHmacSecret();
+  const secret = identityOnly ? null : getIdNumberHmacSecret();
   if (!secret && parsed?.directors.length) {
     log.error("HMAC_SECRET unavailable — director ID matching disabled for this upload");
   }

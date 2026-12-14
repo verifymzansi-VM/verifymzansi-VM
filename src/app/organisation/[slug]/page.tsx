@@ -554,12 +554,6 @@ export default async function OrganisationPage({
               ) : null}
             </>
           )}
-          {/* Sponsor-page visits feed the programme's activity report. */}
-          <AnalyticsImpressions
-            items={[{ table: "organisations", id: org.id }]}
-            type="detail_view"
-            surface="sponsor_page"
-          />
         </div>
       </main>
       <Footer />

@@ -45,7 +45,7 @@ describe("YourPatches", () => {
       screen.getByRole("link", { name: "Earned on 1 of 2: CIPC registered badge" })
     ).toHaveAttribute("href", "/verification");
     expect(
-      screen.getByRole("link", { name: "In review: Seen by VerifyMzansi badge" })
+      screen.getByRole("link", { name: "In review: Viewed by VerifyMzansi badge" })
     ).toHaveAttribute("href", "/verification");
     expect(screen.getAllByText("Earned")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "See all checks" })).toHaveAttribute(

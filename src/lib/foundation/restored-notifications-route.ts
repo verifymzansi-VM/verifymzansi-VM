@@ -74,9 +74,15 @@ const row = item
     // 20261211133000: a business check notice's badge, what happened and the
     // booked time; a badge renewal reminder's badge and end date. Optional, so
     // this release reads the bell before and after that update.
+    visit_available: z.boolean().optional(),
     check_kind: z.enum(["cipc", "cipc_link", "seen"]).nullable().optional(),
     check_outcome: z
       .enum(["approved", "not_approved", "removed", "message", "visit_booked", "visit_cancelled"])
+      .nullable()
+      .optional(),
+    check_caller_phone: z
+      .string()
+      .regex(/^[+]27[1-9][0-9]{8}$/)
       .nullable()
       .optional(),
     check_visit_at: item.shape.created_at.nullable().optional(),
@@ -134,6 +140,7 @@ function presentedNotification(n: z.infer<typeof row>) {
     kind: n.check_kind,
     outcome: n.check_outcome,
     visitAt: n.check_visit_at,
+    callerPhone: n.check_caller_phone,
     businessName: n.post_title,
   });
   const badgeEnds = n.check_ends_at ? formatSouthAfricanTime(n.check_ends_at) : null;
@@ -269,11 +276,28 @@ function presentedNotification(n: z.infer<typeof row>) {
       "/dashboard/slots",
       "warning",
     ],
-    business_check_update: [check.title, check.message, "/verification", check.tone],
+    business_check_update:
+      n.visit_available && n.post_id
+        ? [
+            "In-person visits are available",
+            "You can now request a visit for " + post + ". Choose a day and an hour.",
+            "/dashboard/businesses/" + n.post_id + "/verification",
+            "info",
+          ]
+        : [
+            check.title,
+            check.message,
+            n.post_id && n.check_kind
+              ? `/dashboard/businesses/${n.post_id}/verification?check=${n.check_kind === "seen" ? "seen" : "cipc"}`
+              : "/verification",
+            check.tone,
+          ],
     sticker_renewal_reminder: [
       "Your badge needs renewing soon",
-      `${renewedBadge} on ${postName(n.post_title, "one of your businesses")} ends ${badgeEnds ? `on ${badgeEnds} (South African time)` : "soon"}. Renew it from its verification page so it does not lapse.`,
-      n.post_id ? `/dashboard/businesses/${n.post_id}/verification` : "/verification",
+      `${renewedBadge} on ${postName(n.post_title, n.check_kind === "seen" ? "one of your posts" : "one of your businesses")} ends ${badgeEnds ? `on ${badgeEnds} (South African time)` : "soon"}. Renew it from its verification page so it does not lapse.`,
+      n.post_id
+        ? `/dashboard/businesses/${n.post_id}/verification?check=${n.check_kind === "seen" ? "seen" : "cipc"}`
+        : "/verification",
       "warning",
     ],
     term_ending_notice: [
@@ -405,6 +429,7 @@ export function handleRestoredNotifications(
     log,
     action: method === "GET" ? "inbox:read" : "inbox:update",
     mutate: method !== "GET",
+    localReadLimit: method === "GET" ? 60 : undefined,
     requireCaller: true,
     unavailableMessage: "Notifications are temporarily unavailable",
     signInMessage: "Sign in to manage notifications",

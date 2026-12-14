@@ -727,6 +727,10 @@ export async function testBusinessReviewCommands(world) {
   const decider = await createStaff("business-review-decider", "governor");
   const admin = world.admin;
   await fixture.ready(verifier);
+  sql(
+    `insert into private.viewing_lines(verifier,phone) select user_id,'+2781000'||lpad(row_number() over(order by user_id)::text,4,'0') from (select distinct user_id from private.staff_roles where revoked_at is null) staff on conflict do nothing`
+  );
+
   await fixture.ready(decider);
   // A live business of the owner's.
   let business = await call(
@@ -759,14 +763,14 @@ export async function testBusinessReviewCommands(world) {
     sql(`select updated_at from private.frontend_business_checks where id='${id}';`);
 
   // ------------------------------------------------------------------ Seen
+  const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
   const seen = await call(
     "request_frontend_business_seen",
     {
       p_business: business.id,
-      p_method: "visit",
-      p_slots: ["Friday morning"],
+      p_method: "video",
+      p_slots: [hour],
       p_consent: true,
-      p_address: "Synthetic private street address",
     },
     owner
   );
@@ -842,7 +846,7 @@ export async function testBusinessReviewCommands(world) {
     {
       p_case: seenCase,
       p_expected: updatedAt(seenCase),
-      p_scheduled: new Date(Date.now() + 86400000).toISOString(),
+      p_scheduled: hour,
       p_generation: lease.claim_generation,
       p_nonce: lease.claim_nonce,
     },
@@ -855,7 +859,7 @@ export async function testBusinessReviewCommands(world) {
       {
         p_case: seenCase,
         p_expected: updatedAt(seenCase),
-        p_scheduled: new Date(Date.now() + 86400000).toISOString(),
+        p_scheduled: hour,
         p_generation: lease.claim_generation,
         p_nonce: lease.claim_nonce,
       },
@@ -886,6 +890,42 @@ export async function testBusinessReviewCommands(world) {
     ),
     409,
     "PT409"
+  );
+  const selfie = { p_case: seenCase, p_record: true };
+  assert.notEqual((await rpc("authorize_viewing_selfie", selfie, verifier)).status, 200);
+  sql(
+    `update private.frontend_business_checks set scheduled_for=clock_timestamp()-interval '1 minute' where id='${seenCase}'`
+  );
+  assert.notEqual((await rpc("authorize_viewing_selfie", selfie, decider)).status, 200);
+  const submitReport = () =>
+    rpc(
+      "report_frontend_seen_check",
+      { p_case: seenCase, p_expected: updatedAt(seenCase), p_report: visit },
+      verifier
+    );
+  assert.equal((await submitReport()).status, 409);
+  const allowed = await call("authorize_viewing_selfie", selfie, verifier);
+  const target = await call(
+    "viewing_selfie_object",
+    { p_case: seenCase, p_artifact: allowed.artifact_id },
+    null,
+    true
+  );
+  assert.ok(target.object_key);
+  assert.equal(Object.hasOwn(target, "encrypted_number"), false);
+  assert.equal(
+    (
+      await rpc(
+        "report_frontend_seen_check",
+        {
+          p_case: seenCase,
+          p_expected: updatedAt(seenCase),
+          p_report: { ...visit, identityConfirmed: false },
+        },
+        verifier
+      )
+    ).status,
+    409
   );
   for (let n = 1; n <= 3; n++) {
     const photo = await call(
@@ -1017,6 +1057,12 @@ export async function testBusinessReviewCommands(world) {
     owner
   );
   const cipcCase = document.case_id;
+  const identity = await call(
+    "reserve_cipc_identity",
+    { p_case: cipcCase, p_kind: "applicant_id", p_digest: "7".repeat(64), p_mime: "image/jpeg" },
+    owner
+  );
+  await upload(identity.artifact_id, "7".repeat(64));
   await upload(document.artifact_id, "1".repeat(64));
   await call(
     "record_frontend_cipc_parse",
@@ -1044,7 +1090,7 @@ export async function testBusinessReviewCommands(world) {
       },
       who
     );
-  // The owner's own PDF alone never grants the badge.
+  // Approval needs individual file views. Prior staff copies can still exist.
   refused(await decide(verifier), 409, "PT409");
   const official = await call(
     "reserve_frontend_cipc_official",
@@ -1072,6 +1118,8 @@ export async function testBusinessReviewCommands(world) {
   );
   refused(await decide(verifier, randomUUID()), 403, "42501");
   refused(await decide(owner), 403, "42501");
+  for (const file of (await call("get_frontend_cipc_case", { p_case: cipcCase }, verifier)).files)
+    await call("authorize_frontend_seen_file", { p_artifact: file.id, p_record: true }, verifier);
   const approved = await decide(verifier);
   assert.equal(approved.status, 200, JSON.stringify(approved.data));
   assert.equal(approved.data.status, "approved");
@@ -1088,7 +1136,7 @@ export async function testBusinessReviewCommands(world) {
     owner
   );
   assert.equal(state.stickers.cipc.registeredName, "Fixture Registered Company");
-  record("restored-cipc-approval-needs-the-official-document-and-a-fenced-claim");
+  record("restored-cipc-approval-with-a-prior-staff-copy-and-a-fenced-claim");
 
   const show = (who, value) =>
     rpc("set_frontend_cipc_office_visibility", { p_business: business.id, p_show: value }, who);

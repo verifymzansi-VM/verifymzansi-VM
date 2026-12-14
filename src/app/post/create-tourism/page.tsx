@@ -3983,7 +3983,7 @@ function CreateTourismContent() {
                           files={videoFiles}
                           onChange={(files) => {
                             setVideoFiles(files);
-                            prewarmVideosForFastUpload(files);
+                            prewarmVideosForFastUpload(files, { delayMs: 1200 });
                             setVideoThumbnailFile([]);
                             clearErrors("videos");
                           }}
@@ -4019,6 +4019,7 @@ function CreateTourismContent() {
                             onFrameSelect={(f) => {
                               setVideoThumbnailFile(f ? [f] : []);
                               clearErrors("video_thumbnail");
+                              prewarmVideosForFastUpload(videoFiles);
                             }}
                           />
                           {fieldErrors.video_thumbnail && (

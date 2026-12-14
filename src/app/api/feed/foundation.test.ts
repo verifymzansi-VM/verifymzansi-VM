@@ -24,7 +24,9 @@ it("loads feed slides from the foundation public reads", async () => {
   vi.mocked(foundationFeedSlides).mockResolvedValueOnce(new Map([[`l:${post}`, null]]));
   const res = await slides(url(`slides?refs=l.${post}`));
   expect(res.status).toBe(200);
-  expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(res.headers.get("Cache-Control")).toBe(
+    "public, max-age=15, s-maxage=30, stale-while-revalidate=60"
+  );
   expect(await res.json()).toEqual({ v: 1, slides: [{ ref: `l:${post}`, slide: null }] });
   expect(foundationFeedSlides).toHaveBeenCalledExactlyOnceWith([{ kind: "l", id: post }]);
 });

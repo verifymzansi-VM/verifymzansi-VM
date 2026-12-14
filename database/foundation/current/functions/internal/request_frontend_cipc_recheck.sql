@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION internal.request_frontend_cipc_recheck(p_business uui
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare actor uuid:=internal.price_draft_actor();prior private.frontend_cipc_latest_result;source private.frontend_current_cipc_stickers;
+declare actor uuid:=internal.price_draft_actor();prior private.frontend_cipc_latest_result;source private.current_account_companies;
   case_id uuid;kind text;registration text;review_route text;parent uuid;root uuid;
 begin
   perform internal.lock_verification_subject(actor);actor:=internal.price_draft_actor();
@@ -24,11 +24,13 @@ begin
     kind:='cipc';registration:=prior.registration_number;review_route:=prior.route;parent:=prior.id;
   else
     if p_source=p_business then raise exception 'choose another verified profile' using errcode='22023';end if;
-    select * into source from private.frontend_current_cipc_stickers where business_id=p_source and owner_id=actor;
-    if not found then raise exception 'choose a current CIPC verified profile on your account' using errcode='PT409';end if;
-    root:=coalesce(source.linked_business_id,source.business_id);
-    if root=p_business then raise exception 'choose an independent source profile' using errcode='22023';end if;
-    kind:='cipc_link';registration:=source.registration_number;review_route:='director';parent:=source.id;
+    select * into source from private.current_account_companies where owner_id=actor and (check_id=p_source or business_id=p_source)
+      order by (check_id=p_source) desc,decided_at desc limit 1;
+    if not found or exists(select 1 from private.frontend_current_cipc_stickers s where s.business_id=p_business and s.registration_number=source.registration_number)
+      then raise exception 'choose a different verified company on this account' using errcode='PT409';end if;
+    select id into root from private.posts where id=source.business_id and owner_id=actor;
+    select id into parent from private.frontend_business_checks where id=source.check_id;
+    kind:='cipc_link';registration:=source.registration_number;review_route:='director';
   end if;
   insert into private.evidence_cases(subject_id,kind) values(actor,'business') returning id into case_id;
   insert into private.frontend_business_checks(id,business_id,owner_id,kind) values(case_id,p_business,actor,kind);

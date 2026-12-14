@@ -53,8 +53,10 @@ async function fetchEvidenceBlob(
 export function EvidenceViewer({
   artifact,
   onInspected,
+  onPreviewReady,
 }: {
   artifact: Artifact;
+  onPreviewReady?: () => void;
   onInspected?: (artifact: Artifact) => void;
 }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
@@ -189,8 +191,9 @@ export function EvidenceViewer({
           >
             {isImage && (
               <div className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/no-noninteractive-element-interactions -- Local blob load completion gates approval. */}
                 <img
+                  onLoad={onPreviewReady}
                   src={blobUrl}
                   alt={`Evidence: ${artifact.step_type}`}
                   className="max-h-[500px] w-full rounded-md border border-border object-contain bg-muted select-none"
@@ -210,7 +213,9 @@ export function EvidenceViewer({
 
             {isPdf && (
               <div className="relative">
+                {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Load completion gates approval. */}
                 <iframe
+                  onLoad={onPreviewReady}
                   src={blobUrl}
                   title={`Evidence: ${artifact.step_type}`}
                   className="h-[500px] w-full rounded-md border border-border"

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getLaunchHealthSnapshot, type LaunchHealthSnapshot } from "@/lib/health/launch-health";
 import { createLogger } from "@/lib/utils/logger";
+import { checkLocalRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 
 // No explicit `runtime = "edge"` needed — the entire app runs on Cloudflare
 // Workers (edge) via @opennextjs/cloudflare. Declaring it here would disable
@@ -120,6 +121,21 @@ export async function GET(request: Request) {
     });
   }
 
+  const diagnostic = hasDiagnosticAccess(request);
+  const deepLimit = checkLocalRateLimit(getClientIp(request), "health:deep", diagnostic ? 60 : 20);
+  if (deepLimit.limited) {
+    return NextResponse.json(
+      { error: "Too many health checks; try again shortly" },
+      {
+        status: 429,
+        headers: {
+          ...healthHeaders(),
+          "Retry-After": String(deepLimit.retryAfter ?? 60),
+        },
+      }
+    );
+  }
+
   try {
     const snapshot = await getLaunchHealthSnapshotWithinTimeout();
     const status = snapshot.status === "ok" ? "ok" : "degraded";
@@ -128,13 +144,10 @@ export async function GET(request: Request) {
       logger.error("Health snapshot degraded", { snapshot });
     }
 
-    return NextResponse.json(
-      publicHealthPayload(status, hasDiagnosticAccess(request) ? snapshot : undefined),
-      {
-        status: status === "ok" ? 200 : 503,
-        headers: healthHeaders(),
-      }
-    );
+    return NextResponse.json(publicHealthPayload(status, diagnostic ? snapshot : undefined), {
+      status: status === "ok" ? 200 : 503,
+      headers: healthHeaders(),
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     logger.error("Health snapshot generation failed", { error: message });

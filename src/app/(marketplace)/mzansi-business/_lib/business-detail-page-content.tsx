@@ -23,6 +23,7 @@ import { computeTrustLevel } from "@/lib/constants/trust-scale";
 import { isTourismBusinessRecord } from "@/lib/presentation/business-facts";
 import { ImmersiveDetailGate } from "@/components/immersive/immersive-detail-gate";
 import { presentBusinessSlide } from "@/lib/feed/presenters";
+import { preloadHeroImage } from "@/lib/media/preload-hero-image";
 
 export interface BusinessDetailPageProps {
   params: Promise<{ id: string }>;
@@ -152,6 +153,9 @@ export async function BusinessDetailPageContent({
   }
 
   const { business, ownerProfile, isOwnerPreview } = detail;
+  preloadHeroImage(
+    business.video_thumbnail || business.cover_photo || business.gallery_photos?.[0]
+  );
   const promotions: BusinessPromotionRecord[] = detail.promotions;
   const isTourismBusiness = isTourismBusinessRecord(business);
   if (section === "tourism" && !isTourismBusiness) {

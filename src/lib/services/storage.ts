@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   S3Client,
   CopyObjectCommand,
@@ -12,6 +13,7 @@ import type { R2Bucket } from "@cloudflare/workers-types";
 import { createLogger } from "@/lib/utils/logger";
 import { isPlaywrightFoundationCopy } from "@/lib/supabase/playwright-mode";
 import { MEDIA_CACHE_CONTROL } from "@/lib/media/upload-policy";
+import { bucketsSeparated, privateBucket, publicBucket } from "./bucket-names";
 
 const log = createLogger("Storage");
 
@@ -24,12 +26,10 @@ function shouldUsePlaywrightStorage(): boolean {
 async function playwrightStoragePath(bucket: string, key: string): Promise<string | null> {
   if (!shouldUsePlaywrightStorage()) return null;
   const path = await import("node:path");
-  const privateBucket = process.env.R2_PRIVATE_BUCKET || "verifymzansi-private";
-  const publicBucket = process.env.R2_PUBLIC_BUCKET || "verifymzansi-public";
   const root =
-    bucket === privateBucket
+    bucket === privateBucket()
       ? ["tmp", "e2e-private-storage"]
-      : bucket === publicBucket
+      : bucket === publicBucket()
         ? ["public", "e2e-media"]
         : null;
   if (!root) throw new Error("Unknown isolated storage bucket");
@@ -70,13 +70,10 @@ function getBindingFromEnvObject(
   bucketName: string,
   envObject: Record<string, unknown>
 ): R2BucketBinding | null {
-  const privateBucket = process.env.R2_PRIVATE_BUCKET || "verifymzansi-private";
-  const publicBucket = process.env.R2_PUBLIC_BUCKET || "verifymzansi-public";
-
-  if (bucketName === privateBucket && isR2BucketBinding(envObject.PRIVATE_BUCKET)) {
+  if (bucketName === privateBucket() && isR2BucketBinding(envObject.PRIVATE_BUCKET)) {
     return envObject.PRIVATE_BUCKET;
   }
-  if (bucketName === publicBucket && isR2BucketBinding(envObject.PUBLIC_BUCKET)) {
+  if (bucketName === publicBucket() && isR2BucketBinding(envObject.PUBLIC_BUCKET)) {
     return envObject.PUBLIC_BUCKET;
   }
 
@@ -381,22 +378,35 @@ function asRetryLater(error: unknown): unknown {
     : error;
 }
 
+/** Apply the same destination and caching rules before any storage backend runs. */
+function writePolicy(bucket: string, key: string, cacheControl: string) {
+  assertSafeStorageKey(key);
+  const documents = privateBucket();
+  const media = publicBucket();
+  if (!bucketsSeparated() || (bucket !== documents && bucket !== media)) {
+    throw new Error("Invalid storage bucket configuration");
+  }
+  const isPrivate = bucket === documents;
+  if (!isPrivate && /^(?:\.?\/)*evidence\//i.test(decodeURIComponent(key))) {
+    throw new Error("Evidence requires private storage");
+  }
+  return { isPrivate, cacheControl: isPrivate ? "private, no-store" : cacheControl };
+}
+
 /**
  * Upload a file to Cloudflare R2 using AWS S3-compatible SDK.
  * This properly signs requests using AWS Sigv4.
  */
 export async function uploadToR2(params: UploadParams): Promise<UploadResult> {
-  assertSafeStorageKey(params.key);
+  const { isPrivate, cacheControl } = writePolicy(params.bucket, params.key, MEDIA_CACHE_CONTROL);
   if (shouldUsePlaywrightStorage()) {
-    assertSafeStorageKey(params.key);
     const fs = await import("node:fs/promises");
     const path = await import("node:path");
     const arrayBuffer = await params.file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     // Private objects (identity evidence) go to the ignored private fixture
     // folder that evidence review reads, never under public/.
-    const privateBucket = process.env.R2_PRIVATE_BUCKET || "verifymzansi-private";
-    if (params.bucket === privateBucket) {
+    if (isPrivate) {
       const target = await playwrightStoragePath(params.bucket, params.key);
       if (!target) throw new Error("Isolated private storage unavailable");
       await fs.mkdir(path.dirname(target), { recursive: true });
@@ -418,10 +428,6 @@ export async function uploadToR2(params: UploadParams): Promise<UploadResult> {
 
   const arrayBuffer = await params.file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
-  const cacheControl =
-    params.bucket === (process.env.R2_PRIVATE_BUCKET || "verifymzansi-private")
-      ? "private, no-store"
-      : MEDIA_CACHE_CONTROL;
   const binding = await getR2BucketBinding(params.bucket);
   if (binding) {
     const result = await binding.put(params.key, new Uint8Array(buffer), {
@@ -439,6 +445,8 @@ export async function uploadToR2(params: UploadParams): Promise<UploadResult> {
     await getR2Client().send(command, r2SendOptions(r2TransferTimeoutMs(buffer.byteLength)));
   }
 
+  if (isPrivate) return { url: "", key: params.key };
+
   // Generate public URL (trim trailing slash from base to avoid double-slash)
   const publicUrl = process.env.R2_PUBLIC_URL
     ? `${process.env.R2_PUBLIC_URL.replace(/\/+$/, "")}/${params.key}`
@@ -448,14 +456,16 @@ export async function uploadToR2(params: UploadParams): Promise<UploadResult> {
 }
 
 /** A retried evidence request must never overwrite a previously written
- * ciphertext. Return the winning bytes so SQL journals their actual digest. */
+ * ciphertext. Return the winning bytes so SQL journals their actual digest.
+ * When `metadata.expectedSha256` is supplied, conditional conflicts verify the
+ * existing R2 object via streaming SHA-256 without buffering a second copy in RAM. */
 export async function putImmutableR2Bytes(
   bucket: string,
   key: string,
   bytes: Buffer,
-  metadata: { contentType?: string; cacheControl?: string } = {}
+  metadata: { contentType?: string; cacheControl?: string; expectedSha256?: string } = {}
 ): Promise<Buffer> {
-  assertSafeStorageKey(key);
+  const { cacheControl } = writePolicy(bucket, key, metadata.cacheControl ?? "private, no-store");
   const fixture = await playwrightStoragePath(bucket, key);
   if (fixture) {
     const fs = await import("node:fs/promises");
@@ -477,7 +487,7 @@ export async function putImmutableR2Bytes(
         onlyIf: { etagDoesNotMatch: "*" },
         httpMetadata: {
           contentType: metadata.contentType ?? "application/octet-stream",
-          cacheControl: metadata.cacheControl ?? "private, no-store",
+          cacheControl,
         },
       }
     );
@@ -490,7 +500,7 @@ export async function putImmutableR2Bytes(
           Key: key,
           Body: bytes,
           ContentType: metadata.contentType ?? "application/octet-stream",
-          CacheControl: metadata.cacheControl ?? "private, no-store",
+          CacheControl: cacheControl,
           IfNoneMatch: "*",
         }),
         r2SendOptions(r2TransferTimeoutMs(bytes.byteLength))
@@ -500,6 +510,35 @@ export async function putImmutableR2Bytes(
       if ((error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode !== 412)
         throw error;
     }
+  }
+  if (metadata.expectedSha256) {
+    const existingStream = await getR2ObjectStream(bucket, key);
+    if (!existingStream) throw new Error("Immutable object is unavailable");
+    if (existingStream.size !== bytes.byteLength) {
+      await existingStream.body.cancel().catch(() => {
+        // Length mismatch already guarantees a hash conflict; ignoring stream cancel errors is safe.
+      });
+      return Buffer.alloc(0);
+    }
+    const hash = createHash("sha256");
+    const reader = existingStream.body.getReader();
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        hash.update(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    if (total === bytes.byteLength && hash.digest("hex") === metadata.expectedSha256) {
+      // Identical winner already stored: return a distinct zero-copy view so
+      // callers know the object was pre-existing without doubling isolate RAM.
+      return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    }
+    return Buffer.alloc(0);
   }
   const existing = await getR2ObjectBytes(bucket, key);
   if (!existing) throw new Error("Immutable object is unavailable");
@@ -729,7 +768,7 @@ export async function copyR2Object(
   key: string,
   metadata: { contentType: string; cacheControl: string }
 ): Promise<boolean> {
-  assertSafeStorageKey(key);
+  const { cacheControl } = writePolicy(toBucket, key, metadata.cacheControl);
 
   const fromFixture = await playwrightStoragePath(fromBucket, key);
   const toFixture = await playwrightStoragePath(toBucket, key);
@@ -756,7 +795,7 @@ export async function copyR2Object(
     const written = await toBinding.put(key, object.body, {
       httpMetadata: {
         contentType: object.httpMetadata?.contentType ?? metadata.contentType,
-        cacheControl: metadata.cacheControl,
+        cacheControl,
       },
     });
     if (!written) throw new Error("R2 copy was not confirmed");
@@ -775,7 +814,7 @@ export async function copyR2Object(
         CopySource: `${fromBucket}/${encodedKey}`,
         MetadataDirective: "REPLACE",
         ContentType: metadata.contentType,
-        CacheControl: metadata.cacheControl,
+        CacheControl: cacheControl,
       }),
       r2SendOptions(r2TransferTimeoutMs())
     );
@@ -797,7 +836,7 @@ export async function putR2Bytes(
   bytes: Uint8Array,
   metadata: { contentType: string; cacheControl: string }
 ): Promise<void> {
-  assertSafeStorageKey(key);
+  const { cacheControl } = writePolicy(bucket, key, metadata.cacheControl);
   const fixture = await playwrightStoragePath(bucket, key);
   if (fixture) {
     const fs = await import("node:fs/promises");
@@ -808,7 +847,9 @@ export async function putR2Bytes(
   }
   const binding = await getR2BucketBinding(bucket);
   if (binding) {
-    const written = await binding.put(key, bytes, { httpMetadata: metadata });
+    const written = await binding.put(key, bytes, {
+      httpMetadata: { contentType: metadata.contentType, cacheControl },
+    });
     if (!written) throw new Error("R2 write was not confirmed");
     return;
   }
@@ -818,7 +859,7 @@ export async function putR2Bytes(
       Key: key,
       Body: bytes,
       ContentType: metadata.contentType,
-      CacheControl: metadata.cacheControl,
+      CacheControl: cacheControl,
     }),
     r2SendOptions(r2TransferTimeoutMs(bytes.byteLength))
   );

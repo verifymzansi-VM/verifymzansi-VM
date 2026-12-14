@@ -47,6 +47,7 @@ export const ROUTE_ACCESS: Record<string, Partial<Record<RouteMethod, RouteAcces
   "api/admin/business-verification/[id]/message": { POST: "staff" },
   "api/admin/business-verification/[id]/office": { PATCH: "staff" },
   "api/admin/business-verification/[id]/representative": { POST: "staff" },
+  "api/admin/business-verification/[id]/selfie": { GET: "staff" },
   "api/admin/business-verification/[id]/visit": { POST: "staff" },
   "api/admin/business-verification/[id]/visit-photo": { POST: "staff" },
   "api/admin/business-verification/files/[fileId]": { GET: "staff" },

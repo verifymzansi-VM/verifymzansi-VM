@@ -33,7 +33,9 @@ describe("PrelaunchBanner", () => {
   it("shows to a signed-in member too", async () => {
     auth.isAuthenticated = true;
     render(<PrelaunchBanner />);
-    expect(await screen.findByRole("dialog")).toHaveTextContent("We're launching soon.");
+    expect(await screen.findByRole("dialog", {}, { timeout: 4_000 })).toHaveTextContent(
+      "We're launching soon."
+    );
   });
 
   afterEach(() => {

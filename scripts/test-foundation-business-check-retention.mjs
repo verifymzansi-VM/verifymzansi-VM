@@ -704,6 +704,17 @@ async function cipcLifecycleChecks(area, check) {
       },
       member
     );
+    const identity = await call(
+      "reserve_cipc_identity",
+      {
+        p_case: document.case_id,
+        p_kind: "applicant_id",
+        p_digest: "7".repeat(64),
+        p_mime: "image/jpeg",
+      },
+      member
+    );
+    await upload(identity.artifact_id, "7".repeat(64));
     await upload(document.artifact_id, "1".repeat(64));
     await parse(member, document.artifact_id, member, number);
     return { id: document.case_id, number };
@@ -738,6 +749,8 @@ async function cipcLifecycleChecks(area, check) {
     );
     await upload(official.artifact_id, "3".repeat(64));
     await parse(verifier, official.artifact_id, member, cipc.number);
+    for (const file of (await call("get_frontend_cipc_case", { p_case: cipc.id }, verifier)).files)
+      await call("authorize_frontend_seen_file", { p_artifact: file.id, p_record: true }, verifier);
     const approved = await decide(cipc.id, lease, "approve", { p_confirmed: true });
     assert.equal(approved.status, 200, JSON.stringify(approved.data));
     assert.equal(approved.data.status, "approved");

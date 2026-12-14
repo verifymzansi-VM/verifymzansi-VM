@@ -18,6 +18,7 @@ import { PromotionDetailContent } from "@/components/listings/promotion-detail-c
 import { normalizeOwnerRecord } from "@/lib/account/compat";
 import { ImmersiveDetailGate } from "@/components/immersive/immersive-detail-gate";
 import { presentEventSlide } from "@/lib/feed/presenters";
+import { preloadHeroImage } from "@/lib/media/preload-hero-image";
 import { toPublicVerification } from "@/lib/business-verification/public";
 
 export async function generatePromotionDetailMetadata(id: string): Promise<Metadata> {
@@ -50,6 +51,8 @@ export async function PromotionDetailPageContent({ id }: { id: string }) {
   if (!promotion) {
     notFound();
   }
+
+  preloadHeroImage(promotion.video_thumbnail || promotion.photos?.[0]);
 
   const publicPost = await restoredPublicDetail(id);
   const advertiserProfile = publicPost

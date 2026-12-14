@@ -114,6 +114,7 @@ function FrameScrubber({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewBlobUrlRef = useRef<string | null>(null);
   const captureSeqRef = useRef(0);
+  const pendingDecodeCleanupRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
   const fileKey = `${file.name}:${file.size}:${file.lastModified}`;
   // Decided when this video's frames first show, so a frame picked by itself
@@ -144,6 +145,8 @@ function FrameScrubber({
     return () => {
       mountedRef.current = false;
       captureSeqRef.current += 1;
+      pendingDecodeCleanupRef.current?.();
+      pendingDecodeCleanupRef.current = null;
       releaseVideoElement(video);
       URL.revokeObjectURL(videoUrl);
     };
@@ -202,10 +205,42 @@ function FrameScrubber({
     if (autoSelectedForKey !== fileKey) setAutoSelectedForKey(fileKey);
   }, [autoSelectedForKey, file.name, fileKey, onFrameSelect, revokePreviewBlobUrl]);
 
-  // Handle seeked event (both user-initiated and auto)
+  // Handle seeked event (both user-initiated and auto). With preload="metadata" on iOS Safari,
+  // seeked can fire while readyState is still HAVE_METADATA (1); wait briefly for loadeddata so
+  // drawImage captures a decoded frame instead of a black box.
   const handleSeeked = useCallback(() => {
-    captureFrame();
-    setIsCapturing(false);
+    pendingDecodeCleanupRef.current?.();
+    pendingDecodeCleanupRef.current = null;
+    const video = videoRef.current;
+    if (!video) return;
+
+    const finishCapture = () => {
+      pendingDecodeCleanupRef.current = null;
+      if (!mountedRef.current) return;
+      captureFrame();
+      setIsCapturing(false);
+    };
+
+    if (video.readyState === 1) {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        video.removeEventListener("loadeddata", done);
+        finishCapture();
+      };
+      const timer = setTimeout(done, 500);
+      video.addEventListener("loadeddata", done, { once: true });
+      pendingDecodeCleanupRef.current = () => {
+        settled = true;
+        clearTimeout(timer);
+        video.removeEventListener("loadeddata", done);
+      };
+      return;
+    }
+
+    finishCapture();
   }, [captureFrame]);
 
   // Handle scrub bar change
@@ -243,7 +278,7 @@ function FrameScrubber({
       <video
         ref={videoRef}
         src={videoUrl}
-        preload="auto"
+        preload="metadata"
         muted
         playsInline
         className="sr-only"

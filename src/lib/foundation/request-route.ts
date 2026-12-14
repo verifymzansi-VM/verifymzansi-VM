@@ -32,7 +32,8 @@ export function createFoundationRouteContext(
     headers?: Pick<Headers, "get" | "has">;
     method?: string;
   },
-  fetcher: typeof fetch = createTimeoutFetch()
+  fetcher: typeof fetch = createTimeoutFetch(),
+  options?: { sendQueuedEmails?: boolean }
 ) {
   const config = parseFoundationConnection(input);
   const values = new Map(request.cookies.getAll().map(({ name, value }) => [name, value]));
@@ -97,8 +98,13 @@ export function createFoundationRouteContext(
       response.headers.set("Pragma", "no-cache");
       // A successful change may have queued member emails (phone verified,
       // staff decisions, team invites...): send them now, not at the next
-      // timed run. Throttled per isolate; reads never trigger it.
-      if (request.method && !READ_METHODS.has(request.method)) sendQueuedEmailsSoon(response);
+      // timed run. Throttled per isolate; reads and engagement beacons never trigger it.
+      if (
+        options?.sendQueuedEmails !== false &&
+        request.method &&
+        !READ_METHODS.has(request.method)
+      )
+        sendQueuedEmailsSoon(response);
       return response;
     },
   });

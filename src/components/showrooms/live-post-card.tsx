@@ -282,6 +282,7 @@ function ViewLink({ item, large }: { item: CarouselItem; large: boolean }) {
   return (
     <Link
       href={item.href}
+      prefetch={false}
       className={cn(
         "mt-3 flex items-center justify-center gap-1.5 rounded-full bg-white text-sm font-semibold text-brand-green-900 transition-colors hover:bg-brand-gold-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300",
         large ? "h-11" : "h-10"

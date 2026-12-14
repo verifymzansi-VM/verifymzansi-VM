@@ -306,14 +306,21 @@ describe("withSecurityHeaders", () => {
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 
-  it("prevents successful document responses from being cached", () => {
+  it("keeps signed-out public document responses private and revalidated while allowing bfcache", () => {
     const request = createRequest("/");
     const proxyResponse = NextResponse.next();
     const response = withSecurityHeaders(request, proxyResponse);
 
-    expect(response.headers.get("Cache-Control")).toBe(
-      "private, no-store, no-cache, must-revalidate"
-    );
+    expect(response.headers.get("Cache-Control")).toBe("private, no-cache, must-revalidate");
+  });
+
+  it("keeps auth and protected document responses strictly no-store", () => {
+    for (const path of ["/login", "/dashboard", "/admin", "/verification", "/post/create"]) {
+      const response = withSecurityHeaders(createRequest(path), NextResponse.next());
+      expect(response.headers.get("Cache-Control"), path).toBe(
+        "private, no-store, no-cache, must-revalidate"
+      );
+    }
   });
 
   it("prevents non-media API responses from being cached", () => {
@@ -352,6 +359,7 @@ describe("withSecurityHeaders", () => {
 // shared cache. Pages carry a per-visit CSP nonce and CSRF token and set the
 // CSRF cookie, so even a signed-out page is private.
 describe("cache policy for signed-out and signed-in visitors", () => {
+  const PRIVATE_REVALIDATE = "private, no-cache, must-revalidate";
   const NO_STORE = "private, no-store, no-cache, must-revalidate";
   const SESSION_COOKIE = "sb-project-auth-token=signed-in";
 
@@ -361,16 +369,16 @@ describe("cache policy for signed-out and signed-in visitors", () => {
     });
   }
 
-  it("keeps a public post page private for a signed-out visitor (it sets the CSRF cookie)", () => {
+  it("keeps a public post page private and revalidated for a signed-out visitor (bfcache-safe)", () => {
     const response = withSecurityHeaders(
       visit("/listing/11111111-1111-4111-8111-111111111111"),
       NextResponse.next()
     );
-    expect(response.headers.get("Cache-Control")).toBe(NO_STORE);
+    expect(response.headers.get("Cache-Control")).toBe(PRIVATE_REVALIDATE);
     expect(response.headers.get("set-cookie")).toContain("vm_csrf=");
   });
 
-  it("gives the same page the same private policy for a signed-in visitor", () => {
+  it("keeps the same page strictly no-store for a signed-in visitor", () => {
     const response = withSecurityHeaders(
       visit("/listing/11111111-1111-4111-8111-111111111111", SESSION_COOKIE),
       NextResponse.next()
@@ -381,12 +389,34 @@ describe("cache policy for signed-out and signed-in visitors", () => {
   it("keeps signed-in API reads private, including organisation addresses beside the public [slug] read", () => {
     for (const path of [
       "/api/notifications",
+      "/api/businesses?mine=true",
       "/api/foundation/organisations/mine",
       "/api/foundation/organisations/applications",
       "/api/foundation/organisations/sponsorships",
     ]) {
       const response = withSecurityHeaders(visit(path, SESSION_COOKIE), NextResponse.next());
       expect(response.headers.get("Cache-Control"), path).toBe(NO_STORE);
+    }
+    const postListings = new NextRequest("https://verifymzansi.com/api/listings", {
+      method: "POST",
+    });
+    expect(
+      withSecurityHeaders(postListings, NextResponse.next()).headers.get("Cache-Control")
+    ).toBe(NO_STORE);
+  });
+
+  it("allows anonymous public discovery and org search GET APIs to own their short-TTL cache headers", () => {
+    for (const path of [
+      "/api/listings?limit=24",
+      "/api/businesses?page=1&limit=24",
+      "/api/promotions?page=1&limit=12",
+      "/api/feed/browse?v=market",
+      "/api/feed/slides?refs=l.1",
+      "/api/feed/direct?ref=l.1",
+      "/api/organisations/search?purpose=filter",
+    ]) {
+      const response = withSecurityHeaders(visit(path), NextResponse.next());
+      expect(response.headers.has("Cache-Control"), path).toBe(false);
     }
   });
 

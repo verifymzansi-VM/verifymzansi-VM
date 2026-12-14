@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   OPENAPI_CHECK_INTERVAL_MS,
-  OPENAPI_IN_FLIGHT_LIMIT_MS,
   OPENAPI_RETRY_INTERVAL_MS,
   resetFoundationGatewayCache,
   verifyFoundationGateway,
@@ -207,37 +206,34 @@ describe("throttled foundation readiness for the deep health check", () => {
     expect(rootCalls(fetcher)).toBe(2);
   });
 
-  it("shares one in-flight OpenAPI fetch between concurrent callers", async () => {
+  it("keeps concurrent cold OpenAPI fetches isolated per request and caches once settled", async () => {
     const fetcher = gateway();
     const results = await Promise.all([
       verifyFoundationGatewayThrottled(environment, fetcher),
       verifyFoundationGatewayThrottled(environment, fetcher),
-      verifyFoundationGatewayThrottled(environment, fetcher),
     ]);
-    expect(results).toEqual([
-      { serviceOpenapi: spec },
-      { serviceOpenapi: spec },
-      { serviceOpenapi: spec },
-    ]);
-    expect(rootCalls(fetcher)).toBe(1);
-    expect(fetcher).toHaveBeenCalledTimes(1 + 3 * 5);
+    expect(results).toEqual([{ serviceOpenapi: spec }, { serviceOpenapi: spec }]);
+    expect(rootCalls(fetcher)).toBe(2);
+
+    // Subsequent requests hit the 15-minute good cache without fetching /rest/v1/ again.
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).resolves.toEqual({
+      serviceOpenapi: spec,
+    });
+    expect(rootCalls(fetcher)).toBe(2);
   });
 
-  it("shares one rejected OpenAPI fetch between concurrent callers", async () => {
+  it("caches a rejected OpenAPI probe without sharing cross-request in-flight promises", async () => {
     const fetcher = gateway((url) =>
       url.pathname === "/rest/v1/"
         ? Response.json({ ...spec, paths: { ...spec.paths, "/profiles": {} } })
         : undefined
     );
-    const results = await Promise.allSettled([
-      verifyFoundationGatewayThrottled(environment, fetcher),
-      verifyFoundationGatewayThrottled(environment, fetcher),
-      verifyFoundationGatewayThrottled(environment, fetcher),
-    ]);
-    for (const result of results) {
-      expect(result.status).toBe("rejected");
-      expect(String((result as PromiseRejectedResult).reason)).toContain("functions only");
-    }
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).rejects.toThrow(
+      "functions only"
+    );
+    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).rejects.toThrow(
+      "functions only"
+    );
     expect(rootCalls(fetcher)).toBe(1);
   });
 
@@ -248,30 +244,6 @@ describe("throttled foundation readiness for the deep health check", () => {
       ([input]) => new URL(String(input)).pathname === "/rest/v1/"
     );
     expect(root?.[1]?.signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it("drops an OpenAPI fetch that never settles and retries under the failure rule", async () => {
-    let hang = true;
-    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (hang && new URL(String(input)).pathname === "/rest/v1/")
-        return new Promise<Response>(() => {});
-      return gateway()(input, init);
-    });
-    // The first caller's request ends without the fetch ever settling.
-    void verifyFoundationGatewayThrottled(environment, fetcher).catch(() => {});
-    await vi.advanceTimersByTimeAsync(0);
-    hang = false;
-    vi.advanceTimersByTime(OPENAPI_IN_FLIGHT_LIMIT_MS);
-    // Abandoned: reported as failed, not waited on, and not fetched again yet.
-    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).rejects.toThrow(
-      "credential check failed"
-    );
-    expect(rootCalls(fetcher)).toBe(1);
-    vi.advanceTimersByTime(OPENAPI_RETRY_INTERVAL_MS - OPENAPI_IN_FLIGHT_LIMIT_MS);
-    await expect(verifyFoundationGatewayThrottled(environment, fetcher)).resolves.toEqual({
-      serviceOpenapi: spec,
-    });
-    expect(rootCalls(fetcher)).toBe(2);
   });
 
   it("starts a fresh cache when the project URL changes", async () => {

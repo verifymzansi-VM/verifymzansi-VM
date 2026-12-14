@@ -91,9 +91,9 @@ describe("video copies Worker", () => {
     expect(finished()).toMatchObject({ outcome: "done" });
   });
 
-  it("records a finished light copy", async () => {
+  it("records a finished light copy without claiming a private original delete", async () => {
     await run();
-    expect(finished()).toMatchObject({ outcome: "done", light: true, hd: true });
+    expect(finished()).toMatchObject({ outcome: "done", light: true, hd: false });
   });
 
   it("replaces a kept upload with its cleaned copy (no metadata) before the light copy", async () => {
@@ -134,7 +134,7 @@ describe("video copies Worker", () => {
       "Video clean failed; the upload stays as it is",
       expect.anything()
     );
-    expect(finished()).toMatchObject({ outcome: "done", light: true, hd: true });
+    expect(finished()).toMatchObject({ outcome: "done", light: true, hd: false });
   });
 
   it("tries later when the clean cannot run now", async () => {
@@ -359,6 +359,22 @@ describe("video copies monthly budget", () => {
     finishAnswer = () => new Response("", { status: 503 });
     await expect(run()).rejects.toThrow("App finish answered HTTP 503");
     expect(copier.fetch.mock.calls.at(-1)?.[0]).toBe("http://copier/usage");
+  });
+
+  it("reuses verified open budget across consecutive idle ticks to avoid unnecessary DO wakes", async () => {
+    jobs = [];
+    const t0 = Date.UTC(2026, 11, 2, 11, 10);
+    await worker.scheduled!({ cron: "*/5 * * * *", scheduledTime: t0 }, env, {} as never);
+    await worker.scheduled!(
+      { cron: "*/5 * * * *", scheduledTime: t0 + 5 * 60_000 },
+      env,
+      {} as never
+    );
+    const budgetCalls = copier.fetch.mock.calls.filter(
+      ([url]) => new URL(url).pathname === "/budget"
+    );
+    expect(budgetCalls).toHaveLength(1);
+    expect(actions()).toEqual(["moves", "claim", "moves", "claim"]);
   });
 
   it("claims nothing and starts no container once the budget is used up", async () => {

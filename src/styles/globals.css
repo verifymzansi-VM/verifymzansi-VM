@@ -344,22 +344,6 @@
 /* ══ Desktop post viewer: cover the classic page until the viewer takes over ══
    Only applies when scripts can run. If the viewer never starts (blocked or
    failed download), the classic page shows after three seconds. */
-/* Desktop post viewer: how long the current photo has left before the next one. */
-@keyframes immersive-photo-timer {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-.immersive-photo-timer {
-  animation-name: immersive-photo-timer;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-}
-
 @keyframes immersive-pending-reveal {
   from {
     visibility: hidden;
@@ -479,10 +463,6 @@
   }
 
   /* ── Gradient Backgrounds ────────────────────────────────── */
-  .bg-warm-gradient {
-    background: linear-gradient(135deg, hsl(60 14% 97%) 0%, hsl(60 10% 93%) 100%);
-  }
-
   .bg-hero-mesh {
     background:
       radial-gradient(ellipse at 12% 0%, rgba(11, 122, 85, 0.1) 0%, transparent 55%),
@@ -495,18 +475,6 @@
       radial-gradient(ellipse at 12% 0%, rgba(34, 176, 127, 0.14) 0%, transparent 55%),
       radial-gradient(ellipse at 88% 10%, rgba(249, 168, 38, 0.08) 0%, transparent 50%),
       radial-gradient(ellipse at 60% 100%, rgba(52, 80, 216, 0.08) 0%, transparent 55%);
-  }
-
-  /* ── Grain Overlay ───────────────────────────────────────── */
-  .grain-overlay::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    /* Served as a file: the CSP does not allow data: images. */
-    background-image: url("/noise.png");
-    opacity: 0.35;
-    pointer-events: none;
-    z-index: 1;
   }
 
   /* ── Skeleton shimmer ────────────────────────────────────── */
@@ -859,7 +827,6 @@
 @layer components {
   @media (hover: hover) and (pointer: fine) {
     .home-rail-icon,
-    .home-feature-icon,
     .home-link-arrow svg {
       transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -890,10 +857,6 @@
       transform: scaleX(1);
     }
 
-    .home-feature:hover .home-feature-icon {
-      transform: translateY(-3px);
-    }
-
     /* Rails: the card under the pointer lifts on a neutral shadow. Neighbours stay fully
        clear — no fade or desaturation while one card plays. No coloured halo. */
     .home-rail [data-rail-item-index] {
@@ -919,25 +882,12 @@
       background-color: rgb(var(--rail-rgb, 20 154 107) / 0.1);
     }
 
-    /* The feature lifts, its icon fills with brand green, and the title follows. */
+    /* The feature lifts and the title follows. */
     .home-feature {
       transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .home-feature-icon {
-      transition:
-        transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
-        background-color 300ms ease,
-        color 300ms ease,
-        box-shadow 300ms ease;
-    }
     .home-feature:hover {
       transform: translateY(-4px);
-    }
-    .home-feature:hover .home-feature-icon {
-      transform: translateY(-3px) rotate(-8deg) scale(1.08);
-      background-color: theme("colors.brand-green.600");
-      color: #fff;
-      box-shadow: 0 10px 20px -8px rgb(11 122 85 / 0.55);
     }
     .home-feature h3 {
       transition: color 300ms ease;
@@ -967,7 +917,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .home-rail-icon,
-    .home-feature-icon,
     .home-link-arrow svg,
     .home-feature::before,
     .home-feature,
@@ -989,14 +938,6 @@
 @layer utilities {
   .page-padding {
     @apply px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16;
-  }
-
-  .page-padding-y {
-    @apply py-8 sm:py-10 md:py-12 lg:py-16 xl:py-20;
-  }
-
-  .section-gap {
-    @apply gap-6 sm:gap-8 md:gap-10 lg:gap-12;
   }
 
   .container-page {
@@ -1047,11 +988,6 @@
     }
   }
 
-  /* Eyebrow / kicker label used above section headings */
-  .section-kicker {
-    @apply inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-[13px] font-semibold text-link;
-  }
-
   /* Section heading pair used by every content band */
   .section-title {
     @apply font-display text-[1.5rem] font-bold leading-tight tracking-tight text-foreground sm:text-[1.75rem] lg:text-[2rem];
@@ -1082,16 +1018,6 @@
     .pill-link {
       min-height: 2.75rem;
     }
-  }
-
-  /* Green-to-gold brand gradient text (headline accents) */
-  .text-gradient-brand {
-    @apply bg-gradient-to-r from-brand-green-600 via-brand-green-500 to-brand-gold-500 bg-clip-text text-transparent dark:from-brand-green-300 dark:via-brand-green-400 dark:to-brand-gold-300;
-  }
-
-  /* Hairline divider that fades at both edges */
-  .divider-fade {
-    @apply h-px w-full bg-gradient-to-r from-transparent via-border to-transparent;
   }
 
   /* Standard content surface — white card floating on the warm canvas */
@@ -1267,65 +1193,6 @@
     }
     .spotlight:active {
       transform: translateY(-2px) scale(0.99);
-    }
-  }
-  /* Area tints for spotlight cards: `--glow-rgb` lights the card, `--cta-rgb` is a deeper
-     shade that keeps white button text readable. */
-  .glow-market {
-    --glow-rgb: 20 154 107;
-    --cta-rgb: 11 122 85;
-  }
-  .glow-business {
-    --glow-rgb: 52 80 216;
-    --cta-rgb: 52 80 216;
-  }
-  .glow-tourism {
-    --glow-rgb: 20 184 166;
-    --cta-rgb: 15 118 110;
-  }
-  .glow-gold {
-    --glow-rgb: 249 168 38;
-    --cta-rgb: 180 101 6;
-  }
-
-  /* Parts of a spotlight card that react when the whole card is hovered. */
-  .spotlight-bar {
-    transition: height 300ms ease;
-  }
-  .spotlight-mark {
-    opacity: 0.05;
-    transform: rotate(12deg);
-    transition:
-      opacity 500ms ease,
-      transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-  .spotlight-cta {
-    transition:
-      background-color 300ms ease,
-      color 300ms ease,
-      box-shadow 300ms ease;
-  }
-  .spotlight-cta-arrow {
-    transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-  @media (hover: hover) {
-    .spotlight:hover .spotlight-bar {
-      height: 0.375rem;
-    }
-    .spotlight:hover .spotlight-mark {
-      opacity: 0.12;
-    }
-    .spotlight:hover .spotlight-cta:not(:disabled) {
-      background-color: rgb(var(--cta-rgb, var(--glow-rgb)));
-      color: #fff;
-    }
-  }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .spotlight:hover .spotlight-mark {
-      transform: translate(-0.5rem, 0.5rem) rotate(0deg);
-    }
-    .spotlight:hover .spotlight-cta-arrow {
-      transform: translateX(4px);
     }
   }
 

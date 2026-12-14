@@ -149,6 +149,7 @@ it("preserves selected public contact methods without putting a phone number in 
   expect(row?.contact_methods).toEqual(["call", "whatsapp"]);
   expect(rpc.mock.calls.map(([name]) => name)).toEqual([
     "get_public_post",
+    "get_public_frontend_business_seen",
     "get_public_contact_channels",
     "search_post_cards",
   ]);

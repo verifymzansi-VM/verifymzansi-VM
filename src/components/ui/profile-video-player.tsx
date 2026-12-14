@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
-import { AlertTriangle, Maximize2, Play, RotateCcw } from "lucide-react";
+import { AlertTriangle, Loader2, Maximize2, Play, RotateCcw } from "lucide-react";
 import Image from "next/image";
 import { VideoProgressLine } from "@/components/ui/video-seek-bar";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
@@ -22,10 +22,16 @@ import { useGlobalMute } from "@/hooks/use-global-mute";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
-import { useVideoSource } from "@/hooks/use-video-source";
+import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
-import { releaseVideoElement } from "@/lib/media/video-element";
+import {
+  attachVideoResilience,
+  createThrottledVideoSeeker,
+  releaseVideoElement,
+  seekVideoElement,
+} from "@/lib/media/video-element";
 import { phoneVideoFullscreen, toggleFullscreen } from "@/lib/utils/fullscreen";
+import { useClassicSuppressed } from "@/components/immersive/classic-suppression";
 
 interface ProfileVideoPlayerProps {
   src: string;
@@ -81,9 +87,11 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     useImperativeHandle(forwardedRef, () => localVideoRef.current as HTMLVideoElement, []);
 
     const manager = useVideoPlaybackManager();
+    const isClassicSuppressed = useClassicSuppressed();
     const directSrc = normalizeVideoUrl(postedSrc) || postedSrc;
     // The light copy on mobile data, HD otherwise (or after the HD button).
     const playback = useVideoSource(directSrc);
+    const playbackReady = useVideoSourceHydrated();
     const src = playback.src ?? directSrc;
     const containerRef = useRef<HTMLDivElement>(null);
     const isPausedByUserRef = useRef(
@@ -99,8 +107,11 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
 
     const { isMuted, toggleMute } = useGlobalMute(localVideoRef);
     const [isPlaying, setIsPlaying] = useState(false);
+    const [buffering, setBuffering] = useState(false);
     const [duration, setDuration] = useState(0);
     const [currentTime, setCurrentTime] = useState(0);
+    const isScrubbingRef = useRef(false);
+    const seekerRef = useRef<ReturnType<typeof createThrottledVideoSeeker> | null>(null);
     const [errorSource, setErrorSource] = useState<string | null>(null);
     const [retryKey, setRetryKey] = useState(0);
     const [fullscreenError, setFullscreenError] = useState(false);
@@ -118,6 +129,10 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
       const video = localVideoRef.current;
       const container = containerRef.current;
       if (!video || !container) return;
+      if (isClassicSuppressed()) {
+        releaseVideoElement(video);
+        return;
+      }
 
       manager.register(video);
 
@@ -138,12 +153,20 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
         observer.disconnect();
         manager.unregister(video);
       };
-    }, [manager, retryKey, autoplayBlocked]);
+    }, [manager, retryKey, autoplayBlocked, isClassicSuppressed]);
 
-    // Release decoder buffers when this <video> unmounts (or remounts on retry).
+    // Release decoder buffers when this <video> unmounts (or remounts on retry),
+    // and attach shared stall recovery + clearable buffering spinner handling.
     useEffect(() => {
       const video = localVideoRef.current;
+      if (!video) return;
+      const seeker = createThrottledVideoSeeker(() => localVideoRef.current);
+      seekerRef.current = seeker;
+      const detachResilience = attachVideoResilience(video, setBuffering);
       return () => {
+        seeker.cancel();
+        seekerRef.current = null;
+        detachResilience();
         releaseVideoElement(video);
       };
     }, [retryKey]);
@@ -162,6 +185,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     }, [handleLoadedMetadata, retryKey]);
 
     const handleTimeUpdate = useCallback(() => {
+      if (isScrubbingRef.current) return;
       const video = localVideoRef.current;
       if (!video) return;
       setCurrentTime(Number.isFinite(video.currentTime) ? video.currentTime : 0);
@@ -191,10 +215,19 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
     const seekTo = useCallback((time: number) => {
       const video = localVideoRef.current;
       if (!video) return;
-      const maxTime = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
-      const next = Math.min(Math.max(time, 0), maxTime || Math.max(time, 0));
-      video.currentTime = next;
+      const next =
+        seekerRef.current?.seek(time, isScrubbingRef.current) ??
+        seekVideoElement(video, time, false);
       setCurrentTime(next);
+    }, []);
+
+    const handleScrubStart = useCallback(() => {
+      isScrubbingRef.current = true;
+    }, []);
+
+    const handleScrubEnd = useCallback(() => {
+      isScrubbingRef.current = false;
+      seekerRef.current?.flush();
     }, []);
 
     const skipBy = useCallback(
@@ -339,9 +372,17 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
             <video
               key={retryKey}
               ref={localVideoRef}
-              src={src}
+              src={
+                isClassicSuppressed() || (!playbackReady && playback.canChoose) ? undefined : src
+              }
               poster={nativePoster}
-              preload={autoPlayOnMobile ? "metadata" : "none"}
+              preload={
+                isClassicSuppressed() || (!playbackReady && playback.canChoose)
+                  ? "none"
+                  : autoPlayOnMobile
+                    ? "metadata"
+                    : "none"
+              }
               muted
               loop={loop}
               playsInline
@@ -379,6 +420,14 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
             </span>
           </button>
         )}
+        {!videoError && isPlaying && buffering && (
+          <span
+            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+            aria-hidden="true"
+          >
+            <Loader2 className="h-10 w-10 animate-spin text-white/80" />
+          </span>
+        )}
 
         {/* Only what controls the picture: sound (top centre), full screen and the thin line. */}
         {!videoError && (
@@ -400,6 +449,8 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
               currentTime={currentTime}
               duration={duration}
               onSeek={seekTo}
+              onScrubStart={handleScrubStart}
+              onScrubEnd={handleScrubEnd}
               className="absolute inset-x-0 bottom-0 z-20"
             />
           </>

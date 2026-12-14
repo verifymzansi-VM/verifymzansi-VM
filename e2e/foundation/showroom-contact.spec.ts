@@ -255,9 +255,19 @@ test.describe("showroom to contact the seller", () => {
     await expect(lead).toContainText("Thabo Visitor");
     await expect(lead).toContainText(`Re: ${post.title}`);
 
-    // One run of the email job sends the seller's notice to the mail catcher.
-    expect(await runEmailJob(request)).toEqual({ claimed: 1, succeeded: 1, retrying: 0 });
-    expect(outboxState(outboxId)).toEqual({ processed: true, attempts: 1, error: null });
+    // The contact request can already be delivering the notice by the time
+    // the scheduled job runs. Both paths must produce exactly one delivery.
+    const job = await runEmailJob(request);
+    expect([0, 1]).toContain(job.claimed);
+    expect(job.succeeded).toBe(job.claimed);
+    expect(job.retrying).toBe(0);
+    await expect
+      .poll(() => outboxState(outboxId))
+      .toEqual({
+        processed: true,
+        attempts: 1,
+        error: null,
+      });
     const mail = await caughtMailFor(people.verifiedMember.email, `foundation-outbox/${outboxId}`);
     expect(mail.subject).toBe("New enquiry");
     expect(mail.text).toMatch(/^Sign in to view the details: https:\/\/\S+\/dashboard\/leads\s*$/m);

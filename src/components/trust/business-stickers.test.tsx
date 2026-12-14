@@ -68,7 +68,7 @@ describe("BusinessStickers", () => {
     render(<BusinessStickers state={ALL} size="md" idLabel="Poster ID reviewed" />);
     expect(screen.getByText("Poster ID reviewed", { selector: "[aria-hidden]" })).toBeVisible();
     expect(screen.getByText("CIPC registered")).toBeInTheDocument();
-    expect(screen.getByText("Seen")).toBeInTheDocument();
+    expect(screen.getByText("Viewed")).toBeInTheDocument();
   });
 
   it("renders no buttons when not interactive (inside a card link)", () => {
@@ -86,6 +86,6 @@ describe("TrustPatch", () => {
     expect(art).toHaveAttribute("width", "64");
     expect(art).toHaveAttribute("alt", "");
     expect(art).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText("Seen by VerifyMzansi")).toBeInTheDocument();
+    expect(screen.getByText("Viewed by VerifyMzansi")).toBeInTheDocument();
   });
 });

@@ -220,7 +220,7 @@ function send(route: (typeof routes)[number], body: string) {
     headers: {
       origin: SITE,
       "content-type": "application/json",
-      cookie: `vm_csrf=${TOKEN}`,
+      cookie: `sb-gntzjtuncsyefujajmjy-auth-token=synthetic; vm_csrf=${TOKEN}`,
       "x-csrf-token": TOKEN,
       "user-agent": BROWSER,
     },

@@ -54,23 +54,27 @@ describe("lightCopyUrl", () => {
 });
 
 describe("prefersLightCopy", () => {
-  it("chooses the light copy on mobile data, data saver and slow connections", () => {
+  it("chooses the light copy on slow cellular, Save-Data, and low-downlink mobile links", () => {
     expect(prefersLightCopy({ type: "cellular" }, false)).toBe(true);
+    expect(prefersLightCopy({ type: "cellular", effectiveType: "4g", downlink: 2.5 }, true)).toBe(
+      true
+    );
     expect(prefersLightCopy({ saveData: true, type: "wifi" }, false)).toBe(true);
     expect(prefersLightCopy({ effectiveType: "3g" }, false)).toBe(true);
     expect(prefersLightCopy({ effectiveType: "2g" }, false)).toBe(true);
+    expect(prefersLightCopy({ effectiveType: "4g", downlink: 3 }, true)).toBe(true);
   });
 
-  it("chooses HD on Wi-Fi, a cable and desktops", () => {
+  it("chooses HD on Wi-Fi, Ethernet, desktops, fast 4G/5G, and browsers without NetworkInformation (iOS Safari)", () => {
     expect(prefersLightCopy({ type: "wifi" }, true)).toBe(false);
     expect(prefersLightCopy({ type: "ethernet", effectiveType: "4g" }, true)).toBe(false);
     expect(prefersLightCopy({ effectiveType: "4g" }, false)).toBe(false);
     expect(prefersLightCopy(undefined, false)).toBe(false);
-  });
-
-  it("chooses the light copy on a phone-sized screen when the browser does not say", () => {
-    expect(prefersLightCopy(undefined, true)).toBe(true);
-    expect(prefersLightCopy({ effectiveType: "4g" }, true)).toBe(true);
-    expect(prefersLightCopy({ type: "unknown" }, true)).toBe(true);
+    expect(prefersLightCopy(undefined, true)).toBe(false);
+    expect(prefersLightCopy({ type: "cellular", effectiveType: "4g", downlink: 10 }, true)).toBe(
+      false
+    );
+    expect(prefersLightCopy({ effectiveType: "4g", downlink: 8 }, true)).toBe(false);
+    expect(prefersLightCopy({ type: "unknown" }, true)).toBe(false);
   });
 });

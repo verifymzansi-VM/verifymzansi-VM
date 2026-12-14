@@ -12,11 +12,11 @@ interface UseLeadsUnreadResult {
   isLoading: boolean;
 }
 
-export function useLeadsUnread(): UseLeadsUnreadResult {
+export function useLeadsUnread(initialUnreadCount?: number): UseLeadsUnreadResult {
   const { user, isAuthenticated } = useAuth();
   const userId = user?.id;
   const [ownerColumn, setOwnerColumn] = useState<OwnerColumn | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(initialUnreadCount ?? 0);
   const [isLoading, setIsLoading] = useState(false);
 
   const enabled = useMemo(
@@ -61,12 +61,19 @@ export function useLeadsUnread(): UseLeadsUnreadResult {
     const supabase = createClient();
 
     async function hydrateUnreadCount() {
-      setIsLoading(true);
+      const hasInitialCount = initialUnreadCount !== undefined;
+      if (hasInitialCount) {
+        setUnreadCount(initialUnreadCount);
+      } else {
+        setIsLoading(true);
+      }
       try {
         const detectedOwnerColumn = await getOwnerColumn(supabase, "leads");
         if (!cancelled) {
           setOwnerColumn(detectedOwnerColumn);
         }
+
+        if (hasInitialCount) return;
 
         const result = await sharedInboxRead(LEADS_UNREAD_URL);
 
@@ -86,10 +93,10 @@ export function useLeadsUnread(): UseLeadsUnreadResult {
       } catch {
         if (!cancelled) {
           setOwnerColumn(null);
-          setUnreadCount(0);
+          if (!hasInitialCount) setUnreadCount(0);
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && !hasInitialCount) {
           setIsLoading(false);
         }
       }
@@ -100,7 +107,7 @@ export function useLeadsUnread(): UseLeadsUnreadResult {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, userId]);
+  }, [initialUnreadCount, isAuthenticated, userId]);
 
   useRealtime({
     table: "leads",

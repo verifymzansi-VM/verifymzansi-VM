@@ -519,5 +519,33 @@ describe("rate-limit", () => {
         vi.unstubAllGlobals();
       }
     });
+
+    it("reads RATE_LIMITER synchronously from __cloudflare-context__ and cancels unread response bodies", async () => {
+      const cancel = vi.fn().mockResolvedValue(undefined);
+      const bindingFetch = vi.fn().mockResolvedValue({
+        status: 200,
+        ok: true,
+        body: { cancel },
+      });
+      const publicFetch = vi.fn();
+      vi.stubGlobal("fetch", publicFetch);
+      vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+      const ctxSym = Symbol.for("__cloudflare-context__");
+      const globalRecord = globalThis as Record<PropertyKey, unknown>;
+      const prevCtx = globalRecord[ctxSym];
+      globalRecord[ctxSym] = { env: { RATE_LIMITER: { fetch: bindingFetch } } };
+
+      try {
+        const result = await checkRateLimit({ key: "198.51.100.2", action: "auth:login" });
+        expect(result).toEqual({ limited: false });
+        expect(bindingFetch).toHaveBeenCalledTimes(1);
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(publicFetch).not.toHaveBeenCalled();
+      } finally {
+        if (prevCtx === undefined) delete globalRecord[ctxSym];
+        else globalRecord[ctxSym] = prevCtx;
+        vi.unstubAllGlobals();
+      }
+    });
   });
 });

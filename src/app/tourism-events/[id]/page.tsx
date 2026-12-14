@@ -7,6 +7,7 @@ import {
   BusinessDetailPageContent,
   generateBusinessDetailMetadata,
 } from "@/app/(marketplace)/mzansi-business/_lib/business-detail-page-content";
+import { restoredPublicDetail } from "@/lib/foundation/marketplace-server";
 
 interface TourismEventDetailPageProps {
   params: Promise<{ id: string }>;
@@ -14,10 +15,13 @@ interface TourismEventDetailPageProps {
 
 export async function generateMetadata({ params }: TourismEventDetailPageProps): Promise<Metadata> {
   const { id } = await params;
-  const businessMetadata = await generateBusinessDetailMetadata(id, "tourism");
+  const post = await restoredPublicDetail(id);
 
-  if (businessMetadata) {
-    return businessMetadata;
+  if (post?.kind === "business") {
+    const businessMetadata = await generateBusinessDetailMetadata(id, "tourism");
+    if (businessMetadata) {
+      return businessMetadata;
+    }
   }
 
   return generatePromotionDetailMetadata(id);
@@ -25,14 +29,17 @@ export async function generateMetadata({ params }: TourismEventDetailPageProps):
 
 export default async function TourismEventDetailPage({ params }: TourismEventDetailPageProps) {
   const { id } = await params;
-  const businessPage = await BusinessDetailPageContent({
-    id,
-    section: "tourism",
-    notFoundOnMissing: false,
-  });
+  const post = await restoredPublicDetail(id);
 
-  if (businessPage) {
-    return businessPage;
+  if (post?.kind === "business") {
+    const businessPage = await BusinessDetailPageContent({
+      id,
+      section: "tourism",
+      notFoundOnMissing: false,
+    });
+    if (businessPage) {
+      return businessPage;
+    }
   }
 
   return await PromotionDetailPageContent({ id });

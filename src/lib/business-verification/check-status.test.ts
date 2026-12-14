@@ -77,6 +77,9 @@ describe("deriveCheckStatus", () => {
     );
     expect(status.state).toBe("in_review");
     expect(checkDetail("seen", status)).toBe("Video call booked for 12 Dec, 10:00");
+    expect(checkDetail("seen", { ...status, callerPhone: "+27810000001" })).toContain(
+      "VerifyMzansi will call from 081 000 0001"
+    );
   });
 
   it("is expired when the newest approved case ended and the badge is gone", () => {
@@ -144,7 +147,7 @@ describe("deriveCheckStatus", () => {
     expect(checkDetail("cipc", quiet)).toMatch(/didn't hear back/);
   });
 
-  it("marks a linked CIPC badge as renewing with the main company profile", () => {
+  it("marks a linked CIPC badge as linked to the account", () => {
     const status = deriveCheckStatus(
       { ...none, cipc: { verifiedAt: iso(-300), expiresAt: iso(20) } },
       [kase({ kind: "cipc_link", status: "approved", expiresAt: iso(20) })],
@@ -153,7 +156,7 @@ describe("deriveCheckStatus", () => {
     );
     expect(status).toMatchObject({ state: "done", linked: true });
     expect(checkChip(status).label).toBe("Done");
-    expect(checkDetail("cipc", status)).toMatch(/renews with your main company profile/);
+    expect(checkDetail("cipc", status)).toMatch(/linked to a verified company on your account/);
   });
 
   it("keeps CIPC and Seen cases apart", () => {

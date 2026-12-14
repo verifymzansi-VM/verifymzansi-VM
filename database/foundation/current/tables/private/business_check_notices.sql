@@ -7,6 +7,7 @@ create table private.business_check_notices (
   outcome text not null,
   visit_at timestamp with time zone,
   created_at timestamp with time zone default statement_timestamp() not null,
+  caller_phone text,
   constraint business_check_notices_check_id_fkey FOREIGN KEY (check_id) REFERENCES private.frontend_business_checks(id) ON DELETE CASCADE,
   constraint business_check_notices_outcome_check CHECK (outcome = ANY (ARRAY['approved'::text, 'not_approved'::text, 'removed'::text, 'message'::text, 'visit_booked'::text, 'visit_cancelled'::text])),
   constraint business_check_notices_pkey PRIMARY KEY (event_id),

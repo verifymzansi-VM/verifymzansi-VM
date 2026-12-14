@@ -17,6 +17,9 @@ begin
   if actor=subject then raise exception 'independent revocation required' using errcode='42501';end if;
   select * into x from private.frontend_business_checks where id=p_case for update;
   if not found or x.status<>'approved' or x.updated_at is distinct from p_expected then raise exception 'represented CIPC case changed' using errcode='PT409';end if;
+  delete from private.account_companies a where a.owner_id=subject and (a.check_id=x.id
+    or (x.kind='cipc_link' and not exists(select 1 from private.frontend_business_checks root where root.id=a.check_id)
+      and exists(select 1 from private.frontend_cipc_reviews r where r.check_id=x.id and r.registration_number=a.registration_number)));
   now_at:=clock_timestamp();
   update private.frontend_business_checks set status='withdrawn',expires_at=null,revoked_at=now_at,review_note=note_text,reason_code=p_reason,updated_at=now_at where id=x.id;
   insert into private.frontend_business_check_messages(check_id,author_id,author_role,body) values(x.id,actor,'staff',note_text);

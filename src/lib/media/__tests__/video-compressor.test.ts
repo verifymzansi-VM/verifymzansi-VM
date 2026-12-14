@@ -131,6 +131,7 @@ describe("transcodeArguments", () => {
     expect(after(transcodeArguments("converted", facts(), 900_000), "-maxrate")).toBe("900k");
     expect(after(args, "-bufsize")).toBe("6000k");
     expect(after(args, "-g")).toBe("60");
+    expect(after(args, "-fs")).toBe("52428800");
     expect(after(args, "-movflags")).toBe("+faststart");
     expect(args).not.toContain("-b:v");
     expect(args).not.toContain("baseline");

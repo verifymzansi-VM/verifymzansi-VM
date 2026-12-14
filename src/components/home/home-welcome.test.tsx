@@ -43,7 +43,7 @@ describe("HomeWelcome", () => {
       within(patches)
         .getAllByRole("listitem")
         .map((item) => item.textContent)
-    ).toEqual(["ID reviewed", "CIPC registered", "Seen by VerifyMzansi"]);
+    ).toEqual(["ID reviewed", "CIPC registered", "Viewed by VerifyMzansi"]);
   });
 
   it("is desktop-only", () => {

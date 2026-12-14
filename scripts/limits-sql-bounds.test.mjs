@@ -471,10 +471,10 @@ const ROWS = [
     id: "LIM-F-request_frontend_business_seen",
     as: "member",
     sql: (n) =>
-      `select api.request_frontend_business_seen(${uuid()},'video',${texts(Array.from({ length: n }, (_, i) => `slot ${i}`))},true)`,
-    at: [1, 3],
+      `select api.request_frontend_business_seen(${uuid()},'video',${texts(Array.from({ length: n }, () => new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z"))},true)`,
+    at: [1],
     then: /business unavailable for this member/,
-    over: [0, 4],
+    over: [0, 2],
     error: /method, availability and screenshot consent required/,
   },
   {

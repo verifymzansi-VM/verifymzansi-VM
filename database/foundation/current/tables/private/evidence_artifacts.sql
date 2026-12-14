@@ -37,6 +37,8 @@ CREATE INDEX evidence_artifacts_intent_idx ON private.evidence_artifacts USING b
 CREATE INDEX evidence_artifacts_owner_id_idx ON private.evidence_artifacts USING btree (owner_id);
 CREATE TRIGGER evidence_artifact_submission BEFORE INSERT OR DELETE OR UPDATE ON private.evidence_artifacts FOR EACH ROW EXECUTE FUNCTION internal.evidence_artifact_submission_guard();
 CREATE TRIGGER evidence_artifact_transition BEFORE UPDATE ON private.evidence_artifacts FOR EACH ROW EXECUTE FUNCTION internal.evidence_artifact_transition_guard();
+CREATE TRIGGER limit_business_upload BEFORE INSERT OR UPDATE OF retain_until ON private.evidence_artifacts FOR EACH ROW EXECUTE FUNCTION internal.limit_business_upload();
+CREATE TRIGGER scrub_business_upload AFTER UPDATE OF state ON private.evidence_artifacts FOR EACH ROW EXECUTE FUNCTION internal.scrub_business_upload();
 CREATE TRIGGER scrub_frontend_verification_receipt AFTER UPDATE OF state ON private.evidence_artifacts FOR EACH ROW EXECUTE FUNCTION internal.scrub_frontend_verification_receipt();
 CREATE TRIGGER verification_evidence_invalidation AFTER INSERT OR DELETE OR UPDATE ON private.evidence_artifacts FOR EACH ROW EXECUTE FUNCTION internal.verification_evidence_invalidation();
 revoke all on private.evidence_artifacts from public;

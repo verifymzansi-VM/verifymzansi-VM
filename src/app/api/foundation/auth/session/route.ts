@@ -13,6 +13,7 @@ export function GET(request: NextRequest) {
     log,
     action: "profile:read",
     mutate: false,
+    localReadLimit: 120,
     unavailableMessage: "Your account details are temporarily unavailable",
     signInMessage: "Sign in to view your account",
     requireCaller: true,

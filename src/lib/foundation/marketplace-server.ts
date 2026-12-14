@@ -19,7 +19,7 @@ import {
   type StorefrontSummary,
 } from "../presentation/storefront";
 import type { FoundationPublicPostCore } from "./public-post-contract";
-import { readPublicBusinessStickers } from "./business-seen";
+import { readPublicBusinessSeen, readPublicBusinessStickers } from "./business-seen";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
 import type {
   LinkedBusinessRecord,
@@ -69,8 +69,12 @@ export async function restoredProgrammeShowcases(
   }
 }
 
-export async function restoredHomeCollection(collection: PublicCollection, tourism = false) {
-  const params = new URLSearchParams({ limit: "8" });
+export async function restoredHomeCollection(
+  collection: PublicCollection,
+  tourism = false,
+  limit = 8
+) {
+  const params = new URLSearchParams({ limit: String(limit) });
   if (tourism) params.set("category", "tourism_hospitality");
   try {
     const result = await readRestoredCollection(foundationServerPublicApi(), collection, params, {
@@ -165,8 +169,13 @@ export async function restoredSharePreview(kind: FoundationPublicPostCore["kind"
 }
 
 export const restoredListingDetail = cache(async (id: string) => {
-  const post = await restoredPublicDetail(id);
-  return post?.kind === "listing" ? restoredPublicRow(post, post) : null;
+  if (!z.uuid().safeParse(id).success) return null;
+  const [post, viewed] = await Promise.all([
+    restoredPublicDetail(id),
+    readPublicBusinessSeen(foundationServerPublicApi(), [id]).catch(() => new Map<string, never>()),
+  ]);
+  if (post?.kind !== "listing") return null;
+  return { ...restoredPublicRow(post, post), ...viewed.get(id) };
 });
 
 export const restoredBusinessDetail = cache(async (id: string) => {

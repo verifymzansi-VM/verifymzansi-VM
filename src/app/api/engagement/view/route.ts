@@ -13,9 +13,11 @@ import { createFoundationServiceApi } from "@/lib/foundation/service-api";
 import { parseJsonRequest } from "@/lib/utils/api";
 import { createLogger } from "@/lib/utils/logger";
 import { enforceSameOriginMutation } from "@/lib/utils/mutation-origin";
-import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { checkLocalRateLimit, checkRateLimit } from "@/lib/utils/rate-limit";
 
 const log = createLogger("EngagementViewRoute");
+const PER_POST_VIEW_DAILY_LIMIT = 50;
+const PER_POST_WINDOW_MS = 86_400_000;
 
 const viewBatch = z.object({
   events: z
@@ -86,19 +88,17 @@ export async function POST(request: NextRequest) {
     degradedMode: "local",
   });
   if (limit.limited) return notCounted();
-  // Each post: at most a few counted views per address and day.
-  const allowed = (
-    await Promise.all(
-      pageViews.map(async (id) => {
-        const perPost = await checkRateLimit({
-          key: `${client}|${id}`,
-          action: "engagement:view:post",
-          degradedMode: "local",
-        });
-        return perPost.limited ? null : id;
-      })
-    )
-  ).filter((id): id is string => id !== null);
+  // Each post: at most a few counted views per address and day (checked
+  // locally alongside the shared address limit above to avoid N remote DO calls).
+  const allowed = pageViews.filter(
+    (id) =>
+      !checkLocalRateLimit(
+        `${client}|${id}`,
+        "engagement:view:post",
+        PER_POST_VIEW_DAILY_LIMIT,
+        PER_POST_WINDOW_MS
+      ).limited
+  );
   if (allowed.length === 0 && engaged.length === 0) return notCounted();
 
   const caller = await engagementCaller(request);

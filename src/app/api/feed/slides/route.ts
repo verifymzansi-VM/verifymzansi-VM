@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { feedError, openFeedRequest, PRIVATE_NO_STORE } from "@/app/api/feed/_lib/feed-request";
+import { feedError, openFeedRequest, PUBLIC_FEED_CACHE } from "@/app/api/feed/_lib/feed-request";
+import { withPublicApiEdgeCache } from "@/lib/cache/public-api-edge-cache";
 import { foundationFeedSlides } from "@/lib/foundation/feed-read";
 import { decodeRef, refKey } from "@/lib/feed/refs";
 import type { FeedRef } from "@/lib/feed/types";
@@ -24,20 +25,24 @@ export async function GET(request: NextRequest) {
   const limited = openFeedRequest(request, "feed:slides", 120);
   if (limited) return limited;
 
-  try {
-    const slides = await foundationFeedSlides(refs as FeedRef[]);
-    return NextResponse.json(
-      {
-        v: 1,
-        slides: (refs as FeedRef[]).map((ref) => ({
-          ref: refKey(ref),
-          slide: slides.get(refKey(ref)) ?? null,
-        })),
-      },
-      { headers: PRIVATE_NO_STORE }
-    );
-  } catch (error) {
-    log.error("Slide load failed", { error: error instanceof Error ? error.message : "unknown" });
-    return feedError(500, "Could not load posts");
-  }
+  return withPublicApiEdgeCache(request, async () => {
+    try {
+      const slides = await foundationFeedSlides(refs as FeedRef[]);
+      return NextResponse.json(
+        {
+          v: 1,
+          slides: (refs as FeedRef[]).map((ref) => ({
+            ref: refKey(ref),
+            slide: slides.get(refKey(ref)) ?? null,
+          })),
+        },
+        { headers: PUBLIC_FEED_CACHE }
+      );
+    } catch (error) {
+      log.error("Slide load failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return feedError(500, "Could not load posts");
+    }
+  });
 }

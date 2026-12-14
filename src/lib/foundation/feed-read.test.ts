@@ -157,20 +157,42 @@ describe("foundationFeedSlides business stickers", () => {
         : (detail({ kind: "listing", area: "market" }, { id }) as never)
     );
     vi.mocked(readPublicBusinessStickers).mockResolvedValueOnce(
-      new Map([[business, { cipc_verified_at: "2026-11-01T00:00:00Z", seen_method: "visit" }]])
+      new Map<string, object>([
+        [business, { cipc_verified_at: "2026-11-01T00:00:00Z", seen_method: "visit" }],
+        [listing, { seen_verified_at: "2026-11-02T00:00:00Z" }],
+      ])
     );
     await foundationFeedSlides([
       { kind: "b", id: business },
       { kind: "l", id: listing },
     ]);
     expect(readPublicBusinessStickers).toHaveBeenCalledTimes(1);
-    expect(readPublicBusinessStickers).toHaveBeenCalledWith(publicApi, [business]);
+    expect(readPublicBusinessStickers).toHaveBeenCalledWith(publicApi, [business, listing], {
+      cipcIds: [business],
+    });
+    expect(vi.mocked(presentListingSlide).mock.calls[0]![0]).toMatchObject({
+      seen_verified_at: "2026-11-02T00:00:00Z",
+    });
     expect(vi.mocked(presentBusinessSlide).mock.calls[0]![0]).toMatchObject({
       id: business,
       cipc_verified_at: "2026-11-01T00:00:00Z",
       seen_method: "visit",
     });
     expect(vi.mocked(presentListingSlide).mock.calls[0]![0]).not.toHaveProperty("cipc_verified_at");
+  });
+
+  it("skips CIPC sticker lookups for Market-only slides while keeping Seen stickers", async () => {
+    const listing = uuid(13);
+    vi.mocked(restoredPublicDetailWithoutTotals).mockResolvedValueOnce(
+      detail({ kind: "listing", area: "market" }, { id: listing }) as never
+    );
+    vi.mocked(readPublicBusinessStickers).mockResolvedValueOnce(
+      new Map<string, object>([[listing, { seen_verified_at: "2026-11-02T00:00:00Z" }]])
+    );
+    await foundationFeedSlides([{ kind: "l", id: listing }]);
+    expect(readPublicBusinessStickers).toHaveBeenCalledWith(publicApi, [listing], {
+      cipcIds: [],
+    });
   });
 
   it("still returns the slides when the sticker read fails", async () => {

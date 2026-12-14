@@ -1,5 +1,6 @@
 "use client";
 
+import { privateRequest } from "@/lib/verification/private-request";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, IdCard, Loader2, Monitor, ScanFace, Smartphone, Timer } from "lucide-react";
@@ -46,6 +47,7 @@ function keepPendingToken(token: string | null) {
 /** A capture token for a camera that starts now on this phone. */
 async function requestPhoneCaptureToken(kind: "id_front" | "selfie") {
   const response = await fetch("/api/handoff/capture-token", {
+    ...privateRequest,
     method: "POST",
     headers: withCsrfHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ kind }),
@@ -61,7 +63,14 @@ async function readView(response: Response): Promise<PhoneView | { error: string
     error?: string;
     code?: string;
   };
-  if (!response.ok || typeof payload.publicName !== "string" || !payload.expiresAt)
+  if (
+    !response.ok ||
+    typeof payload.publicName !== "string" ||
+    !payload.expiresAt ||
+    !Number.isFinite(Date.parse(payload.expiresAt)) ||
+    typeof payload.needsId !== "boolean" ||
+    typeof payload.needsSelfie !== "boolean"
+  )
     return { error: payload.error ?? UNAVAILABLE, code: payload.code };
   return {
     publicName: payload.publicName,
@@ -97,11 +106,12 @@ export function ContinueCapture() {
       try {
         const response = TOKEN.test(token)
           ? await fetch("/api/handoff/open", {
+              ...privateRequest,
               method: "POST",
               headers: withCsrfHeaders({ "Content-Type": "application/json" }),
               body: JSON.stringify({ token }),
             })
-          : await fetch("/api/handoff/state", { cache: "no-store" });
+          : await fetch("/api/handoff/state", privateRequest);
         const view = await readView(response);
         if ("error" in view && view.code === "handoff_sign_in_required" && TOKEN.test(token)) {
           keepPendingToken(token);
@@ -146,6 +156,7 @@ export function ContinueCapture() {
         if (docType === "selfie") form.append("livenessPassed", livenessPassed ? "true" : "false");
         if (captureToken) form.append("captureToken", captureToken);
         return fetch("/api/handoff/upload", {
+          ...privateRequest,
           method: "POST",
           headers: withCsrfHeaders(),
           body: form,
@@ -156,6 +167,7 @@ export function ContinueCapture() {
         // One retry for a dropped connection or a busy server (same request id).
         if (response.status === 503) response = await attempt();
         const payload = (await response.json().catch(() => ({}))) as Partial<PhoneView> & {
+          success?: boolean;
           error?: string;
           code?: string;
         };
@@ -163,6 +175,14 @@ export function ContinueCapture() {
           if (payload.code === "handoff_unavailable" || payload.code === "handoff_sign_in_required")
             setStage({ kind: "problem", message: payload.error ?? UNAVAILABLE });
           else setSendError(payload.error ?? "Your photo wasn't sent. Please take it again.");
+          return;
+        }
+        if (
+          payload.success !== true ||
+          typeof payload.needsId !== "boolean" ||
+          typeof payload.needsSelfie !== "boolean"
+        ) {
+          setSendError("We couldn't confirm your photo. Reload this page to check your progress.");
           return;
         }
         setStage((current) =>
@@ -221,7 +241,7 @@ export function ContinueCapture() {
                   <Link href={SIGN_IN_HREF}>Sign in</Link>
                 </Button>
                 <p className="text-xs leading-5 text-muted-foreground">
-                  Didn&apos;t start this yourself? Close this page. Nothing is shared.
+                  Only continue if you started this check on your computer.
                 </p>
               </StepCard>
             )}
@@ -289,6 +309,8 @@ export function ContinueCapture() {
                         />
                         Sending your photo…
                       </p>
+                    ) : left <= 0 ? (
+                      <p role="alert">{UNAVAILABLE}</p>
                     ) : view.needsId ? (
                       <CameraCapture
                         key="id"
@@ -305,6 +327,7 @@ export function ContinueCapture() {
                         key="selfie"
                         facingMode="user"
                         telemetryContext="handoff_selfie"
+                        confirmSelfie
                         requireLiveness
                         getCaptureToken={() => requestPhoneCaptureToken("selfie")}
                         onCapture={(file, meta) =>
@@ -320,7 +343,7 @@ export function ContinueCapture() {
                   </>
                 )}
                 <p className="text-xs leading-5 text-muted-foreground">
-                  Didn&apos;t start this yourself? Close this page. Nothing is shared.
+                  Only continue if you started this check on your computer.
                 </p>
               </StepCard>
             )}

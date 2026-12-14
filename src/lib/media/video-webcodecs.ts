@@ -7,30 +7,31 @@
  * FFmpeg (video-compressor.ts); the caller checks every output against the
  * keep rule either way.
  *
- * Convert: H.264 at the target bitrate, the same size cap as FFmpeg (long edge
- * 1280, short edge 720, never upscaled), 30 fps at most, 2-second key frames,
- * rotation drawn into the picture; AAC sound copied, other sound encoded as
- * AAC 128 kbps. Remux: the streams copied into a faststart MP4.
+ * Convert: H.264 at the target bitrate, capped at 1080p (long edge 1920, short
+ * edge 1080, never upscaled) to preserve crisp phone video inside the keep
+ * rule, 30 fps at most, 2-second key frames, rotation drawn into the picture;
+ * AAC sound copied, other sound encoded as AAC 128 kbps. Remux: the streams
+ * copied into a faststart MP4.
  */
-import {
-  MAX_CONVERTED_BITS_PER_SECOND,
-  MAX_CONVERTED_LONG_EDGE,
-  MAX_CONVERTED_SHORT_EDGE,
-  withMp4Extension,
-  type TranscodeOptions,
-} from "@/lib/media/video-compressor";
+import { withMp4Extension, type TranscodeOptions } from "@/lib/media/video-compressor";
+
+/** Hardware WebCodecs conversion cap: full 1080p within the 4 Mbps / 50 MB keep rule. */
+const MAX_WEBCODECS_LONG_EDGE = 1920;
+const MAX_WEBCODECS_SHORT_EDGE = 1080;
+/** 3 Mbps video + 128 kbps audio stays under the 4 Mbps rule and under 50 MB for 2-minute clips. */
+export const MAX_WEBCODECS_BITS_PER_SECOND = 3_000_000;
 
 /** Whether this browser has the WebCodecs encoder and decoder at all. */
 export function webCodecsAvailable(): boolean {
   return typeof VideoEncoder === "function" && typeof VideoDecoder === "function";
 }
 
-/** The output size for a picture of this size: within 1280 x 720 either way, even, never larger. */
+/** The output size for a picture of this size: within 1920 x 1080 either way, even, never larger. */
 export function convertedSize(width: number, height: number) {
   if (!(width > 0 && height > 0)) return { width: 2, height: 2 };
   const long = Math.max(width, height);
   const short = Math.min(width, height);
-  const scale = Math.min(1, MAX_CONVERTED_LONG_EDGE / long, MAX_CONVERTED_SHORT_EDGE / short);
+  const scale = Math.min(1, MAX_WEBCODECS_LONG_EDGE / long, MAX_WEBCODECS_SHORT_EDGE / short);
   const even = (value: number) => Math.max(2, Math.round((value * scale) / 2) * 2);
   return { width: even(width), height: even(height) };
 }
@@ -74,7 +75,9 @@ export async function transcodeWithWebCodecs(file: File, options: TranscodeOptio
                 ...convertedSize(width, height),
                 fit: "fill" as const,
                 codec: "avc" as const,
-                quality: new Quality({ bitrate: options.bitrate ?? MAX_CONVERTED_BITS_PER_SECOND }),
+                quality: new Quality({
+                  bitrate: options.bitrate ?? MAX_WEBCODECS_BITS_PER_SECOND,
+                }),
                 keyFrameInterval: 2,
                 // 30 fps only when the source is faster (or its rate is unknown).
                 ...(fps > 0 && fps <= 30.5 ? {} : { frameRate: 30 }),

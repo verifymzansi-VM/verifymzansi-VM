@@ -15,7 +15,7 @@ function monthYear(iso: string): string {
 }
 
 /** Visible short names on the larger (profile) patches; touch has no hover. */
-const SHORT = { id: "ID reviewed", cipc: "CIPC registered", seen: "Seen" } as const;
+const SHORT = { id: "ID reviewed", cipc: "CIPC registered", seen: "Viewed" } as const;
 
 type PatchLabel = {
   key: "id" | "cipc" | "seen";
@@ -74,7 +74,7 @@ export const BUSINESS_STICKER_SUMMARIES = [
 
 /**
  * Up to three verification patches: ID reviewed (blue shield), CIPC
- * registered (copper hexagon), Seen by VerifyMzansi (green rosette). Each is
+ * registered (copper hexagon), Viewed by VerifyMzansi (green rosette). Each is
  * a button that explains itself on tap or keyboard. Nothing renders for a
  * patch the business does not hold.
  */

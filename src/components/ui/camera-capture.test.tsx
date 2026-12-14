@@ -202,6 +202,110 @@ describe("full-screen selfie session", () => {
     }
   );
 
+  it("automatically previews a steady framed ID without sending it", async () => {
+    const onCapture = vi.fn();
+    const image = new Uint8ClampedArray(200 * 150 * 4);
+    for (let y = 0; y < 150; y++)
+      for (let x = 0; x < 200; x++) {
+        const light = x > 14 && x < 186 && y > 21 && y < 129 ? 155 + ((x + y) % 2) * 45 : 40;
+        image.set([light, light, light, 255], (y * 200 + x) * 4);
+      }
+    mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(),
+      getImageData: () => ({ data: image }),
+    } as unknown as CanvasRenderingContext2D);
+    const encode = vi
+      .spyOn(HTMLCanvasElement.prototype, "toBlob")
+      .mockImplementation((done) => done(new Blob(["sample"], { type: "image/jpeg" })));
+    try {
+      render(<CameraCapture facingMode="environment" documentGuide onCapture={onCapture} />);
+      await clickOpenCamera();
+      await screen.findByRole("button", { name: "Take photo" });
+      let time = 1;
+      Object.defineProperties(document.querySelector("video")!, {
+        videoWidth: { value: 1200 },
+        videoHeight: { value: 900 },
+        readyState: { value: 4 },
+        currentTime: { get: () => time++ },
+      });
+      await screen.findByAltText("Your ID photo", {}, { timeout: 5000 });
+      expect(encode).toHaveBeenCalledOnce();
+      expect(mockStop).toHaveBeenCalledOnce();
+      expect(onCapture).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Use this photo" }));
+      expect(onCapture).toHaveBeenCalledOnce();
+    } finally {
+      context.mockRestore();
+      encode.mockRestore();
+    }
+  });
+
+  it("stops tracks immediately when a member closes the ID camera during token issuance", async () => {
+    let resolve!: (value: string) => void;
+    const getCaptureToken = vi.fn(
+      () =>
+        new Promise<string>((done) => {
+          resolve = done;
+        })
+    );
+    mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+    render(
+      <CameraCapture
+        facingMode="environment"
+        documentGuide
+        onCapture={vi.fn()}
+        getCaptureToken={getCaptureToken}
+      />
+    );
+    await clickOpenCamera();
+    await waitFor(() => expect(getCaptureToken).toHaveBeenCalledOnce());
+    fireEvent.click(await screen.findByRole("button", { name: "Close camera" }));
+    expect(mockStop).toHaveBeenCalledOnce();
+    await act(async () => resolve("late-token"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector("video")).toBeNull();
+  });
+
+  it("holds the handoff selfie locally until the member confirms it", async () => {
+    const onCapture = vi.fn();
+    mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+    const camera = (
+      <CameraCapture
+        facingMode="user"
+        requireLiveness
+        confirmSelfie
+        onCapture={onCapture}
+        getCaptureToken={async () => "selfie-token"}
+      />
+    );
+    const { rerender } = render(camera);
+    await clickOpenCamera();
+    await waitFor(() => expect(livenessMocks.start).toHaveBeenCalled());
+    Object.defineProperties(document.querySelector("video")!, {
+      videoWidth: { value: 720 },
+      videoHeight: { value: 960 },
+      readyState: { value: 4 },
+    });
+    const context = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+    const encode = vi
+      .spyOn(HTMLCanvasElement.prototype, "toBlob")
+      .mockImplementation((done) => done(new Blob(["sample"], { type: "image/jpeg" })));
+    livenessMocks.status.livenessPassed = true;
+    rerender(<CameraCapture {...camera.props} />);
+    await screen.findByAltText("Your selfie");
+    expect(onCapture).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Use this photo" }));
+    expect(onCapture).toHaveBeenCalledExactlyOnceWith(expect.any(File), {
+      captureToken: "selfie-token",
+      livenessPassed: true,
+    });
+    context.mockRestore();
+    encode.mockRestore();
+  });
+
   it("ignores a photo encoding callback after closing the camera", async () => {
     mockGetUserMedia.mockResolvedValueOnce(createMockStream());
     livenessMocks.status.supported = false;

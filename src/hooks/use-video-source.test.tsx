@@ -48,9 +48,13 @@ describe("useVideoSource", () => {
     });
   });
 
-  it("prefers the light copy on a phone-sized screen when the browser does not say", async () => {
+  it("defaults to crisp HD on phone screens without NetworkInformation (iOS Safari) and uses light on low-downlink mobile", async () => {
     setPhone(true);
-    const { useVideoSource } = await load();
+    let { useVideoSource } = await load();
+    expect(renderHook(() => useVideoSource(video)).result.current.src).toBe(video);
+
+    setConnection({ effectiveType: "4g", downlink: 2.5 });
+    ({ useVideoSource } = await load());
     expect(renderHook(() => useVideoSource(video)).result.current.src).toBe(light);
   });
 

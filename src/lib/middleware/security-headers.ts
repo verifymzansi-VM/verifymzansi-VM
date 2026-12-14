@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ensureCsrfCookie, CSRF_HEADER_NAME } from "@/lib/utils/csrf";
+import { hasAuthSessionCookie } from "@/lib/supabase/auth-session-cookie";
 import { env } from "@/lib/config/env";
 import { IDENTITY_CHECK_FRAME_ORIGIN } from "@/lib/verification/identity-check-frame";
 import { isPlaywrightTestMode } from "@/lib/supabase/playwright-mode";
@@ -91,6 +92,22 @@ export function buildCsp(
     process.env.NODE_ENV !== "production" || isPlaywrightTestMode()
       ? " https://images.unsplash.com"
       : "";
+  const imgSrcValues = [
+    "'self'",
+    "blob:",
+    ...(supabaseOrigin ? [supabaseOrigin] : []),
+    ...(cdnOrigin ? [cdnOrigin] : []),
+    "https://media.verifymzansi.com",
+    ...(stagingMediaHost ? [stagingMediaHost.trim()] : []),
+    ...(devPreviewImgHost ? [devPreviewImgHost.trim()] : []),
+  ];
+  const mediaSrcValues = [
+    "'self'",
+    "blob:",
+    ...(cdnOrigin ? [cdnOrigin] : []),
+    "https://media.verifymzansi.com",
+    ...(stagingMediaHost ? [stagingMediaHost.trim()] : []),
+  ];
   const directives = [
     "default-src 'self'",
     "base-uri 'none'",
@@ -104,8 +121,8 @@ export function buildCsp(
     ...(nonce ? ["style-src-attr 'unsafe-inline'"] : []),
     // Media hosts: media.verifymzansi.com is the R2 public custom domain that
     // serves videos directly (and is the canonical host for platform media).
-    `img-src 'self' blob:${supabaseOrigin ? " " + supabaseOrigin : ""}${cdnOrigin ? " " + cdnOrigin : ""} https://media.verifymzansi.com${stagingMediaHost}${devPreviewImgHost}`,
-    `media-src 'self' blob:${cdnOrigin ? " " + cdnOrigin : ""} https://media.verifymzansi.com${stagingMediaHost}`,
+    `img-src ${[...new Set(imgSrcValues)].join(" ")}`,
+    `media-src ${[...new Set(mediaSrcValues)].join(" ")}`,
     "font-src 'self'",
     connectSrc,
     // blob: lets staff read decrypted PDF evidence in an iframe (KYC and CIPC
@@ -163,11 +180,32 @@ const SIGNED_IN_ORGANISATION_SEGMENTS = new Set([
 
 function isPublicOrganisationCacheableApi(pathname: string): boolean {
   if (pathname === "/api/organisations/affiliations") return true;
+  if (pathname === "/api/organisations/search") return true;
   if (pathname === "/api/foundation/organisations") return true;
   if (!pathname.startsWith("/api/foundation/organisations/")) return false;
   const rest = pathname.slice("/api/foundation/organisations/".length);
   if (!rest || rest.includes("/")) return false;
   return !SIGNED_IN_ORGANISATION_SEGMENTS.has(rest);
+}
+
+const PUBLIC_DISCOVERY_API_PATHS = new Set([
+  "/api/listings",
+  "/api/businesses",
+  "/api/promotions",
+  "/api/feed/browse",
+  "/api/feed/slides",
+  "/api/feed/direct",
+]);
+
+function isPublicDiscoveryCacheableRequest(request: NextRequest): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  const pathname = request.nextUrl.pathname;
+  if (!PUBLIC_DISCOVERY_API_PATHS.has(pathname)) return false;
+  // /api/businesses?mine=true returns the signed-in member's own businesses.
+  if (pathname === "/api/businesses" && request.nextUrl.searchParams.get("mine") === "true") {
+    return false;
+  }
+  return true;
 }
 
 function isCacheableAssetRequest(pathname: string): boolean {
@@ -179,8 +217,13 @@ function isCacheableAssetRequest(pathname: string): boolean {
   );
 }
 
-function isRouteOwnedCacheApi(pathname: string): boolean {
-  return isCacheableAssetRequest(pathname) || pathname.startsWith("/api/profile/avatar/");
+function isRouteOwnedCacheApi(request: NextRequest): boolean {
+  const pathname = request.nextUrl.pathname;
+  return (
+    isCacheableAssetRequest(pathname) ||
+    pathname.startsWith("/api/profile/avatar/") ||
+    isPublicDiscoveryCacheableRequest(request)
+  );
 }
 
 function shouldSkipCsrfBootstrap(request: NextRequest): boolean {
@@ -201,16 +244,53 @@ function getAssetCacheControl(pathname: string): string | null {
   return null;
 }
 
+const NO_STORE_DOCUMENT_PREFIXES = [
+  "/dashboard",
+  "/admin",
+  "/staff",
+  "/billing",
+  "/verification",
+  "/verify",
+  "/post",
+  "/account",
+  "/appeals",
+  "/dsar",
+  "/banned",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/auth",
+  "/pay-invoice",
+  "/organisation-invite",
+];
+
+function isSensitiveDocumentPath(pathname: string): boolean {
+  return NO_STORE_DOCUMENT_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 function shouldRelaxDocumentCache(pathname: string): boolean {
   return !pathname.startsWith("/api/") && !pathname.startsWith("/_next/");
 }
 
-function shouldPreventApiCaching(pathname: string): boolean {
-  return pathname.startsWith("/api/") && !isRouteOwnedCacheApi(pathname);
+function shouldPreventApiCaching(request: NextRequest): boolean {
+  return request.nextUrl.pathname.startsWith("/api/") && !isRouteOwnedCacheApi(request);
 }
 
 function applyNoStoreCacheControl(response: NextResponse): void {
   response.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
+}
+
+/**
+ * Anonymous public pages stay private and always revalidate on navigation
+ * (never stored by shared caches because each response carries a per-visit CSP
+ * nonce and CSRF cookie), but omit `no-store` so browsers can use back/forward
+ * cache (bfcache) for instant Back navigation on mobile.
+ */
+function applyPrivateRevalidateCacheControl(response: NextResponse): void {
+  response.headers.set("Cache-Control", "private, no-cache, must-revalidate");
 }
 
 /** Attach all standard security headers to a response. */
@@ -268,6 +348,20 @@ function clearPlaywrightSessionCookie(response: NextResponse): void {
 /** Marks a request the proxy already rewrote (see notFoundPage in proxy-handler.ts). */
 export const REWRITTEN_REQUEST_HEADER = "x-vm-rewritten";
 
+function buildDocumentCsp(request: NextRequest, pathname: string) {
+  const nonce = shouldUseStrictNonceCsp() ? generateNonce() : null;
+  const isSecureRequest =
+    request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
+  const identityCheckPage = isIdentityCheckPage(pathname);
+  const csp = buildCsp(nonce, {
+    allowDevWebSocket: process.env.NODE_ENV !== "production",
+    allowDevEval: process.env.NODE_ENV === "development",
+    enforceHttps: isSecureRequest,
+    allowIdentityCheckFrame: identityCheckPage,
+  });
+  return { nonce, identityCheckPage, csp };
+}
+
 /**
  * Wrap a proxy result with CSP nonce + security headers.
  * Redirects and error responses get basic security headers only.
@@ -304,31 +398,31 @@ export function withSecurityHeaders(
     return proxyResponse;
   }
 
-  const nonce = shouldUseStrictNonceCsp() ? generateNonce() : null;
-  const isSecureRequest =
-    request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
-  const identityCheckPage = isIdentityCheckPage(pathname);
-  const csp = buildCsp(nonce, {
-    allowDevWebSocket: process.env.NODE_ENV !== "production",
-    allowDevEval: process.env.NODE_ENV === "development",
-    enforceHttps: isSecureRequest,
-    allowIdentityCheckFrame: identityCheckPage,
-  });
-
-  // Cacheable asset routes should not receive a CSRF bootstrap cookie from middleware.
-  // A Set-Cookie on media/image responses forces browsers and CDNs to treat them as
-  // private, overriding the cache policy chosen by the asset handler.
+  // Fast-path for API and cacheable asset/mutation routes: skip HTML document
+  // CSP nonce construction, CSRF bootstrap cookies, and request cloning.
+  // A Set-Cookie on cacheable responses forces browsers and CDNs to treat them
+  // as private, overriding the cache policy chosen by the handler.
   if (shouldSkipCsrfBootstrap(request)) {
     if (shouldClearPlaywrightSession) {
       clearPlaywrightSessionCookie(proxyResponse);
     }
 
+    if (pathname.startsWith("/api/")) {
+      applySecurityHeaders(
+        proxyResponse,
+        "default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+      );
+      if (shouldPreventApiCaching(request)) {
+        applyNoStoreCacheControl(proxyResponse);
+      }
+      return proxyResponse;
+    }
+
+    const { nonce, csp } = buildDocumentCsp(request, pathname);
     applySecurityHeaders(proxyResponse, csp);
     const assetCacheControl = getAssetCacheControl(pathname);
     if (assetCacheControl) {
       proxyResponse.headers.set("Cache-Control", assetCacheControl);
-    } else if (shouldPreventApiCaching(pathname)) {
-      applyNoStoreCacheControl(proxyResponse);
     }
     if (nonce) {
       proxyResponse.headers.set("x-nonce", nonce);
@@ -336,6 +430,8 @@ export function withSecurityHeaders(
 
     return proxyResponse;
   }
+
+  const { nonce, identityCheckPage, csp } = buildDocumentCsp(request, pathname);
 
   // Inject x-nonce so Server Components can read it via `headers()`
   const requestHeaders = new Headers(request.headers);
@@ -422,9 +518,25 @@ export function withSecurityHeaders(
     !response.headers.has("Cache-Control") &&
     (request.method === "GET" || request.method === "HEAD")
   ) {
-    applyNoStoreCacheControl(response);
+    const requestHasSession = hasAuthSessionCookie(
+      request.cookies.getAll().map((cookie) => cookie.name)
+    );
+    const responseSetsSession = hasAuthSessionCookie(
+      proxyResponse.cookies.getAll().map((cookie) => cookie.name)
+    );
+    const isErrorStatus = response.status >= 400;
+    if (
+      requestHasSession ||
+      responseSetsSession ||
+      isErrorStatus ||
+      isSensitiveDocumentPath(request.nextUrl.pathname)
+    ) {
+      applyNoStoreCacheControl(response);
+    } else {
+      applyPrivateRevalidateCacheControl(response);
+    }
   }
-  if (shouldPreventApiCaching(request.nextUrl.pathname) && !response.headers.has("Cache-Control")) {
+  if (shouldPreventApiCaching(request) && !response.headers.has("Cache-Control")) {
     applyNoStoreCacheControl(response);
   }
   if (nonce) {

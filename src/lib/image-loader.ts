@@ -55,27 +55,28 @@ const CF_RESIZING_ENABLED = process.env.NEXT_PUBLIC_CF_IMAGE_RESIZING === "true"
 const LIVE_MEDIA_KEY = /^media\/[0-9a-f-]{36}$/;
 
 /**
- * Live-backend photos get only the 800 px copy at upload now (each copy uses
- * the free monthly Cloudflare Images allowance; src/lib/media/photo-variants.ts),
- * so small screens ask for it too instead of a 400 px copy that newer photos do
- * not have. Wider screens still ask for the 1600 px copy, which photos uploaded
- * while three copies were made have; the others fall back to the original.
+ * Live-backend photos produce a single 800 px WebP copy at upload
+ * (src/lib/media/photo-variants.ts) and the media route serves the original
+ * when that copy is missing. Keeping every inline width on `.w800.webp` avoids
+ * high-DPR phones requesting a second `.w1600.webp` copy (which fell back to
+ * the exact same original, downloading hero photos twice) and consolidates
+ * browser and Cloudflare edge cache entries on one canonical URL per photo.
  */
-function liveMediaVariantWidth(requestedWidth: number): number {
-  return requestedWidth <= 800 ? 800 : 1600;
+function liveMediaVariantWidth(): number {
+  return 800;
 }
 
 /**
- * Rewrite a photo's media proxy path to its copy for the requested width:
- * `/api/media/serve/media/<uuid>` @ 640 → `/api/media/serve/media/<uuid>.w800.webp`
+ * Rewrite a photo's media proxy path to its canonical WebP copy:
+ * `/api/media/serve/media/<uuid>` → `/api/media/serve/media/<uuid>.w800.webp`
  * (src/lib/media/photo-variants.ts). The serve route falls back to the photo
  * only for `media/<uuid>.w<N>.webp`, so every other path is returned unchanged.
  */
-function toVariantProxyPath(path: string, requestedWidth: number): string {
+function toVariantProxyPath(path: string): string {
   const servePrefix = "/api/media/serve/";
   const key = path.startsWith(servePrefix) ? path.slice(servePrefix.length) : "";
   if (!LIVE_MEDIA_KEY.test(key)) return path;
-  return `${servePrefix}${key}.w${liveMediaVariantWidth(requestedWidth)}.webp`;
+  return `${servePrefix}${key}.w${liveMediaVariantWidth()}.webp`;
 }
 
 export default function cloudflareImageLoader({ src, width, quality }: ImageLoaderParams): string {
@@ -86,13 +87,13 @@ export default function cloudflareImageLoader({ src, width, quality }: ImageLoad
   // returned unchanged. Keep this path independent of
   // Cloudflare Image Resizing so SSR preloads match hydrated image URLs.
   if (src.startsWith("/api/media/serve/")) {
-    return toVariantProxyPath(src, width);
+    return toVariantProxyPath(src);
   }
   if (src.startsWith("http://") || src.startsWith("https://")) {
     try {
       const parsed = new URL(src);
       if (parsed.pathname.startsWith("/api/media/serve/")) {
-        return toVariantProxyPath(parsed.pathname, width);
+        return toVariantProxyPath(parsed.pathname);
       }
     } catch {
       return src;

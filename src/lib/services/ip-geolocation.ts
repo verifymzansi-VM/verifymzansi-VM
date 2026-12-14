@@ -39,7 +39,9 @@ interface CloudflareRequestCf {
 /**
  * The request-scoped Cloudflare data. On the Worker, OpenNext's runtime
  * defines this symbol to return `{ env, ctx, cf: request.cf }` for the request
- * being handled. Anywhere else (next start, next dev, tests) it is unset.
+ * being handled. In Node a previous request can instead have cached a
+ * static platform proxy on the same symbol. Only the Worker installs a
+ * request-scoped getter (OpenNext cli/templates/init.js).
  *
  * Deliberately no getCloudflareContext() fallback: outside the Worker that
  * asks wrangler's platform proxy, whose `cf` describes the machine running the
@@ -47,6 +49,7 @@ interface CloudflareRequestCf {
  */
 function readRequestCf(): CloudflareRequestCf | null {
   const contextSymbol = Symbol.for("__cloudflare-context__");
+  if (!Object.getOwnPropertyDescriptor(globalThis, contextSymbol)?.get) return null;
   const globalScope = globalThis as Record<PropertyKey, unknown>;
   const context = globalScope[contextSymbol] as { cf?: CloudflareRequestCf | null } | undefined;
   return context?.cf ?? null;

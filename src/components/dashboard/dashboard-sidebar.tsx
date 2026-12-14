@@ -144,6 +144,7 @@ export function DashboardSidebar({ badges = {}, onSignOut }: DashboardSidebarPro
       <li key={item.href}>
         <Link
           href={item.href}
+          prefetch={false}
           aria-current={isActive ? "page" : undefined}
           className={cn(
             "group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200",
@@ -190,6 +191,7 @@ export function DashboardSidebar({ badges = {}, onSignOut }: DashboardSidebarPro
         {showVerification && progress ? (
           <Link
             href="/verification"
+            prefetch={false}
             className="block rounded-2xl border border-brand-green/25 bg-card p-3.5 elev-xs transition-colors hover:border-brand-green/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <p className="flex items-center gap-2 text-sm font-semibold text-foreground">

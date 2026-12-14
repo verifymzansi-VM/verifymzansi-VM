@@ -65,10 +65,10 @@ async function computerMakesLink(page: Page, member: VerifiedMember) {
   await page.getByLabel("Surname (as on your ID)").fill(member.lastName);
   await page.getByLabel("13-digit SA ID number").fill(syntheticIdNumber());
   await expect(page.getByText("ID number valid")).toBeVisible();
-  await page.getByRole("button", { name: "Open camera" }).click();
   await page
     .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
     .check();
+  await page.getByRole("button", { name: "Choose your ID" }).click();
   await page.getByRole("button", { name: "Continue on your phone" }).click();
   await expect(page.getByText("Waiting for your phone…")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Never send this code to anyone.")).toBeVisible();
@@ -148,6 +148,8 @@ test.describe("continue on your phone", () => {
       await phonePage.getByRole("button", { name: "Open camera" }).click();
       await phonePage.getByRole("button", { name: /use manual review/i }).click();
       await phonePage.getByRole("button", { name: /take photo for manual review/i }).click();
+      await expect(phonePage.getByRole("img", { name: "Your selfie" })).toBeVisible();
+      await phonePage.getByRole("button", { name: "Use this photo" }).click();
       await expect(phonePage.getByText("All done")).toBeVisible({ timeout: 30_000 });
 
       // The computer moves on by itself.

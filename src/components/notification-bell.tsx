@@ -86,6 +86,7 @@ export function NotificationBell({ userId }: { userId?: string }) {
   const currentUserRef = useRef<string | undefined>(userId);
   const accountGenerationRef = useRef(0);
   const refreshVersion = useRef(0);
+  const realtimeConnectedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -166,7 +167,10 @@ export function NotificationBell({ userId }: { userId?: string }) {
     if (!userId) return;
 
     // One timer for every bell on the page, paused while the tab is hidden.
-    return subscribeSharedPoll("notifications", NOTIFICATION_REFRESH_INTERVAL_MS, () => {
+    // While the Realtime WebSocket channel is healthy, skip redundant 60 s
+    // interval polls and keep polling as a fallback if Realtime disconnects.
+    return subscribeSharedPoll("notifications", NOTIFICATION_REFRESH_INTERVAL_MS, (reason) => {
+      if (reason === "interval" && realtimeConnectedRef.current) return;
       void refreshNotifications();
     });
   }, [userId, refreshNotifications]);
@@ -178,6 +182,9 @@ export function NotificationBell({ userId }: { userId?: string }) {
     filterColumn: userId ? "user_id" : undefined,
     filterValue: userId,
     enabled: !!userId,
+    onConnectionChange: (connected) => {
+      realtimeConnectedRef.current = connected;
+    },
     onEvent: (payload: Record<string, unknown>) => {
       if (payload.eventType === "REVALIDATE") void refreshNotifications({ fresh: true });
     },

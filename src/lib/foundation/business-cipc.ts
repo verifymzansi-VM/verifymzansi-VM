@@ -46,7 +46,13 @@ const detail = (id: string) =>
       location_city: text,
       location_province: text,
     }),
-    owner: z.strictObject({ displayName: text, legalName: text, idReviewed: z.boolean() }),
+    owner: z.strictObject({
+      bio: z.string().max(600).nullable().optional(),
+      joinedAt: instant.nullable().optional(),
+      displayName: text,
+      legalName: text,
+      idReviewed: z.boolean(),
+    }),
     parsed: summary.nullable(),
     official: summary.nullable(),
     office: registeredOffice.nullable(),
@@ -89,8 +95,8 @@ const detail = (id: string) =>
       .array(
         z.strictObject({
           id: z.uuid(),
-          kind: z.enum(["owner_upload", "admin_copy"]),
-          content_type: z.literal("application/pdf"),
+          kind: z.enum(["owner_upload", "admin_copy", "applicant_id", "director_id"]),
+          content_type: z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]),
           size_bytes: z.number().int().positive(),
           created_at: instant,
           quarantined: z.literal(false),

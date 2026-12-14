@@ -3,7 +3,12 @@ import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { readBoundedRequestFormData } from "../utils/request-body";
-import { isIntakeError, readCipcFile, type CipcFile } from "../business-verification/intake";
+import {
+  isIntakeError,
+  readCipcFile,
+  maskIdNumbers,
+  type CipcFile,
+} from "../business-verification/intake";
 import { ownerPreview } from "../business-verification/service";
 import { normaliseRegistrationNumber } from "../cipc/parse";
 import { officeToLocation } from "../cipc/address";
@@ -29,7 +34,10 @@ const accepted = z.strictObject({
 const fileHash = (file: CipcFile) => createHash("sha256").update(file.bytes).digest("hex");
 
 async function cipcForm(request: Request, allowed: readonly string[]) {
-  const form = await readBoundedRequestFormData(request, 6 * 1024 * 1024);
+  const form = await readBoundedRequestFormData(
+    request,
+    (allowed.includes("applicantId") ? 16 : 6) * 1024 * 1024
+  );
   if ([...form.keys()].some((name) => !allowed.includes(name) || form.getAll(name).length !== 1))
     return NextResponse.json(
       { error: "Check the CIPC file and request details." },
@@ -60,7 +68,9 @@ async function recordCipcFile(
 ) {
   if (receipt.completed) return;
   await storeBusinessEvidence(receipt, receipt.case_id, Buffer.from(file.bytes), "registration");
+  // Redact incidental ID numbers in names, office lines and reference fields too.
   const parsed = file.stored;
+  const redact = <T>(value: T): T => JSON.parse(maskIdNumbers(JSON.stringify(value))) as T;
   await settleStaffCommand(
     createFoundationServiceApi().rpc(
       "record_frontend_cipc_parse",
@@ -68,7 +78,7 @@ async function recordCipcFile(
         p_actor: caller.accountId,
         p_session: caller.sessionId,
         p_artifact: receipt.artifact_id,
-        p_summary: {
+        p_summary: redact({
           registrationNumber: parsed?.registrationNumber ?? null,
           registeredName: parsed?.registeredName ?? null,
           enterpriseStatus: parsed?.enterpriseStatus ?? null,
@@ -77,10 +87,10 @@ async function recordCipcFile(
           registeredOffice: file.office ?? null,
           registeredOfficeLines: parsed?.registeredOfficeLines ?? [],
           ...(reference ? { cipcReference: reference } : {}),
-        },
+        }),
         p_directors: (parsed?.directors ?? []).map((person) => ({
-          name: person.name,
-          role: person.role,
+          name: maskIdNumbers(person.name),
+          role: person.role ? maskIdNumbers(person.role) : null,
           fingerprint: person.idHmac ? sourceIdentityDigestToFingerprint(person.idHmac) : null,
         })),
       },
@@ -151,6 +161,9 @@ export function submitNativeCipc(request: NextRequest, id: string) {
         "registrationNumber",
         "route",
         "useOfficeAsAddress",
+        "applicantId",
+        "directorId",
+        "consent",
       ]);
       if (input instanceof NextResponse) return input;
       const entered = String(input.form.get("registrationNumber") ?? "").trim();
@@ -168,6 +181,40 @@ export function submitNativeCipc(request: NextRequest, id: string) {
       const route = z
         .enum(["director", "representative"])
         .parse(input.form.get("route") ?? "director");
+      if (input.file.stored?.registrationNumber && input.file.stored.registrationNumber !== number)
+        throw new FoundationStaffCommandError(400, "The number must match the CIPC document.");
+      if (
+        input.form.get("consent") !== "1" ||
+        (route === "director" && input.form.has("directorId"))
+      )
+        throw new FoundationStaffCommandError(
+          400,
+          "Confirm permission and check whose ID is needed."
+        );
+      const ids: { kind: string; file: CipcFile; digest: string }[] = [];
+      for (const field of route === "representative"
+        ? ["applicantId", "directorId"]
+        : ["applicantId"]) {
+        const upload = input.form.get(field);
+        if (!(upload instanceof File))
+          throw new FoundationStaffCommandError(
+            400,
+            field === "applicantId" ? "Attach your ID." : "Attach the listed director’s ID."
+          );
+        const file = await readCipcFile(upload, { identityOnly: true });
+        if (isIntakeError(file)) throw new FoundationStaffCommandError(file.status, file.error);
+        const digest = fileHash(file);
+        if (
+          file.activeContent ||
+          digest === fileHash(input.file) ||
+          ids.some((id) => id.digest === digest)
+        )
+          throw new FoundationStaffCommandError(
+            400,
+            "Choose separate, safe files for the company and each person."
+          );
+        ids.push({ kind: field === "applicantId" ? "applicant_id" : "director_id", file, digest });
+      }
       const receipt = await settleStaffCommand(
         caller.api.rpc(
           "reserve_frontend_cipc_document",
@@ -184,6 +231,33 @@ export function submitNativeCipc(request: NextRequest, id: string) {
         ),
         reserved.refine((value) => value.owner_id === caller.accountId)
       );
+      if (!receipt.completed)
+        for (const id of ids) {
+          const reservedId = await settleStaffCommand(
+            caller.api.rpc(
+              "reserve_cipc_identity",
+              {
+                p_case: receipt.case_id,
+                p_kind: id.kind,
+                p_digest: id.digest,
+                p_mime: id.file.contentType,
+              },
+              { get: false }
+            ),
+            reserved.refine(
+              (v) =>
+                v.owner_id === caller.accountId &&
+                v.case_id === receipt.case_id &&
+                v.artifact_id !== receipt.artifact_id
+            )
+          );
+          await storeBusinessEvidence(
+            reservedId,
+            receipt.case_id,
+            Buffer.from(id.file.bytes),
+            "registration"
+          );
+        }
       await recordCipcFile(caller, receipt, input.file);
       return NextResponse.json({ caseId: receipt.case_id, status: "pending" }, { status: 201 });
     }

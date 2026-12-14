@@ -57,23 +57,45 @@ export type ConnectionHint = {
   saveData?: boolean;
   effectiveType?: string;
   type?: string;
+  downlink?: number;
 };
 
+/** Downlink threshold (Mbps) at or above which fast 4G/5G defaults to crisp HD. */
+const FAST_DOWNLINK_MBPS = 5;
+
 /**
- * Whether a video starts as the light copy: on mobile data, with data saver,
- * on a slow connection, or (when the browser does not say) on a phone-sized
- * screen. Wi-Fi, a cable and desktops start in HD.
+ * Whether a video starts as the light copy:
+ * - Always light when Save-Data is enabled or on slow cellular (slow-2g / 2g / 3g).
+ * - Always HD on Wi-Fi, Ethernet, and desktops.
+ * - On explicit cellular or phone-sized screens reporting a downlink, use HD when
+ *   fast 4G/5G (`downlink >= 5 Mbps`) and light otherwise.
+ * - Browsers that omit NetworkInformation (such as iOS Safari) default to HD,
+ *   keeping the manual HD/light toggle available for users who want lower data use.
  */
 export function prefersLightCopy(
   connection: ConnectionHint | null | undefined,
   phoneSizedScreen: boolean
 ): boolean {
   if (connection?.saveData) return true;
-  if (connection?.type === "cellular") return true;
   if (connection?.type === "wifi" || connection?.type === "ethernet") return false;
   if (connection?.effectiveType && ["slow-2g", "2g", "3g"].includes(connection.effectiveType))
     return true;
-  return phoneSizedScreen;
+  if (connection?.type === "cellular") {
+    return !(
+      connection.effectiveType === "4g" &&
+      typeof connection.downlink === "number" &&
+      connection.downlink >= FAST_DOWNLINK_MBPS
+    );
+  }
+  if (
+    phoneSizedScreen &&
+    typeof connection?.downlink === "number" &&
+    connection.downlink > 0 &&
+    connection.downlink < FAST_DOWNLINK_MBPS
+  ) {
+    return true;
+  }
+  return false;
 }
 
 /** A video the server still converts, or could not convert (src/lib/foundation/held-videos.ts). */

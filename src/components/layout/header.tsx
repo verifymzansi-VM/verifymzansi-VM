@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BrandLogo } from "../shared/brand-logo";
 import { TrustPatch } from "@/components/trust/trust-patch";
 import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
@@ -391,12 +390,18 @@ function HeaderInner({
               <>
                 {/* Mobile user info */}
                 <div className="flex items-center gap-3 px-1 py-2">
-                  <Avatar className="h-9 w-9 border-2 border-brand-gold">
-                    {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
-                    <AvatarFallback className="bg-brand-gold text-amber-950 text-xs font-bold">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
+                  <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-brand-gold bg-brand-gold text-xs font-bold text-amber-950">
+                    {avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={avatarUrl}
+                        alt=""
+                        className="absolute inset-0 aspect-square h-full w-full"
+                      />
+                    ) : (
+                      initials
+                    )}
+                  </span>
                   <div className="flex flex-col flex-1">
                     <span className="text-sm font-semibold">
                       {finalDisplayName || "My Account"}

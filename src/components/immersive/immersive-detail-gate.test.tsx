@@ -55,6 +55,7 @@ describe("desktop viewer gate", () => {
       </div>
     );
     expect(screen.getByText("Classic profile")).not.toBeVisible();
+    expect(container.querySelector("[data-immersive-spacer]")).toBeInTheDocument();
     expect(screen.getByText("Desktop viewer")).toBeVisible();
     expect(container.contains(screen.getByText("Desktop viewer"))).toBe(false);
     expect(container.querySelector("[data-desktop-scale]")).toHaveAttribute("inert");
