@@ -21,6 +21,7 @@ import {
   TreePalm,
 } from "lucide-react";
 import { WhatsAppBrandIcon } from "@/components/icons/social-brand-icons";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { useSharePost } from "@/components/immersive/use-share-post";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
@@ -220,10 +221,19 @@ export function CircleButton({
 /** WhatsApp's own mark (green bubble, white handset), filling the circle. */
 function WhatsAppCircle() {
   return (
-    <span className={cn(VM_CIRCLE, "bg-transparent ring-0")}>
-      <WhatsAppBrandIcon className="h-10 w-10" />
+    <span className={VM_CIRCLE}>
+      <WhatsAppIcon className="h-5 w-5 text-[#25D366]" />
     </span>
   );
+}
+
+/**
+ * The contact under views and like: never the same as the action bar's main
+ * button, so WhatsApp (or Call) does not show twice.
+ */
+function sideContact(slide: FeedSlide) {
+  const main = slide.mainAction?.action;
+  return primaryContact(slide, main === "whatsapp" || main === "call" ? main : undefined);
 }
 
 const RAIL_ITEM = cn("flex min-w-11 flex-col items-center gap-1 rounded-2xl p-0.5", FOCUS);
@@ -243,7 +253,7 @@ export function ActionRail({
   analytics: boolean;
 }) {
   const { share, copied, shareCount, sharing, shareError } = useSharePost(slide, analytics);
-  const contact = primaryContact(slide);
+  const contact = sideContact(slide);
   return (
     <div
       role="group"
@@ -316,7 +326,7 @@ export function ActionRail({
             {contact.label}
           </span>
         </Link>
-      ) : slide.contact.showMessageButton ? (
+      ) : slide.contact.showMessageButton && slide.mainAction?.action !== "enquiry" ? (
         <ContentEnquiryAction
           config={feedContactConfig(slide)}
           contentClassName={VM_DIALOG_SHEET}
@@ -377,7 +387,7 @@ export function MoreSheet({
 }) {
   // A call already in the right column (no WhatsApp) is not offered twice; the booking or
   // ticket button sits with the post itself.
-  const contact = primaryContact(slide);
+  const contact = sideContact(slide);
   const phone =
     slide.contact.showPhoneButton && contact?.kind !== "call"
       ? contactPhone(slide.contact.phone)

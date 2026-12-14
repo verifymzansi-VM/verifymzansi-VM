@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Check, Eye, MapPin, Phone, Share2 } from "lucide-react";
-import { WhatsAppBrandIcon } from "@/components/icons/social-brand-icons";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
 import { useSharePost } from "@/components/immersive/use-share-post";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
@@ -40,8 +40,8 @@ export function ImmersiveActionRail({
     contact?.kind === "whatsapp" || (contact?.kind === "reveal" && contact.via === "whatsapp");
   const contactLabel = contactIsWhatsApp ? "WhatsApp" : "Call";
   const contactIcon = contactIsWhatsApp ? (
-    <span className="flex h-12 w-12 items-center justify-center rounded-full" aria-hidden="true">
-      <WhatsAppBrandIcon className="h-12 w-12" />
+    <span className={`${CIRCLE} ${RING}`} aria-hidden="true">
+      <WhatsAppIcon className="h-5 w-5 text-[#25D366]" />
     </span>
   ) : (
     <span className={`${CIRCLE} ${RING}`} aria-hidden="true">

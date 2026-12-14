@@ -2,13 +2,16 @@
 const CAPTION_PX = 88;
 /** Space kept clear above the action bar. */
 const CLEARANCE_PX = 8;
-/** The close, More and sound buttons along the top (below the phone's safe area). */
-export const TOP_BUTTONS_PX = 64;
+
+/** A picture this many times taller than wide counts as full-screen (9:16 is 1.78). */
+const FULL_SCREEN_RATIO = 1.5;
 
 /**
- * How far below the top of the screen a picture starts. Pictures sit at the
- * top, so the spare space collects at the bottom for the title and the action
- * bar; a wide picture starts just below the top buttons when there is room.
+ * How far below the top of the screen a picture starts. A full-screen (tall)
+ * picture is pinned to the top, so the thin strip left over collects at the
+ * bottom for the action bar. Any other shape (wide, square, 4:5) stays in the
+ * middle of the screen, as before: pinning it up would leave a large empty
+ * area at the bottom.
  */
 export function mediaTop(
   stageWidth: number,
@@ -17,9 +20,9 @@ export function mediaTop(
   mediaHeight: number
 ): number {
   if (!(stageWidth > 0 && stageHeight > 0 && mediaWidth > 0 && mediaHeight > 0)) return 0;
+  if (mediaHeight / mediaWidth >= FULL_SCREEN_RATIO) return 0;
   const shown = mediaHeight * Math.min(stageWidth / mediaWidth, stageHeight / mediaHeight);
-  const spare = stageHeight - shown;
-  return mediaWidth > mediaHeight && spare >= TOP_BUTTONS_PX * 2 ? TOP_BUTTONS_PX : 0;
+  return Math.max(0, Math.round((stageHeight - shown) / 2));
 }
 
 /**

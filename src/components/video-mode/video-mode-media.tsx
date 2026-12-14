@@ -15,9 +15,9 @@ import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import { mediaTop } from "@/components/video-mode/letterbox";
 
 /**
- * Pictures sit at the top of the screen, so the spare space collects at the
- * bottom for the title and the action bar; a wide picture starts just below
- * the top buttons (mediaTop). Returns the style and a size callback.
+ * Full-screen (tall) pictures sit at the top of the screen, so the thin strip
+ * left over is at the bottom for the action bar; other shapes stay centred
+ * (mediaTop). Returns the style and a size callback.
  */
 function usePinnedTop(image: string | null | undefined) {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -50,7 +50,8 @@ function usePinnedTop(image: string | null | undefined) {
   return {
     centre,
     style: {
-      objectPosition: top > 0 ? `50% calc(env(safe-area-inset-top) + ${top}px)` : "50% 0",
+      // Full-screen pictures are pinned to the top; every other shape stays centred.
+      objectPosition: top > 0 ? "50% 50%" : "50% 0",
     },
     onSize: (width: number, height: number) => {
       if (width > 0 && height > 0) setSize({ width, height });

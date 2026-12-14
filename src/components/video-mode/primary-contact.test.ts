@@ -35,3 +35,20 @@ describe("the video rail's contact button", () => {
     expect(primaryContact(slide({ phone: false, whatsapp: false }))).toBeNull();
   });
 });
+
+describe("when the main button already offers WhatsApp or Call", () => {
+  it("shows Call instead of a second WhatsApp, or nothing when there is no number", () => {
+    expect(primaryContact(slide({ phone: true, whatsapp: true }), "whatsapp")).toMatchObject({
+      via: "call",
+      label: "Call",
+    });
+    expect(primaryContact(slide({ phone: false, whatsapp: true }), "whatsapp")).toBeNull();
+  });
+
+  it("shows WhatsApp instead of a second Call", () => {
+    expect(primaryContact(slide({ phone: true, whatsapp: true }), "call")).toMatchObject({
+      via: "whatsapp",
+    });
+    expect(primaryContact(slide({ phone: true, whatsapp: false }), "call")).toBeNull();
+  });
+});
