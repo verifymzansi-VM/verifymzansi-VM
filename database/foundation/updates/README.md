@@ -10806,6 +10806,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   deployed and before the website that sends the new taps (PR #552). The
   read-only preflight read "more tap types: update not applied" before;
   afterwards both function bodies matched the update's and the three counters
-  existed, with grants unchanged.
+  existed, with grants unchanged. The production fingerprint afterwards matched
+  the full replay (except the known schema grant difference).
 
 <!-- applied-register:end -->
