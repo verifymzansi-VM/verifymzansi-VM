@@ -6790,7 +6790,7 @@ Decision pending owner review.
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `public/sw.js` | rewiring | Group 1020: leaves /_next/static files to the browser, serves page loads through Navigation Preload, and stores each image's offline copy once per worker instead of on every hit. | Nothing (pages start loading sooner on repeat visits). | keep | awaiting owner | 2026-12-14 | 532461f24629 |
-| `src/components/service-worker-registrar.test.tsx` | test | Group 1020: checks the worker leaves /_next/static alone and passes the fetch event to the page handler. | Nothing (test). | keep | awaiting owner | 2026-12-14 | a2258e22ec85 |
+| `src/components/service-worker-registrar.test.tsx` | test | Group 1020: checks the worker leaves /_next/static alone and passes the fetch event to the page handler. | Nothing (test). | keep | awaiting owner | 2026-12-14 | d2046bb075e7 |
 
 
 <!-- frontend-ledger:end -->
