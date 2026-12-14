@@ -70,7 +70,7 @@ async function renderPlaying() {
 }
 
 describe("Video mode auto-hide", () => {
-  it("after 4 s hides the left column, Details and the top bar; keeps the rest", async () => {
+  it("after 4 s hides the left column and the top bar; keeps the action bar and the rest", async () => {
     await renderPlaying();
     const root = document.querySelector("[data-chrome]")!;
     expect(root.getAttribute("data-chrome")).toBe("shown");
@@ -80,14 +80,15 @@ describe("Video mode auto-hide", () => {
     });
     expect(root.getAttribute("data-chrome")).toBe("hidden");
 
-    // Hidden: sections and filter, Details, More and Close.
+    // Hidden: sections and filter, More and Close.
     expect(isHidden(screen.getByRole("navigation", { name: "Sections" }))).toBe(true);
     expect(isHidden(screen.getByRole("button", { name: "Province and filters" }))).toBe(true);
-    expect(isHidden(screen.getByRole("link", { name: /^Details/ }))).toBe(true);
     expect(isHidden(screen.getByRole("button", { name: "More options" }))).toBe(true);
     expect(isHidden(screen.getByRole("button", { name: "Close Video mode" }))).toBe(true);
 
-    // Stay: the right column, the title and price, the progress line, sound while muted.
+    // Stay: the action bar (main button and Details), the right column, the title
+    // and price, the progress line, sound while muted.
+    expect(isHidden(screen.getByRole("link", { name: /^Details/ }))).toBe(false);
     expect(isHidden(screen.getByRole("group", { name: "Post actions" }))).toBe(false);
     expect(isHidden(screen.getByRole("button", { name: /Share this post/ }))).toBe(false);
     expect(isHidden(screen.getByRole("heading", { level: 1 }))).toBe(false);

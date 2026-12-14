@@ -184,6 +184,28 @@ the applied register for the production record.
   and the business check retention suite. Test the full upload and deletion
   cycle with synthetic documents in staging before release.
 
+## Taps by type for each post, 14 December 2026
+
+`20261214140622_taps_by_post.sql` is pending (see the applied register). One
+replaced function body; no api command, argument, table, field or grant is
+added, removed or renamed (expand only).
+
+- **Each post's taps by type on the Performance page.**
+  `internal.get_my_post_performance` also returns `top_posts[].taps` (whatsapp,
+  phone, website, directions, booking, tickets) over the last 30 days, from the
+  counters the pages already record, so each post can read "42 WhatsApp taps, 9
+  website visits". A member still sees only their own posts; everything else it
+  returns is unchanged.
+
+**Order: website-first.** Merge and deploy, then apply straight after. The new
+website reads taps only when they are there; the old website's strict reader
+would refuse the new field. Read-only preflight:
+`../preflight/20261214140622_taps_by_post.check.sql` (expect one summary row
+reading "taps by post: update not applied; posts with taps in the last 30 days:
+N"; after: "already applied; ..."). Rollback:
+`../rollback/20261214140622_taps_by_post.down.sql`. Behaviour test:
+`scripts/test-foundation-taps-by-post.mjs`.
+
 ## Main button, app links and "T. Dlamini" names, 11 December 2026
 
 `20261211213000_main_button_and_surname_names.sql` is pending (see the applied
@@ -10742,12 +10764,13 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   PR #534 deployed. The production fingerprint matched the intermediate replay
   before application and the full replay afterwards, allowing for the known
   schema grant difference.
-
 - `20261214100500_posting_terms_v9.sql`: applied 2026-12-14 18:32 UTC; with
   owner approval, through the Supabase connector in one transaction, straight
   after the website release with posting-v9 (PRs #545 and #547) deployed
   (website-first). The read-only preflight read "current posting-v8 (update not
   applied)" before; posting-v9 is current afterwards. The production fingerprint
   afterwards matched the full replay (except the known schema grant difference).
+- `20261214140622_taps_by_post.sql`: pending; website-first, apply straight
+  after the website deploys, once the owner approves
 
 <!-- applied-register:end -->

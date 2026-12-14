@@ -1,4 +1,5 @@
 import type { ContentTargetType } from "@/lib/engagement";
+import type { MainAction } from "@/lib/business/main-action";
 import type { TrustLevel } from "@/types/enums";
 
 /** Content tables the viewer can show. `tourism` is a /tourism-events link not yet resolved. */
@@ -89,6 +90,16 @@ export interface FeedContact {
   cta: { label: string; href: string; icon: "booking" | "tickets" } | null;
 }
 
+/** The poster's main button (or their area's usual one), named for what it does. */
+export interface FeedMainAction {
+  action: MainAction;
+  label: string;
+  /** The address of a link button (website, booking, order, tickets). */
+  href: string | null;
+  /** "Get the app": the App Store and Google Play links the post has. */
+  stores: { appStore: string | null; playStore: string | null } | null;
+}
+
 export interface FeedSlide {
   /** `${table}:${id}` — unique across tables. */
   key: string;
@@ -130,6 +141,8 @@ export interface FeedSlide {
     stickers?: BusinessStickerState | null;
   };
   contact: FeedContact;
+  /** The one button the action bar shows first; null when the post has none. */
+  mainAction: FeedMainAction | null;
   engagement: { views: number; likes: number; viewerHasLiked: boolean; shares?: number | null };
   website: string | null;
   /** The owner's own map link (Google Maps share link); never guessed from the address. */

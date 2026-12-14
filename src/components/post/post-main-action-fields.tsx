@@ -1,5 +1,7 @@
 "use client";
 
+import { MessageSquare } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { Input } from "@/components/ui/input";
 import { PostLabel } from "@/components/post/post-label";
 import {
@@ -9,6 +11,7 @@ import {
   mainActionAvailable,
   mainActionLabel,
   mainActionNeeds,
+  resolveMainAction,
   STORE_LINK_ERRORS,
   storeLink,
   type MainAction,
@@ -19,7 +22,19 @@ import { isValidUserEnteredUrl } from "@/lib/utils/external-url";
 import { cn } from "@/lib/utils";
 
 const CHOICE_CLASS =
-  "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5";
+  "flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border border-input bg-card px-3 py-2.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5";
+
+/** What each main button does, in one line, so the poster knows what they pick. */
+const ACTION_HELP: Record<MainAction, string> = {
+  whatsapp: "Opens a WhatsApp chat with you, with your post's name already typed.",
+  call: "Phones you.",
+  enquiry: "Sends you a private message in your VerifyMzansi inbox. Your number stays hidden.",
+  website: "Opens your website.",
+  booking: "Opens your booking page.",
+  order: "Opens your online ordering page or menu.",
+  app: "Opens your app in the App Store or Google Play, depending on the phone.",
+  tickets: "Opens the page where people buy tickets.",
+};
 
 export type MainActionValues = {
   primaryAction: MainAction | null;
@@ -86,10 +101,12 @@ export function MainActionFields({
     <div className="space-y-4">
       <fieldset className="space-y-2" id="post-main-action">
         <legend className="text-sm font-medium text-foreground">
-          What should people do first?
+          What should people do first? (choose one)
         </legend>
         <p className="text-xs text-muted-foreground">
-          This is the main button at the bottom of your post on a phone.
+          This becomes the big button at the bottom of your post on a phone and in video mode. Pick
+          the one thing you most want people to do. Your other contact options still show beside it
+          and on your post.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className={CHOICE_CLASS}>
@@ -98,9 +115,21 @@ export function MainActionFields({
               name="post-main-action"
               checked={chosen === null}
               onChange={() => onChange({ ...value, primaryAction: null })}
-              className="h-4 w-4 accent-brand-green-600"
+              aria-labelledby="post-main-action-auto"
+              aria-describedby="post-main-action-auto-help"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-brand-green-600"
             />
-            {suggested ? `Choose for me (${mainActionLabel(suggested, area)})` : "Choose for me"}
+            <span className="min-w-0">
+              <span id="post-main-action-auto" className="block font-medium">
+                {suggested
+                  ? `Choose for me (${mainActionLabel(suggested, area)})`
+                  : "Choose for me"}
+              </span>
+              <span id="post-main-action-auto-help" className="block text-xs text-muted-foreground">
+                We use the usual button for your kind of post, and switch to another if you have not
+                set it up.
+              </span>
+            </span>
           </label>
           {choices.map((action) => (
             <label key={action} className={CHOICE_CLASS}>
@@ -110,9 +139,26 @@ export function MainActionFields({
                 value={action}
                 checked={chosen === action}
                 onChange={() => onChange({ ...value, primaryAction: action })}
-                className="h-4 w-4 accent-brand-green-600"
+                aria-labelledby={`post-main-action-${action}`}
+                aria-describedby={`post-main-action-${action}-help`}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-brand-green-600"
               />
-              {mainActionLabel(action, area)}
+              <span className="min-w-0">
+                <span id={`post-main-action-${action}`} className="block font-medium">
+                  {mainActionLabel(action, area)}
+                </span>
+                <span
+                  id={`post-main-action-${action}-help`}
+                  className="block text-xs text-muted-foreground"
+                >
+                  {ACTION_HELP[action]}
+                </span>
+                {mainActionAvailable(action, withOwnLinks(value, channels)) ? null : (
+                  <span className="block text-xs text-amber-700 dark:text-amber-400">
+                    {mainActionNeeds(action)}
+                  </span>
+                )}
+              </span>
             </label>
           ))}
         </div>
@@ -122,35 +168,98 @@ export function MainActionFields({
           </p>
         ) : null}
       </fieldset>
+      <MainActionPreview
+        area={area}
+        category={category}
+        chosen={chosen}
+        channels={withOwnLinks(value, channels)}
+      />
       {business ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <LinkField
-            id="post-order-url"
-            label="Order link"
-            placeholder="https://"
-            value={value.orderUrl}
-            error={errors.order_url}
-            onChange={(orderUrl) => onChange({ ...value, orderUrl })}
-          />
-          <LinkField
-            id="post-app-store-url"
-            label="App Store link"
-            placeholder="https://apps.apple.com/..."
-            value={value.appStoreUrl}
-            error={errors.app_store_url}
-            onChange={(appStoreUrl) => onChange({ ...value, appStoreUrl })}
-          />
-          <LinkField
-            id="post-play-store-url"
-            label="Google Play link"
-            placeholder="https://play.google.com/..."
-            value={value.playStoreUrl}
-            error={errors.play_store_url}
-            onChange={(playStoreUrl) => onChange({ ...value, playStoreUrl })}
-          />
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            Optional links. They show in the row of links under your name, and the order and app
+            buttons above need them.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <LinkField
+              id="post-order-url"
+              label="Order link"
+              placeholder="https://"
+              value={value.orderUrl}
+              error={errors.order_url}
+              onChange={(orderUrl) => onChange({ ...value, orderUrl })}
+            />
+            <LinkField
+              id="post-app-store-url"
+              label="App Store link"
+              placeholder="https://apps.apple.com/..."
+              value={value.appStoreUrl}
+              error={errors.app_store_url}
+              onChange={(appStoreUrl) => onChange({ ...value, appStoreUrl })}
+            />
+            <LinkField
+              id="post-play-store-url"
+              label="Google Play link"
+              placeholder="https://play.google.com/..."
+              value={value.playStoreUrl}
+              error={errors.play_store_url}
+              onChange={(playStoreUrl) => onChange({ ...value, playStoreUrl })}
+            />
+          </div>
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A live preview of the bottom bar while the poster chooses: the main button
+ * wide, then WhatsApp and enquiry as round icons when the post has them and
+ * they are not already the main button. It updates as the form changes.
+ */
+function MainActionPreview({
+  area,
+  category,
+  chosen,
+  channels,
+}: {
+  area: PostArea;
+  category?: string | null;
+  chosen: MainAction | null;
+  channels: MainActionChannels;
+}) {
+  const main = resolveMainAction(area, category, chosen, channels);
+  const whatsapp = channels.contactMethods.includes("whatsapp") && main !== "whatsapp";
+  const enquiry = channels.contactMethods.includes("form") && main !== "enquiry";
+  return (
+    <figure className="space-y-2" data-main-action-preview>
+      <figcaption className="text-xs font-medium text-muted-foreground">
+        Preview: the bottom of your post on a phone
+      </figcaption>
+      <div className="flex max-w-sm items-center gap-2 rounded-2xl border border-border bg-muted/40 p-2">
+        {main ? (
+          <span className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-full bg-brand-green-700 px-4 text-sm font-semibold text-white">
+            <span className="truncate">{mainActionLabel(main, area)}</span>
+          </span>
+        ) : (
+          <span className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-dashed border-border px-4 text-xs text-muted-foreground">
+            Your usual contact buttons
+          </span>
+        )}
+        {whatsapp ? (
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#25D366] shadow-sm ring-1 ring-black/10">
+            <WhatsAppIcon className="h-[22px] w-[22px]" aria-hidden="true" />
+            <span className="sr-only">WhatsApp</span>
+          </span>
+        ) : null}
+        {enquiry ? (
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-green-700 shadow-sm ring-1 ring-black/10">
+            <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">Send an enquiry</span>
+          </span>
+        ) : null}
+      </div>
+    </figure>
   );
 }
 

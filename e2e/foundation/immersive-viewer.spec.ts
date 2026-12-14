@@ -306,7 +306,7 @@ test("message rail opens a private enquiry and action labels stay plain", async 
   // leaves the pointer where the button used to be.
   await expect(active(page).getByRole("complementary", { name: "Post overview" })).toBeVisible();
   const actions = page.getByRole("group", { name: "Post actions" });
-  const message = actions.getByRole("button", { name: "Message account holder" });
+  const message = actions.getByRole("button", { name: "Send a private enquiry" });
   await message.hover();
   await expect(message.locator(".viewer-action-label")).toHaveCSS("opacity", "1");
   await expect(message).not.toHaveAttribute("title");
