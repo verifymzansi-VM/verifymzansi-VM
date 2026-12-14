@@ -1880,8 +1880,8 @@ function CreateListingForm() {
                                 accept="image/*"
                               />
                               <p className="mt-2 text-xs text-muted-foreground">
-                                This image is shown before the video plays and may become the hero
-                                poster in previews.
+                                This image is shown before the video plays and may be used as your
+                                main cover photo on cards.
                               </p>
                             </div>
                           </details>

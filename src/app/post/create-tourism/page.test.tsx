@@ -606,7 +606,7 @@ describe("CreateTourismPage type switch behavior", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText("Booking URL (Optional)"), {
+    fireEvent.change(screen.getByLabelText("Booking link (Optional)"), {
       target: { value: "https:// www.booking.co.za" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -1385,7 +1385,7 @@ describe("CreateTourismPage type switch behavior", () => {
     // Optional inputs sit under a closed "More details (optional)".
     const more = screen.getByText("More details (optional)").closest("details");
     expect(more).not.toHaveAttribute("open");
-    expect(more).toContainElement(screen.getByLabelText("Booking URL (Optional)"));
+    expect(more).toContainElement(screen.getByLabelText("Booking link (Optional)"));
     expect(more).not.toContainElement(screen.getByLabelText("Price (Optional)"));
     // At most one "Help me choose" per topic.
     const helps = screen.getAllByRole("button", { name: /^Help with/ });

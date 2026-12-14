@@ -33,7 +33,7 @@ describe("SlotUsageCard", () => {
 
   it("keeps other sources as before", () => {
     render(<SlotUsageCard entries={[{ ...entry, source: "ADMIN_GRANT" }]} />);
-    expect(screen.getAllByText(/VerifyMzansi grant/)).toHaveLength(2);
+    expect(screen.getAllByText(/VerifyMzansi credit/)).toHaveLength(2);
   });
 
   it("shows 25 equal grants as one card, and grants ending on other days apart", () => {
@@ -51,7 +51,7 @@ describe("SlotUsageCard", () => {
     expect(screen.getByText("3", { selector: "strong" })).toBeInTheDocument();
     expect(screen.getByText("until 12 Feb 2027")).toBeInTheDocument();
     // Activations are counted per grant: not shown for a group.
-    expect(screen.queryByText(/activations used/)).toBeNull();
+    expect(screen.queryByText(/new posts used/)).toBeNull();
     unmount();
 
     render(

@@ -9,7 +9,7 @@
  * Yes is refused after its switch. The test of this file compares the list
  * with the catalogue.
  */
-export const SOCIAL_SHARE_TERMS_VERSIONS: readonly string[] = ["posting-v8"];
+export const SOCIAL_SHARE_TERMS_VERSIONS: readonly string[] = ["posting-v8", "posting-v9"];
 
 /** Whether the loaded posting terms offer the sharing question. */
 export function socialShareOffered(version: string | null | undefined): boolean {

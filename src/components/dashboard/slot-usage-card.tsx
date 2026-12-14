@@ -24,15 +24,15 @@ export interface SlotUsageEntry {
 }
 
 const SOURCE_LABELS: Record<string, string> = {
-  RETAIL_PAID: "Paid plan",
-  LEGACY_PLAN: "Previous plan (honoured until expiry)",
-  ENTERPRISE_PLAN: "Bulk plan",
-  ENTERPRISE_CONTRACT: "Enterprise contract",
-  STRATEGIC_INDIVIDUAL: "Strategic trial (invitation)",
-  FOUNDING_COMMERCIAL_PARTNER: "Founding Commercial Partner",
-  FOUNDING_ORGANISATION: "Founding Organisation",
+  RETAIL_PAID: "Paid slot",
+  LEGACY_PLAN: "Earlier plan (honoured until expiry)",
+  ENTERPRISE_PLAN: "Multi-listing package",
+  ENTERPRISE_CONTRACT: "Enterprise package",
+  STRATEGIC_INDIVIDUAL: "Launch access",
+  FOUNDING_COMMERCIAL_PARTNER: "Launch access",
+  FOUNDING_ORGANISATION: "Founding organisation",
   SPONSORED_ORGANISATION_MEMBER: "Sponsored by an organisation",
-  ADMIN_GRANT: "VerifyMzansi grant",
+  ADMIN_GRANT: "VerifyMzansi credit",
   FREE_CREDIT: "Free credits from VerifyMzansi",
 };
 
@@ -99,7 +99,8 @@ export function SlotUsageCard({ entries }: { entries: SlotUsageEntry[] }) {
 
         {current.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No active plan. Ended posts are deleted after 3 days. Paid slots open soon.
+            No active slot right now. Ended posts are deleted after 3 days — choose a slot above
+            whenever you&apos;re ready to post.
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -151,10 +152,10 @@ export function SlotUsageCard({ entries }: { entries: SlotUsageEntry[] }) {
                   </div>
                   {activationLimit !== null && entry.grants === 1 ? (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {activationsUsed} of {activationLimit} activations used
+                      {activationsUsed} of {activationLimit} new posts used
                       {entry.activationLimitTotal === null
                         ? ` in the last ${entry.activationPeriodDays} days`
-                        : " for this programme"}
+                        : " on this credit"}
                     </p>
                   ) : null}
                   <p className="mt-1 text-xs text-muted-foreground">

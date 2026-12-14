@@ -222,7 +222,7 @@ const STEP_SOCIAL_FIELDS = [
 const BUSINESS_FIELD_LABELS: Record<string, string> = {
   business_type: "Business type",
   business_name: "Business name",
-  slug: "URL slug",
+  slug: "Web address",
   category: "Category",
   description: "Description",
   location_province: "Province",
@@ -1604,7 +1604,7 @@ function CreateBusinessContent() {
                                 value={subcategory}
                                 onChange={(event) => setSubcategory(event.target.value)}
                               >
-                                <option value="">Select a subcategory (optional)</option>
+                                <option value="">Select a speciality (optional)</option>
                                 {catDef.subcategories.map((sub) => (
                                   <option key={sub.value} value={sub.value}>
                                     {sub.label}
@@ -1851,11 +1851,12 @@ function CreateBusinessContent() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-11 w-11 shrink-0"
+                            className="h-11 shrink-0 gap-1.5 px-3.5"
                             onClick={addService}
                             aria-label="Add service"
                           >
                             <Plus className="h-4 w-4" aria-hidden="true" />
+                            Add
                           </Button>
                         </div>
                         {services.length > 0 && (
@@ -2115,7 +2116,7 @@ function CreateBusinessContent() {
                         <MediaUpload
                           id="business-cover-video-input"
                           label={`Video (optional)${!videoAllowed ? " — Upgrade to unlock" : ""}`}
-                          description={`One short intro clip. Portrait 9:16 works best. ${VIDEO_SOUND_OFF_TIP}`}
+                          description={`One short intro clip — upright phone clips work best. ${VIDEO_SOUND_OFF_TIP}`}
                           error={fieldErrors.cover_video}
                           maxFiles={1}
                           files={promoVideoFile}
@@ -2208,8 +2209,8 @@ function CreateBusinessContent() {
                         >
                           <MediaUpload
                             id="business-cover-photo-input"
-                            label="Cover photo (optional)"
-                            description="Wide banner for your profile page."
+                            label="Profile banner (optional)"
+                            description="Wide banner shown at the top of your business profile."
                             error={fieldErrors.cover_photo}
                             maxFiles={1}
                             files={coverFile}

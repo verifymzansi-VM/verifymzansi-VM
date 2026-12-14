@@ -1,5 +1,5 @@
 export const VERIFY_MZANSI_SITE_DESCRIPTION =
-  "VerifyMzansi is a trusted South African platform connecting people with businesses, products, services, tourism and events from ID-reviewed posters. Discover, connect and do business with confidence.";
+  "Find local businesses, items for sale, services, stays, and events across South Africa on VerifyMzansi — where every seller and owner has had their ID reviewed. Discover, connect and do business with confidence.";
 
 export const VERIFY_MZANSI_CATEGORY_SEO = [
   {

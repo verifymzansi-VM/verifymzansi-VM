@@ -119,14 +119,14 @@ export function PromotionFilterPanel({
       <div className="space-y-4">
         {activeTab === "tourism" ? (
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId("subcategory")}>Subcategory</Label>
+            <Label htmlFor={fieldId("subcategory")}>Category</Label>
             <select
               id={fieldId("subcategory")}
               className={selectClassName}
               value={filters.subcategory || ""}
               onChange={(event) => onSubcategoryChange(event.target.value || undefined)}
             >
-              <option value="">All subcategories</option>
+              <option value="">All categories</option>
               {TOURISM_SUBCATEGORIES.map((sub) => (
                 <option key={sub.value} value={sub.value}>
                   {sub.label}
@@ -201,7 +201,7 @@ export function PromotionFilterPanel({
 
         {activeTab === "events" && (
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId("event-state")}>Event state</Label>
+            <Label htmlFor={fieldId("event-state")}>When</Label>
             <select
               id={fieldId("event-state")}
               className={selectClassName}
@@ -212,7 +212,7 @@ export function PromotionFilterPanel({
                 )
               }
             >
-              <option value="">All event states</option>
+              <option value="">Any time</option>
               {Object.entries(PROMOTION_EVENT_STATE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}

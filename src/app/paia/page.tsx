@@ -99,7 +99,8 @@ const MANUAL_TEXT = [
     content: [
       "Purposes: to run accounts and verification, publish posts and pass on enquiries, take payment for plans, prevent fraud and abuse, provide support, keep legal, tax and accounting records, and keep the platform secure.",
       "Categories of data subjects and their information:",
-      "• Members: name, email, phone, SA ID or passport number and images, selfie, province and city, posts, media, enquiries, payment references and device data",
+      "• Members: name, email, phone, South African ID number and images, selfie, province and city, posts, media, enquiries, payment references and device data",
+      "• Prospective local businesses (launch outreach): publicly published business name and contact details used for a single POPIA section 69 permission request, plus opt-out records",
       "• Business owners and representatives: the above, plus company details, director or representative status and verification notes or visit photos",
       "• Visitors: device and browser data, and a random browser identifier (signed by us, stored only as a one-way hash) used for view and like counting; a like made while signed in is stored with the member's account",
       "• People who send enquiries: name, contact details and message",
@@ -187,9 +188,16 @@ export default function PaiaManualPage() {
             the record is needed.
           </p>
           <p>
-            For your own personal information, signed-in members can also use the data-subject
-            request form for access, correction, deletion, objection, export and
-            recipient-information requests.
+            For your own personal information, signed-in members can use the data-subject request
+            form for access, correction, deletion, and objection requests. To request recipient
+            information — or if you do not have an account — email{" "}
+            <a
+              href={`mailto:${trustConfig.informationOfficerEmail}`}
+              className="font-semibold text-link underline underline-offset-4"
+            >
+              {trustConfig.informationOfficerEmail}
+            </a>
+            .
           </p>
           <p>
             Fees: requests for your own personal information are free. For other records, the

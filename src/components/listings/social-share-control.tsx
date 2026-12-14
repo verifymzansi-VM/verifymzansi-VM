@@ -162,7 +162,7 @@ export function SocialShareLine({ postId, title }: { postId: string; title: stri
     <div data-social-share-line className="border-t border-border/60 pt-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-muted-foreground">
-          Shared on social:{" "}
+          Social sharing permission:{" "}
           <span className="font-semibold text-foreground">
             {current === null ? "Not answered" : current ? "Yes" : "No"}
           </span>

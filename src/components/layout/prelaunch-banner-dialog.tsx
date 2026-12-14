@@ -128,8 +128,9 @@ export function PrelaunchBannerDialog({ open, onClose }: PrelaunchBannerDialogPr
             <DialogPrimitive.Title className="mt-6 font-display text-[2rem] font-bold leading-[1.05] tracking-[-0.03em] text-white sm:text-4xl">
               We&apos;re launching <span className="gold-shine text-brand-gold-300">soon.</span>
             </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="mt-3 max-w-sm text-base leading-7 text-white/75">
-              You&apos;re viewing an early preview of VerifyMzansi. Feel free to look around.
+            <DialogPrimitive.Description className="mt-3 max-w-sm text-base leading-7 text-white/80">
+              We&apos;re launching across KwaZulu-Natal first. Look around our example pages — and
+              if you run a local business, you can already sign up.
             </DialogPrimitive.Description>
 
             <DialogPrimitive.Close asChild>

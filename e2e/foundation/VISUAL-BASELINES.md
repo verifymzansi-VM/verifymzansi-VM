@@ -79,3 +79,11 @@ that the data does not explain.**
   refresh. Not masked here, to keep the screens as they were.
 - The old pictures (`e2e/visual-regression.spec.ts-snapshots/`) and spec were
   deleted with the stub suite on 2026-11-11; the git history keeps them.
+
+## Refresh of 14 December 2026 (pull request #545)
+
+All 33 pictures were replaced with the screens of pull request #545 (About
+page, wording, contrast and mobile type, ledger group 1019). The owner reviewed
+every screen before and after and approved the change on 14 December 2026. The
+new pictures are the CI run's own output from the pinned Playwright image on
+that pull request's commit.

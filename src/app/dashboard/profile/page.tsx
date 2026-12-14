@@ -390,7 +390,7 @@ export default function ProfilePage() {
 
     if ((hasConfirmedPlace && (!province || !city)) || Boolean(province) !== Boolean(city)) {
       toast({
-        title: "Validation error",
+        title: "Check your details",
         description: "Choose both a province and a city.",
         variant: "destructive",
       });
@@ -409,8 +409,8 @@ export default function ProfilePage() {
 
     if (!result.success) {
       toast({
-        title: "Validation error",
-        description: result.error.issues[0]?.message || "Please check your input",
+        title: "Check your details",
+        description: result.error.issues[0]?.message || "Please check your details and try again.",
         variant: "destructive",
       });
       return;

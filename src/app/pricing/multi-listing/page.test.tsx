@@ -32,7 +32,7 @@ describe("the Multi-listing page (P4a)", () => {
   it("states the new rules, and none of the old ones", async () => {
     const { container } = render(await MultiListingPage());
     const text = container.textContent ?? "";
-    expect(text).toMatch(/From 5 slots at R100 per slot per 30 days, for 30, 90 or 180 days/);
+    expect(text).toMatch(/from 5 slots at R100 per slot per 30 days \(30, 90 or 180 days\)/i);
     expect(screen.getByText("Does not renew automatically")).toBeInTheDocument();
     // Package teams are not built yet (SHOW_PACKAGE_TEAMS is off).
     expect(text).not.toMatch(/You \+ 1 person|you \+ 4/);
@@ -45,7 +45,7 @@ describe("the Multi-listing page (P4a)", () => {
     expect(text).not.toMatch(/Paid once|never renews|administrators|10 to 100|for 90 or 180 days/);
     // Ozow's maximum (the database setting), never the old R10,000.
     expect(text).toMatch(/Up to 100 slots and R1.300 are paid online/);
-    expect(text).toMatch(/above the most Ozow accepts in one payment, by invoice/);
+    expect(text).toMatch(/above Ozow's single-payment limit, by invoice/);
     expect(text).not.toMatch(/R10,000|above R10/);
   });
 });

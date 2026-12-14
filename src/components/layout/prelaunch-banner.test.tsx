@@ -47,7 +47,7 @@ describe("PrelaunchBanner", () => {
     render(<PrelaunchBanner />);
     const dialog = await screen.findByRole("dialog", {}, { timeout: 5000 });
     expect(dialog).toHaveTextContent("We're launching soon.");
-    expect(dialog).toHaveTextContent("early preview");
+    expect(dialog).toHaveTextContent("example pages");
   });
 
   it("closes on Escape and stays closed on a reload in the same tab", async () => {

@@ -1,4 +1,4 @@
-// The public site must not promise what the Terms (posting-v8) or the live
+// The public site must not promise what the Terms (posting-v9) or the live
 // product do not: paid add-ons were removed (item 37), and the free first post is described as
 // the Terms' "Free first post & visibility" section describes it.
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { BillingFaq } from "@/components/billing/billing-faq";
 import { PricingOffers } from "@/components/billing/pricing-offers";
 import { INDIVIDUAL_SLOT_LIMIT, POSTS_PER_SLOT_PER_30_DAYS } from "@/lib/billing/slot-checkout";
-import postingTermsV8 from "@/lib/legal/terms-documents/posting-v8.json";
+import postingTermsV9 from "@/lib/legal/terms-documents/posting-v9.json";
 import { TrialPolicy } from "@/components/billing/trial-policy";
 import { getPlanFeatureItems, PLANS, RETAIL_OFFERS } from "@/lib/constants/pricing";
 
@@ -75,7 +75,7 @@ describe("paid add-ons (removed, item 37)", () => {
 });
 
 describe("the pricing page's offers (Terms: Pricing)", () => {
-  const terms = JSON.stringify(postingTermsV8);
+  const terms = JSON.stringify(postingTermsV9);
   const offers = RETAIL_OFFERS.map((offer) => ({
     ...offer,
     planIds: { MZANSI_MARKET: "p", MZANSI_BUSINESS: "p", PROMOTIONS_EVENTS: "p" },
@@ -119,7 +119,7 @@ describe("the sponsor offer", () => {
     const { default: SponsorsPage } = await import("@/app/sponsors/page");
     const { container } = render(await SponsorsPage());
     expect(container.textContent).not.toMatch(/are joining|Founding programmes open/);
-    expect(screen.getByText("No sponsors yet")).toBeInTheDocument();
+    expect(screen.getByText("No Business Sponsors listed yet")).toBeInTheDocument();
     expect(
       screen.getAllByRole("link", { name: "Become a Business Sponsor" }).length
     ).toBeGreaterThan(0);

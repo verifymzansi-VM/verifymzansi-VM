@@ -73,8 +73,8 @@ in their dashboard. Nothing is preselected, and a missing answer counts as no.
 
 ## Wording
 
-- Use "from ID-reviewed posters", "ID reviewed", "CIPC registered (optional)"
-  and "Seen by VerifyMzansi".
+- Use "ID-reviewed sellers and businesses", "ID reviewed", "CIPC registered
+  (optional)" and "Viewed by VerifyMzansi".
 - Never use "verified", "trusted", "guaranteed" or "safe" about a business.
 - Every customer share says "Listed on VerifyMzansi".
 - The staff page's caption uses the poster's title and town exactly as posted.

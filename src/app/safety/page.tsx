@@ -45,7 +45,7 @@ const GUIDES = [
     href: "/trust-safety#badges",
     icon: BrandShield,
     title: "What the badges mean",
-    body: "ID reviewed, CIPC registered and Seen",
+    body: "ID reviewed, CIPC registered, and Viewed by VerifyMzansi",
     tile: "area-business-tile",
   },
 ] as const;
@@ -147,7 +147,7 @@ export default function SafetyCentrePage() {
                   <Link href="/contact?topic=fraud_report">Report a problem</Link>
                 </Button>
                 <Button asChild variant="outline">
-                  <Link href="/contact?topic=verification_appeal">Appeal a decision</Link>
+                  <Link href="/appeals">Appeal a decision</Link>
                 </Button>
               </div>
             </div>

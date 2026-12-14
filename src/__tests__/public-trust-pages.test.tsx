@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import AboutPage from "@/app/about/page";
 import TrustSafetyPage from "@/app/trust-safety/page";
 import SafetyCentrePage from "@/app/safety/page";
 import PrivacyPolicyPage from "@/app/privacy/page";
@@ -50,6 +51,8 @@ describe("public trust pages", () => {
     expect(screen.getByText("privacy@verifymzansi.com")).toBeInTheDocument();
     expect(screen.getAllByText("security@verifymzansi.com").length).toBeGreaterThan(0);
     expect(screen.getByText("VAT status: not registered for VAT")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("VerifyMzansi or VerifyMzansi");
+    expect(document.body.textContent).not.toMatch(/SA passport/i);
     // The three verification badges, each with how to get it.
     const badges = document.getElementById("badges");
     expect(badges).not.toBeNull();
@@ -110,6 +113,25 @@ describe("public trust pages", () => {
       "href",
       "/safety/scam-alerts"
     );
+    expect(screen.getByRole("link", { name: /Appeal a decision/i })).toHaveAttribute(
+      "href",
+      "/appeals"
+    );
+    expect(screen.getByText(/Viewed by VerifyMzansi/)).toBeInTheDocument();
+  });
+
+  it("renders the About page with transparent company identity and no passports", async () => {
+    render(await AboutPage());
+
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: /Built so South Africans know who they're dealing with/i,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText("VERIFYMZANSI (PTY) LTD")).toBeInTheDocument();
+    expect(screen.getByText("2026/155305/07")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/passport/i);
   });
 
   it("renders specific POPIA and verification data language", () => {
@@ -233,6 +255,9 @@ describe("public trust pages", () => {
     expect(text).toMatch(/We do not record replays of your screen/);
     expect(text).not.toMatch(/and logged so we can stop/i);
     expect(text).not.toMatch(/30 days after the case decision/i);
+    expect(
+      screen.getByRole("heading", { name: "One-time outreach to South African businesses" })
+    ).toBeInTheDocument();
     // Never a street address or the owner's name on this page.
     expect(text).not.toContain("Senzo");
   });
@@ -284,7 +309,7 @@ describe("public trust pages", () => {
     );
     render(await TermsPage());
     expect(readCurrentPublishedPostingTerms).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Updated November 2026")).toBeInTheDocument();
+    expect(screen.getByText("Updated December 2026")).toBeInTheDocument();
     expect(screen.queryByText(/Posting terms ·/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What our checks mean" })).toBeInTheDocument();
   });
