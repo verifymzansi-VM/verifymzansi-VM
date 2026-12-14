@@ -143,6 +143,9 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
           display_name: publicPersonName(seller.display_name),
           account_verification_status: seller.account_verification_status,
           phone: seller.phone,
+          // The desktop viewer offers WhatsApp and Call (fetched on the tap)
+          // when the seller chose them, as the phone page does.
+          has_phone: Boolean(publishesPhone),
         }
       : null,
     {
