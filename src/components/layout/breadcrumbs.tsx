@@ -34,6 +34,7 @@ export function Breadcrumbs({ items: rawItems, tone = "default" }: BreadcrumbsPr
     >
       <Link
         href="/"
+        prefetch={false}
         className={cn(
           "rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
           linkTone
@@ -54,6 +55,7 @@ export function Breadcrumbs({ items: rawItems, tone = "default" }: BreadcrumbsPr
           {item.href ? (
             <Link
               href={item.href}
+              prefetch={false}
               className={cn(
                 "max-w-[180px] truncate rounded-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
                 linkTone

@@ -1,4 +1,11 @@
 import "server-only";
+import {
+  canonicalCacheOrigin,
+  defaultWorkerCache,
+  syncWorkerWaitUntil,
+  type EdgeCacheStore,
+  type EdgeWaitUntilFn,
+} from "../cache/worker-edge-cache";
 
 /**
  * Short-TTL Cloudflare edge data-tier cache (`caches.default`) for strictly
@@ -24,16 +31,25 @@ import "server-only";
 
 export const PUBLIC_RPC_CACHE_TTL_SECONDS: Readonly<Record<string, number>> = Object.freeze({
   search_post_cards: 30,
+  search_posts: 30,
   showroom_feed: 45,
   public_programme_showcases: 60,
   public_organisation_directory: 60,
   get_public_post: 30,
+  get_public_contact_channels: 60,
+  get_public_storefront: 60,
   get_public_organisation: 60,
   public_post_sponsorships: 60,
-  public_business_stickers: 60,
-  get_public_engagement: 30,
-  get_reference_catalogue: 300,
-  get_billing_catalogue: 120,
+  public_post_affiliations: 60,
+  get_public_frontend_business_seen: 60,
+  get_public_frontend_business_cipc: 60,
+  get_public_frontend_business_affiliations: 60,
+  get_post_engagement: 30,
+  reference_catalog: 300,
+  billing_catalogue: 120,
+  get_payment_limits: 300,
+  get_vat_registration: 300,
+  get_signup_mode: 60,
   get_current_posting_terms: 300,
 });
 
@@ -46,44 +62,9 @@ const RPC_PATH_PATTERN = /^\/rest\/v1\/rpc\/([a-z][a-z0-9_]{0,62})$/;
 const MAX_CACHEABLE_REQUEST_BODY_BYTES = 8 * 1024;
 const MAX_CACHEABLE_RESPONSE_BYTES = 512 * 1024;
 
-type CacheStore = Pick<Cache, "match" | "put">;
-type WaitUntilFn = (promise: Promise<unknown>) => void;
-
 interface PublicRpcCacheOptions {
-  cache?: CacheStore | null;
-  waitUntil?: WaitUntilFn | null;
-}
-
-function defaultWorkerCache(): CacheStore | null {
-  if (typeof caches === "undefined") return null;
-  const candidate = (caches as unknown as { default?: unknown }).default;
-  if (
-    candidate &&
-    typeof candidate === "object" &&
-    typeof (candidate as CacheStore).match === "function" &&
-    typeof (candidate as CacheStore).put === "function"
-  ) {
-    return candidate as CacheStore;
-  }
-  return null;
-}
-
-function inWorker(): boolean {
-  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
-}
-
-async function workerWaitUntil(): Promise<WaitUntilFn | null> {
-  if (!inWorker()) return null;
-  try {
-    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
-    const { ctx } = await getCloudflareContext({ async: true });
-    if (ctx && typeof ctx.waitUntil === "function") {
-      return (promise) => ctx.waitUntil(promise);
-    }
-  } catch {
-    // Fall back to awaiting cache.put when context is unavailable.
-  }
-  return null;
+  cache?: EdgeCacheStore | null;
+  waitUntil?: EdgeWaitUntilFn | null;
 }
 
 function canonicalizeJson(value: unknown): unknown {
@@ -178,7 +159,7 @@ async function buildCacheKey(
 
   return {
     key: new Request(
-      `https://public-rpc-cache.verifymzansi.internal/v1/${rpcName}/${fingerprint}`,
+      `${canonicalCacheOrigin()}/__internal/public-rpc-cache/v1/${rpcName}/${fingerprint}`,
       {
         method: "GET",
       }
@@ -237,7 +218,7 @@ export function createCachedPublicRpcFetch(
     const putPromise = cache.put(spec.key, toStore).catch(() => {
       // Cache write failures must never break a live read.
     });
-    const waitUntil = options.waitUntil !== undefined ? options.waitUntil : await workerWaitUntil();
+    const waitUntil = options.waitUntil !== undefined ? options.waitUntil : syncWorkerWaitUntil();
     if (waitUntil) waitUntil(putPromise);
     else await putPromise;
 

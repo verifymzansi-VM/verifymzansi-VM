@@ -138,9 +138,38 @@ export function MzansiMarketGrid() {
   const [, startTransition] = useTransition();
   const fetchGenRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const lastFetchedQueryRef = useRef<string | null>(null);
+
+  const buildQueryParams = useCallback(() => {
+    const params = serializeMarketplaceFiltersToSearchParams(
+      {
+        category: filters.category,
+        query: filters.query,
+        province: filters.province,
+        city: filters.city,
+        condition: filters.condition,
+        sort: filters.sort,
+        priceMin: filters.priceMin,
+        priceMax: filters.priceMax,
+        attributes: filters.attributes,
+      },
+      page
+    );
+    params.set("limit", String(PAGE_SIZE));
+    return params;
+  }, [filters, page]);
+
+  const queryString = buildQueryParams().toString();
 
   const fetchListings = useCallback(
-    async (gen: number) => {
+    async (gen: number, options?: { force?: boolean }) => {
+      const params = buildQueryParams();
+      const nextQuery = params.toString();
+      if (!options?.force && lastFetchedQueryRef.current === nextQuery) {
+        return;
+      }
+      lastFetchedQueryRef.current = nextQuery;
+
       // Abort any in-flight request
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -148,25 +177,8 @@ export function MzansiMarketGrid() {
 
       setLoading(true);
 
-      const params = serializeMarketplaceFiltersToSearchParams(
-        {
-          category: filters.category,
-          query: filters.query,
-          province: filters.province,
-          city: filters.city,
-          condition: filters.condition,
-          sort: filters.sort,
-          priceMin: filters.priceMin,
-          priceMax: filters.priceMax,
-          attributes: filters.attributes,
-        },
-        page
-      );
-      params.set("limit", String(PAGE_SIZE));
-
       try {
-        const response = await fetch(`/api/listings?${params.toString()}`, {
-          cache: "no-store",
+        const response = await fetch(`/api/listings?${nextQuery}`, {
           signal: controller.signal,
         });
         const payload = (await response.json()) as ListingsResponse;
@@ -174,6 +186,7 @@ export function MzansiMarketGrid() {
         if (gen !== fetchGenRef.current) return;
 
         if (!response.ok) {
+          lastFetchedQueryRef.current = null;
           const nextError =
             payload.code === "PGRST205"
               ? {
@@ -232,6 +245,7 @@ export function MzansiMarketGrid() {
       } catch (error) {
         if (gen !== fetchGenRef.current) return;
 
+        lastFetchedQueryRef.current = null;
         const message = error instanceof Error ? error.message : "Failed to load listings.";
         log.error("Listing fetch threw", { message });
         setFetchError({
@@ -243,12 +257,13 @@ export function MzansiMarketGrid() {
         setLoading(false);
       }
     },
-    [filters, page]
+    [buildQueryParams, filters.category, page]
   );
 
   const hasMountedRef = useRef(false);
 
   useEffect(() => {
+    if (lastFetchedQueryRef.current === queryString) return;
     const gen = ++fetchGenRef.current;
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
@@ -274,7 +289,7 @@ export function MzansiMarketGrid() {
     }, 300);
 
     return () => clearTimeout(timeout);
-  }, [fetchListings]);
+  }, [fetchListings, queryString]);
 
   const activeFilterCount = [
     filters.category,
@@ -353,7 +368,7 @@ export function MzansiMarketGrid() {
             onClick={() =>
               startTransition(() => {
                 const gen = ++fetchGenRef.current;
-                void fetchListings(gen);
+                void fetchListings(gen, { force: true });
               })
             }
           >

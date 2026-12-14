@@ -79,17 +79,26 @@ export async function readPublicBusinessSeen(
 
 /** Current public CIPC and Seen stickers per business. `withExpiry` also returns
  * cipc_expires_at and seen_expires_at, for callers that recheck expiry with
- * toPublicVerification. */
+ * toPublicVerification. `cipcIds` optionally restricts the CIPC lookup (for
+ * example, excluding Market listings that only carry Seen stickers). */
 export async function readPublicBusinessStickers(
   api: FoundationPublicApi,
   ids: string[],
-  { withExpiry = false }: { withExpiry?: boolean } = {}
+  { withExpiry = false, cipcIds }: { withExpiry?: boolean; cipcIds?: string[] } = {}
 ) {
   if (!ids.length) return new Map<string, object>();
   const allowed = new Set(z.array(z.uuid()).max(100).parse(ids));
+  const cipcAllowed =
+    cipcIds === undefined ? allowed : new Set(z.array(z.uuid()).max(100).parse(cipcIds));
   const [seen, cipc] = await Promise.all([
     readPublicBusinessSeen(api, [...allowed], withExpiry),
-    api.rpc("get_public_frontend_business_cipc", { p_post_ids: [...allowed] }, { get: false }),
+    cipcAllowed.size > 0
+      ? api.rpc(
+          "get_public_frontend_business_cipc",
+          { p_post_ids: [...cipcAllowed] },
+          { get: false }
+        )
+      : Promise.resolve({ data: [], error: null }),
   ]);
   if (cipc.error) throw new Error("Current CIPC stickers could not be loaded");
   const items = z
@@ -108,7 +117,7 @@ export async function readPublicBusinessStickers(
     .max(100)
     .parse(cipc.data);
   if (
-    items.some((item) => !allowed.has(item.business_id)) ||
+    items.some((item) => !cipcAllowed.has(item.business_id)) ||
     new Set(items.map((i) => i.business_id)).size !== items.length
   )
     throw new Error("Business sticker response changed");

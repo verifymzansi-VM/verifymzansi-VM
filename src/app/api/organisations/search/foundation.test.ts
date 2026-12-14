@@ -49,7 +49,9 @@ it("lists organisations accepting applications from the foundation directory", a
   const res = await GET(new NextRequest(url));
   const body = await res.json();
   expect(body.organisations.map((org: { name: string }) => org.name)).toEqual(["Alpha", "Zeta"]);
-  expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(res.headers.get("Cache-Control")).toBe(
+    "public, max-age=300, s-maxage=3600, stale-while-revalidate=600"
+  );
   expect(createClient).not.toHaveBeenCalled();
 });
 

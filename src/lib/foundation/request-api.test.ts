@@ -645,5 +645,12 @@ it("a successful change answered through the route context sends queued emails; 
   expect(kick).toHaveBeenCalledExactlyOnceWith(changed);
   await at("GET").respond(NextResponse.json({ ok: true }));
   await at("HEAD").respond(new NextResponse(null));
+  const quiet = createFoundationRouteContext(
+    config,
+    new NextRequest("https://verifymzansi.com/api/analytics/events", { method: "POST" }),
+    vi.fn<typeof fetch>(),
+    { sendQueuedEmails: false }
+  );
+  await quiet.respond(new NextResponse(null, { status: 204 }));
   expect(kick).toHaveBeenCalledOnce();
 });

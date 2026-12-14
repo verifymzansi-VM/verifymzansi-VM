@@ -191,3 +191,19 @@ it("does not hand over an answer too large for a request header", async () => {
   const headers = downstream(request, forwardFoundationPageSession(request, NextResponse.next()));
   expect(headers.has(HEADER)).toBe(false);
 });
+
+it("skips header-override allocations on clean pass-through requests with no session", () => {
+  const request = page({ headers: { accept: "application/json" } });
+  const response = NextResponse.next();
+  const forwarded = forwardFoundationPageSession(request, response);
+  expect(forwarded).toBe(response);
+  expect(forwarded.headers.has("x-middleware-override-headers")).toBe(false);
+});
+
+it("still emits header overrides when an incoming forged header was stripped earlier", () => {
+  const request = page({ headers: { [HEADER]: "forged-early" } });
+  dropIncomingFoundationPageSession(request);
+  const forwarded = forwardFoundationPageSession(request, NextResponse.next());
+  expect(forwarded.headers.has("x-middleware-override-headers")).toBe(true);
+  expect(downstream(request, forwarded).has(HEADER)).toBe(false);
+});

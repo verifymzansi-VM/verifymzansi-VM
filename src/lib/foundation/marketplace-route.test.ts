@@ -28,7 +28,9 @@ it("serves the original grids' response contracts using the public API schema", 
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ [collection]: [], total: 0, page: 1, limit: 24 });
-    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("cache-control")).toBe(
+      "public, max-age=15, s-maxage=30, stale-while-revalidate=60"
+    );
   }
   expect(rpc.mock.calls.every(([name]) => name === "search_post_cards")).toBe(true);
 });
@@ -39,6 +41,7 @@ it("returns a retryable error rather than claiming failed reads are empty", asyn
     "listings"
   );
   expect(response.status).toBe(503);
+  expect(response.headers.get("cache-control")).toContain("no-store");
   expect(await response.text()).not.toContain("private diagnostic");
 });
 it("validates invalid requests without making a database request", async () => {

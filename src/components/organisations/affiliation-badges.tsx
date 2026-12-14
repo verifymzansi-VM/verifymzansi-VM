@@ -14,7 +14,7 @@ const listeners = new Set<() => void>();
 function scheduleFetch() {
   if (inflight) return;
   inflight = new Promise<void>((resolve) => setTimeout(resolve, 30)).then(async () => {
-    const ids = [...pending].filter((id) => !cache.has(id));
+    const ids = [...pending].filter((id) => !cache.has(id)).sort();
     pending = new Set();
     inflight = null;
     if (ids.length === 0) return;

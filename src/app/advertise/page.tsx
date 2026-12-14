@@ -358,16 +358,22 @@ function PackageSection({
           {children}
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Button asChild variant="outline" className="h-11 rounded-full">
-              <Link href={pkg.cta.href}>{pkg.cta.label}</Link>
+              <Link href={pkg.cta.href} prefetch={false}>
+                {pkg.cta.label}
+              </Link>
             </Button>
             {pkg.id === "programmes" ? (
               <Button asChild variant="outline" className="h-11 rounded-full">
-                <Link href="/organisations/register">Register your institution</Link>
+                <Link href="/organisations/register" prefetch={false}>
+                  Register your institution
+                </Link>
               </Button>
             ) : null}
             {pkg.id === "individual" && pkg.pricesHref ? (
               <Button asChild variant="outline" className="h-11 rounded-full">
-                <Link href={pkg.pricesHref}>{pkg.pricesLabel}</Link>
+                <Link href={pkg.pricesHref} prefetch={false}>
+                  {pkg.pricesLabel}
+                </Link>
               </Button>
             ) : null}
           </div>
@@ -411,6 +417,7 @@ const FAQ = [
           {`Billing errors and duplicate payments are refunded in full once we have checked them. Refunds are paid to the original payment method, through our payment provider's refund service, or by EFT into a bank account in your own name, within 30 days after we approve them. Your rights under the Consumer Protection Act are not affected. `}
           <Link
             href="/terms#refunds"
+            prefetch={false}
             className="font-medium text-foreground underline underline-offset-2"
           >
             Refunds &amp; cancelling in the Terms
@@ -509,7 +516,9 @@ export default async function AdvertisePage() {
                   variant="trust-gold"
                   className={cn("h-12 rounded-full px-6", brandGoldButtonClassName)}
                 >
-                  <Link href="/post/create">Post for free</Link>
+                  <Link href="/post/create" prefetch={false}>
+                    Post for free
+                  </Link>
                 </Button>
                 <Button
                   asChild
@@ -517,7 +526,9 @@ export default async function AdvertisePage() {
                   variant="outline"
                   className={cn("h-12 rounded-full px-6", brandOutlineButtonClassName)}
                 >
-                  <Link href="/pricing">See plans</Link>
+                  <Link href="/pricing" prefetch={false}>
+                    See plans
+                  </Link>
                 </Button>
               </div>
               <ul className="mt-6 flex flex-wrap gap-2 text-sm text-white/85">
@@ -576,7 +587,9 @@ export default async function AdvertisePage() {
               </ul>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <Button asChild variant="outline" className="h-11 rounded-full">
-                  <Link href="/post/create">Post with a video</Link>
+                  <Link href="/post/create" prefetch={false}>
+                    Post with a video
+                  </Link>
                 </Button>
                 <p className="self-center text-sm text-muted-foreground">
                   Videos are reviewed with the rest of your post before it goes live.
@@ -648,7 +661,7 @@ export default async function AdvertisePage() {
                     <h3 className="mt-4 font-display text-xl font-bold text-foreground">{name}</h3>
                     <p className="mt-1 flex-1 text-sm leading-6 text-muted-foreground">{who}</p>
                     <Button asChild variant="outline" className="mt-5 h-11 w-full rounded-full">
-                      <Link href={`#${id}`}>
+                      <Link href={`#${id}`} prefetch={false}>
                         Full details of {name}
                         <ArrowRight aria-hidden="true" className="ml-1.5 h-4 w-4" />
                       </Link>
@@ -692,12 +705,14 @@ export default async function AdvertisePage() {
                     <div className="mt-4 flex flex-wrap gap-x-4">
                       <Link
                         href={href}
+                        prefetch={false}
                         className="inline-flex min-h-11 items-center text-sm font-semibold text-link underline-offset-4 hover:underline"
                       >
                         Post here
                       </Link>
                       <Link
                         href={browse}
+                        prefetch={false}
                         className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                       >
                         Browse {name}
@@ -736,6 +751,7 @@ export default async function AdvertisePage() {
               </ul>
               <Link
                 href={PROPOSAL_HREF}
+                prefetch={false}
                 className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-link underline underline-offset-4"
               >
                 Interviews and proposals: contact us
@@ -781,6 +797,7 @@ export default async function AdvertisePage() {
           </div>
           <Link
             href="/trust-safety#badges"
+            prefetch={false}
             className="mt-4 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
           >
             What each badge means
@@ -900,7 +917,9 @@ export default async function AdvertisePage() {
                 variant="trust-gold"
                 className={cn("h-12 rounded-full px-6", brandGoldButtonClassName)}
               >
-                <Link href="/post/create">Post for free</Link>
+                <Link href="/post/create" prefetch={false}>
+                  Post for free
+                </Link>
               </Button>
               <Button
                 asChild
@@ -908,7 +927,7 @@ export default async function AdvertisePage() {
                 variant="outline"
                 className={cn("h-12 rounded-full px-6", brandOutlineButtonClassName)}
               >
-                <Link href={PROPOSAL_HREF}>
+                <Link href={PROPOSAL_HREF} prefetch={false}>
                   <Users aria-hidden="true" className="mr-1.5 h-4 w-4" />
                   Talk to us about sponsoring
                 </Link>

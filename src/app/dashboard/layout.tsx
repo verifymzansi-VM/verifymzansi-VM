@@ -2,7 +2,7 @@ import { summarizeVerification } from "@/lib/account/verification-summary";
 import type { DashboardSidebarBadges } from "@/components/dashboard/dashboard-sidebar";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { readFoundationServerUser } from "@/lib/foundation/server-session";
-import { readRestoredOwnerDashboard } from "@/lib/foundation/owner-dashboard-server";
+import { readRestoredOwnerDashboardSnapshot } from "@/lib/foundation/owner-dashboard-server";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   let initialBadges: DashboardSidebarBadges = {};
@@ -10,15 +10,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
   try {
     const user = await readFoundationServerUser();
     if (user) {
-      const dashboard = await readRestoredOwnerDashboard(user.id);
+      const { snapshot, verificationSteps } = await readRestoredOwnerDashboardSnapshot(user.id);
       const verificationSummary = summarizeVerification(
-        dashboard.snapshot.verification.verified ? "verified" : null,
-        dashboard.verificationSteps
+        snapshot.verification.verified ? "verified" : null,
+        verificationSteps
       );
       initialBadges = {
-        unreadNotifications: dashboard.snapshot.unread_notifications,
-        rejectedListings: dashboard.snapshot.counts.rejected_listings,
-        pendingModeration: dashboard.snapshot.counts.pending_listings,
+        unreadLeads: snapshot.unread_leads,
+        unreadNotifications: snapshot.unread_notifications,
+        rejectedListings: snapshot.counts.rejected_listings,
+        pendingModeration: snapshot.counts.pending_listings,
         incompleteVerification:
           verificationSummary.accountVerificationStatus === "incomplete" ||
           verificationSummary.accountVerificationStatus === "rejected",

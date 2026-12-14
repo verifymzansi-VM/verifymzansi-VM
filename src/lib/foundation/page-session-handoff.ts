@@ -30,6 +30,7 @@ const OVERRIDE_HEADER = "x-middleware-override-headers";
 const FORWARDED_PREFIX = "x-middleware-request-";
 
 const pending = new WeakMap<Request, string>();
+const strippedIncoming = new WeakSet<Request>();
 let fallbackDevKeyMaterial: Uint8Array<ArrayBuffer> | null = null;
 let cachedSigningKey: { rawKey: string; key: CryptoKey } | null = null;
 
@@ -132,6 +133,9 @@ export async function rememberFoundationPageSession(
 
 /** Proxy entry: no code in the proxy may read a browser-supplied copy. */
 export function dropIncomingFoundationPageSession(request: NextRequest) {
+  if (request.headers.has(FOUNDATION_PAGE_SESSION_HEADER)) {
+    strippedIncoming.add(request);
+  }
   try {
     request.headers.delete(FOUNDATION_PAGE_SESSION_HEADER);
   } catch {
@@ -148,12 +152,25 @@ export function dropIncomingFoundationPageSession(request: NextRequest) {
 export function forwardFoundationPageSession(request: NextRequest, response: NextResponse) {
   const value = pending.get(request);
   pending.delete(request);
+  const hadIncoming = strippedIncoming.has(request);
+  strippedIncoming.delete(request);
   // Only a pass-through or a rewrite reaches a render; both get an explicit list.
   if (
     response.headers.get("x-middleware-next") !== "1" &&
     !response.headers.has("x-middleware-rewrite")
   )
     return response;
+  // Fast-path: when no session was handed over, no browser-supplied header was
+  // present, and no override list exists yet (e.g. /api/* pass-throughs), skip
+  // allocating a synthetic NextResponse.next() clone.
+  if (
+    !value &&
+    !hadIncoming &&
+    !response.headers.has(OVERRIDE_HEADER) &&
+    !request.headers.has(FOUNDATION_PAGE_SESSION_HEADER)
+  ) {
+    return response;
+  }
   if (!response.headers.has(OVERRIDE_HEADER)) {
     // A plain next() or rewrite() would forward the incoming headers as sent.
     const explicit = NextResponse.next({ request: { headers: request.headers } });

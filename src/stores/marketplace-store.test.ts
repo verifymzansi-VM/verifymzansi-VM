@@ -28,14 +28,22 @@ describe("marketplace-store", () => {
     expect(state.page).toBe(1);
   });
 
-  it("hydrateFilters sets area, filters, and page", () => {
+  it("hydrateFilters sets area, filters, and page and keeps state identity on identical values", () => {
     const { hydrateFilters } = useMarketplaceStore.getState();
+    const initialFiltersRef = useMarketplaceStore.getState().filters;
+    hydrateFilters("MZANSI_MARKET", {}, 1);
+    expect(useMarketplaceStore.getState().filters).toBe(initialFiltersRef);
+
     hydrateFilters("MZANSI_BUSINESS", { province: "Gauteng", sort: "price_asc" }, 3);
     const state = useMarketplaceStore.getState();
     expect(state.activeArea).toBe("MZANSI_BUSINESS");
     expect(state.filters.province).toBe("Gauteng");
     expect(state.filters.sort).toBe("price_asc");
     expect(state.page).toBe(3);
+
+    const hydratedRef = state.filters;
+    hydrateFilters("MZANSI_BUSINESS", { province: "Gauteng", sort: "price_asc" }, 3);
+    expect(useMarketplaceStore.getState().filters).toBe(hydratedRef);
   });
 
   it("replaceFilters updates filters and resets page", () => {

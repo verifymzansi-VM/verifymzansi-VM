@@ -719,6 +719,20 @@ function putInEdgeCache(cache: Cache, cacheKey: Request, response: Response): vo
   void write;
 }
 
+function applyMediaSecurityHeaders(headers: Headers): void {
+  if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
+  if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "DENY");
+  if (!headers.has("Referrer-Policy")) {
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  }
+  if (!headers.has("Content-Security-Policy")) {
+    headers.set("Content-Security-Policy", MEDIA_SANDBOX_CSP);
+  }
+  if (process.env.NODE_ENV === "production" && !headers.has("Strict-Transport-Security")) {
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  }
+}
+
 export async function GET(request: NextRequest, context: { params: Promise<{ key: string[] }> }) {
   const segments = (await context.params).key;
   const key = Array.isArray(segments) ? segments.join("/") : "";
@@ -743,17 +757,21 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
         const ifNoneMatch = request.headers.get("if-none-match");
         const cachedEtag = cached.headers.get("etag");
         if (ifNoneMatch && cachedEtag && ifNoneMatch === cachedEtag) {
+          void cached.body?.cancel();
+          const notModifiedHeaders = new Headers({
+            ETag: cachedEtag,
+            "Cache-Control": cached.headers.get("cache-control") ?? MEDIA_CACHE_CONTROL,
+            "X-Media-Edge-Cache": "HIT",
+          });
+          applyMediaSecurityHeaders(notModifiedHeaders);
           return new NextResponse(null, {
             status: 304,
-            headers: {
-              ETag: cachedEtag,
-              "Cache-Control": cached.headers.get("cache-control") ?? MEDIA_CACHE_CONTROL,
-              "X-Media-Edge-Cache": "HIT",
-            },
+            headers: notModifiedHeaders,
           });
         }
         const headers = new Headers(cached.headers);
         headers.set("X-Media-Edge-Cache", "HIT");
+        applyMediaSecurityHeaders(headers);
         return new NextResponse(cached.body, {
           status: cached.status,
           headers,
@@ -769,6 +787,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
   if (!response.headers.has("Cache-Control")) {
     response.headers.set("Cache-Control", "private, no-store");
   }
+  applyMediaSecurityHeaders(response.headers);
   // Opt-in `?download=<name>` (the staff social sharing tool): a photo or video
   // is sent as an attachment with that name and its type's extension.
   if (downloadName && (response.status === 200 || response.status === 206)) {

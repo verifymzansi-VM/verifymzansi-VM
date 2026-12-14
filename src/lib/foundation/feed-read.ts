@@ -17,7 +17,7 @@ import { restoredPostEngagement, restoredPublicDetailWithoutTotals } from "./mar
 
 export async function foundationFeedSlides(refs: FeedRef[]) {
   // One totals read for every slide, not one per post,
-  // and one CIPC/Seen sticker read for the businesses and individual items.
+  // Seen stickers for businesses and Market listings, and CIPC stickers for businesses only.
   const stickerIds = [
     ...new Set(
       refs
@@ -25,10 +25,13 @@ export async function foundationFeedSlides(refs: FeedRef[]) {
         .map((ref) => ref.id)
     ),
   ];
+  const cipcIds = [
+    ...new Set(refs.filter((ref) => ref.kind === "b" || ref.kind === "t").map((ref) => ref.id)),
+  ];
   const [totals, stickers, details] = await Promise.all([
     restoredPostEngagement(refs.map((ref) => ref.id)),
     // Patches are extra: a failed sticker read must not blank the whole feed.
-    readPublicBusinessStickers(foundationServerPublicApi(), stickerIds).catch(
+    readPublicBusinessStickers(foundationServerPublicApi(), stickerIds, { cipcIds }).catch(
       () => new Map<string, never>()
     ),
     Promise.all(refs.map((ref) => restoredPublicDetailWithoutTotals(ref.id))),

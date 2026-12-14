@@ -35,8 +35,9 @@ const cspReportSchema = z
  * POST /api/csp-report
  *
  * Receives Content-Security-Policy violation reports from the browser.
- * Accepts both `application/csp-violation-report` (CSP Level 2)
- * and `application/reports+json` (Reporting API v1).
+ * Accepts `application/csp-report` (WebKit/Safari and CSP Level 2),
+ * `application/csp-violation-report`, `application/reports+json`
+ * (Reporting API v1), and `application/json`.
  */
 export async function POST(request: NextRequest) {
   // Rate-limit to prevent log flooding from a single IP
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
 
   const contentType = request.headers.get("content-type") ?? "";
   if (
+    !contentType.includes("application/csp-report") &&
     !contentType.includes("application/csp-violation-report") &&
     !contentType.includes("application/reports+json") &&
     !contentType.includes("application/json")

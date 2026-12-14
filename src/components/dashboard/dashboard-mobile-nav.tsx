@@ -47,6 +47,7 @@ export function DashboardMobileNav({ badges = {} }: { badges?: DashboardSidebarB
               <Link
                 ref={isActive ? activeRef : undefined}
                 href={item.href}
+                prefetch={false}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors",

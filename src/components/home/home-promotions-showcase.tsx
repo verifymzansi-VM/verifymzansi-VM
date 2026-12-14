@@ -58,8 +58,8 @@ export async function HomePromotionsShowcase() {
   const now = new Date().toISOString();
 
   const [{ data: eventData }, { data: tourismData }] = await Promise.all([
-    restoredHomeCollection("promotions"),
-    restoredHomeCollection("businesses", true),
+    restoredHomeCollection("promotions", false, 4),
+    restoredHomeCollection("businesses", true, 4),
   ]);
 
   const eventRows = (eventData || []) as unknown as PromotionRow[];

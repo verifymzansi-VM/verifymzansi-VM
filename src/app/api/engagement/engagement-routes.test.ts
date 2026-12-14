@@ -10,7 +10,9 @@ const mocks = vi.hoisted(() => ({
   guard: vi.fn(),
   origin: vi.fn(),
   rate: vi.fn(),
+  localRate: vi.fn(),
   account: vi.fn(),
+  createContext: vi.fn(),
   captcha: vi.fn(),
 }));
 vi.mock("@/lib/utils/mutation-guard", () => ({ enforceMutationRequest: mocks.guard }));
@@ -18,6 +20,7 @@ vi.mock("@/lib/utils/mutation-origin", () => ({ enforceSameOriginMutation: mocks
 vi.mock("@/lib/utils/public-mutation-route", () => ({ verifyPublicTurnstile: mocks.captcha }));
 vi.mock("@/lib/utils/rate-limit", () => ({
   checkRateLimit: mocks.rate,
+  checkLocalRateLimit: mocks.localRate,
   getClientRateLimitIdentity: (request: Request) => {
     const ip = request.headers.get("cf-connecting-ip") ?? "203.0.113.7";
     return { key: ip, ip, source: "cf-connecting-ip" };
@@ -27,10 +30,13 @@ vi.mock("@/lib/foundation/runtime-connection", () => ({
   readFoundationRuntimeConnection: () => ({}),
 }));
 vi.mock("@/lib/foundation/request-route", () => ({
-  createFoundationRouteContext: () => ({
-    authenticateCaller: mocks.account,
-    respond: async (response: NextResponse) => response,
-  }),
+  createFoundationRouteContext: (...args: unknown[]) => {
+    mocks.createContext(...args);
+    return {
+      authenticateCaller: mocks.account,
+      respond: async (response: NextResponse) => response,
+    };
+  },
 }));
 
 /** The database stand-in. */
@@ -113,14 +119,22 @@ const SECRET = "synthetic-engagement-cookie-secret-for-unit-tests-only";
 function request(
   path: string,
   body: unknown,
-  { cookie, headers = {} }: { cookie?: string | null; headers?: Record<string, string> } = {}
+  {
+    cookie,
+    authCookie,
+    headers = {},
+  }: { cookie?: string | null; authCookie?: boolean; headers?: Record<string, string> } = {}
 ) {
+  const cookies = [
+    ...(cookie ? [`vmz_viewer=${cookie}`] : []),
+    ...(authCookie ? ["sb-gntzjtuncsyefujajmjy-auth-token=session"] : []),
+  ];
   return new NextRequest(`http://localhost${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "user-agent": BROWSER,
-      ...(cookie ? { cookie: `vmz_viewer=${cookie}` } : {}),
+      ...(cookies.length > 0 ? { cookie: cookies.join("; ") } : {}),
       ...headers,
     },
     body: JSON.stringify(body),
@@ -129,8 +143,15 @@ function request(
 const pageView = (id = POST_ID) => ({ type: "business", id, source: "page", surface: "detail" });
 const view = (cookie: string | null, events: object[] = [pageView()], headers = {}) =>
   postView(request("/api/engagement/view", { events }, { cookie, headers }));
-const like = (cookie: string | null, body: object, headers = {}) =>
-  postLike(request("/api/engagement/like", body, { cookie, headers }));
+const like = (
+  cookie: string | null,
+  body: object,
+  headers = {},
+  options: { authCookie?: boolean } = {}
+) =>
+  postLike(
+    request("/api/engagement/like", body, { cookie, headers, authCookie: options.authCookie })
+  );
 const challenge = (cookie: string | null = null, headers = {}) =>
   postViewer(request("/api/engagement/viewer", { turnstile_token: "token" }, { cookie, headers }));
 /** The cookie value a response set, or null. */
@@ -149,7 +170,9 @@ beforeEach(() => {
   mocks.guard.mockReset().mockReturnValue(null);
   mocks.origin.mockReset().mockReturnValue(null);
   mocks.rate.mockReset().mockResolvedValue({ limited: false });
+  mocks.localRate.mockReset().mockReturnValue({ limited: false });
   mocks.account.mockReset().mockRejectedValue(new Error("signed out"));
+  mocks.createContext.mockReset();
   mocks.captcha.mockReset().mockResolvedValue(null);
   db.rpc.mockClear();
   db.state.seen.clear();
@@ -284,8 +307,20 @@ describe("Performance page events (/api/analytics/events)", () => {
   const events = (
     list: object[],
     headers: Record<string, string> = {},
-    cookie: string | null = null
-  ) => postEvents(request("/api/analytics/events", { events: list }, { cookie, headers }));
+    cookie: string | null = null,
+    options: { authCookie?: boolean } = {}
+  ) =>
+    postEvents(
+      request(
+        "/api/analytics/events",
+        { events: list },
+        {
+          cookie,
+          headers,
+          authCookie: options.authCookie,
+        }
+      )
+    );
   const card = (type: string, extra: object = {}, id = POST_ID) => ({
     table: "businesses",
     id,
@@ -379,10 +414,21 @@ describe("Performance page events (/api/analytics/events)", () => {
     ]);
   });
 
-  it("passes the verified account so the owner and staff are not counted", async () => {
-    mocks.account.mockResolvedValueOnce({ accountId: ACCOUNT });
+  it("passes the verified account so the owner and staff are not counted, and skips auth/email sweeps for anonymous visitors", async () => {
     await events([card("share")]);
-    expect(db.state.calls[0]!.args.p_account).toBe(ACCOUNT);
+    expect(mocks.createContext).not.toHaveBeenCalled();
+
+    mocks.account.mockResolvedValueOnce({ accountId: ACCOUNT });
+    await events([card("share")], {}, null, { authCookie: true });
+    expect(mocks.createContext).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      undefined,
+      {
+        sendQueuedEmails: false,
+      }
+    );
+    expect(db.state.calls[1]!.args.p_account).toBe(ACCOUNT);
   });
 
   it("saves, sponsor clicks and organisation events are not counted here", async () => {
@@ -418,7 +464,7 @@ describe("Performance page events (/api/analytics/events)", () => {
   });
 
   it("per-post daily limit: a post over it is dropped silently, the others still count", async () => {
-    mocks.rate.mockImplementation(async ({ action, key }: { action: string; key: string }) => ({
+    mocks.localRate.mockImplementation((key: string, action: string) => ({
       limited: action === "engagement:activity:post" && key.endsWith(POST_ID),
     }));
     const response = await events([card("share"), card("share", {}, OTHER_ID)], {
@@ -426,14 +472,16 @@ describe("Performance page events (/api/analytics/events)", () => {
     });
     expect(response.status).toBe(204);
     expect(db.state.activity).toEqual([[OTHER_ID, "shares"]]);
-    expect(mocks.rate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "engagement:activity:post",
-        key: `v4:198.51.100.4|${POST_ID}`,
-      })
+    expect(mocks.localRate).toHaveBeenCalledWith(
+      `v4:198.51.100.4|${POST_ID}`,
+      "engagement:activity:post",
+      200,
+      86_400_000
     );
+    // Only the shared address check uses the remote limiter (no N per-post DO fan-out).
+    expect(mocks.rate).toHaveBeenCalledTimes(1);
     // Every post over its limit: no database call at all.
-    mocks.rate.mockImplementation(async ({ action }: { action: string }) => ({
+    mocks.localRate.mockImplementation((_key: string, action: string) => ({
       limited: action === "engagement:activity:post",
     }));
     db.rpc.mockClear();
@@ -452,7 +500,7 @@ describe("Performance page events (/api/analytics/events)", () => {
     ];
     // The post's page events are over their limit: its showroom appearance,
     // its list appearance and the other post's showroom turn still count.
-    mocks.rate.mockImplementation(async ({ action, key }: { action: string; key: string }) => ({
+    mocks.localRate.mockImplementation((key: string, action: string) => ({
       limited: action === "engagement:activity:post" && key.endsWith(POST_ID),
     }));
     await events(batch, {}, cookie);
@@ -462,17 +510,16 @@ describe("Performance page events (/api/analytics/events)", () => {
       [OTHER_ID, "showroom_home"],
     ]);
     const calls = (action: string) =>
-      mocks.rate.mock.calls
-        .map(([options]) => options as { action: string; key: string })
-        .filter((options) => options.action === action)
-        .map((options) => options.key.split("|")[1])
+      mocks.localRate.mock.calls
+        .filter(([, a]) => a === action)
+        .map(([key]) => String(key).split("|")[1])
         .sort();
     expect(calls("engagement:activity:post")).toEqual([POST_ID]);
     expect(calls("engagement:activity:showroom")).toEqual([POST_ID, OTHER_ID].sort());
     // The post's showroom appearances are over their own limit: its page
     // events still count (new browser, so the database counts it again).
     db.state.activity.length = 0;
-    mocks.rate.mockImplementation(async ({ action, key }: { action: string; key: string }) => ({
+    mocks.localRate.mockImplementation((key: string, action: string) => ({
       limited: action === "engagement:activity:showroom" && key.endsWith(POST_ID),
     }));
     await events(batch, {}, await minutesAgo(26 * 60));
@@ -484,12 +531,14 @@ describe("Performance page events (/api/analytics/events)", () => {
     ]);
     // A batch of appearances alone makes one limiter call, for the address.
     mocks.rate.mockClear();
+    mocks.localRate.mockClear();
     await events(
       Array.from({ length: 20 }, (_, n) =>
         card("impression", {}, `aaaaaaaa-aaaa-4aaa-8aaa-0000000001${String(n).padStart(2, "0")}`)
       )
     );
     expect(mocks.rate).toHaveBeenCalledTimes(1);
+    expect(mocks.localRate).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -563,7 +612,7 @@ describe("views through the route", () => {
   it("per-source limits: at most three page views a request, each within the per-address, per-post limit", async () => {
     const cookie = await minutesAgo(30);
     const ids = Array.from({ length: 6 }, (_, n) => `aaaaaaaa-aaaa-4aaa-8aaa-00000000001${n}`);
-    mocks.rate.mockImplementation(async ({ key }: { key: string }) => ({
+    mocks.localRate.mockImplementation((key: string) => ({
       limited: key.endsWith(ids[1]!),
     }));
     const response = await view(
@@ -572,12 +621,13 @@ describe("views through the route", () => {
       { "cf-connecting-ip": "2001:db8:1:2:aaaa::1" }
     );
     expect((await response.json()).counted).toEqual([ids[0], ids[2]]);
-    expect(mocks.rate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "engagement:view:post",
-        key: `v6:2001:db8:1::/48|${ids[0]}`,
-      })
+    expect(mocks.localRate).toHaveBeenCalledWith(
+      `v6:2001:db8:1::/48|${ids[0]}`,
+      "engagement:view:post",
+      50,
+      86_400_000
     );
+    expect(mocks.rate).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -625,11 +675,21 @@ describe("likes through the route", () => {
 
   it("signed in, the like is the account's, with or without the cookie, and no issue time", async () => {
     mocks.account.mockResolvedValue({ accountId: ACCOUNT });
-    const response = await like(null, { targetId: OTHER_ID, targetType: "listing", liked: true });
+    const response = await like(
+      null,
+      { targetId: OTHER_ID, targetType: "listing", liked: true },
+      {},
+      { authCookie: true }
+    );
     expect(await response.json()).toEqual({ liked: true, likeCount: 1, counted: true });
     expect(db.state.calls.at(-1)!.args).toMatchObject({ p_account: ACCOUNT, p_liked: true });
     expect(db.state.calls.at(-1)!.args).not.toHaveProperty("p_device_issued_at");
-    await like(await minutesAgo(1), { targetId: OTHER_ID, targetType: "listing", liked: true });
+    await like(
+      await minutesAgo(1),
+      { targetId: OTHER_ID, targetType: "listing", liked: true },
+      {},
+      { authCookie: true }
+    );
     expect(db.state.calls.at(-1)!.args).not.toHaveProperty("p_device_issued_at");
   });
 

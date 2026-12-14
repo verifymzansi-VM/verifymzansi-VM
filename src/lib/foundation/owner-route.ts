@@ -14,7 +14,11 @@ import { memberTwoStepHref, type MemberSecondStep } from "@/lib/foundation/auth-
 import { enforceMutationRequest } from "@/lib/utils/mutation-guard";
 import type { Logger } from "@/lib/utils/logger";
 import { parseJsonRequest } from "@/lib/utils/api";
-import { checkRateLimit, getClientRateLimitIdentity } from "@/lib/utils/rate-limit";
+import {
+  checkLocalRateLimit,
+  checkRateLimit,
+  getClientRateLimitIdentity,
+} from "@/lib/utils/rate-limit";
 import { recordSecurityEvent, securityContext } from "@/lib/security/security-events";
 import { logRequestFailure } from "@/lib/utils/request-failure";
 
@@ -103,6 +107,7 @@ export async function handleFoundationOwnerRoute<T>({
   maxBytes = 4096,
   successStatus = 200,
   responseHeaders,
+  localReadLimit,
 }: {
   request: NextRequest;
   log: Logger;
@@ -121,6 +126,9 @@ export async function handleFoundationOwnerRoute<T>({
   maxBytes?: number;
   successStatus?: 200 | 201;
   responseHeaders?: (data: T) => Record<string, string>;
+  /** Opt-in per-minute local rate limit for high-frequency GET read polls,
+   * avoiding cross-continental Durable Object calls on read-only polls. */
+  localReadLimit?: number;
 }) {
   const unavailable = (reference: string) =>
     NextResponse.json(
@@ -142,13 +150,17 @@ export async function handleFoundationOwnerRoute<T>({
   let api: FoundationAuthenticatedApi | undefined;
   let caller: FoundationOwnerCaller | undefined;
   try {
-    const limit = await checkRateLimit({
-      key: getClientRateLimitIdentity(request).key,
-      action,
-      // Only GET reads go ahead when the limiter is down: some non-mutate
-      // POST commands still write (verification/session/start).
-      degradedMode: request.method === "GET" ? "open" : "block",
-    });
+    const clientKey = getClientRateLimitIdentity(request).key;
+    const limit: { limited: boolean; retryAfter?: number; degraded?: boolean } =
+      localReadLimit !== undefined && !mutate && request.method === "GET"
+        ? checkLocalRateLimit(clientKey, action, localReadLimit)
+        : await checkRateLimit({
+            key: clientKey,
+            action,
+            // Only GET reads go ahead when the limiter is down: some non-mutate
+            // POST commands still write (verification/session/start).
+            degradedMode: request.method === "GET" ? "open" : "block",
+          });
     if (limit.limited || (limit.degraded && request.method !== "GET"))
       return context.respond(
         NextResponse.json(

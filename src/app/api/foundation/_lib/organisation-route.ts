@@ -1,13 +1,14 @@
 import "server-only";
 
 import { NextResponse, type NextRequest } from "next/server";
-import { createFoundationPublicApi, type FoundationPublicApi } from "@/lib/foundation/public-api";
-import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
+import type { FoundationPublicApi } from "@/lib/foundation/public-api";
+import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import type { FoundationAuthenticatedApi } from "@/lib/foundation/authenticated-api";
 import { FoundationOrganisationError } from "@/lib/foundation/organisations";
 import { createLogger } from "@/lib/utils/logger";
 import { logRequestFailure } from "@/lib/utils/request-failure";
-import { checkRateLimit, getClientRateLimitIdentity } from "@/lib/utils/rate-limit";
+import { checkPublicReadLimit } from "@/lib/utils/rate-limit";
+import { withPublicApiEdgeCache } from "@/lib/cache/public-api-edge-cache";
 import {
   foundationNoStore,
   handleFoundationOwnerRoute,
@@ -67,18 +68,14 @@ export function handleOrganisationRoute<T>(
   });
 }
 
-/** Public read: rate limited per client, no session, no cookies. */
+/** Public read: local rate limit per browser/address, no session, no cookies. */
 export async function handlePublicOrganisationRead<T>(
   request: NextRequest,
   read: (api: FoundationPublicApi) => Promise<T>
 ) {
   let api: FoundationPublicApi | undefined;
   try {
-    const limit = await checkRateLimit({
-      key: getClientRateLimitIdentity(request).key,
-      action: "organisation:public",
-      degradedMode: "open",
-    });
+    const limit = checkPublicReadLimit(request, "organisation:public", 120);
     if (limit.limited)
       return NextResponse.json(
         { error: "Too many requests; try again shortly" },
@@ -87,10 +84,12 @@ export async function handlePublicOrganisationRead<T>(
           headers: { ...foundationNoStore, "Retry-After": String(limit.retryAfter ?? 60) },
         }
       );
-    api = createFoundationPublicApi(readFoundationRuntimeConnection());
-    const result = await read(api);
-    return NextResponse.json(result, {
-      headers: { "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300" },
+    return await withPublicApiEdgeCache(request, async () => {
+      api = foundationServerPublicApi();
+      const result = await read(api);
+      return NextResponse.json(result, {
+        headers: { "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300" },
+      });
     });
   } catch (error) {
     const known = organisationRefusal(error);

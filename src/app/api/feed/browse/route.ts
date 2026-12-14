@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { feedError, openFeedRequest, PRIVATE_NO_STORE } from "@/app/api/feed/_lib/feed-request";
+import { feedError, openFeedRequest, PUBLIC_FEED_CACHE } from "@/app/api/feed/_lib/feed-request";
+import { withPublicApiEdgeCache } from "@/lib/cache/public-api-edge-cache";
 import { parseBrowse } from "@/lib/feed/browse";
 import { foundationBrowseSequence } from "@/lib/foundation/feed-read";
 import { encodeRef } from "@/lib/feed/refs";
@@ -19,20 +20,22 @@ export async function GET(request: NextRequest) {
   const limited = openFeedRequest(request, "feed:browse", 30);
   if (limited) return limited;
 
-  try {
-    const sequence = await foundationBrowseSequence(browse);
-    return NextResponse.json(
-      {
-        v: 1,
-        refs: sequence.refs.map(encodeRef),
-        terminal: sequence.exhausted ? "exhausted" : "session_limit",
-      },
-      { headers: PRIVATE_NO_STORE }
-    );
-  } catch (error) {
-    log.error("Browse sequence failed", {
-      error: error instanceof Error ? error.message : "unknown",
-    });
-    return feedError(500, "Could not load posts");
-  }
+  return withPublicApiEdgeCache(request, async () => {
+    try {
+      const sequence = await foundationBrowseSequence(browse);
+      return NextResponse.json(
+        {
+          v: 1,
+          refs: sequence.refs.map(encodeRef),
+          terminal: sequence.exhausted ? "exhausted" : "session_limit",
+        },
+        { headers: PUBLIC_FEED_CACHE }
+      );
+    } catch (error) {
+      log.error("Browse sequence failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return feedError(500, "Could not load posts");
+    }
+  });
 }

@@ -581,6 +581,7 @@ function parseKvCounter(value: string | null): number {
 
 export class RateLimiterDO {
   private state: DurableObjectState;
+  private alarmAt = 0;
 
   constructor(state: DurableObjectState) {
     this.state = state;
@@ -648,11 +649,13 @@ export class RateLimiterDO {
     // Atomically increment all counters in one batched storage.put(entries) call.
     const now2 = Date.now();
     const updates: Record<string, CounterEntry> = {};
+    let maxExpiresAt = 0;
     for (let i = 0; i < checks.length; i++) {
       const check = checks[i]!;
       const entry = entries[i];
       const current = entry && entry.expiresAt > now2 ? entry.count : 0;
       const expiresAt = entry && entry.expiresAt > now2 ? entry.expiresAt : now2 + check.ttl * 1000;
+      if (expiresAt > maxExpiresAt) maxExpiresAt = expiresAt;
 
       updates[check.key] = {
         count: current + 1,
@@ -661,8 +664,13 @@ export class RateLimiterDO {
     }
     await this.state.storage.put(updates);
 
-    // Schedule alarm to clean up expired entries (self-gc)
-    await this.state.storage.setAlarm(Date.now() + 86_400_000); // 24h
+    // Schedule alarm to clean up expired entries (self-gc), memoized so hot DOs
+    // only write the alarm once per hour/day instead of on every increment.
+    if (this.alarmAt < maxExpiresAt || this.alarmAt <= now2 + 3_600_000) {
+      const nextAlarm = Math.max(now2 + 86_400_000, maxExpiresAt + 3_600_000);
+      await this.state.storage.setAlarm(nextAlarm);
+      this.alarmAt = nextAlarm;
+    }
 
     // After increment, remaining = tightestRemaining - 1
     return Response.json(
@@ -673,6 +681,7 @@ export class RateLimiterDO {
 
   /** Periodic cleanup of expired counters. */
   async alarm(): Promise<void> {
+    this.alarmAt = 0;
     await this.state.storage.deleteAll();
   }
 }

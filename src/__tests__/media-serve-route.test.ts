@@ -526,10 +526,25 @@ describe("GET /api/media/serve/[...key]", () => {
         expect(second.headers.get("X-Media-Edge-Cache")).toBe("HIT");
         expect(mockSend).toHaveBeenCalledTimes(1);
 
-        // Conditional If-None-Match on an edge-cached item returns 304 without S3.
+        // Conditional If-None-Match on an edge-cached item returns 304 without S3,
+        // carries baseline security headers, and cancels the unused cached body stream.
+        const cancelCachedBody = vi.fn().mockResolvedValue(undefined);
+        cache.match.mockResolvedValueOnce({
+          status: 200,
+          headers: new Headers({
+            ETag: '"etag-edge-1"',
+            "Cache-Control": "public, max-age=604800",
+          }),
+          body: { cancel: cancelCachedBody },
+        } as unknown as Response);
         const third = await GET(createRequest({ "if-none-match": '"etag-edge-1"' }), params);
         expect(third.status).toBe(304);
         expect(third.headers.get("X-Media-Edge-Cache")).toBe("HIT");
+        expect(third.headers.get("X-Content-Type-Options")).toBe("nosniff");
+        expect(third.headers.get("X-Frame-Options")).toBe("DENY");
+        expect(third.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+        expect(third.headers.get("Content-Security-Policy")).toContain("sandbox");
+        expect(cancelCachedBody).toHaveBeenCalledTimes(1);
         expect(mockSend).toHaveBeenCalledTimes(1);
       } finally {
         if (prevCtx === undefined) delete globalRecord[ctxSym];

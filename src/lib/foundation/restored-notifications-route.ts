@@ -429,6 +429,7 @@ export function handleRestoredNotifications(
     log,
     action: method === "GET" ? "inbox:read" : "inbox:update",
     mutate: method !== "GET",
+    localReadLimit: method === "GET" ? 60 : undefined,
     requireCaller: true,
     unavailableMessage: "Notifications are temporarily unavailable",
     signInMessage: "Sign in to manage notifications",
