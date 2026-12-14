@@ -156,12 +156,11 @@ test.describe("showroom to contact the seller", () => {
     const { outside, replies } = await guardAndCapture(context);
     await openPostFromShowroom(page, post);
 
-    // The number is not in the page until the visitor asks for it.
+    // The number is not in the page until the visitor taps Call. On a
+    // computer (no dialer) the tap shows the number to call.
     await expect(page.locator(`a[href="tel:${sellerPhone}"]`)).toHaveCount(0);
-    await page
-      .getByRole("button", { name: "Show contact number" })
-      .filter({ visible: true })
-      .click();
+    await expect(page.getByRole("button", { name: "Show contact number" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Call", exact: true }).filter({ visible: true }).click();
     const call = page.getByRole("link", { name: `Call ${sellerPhone}` }).filter({ visible: true });
     await expect(call.first()).toHaveAttribute("href", `tel:${sellerPhone}`);
 

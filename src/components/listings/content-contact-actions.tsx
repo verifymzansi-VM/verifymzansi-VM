@@ -28,17 +28,10 @@ import { shareContent } from "@/lib/sharing/share-content";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { useDialogReturnFocus } from "@/hooks/use-dialog-return-focus";
 
-import { CONTACT_REVEAL_ACTION } from "@/lib/contact-reveal-action";
 import { useClassicSuppressed } from "@/components/immersive/classic-suppression";
 
 import type { ContactActionConfig } from "./contact-action-types";
-
-/** A Turnstile token lives five minutes; one older than this is not sent. */
-const TOKEN_MAX_AGE_MS = 4 * 60_000;
-
-function isFresh(token: { at: number }) {
-  return Date.now() - token.at < TOKEN_MAX_AGE_MS;
-}
+import { reachTarget, useReachOwner } from "@/components/contact/reach-owner";
 
 type ContentContactActionsProps = {
   phone?: string | null;
@@ -50,8 +43,9 @@ type ContentContactActionsProps = {
   /** Off where the page already has its own share button (the desktop viewer's rail). */
   showShare?: boolean;
   /**
-   * A private seller's number isn't in the page: when set, any visitor taps
-   * "Show number" to fetch it (rate-limited, recorded). Says which methods exist.
+   * A private seller's number isn't in the page: when set, WhatsApp and Call
+   * fetch it on the tap (rate-limited) and open the chat or the dialer. Says
+   * which methods exist.
    */
   revealable?: { phone: boolean; whatsapp: boolean } | null;
   /**
@@ -59,8 +53,6 @@ type ContentContactActionsProps = {
    * social links), so this card never says there are no contact details.
    */
   hasOtherContact?: boolean;
-  /** Fetch the number at once, as if "Show contact number" was tapped (video mode's sheet). */
-  autoReveal?: boolean;
 };
 
 export function ContentContactActions(props: ContentContactActionsProps) {
@@ -82,41 +74,35 @@ function ContactActionsForTarget({
   showShare = true,
   revealable = null,
   hasOtherContact = false,
-  autoReveal = false,
 }: ContentContactActionsProps) {
-  const [revealed, setRevealed] = useState<{
-    phone: string | null;
-    whatsapp: string | null;
-  } | null>(null);
-  const [revealing, setRevealing] = useState(false);
-  const [revealError, setRevealError] = useState<string | null>(null);
-  const [revealChallenge, setRevealChallenge] = useState(false);
-  // The challenge runs quietly once the card is near the screen, so a tap only
-  // sends the request. A token is used once and kept for at most four minutes.
-  const [prewarm, setPrewarm] = useState(false);
-  const [challengeKey, setChallengeKey] = useState(0);
-  const tokenRef = useRef<{ value: string; at: number } | null>(null);
-  const tappedRef = useRef(false);
-  const challengeFailedRef = useRef(false);
+  // The quiet anti-spam check runs once the card is near the screen, so a tap
+  // on WhatsApp or Call opens the chat or the dialer straight away.
+  const [nearScreen, setNearScreen] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
   const isClassicSuppressed = useClassicSuppressed();
+  const hasRevealable = Boolean(revealable?.phone || revealable?.whatsapp) && !phone && !whatsapp;
+  const reach = useReachOwner(hasRevealable ? reachTarget(config) : null, {
+    armed: nearScreen,
+    shareTitle: config.shareTitle,
+    sharePath: config.sharePath,
+  });
+  const revealed = reach.numbers;
   if (revealed) {
     phone = revealed.phone;
     whatsapp = revealed.whatsapp;
   }
-  const canReveal =
-    !revealed && !phone && !whatsapp && Boolean(revealable?.phone || revealable?.whatsapp);
+  const canReveal = hasRevealable && !revealed;
   // The reveal answered without a number (the owner removed it meanwhile).
   const revealedNoNumber = revealed !== null && !revealed.phone && !revealed.whatsapp;
 
   useEffect(() => {
-    if (!canReveal || prewarm || isClassicSuppressed()) return;
+    if (!canReveal || nearScreen || isClassicSuppressed()) return;
     const node = actionsRef.current;
     if (!node || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setPrewarm(true);
+          setNearScreen(true);
           observer.disconnect();
         }
       },
@@ -124,83 +110,7 @@ function ContactActionsForTarget({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [canReveal, prewarm, isClassicSuppressed]);
-
-  // Opened by a tap on WhatsApp or Call: start the reveal once, without a second tap.
-  const autoRevealedRef = useRef(false);
-  useEffect(() => {
-    if (!autoReveal || autoRevealedRef.current || !canReveal) return;
-    autoRevealedRef.current = true;
-    handleRevealTap();
-  });
-
-  /** A fresh challenge for the next tap: tokens are single-use. */
-  function renewChallenge() {
-    tokenRef.current = null;
-    challengeFailedRef.current = false;
-    setChallengeKey((value) => value + 1);
-  }
-
-  function sendReveal(token: string) {
-    tappedRef.current = false;
-    setRevealChallenge(false);
-    renewChallenge();
-    void reveal(token);
-  }
-
-  function handleRevealTap() {
-    setRevealError(null);
-    setPrewarm(true);
-    const token = tokenRef.current;
-    if (token && isFresh(token)) {
-      sendReveal(token.value);
-      return;
-    }
-    tappedRef.current = true;
-    setRevealChallenge(true);
-    // A challenge that failed or went stale starts again.
-    if (token || challengeFailedRef.current) renewChallenge();
-  }
-
-  function challengeFailed(message: string) {
-    tokenRef.current = null;
-    challengeFailedRef.current = true;
-    // Before a tap nobody is waiting: stay quiet until the visitor asks.
-    if (!tappedRef.current) return;
-    tappedRef.current = false;
-    setRevealChallenge(false);
-    setRevealError(message);
-  }
-
-  async function reveal(turnstileToken?: string) {
-    setRevealing(true);
-    setRevealError(null);
-    try {
-      const res = await fetch("/api/contact/reveal", {
-        method: "POST",
-        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({
-          targetType: config.reportTargetType,
-          targetId: config.targetId,
-          ...(turnstileToken ? { turnstileToken } : {}),
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        phone?: string | null;
-        whatsapp?: string | null;
-        error?: string;
-      };
-      if (!res.ok) {
-        setRevealError(data.error ?? "Couldn't show the number. Try again.");
-        return;
-      }
-      setRevealed({ phone: data.phone ?? null, whatsapp: data.whatsapp ?? null });
-    } catch {
-      setRevealError("Couldn't show the number. Try again.");
-    } finally {
-      setRevealing(false);
-    }
-  }
+  }, [canReveal, nearScreen, isClassicSuppressed]);
 
   const phoneNumber = contactCallPhone(phone);
   // A business landline is labelled as one (it takes calls only).
@@ -301,48 +211,44 @@ function ContactActionsForTarget({
   return (
     <>
       <div ref={actionsRef} className="space-y-2">
-        {canReveal && (
+        {canReveal && revealable?.whatsapp ? (
           <Button
             className="w-full gap-2"
             size="lg"
-            onClick={handleRevealTap}
-            disabled={revealing || revealChallenge}
+            onClick={() => reach.reach("whatsapp")}
+            disabled={reach.busy !== null}
+            aria-busy={reach.busy === "whatsapp"}
+            data-contact-action="whatsapp_click"
           >
-            {revealing || revealChallenge ? (
+            {reach.busy === "whatsapp" ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : (
+              <WhatsAppBrandIcon className="h-4 w-4 shrink-0" />
+            )}
+            WhatsApp
+          </Button>
+        ) : null}
+        {canReveal && revealable?.phone ? (
+          <Button
+            variant={revealable.whatsapp ? "outline" : "default"}
+            className="w-full gap-2"
+            size="lg"
+            onClick={() => reach.reach("call")}
+            disabled={reach.busy !== null}
+            aria-busy={reach.busy === "call"}
+            data-contact-action="phone_click"
+          >
+            {reach.busy === "call" ? (
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
             ) : (
               <Phone aria-hidden="true" className="h-4 w-4" />
             )}
-            Show contact number
+            Call
           </Button>
-        )}
-        {canReveal && (prewarm || revealChallenge) && (
-          // Out of sight unless Cloudflare asks for a click after a tap; then
-          // the 150px compact box, which fits the card on a 320px phone.
-          <div className={revealChallenge ? undefined : "h-0 overflow-hidden"}>
-            <TurnstileWidget
-              key={challengeKey}
-              size="compact"
-              appearance="interaction-only"
-              action={CONTACT_REVEAL_ACTION}
-              className="flex justify-center"
-              onSuccess={(token) => {
-                challengeFailedRef.current = false;
-                if (tappedRef.current) sendReveal(token);
-                else tokenRef.current = { value: token, at: Date.now() };
-              }}
-              onExpire={() => {
-                // Cloudflare renews the token by itself; nothing to show.
-                tokenRef.current = null;
-              }}
-              onError={challengeFailed}
-              onUnavailable={challengeFailed}
-            />
-          </div>
-        )}
-        {revealError && (
+        ) : null}
+        {reach.error && (
           <p role="alert" className="text-sm text-destructive">
-            {revealError}
+            {reach.error}
           </p>
         )}
         {whatsappUrl && (

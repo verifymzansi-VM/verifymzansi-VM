@@ -36,8 +36,15 @@ describe("the bottom bar preview on the post form", () => {
     expect(within(preview()).getByText("WhatsApp")).toBeInTheDocument();
   });
 
-  it("says the usual contact buttons show when no main button can work", () => {
+  it("falls back to the first way to reach the poster, as video mode does", () => {
+    // WhatsApp (the Market default) is off: Call becomes the main button.
     render(<Form contactMethods={["call"]} />);
-    expect(within(preview()).getByText("Your usual contact buttons")).toBeInTheDocument();
+    expect(within(preview()).getByText("Call")).toBeInTheDocument();
+    expect(within(preview()).queryByText("WhatsApp")).toBeNull();
+  });
+
+  it("falls back to the website when there is no number or enquiry form", () => {
+    render(<Form contactMethods={[]} />);
+    expect(within(preview()).getByText("Visit website")).toBeInTheDocument();
   });
 });

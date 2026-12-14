@@ -1,12 +1,17 @@
 "use client";
 
-import { Check, Eye, MapPin, MessageSquare, Phone, Share2 } from "lucide-react";
+import { Check, Eye, Loader2, MapPin, MessageSquare, Phone, Share2 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
 import { useSharePost } from "@/components/immersive/use-share-post";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
-import { ContactRevealSheet } from "@/components/video-mode/contact-reveal-sheet";
+import {
+  ReachSheet,
+  reachTarget,
+  useReachOwner,
+  type ReachChannel,
+} from "@/components/contact/reach-owner";
 import { primaryContact } from "@/lib/feed/primary-contact";
 import type { FeedSlide } from "@/lib/feed/types";
 import { formatCompactCount } from "@/lib/utils/format";
@@ -39,6 +44,13 @@ export function ImmersiveActionRail({
   const contacts = [primaryContact(slide, "call"), primaryContact(slide, "whatsapp")].filter(
     (contact) => contact !== null
   );
+  const config = feedContactConfig(slide);
+  // A private seller's WhatsApp or Call opens the chat or shows the number on the click.
+  const reach = useReachOwner(reachTarget(config), {
+    armed: active && contacts.some((contact) => contact.kind === "reveal"),
+    shareTitle: config.shareTitle,
+    sharePath: config.sharePath,
+  });
   return (
     <div
       className="viewer-actions flex flex-col items-center gap-4 pb-1"
@@ -77,10 +89,14 @@ export function ImmersiveActionRail({
         const whatsapp =
           contact.kind === "whatsapp" || (contact.kind === "reveal" && contact.via === "whatsapp");
         const label = whatsapp ? "WhatsApp" : "Call";
+        const channel: ReachChannel = whatsapp ? "whatsapp" : "call";
+        const href = contact.kind === "reveal" ? reach.href(channel) : contact.href;
         const inner = (
           <>
             <span className={`${CIRCLE} ${RING}`} aria-hidden="true">
-              {whatsapp ? (
+              {reach.busy === channel ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : whatsapp ? (
                 <WhatsAppIcon className="h-6 w-6 text-[#25D366]" />
               ) : (
                 <Phone className="h-5 w-5" />
@@ -91,32 +107,29 @@ export function ImmersiveActionRail({
             </span>
           </>
         );
-        // A private seller's number is revealed in a sheet, in place.
-        return contact.kind === "reveal" ? (
-          <ContactRevealSheet
+        // A private seller's number: fetched on the click, then WhatsApp opens.
+        return !href ? (
+          <button
             key={label}
-            slide={slide}
-            renderTrigger={(open) => (
-              <button
-                type="button"
-                onClick={open}
-                className={RAIL_LINK}
-                aria-label={`${label} ${slide.owner.name}`}
-                tabIndex={active ? 0 : -1}
-              >
-                {inner}
-              </button>
-            )}
-          />
+            type="button"
+            onClick={() => reach.reach(channel)}
+            className={RAIL_LINK}
+            aria-label={`${label} ${slide.owner.name}`}
+            aria-busy={reach.busy === channel}
+            data-contact-action={whatsapp ? "whatsapp_click" : "phone_click"}
+            tabIndex={active ? 0 : -1}
+          >
+            {inner}
+          </button>
         ) : (
           <a
             key={label}
-            href={contact.href}
+            href={href}
             {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer nofollow ugc" } : {})}
             className={RAIL_LINK}
             aria-label={
-              contact.kind === "call"
-                ? `Call ${slide.owner.name} on ${contact.phone}`
+              !whatsapp && href.startsWith("tel:")
+                ? `Call ${slide.owner.name} on ${href.slice(4)}`
                 : `WhatsApp ${slide.owner.name}`
             }
             tabIndex={active ? 0 : -1}
@@ -125,6 +138,14 @@ export function ImmersiveActionRail({
           </a>
         );
       })}
+
+      {contacts.some((contact) => contact.kind === "reveal") ? (
+        <ReachSheet
+          owner={reach}
+          name={slide.owner.name}
+          revealable={slide.contact.revealable ?? null}
+        />
+      ) : null}
 
       {slide.contact.showMessageButton ? (
         <ContentEnquiryAction

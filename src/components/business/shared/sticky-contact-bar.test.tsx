@@ -141,25 +141,29 @@ describe("StickyContactBar", () => {
         business={makeBiz({ contact_available: { phone: true, whatsapp: false, email: false } })}
       />
     );
-    expect(screen.getByRole("link", { name: "Call" })).toHaveAttribute("href", "#contact");
+    // A protected number: Call fetches it on the tap and opens the dialer.
+    expect(screen.getByRole("button", { name: "Call" })).toHaveAttribute(
+      "data-contact-action",
+      "phone_click"
+    );
     expect(screen.queryByText(/Order now/i)).toBeNull();
   });
 
-  it("names WhatsApp when it is the only protected number, and Contact when there are both", () => {
+  it("offers WhatsApp alone when it is the only protected number, and both when there are both", () => {
     const { rerender } = render(
       <StickyContactBar
         sharePath="/mzansi-business/biz-1"
         business={makeBiz({ contact_available: { phone: false, whatsapp: true, email: false } })}
       />
     );
-    expect(screen.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "#contact");
+    expect(screen.getAllByRole("button").map((el) => el.textContent)).toEqual(["WhatsApp"]);
     rerender(
       <StickyContactBar
         sharePath="/mzansi-business/biz-1"
         business={makeBiz({ contact_available: { phone: true, whatsapp: true, email: false } })}
       />
     );
-    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "#contact");
+    expect(screen.getAllByRole("button").map((el) => el.textContent)).toEqual(["Call", "WhatsApp"]);
   });
 
   it("opens the enquiry form when the business shows no number but takes enquiries", () => {
@@ -182,7 +186,7 @@ describe("StickyContactBar", () => {
     expect(screen.queryByRole("button", { name: "Send an enquiry" })).toBeNull();
   });
 
-  it("keeps the jump to the contact card when the numbers are protected", () => {
+  it("offers the protected number's Call before the enquiry form", () => {
     render(
       <StickyContactBar
         sharePath="/mzansi-business/biz-1"
@@ -190,7 +194,7 @@ describe("StickyContactBar", () => {
         enquiry={enquiry}
       />
     );
-    expect(screen.getByRole("link", { name: "Call" })).toHaveAttribute("href", "#contact");
+    expect(screen.getByRole("button", { name: "Call" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send an enquiry" })).toBeNull();
   });
 });
@@ -297,7 +301,7 @@ describe("StickyContactBar with the poster's main button", () => {
     );
   });
 
-  it("names a hidden number by the poster's choice", () => {
+  it("puts the poster's choice first for a protected number, Call beside it", () => {
     render(
       <StickyContactBar
         sharePath={path}
@@ -305,8 +309,8 @@ describe("StickyContactBar with the poster's main button", () => {
         mainAction="whatsapp"
       />
     );
-    expect(names()).toEqual(["WhatsApp"]);
-    expect(screen.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "#contact");
+    expect(screen.getAllByRole("button").map((el) => el.textContent)).toEqual(["WhatsApp", "Call"]);
+    expect(screen.getByRole("button", { name: "WhatsApp" }).className).toContain("bg-green-500");
   });
 
   it("opens the enquiry form first when the poster chose it", () => {

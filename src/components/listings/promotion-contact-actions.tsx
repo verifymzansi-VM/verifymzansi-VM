@@ -7,6 +7,8 @@ import { promotionContactConfig } from "@/components/listings/contact-action-con
 
 interface PromotionContactActionsProps {
   promotionId: string;
+  /** Names the event in a WhatsApp chat. */
+  promotionTitle?: string | null;
   contactMethods: string[];
   advertiserPhone?: string | null;
   advertiserWhatsapp?: string | null;
@@ -15,6 +17,7 @@ interface PromotionContactActionsProps {
 
 export function PromotionContactActions({
   promotionId,
+  promotionTitle,
   contactMethods,
   advertiserPhone,
   advertiserWhatsapp,
@@ -28,7 +31,7 @@ export function PromotionContactActions({
       showMessageButton={contactMethods.includes("form") || contactMethods.includes("in_app")}
       messageIcon={MessageCircle}
       revealable={revealable}
-      config={promotionContactConfig(promotionId)}
+      config={promotionContactConfig(promotionId, promotionTitle)}
     />
   );
 }

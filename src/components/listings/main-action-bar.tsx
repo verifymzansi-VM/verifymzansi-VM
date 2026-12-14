@@ -1,12 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Globe, MessageSquare, Phone, Ticket } from "lucide-react";
+import { Globe, Loader2, MessageSquare, Phone, Ticket } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import type { ContactActionConfig } from "@/components/listings/contact-action-types";
 import type { MainAction } from "@/lib/business/main-action";
+import { ReachSheet, reachTarget, useReachOwner } from "@/components/contact/reach-owner";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import { cn } from "@/lib/utils";
 
@@ -28,8 +29,9 @@ function webHref(url: string | null | undefined): string | null {
  * The phone's bottom bar on a Market listing or an event. The poster's main
  * button (already checked: their choice or the area's default, and the post
  * has what it needs) comes first and filled; the other ways to reach them are
- * outlined. Without a main button the bar keeps its usual order: show the
- * number, Call, WhatsApp.
+ * outlined. Without a main button the bar keeps its usual order: Call, then
+ * WhatsApp. A private seller's Call and WhatsApp fetch the number on the tap
+ * and open the dialer or the chat at once.
  */
 export function MainActionBar({
   action,
@@ -37,6 +39,7 @@ export function MainActionBar({
   phone,
   whatsapp,
   revealable,
+  contact,
   enquiry,
   website,
   tickets,
@@ -48,44 +51,79 @@ export function MainActionBar({
   phone: string | null;
   /** The wa.me chat link, or null. */
   whatsapp: string | null;
-  /** Which numbers a visitor can reveal in the contact card. */
+  /** Which numbers a visitor can reveal (a private seller's are not in the page). */
   revealable: { phone: boolean; whatsapp: boolean } | null;
+  /** The post, so a revealed number opens a chat that names it. */
+  contact: ContactActionConfig;
   /** The poster takes enquiries through the form. */
   enquiry: ContactActionConfig | null;
   website?: string | null;
   tickets?: string | null;
 }) {
   const callLabel = who === "seller" ? "Call seller" : "Call organiser";
-  const contactLabel = who === "seller" ? "Contact seller" : "Contact organiser";
+  const reach = useReachOwner(
+    !phone && !whatsapp && (revealable?.phone || revealable?.whatsapp)
+      ? reachTarget(contact)
+      : null,
+    { armed: true, shareTitle: contact.shareTitle, sharePath: contact.sharePath }
+  );
+  const phoneHref = phone ? `tel:${phone}` : reach.href("call");
+  const whatsappHref = whatsapp ?? reach.href("whatsapp");
+  const canRevealCall = !phoneHref && !reach.numbers && Boolean(revealable?.phone);
+  const canRevealWhatsapp = !whatsappHref && !reach.numbers && Boolean(revealable?.whatsapp);
 
   const callButton = (style: string) =>
-    phone ? (
-      <a key="call" href={`tel:${phone}`} className={style}>
+    phoneHref ? (
+      <a key="call" href={phoneHref} className={style}>
         <Phone className="h-4 w-4" aria-hidden="true" />
         {callLabel}
       </a>
+    ) : canRevealCall ? (
+      <button
+        key="call"
+        type="button"
+        onClick={() => reach.reach("call")}
+        aria-busy={reach.busy === "call"}
+        data-contact-action="phone_click"
+        className={style}
+      >
+        {reach.busy === "call" ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <Phone className="h-4 w-4" aria-hidden="true" />
+        )}
+        {callLabel}
+      </button>
     ) : null;
+  const whatsappIcon = (style: string) => (
+    <WhatsAppIcon
+      className={cn("h-4 w-4", style === OUTLINED && "text-[#25D366]")}
+      aria-hidden="true"
+    />
+  );
   const whatsappButton = (style: string) =>
-    whatsapp ? (
-      <a key="whatsapp" href={whatsapp} {...EXTERNAL} className={style}>
-        <WhatsAppIcon
-          className={cn("h-4 w-4", style === OUTLINED && "text-[#25D366]")}
-          aria-hidden="true"
-        />
+    whatsappHref ? (
+      <a key="whatsapp" href={whatsappHref} {...EXTERNAL} className={style}>
+        {whatsappIcon(style)}
         WhatsApp
       </a>
+    ) : canRevealWhatsapp ? (
+      <button
+        key="whatsapp"
+        type="button"
+        onClick={() => reach.reach("whatsapp")}
+        aria-busy={reach.busy === "whatsapp"}
+        data-contact-action="whatsapp_click"
+        className={style}
+      >
+        {reach.busy === "whatsapp" ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          whatsappIcon(style)
+        )}
+        WhatsApp
+      </button>
     ) : null;
-  // The numbers are shown on request in the contact card.
-  const revealButton = (style: string, label: string, icon: "phone" | "whatsapp" = "phone") => (
-    <a key="reveal" href="#contact" className={style}>
-      {icon === "whatsapp" ? (
-        <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
-      ) : (
-        <Phone className="h-4 w-4" aria-hidden="true" />
-      )}
-      {label}
-    </a>
-  );
   const enquiryButton = (style: string) =>
     enquiry ? (
       <ContentEnquiryAction
@@ -106,26 +144,18 @@ export function MainActionBar({
         {label}
       </a>
     ) : null;
-  /** Call and WhatsApp outlined, or one outlined "show the number" button. */
-  const outlinedContacts = (): ReactNode[] =>
-    phone || whatsapp
-      ? [callButton(OUTLINED), whatsappButton(OUTLINED)]
-      : revealable && (revealable.phone || revealable.whatsapp)
-        ? [revealButton(OUTLINED, contactLabel)]
-        : [];
+  /** Call and WhatsApp outlined. */
+  const outlinedContacts = (): ReactNode[] => [callButton(OUTLINED), whatsappButton(OUTLINED)];
 
   let buttons: ReactNode[] = [];
   switch (action) {
     case "whatsapp": {
-      const main =
-        whatsappButton(WHATSAPP) ??
-        (revealable?.whatsapp ? revealButton(WHATSAPP, "WhatsApp", "whatsapp") : null);
-      if (main) buttons = [main, phone ? callButton(OUTLINED) : null];
+      const main = whatsappButton(WHATSAPP);
+      if (main) buttons = [main, callButton(OUTLINED)];
       break;
     }
     case "call": {
-      const main =
-        callButton(FILLED) ?? (revealable?.phone ? revealButton(FILLED, callLabel) : null);
+      const main = callButton(FILLED);
       if (main) buttons = [main, whatsappButton(OUTLINED)];
       break;
     }
@@ -154,19 +184,20 @@ export function MainActionBar({
     }
   }
   if (!buttons.some(Boolean)) {
-    // No main button: show the number, then Call, then WhatsApp. Only the
-    // first is filled.
-    const reveal =
-      !phone && !whatsapp && revealable && (revealable.phone || revealable.whatsapp)
-        ? revealButton(FILLED, contactLabel)
-        : null;
-    buttons = [
-      reveal,
-      callButton(reveal ? OUTLINED : FILLED),
-      whatsappButton(reveal || phone ? OUTLINED : FILLED),
-    ];
+    // No main button: Call, then WhatsApp. Only the first is filled.
+    const call = callButton(FILLED);
+    buttons = [call, whatsappButton(call ? OUTLINED : FILLED)];
   }
 
   if (!buttons.some(Boolean)) return null;
-  return <StickyMobileBar>{buttons}</StickyMobileBar>;
+  return (
+    <>
+      <StickyMobileBar>{buttons}</StickyMobileBar>
+      <ReachSheet
+        owner={reach}
+        name={who === "seller" ? "the seller" : "the organiser"}
+        revealable={revealable}
+      />
+    </>
+  );
 }

@@ -25,7 +25,12 @@ import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { useSharePost } from "@/components/immersive/use-share-post";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
-import { ContactRevealSheet } from "@/components/video-mode/contact-reveal-sheet";
+import {
+  ReachSheet,
+  reachTarget,
+  useReachOwner,
+  type ReachChannel,
+} from "@/components/contact/reach-owner";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { TrustPatch } from "@/components/trust/trust-patch";
@@ -267,6 +272,13 @@ export function ActionRail({
 }) {
   const { share, copied, shareCount, sharing, shareError } = useSharePost(slide, analytics);
   const contacts = sideContacts(slide);
+  const config = feedContactConfig(slide);
+  // A private seller's WhatsApp or Call opens the chat or the dialer on the tap.
+  const reach = useReachOwner(reachTarget(config), {
+    armed: contacts.some((item) => item.kind !== "enquiry" && item.reveal),
+    shareTitle: config.shareTitle,
+    sharePath: config.sharePath,
+  });
   return (
     <div
       role="group"
@@ -321,10 +333,14 @@ export function ActionRail({
           );
         const whatsapp = item.kind === "whatsapp";
         const label = whatsapp ? "WhatsApp" : "Call";
+        const channel: ReachChannel = item.kind;
+        const href = item.reveal ? reach.href(channel) : item.href;
         const inner = (
           <>
             <span className={VM_CIRCLE}>
-              {whatsapp ? (
+              {reach.busy === channel ? (
+                <Loader2 className={cn(VM_GLYPH, "animate-spin")} aria-hidden="true" />
+              ) : whatsapp ? (
                 <WhatsAppIcon className="h-[22px] w-[22px] text-[#25D366]" />
               ) : (
                 <Phone className={VM_GLYPH} aria-hidden="true" />
@@ -339,22 +355,23 @@ export function ActionRail({
           item.kind === "call" && item.phone
             ? `Call ${slide.owner.name} on ${item.phone}`
             : `${label} ${slide.owner.name}`;
-        // A private seller's number is revealed in a sheet, in place.
-        return item.reveal ? (
-          <ContactRevealSheet
+        // A private seller's number: fetched on the tap, then the app opens.
+        return !href ? (
+          <button
             key={item.kind}
-            slide={slide}
-            contentClassName={VM_DIALOG_SHEET}
-            renderTrigger={(open) => (
-              <button type="button" onClick={open} aria-label={ariaLabel} className={RAIL_ITEM}>
-                {inner}
-              </button>
-            )}
-          />
+            type="button"
+            onClick={() => reach.reach(channel)}
+            aria-label={ariaLabel}
+            aria-busy={reach.busy === channel}
+            data-contact-action={whatsapp ? "whatsapp_click" : "phone_click"}
+            className={RAIL_ITEM}
+          >
+            {inner}
+          </button>
         ) : (
           <a
             key={item.kind}
-            href={item.href}
+            href={href}
             aria-label={ariaLabel}
             className={RAIL_ITEM}
             {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer nofollow ugc" } : {})}
@@ -363,6 +380,15 @@ export function ActionRail({
           </a>
         );
       })}
+
+      {contacts.some((item) => item.kind !== "enquiry" && item.reveal) ? (
+        <ReachSheet
+          owner={reach}
+          name={slide.owner.name}
+          revealable={slide.contact.revealable ?? null}
+          contentClassName={VM_DIALOG_SHEET}
+        />
+      ) : null}
 
       <CircleButton
         label={
@@ -549,6 +575,15 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
   }, []);
   const hydrated = useHydrated();
   const main = slide.mainAction;
+  const config = feedContactConfig(slide);
+  const reachMain = main?.action === "whatsapp" || main?.action === "call" ? main.action : null;
+  const reach = useReachOwner(reachTarget(config), {
+    armed:
+      reachMain !== null &&
+      Boolean(slide.contact.revealable?.[reachMain === "call" ? "phone" : "whatsapp"]),
+    shareTitle: config.shareTitle,
+    sharePath: config.sharePath,
+  });
   // After hydration: the store depends on the visitor's phone.
   const appHref = hydrated && main?.action === "app" ? appStoreFor(main.stores) : null;
 
@@ -597,23 +632,39 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
         main.action === "call" && slide.contact.showPhoneButton
           ? contactPhone(slide.contact.phone)
           : null;
+      const channel: ReachChannel = main.action;
       const href =
         main.action === "whatsapp" && contact?.kind === "whatsapp"
           ? contact.href
           : phone
             ? `tel:${phone}`
-            : `${slide.href}#contact`;
-      button = href.startsWith("/") ? (
-        // A private seller's number: revealed in a sheet, in place.
-        <ContactRevealSheet
-          slide={slide}
-          contentClassName={VM_DIALOG_SHEET}
-          renderTrigger={(open) => (
-            <button type="button" onClick={open} className={mainClass}>
-              {inner(main.label, icon)}
-            </button>
-          )}
-        />
+            : reach.href(channel);
+      button = !href ? (
+        // A private seller's number: fetched on the tap, then the app opens.
+        <>
+          <button
+            type="button"
+            onClick={() => reach.reach(channel)}
+            aria-busy={reach.busy === channel}
+            data-contact-action={channel === "whatsapp" ? "whatsapp_click" : "phone_click"}
+            className={mainClass}
+          >
+            {inner(
+              main.label,
+              reach.busy === channel ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                icon
+              )
+            )}
+          </button>
+          <ReachSheet
+            owner={reach}
+            name={slide.owner.name}
+            revealable={slide.contact.revealable ?? null}
+            contentClassName={VM_DIALOG_SHEET}
+          />
+        </>
       ) : (
         <a
           href={href}

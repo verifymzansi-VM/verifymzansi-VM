@@ -51,14 +51,19 @@ export function ContactActionTracker({
     function onClick(event: MouseEvent) {
       const target = event.target as Element | null;
       if (root && !(target instanceof Node && root.current?.contains(target))) return;
-      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!anchor) return;
+      // A private seller's WhatsApp or Call is a button (the number is fetched
+      // on the tap); the number shown after it is not counted again.
+      const anchor = target?.closest?.("a[href], button[data-contact-action]") as
+        HTMLAnchorElement | HTMLButtonElement | null;
+      if (!anchor || anchor.hasAttribute("data-contact-untracked")) return;
       const href = anchor.getAttribute("href") ?? "";
       const action = anchor.dataset.contactAction;
       if (
         action === "directions_click" ||
         action === "booking_click" ||
-        action === "ticket_click"
+        action === "ticket_click" ||
+        action === "whatsapp_click" ||
+        action === "phone_click"
       ) {
         trackContactAction(table, id!, action, surface);
       } else if (/^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(href)) {

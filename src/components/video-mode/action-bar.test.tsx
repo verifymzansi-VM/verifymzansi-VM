@@ -1,15 +1,12 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildFixtureSlides } from "@/app/dev/immersive/fixtures";
 import type { FeedMainAction, FeedSlide } from "@/lib/feed/types";
 
 vi.mock("@/components/listings/content-like-button", () => ({ ContentLikeButton: () => null }));
-vi.mock("@/components/listings/content-contact-actions", () => ({
-  ContentContactActions: (props: { autoReveal?: boolean }) => (
-    <p>{props.autoReveal ? "Revealing the number" : "Contact card"}</p>
-  ),
-}));
+vi.mock("@/lib/utils/csrf-client", () => ({ withCsrfHeaders: (headers: unknown) => headers }));
 import { ActionBar, ActionRail, PostSummary } from "./video-mode-rails";
+import { resetRevealStoreForTests, supplyToken } from "@/lib/contact/reveal-store";
 
 const base = buildFixtureSlides()[0]!;
 function slide(mainAction: FeedMainAction | null, extra: Partial<FeedSlide> = {}): FeedSlide {
@@ -43,7 +40,15 @@ describe("the video mode action bar", () => {
     expect(screen.getByRole("link", { name: /^Details/ })).toBeTruthy();
   });
 
-  it("opens a private seller's WhatsApp in a sheet that reveals the number in place", () => {
+  it("opens a private seller's WhatsApp on the first tap, without leaving video mode", async () => {
+    vi.useRealTimers();
+    resetRevealStoreForTests();
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify({ phone: "+27821234567", whatsapp: "+27821234567" }))
+      );
+    const open = vi.spyOn(window, "open").mockReturnValue({ opener: {} } as Window);
     render(
       <ActionBar
         slide={slide(
@@ -61,9 +66,19 @@ describe("the video mode action bar", () => {
       />
     );
     expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
+    supplyToken("token");
     fireEvent.click(screen.getByRole("button", { name: /WhatsApp/ }));
-    expect(screen.getByRole("dialog")).toHaveTextContent(`Contact ${base.owner.name}`);
-    expect(screen.getByText("Revealing the number")).toBeInTheDocument();
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(open.mock.calls[0]![0])).toMatch(/^https:\/\/wa\.me\/27821234567\?text=/);
+    // No sheet: the chat opened.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // From now on the button is the chat link itself.
+    expect(screen.getByRole("link", { name: /WhatsApp/ }).getAttribute("href")).toMatch(
+      /^https:\/\/wa\.me\//
+    );
+    fetchMock.mockRestore();
+    open.mockRestore();
   });
 
   it("shows only Details when the post has no main button", () => {

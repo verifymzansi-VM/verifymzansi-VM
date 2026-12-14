@@ -1,7 +1,15 @@
 "use client";
 
 import { useSyncExternalStore, type ReactNode } from "react";
-import { CalendarDays, Globe, MessageSquare, Phone, ShoppingBag, Smartphone } from "lucide-react";
+import {
+  CalendarDays,
+  Globe,
+  Loader2,
+  MessageSquare,
+  Phone,
+  ShoppingBag,
+  Smartphone,
+} from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
@@ -11,6 +19,7 @@ import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import { cn } from "@/lib/utils";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
 import type { MainAction } from "@/lib/business/main-action";
+import { ReachSheet, useReachOwner } from "@/components/contact/reach-owner";
 
 interface StickyContactBarProps {
   business: BusinessDetailRecord;
@@ -75,9 +84,43 @@ export function StickyContactBar({
 }: StickyContactBarProps) {
   const apple = useApplePhone();
   // Normalise to +27… so local "082…" numbers still produce working tel:/wa.me links.
-  const phone = contactPhone(business.phone);
-  const whatsapp = whatsappLink(business.whatsapp, business.business_name, sharePath);
+  const ownPhone = contactPhone(business.phone);
+  const ownWhatsapp = whatsappLink(business.whatsapp, business.business_name, sharePath);
   const available = business.contact_available;
+  // A number the business keeps out of the page: fetched on the tap, then the
+  // dialer or the chat opens at once.
+  const reach = useReachOwner(
+    !ownPhone && !ownWhatsapp && (available?.phone || available?.whatsapp)
+      ? { targetType: "business", targetId: business.id }
+      : null,
+    { armed: true, shareTitle: business.business_name, sharePath }
+  );
+  const phone = ownPhone ?? reach.href("call")?.slice(4) ?? null;
+  const whatsapp = ownWhatsapp ?? reach.href("whatsapp");
+  const canRevealCall = !phone && !reach.numbers && Boolean(available?.phone);
+  const canRevealWhatsapp = !whatsapp && !reach.numbers && Boolean(available?.whatsapp);
+  const revealTrigger = (
+    channel: "call" | "whatsapp",
+    style: string,
+    icon: ReactNode,
+    label: string
+  ) => (
+    <button
+      key={channel}
+      type="button"
+      onClick={() => reach.reach(channel)}
+      aria-busy={reach.busy === channel}
+      data-contact-action={channel === "whatsapp" ? "whatsapp_click" : "phone_click"}
+      className={style}
+    >
+      {reach.busy === channel ? (
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+      ) : (
+        icon
+      )}
+      {label}
+    </button>
+  );
   const bookingHref = webHref(booking?.url);
   const websiteHref = webHref(business.website);
   const orderHref = webHref(order);
@@ -106,6 +149,8 @@ export function StickyContactBar({
         <Phone className="h-4 w-4" aria-hidden="true" />
         Call
       </a>
+    ) : canRevealCall ? (
+      revealTrigger("call", style, <Phone className="h-4 w-4" aria-hidden="true" />, "Call")
     ) : null;
   const whatsappButton = (style: string) =>
     whatsapp ? (
@@ -113,32 +158,14 @@ export function StickyContactBar({
         <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
         WhatsApp
       </a>
+    ) : canRevealWhatsapp ? (
+      revealTrigger(
+        "whatsapp",
+        style,
+        <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />,
+        "WhatsApp"
+      )
     ) : null;
-  // The numbers are shown on request in the contact card: name what is there.
-  const revealButton = (style: string, prefer?: "call" | "whatsapp") => {
-    if (!available?.phone && !available?.whatsapp) return null;
-    const whatsappOnly = available.whatsapp && !available.phone;
-    const label =
-      prefer === "whatsapp" && available.whatsapp
-        ? "WhatsApp"
-        : prefer === "call" && available.phone
-          ? "Call"
-          : whatsappOnly
-            ? "WhatsApp"
-            : available.whatsapp
-              ? "Contact"
-              : "Call";
-    return (
-      <a key="reveal" href="#contact" className={style}>
-        {label === "WhatsApp" ? (
-          <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <Phone className="h-4 w-4" aria-hidden="true" />
-        )}
-        {label}
-      </a>
-    );
-  };
   // No number to show: the bar opens the same enquiry form as the contact card.
   const enquiryButton = (style: string) =>
     enquiry ? (
@@ -155,11 +182,8 @@ export function StickyContactBar({
     ) : null;
   /** Call and WhatsApp (or the reveal, or the enquiry form when there is no number). */
   const contactButtons = (style: (kind: "call" | "whatsapp") => string): ReactNode[] => {
-    if (phone || whatsapp) return [callButton(style("call")), whatsappButton(style("whatsapp"))];
-    const reveal = revealButton(
-      available?.whatsapp && !available.phone ? style("whatsapp") : style("call")
-    );
-    return [reveal ?? enquiryButton(style("call"))];
+    const both = [callButton(style("call")), whatsappButton(style("whatsapp"))];
+    return both.some(Boolean) ? both : [enquiryButton(style("call"))];
   };
 
   let buttons: ReactNode[] = [];
@@ -198,26 +222,18 @@ export function StickyContactBar({
       break;
     }
     case "call": {
-      const main = callButton(FILLED) ?? (available?.phone ? revealButton(FILLED, "call") : null);
+      const main = callButton(FILLED);
       if (main) buttons = [main, whatsappButton(OUTLINED)];
       break;
     }
     case "whatsapp": {
-      const main =
-        whatsappButton(WHATSAPP) ??
-        (available?.whatsapp ? revealButton(WHATSAPP, "whatsapp") : null);
+      const main = whatsappButton(WHATSAPP);
       if (main) buttons = [main, callButton(OUTLINED)];
       break;
     }
     case "enquiry": {
       const main = enquiryButton(FILLED);
-      if (main)
-        buttons = [
-          main,
-          ...(phone || whatsapp
-            ? [callButton(OUTLINED), whatsappButton(OUTLINED)]
-            : [revealButton(OUTLINED)]),
-        ];
+      if (main) buttons = [main, callButton(OUTLINED), whatsappButton(OUTLINED)];
       break;
     }
   }
@@ -232,5 +248,10 @@ export function StickyContactBar({
   }
 
   if (!buttons.some(Boolean)) return null;
-  return <StickyMobileBar>{buttons}</StickyMobileBar>;
+  return (
+    <>
+      <StickyMobileBar>{buttons}</StickyMobileBar>
+      <ReachSheet owner={reach} name={business.business_name} revealable={available ?? null} />
+    </>
+  );
 }

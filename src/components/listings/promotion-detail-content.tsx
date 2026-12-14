@@ -829,6 +829,7 @@ export function PromotionDetailContent({
               <div id="contact" className="mt-2 scroll-mt-24">
                 <PromotionContactActions
                   promotionId={promotion.id}
+                  promotionTitle={promotion.title}
                   contactMethods={contactMethods}
                   advertiserPhone={
                     contactMethods.includes("call") ? (advertiserProfile?.phone ?? null) : null
@@ -1191,6 +1192,7 @@ export function PromotionDetailContent({
             {showContactActions ? (
               <PromotionContactActions
                 promotionId={promotion.id}
+                promotionTitle={promotion.title}
                 contactMethods={contactMethods}
                 advertiserPhone={
                   contactMethods.includes("call") ? (advertiserProfile?.phone ?? null) : null
@@ -1285,10 +1287,11 @@ export function PromotionDetailContent({
               : null
           }
           revealable={advertiserRevealable}
+          contact={promotionContactConfig(promotion.id, promotion.title)}
           enquiry={
             showContactActions &&
             (contactMethods.includes("form") || contactMethods.includes("in_app"))
-              ? promotionContactConfig(promotion.id)
+              ? promotionContactConfig(promotion.id, promotion.title)
               : null
           }
           website={promotion.event_details?.website}

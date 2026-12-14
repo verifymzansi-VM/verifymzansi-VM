@@ -33,11 +33,15 @@ export function listingContactConfig(
   };
 }
 
-export function promotionContactConfig(promotionId: string): ContactActionConfig {
+/** The event's title names it in a WhatsApp chat ("Hi, I'm interested in <title>"). */
+export function promotionContactConfig(
+  promotionId: string,
+  promotionTitle?: string | null
+): ContactActionConfig {
   return {
     targetId: promotionId,
     sharePath: `/tourism-events/${promotionId}`,
-    shareTitle: "Check out this event on VerifyMzansi",
+    shareTitle: promotionTitle?.trim() || "this event on VerifyMzansi",
     contactPayloadKey: "promotionId",
     contactErrorFallback: "Failed to send enquiry",
     reportTargetType: "promotion",
@@ -93,6 +97,6 @@ export function feedContactConfig(
   slide: Pick<FeedSlide, "table" | "id" | "title" | "href">
 ): ContactActionConfig {
   if (slide.table === "listings") return listingContactConfig(slide.id, slide.title);
-  if (slide.table === "promotions") return promotionContactConfig(slide.id);
+  if (slide.table === "promotions") return promotionContactConfig(slide.id, slide.title);
   return businessContactConfig(slide.id, slide.title, slide.href);
 }
