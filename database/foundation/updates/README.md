@@ -186,7 +186,7 @@ the applied register for the production record.
 
 ## Taps by type for each post, 14 December 2026
 
-`20261214140622_taps_by_post.sql` is pending (see the applied register). One
+`20261214140622_taps_by_post.sql` is applied (see the applied register). One
 replaced function body; no api command, argument, table, field or grant is
 added, removed or renamed (expand only).
 
@@ -10770,7 +10770,11 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (website-first). The read-only preflight read "current posting-v8 (update not
   applied)" before; posting-v9 is current afterwards. The production fingerprint
   afterwards matched the full replay (except the known schema grant difference).
-- `20261214140622_taps_by_post.sql`: pending; website-first, apply straight
-  after the website deploys, once the owner approves
+- `20261214140622_taps_by_post.sql`: applied 2026-12-14 19:07 UTC; with owner
+  approval, through the Supabase connector in one transaction, straight after
+  the website release with taps by post (PR #546) deployed (website-first). The
+  read-only preflight read "taps by post: update not applied" before and "taps
+  by post: already applied" afterwards. The production fingerprint afterwards
+  matched the full replay (except the known schema grant difference).
 
 <!-- applied-register:end -->
