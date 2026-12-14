@@ -41,13 +41,11 @@ function usePinnedTop(image: string | null | undefined) {
       probe.onload = null;
     };
   }, [image]);
-  const top =
-    size && stage ? mediaTop(stage.width, stage.height, size.width, size.height) : 0;
+  const top = size && stage ? mediaTop(stage.width, stage.height, size.width, size.height) : 0;
   // The middle of the picture, for the play button (null: the middle of the screen).
   const centre =
     size && stage
-      ? top +
-        (size.height * Math.min(stage.width / size.width, stage.height / size.height)) / 2
+      ? top + (size.height * Math.min(stage.width / size.width, stage.height / size.height)) / 2
       : null;
   return {
     centre,
@@ -302,9 +300,7 @@ function ActiveVideo({
   });
   // Paused by the visitor; blocked by the browser; waiting for a tap on slow data.
   const pinned = usePinnedTop(
-    item.poster
-      ? cloudflareImageLoader({ src: normalizeMediaUrl(item.poster), width: 800 })
-      : null
+    item.poster ? cloudflareImageLoader({ src: normalizeMediaUrl(item.poster), width: 800 }) : null
   );
   const [paused, setPaused] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -474,7 +470,10 @@ function ActiveVideo({
           >
             {showPlay ? (
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45">
-                <Play className="h-8 w-8 translate-x-0.5 fill-white text-white" aria-hidden="true" />
+                <Play
+                  className="h-8 w-8 translate-x-0.5 fill-white text-white"
+                  aria-hidden="true"
+                />
               </span>
             ) : (
               <Loader2 className="h-10 w-10 animate-spin text-white/80" aria-hidden="true" />

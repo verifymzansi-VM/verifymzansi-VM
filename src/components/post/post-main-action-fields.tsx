@@ -168,7 +168,7 @@ export function MainActionFields({
  * wide, then WhatsApp and enquiry as round icons when the post has them and
  * they are not already the main button. It updates as the form changes.
  */
-export function MainActionPreview({
+function MainActionPreview({
   area,
   category,
   chosen,

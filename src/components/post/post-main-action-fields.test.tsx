@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { EMPTY_MAIN_ACTION, MainActionFields, type MainActionValues } from "./post-main-action-fields";
+import {
+  EMPTY_MAIN_ACTION,
+  MainActionFields,
+  type MainActionValues,
+} from "./post-main-action-fields";
 
 function Form({ contactMethods }: { contactMethods: string[] }) {
   const [value, setValue] = useState<MainActionValues>(EMPTY_MAIN_ACTION);

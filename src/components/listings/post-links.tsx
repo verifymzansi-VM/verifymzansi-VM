@@ -101,7 +101,7 @@ const safe = (href: string | null | undefined) => {
 };
 
 /** Every important link of a post, in the order the row shows them. */
-export function topLinkItems(input: TopLinkInput): TopLink[] {
+function topLinkItems(input: TopLinkInput): TopLink[] {
   const items: TopLink[] = [];
   const website = safe(input.website);
   if (website) items.push({ key: "website", label: siteName(website), href: website, icon: Globe });
@@ -126,7 +126,8 @@ export function topLinkItems(input: TopLinkInput): TopLink[] {
   const order = safe(input.order);
   if (order) items.push({ key: "order", label: "Order online", href: order, icon: ShoppingBag });
   const appStore = safe(input.appStore);
-  if (appStore) items.push({ key: "app-store", label: "App Store", href: appStore, icon: Smartphone });
+  if (appStore)
+    items.push({ key: "app-store", label: "App Store", href: appStore, icon: Smartphone });
   const playStore = safe(input.playStore);
   if (playStore)
     items.push({ key: "play-store", label: "Google Play", href: playStore, icon: Smartphone });

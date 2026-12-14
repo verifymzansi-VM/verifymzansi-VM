@@ -730,19 +730,25 @@ export function presentBusinessSlide(
         ? { label: ctaConfig?.primaryCta ?? "Book now", href: bookingUrl, icon: "booking" }
         : null,
     },
-    mainAction: feedMainAction(isTourism ? "tourism" : "business", business.category, chosen.action, {
-      contactMethods: [
-        ...(business.phone || business.contact_available?.phone ? ["call"] : []),
-        ...(business.whatsapp || business.contact_available?.whatsapp ? ["whatsapp"] : []),
-        ...(acceptsInboxEnquiries(business.category_details) ? ["form"] : []),
-      ],
-      website,
-      // Any business's booking page (salons and clinics book), as on its page.
-      bookingUrl: typeof details.booking_url === "string" ? externalLink(details.booking_url) : null,
-      orderUrl: externalLink(chosen.orderUrl ?? savedOrderUrl),
-      appStoreUrl: chosen.appStoreUrl,
-      playStoreUrl: chosen.playStoreUrl,
-    }),
+    mainAction: feedMainAction(
+      isTourism ? "tourism" : "business",
+      business.category,
+      chosen.action,
+      {
+        contactMethods: [
+          ...(business.phone || business.contact_available?.phone ? ["call"] : []),
+          ...(business.whatsapp || business.contact_available?.whatsapp ? ["whatsapp"] : []),
+          ...(acceptsInboxEnquiries(business.category_details) ? ["form"] : []),
+        ],
+        website,
+        // Any business's booking page (salons and clinics book), as on its page.
+        bookingUrl:
+          typeof details.booking_url === "string" ? externalLink(details.booking_url) : null,
+        orderUrl: externalLink(chosen.orderUrl ?? savedOrderUrl),
+        appStoreUrl: chosen.appStoreUrl,
+        playStoreUrl: chosen.playStoreUrl,
+      }
+    ),
     engagement,
     website,
     mapUrl,

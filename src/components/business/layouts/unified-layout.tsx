@@ -772,7 +772,9 @@ export function UnifiedLayout({
                   ? {
                       href: bookingUrl,
                       label:
-                        family === "tourism" ? (ctaConfig?.primaryCta ?? "Book now") : "Book online",
+                        family === "tourism"
+                          ? (ctaConfig?.primaryCta ?? "Book now")
+                          : "Book online",
                     }
                   : null
               }

@@ -16,7 +16,11 @@ describe("the links row under a post's name", () => {
       />
     );
     const row = screen.getByRole("navigation", { name: "Links" });
-    expect(within(row).getAllByRole("link").map((link) => link.textContent)).toEqual([
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((link) => link.textContent)
+    ).toEqual([
       "mzansibites.co.za",
       "Book online",
       "Buy tickets",

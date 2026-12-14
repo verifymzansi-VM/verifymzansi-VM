@@ -454,7 +454,7 @@ export function MoreSheet({
 
 /** The title and, where the post has one, its price. Everything else is on the Details page. */
 /** The post's first description, for the two lines under the title. */
-export function slideDescription(slide: FeedSlide): string | null {
+function slideDescription(slide: FeedSlide): string | null {
   const text = [...slide.left, ...slide.right].find((section) => section.type === "text");
   const body = text?.type === "text" ? text.body.replace(/\s+/g, " ").trim() : "";
   return body || null;

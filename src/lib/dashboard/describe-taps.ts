@@ -25,4 +25,3 @@ export function describeTaps(taps: PostTaps | null): string | null {
   );
   return parts.length > 0 ? parts.join(", ") : null;
 }
-
