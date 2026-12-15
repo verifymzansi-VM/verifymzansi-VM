@@ -55,6 +55,25 @@ describe("shared route loading fallback", () => {
     expect(screen.getAllByRole("main")).toHaveLength(1);
   });
 
+  it.each(["/login", "/register", "/forgot-password", "/reset-password"])(
+    "draws the sign-in shell without the site header on %s",
+    (path) => {
+      pathname.current = path;
+      render(<GlobalLoading />);
+
+      expect(screen.queryByTestId("site-header")).not.toBeInTheDocument();
+      expect(screen.getAllByRole("link", { name: "VerifyMzansi home" }).length).toBeGreaterThan(0);
+    }
+  );
+
+  it("draws the marketplace layout and its own placeholders on Mzansi Market", () => {
+    pathname.current = "/mzansi-market";
+    const { container } = render(<GlobalLoading />);
+
+    expect(screen.getByTestId("site-header")).toBeInTheDocument();
+    expect(container.querySelector(".bg-brand-green-950")).not.toBeNull();
+  });
+
   it.each(["/banned", "/offline"])("draws no header on %s, which has none", (path) => {
     pathname.current = path;
     render(<GlobalLoading />);
