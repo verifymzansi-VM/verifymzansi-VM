@@ -17,7 +17,7 @@ import { leaveFullscreen, toggleFullscreen, useFullscreenActive } from "@/lib/ut
 /** How long a photo stays before the next photo or video of the same post. */
 const PHOTO_SECONDS = 6;
 const MEDIA_SIZES =
-  "(min-width: 1280px) min(calc(100dvh * 0.5625), calc(100vw - 820px)), min(calc(100dvh * 0.5625), calc(100vw - 568px))";
+  "(min-width: 1280px) min(calc(100dvh * 0.5625), calc(100vw - 860px)), min(calc(100dvh * 0.5625), calc(100vw - 608px))";
 const OPEN_DIALOG = '[role="dialog"]:not([data-state="closed"])';
 
 export type MediaChangeCause = "user" | "auto";

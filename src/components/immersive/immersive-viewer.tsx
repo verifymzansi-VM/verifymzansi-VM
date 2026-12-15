@@ -4,7 +4,7 @@ import "@/styles/viewer.css";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronUp, Moon, RotateCcw, Sun, X } from "lucide-react";
 import { ContactActionTracker } from "@/components/analytics/contact-action-tracker";
 import { ImmersiveActionRail } from "@/components/immersive/immersive-action-rail";
 import { SlideHeadline, SlideSections } from "@/components/immersive/immersive-panels";
@@ -89,6 +89,7 @@ function PostSlide({
   tabsMode,
   analytics,
   navigation,
+  controls,
 }: {
   slide: FeedSlide;
   active: boolean;
@@ -97,6 +98,8 @@ function PostSlide({
   tabsMode: "split" | "tabs";
   analytics: boolean;
   navigation: React.ReactNode;
+  /** Light/dark and close, at the top of the column beside the video. */
+  controls: React.ReactNode;
 }) {
   const [mediaIndex, setMediaIndex] = useState(0);
   // Photos and videos move on by themselves until the visitor moves them.
@@ -200,6 +203,7 @@ function PostSlide({
             />
           </div>
           <div className="viewer-rail flex shrink-0 flex-col items-center gap-3">
+            {controls}
             <div className="flex min-h-0 flex-1 items-center">{navigation}</div>
             <ImmersiveActionRail
               slide={slide}
@@ -832,7 +836,6 @@ function ViewerContent({
             : null
         }
         onBrowse={browse}
-        onClose={close}
       />
 
       <div className="sr-only" aria-live="polite" tabIndex={-1} ref={liveRef}>
@@ -881,6 +884,7 @@ function ViewerContent({
                       <ProfileNavigation go={go} canPrevious={canPrevious} canNext={canNext} />
                     ) : null
                   }
+                  controls={isActive ? <ViewerQuickControls onClose={close} /> : null}
                 />
               ) : (
                 <LoadingSlide failed={item.failed} onRetry={() => feed.retrySlide(item.id)} />
@@ -929,7 +933,49 @@ function ViewerContent({
             <ProfileNavigation go={go} canPrevious={canPrevious} canNext={canNext} />
           </div>
         ) : null}
+        {!activeSlide || onEnd || emptyBrowse ? (
+          <div className="absolute right-4 top-4 z-10">
+            <ViewerQuickControls onClose={close} />
+          </div>
+        ) : null}
       </div>
+    </div>
+  );
+}
+
+const QUICK_CONTROL =
+  "flex h-12 w-12 items-center justify-center rounded-full border border-[color:var(--viewer-border)] bg-[var(--viewer-surface)] text-[color:var(--viewer-foreground)] shadow-sm transition-colors hover:bg-[var(--viewer-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--viewer-accent)]";
+
+/** Light/dark and close, side by side above the profile arrows. */
+function ViewerQuickControls({ onClose }: { onClose: () => void }) {
+  const appearance = useViewerAppearance();
+  const light = appearance?.theme === "light";
+  return (
+    // The rail starts 16px below the video's top; -mt-3 lines these up with its mute button.
+    <div className="viewer-quick-controls -mt-3 flex shrink-0 items-center justify-center gap-2">
+      <button
+        type="button"
+        onClick={appearance?.toggle}
+        aria-label={light ? "Switch to dark mode" : "Switch to light mode"}
+        title={light ? "Dark mode" : "Light mode"}
+        className={QUICK_CONTROL}
+      >
+        {light ? (
+          <Moon className="h-[22px] w-[22px]" aria-hidden="true" />
+        ) : (
+          <Sun className="h-[22px] w-[22px]" aria-hidden="true" />
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close viewer"
+        aria-keyshortcuts="Escape"
+        title="Close viewer"
+        className={QUICK_CONTROL}
+      >
+        <X className="h-[22px] w-[22px]" aria-hidden="true" />
+      </button>
     </div>
   );
 }

@@ -330,8 +330,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {showPrelaunchBanner ? <PrelaunchBanner /> : null}
               <VideoPlaybackProvider>{children}</VideoPlaybackProvider>
               <MobileNav />
-              <Toaster />
-              <ContactChallengeHost />
               <PointerGlow />
               <AutoReveal />
               <DeferredPwaInstallPrompt />
@@ -339,6 +337,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <FeedSourceCapture />
               <AcquisitionCapture />
             </DesktopPageShell>
+            {/* Outside the page shell: the desktop post viewer makes the shell
+                inert while it is open, and the contact check and toasts must
+                still take clicks above it. */}
+            <Toaster />
+            <ContactChallengeHost />
           </SessionHintProvider>
         </ThemeProvider>
         <noscript>

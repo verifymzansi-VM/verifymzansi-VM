@@ -25,6 +25,10 @@ function isActiveAttributeValue(
   return !Array.isArray(value) || value.length > 0;
 }
 
+/** One look before and after hydration, so the button never jumps or flashes. */
+const SORT_PILL =
+  "flex min-h-9 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3.5 py-1.5 text-xs font-medium text-foreground shadow-xs outline-none disabled:opacity-100";
+
 export function ListingGridHeader() {
   const { filters, setFilter, setAttribute, resetFilters } = useMarketplaceStore();
   const isHydrated = useHydrated();
@@ -55,10 +59,10 @@ export function ListingGridHeader() {
       <div className="flex items-center justify-end gap-2">
         <div className="flex items-center gap-1.5 text-muted-foreground">
           {isHydrated ? (
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger
                 aria-label={`Sort: ${currentSortLabel}`}
-                className="flex min-h-9 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3.5 py-1.5 text-xs font-medium text-foreground shadow-xs outline-none transition-all hover:-translate-y-px hover:border-brand-green/50 hover:text-brand-green hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                className={`${SORT_PILL} transition-colors hover:border-brand-green/50 hover:text-brand-green data-[state=open]:border-brand-green/50 data-[state=open]:text-brand-green focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none`}
               >
                 <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="hidden sm:inline">{currentSortLabel}</span>
@@ -77,11 +81,7 @@ export function ListingGridHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <button
-              type="button"
-              className="flex items-center gap-1.5 border-none bg-transparent text-xs font-medium text-foreground"
-              disabled
-            >
+            <button type="button" className={SORT_PILL} disabled>
               <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="hidden sm:inline">{currentSortLabel}</span>
               <span className="sm:hidden">Sort</span>
