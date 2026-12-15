@@ -286,7 +286,7 @@ export function ListingDetailClient({
                   type="button"
                   onClick={() => goTo(activeIndex - 1)}
                   disabled={activeIndex === 0}
-                  className="absolute left-2 top-1/2 z-10 hidden h-11 w-11 lg:inline-flex [:fullscreen_&]:inline-flex -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-0"
+                  className="absolute left-2 top-1/2 z-10 hidden h-11 w-11 lg:flex [:fullscreen_&]:flex -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-0"
                   aria-label="Previous image"
                   data-carousel-control="true"
                 >
@@ -296,7 +296,7 @@ export function ListingDetailClient({
                   type="button"
                   onClick={() => goTo(activeIndex + 1)}
                   disabled={activeIndex === orderedMedia.length - 1}
-                  className="absolute right-2 top-1/2 z-10 hidden h-11 w-11 lg:inline-flex [:fullscreen_&]:inline-flex -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-0"
+                  className="absolute right-2 top-1/2 z-10 hidden h-11 w-11 lg:flex [:fullscreen_&]:flex -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-0"
                   aria-label="Next image"
                   data-carousel-control="true"
                 >

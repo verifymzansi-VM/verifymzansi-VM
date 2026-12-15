@@ -673,13 +673,13 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
   const mainClass = cn(
     "inline-flex h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-4 text-sm font-bold text-white backdrop-blur-md",
     filled || reducedMotion
-      ? "bg-brand-green-500/35 ring-1 ring-brand-green-300/50"
+      ? "bg-brand-green-500/35 ring-1 ring-brand-green-300/30"
       : "bg-white/15 ring-1 ring-white/30",
     reducedMotion ? null : "transition-colors duration-500",
     FOCUS
   );
   const smallClass = cn(
-    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-black/20 px-3 text-sm font-semibold text-white ring-1 ring-white/45 backdrop-blur-md",
+    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-black/20 px-3 text-sm font-semibold text-white ring-1 ring-white/50 backdrop-blur-md",
     FOCUS
   );
   const inner = (label: string, icon: ReactNode) => (
@@ -801,7 +801,7 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
         <>
           {contactIcon(plan.secondary)}
           {/* The word steps aside on narrow phones, so the main button keeps its room. */}
-          <span className="max-[389px]:sr-only">{secondaryLabel}</span>
+          <span className="max-[409px]:hidden">{secondaryLabel}</span>
         </>,
         plan.secondary === "call" && routes.call?.phone
           ? `Call ${slide.owner.name} on ${routes.call.phone}`

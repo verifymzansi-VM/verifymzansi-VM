@@ -322,11 +322,11 @@ function HeaderInner({
               // Signed in on a phone under 360px, three 44px buttons share the bar: the shield
               // stays, the wordmark steps aside so every button keeps a full-size target.
               className={cn(
-                "max-[409px]:gap-2 max-[409px]:[&>img]:h-8 max-[409px]:[&>img]:w-8 max-[409px]:[&>span>span:first-child]:text-[7px]",
+                "header-phone-logo",
                 isAuthenticated && "max-[359px]:[&>span:last-child]:hidden"
               )}
               imageClassName="transition-transform duration-200 group-hover:scale-105"
-              wordClassName="max-[409px]:text-[1rem] xl:text-[1.3rem]"
+              wordClassName="xl:text-[1.3rem]"
             />
           </Link>
           {/* Desktop: Advertise and Pricing sit beside the logo so both sides weigh about the
@@ -425,7 +425,7 @@ function HeaderInner({
         {/* Mobile actions stay visible when the menu is closed. */}
         {/* Theme, search, alerts and the menu always share the bar. Under 410 px the
             buttons step down to 40 px and the logo shrinks a little so all of them fit. */}
-        <div className="flex shrink-0 items-center gap-1 justify-self-end max-[409px]:gap-0.5 max-[409px]:[&>*]:!h-10 max-[409px]:[&>*]:!w-10 xl:hidden">
+        <div className="header-phone-actions flex shrink-0 items-center gap-1 justify-self-end xl:hidden">
           {renderThemeToggle("relative h-11 w-11 shrink-0")}
           {/* Phones: Video mode holds the tab bar's second slot, so Search sits here. */}
           {renderSearchLink("flex shrink-0")}
@@ -614,7 +614,7 @@ function HeaderInner({
             aria-label="Close menu"
             className="mx-auto flex h-8 w-24 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-muted-foreground/40" />
+            <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-border" />
           </button>
         </div>
       </nav>

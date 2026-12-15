@@ -62,7 +62,7 @@ export function ListingGridHeader() {
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger
                 aria-label={`Sort: ${currentSortLabel}`}
-                className={`${SORT_PILL} transition-colors hover:border-brand-green/50 hover:text-brand-green data-[state=open]:border-brand-green/50 data-[state=open]:text-brand-green focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none`}
+                className={`${SORT_PILL} transition-colors hover:border-brand-green/50 hover:text-brand-green focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none`}
               >
                 <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="hidden sm:inline">{currentSortLabel}</span>

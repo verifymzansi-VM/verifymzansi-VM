@@ -190,7 +190,7 @@ function PostSlide({
           <div
             data-viewer-media
             // The margins hold the left/right arrows, just outside the media.
-            className="viewer-media relative mx-14 shrink-0 bg-black ring-1 ring-[color:var(--viewer-border)]"
+            className="viewer-media relative mx-12 shrink-0 bg-black ring-1 ring-[color:var(--viewer-border)]"
           >
             <ImmersiveStage
               slide={slide}
@@ -951,8 +951,8 @@ function ViewerQuickControls({ onClose }: { onClose: () => void }) {
   const appearance = useViewerAppearance();
   const light = appearance?.theme === "light";
   return (
-    // The rail starts 16px below the video's top; -mt-3 lines these up with its mute button.
-    <div className="viewer-quick-controls -mt-3 flex shrink-0 items-center justify-center gap-2">
+    // The rail starts 16px below the video's top; -mt-2 lines these up with its mute button.
+    <div className="viewer-quick-controls -mt-2 flex shrink-0 items-center justify-center gap-2">
       <button
         type="button"
         onClick={appearance?.toggle}

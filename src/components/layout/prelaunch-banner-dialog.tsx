@@ -58,7 +58,7 @@ function PrelaunchShield() {
   }, [fallback]);
 
   const className =
-    "h-20 w-20 shrink-0 drop-shadow-[0_10px_30px_rgba(249,168,38,0.35)] sm:h-24 sm:w-24 [@media(max-height:760px)]:h-16 [@media(max-height:760px)]:w-16";
+    "h-20 w-20 shrink-0 drop-shadow-[0_10px_30px_rgba(249,168,38,0.35)] [@media(max-height:640px)]:h-16 [@media(max-height:640px)]:w-16";
 
   if (fallback) {
     return (
@@ -121,7 +121,7 @@ export function PrelaunchBannerDialog({ open, onClose }: PrelaunchBannerDialogPr
             className="mzansi-pattern pointer-events-none absolute inset-0 -z-10 opacity-[0.07] invert"
           />
 
-          <div className="flex min-h-0 flex-col items-center overflow-y-auto overscroll-contain px-6 pb-8 pt-7 text-center [scrollbar-width:none] sm:px-8 [&::-webkit-scrollbar]:hidden [@media(max-height:760px)]:pt-5">
+          <div className="flex min-h-0 flex-col items-center overflow-y-auto overscroll-contain px-6 pb-8 pt-6 text-center scrollbar-hide sm:px-8">
             <PrelaunchShield />
             <BrandMark inverse decorative size="sm" className="mt-3" />
 
