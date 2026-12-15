@@ -56,19 +56,23 @@ const APPLIED =
   /^refuse reused identity: already applied; reused or banned ID numbers waiting for a person: \d+$/;
 
 const opened = await openUpdateCheck(PREFLIGHT);
-const { started, database, check, current, q, json, fails, member, staff, service } = opened;
-const { fingerprint, bodyMd5, syntheticMember, passed: checks } = opened;
-const preflight = opened.preflightRows;
-const hex = (bytes) => randomBytes(bytes).toString("hex");
-const fp = () =>
-  `${createHash("sha256").update(`reused-${randomUUID()}`).digest("base64url").slice(0, 42)}Q`;
+const { database, check, current, q, json, fails, member, staff, service } = opened;
+const { fingerprint, bodyMd5, syntheticMember, preflightRows: preflight } = opened;
+/** Random hex of `size` bytes (synthetic ciphertext, IVs, tags and hashes). */
+const hex = (size) => randomBytes(size).toString("hex");
+/** A synthetic keyed ID-number fingerprint, unique to this run. */
+function fp() {
+  const digest = createHash("sha256").update(`reused-${randomUUID()}`).digest("base64url");
+  return `${digest.slice(0, 42)}Q`;
+}
+/** A synthetic encrypted ID number and a stored file receipt. */
 const encrypted = () => ({
+  key_id: "identity-number-v1",
   ciphertext: hex(13),
   iv: hex(12),
   tag: hex(16),
-  key_id: "identity-number-v1",
 });
-const receipt = () => ({ stored_sha256: hex(32), content_sha256: hex(32), size: 98765 });
+const receipt = () => ({ size: 98765, stored_sha256: hex(32), content_sha256: hex(32) });
 try {
   const { steps, index, step } = applyStepsBefore(database, UPDATE);
 
@@ -345,5 +349,5 @@ try {
   database.stop();
 }
 console.log(
-  `Refuse reused identity passed: ${checks.length} in ${Math.round((Date.now() - started) / 1000)} s.`
+  `Refuse reused identity passed: ${opened.passed.length} in ${Math.round((Date.now() - opened.started) / 1000)} s.`
 );
