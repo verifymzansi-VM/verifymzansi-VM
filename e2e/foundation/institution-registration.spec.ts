@@ -8,7 +8,7 @@ import {
   totpCode,
   type Person,
 } from "./support/test-copy";
-import { setUpAuthenticator } from "./support/sign-in-form";
+import { hydrated, setUpAuthenticator } from "./support/sign-in-form";
 import { registerVerifiedMember, type VerifiedMember } from "./support/verified-member";
 
 // Institution self-registration (checklist item 88), on the restored website
@@ -129,7 +129,10 @@ test.describe("institution self-registration", () => {
     await setUpAuthenticator(page, totpCode);
     await page.waitForURL((url) => url.pathname === `/dashboard/organisation/${slug}`);
     // The member accepts the agreement on the console; the page is listed.
-    await page.getByRole("button", { name: "I accept" }).click();
+    // The console arrived by a full page load: wait until it can take a click.
+    const accept = page.getByRole("button", { name: "I accept" });
+    await hydrated(accept);
+    await accept.click();
     await expect(page.getByRole("button", { name: "I accept" })).toHaveCount(0);
     expect((await own.request.get(`/organisation/${slug}`)).status()).toBe(200);
     expect(outside).toEqual([]);

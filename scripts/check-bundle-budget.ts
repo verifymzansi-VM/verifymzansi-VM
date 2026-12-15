@@ -47,8 +47,11 @@ const KEY_ROUTE_BUDGETS = [
     failGzipKb: 434,
   },
 ] as const;
-/** All global stylesheets together (gzip); render-blocking on every page. */
-const STYLESHEET_FAIL_GZIP_KB = 44;
+/** All global stylesheets together (gzip); render-blocking on every page.
+ * 44 -> 45 (PR #555): the stylesheets were at 44 KB when the scroll lock moved
+ * to <html> (globals.css, data-scroll-locked), so the sticky header stays on
+ * screen while a menu or dialog is open; that rule is under 0.2 KB gzip. */
+const STYLESHEET_FAIL_GZIP_KB = 45;
 
 function readJson<T>(filePath: string): T | null {
   if (!existsSync(filePath)) {

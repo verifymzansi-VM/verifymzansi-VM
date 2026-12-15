@@ -9,7 +9,7 @@ import {
   type Person,
   type SessionOptions,
 } from "./support/test-copy";
-import { setUpAuthenticator } from "./support/sign-in-form";
+import { hydrated, setUpAuthenticator } from "./support/sign-in-form";
 import { registerUnreviewedMember, type VerifiedMember } from "./support/verified-member";
 
 // The member second sign-in step (checklist item 53), on the restored website
@@ -87,12 +87,16 @@ test.describe("member two-step sign-in", () => {
     );
     await expect(next.getByText("Enter the code from your authenticator app.")).toBeVisible();
     await expect(next.getByRole("link", { name: "Not now" })).toHaveCount(0);
+    await hydrated(next.getByRole("button", { name: "Verify code" }));
     await next.getByLabel("6-digit code").fill(totpCode(secret));
     await next.getByRole("button", { name: "Verify code" }).click();
     await next.waitForURL((url) => url.pathname === "/dashboard/profile");
 
-    // Turning it off asks for a current code.
-    await next.getByRole("tab", { name: "Account" }).click();
+    // Turning it off asks for a current code. The profile arrived by a full
+    // page load: wait until its tabs can take a click.
+    const accountTab = next.getByRole("tab", { name: "Account" });
+    await hydrated(accountTab);
+    await accountTab.click();
     await expect(next.getByText(/^On since /)).toBeVisible();
     await next.getByRole("button", { name: "Turn off" }).click();
     await next.getByLabel("Authenticator code").fill(totpCode(secret));

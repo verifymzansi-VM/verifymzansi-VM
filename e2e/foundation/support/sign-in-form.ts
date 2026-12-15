@@ -12,8 +12,9 @@ const LOGIN_PATH = "/api/auth/login";
 const CAPTCHA_STAND_IN = "local-fixture-captcha-stand-in";
 
 /** Waits until React has hydrated the element, so a click runs the page's
- * handler and not a plain form post. */
-async function hydrated(locator: Locator) {
+ * handler and not a plain form post. The two-step page opens the next page
+ * with a full page load, so the first click there needs this too. */
+export async function hydrated(locator: Locator) {
   await expect(locator).toBeVisible();
   await expect
     .poll(() =>
