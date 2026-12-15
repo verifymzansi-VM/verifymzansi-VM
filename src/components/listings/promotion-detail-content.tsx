@@ -71,6 +71,7 @@ import {
   formatEventWhen,
 } from "@/lib/presentation/event-facts";
 import { placeLine } from "@/lib/utils/place-line";
+import { SideMediaArrows } from "@/components/shared/side-media-arrows";
 
 export interface PromotionDetailRecord {
   id: string;
@@ -492,129 +493,141 @@ export function PromotionDetailContent({
     >
       {activeMedia ? (
         <div className={isReviewLayout ? "space-y-4 2xl:w-[20rem]" : "space-y-4 lg:w-[20rem]"}>
-          <div
-            className={`mx-auto w-full max-w-[280px] overflow-hidden rounded-[28px] border border-slate-200/70 bg-black shadow-[0_35px_80px_-48px_rgba(15,23,42,0.55)] sm:max-w-[320px] ${
+          <SideMediaArrows
+            onPrevious={() => goTo(activeMediaIndex - 1)}
+            onNext={() => goTo(activeMediaIndex + 1)}
+            canPrevious={canPrevious}
+            canNext={canNext}
+            hidden={mediaItems.length < 2}
+            className={`mx-auto w-full max-w-[280px] sm:max-w-[320px] ${
               isReviewLayout ? "2xl:max-w-none" : "lg:max-w-none"
             }`}
-            {...swipeHandlers}
-            {...media.handlers}
           >
             <div
-              ref={mediaFrameRef}
-              className={cn(
-                "relative aspect-[9/16] overflow-hidden bg-black touch-pan-y",
-                // The sticky contact bar is public-only; previews keep the full frame.
-                !isReviewLayout && POST_MEDIA_FIRST_SCREEN_HEIGHT
-              )}
+              className="w-full overflow-hidden rounded-[28px] border border-slate-200/70 bg-black shadow-[0_35px_80px_-48px_rgba(15,23,42,0.55)]"
+              {...swipeHandlers}
+              {...media.handlers}
             >
-              {activeMedia.kind === "video" ? (
-                <VideoViewTracker
-                  targetId={promotion.id}
-                  targetType="promotion"
-                  surface="detail"
-                  enabled={shouldTrackView}
-                  onRecorded={handleViewRecorded}
-                >
-                  <ProfileVideoPlayer
-                    ref={videoRef}
-                    src={normalizeVideoUrl(activeMedia.url)}
-                    poster={activeMedia.poster ? normalizeMediaUrl(activeMedia.poster) : undefined}
-                    prioritizePoster={activeMediaIndex === 0}
-                    posterSizes="(max-width: 640px) 320px, 320px"
-                    autoPlayOnMobile={false}
-                    title={promotion.title}
-                    mediaFit="contain"
-                    videoClassName="bg-black object-contain"
-                    skipSeconds={10}
-                    showErrorState
-                    fullscreenTargetRef={mediaFrameRef}
-                  />
-                </VideoViewTracker>
-              ) : (
-                <button
-                  type="button"
-                  className="relative h-full w-full cursor-zoom-in"
-                  onClick={() => openLightbox(activeMediaIndex)}
-                  aria-label={`View ${promotion.title} photo fullscreen`}
-                >
-                  <Image
-                    src={normalizeMediaUrl(activeMedia.url)}
-                    alt={promotion.title}
-                    fill
-                    className="bg-black object-contain"
-                    sizes="(max-width: 640px) 320px, 320px"
-                    priority
-                    fetchPriority="high"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
-                  <div className="absolute bottom-4 right-4 z-10 rounded-full bg-black/50 p-2 text-white">
-                    <Maximize2 className="h-5 w-5" />
+              <div
+                ref={mediaFrameRef}
+                className={cn(
+                  "relative aspect-[9/16] overflow-hidden bg-black touch-pan-y",
+                  // The sticky contact bar is public-only; previews keep the full frame.
+                  !isReviewLayout && POST_MEDIA_FIRST_SCREEN_HEIGHT
+                )}
+              >
+                {activeMedia.kind === "video" ? (
+                  <VideoViewTracker
+                    targetId={promotion.id}
+                    targetType="promotion"
+                    surface="detail"
+                    enabled={shouldTrackView}
+                    onRecorded={handleViewRecorded}
+                  >
+                    <ProfileVideoPlayer
+                      ref={videoRef}
+                      src={normalizeVideoUrl(activeMedia.url)}
+                      poster={
+                        activeMedia.poster ? normalizeMediaUrl(activeMedia.poster) : undefined
+                      }
+                      prioritizePoster={activeMediaIndex === 0}
+                      posterSizes="(max-width: 640px) 320px, 320px"
+                      autoPlayOnMobile={false}
+                      title={promotion.title}
+                      mediaFit="contain"
+                      videoClassName="bg-black object-contain"
+                      skipSeconds={10}
+                      showErrorState
+                      fullscreenTargetRef={mediaFrameRef}
+                    />
+                  </VideoViewTracker>
+                ) : (
+                  <button
+                    type="button"
+                    className="relative h-full w-full cursor-zoom-in"
+                    onClick={() => openLightbox(activeMediaIndex)}
+                    aria-label={`View ${promotion.title} photo fullscreen`}
+                  >
+                    <Image
+                      src={normalizeMediaUrl(activeMedia.url)}
+                      alt={promotion.title}
+                      fill
+                      className="bg-black object-contain"
+                      sizes="(max-width: 640px) 320px, 320px"
+                      priority
+                      fetchPriority="high"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
+                    <div className="absolute bottom-4 right-4 z-10 rounded-full bg-black/50 p-2 text-white">
+                      <Maximize2 className="h-5 w-5" />
+                    </div>
+                  </button>
+                )}
+
+                {/* Over a video nothing but its controls: the chips follow under it, by the title. */}
+                {activeMedia.kind !== "video" ? (
+                  <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                    <Badge className="bg-black/50 text-white border-0">Event</Badge>
+                    {eventState && (
+                      <Badge className={`${EVENT_STATE_BADGE[eventState].className} border-0`}>
+                        {EVENT_STATE_BADGE[eventState].label}
+                      </Badge>
+                    )}
                   </div>
-                </button>
-              )}
+                ) : null}
 
-              {/* Over a video nothing but its controls: the chips follow under it, by the title. */}
-              {activeMedia.kind !== "video" ? (
-                <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-                  <Badge className="bg-black/50 text-white border-0">Event</Badge>
-                  {eventState && (
-                    <Badge className={`${EVENT_STATE_BADGE[eventState].className} border-0`}>
-                      {EVENT_STATE_BADGE[eventState].label}
-                    </Badge>
+                {/* Arrows lead to the other photos and videos, in the page and in full screen. */}
+                {mediaItems.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => goTo(activeMediaIndex - 1)}
+                      disabled={!canPrevious}
+                      className="absolute left-3 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible lg:flex [:fullscreen_&]:flex"
+                      aria-label="Previous photo or video"
+                      data-carousel-control="true"
+                    >
+                      <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goTo(activeMediaIndex + 1)}
+                      disabled={!canNext}
+                      className="absolute right-3 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible lg:flex [:fullscreen_&]:flex"
+                      aria-label="Next photo or video"
+                      data-carousel-control="true"
+                    >
+                      <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : null}
+
+                <PostMediaCaption
+                  eyebrow={captionPrice}
+                  title={promotion.title}
+                  // The card's place: the town, else the province.
+                  location={promotion.location_city || promotion.location_province}
+                  logoUrl={captionLogoUrl}
+                  overVideo={activeMedia.kind === "video"}
+                  playing={media.playing}
+                />
+
+                {/* On phones the logo sits in the caption, as on the showroom card. */}
+                {activeMedia.kind !== "video" &&
+                  (promotion.logo_url || linkedBusiness?.logo_url) && (
+                    <div className="absolute bottom-4 left-4 h-12 w-12 overflow-hidden rounded-xl border border-white/20 bg-white shadow-md max-md:hidden">
+                      <Image
+                        src={normalizeMediaUrl((promotion.logo_url ?? linkedBusiness?.logo_url)!)}
+                        alt={`${promotion.title} logo`}
+                        width={48}
+                        height={48}
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
                   )}
-                </div>
-              ) : null}
-
-              {/* Arrows lead to the other photos and videos, in the page and in full screen. */}
-              {mediaItems.length > 1 ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => goTo(activeMediaIndex - 1)}
-                    disabled={!canPrevious}
-                    className="absolute top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible left-3"
-                    aria-label="Previous photo or video"
-                    data-carousel-control="true"
-                  >
-                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => goTo(activeMediaIndex + 1)}
-                    disabled={!canNext}
-                    className="absolute top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:invisible right-3"
-                    aria-label="Next photo or video"
-                    data-carousel-control="true"
-                  >
-                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                  </button>
-                </>
-              ) : null}
-
-              <PostMediaCaption
-                eyebrow={captionPrice}
-                title={promotion.title}
-                // The card's place: the town, else the province.
-                location={promotion.location_city || promotion.location_province}
-                logoUrl={captionLogoUrl}
-                overVideo={activeMedia.kind === "video"}
-                playing={media.playing}
-              />
-
-              {/* On phones the logo sits in the caption, as on the showroom card. */}
-              {activeMedia.kind !== "video" && (promotion.logo_url || linkedBusiness?.logo_url) && (
-                <div className="absolute bottom-4 left-4 h-12 w-12 overflow-hidden rounded-xl border border-white/20 bg-white shadow-md max-md:hidden">
-                  <Image
-                    src={normalizeMediaUrl((promotion.logo_url ?? linkedBusiness?.logo_url)!)}
-                    alt={`${promotion.title} logo`}
-                    width={48}
-                    height={48}
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-              )}
+              </div>
             </div>
-          </div>
+          </SideMediaArrows>
 
           {mediaItems.length > 1 && (
             <div

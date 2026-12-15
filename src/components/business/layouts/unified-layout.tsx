@@ -74,6 +74,7 @@ import {
 } from "@/components/listings/poster-caption";
 import { cn } from "@/lib/utils";
 import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
+import { SideMediaArrows } from "@/components/shared/side-media-arrows";
 
 interface UnifiedLayoutProps {
   family: BusinessProfileFamily;
@@ -249,151 +250,159 @@ function MediaColumn({
   return (
     <div className="space-y-3">
       <div className={columnWidthClass}>
-        <div className="relative overflow-hidden rounded-[28px] border border-slate-200/70 bg-slate-950 shadow-[0_35px_80px_-48px_rgba(15,23,42,0.55)] dark:border-white/10">
-          <div
-            className={cn(
-              "relative aspect-[9/16] overflow-hidden touch-pan-y [&:fullscreen]:bg-black",
-              // The sticky contact bar is public-only; previews keep the full frame.
-              layoutMode === "public" && POST_MEDIA_FIRST_SCREEN_HEIGHT
-            )}
-            ref={mediaFrameRef}
-            {...swipeHandlers}
-            {...media.handlers}
-          >
-            {activeMedia?.kind === "video" ? (
-              <VideoViewTracker
-                targetId={business.id}
-                targetType="business"
-                surface="detail"
-                enabled={layoutMode === "public" && business.status === "live"}
-                onRecorded={onViewRecorded}
-              >
-                <ProfileVideoPlayer
-                  ref={videoRef}
-                  src={activeMedia.url}
-                  poster={activeMedia.poster}
-                  prioritizePoster={activeMediaIndex === 0}
-                  posterSizes="(max-width: 640px) 320px, 330px"
-                  autoPlayOnMobile={false}
-                  title={business.business_name}
-                  mediaFit="contain"
-                  videoClassName="object-contain"
-                  skipSeconds={10}
-                  showErrorState
-                  fullscreenTargetRef={mediaFrameRef}
-                />
-              </VideoViewTracker>
-            ) : activeMedia?.kind === "photo" ? (
-              <button
-                type="button"
-                className="relative h-full w-full cursor-zoom-in"
-                onClick={openActivePhotoInLightbox}
-                aria-label={`View ${business.business_name} media fullscreen`}
-              >
-                <Image
-                  src={activeMedia.url}
-                  alt=""
-                  aria-hidden="true"
-                  fill
-                  // Blur backdrop is desktop-only: full-width Gaussian blur is a
-                  // severe mobile GPU cost (see video-card-player SmartFitBackdrop).
-                  className="absolute inset-0 scale-110 object-cover opacity-75 blur-none brightness-100 md:blur-2xl md:brightness-75 md:motion-reduce:blur-none"
-                  sizes="(max-width: 640px) 320px, 330px"
-                />
-                <div className="absolute inset-0 bg-black/35" aria-hidden="true" />
-                <Image
-                  src={activeMedia.url}
-                  alt={`${business.business_name} hero`}
-                  fill
-                  className="object-contain"
-                  priority
-                  fetchPriority="high"
-                  sizes="(max-width: 640px) 320px, 330px"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
-                <div className="absolute bottom-4 right-4 rounded-full bg-black/50 p-2 text-white backdrop-blur-sm">
-                  <Maximize2 className="h-4 w-4" />
+        <SideMediaArrows
+          onPrevious={goToPreviousMedia}
+          onNext={goToNextMedia}
+          canPrevious={canPrevious}
+          canNext={canNext}
+          hidden={heroMediaItems.length < 2}
+        >
+          <div className="relative overflow-hidden rounded-[28px] border border-slate-200/70 bg-slate-950 shadow-[0_35px_80px_-48px_rgba(15,23,42,0.55)] dark:border-white/10">
+            <div
+              className={cn(
+                "relative aspect-[9/16] overflow-hidden touch-pan-y [&:fullscreen]:bg-black",
+                // The sticky contact bar is public-only; previews keep the full frame.
+                layoutMode === "public" && POST_MEDIA_FIRST_SCREEN_HEIGHT
+              )}
+              ref={mediaFrameRef}
+              {...swipeHandlers}
+              {...media.handlers}
+            >
+              {activeMedia?.kind === "video" ? (
+                <VideoViewTracker
+                  targetId={business.id}
+                  targetType="business"
+                  surface="detail"
+                  enabled={layoutMode === "public" && business.status === "live"}
+                  onRecorded={onViewRecorded}
+                >
+                  <ProfileVideoPlayer
+                    ref={videoRef}
+                    src={activeMedia.url}
+                    poster={activeMedia.poster}
+                    prioritizePoster={activeMediaIndex === 0}
+                    posterSizes="(max-width: 640px) 320px, 330px"
+                    autoPlayOnMobile={false}
+                    title={business.business_name}
+                    mediaFit="contain"
+                    videoClassName="object-contain"
+                    skipSeconds={10}
+                    showErrorState
+                    fullscreenTargetRef={mediaFrameRef}
+                  />
+                </VideoViewTracker>
+              ) : activeMedia?.kind === "photo" ? (
+                <button
+                  type="button"
+                  className="relative h-full w-full cursor-zoom-in"
+                  onClick={openActivePhotoInLightbox}
+                  aria-label={`View ${business.business_name} media fullscreen`}
+                >
+                  <Image
+                    src={activeMedia.url}
+                    alt=""
+                    aria-hidden="true"
+                    fill
+                    // Blur backdrop is desktop-only: full-width Gaussian blur is a
+                    // severe mobile GPU cost (see video-card-player SmartFitBackdrop).
+                    className="absolute inset-0 scale-110 object-cover opacity-75 blur-none brightness-100 md:blur-2xl md:brightness-75 md:motion-reduce:blur-none"
+                    sizes="(max-width: 640px) 320px, 330px"
+                  />
+                  <div className="absolute inset-0 bg-black/35" aria-hidden="true" />
+                  <Image
+                    src={activeMedia.url}
+                    alt={`${business.business_name} hero`}
+                    fill
+                    className="object-contain"
+                    priority
+                    fetchPriority="high"
+                    sizes="(max-width: 640px) 320px, 330px"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
+                  <div className="absolute bottom-4 right-4 rounded-full bg-black/50 p-2 text-white backdrop-blur-sm">
+                    <Maximize2 className="h-4 w-4" />
+                  </div>
+                </button>
+              ) : (
+                <div className="flex h-full items-center justify-center bg-gradient-to-br from-brand-blue/85 via-brand-blue to-slate-950">
+                  <Store className="h-16 w-16 text-white/35" />
                 </div>
-              </button>
-            ) : (
-              <div className="flex h-full items-center justify-center bg-gradient-to-br from-brand-blue/85 via-brand-blue to-slate-950">
-                <Store className="h-16 w-16 text-white/35" />
-              </div>
-            )}
+              )}
 
-            {/* A repeat of the page heading, so screen readers skip it. Photos
+              {/* A repeat of the page heading, so screen readers skip it. Photos
                 only: a video keeps its picture clear (the heading and logo
                 follow under it). */}
-            <div
-              aria-hidden="true"
-              data-post-caption
-              className={cn(
-                "pointer-events-none absolute inset-x-0 p-4 transition-opacity duration-300 motion-reduce:transition-none",
-                // Phones: shading strong enough for the place line (at least 65% black under the text).
-                "max-md:bg-[linear-gradient(to_top,rgb(0_0_0/0.8),rgb(0_0_0/0.65)_calc(100%_-_2.5rem),transparent)] max-md:pt-10",
-                isVideo ? "hidden" : "bottom-0 z-[15]",
-                media.playing ? "opacity-0" : "opacity-100"
-              )}
-            >
-              <div className="flex items-end gap-2.5 drop-shadow-md">
-                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/30 bg-white shadow-md dark:bg-warm-900">
-                  {business.logo_url ? (
-                    <Image
-                      src={normalizeMediaUrl(business.logo_url)}
-                      alt={`${business.business_name} logo`}
-                      width={32}
-                      height={32}
-                      className="h-full w-full rounded-full object-contain"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center rounded-full bg-muted text-muted-foreground">
-                      <Store className="h-4 w-4" />
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 text-left text-white">
-                  <p className="text-xs font-semibold text-white/70">
-                    {family === "tourism" ? "Tourism & Hospitality" : "Business Profile"}
-                  </p>
-                  <p className="line-clamp-2 text-sm font-semibold leading-tight sm:text-lg">
-                    {business.business_name}
-                  </p>
-                  {captionPlace ? (
-                    <CaptionPlace
-                      location={captionPlace}
-                      className="mt-1 text-xs sm:text-sm md:hidden"
-                    />
-                  ) : null}
+              <div
+                aria-hidden="true"
+                data-post-caption
+                className={cn(
+                  "pointer-events-none absolute inset-x-0 p-4 transition-opacity duration-300 motion-reduce:transition-none",
+                  // Phones: shading strong enough for the place line (at least 65% black under the text).
+                  "max-md:bg-[linear-gradient(to_top,rgb(0_0_0/0.8),rgb(0_0_0/0.65)_calc(100%_-_2.5rem),transparent)] max-md:pt-10",
+                  isVideo ? "hidden" : "bottom-0 z-[15]",
+                  media.playing ? "opacity-0" : "opacity-100"
+                )}
+              >
+                <div className="flex items-end gap-2.5 drop-shadow-md">
+                  <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/30 bg-white shadow-md dark:bg-warm-900">
+                    {business.logo_url ? (
+                      <Image
+                        src={normalizeMediaUrl(business.logo_url)}
+                        alt={`${business.business_name} logo`}
+                        width={32}
+                        height={32}
+                        className="h-full w-full rounded-full object-contain"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center rounded-full bg-muted text-muted-foreground">
+                        <Store className="h-4 w-4" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 text-left text-white">
+                    <p className="text-xs font-semibold text-white/70">
+                      {family === "tourism" ? "Tourism & Hospitality" : "Business Profile"}
+                    </p>
+                    <p className="line-clamp-2 text-sm font-semibold leading-tight sm:text-lg">
+                      {business.business_name}
+                    </p>
+                    {captionPlace ? (
+                      <CaptionPlace
+                        location={captionPlace}
+                        className="mt-1 text-xs sm:text-sm md:hidden"
+                      />
+                    ) : null}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {heroMediaItems.length > 1 ? (
-              <>
-                <button
-                  type="button"
-                  onClick={goToPreviousMedia}
-                  disabled={!canPrevious}
-                  className="absolute left-3 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white shadow-lg transition hover:bg-black/70 disabled:pointer-events-none disabled:opacity-35"
-                  aria-label="Previous media"
-                  data-carousel-control="true"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={goToNextMedia}
-                  disabled={!canNext}
-                  className="absolute right-3 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white shadow-lg transition hover:bg-black/70 disabled:pointer-events-none disabled:opacity-35"
-                  aria-label="Next media"
-                  data-carousel-control="true"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </button>
-              </>
-            ) : null}
+              {heroMediaItems.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={goToPreviousMedia}
+                    disabled={!canPrevious}
+                    className="absolute left-3 top-1/2 z-30 hidden h-10 w-10 lg:flex [:fullscreen_&]:flex -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white shadow-lg transition hover:bg-black/70 disabled:pointer-events-none disabled:opacity-35"
+                    aria-label="Previous media"
+                    data-carousel-control="true"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goToNextMedia}
+                    disabled={!canNext}
+                    className="absolute right-3 top-1/2 z-30 hidden h-10 w-10 lg:flex [:fullscreen_&]:flex -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white shadow-lg transition hover:bg-black/70 disabled:pointer-events-none disabled:opacity-35"
+                    aria-label="Next media"
+                    data-carousel-control="true"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              ) : null}
+            </div>
           </div>
-        </div>
+        </SideMediaArrows>
       </div>
 
       {heroMediaItems.length > 1 && (

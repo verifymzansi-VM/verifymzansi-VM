@@ -287,11 +287,12 @@ describe("PromotionDetailContent", () => {
 
     const previous = screen.getByRole("button", { name: "Previous photo or video" });
     const next = screen.getByRole("button", { name: "Next photo or video" });
-    // Shown over the media in the page itself, not only in full screen.
-    for (const arrow of [previous, next]) {
-      expect(arrow.className).not.toMatch(/\bhidden\b/);
-      expect(arrow.className).not.toContain("fullscreen");
-    }
+    // Over the media from 1024 px (and in full screen); on phones they sit beside
+    // the thumbnails instead, so they never cover the photo.
+    for (const arrow of [previous, next]) expect(arrow.className).toContain("lg:flex");
+    const rowNext = screen.getByRole("button", { name: "Show the next photo or video" });
+    const rowPrevious = screen.getByRole("button", { name: "Show the previous photo or video" });
+    expect(rowNext.className).toContain("lg:hidden");
     const mainPhoto = () => screen.getByAltText("Beach Fest").getAttribute("src");
     expect(mainPhoto()).toContain("one.jpg");
     expect(previous).toBeDisabled();
@@ -302,6 +303,11 @@ describe("PromotionDetailContent", () => {
     expect(next).toBeDisabled();
 
     fireEvent.click(previous);
+    expect(mainPhoto()).toContain("one.jpg");
+
+    fireEvent.click(rowNext);
+    expect(mainPhoto()).toContain("two.jpg");
+    fireEvent.click(rowPrevious);
     expect(mainPhoto()).toContain("one.jpg");
   });
 

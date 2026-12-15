@@ -101,12 +101,12 @@
   --shadow-xl: 0 8px 16px -4px rgb(16 23 20 / 0.06), 0 28px 60px -12px rgb(16 23 20 / 0.18);
 }
 .viewer-slide {
-  --frame-width: min(calc(100dvh * 0.5625), calc(100vw - 568px));
+  --frame-width: min(calc(100dvh * 0.5625), calc(100vw - 592px));
   --frame-height: 100dvh;
 }
 @media (min-width: 1280px) {
   .viewer-slide {
-    --frame-width: min(calc(100dvh * 0.5625), calc(100vw - 820px));
+    --frame-width: min(calc(100dvh * 0.5625), calc(100vw - 844px));
   }
 }
 .viewer-panel {
@@ -119,8 +119,9 @@
   width: var(--frame-width);
   height: var(--frame-height);
 }
+/* 104px: room for light/dark and close side by side at full size. */
 .viewer-rail {
-  width: 64px;
+  width: 104px;
   height: calc(var(--frame-height) - 32px);
 }
 
@@ -287,5 +288,13 @@
   .viewer-profile-navigation button:hover {
     transform: none;
     transition: none;
+  }
+}
+
+/* Short windows: smaller light/dark and close, so the profile arrows keep their room. */
+@media (max-height: 560px) {
+  .viewer-quick-controls button {
+    width: 36px;
+    height: 36px;
   }
 }

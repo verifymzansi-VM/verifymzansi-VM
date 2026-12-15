@@ -48,9 +48,9 @@ describe("ImmersiveStage arrows", () => {
     );
     const previous = screen.getByRole("button", { name: "Previous photo or video" });
     const next = screen.getByRole("button", { name: "Next photo or video" });
-    expect(previous.className).toContain("-left-14");
+    expect(previous.className).toContain("-left-12");
     expect(previous.className).toContain("[:fullscreen_&]:left-3");
-    expect(next.className).toContain("-right-14");
+    expect(next.className).toContain("-right-12");
     expect(next.className).toContain("[:fullscreen_&]:right-3");
     expect(next.className).not.toContain("opacity-0");
   });

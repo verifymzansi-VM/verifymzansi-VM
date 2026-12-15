@@ -45,8 +45,8 @@ export function PostDetailLoading({ desktopOnly = false }: { desktopOnly?: boole
 
           {/* Center 9:16 media stage */}
           <div className="flex items-center gap-3" aria-hidden="true">
-            <Skeleton className="h-[100dvh] w-[min(calc(100dvh*0.5625),calc(100vw-568px))] rounded-none xl:w-[min(calc(100dvh*0.5625),calc(100vw-820px))]" />
-            <div className="flex w-16 flex-col items-center gap-4">
+            <Skeleton className="h-[100dvh] w-[min(calc(100dvh*0.5625),calc(100vw-592px))] rounded-none xl:w-[min(calc(100dvh*0.5625),calc(100vw-844px))]" />
+            <div className="flex w-[104px] flex-col items-center gap-4">
               <Skeleton className="h-14 w-14 rounded-full" />
               <Skeleton className="h-14 w-14 rounded-full" />
               <Skeleton className="mt-6 h-12 w-12 rounded-full" />

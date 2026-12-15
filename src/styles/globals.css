@@ -1603,3 +1603,14 @@ html[data-playwright="1"] [data-emblem][data-water-ready] > .emblem-shield,
 html[data-playwright="1"] [data-emblem][data-water-ready="late"] > .emblem-shield {
   animation: none;
 }
+
+/* Phones under 410px: theme, search, alerts and the menu share the header bar
+   with the logo, so the buttons step down to about 40px and the logo shrinks a little. */
+@media (max-width: 409px) {
+  .header-phone-actions {
+    zoom: 0.91;
+  }
+  .header-phone-logo {
+    zoom: 0.88;
+  }
+}

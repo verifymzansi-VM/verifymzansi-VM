@@ -48,7 +48,6 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { primaryContact } from "@/lib/feed/primary-contact";
 import { cn } from "@/lib/utils";
-import { contactPhone } from "@/lib/utils/contact-links";
 import { formatCompactCount } from "@/lib/utils/format";
 
 /** Dark circle with a light ring: readable over any photo or video. 40px inside a 44px target. */
@@ -229,29 +228,100 @@ type SideContact =
   | { kind: "call"; href: string; phone: string | null; reveal: boolean }
   | { kind: "enquiry" };
 
+type BarContact = "whatsapp" | "call";
+type ContactRoute = { href: string; phone: string | null; reveal: boolean };
+
+/** Where WhatsApp and Call go for this post, when the poster offers them. */
+function contactRoutes(slide: FeedSlide): Partial<Record<BarContact, ContactRoute>> {
+  const routes: Partial<Record<BarContact, ContactRoute>> = {};
+  const whatsapp = primaryContact(slide, "call");
+  if (whatsapp?.kind === "whatsapp")
+    routes.whatsapp = { href: whatsapp.href, phone: null, reveal: false };
+  else if (whatsapp?.kind === "reveal" && whatsapp.via === "whatsapp")
+    routes.whatsapp = { href: whatsapp.href, phone: null, reveal: true };
+  const call = primaryContact(slide, "whatsapp");
+  if (call?.kind === "call") routes.call = { href: call.href, phone: call.phone, reveal: false };
+  else if (call?.kind === "reveal" && call.via === "call")
+    routes.call = { href: call.href, phone: null, reveal: true };
+  return routes;
+}
+
+interface BarPlan {
+  /** The big button: the poster's own main button, a booking link, a contact, or Enquire. */
+  main: "poster" | "cta" | BarContact | "enquiry" | null;
+  /** The small contact button beside it, when there is a second way to reach the poster. */
+  secondary: BarContact | null;
+}
+
+/**
+ * The bottom bar holds three buttons: one big main button, then a small
+ * second contact and a small Details. Enquire stays in the side column, so a
+ * poster whose main button is Enquire gets WhatsApp or Call as the big button
+ * when they offer one.
+ */
+/**
+ * Whether the poster's own main button can do anything: a link button needs
+ * its address, Get the app a store, and WhatsApp or Call a number. When it
+ * cannot, the bar falls back to a contact instead of a dead button.
+ */
+function posterButtonWorks(
+  slide: FeedSlide,
+  routes: Partial<Record<BarContact, ContactRoute>>
+): boolean {
+  const main = slide.mainAction;
+  if (!main) return false;
+  if (main.action === "whatsapp" || main.action === "call") return Boolean(routes[main.action]);
+  if (main.action === "app") return Boolean(main.stores?.appStore || main.stores?.playStore);
+  if (main.action === "enquiry") return true;
+  return Boolean(main.href);
+}
+
+function barPlan(slide: FeedSlide): BarPlan {
+  const routes = contactRoutes(slide);
+  const posterMain = slide.mainAction?.action ?? null;
+  const firstContact = (["whatsapp", "call"] as const).find((kind) => routes[kind]) ?? null;
+  let main: BarPlan["main"];
+  if (posterMain && posterMain !== "enquiry" && posterButtonWorks(slide, routes)) main = "poster";
+  else if (!posterMain && slide.contact.cta) main = "cta";
+  else if (firstContact) main = firstContact;
+  else main = posterMain === "enquiry" ? "enquiry" : null;
+  const used =
+    main === "whatsapp" || main === "call"
+      ? main
+      : main === "poster" && (posterMain === "whatsapp" || posterMain === "call")
+        ? posterMain
+        : null;
+  const secondary = (["whatsapp", "call"] as const).find((kind) => routes[kind] && kind !== used);
+  return { main, secondary: secondary ?? null };
+}
+
 /**
  * The ways to reach the poster under views and like: WhatsApp, Call and
- * Enquire, each one the poster offers, leaving out the one the action bar
- * already shows as its main button (so nothing shows twice).
+ * Enquire, each one the poster offers, leaving out those the action bar
+ * already shows (so nothing shows twice).
  */
 function sideContacts(slide: FeedSlide): SideContact[] {
-  const main = slide.mainAction?.action;
+  const plan = barPlan(slide);
+  const routes = contactRoutes(slide);
+  const inBar = new Set<string>();
+  if (plan.secondary) inBar.add(plan.secondary);
+  if (plan.main === "whatsapp" || plan.main === "call" || plan.main === "enquiry")
+    inBar.add(plan.main);
+  const posterMain = slide.mainAction?.action;
+  if (plan.main === "poster" && (posterMain === "whatsapp" || posterMain === "call"))
+    inBar.add(posterMain);
   const list: SideContact[] = [];
-  if (main !== "whatsapp") {
-    const whatsapp = primaryContact(slide, "call");
-    if (whatsapp?.kind === "whatsapp")
-      list.push({ kind: "whatsapp", href: whatsapp.href, reveal: false });
-    else if (whatsapp?.kind === "reveal" && whatsapp.via === "whatsapp")
-      list.push({ kind: "whatsapp", href: whatsapp.href, reveal: true });
-  }
-  if (main !== "call") {
-    const call = primaryContact(slide, "whatsapp");
-    if (call?.kind === "call")
-      list.push({ kind: "call", href: call.href, phone: call.phone, reveal: false });
-    else if (call?.kind === "reveal" && call.via === "call")
-      list.push({ kind: "call", href: call.href, phone: null, reveal: true });
-  }
-  if (main !== "enquiry" && slide.contact.showMessageButton) list.push({ kind: "enquiry" });
+  if (routes.whatsapp && !inBar.has("whatsapp"))
+    list.push({ kind: "whatsapp", href: routes.whatsapp.href, reveal: routes.whatsapp.reveal });
+  if (routes.call && !inBar.has("call"))
+    list.push({
+      kind: "call",
+      href: routes.call.href,
+      phone: routes.call.phone,
+      reveal: routes.call.reveal,
+    });
+  if (!inBar.has("enquiry") && (slide.contact.showMessageButton || posterMain === "enquiry"))
+    list.push({ kind: "enquiry" });
   return list;
 }
 
@@ -564,9 +634,9 @@ function appStoreFor(stores: FeedMainAction["stores"]): string | null {
 }
 
 /**
- * The bottom bar: the poster's main button, full width, then Details as a
- * quiet outline. Like a video advert's button, the main button starts
- * see-through and fills gold after about 2 seconds.
+ * The bottom bar: one big main button, then two small ones, a second way to
+ * reach the poster and Details. Like a video advert's button, the main button
+ * starts see-through and takes on a soft green after about 2 seconds.
  */
 export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: () => void }) {
   const reducedMotion = useReducedMotion();
@@ -577,12 +647,23 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
   }, []);
   const hydrated = useHydrated();
   const main = slide.mainAction;
+  const plan = barPlan(slide);
+  const routes = contactRoutes(slide);
   const config = feedContactConfig(slide);
-  const reachMain = main?.action === "whatsapp" || main?.action === "call" ? main.action : null;
+  // The contacts in the bar: the main one (the poster's own or the stand-in), then the small one.
+  const mainContact: BarContact | null =
+    plan.main === "whatsapp" || plan.main === "call"
+      ? plan.main
+      : plan.main === "poster" && (main?.action === "whatsapp" || main?.action === "call")
+        ? main.action
+        : null;
+  const barContacts = [mainContact, plan.secondary].filter(
+    (kind): kind is BarContact => kind !== null
+  );
   const reach = useReachOwner(reachTarget(config), {
-    armed:
-      reachMain !== null &&
-      Boolean(slide.contact.revealable?.[reachMain === "call" ? "phone" : "whatsapp"]),
+    armed: barContacts.some((kind) =>
+      Boolean(slide.contact.revealable?.[kind === "call" ? "phone" : "whatsapp"])
+    ),
     shareTitle: config.shareTitle,
     sharePath: config.sharePath,
   });
@@ -590,11 +671,15 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
   const appHref = hydrated && main?.action === "app" ? appStoreFor(main.stores) : null;
 
   const mainClass = cn(
-    "inline-flex h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-4 text-sm font-bold",
+    "inline-flex h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-4 text-sm font-bold text-white backdrop-blur-md",
     filled || reducedMotion
-      ? "bg-brand-gold-300 text-brand-gold-950"
-      : "bg-white/20 text-white ring-1 ring-white/30",
+      ? "bg-brand-green-500/35 ring-1 ring-brand-green-300/30"
+      : "bg-white/15 ring-1 ring-white/30",
     reducedMotion ? null : "transition-colors duration-500",
+    FOCUS
+  );
+  const smallClass = cn(
+    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-black/20 px-3 text-sm font-semibold text-white ring-1 ring-white/50 backdrop-blur-md",
     FOCUS
   );
   const inner = (label: string, icon: ReactNode) => (
@@ -606,79 +691,58 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
       <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
     </>
   );
+  const contactIcon = (kind: BarContact) =>
+    reach.busy === kind ? (
+      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+    ) : kind === "whatsapp" ? (
+      <WhatsAppBrandIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+    ) : (
+      <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+    );
+
+  /** WhatsApp or Call: a link once the number is known, else fetched on the tap. */
+  const contactButton = (
+    kind: BarContact,
+    className: string,
+    content: ReactNode,
+    name?: string
+  ) => {
+    const route = routes[kind];
+    const href = route && !route.reveal ? route.href : reach.href(kind);
+    const action = kind === "whatsapp" ? "whatsapp_click" : "phone_click";
+    return !href ? (
+      <button
+        key={kind}
+        type="button"
+        onClick={() => reach.reach(kind)}
+        aria-busy={reach.busy === kind}
+        aria-label={name}
+        data-contact-action={action}
+        className={className}
+      >
+        {content}
+      </button>
+    ) : (
+      <a
+        key={kind}
+        href={href}
+        aria-label={name}
+        className={className}
+        {...(href.startsWith("https:")
+          ? { target: "_blank", rel: "noopener noreferrer nofollow ugc" }
+          : {})}
+      >
+        {content}
+      </a>
+    );
+  };
 
   let button: ReactNode = null;
-  if (main) {
-    const Icon = main.action === "whatsapp" ? null : MAIN_ICONS[main.action];
-    const icon = Icon ? (
-      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-    ) : (
-      <WhatsAppBrandIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-    );
-    const contact = primaryContact(slide);
-    if (main.action === "enquiry") {
-      button = (
-        <ContentEnquiryAction
-          config={feedContactConfig(slide)}
-          contentClassName={VM_DIALOG_SHEET}
-          renderTrigger={(open) => (
-            <button type="button" onClick={open} className={mainClass}>
-              {inner(main.label, icon)}
-            </button>
-          )}
-        />
-      );
-    } else if (main.action === "whatsapp" || main.action === "call") {
-      // A business's own number, else the details page reveals the seller's.
-      const phone =
-        main.action === "call" && slide.contact.showPhoneButton
-          ? contactPhone(slide.contact.phone)
-          : null;
-      const channel: ReachChannel = main.action;
-      const href =
-        main.action === "whatsapp" && contact?.kind === "whatsapp"
-          ? contact.href
-          : phone
-            ? `tel:${phone}`
-            : reach.href(channel);
-      button = !href ? (
-        // A private seller's number: fetched on the tap, then the app opens.
-        <>
-          <button
-            type="button"
-            onClick={() => reach.reach(channel)}
-            aria-busy={reach.busy === channel}
-            data-contact-action={channel === "whatsapp" ? "whatsapp_click" : "phone_click"}
-            className={mainClass}
-          >
-            {inner(
-              main.label,
-              reach.busy === channel ? (
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-              ) : (
-                icon
-              )
-            )}
-          </button>
-          <ReachSheet
-            owner={reach}
-            name={slide.owner.name}
-            revealable={slide.contact.revealable ?? null}
-            contentClassName={VM_DIALOG_SHEET}
-          />
-        </>
-      ) : (
-        <a
-          href={href}
-          className={mainClass}
-          {...(href.startsWith("https:")
-            ? { target: "_blank", rel: "noopener noreferrer nofollow ugc" }
-            : {})}
-        >
-          {inner(main.label, icon)}
-        </a>
-      );
-    } else {
+  if (plan.main === "poster" && main) {
+    if (main.action === "whatsapp" || main.action === "call") {
+      button = contactButton(main.action, mainClass, inner(main.label, contactIcon(main.action)));
+    } else if (main.action !== "enquiry") {
+      const Icon = MAIN_ICONS[main.action];
       const href = main.action === "app" ? appHref : main.href;
       button = href ? (
         <a
@@ -688,11 +752,11 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
           rel="noopener noreferrer nofollow ugc"
           className={mainClass}
         >
-          {inner(main.label, icon)}
+          {inner(main.label, <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />)}
         </a>
       ) : null;
     }
-  } else if (slide.contact.cta) {
+  } else if (plan.main === "cta" && slide.contact.cta) {
     const cta = slide.contact.cta;
     const Icon = cta.icon === "tickets" ? Ticket : CalendarCheck;
     button = (
@@ -706,27 +770,72 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
         {inner(cta.label, <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />)}
       </a>
     );
+  } else if (plan.main === "whatsapp" || plan.main === "call") {
+    button = contactButton(
+      plan.main,
+      mainClass,
+      inner(plan.main === "whatsapp" ? "WhatsApp" : "Call", contactIcon(plan.main))
+    );
+  } else if (plan.main === "enquiry") {
+    button = (
+      <ContentEnquiryAction
+        config={feedContactConfig(slide)}
+        contentClassName={VM_DIALOG_SHEET}
+        renderTrigger={(open) => (
+          <button type="button" onClick={open} className={mainClass}>
+            {inner(
+              main?.label ?? "Enquire",
+              <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+          </button>
+        )}
+      />
+    );
   }
+
+  const secondaryLabel = plan.secondary === "whatsapp" ? "WhatsApp" : "Call";
+  const secondary = plan.secondary
+    ? contactButton(
+        plan.secondary,
+        smallClass,
+        <>
+          {contactIcon(plan.secondary)}
+          {/* The word steps aside on narrow phones, so the main button keeps its room. */}
+          <span className="max-[409px]:hidden">{secondaryLabel}</span>
+        </>,
+        plan.secondary === "call" && routes.call?.phone
+          ? `Call ${slide.owner.name} on ${routes.call.phone}`
+          : `${secondaryLabel} ${slide.owner.name}`
+      )
+    : null;
 
   return (
     <div className="flex items-center gap-2" data-vm-control>
       {button}
+      {secondary}
       <Link
         href={slide.href}
         prefetch={false}
         onClick={onDetails}
         className={cn(
-          "inline-flex h-11 shrink-0 items-center gap-1 rounded-xl px-3 text-sm font-semibold",
-          button
-            ? "text-white ring-1 ring-white/50"
-            : "rounded-full bg-white pl-4 text-brand-green-950",
+          button || secondary ? smallClass : "rounded-full bg-white pl-4 text-brand-green-950",
+          !(button || secondary) &&
+            "inline-flex h-11 shrink-0 items-center gap-1 px-3 text-sm font-semibold",
           FOCUS
         )}
       >
         Details
-        {button ? null : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+        {button || secondary ? null : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
         <span className="sr-only">for {slide.title}</span>
       </Link>
+      {barContacts.some((kind) => routes[kind]?.reveal) ? (
+        <ReachSheet
+          owner={reach}
+          name={slide.owner.name}
+          revealable={slide.contact.revealable ?? null}
+          contentClassName={VM_DIALOG_SHEET}
+        />
+      ) : null}
     </div>
   );
 }

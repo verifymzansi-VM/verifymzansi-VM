@@ -17,7 +17,7 @@ import { leaveFullscreen, toggleFullscreen, useFullscreenActive } from "@/lib/ut
 /** How long a photo stays before the next photo or video of the same post. */
 const PHOTO_SECONDS = 6;
 const MEDIA_SIZES =
-  "(min-width: 1280px) min(calc(100dvh * 0.5625), calc(100vw - 820px)), min(calc(100dvh * 0.5625), calc(100vw - 568px))";
+  "(min-width: 1280px) min(calc(100dvh * 0.5625), calc(100vw - 844px)), min(calc(100dvh * 0.5625), calc(100vw - 592px))";
 const OPEN_DIALOG = '[role="dialog"]:not([data-state="closed"])';
 
 export type MediaChangeCause = "user" | "auto";
@@ -260,7 +260,7 @@ export function ImmersiveStage({
           <button
             type="button"
             data-carousel-control="true"
-            className={cn(ARROW_CLASS, "-left-14 [:fullscreen_&]:left-3")}
+            className={cn(ARROW_CLASS, "-left-12 [:fullscreen_&]:left-3")}
             onClick={() => goTo(index - 1)}
             onFocus={() => setArrowFocused(true)}
             onBlur={() => setArrowFocused(false)}
@@ -273,7 +273,7 @@ export function ImmersiveStage({
           <button
             type="button"
             data-carousel-control="true"
-            className={cn(ARROW_CLASS, "-right-14 [:fullscreen_&]:right-3")}
+            className={cn(ARROW_CLASS, "-right-12 [:fullscreen_&]:right-3")}
             onClick={() => goTo(index + 1)}
             onFocus={() => setArrowFocused(true)}
             onBlur={() => setArrowFocused(false)}

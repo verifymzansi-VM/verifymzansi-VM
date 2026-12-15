@@ -58,7 +58,7 @@ function PrelaunchShield() {
   }, [fallback]);
 
   const className =
-    "h-24 w-24 shrink-0 drop-shadow-[0_10px_30px_rgba(249,168,38,0.35)] sm:h-28 sm:w-28 [@media(max-height:640px)]:h-16 [@media(max-height:640px)]:w-16";
+    "h-20 w-20 shrink-0 drop-shadow-[0_10px_30px_rgba(249,168,38,0.35)] [@media(max-height:640px)]:h-16 [@media(max-height:640px)]:w-16";
 
   if (fallback) {
     return (
@@ -121,11 +121,11 @@ export function PrelaunchBannerDialog({ open, onClose }: PrelaunchBannerDialogPr
             className="mzansi-pattern pointer-events-none absolute inset-0 -z-10 opacity-[0.07] invert"
           />
 
-          <div className="flex min-h-0 flex-col items-center overflow-y-auto overscroll-contain px-6 pb-10 pt-8 text-center [scrollbar-width:thin] sm:px-8 [@media(max-height:640px)]:pt-6">
+          <div className="flex min-h-0 flex-col items-center overflow-y-auto overscroll-contain px-6 pb-8 pt-6 text-center scrollbar-hide sm:px-8">
             <PrelaunchShield />
-            <BrandMark inverse decorative size="sm" className="mt-4" />
+            <BrandMark inverse decorative size="sm" className="mt-3" />
 
-            <DialogPrimitive.Title className="mt-6 font-display text-[2rem] font-bold leading-[1.05] tracking-[-0.03em] text-white sm:text-4xl">
+            <DialogPrimitive.Title className="mt-4 font-display text-[2rem] font-bold leading-[1.05] tracking-[-0.03em] text-white sm:text-4xl">
               We&apos;re launching <span className="gold-shine text-brand-gold-300">soon.</span>
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-3 max-w-sm text-base leading-7 text-white/80">
@@ -136,7 +136,7 @@ export function PrelaunchBannerDialog({ open, onClose }: PrelaunchBannerDialogPr
             <DialogPrimitive.Close asChild>
               <Button
                 size="lg"
-                className="mt-7 h-12 w-full bg-brand-gold-300 text-base font-semibold text-brand-gold-950 hover:bg-brand-gold-200 dark:bg-brand-gold-300 dark:text-brand-gold-950 dark:hover:bg-brand-gold-200 sm:w-auto sm:px-10"
+                className="mt-6 h-12 w-full bg-brand-gold-300 text-base font-semibold text-brand-gold-950 hover:bg-brand-gold-200 dark:bg-brand-gold-300 dark:text-brand-gold-950 dark:hover:bg-brand-gold-200 sm:w-auto sm:px-10"
               >
                 Explore the site
               </Button>
@@ -150,7 +150,7 @@ export function PrelaunchBannerDialog({ open, onClose }: PrelaunchBannerDialogPr
               links={officialSocialLinks}
               variant="row"
               title="Follow us for launch news and updates"
-              className="mt-6 w-full"
+              className="mt-5 w-full"
             />
           </div>
 

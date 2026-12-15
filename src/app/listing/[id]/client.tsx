@@ -13,6 +13,7 @@ import { leaveFullscreen } from "@/lib/utils/fullscreen";
 import { useHorizontalSwipeNavigation } from "@/hooks/use-horizontal-swipe-navigation";
 import { useTrackContentView } from "@/hooks/use-track-content-view";
 import { PostMediaCaption, useMediaPlaying } from "@/components/listings/poster-caption";
+import { SideMediaArrows } from "@/components/shared/side-media-arrows";
 
 interface ListingDetailClientProps {
   photos: string[];
@@ -180,141 +181,150 @@ export function ListingDetailClient({
   return (
     <div className="space-y-3">
       {/* ── Main Image / Video ──────────────────────────── */}
-      <div
-        className="relative group overflow-hidden rounded-xl bg-muted touch-pan-y"
-        {...swipeHandlers}
-        {...media.handlers}
+      <SideMediaArrows
+        onPrevious={() => goTo(activeIndex - 1)}
+        onNext={() => goTo(activeIndex + 1)}
+        canPrevious={activeIndex > 0}
+        canNext={activeIndex < orderedMedia.length - 1}
+        hidden={orderedMedia.length < 2}
       >
         <div
-          ref={mediaFrameRef}
-          className={`${heroAspectClassName} relative [&:fullscreen]:bg-black`}
+          className="relative group overflow-hidden rounded-xl bg-muted touch-pan-y"
+          {...swipeHandlers}
+          {...media.handlers}
         >
-          {!hasActiveUrl ? (
-            <div className="w-full h-full flex items-center justify-center bg-muted text-muted-foreground text-sm">
-              Media could not load
-            </div>
-          ) : isVideo && videoError ? (
-            /* ---- Video error state with retry ---- */
-            <div className="w-full h-full flex flex-col items-center justify-center bg-black gap-2">
-              {firstPhotoUrl && (
+          <div
+            ref={mediaFrameRef}
+            className={`${heroAspectClassName} relative [&:fullscreen]:bg-black`}
+          >
+            {!hasActiveUrl ? (
+              <div className="w-full h-full flex items-center justify-center bg-muted text-muted-foreground text-sm">
+                Media could not load
+              </div>
+            ) : isVideo && videoError ? (
+              /* ---- Video error state with retry ---- */
+              <div className="w-full h-full flex flex-col items-center justify-center bg-black gap-2">
+                {firstPhotoUrl && (
+                  <Image
+                    src={firstPhotoUrl}
+                    alt="Video thumbnail"
+                    fill
+                    className="bg-black object-contain opacity-40"
+                    sizes="(max-width: 640px) 320px, 330px"
+                  />
+                )}
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 backdrop-blur-sm">
+                  <AlertTriangle className="h-5 w-5 text-amber-400" />
+                  <span className="text-xs font-medium text-white/90">Video failed to load</span>
+                  <button
+                    type="button"
+                    onClick={handleVideoRetry}
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm text-white shadow-lg transition-transform hover:scale-110"
+                    aria-label="Retry"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ) : isVideo ? (
+              /* ---- Autoplay video with custom controls ---- */
+              <>
+                <VideoViewTracker
+                  targetId={listingId}
+                  targetType="listing"
+                  enabled={trackView}
+                  onRecorded={onViewRecorded}
+                >
+                  <ProfileVideoPlayer
+                    ref={videoRef}
+                    key={`${activeUrl}-${videoRetries}`}
+                    src={activeUrl}
+                    poster={firstPhotoUrl}
+                    prioritizePoster={activeIndex === 0}
+                    posterSizes="(max-width: 640px) 320px, 330px"
+                    autoPlayOnMobile={false}
+                    title={title}
+                    onError={() => setVideoError(true)}
+                    mediaFit="contain"
+                    videoClassName={heroMediaClassName ?? "rounded-xl bg-black object-contain"}
+                    skipSeconds={10}
+                    fullscreenTargetRef={mediaFrameRef}
+                  />
+                </VideoViewTracker>
+              </>
+            ) : (
+              /* ---- Photo with click-to-lightbox ---- */
+              <button
+                type="button"
+                className="relative w-full h-full cursor-zoom-in"
+                onClick={() => openLightbox(activeIndex)}
+                aria-label={`View ${title} photo fullscreen`}
+              >
                 <Image
-                  src={firstPhotoUrl}
-                  alt="Video thumbnail"
+                  src={activeUrl}
+                  alt={`${title} - ${activeMedia?.kind ?? "photo"} ${activeIndex + 1}`}
                   fill
-                  className="bg-black object-contain opacity-40"
-                  sizes="(max-width: 640px) 320px, 330px"
+                  className={cn(
+                    heroMediaClassName ??
+                      "bg-black object-contain transition-transform duration-500"
+                  )}
+                  sizes="(max-width: 1024px) 100vw, 66vw"
+                  priority={activeIndex === 0}
+                  unoptimized={shouldUseUnoptimizedImage ? true : undefined}
                 />
-              )}
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 backdrop-blur-sm">
-                <AlertTriangle className="h-5 w-5 text-amber-400" />
-                <span className="text-xs font-medium text-white/90">Video failed to load</span>
+                {/* Expand affordance */}
+                <div className="absolute bottom-3 left-3 z-10 rounded-full bg-black/50 p-2 text-white backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Maximize2 className="h-4 w-4" />
+                </div>
+              </button>
+            )}
+
+            {/* Navigation arrows */}
+            {orderedMedia.length > 1 && (
+              <>
                 <button
                   type="button"
-                  onClick={handleVideoRetry}
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm text-white shadow-lg transition-transform hover:scale-110"
-                  aria-label="Retry"
+                  onClick={() => goTo(activeIndex - 1)}
+                  disabled={activeIndex === 0}
+                  className="absolute left-2 top-1/2 z-10 hidden h-11 w-11 lg:flex [:fullscreen_&]:flex -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-0"
+                  aria-label="Previous image"
+                  data-carousel-control="true"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <ChevronLeft className="h-5 w-5" />
                 </button>
-              </div>
-            </div>
-          ) : isVideo ? (
-            /* ---- Autoplay video with custom controls ---- */
-            <>
-              <VideoViewTracker
-                targetId={listingId}
-                targetType="listing"
-                enabled={trackView}
-                onRecorded={onViewRecorded}
-              >
-                <ProfileVideoPlayer
-                  ref={videoRef}
-                  key={`${activeUrl}-${videoRetries}`}
-                  src={activeUrl}
-                  poster={firstPhotoUrl}
-                  prioritizePoster={activeIndex === 0}
-                  posterSizes="(max-width: 640px) 320px, 330px"
-                  autoPlayOnMobile={false}
-                  title={title}
-                  onError={() => setVideoError(true)}
-                  mediaFit="contain"
-                  videoClassName={heroMediaClassName ?? "rounded-xl bg-black object-contain"}
-                  skipSeconds={10}
-                  fullscreenTargetRef={mediaFrameRef}
-                />
-              </VideoViewTracker>
-            </>
-          ) : (
-            /* ---- Photo with click-to-lightbox ---- */
-            <button
-              type="button"
-              className="relative w-full h-full cursor-zoom-in"
-              onClick={() => openLightbox(activeIndex)}
-              aria-label={`View ${title} photo fullscreen`}
-            >
-              <Image
-                src={activeUrl}
-                alt={`${title} - ${activeMedia?.kind ?? "photo"} ${activeIndex + 1}`}
-                fill
-                className={cn(
-                  heroMediaClassName ?? "bg-black object-contain transition-transform duration-500"
-                )}
-                sizes="(max-width: 1024px) 100vw, 66vw"
-                priority={activeIndex === 0}
-                unoptimized={shouldUseUnoptimizedImage ? true : undefined}
+                <button
+                  type="button"
+                  onClick={() => goTo(activeIndex + 1)}
+                  disabled={activeIndex === orderedMedia.length - 1}
+                  className="absolute right-2 top-1/2 z-10 hidden h-11 w-11 lg:flex [:fullscreen_&]:flex -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-0"
+                  aria-label="Next image"
+                  data-carousel-control="true"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </>
+            )}
+
+            {caption && hasActiveUrl ? (
+              <PostMediaCaption
+                eyebrow={caption.eyebrow}
+                title={title}
+                location={caption.location}
+                logoUrl={caption.logoUrl}
+                overVideo={isVideo && !videoError}
+                playing={media.playing}
               />
-              {/* Expand affordance */}
-              <div className="absolute bottom-3 left-3 z-10 rounded-full bg-black/50 p-2 text-white backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity">
-                <Maximize2 className="h-4 w-4" />
+            ) : null}
+
+            {/* Image counter */}
+            {orderedMedia.length > 1 && (
+              <div className="absolute left-3 top-3 bg-black/50 text-white text-xs font-medium px-2.5 py-1 rounded-full">
+                {activeIndex + 1} / {orderedMedia.length}
               </div>
-            </button>
-          )}
-
-          {/* Navigation arrows */}
-          {orderedMedia.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={() => goTo(activeIndex - 1)}
-                disabled={activeIndex === 0}
-                className="absolute left-2 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-0"
-                aria-label="Previous image"
-                data-carousel-control="true"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => goTo(activeIndex + 1)}
-                disabled={activeIndex === orderedMedia.length - 1}
-                className="absolute right-2 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-0"
-                aria-label="Next image"
-                data-carousel-control="true"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-            </>
-          )}
-
-          {caption && hasActiveUrl ? (
-            <PostMediaCaption
-              eyebrow={caption.eyebrow}
-              title={title}
-              location={caption.location}
-              logoUrl={caption.logoUrl}
-              overVideo={isVideo && !videoError}
-              playing={media.playing}
-            />
-          ) : null}
-
-          {/* Image counter */}
-          {orderedMedia.length > 1 && (
-            <div className="absolute left-3 top-3 bg-black/50 text-white text-xs font-medium px-2.5 py-1 rounded-full">
-              {activeIndex + 1} / {orderedMedia.length}
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      </SideMediaArrows>
 
       {/* ── Thumbnail Strip ─────────────────────────────── */}
       {orderedMedia.length > 1 && (

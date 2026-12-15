@@ -2,19 +2,8 @@
 
 import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  Building2,
-  Loader2,
-  MapPin,
-  Moon,
-  Sun,
-  ShoppingBag,
-  SlidersHorizontal,
-  TreePalm,
-  X,
-} from "lucide-react";
+import { Building2, Loader2, MapPin, ShoppingBag, SlidersHorizontal, TreePalm } from "lucide-react";
 import { BrandShield } from "@/components/shared/brand-shield";
-import { useViewerAppearance } from "@/components/providers/viewer-appearance";
 import {
   Sheet,
   SheetContent,
@@ -328,7 +317,6 @@ export function ImmersiveTopBar({
   error,
   notice,
   onBrowse,
-  onClose,
 }: {
   /** The current browse, or null while following a list from another page. */
   browse: FeedBrowse | null;
@@ -339,10 +327,8 @@ export function ImmersiveTopBar({
   error: boolean;
   notice: string | null;
   onBrowse: (browse: FeedBrowse, cause: "section" | "province" | "filters") => void;
-  onClose: () => void;
 }) {
   const provinceId = useId();
-  const appearance = useViewerAppearance();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const current = browse ?? defaultBrowse(activeVertical, null);
   const filterCount = browse ? activeFilterCount(browse) : 0;
@@ -466,41 +452,6 @@ export function ImmersiveTopBar({
             ) : null}
           </button>
         </ToolSlot>
-        <div className="mt-auto flex flex-col items-center gap-2">
-          <ToolSlot>
-            <button
-              type="button"
-              onClick={appearance?.toggle}
-              className={CONTROL}
-              aria-label={
-                appearance?.theme === "light" ? "Switch to dark mode" : "Switch to light mode"
-              }
-            >
-              <span className="viewer-tool-icon">
-                {appearance?.theme === "light" ? (
-                  <Moon className="h-5 w-5" aria-hidden="true" />
-                ) : (
-                  <Sun className="h-5 w-5" aria-hidden="true" />
-                )}
-              </span>
-              <ToolLabel>{appearance?.theme === "light" ? "Dark mode" : "Light mode"}</ToolLabel>
-            </button>
-          </ToolSlot>
-          <ToolSlot>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close viewer"
-              aria-keyshortcuts="Escape"
-              className={CONTROL}
-            >
-              <span className="viewer-tool-icon">
-                <X className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <ToolLabel>Close viewer</ToolLabel>
-            </button>
-          </ToolSlot>
-        </div>
       </div>
       {error ? (
         <p

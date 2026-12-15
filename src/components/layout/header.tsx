@@ -3,7 +3,7 @@
 import { BrandShield, BrandShieldAlert as ShieldAlert } from "@/components/shared/brand-shield";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import {
   Menu,
   X,
@@ -32,6 +32,28 @@ import { cn } from "@/lib/utils";
 import type { TrustLevel } from "@/types/enums";
 
 const LOGIN_HREF = "/login?authFresh=20260515";
+
+/** Remembers, on this device, that the signed-in person is ID reviewed. */
+const ID_REVIEWED_KEY = "vm:header-id-reviewed";
+
+function readIdReviewedHint(): boolean {
+  try {
+    return window.localStorage.getItem(ID_REVIEWED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeIdReviewedHint(reviewed: boolean) {
+  try {
+    if (reviewed) window.localStorage.setItem(ID_REVIEWED_KEY, "1");
+    else window.localStorage.removeItem(ID_REVIEWED_KEY);
+  } catch {
+    // Storage blocked: the header simply waits for the session, as before.
+  }
+}
+
+const noSubscribe = () => () => {};
 const REGISTER_HREF = "/register?authFresh=20260515";
 
 const NotificationBell = dynamic(
@@ -122,6 +144,17 @@ function HeaderInner({
   const isDarkMode = activeTheme === "dark";
   const nextTheme = isDarkMode ? "light" : "dark";
 
+  // Get verified shows with the rest of the bar, never after the session has
+  // loaded. Someone already ID reviewed sees their badge straight away instead,
+  // from a note this device keeps once the session has said so.
+  const idReviewedHint = useSyncExternalStore(noSubscribe, readIdReviewedHint, () => false);
+  const sessionKnown = Boolean(trustLevelProp) || !auth.isLoading;
+  const sessionIdReviewed = (trustLevelProp || auth.trustLevel) >= ID_REVIEWED_TRUST_LEVEL;
+  const idReviewed = sessionKnown ? sessionIdReviewed : idReviewedHint;
+  useEffect(() => {
+    if (!auth.isLoading) writeIdReviewedHint(auth.isAuthenticated && sessionIdReviewed);
+  }, [auth.isAuthenticated, auth.isLoading, sessionIdReviewed]);
+
   const handleThemeToggle = useCallback(() => {
     setTheme(nextTheme);
   }, [nextTheme, setTheme]);
@@ -201,6 +234,55 @@ function HeaderInner({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Swipe the open menu up to close it, as on a phone sheet. It only takes over
+  // once the menu is scrolled to its end, so a swipe still scrolls a long menu.
+  const menuSwipe = useRef<{ x: number; y: number; dy: number; armed: boolean } | null>(null);
+  const onMenuTouchStart = (event: React.TouchEvent<HTMLElement>) => {
+    const nav = event.currentTarget;
+    const touch = event.touches[0];
+    if (!touch || event.touches.length > 1) return;
+    menuSwipe.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      dy: 0,
+      armed: nav.scrollTop + nav.clientHeight >= nav.scrollHeight - 2,
+    };
+  };
+  const onMenuTouchMove = (event: React.TouchEvent<HTMLElement>) => {
+    const swipe = menuSwipe.current;
+    const touch = event.touches[0];
+    if (!swipe || !touch) return;
+    const nav = event.currentTarget;
+    if (!swipe.armed) {
+      // Scrolled to the end during this swipe: start following from here.
+      if (nav.scrollTop + nav.clientHeight < nav.scrollHeight - 2) return;
+      swipe.armed = true;
+      swipe.y = touch.clientY;
+      swipe.x = touch.clientX;
+    }
+    const dy = touch.clientY - swipe.y;
+    const dx = touch.clientX - swipe.x;
+    if (dy >= 0 || Math.abs(dx) > Math.abs(dy)) {
+      swipe.dy = 0;
+      nav.style.transform = "";
+      nav.style.opacity = "";
+      return;
+    }
+    swipe.dy = dy;
+    nav.style.transition = "none";
+    nav.style.transform = `translateY(${dy * 0.6}px)`;
+    nav.style.opacity = String(Math.max(0.4, 1 + dy / 400));
+  };
+  const onMenuTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
+    const swipe = menuSwipe.current;
+    menuSwipe.current = null;
+    const nav = event.currentTarget;
+    nav.style.transition = "";
+    nav.style.transform = "";
+    nav.style.opacity = "";
+    if (swipe && swipe.dy < -60) setMobileOpen(false);
+  };
+
   async function handleSignOut() {
     setSigningOut(true);
     try {
@@ -239,7 +321,10 @@ function HeaderInner({
               priority
               // Signed in on a phone under 360px, three 44px buttons share the bar: the shield
               // stays, the wordmark steps aside so every button keeps a full-size target.
-              className={cn(isAuthenticated && "max-[359px]:[&>span:last-child]:hidden")}
+              className={cn(
+                "header-phone-logo",
+                isAuthenticated && "max-[359px]:[&>span:last-child]:hidden"
+              )}
               imageClassName="transition-transform duration-200 group-hover:scale-105"
               wordClassName="xl:text-[1.3rem]"
             />
@@ -281,7 +366,7 @@ function HeaderInner({
           {isAuthenticated ? (
             <>
               <NotificationBell userId={auth.user?.id} />
-              {(trustLevelProp || auth.trustLevel) >= ID_REVIEWED_TRUST_LEVEL ? (
+              {idReviewed ? (
                 <Link
                   href="/verification"
                   prefetch={false}
@@ -289,7 +374,7 @@ function HeaderInner({
                 >
                   <TrustPatch kind="id" interactive={false} label="ID reviewed: your badges" />
                 </Link>
-              ) : !trustLevelProp && auth.isLoading ? null : (
+              ) : (
                 renderVerifyLink()
               )}
               <Button
@@ -338,15 +423,10 @@ function HeaderInner({
         </div>
 
         {/* Mobile actions stay visible when the menu is closed. */}
-        <div className="flex shrink-0 items-center gap-1 justify-self-end xl:hidden">
-          {/* The logo needs this room on narrow phones (signed out under 375 px, signed in
-              under 410 px); the theme switch is then the menu's last item instead. */}
-          {renderThemeToggle(
-            cn(
-              "relative h-11 w-11 shrink-0",
-              isAuthenticated ? "max-[409px]:hidden" : "max-[374px]:hidden"
-            )
-          )}
+        {/* Theme, search, alerts and the menu always share the bar. Under 410 px the
+            buttons step down to 40 px and the logo shrinks a little so all of them fit. */}
+        <div className="header-phone-actions flex shrink-0 items-center gap-1 justify-self-end xl:hidden">
+          {renderThemeToggle("relative h-11 w-11 shrink-0")}
           {/* Phones: Video mode holds the tab bar's second slot, so Search sits here. */}
           {renderSearchLink("flex shrink-0")}
           {isAuthenticated && <NotificationBell userId={auth.user?.id} />}
@@ -380,6 +460,10 @@ function HeaderInner({
         id="mobile-nav-menu"
         aria-label="Mobile navigation"
         hidden={!mobileOpen}
+        onTouchStart={onMenuTouchStart}
+        onTouchMove={onMenuTouchMove}
+        onTouchEnd={onMenuTouchEnd}
+        onTouchCancel={onMenuTouchEnd}
         className={`xl:hidden max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain border-t border-border/60 bg-background/95 backdrop-blur-xl ${
           mobileOpen ? "animate-fade-in-up" : "hidden"
         }`}
@@ -522,20 +606,16 @@ function HeaderInner({
               <Smartphone className="h-4 w-4" />
               Get the app
             </Link>
-            <button
-              type="button"
-              className={cn(
-                "flex min-h-11 items-center gap-2 text-sm font-medium",
-                isAuthenticated ? "min-[410px]:hidden" : "min-[375px]:hidden"
-              )}
-              onClick={handleThemeToggle}
-            >
-              <Moon className="h-4 w-4 dark:hidden" aria-hidden="true" />
-              <Sun className="hidden h-4 w-4 dark:block" aria-hidden="true" />
-              <span className="dark:hidden">Dark theme</span>
-              <span className="hidden dark:inline">Light theme</span>
-            </button>
           </div>
+          {/* A grab handle: tap it, or swipe the menu up, to close it like a phone sheet. */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close menu"
+            className="mx-auto flex h-8 w-24 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-border" />
+          </button>
         </div>
       </nav>
     </header>

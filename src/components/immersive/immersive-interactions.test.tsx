@@ -77,7 +77,6 @@ describe("desktop profile interactions", () => {
         error={false}
         notice={null}
         onBrowse={vi.fn()}
-        onClose={vi.fn()}
       />
     );
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));

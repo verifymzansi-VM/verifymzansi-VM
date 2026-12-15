@@ -17,7 +17,7 @@ describe("the video mode action bar", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("shows the main button first, see-through, then gold after 2 seconds; Details beside it", async () => {
+  it("shows the main button first, see-through, then soft green after 2 seconds; Details beside it", async () => {
     render(
       <ActionBar
         slide={slide({
@@ -32,11 +32,12 @@ describe("the video mode action bar", () => {
     const main = screen.getByRole("link", { name: /Buy tickets/ });
     expect(main.getAttribute("href")).toBe("https://tickets.example.co.za/");
     expect(main.getAttribute("data-contact-action")).toBe("ticket_click");
-    expect(main.className).not.toContain("bg-brand-gold-300");
+    expect(main.className).not.toContain("bg-brand-green-500/35");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
-    expect(main.className).toContain("bg-brand-gold-300");
+    expect(main.className).toContain("bg-brand-green-500/35");
+    expect(main.className).not.toContain("bg-brand-gold-300");
     expect(screen.getByRole("link", { name: /^Details/ })).toBeTruthy();
   });
 
@@ -81,14 +82,90 @@ describe("the video mode action bar", () => {
     open.mockRestore();
   });
 
-  it("shows only Details when the post has no main button", () => {
+  it("shows only Details when the post has no main button and no number", () => {
     render(
       <ActionBar
-        slide={slide(null, { contact: { ...base.contact, cta: null } })}
+        slide={slide(null, {
+          contact: {
+            ...base.contact,
+            cta: null,
+            phone: null,
+            whatsapp: null,
+            showPhoneButton: false,
+            revealable: null,
+          },
+        })}
         onDetails={() => {}}
       />
     );
     expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  const reachable = {
+    ...base.contact,
+    cta: null,
+    phone: "0821234567",
+    whatsapp: "0821234567",
+    showPhoneButton: true,
+    showMessageButton: true,
+    revealable: null,
+  };
+
+  it("keeps three buttons: a big main button, then a small Call and a small Details", () => {
+    render(
+      <ActionBar
+        slide={slide(
+          {
+            action: "website",
+            label: "Visit website",
+            href: "https://shop.example.co.za",
+            stores: null,
+          },
+          { contact: reachable }
+        )}
+        onDetails={() => {}}
+      />
+    );
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(3);
+    expect(links[0]!.textContent).toContain("Visit website");
+    expect(links[0]!.className).toContain("flex-1");
+    expect(links[1]!.getAttribute("aria-label")).toMatch(/^WhatsApp/);
+    expect(links[1]!.className).toContain("shrink-0");
+    expect(links[2]!.textContent).toContain("Details");
+  });
+
+  it("uses a contact as the big button when the poster's own button has no link", () => {
+    render(
+      <ActionBar
+        slide={slide(
+          { action: "website", label: "Visit website", href: null, stores: null },
+          { contact: reachable }
+        )}
+        onDetails={() => {}}
+      />
+    );
+    expect(screen.queryByText("Visit website")).toBeNull();
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(3);
+    expect(links[0]!.textContent).toContain("WhatsApp");
+    expect(links[1]!.getAttribute("aria-label")).toMatch(/^Call/);
+  });
+
+  it("never puts Enquire in the bar when the poster can be reached on WhatsApp or Call", () => {
+    render(
+      <ActionBar
+        slide={slide(
+          { action: "enquiry", label: "Send enquiry", href: null, stores: null },
+          { contact: reachable }
+        )}
+        onDetails={() => {}}
+      />
+    );
+    expect(screen.queryByText("Send enquiry")).toBeNull();
+    const links = screen.getAllByRole("link");
+    expect(links[0]!.textContent).toContain("WhatsApp");
+    expect(links[1]!.getAttribute("aria-label")).toMatch(/^Call/);
   });
 });
 
@@ -115,7 +192,7 @@ describe("the side column's contact buttons", () => {
       .querySelectorAll("a[aria-label], button[aria-label]");
   const labels = () => [...names()].map((el) => el.getAttribute("aria-label") ?? "");
 
-  it("shows WhatsApp, Call and Enquire when the main button is something else", () => {
+  it("shows the contacts the bar does not: Call and Enquire beside a website button", () => {
     render(
       <ActionRail
         slide={slide(
@@ -132,7 +209,8 @@ describe("the side column's contact buttons", () => {
       />
     );
     const shown = labels();
-    expect(shown.some((l) => l.startsWith("WhatsApp"))).toBe(true);
+    // WhatsApp is the bar's small button, so it does not show twice.
+    expect(shown.some((l) => l.startsWith("WhatsApp"))).toBe(false);
     expect(shown.some((l) => l.startsWith("Call"))).toBe(true);
     expect(shown).toContain("Send a private enquiry");
   });
@@ -148,8 +226,9 @@ describe("the side column's contact buttons", () => {
       />
     );
     const shown = labels();
+    // WhatsApp is the main button and Call the small one, so only Enquire is left.
     expect(shown.some((l) => l.startsWith("WhatsApp"))).toBe(false);
-    expect(shown.some((l) => l.startsWith("Call"))).toBe(true);
+    expect(shown.some((l) => l.startsWith("Call"))).toBe(false);
     expect(shown).toContain("Send a private enquiry");
   });
 });

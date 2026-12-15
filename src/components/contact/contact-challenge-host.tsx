@@ -33,14 +33,15 @@ export function ContactChallengeHost() {
       data-contact-challenge
       className={
         interactive
-          ? "fixed inset-x-0 bottom-0 z-[1000] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          ? "pointer-events-none fixed inset-x-0 bottom-0 z-[1000] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
           : "pointer-events-none fixed bottom-0 left-0 h-0 w-0 overflow-hidden"
       }
     >
       <div
         className={
           interactive
-            ? "rounded-2xl border border-border bg-card p-3 text-center text-card-foreground shadow-2xl"
+            ? // Clicks stay on even when an open sheet turns them off for the rest of the page.
+              "pointer-events-auto rounded-2xl border border-border bg-card p-3 text-center text-card-foreground shadow-2xl"
             : undefined
         }
       >
