@@ -6,5 +6,5 @@ import { BrandLoading } from "./loader";
  * and then jumped to the dark viewer.
  */
 export default function VideoModeLoading() {
-  return <BrandLoading />;
+  return <BrandLoading loadingFrame />;
 }

@@ -2,13 +2,11 @@ import { Header } from "@/components/layout/header";
 import { RouteLoadingFrame } from "@/components/layout/route-loading-frame";
 import { HeroBannerSkeleton } from "@/components/home/hero-banner-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
-import AuthLayout from "@/app/(auth)/layout";
+import { AuthShell } from "@/components/auth/auth-shell";
 import AuthLoading from "@/app/(auth)/loading";
-import MarketplaceLayout from "@/app/(marketplace)/layout";
 import MarketplaceLoading from "@/app/(marketplace)/loading";
 import BusinessDetailLoading from "@/app/(marketplace)/mzansi-business/[id]/loading";
 import EventsLoading from "@/app/(marketplace)/promotions/events/loading";
-import TourismEventsLayout from "@/app/tourism-events/layout";
 import TourismEventDetailLoading from "@/app/tourism-events/[id]/loading";
 import VerificationLoading from "@/app/verification/loading";
 import DsarLoading from "@/app/dsar/loading";
@@ -20,17 +18,30 @@ import DsarLoading from "@/app/dsar/loading";
  * the showroom placeholder on the homepage, and a section's own layout and
  * loading screen inside a section. A phone's first paint then matches the page.
  *
+ * No frame carries `id="main-content"`: while a page streams in, the frame
+ * and the page are briefly in the document together, and the id is the page's.
+ *
  * Everything imported here ships in every page's start-up JavaScript, so only
  * light, mostly server-rendered pieces belong here (see check:bundle-budget).
  * The dashboard and admin shells are client code, so their pages get a plain
  * frame without the site header instead.
  */
 export default function GlobalLoading() {
+  // The section layouts' header and page area, without their footer (below the
+  // first screen) and without the page's `id="main-content"`: the loading frame
+  // and the page are briefly in the document together while the page streams.
+  const withHeader = (loading: React.ReactNode) => (
+    <div className="flex min-h-screen flex-col">
+      <Header />
+      <main className="flex-1 scroll-mt-24">{loading}</main>
+    </div>
+  );
+
   return (
     <RouteLoadingFrame
       header={<Header />}
       page={
-        <main id="main-content" className="container-page flex-1 space-y-6 py-6">
+        <main className="container-page flex-1 space-y-6 py-6">
           <span className="sr-only" role="status">
             Loading
           </span>
@@ -48,42 +59,22 @@ export default function GlobalLoading() {
       }
       sections={{
         home: (
-          <main id="main-content" className="flex-1 scroll-mt-24">
+          <main className="flex-1 scroll-mt-24">
             <HeroBannerSkeleton />
           </main>
         ),
         auth: (
-          <AuthLayout>
+          <AuthShell loadingFrame>
             <AuthLoading />
-          </AuthLayout>
+          </AuthShell>
         ),
-        market: (
-          <MarketplaceLayout>
-            <MarketplaceLoading />
-          </MarketplaceLayout>
-        ),
-        businessDetail: (
-          <MarketplaceLayout>
-            <BusinessDetailLoading />
-          </MarketplaceLayout>
-        ),
-        promotionEvents: (
-          <MarketplaceLayout>
-            <EventsLoading />
-          </MarketplaceLayout>
-        ),
-        tourism: (
-          <TourismEventsLayout>
-            <MarketplaceLoading />
-          </TourismEventsLayout>
-        ),
-        tourismDetail: (
-          <TourismEventsLayout>
-            <TourismEventDetailLoading />
-          </TourismEventsLayout>
-        ),
+        market: withHeader(<MarketplaceLoading />),
+        businessDetail: withHeader(<BusinessDetailLoading />),
+        promotionEvents: withHeader(<EventsLoading />),
+        tourism: withHeader(<MarketplaceLoading />),
+        tourismDetail: withHeader(<TourismEventDetailLoading />),
         signedIn: (
-          <main id="main-content" className="min-h-screen">
+          <main className="min-h-screen">
             <span className="sr-only" role="status">
               Loading
             </span>

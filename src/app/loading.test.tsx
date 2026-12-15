@@ -30,13 +30,23 @@ describe("shared route loading fallback", () => {
     expect(status).toHaveClass("sr-only");
   });
 
-  it("keeps exactly one main landmark, reachable from the skip link", () => {
+  it("keeps exactly one main landmark", () => {
     render(<GlobalLoading />);
 
-    const mains = screen.getAllByRole("main");
-    expect(mains).toHaveLength(1);
-    expect(mains[0]).toHaveAttribute("id", "main-content");
+    expect(screen.getAllByRole("main")).toHaveLength(1);
   });
+
+  // While a page streams in, the frame and the page are briefly in the document
+  // together; the skip link's target id belongs to the page alone.
+  it.each(["/", "/about", "/login", "/mzansi-market", "/tourism-events/abc", "/dashboard"])(
+    "leaves the page's main-content id to the page on %s",
+    (path) => {
+      pathname.current = path;
+      const { container } = render(<GlobalLoading />);
+
+      expect(container.querySelector("#main-content")).toBeNull();
+    }
+  );
 
   it("draws the site header above the placeholders, like the page it stands in for", () => {
     render(<GlobalLoading />);
