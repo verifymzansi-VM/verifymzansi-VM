@@ -88,6 +88,13 @@ interface HeaderProps {
   isAuthenticated?: boolean;
   displayName?: string;
   trustLevel?: TrustLevel;
+  /**
+   * The shared route loading frame draws the header too. While a page streams
+   * in, the frame and the page are briefly in the document together, so the
+   * frame's copy is inert, hidden from assistive technology and carries no ids
+   * or test ids: those belong to the page's own header.
+   */
+  loadingFrame?: boolean;
 }
 
 export function Header(props: HeaderProps) {
@@ -113,6 +120,7 @@ function HeaderInner({
   isAuthenticated: isAuthProp,
   displayName: displayNameProp,
   trustLevel: trustLevelProp = 0,
+  loadingFrame = false,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
@@ -294,6 +302,8 @@ function HeaderInner({
 
   return (
     <header
+      inert={loadingFrame || undefined}
+      aria-hidden={loadingFrame || undefined}
       className={cn(
         "glass-panel sticky top-0 z-[110] isolate w-full transition-all duration-300",
         scrolled ? "elev-sm" : "shadow-none"
@@ -436,9 +446,9 @@ function HeaderInner({
             className="relative z-[120] flex h-11 w-11 items-center justify-center rounded-full p-2 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            aria-controls="mobile-nav-menu"
+            aria-controls={loadingFrame ? undefined : "mobile-nav-menu"}
             aria-expanded={mobileOpen}
-            data-testid="mobile-menu-toggle"
+            data-testid={loadingFrame ? undefined : "mobile-menu-toggle"}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -457,7 +467,7 @@ function HeaderInner({
 
       {/* Mobile Menu */}
       <nav
-        id="mobile-nav-menu"
+        id={loadingFrame ? undefined : "mobile-nav-menu"}
         aria-label="Mobile navigation"
         hidden={!mobileOpen}
         onTouchStart={onMenuTouchStart}

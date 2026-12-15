@@ -17,10 +17,17 @@ function firstPictureOf(start: VideoModeStart | null): string | null {
   return item.kind === "photo" ? item.url : (item.poster ?? null);
 }
 
-function BrandLoading({ firstPicture }: { firstPicture?: string | null }) {
+export function BrandLoading({
+  firstPicture,
+  loadingFrame = false,
+}: {
+  firstPicture?: string | null;
+  /** Route loading file: leave `id="main-content"` to the viewer that replaces it. */
+  loadingFrame?: boolean;
+}) {
   return (
     <div
-      id="main-content"
+      id={loadingFrame ? undefined : "main-content"}
       className="fixed inset-0 z-50 bg-brand-green-950"
       role="status"
       aria-label="Loading Video mode"
