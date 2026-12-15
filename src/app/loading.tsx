@@ -32,19 +32,16 @@ export default function GlobalLoading() {
   // and the page are briefly in the document together while the page streams.
   const withHeader = (loading: React.ReactNode) => (
     <div className="flex min-h-screen flex-col">
-      <Header />
+      <Header loadingFrame />
       <main className="flex-1 scroll-mt-24">{loading}</main>
     </div>
   );
 
   return (
     <RouteLoadingFrame
-      header={<Header />}
+      header={<Header loadingFrame />}
       page={
         <main className="container-page flex-1 space-y-6 py-6">
-          <span className="sr-only" role="status">
-            Loading
-          </span>
           <div className="space-y-3">
             <Skeleton aria-hidden className="h-9 w-2/3 max-w-sm rounded-lg" />
             <Skeleton aria-hidden className="h-4 w-full max-w-md" />
@@ -73,13 +70,7 @@ export default function GlobalLoading() {
         promotionEvents: withHeader(<EventsLoading />),
         tourism: withHeader(<MarketplaceLoading />),
         tourismDetail: withHeader(<TourismEventDetailLoading />),
-        signedIn: (
-          <main className="min-h-screen">
-            <span className="sr-only" role="status">
-              Loading
-            </span>
-          </main>
-        ),
+        signedIn: <main className="min-h-screen" />,
         verification: <VerificationLoading />,
         dsar: <DsarLoading />,
       }}

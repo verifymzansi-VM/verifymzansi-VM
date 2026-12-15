@@ -30,11 +30,23 @@ describe("shared route loading fallback", () => {
     expect(status).toHaveClass("sr-only");
   });
 
-  it("keeps exactly one main landmark", () => {
-    render(<GlobalLoading />);
+  // While a page streams in, the frame and the page are briefly in the document
+  // together: the frame is only a picture, so it offers no landmarks, links or
+  // focus of its own.
+  it.each(["/", "/about", "/login", "/mzansi-market", "/dashboard"])(
+    "draws an inert frame hidden from screen readers on %s",
+    (path) => {
+      pathname.current = path;
+      const { container } = render(<GlobalLoading />);
 
-    expect(screen.getAllByRole("main")).toHaveLength(1);
-  });
+      const frame = container.querySelector("[inert]");
+      expect(frame).not.toBeNull();
+      expect(frame).toHaveAttribute("aria-hidden", "true");
+      expect(screen.queryAllByRole("main")).toHaveLength(0);
+      expect(screen.queryAllByRole("link")).toHaveLength(0);
+      expect(screen.getAllByRole("status")).toHaveLength(1);
+    }
+  );
 
   // While a page streams in, the frame and the page are briefly in the document
   // together; the skip link's target id belongs to the page alone.
@@ -53,6 +65,7 @@ describe("shared route loading fallback", () => {
 
     const header = screen.getByTestId("site-header");
     expect(header.nextElementSibling?.tagName).toBe("MAIN");
+    expect(header.closest("[inert]")).not.toBeNull();
   });
 
   it("draws the homepage showroom placeholder on the homepage", () => {
@@ -62,7 +75,6 @@ describe("shared route loading fallback", () => {
     expect(screen.getByTestId("site-header")).toBeInTheDocument();
     expect(screen.getByTestId("showroom-skeleton")).toBeInTheDocument();
     expect(screen.getAllByRole("status")).toHaveLength(1);
-    expect(screen.getAllByRole("main")).toHaveLength(1);
   });
 
   it.each(["/login", "/register", "/forgot-password", "/reset-password"])(
@@ -72,7 +84,9 @@ describe("shared route loading fallback", () => {
       render(<GlobalLoading />);
 
       expect(screen.queryByTestId("site-header")).not.toBeInTheDocument();
-      expect(screen.getAllByRole("link", { name: "VerifyMzansi home" }).length).toBeGreaterThan(0);
+      expect(
+        screen.getAllByRole("link", { name: "VerifyMzansi home", hidden: true }).length
+      ).toBeGreaterThan(0);
     }
   );
 
@@ -89,6 +103,6 @@ describe("shared route loading fallback", () => {
     render(<GlobalLoading />);
 
     expect(screen.queryByTestId("site-header")).not.toBeInTheDocument();
-    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(screen.getByRole("main", { hidden: true })).toBeInTheDocument();
   });
 });

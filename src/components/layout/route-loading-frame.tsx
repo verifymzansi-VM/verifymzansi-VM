@@ -74,22 +74,39 @@ export function RouteLoadingFrame({
 }) {
   const pathname = usePathname() ?? "";
 
+  let frame: ReactNode;
   if (pathname === "/") {
-    return (
-      <div className="flex min-h-screen flex-col">
+    frame = (
+      <>
         {header}
         {sections.home}
-      </div>
+      </>
     );
+  } else {
+    const section = pickSectionFrame(pathname, sections);
+    frame =
+      section !== undefined ? (
+        section
+      ) : (
+        <>
+          {HEADERLESS_PREFIXES.some((prefix) => under(pathname, prefix)) ? null : header}
+          {page}
+        </>
+      );
   }
 
-  const section = pickSectionFrame(pathname, sections);
-  if (section !== undefined) return <>{section}</>;
-
+  // The frame is a picture of the page, not the page: while a page streams in,
+  // both are briefly in the document, so the frame takes no taps or focus and is
+  // hidden from screen readers (no second header, links or landmarks). One status
+  // outside it tells screen readers the page is loading.
   return (
-    <div className="flex min-h-screen flex-col">
-      {HEADERLESS_PREFIXES.some((prefix) => under(pathname, prefix)) ? null : header}
-      {page}
-    </div>
+    <>
+      <span className="sr-only" role="status">
+        Loading
+      </span>
+      <div inert aria-hidden="true" className="flex min-h-screen flex-col">
+        {frame}
+      </div>
+    </>
   );
 }
