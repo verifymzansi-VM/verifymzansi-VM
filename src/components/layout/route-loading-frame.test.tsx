@@ -15,10 +15,9 @@ describe("pickSectionFrame", () => {
     ["/promotions/events", "promotionEvents"],
     ["/tourism-events", "tourism"],
     ["/tourism-events/abc", "tourismDetail"],
-    ["/dashboard", "dashboard"],
-    ["/dashboard/leads", "dashboardLeads"],
-    ["/dashboard/profile/security", "dashboardProfile"],
-    ["/admin/users", "admin"],
+    ["/dashboard", "signedIn"],
+    ["/dashboard/leads", "signedIn"],
+    ["/admin/users", "signedIn"],
     ["/verification", "verification"],
     ["/dsar", "dsar"],
   ])("%s uses the %s frame", (path, frame) => {

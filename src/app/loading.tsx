@@ -1,7 +1,6 @@
 import { Header } from "@/components/layout/header";
 import { RouteLoadingFrame } from "@/components/layout/route-loading-frame";
 import { HeroBannerSkeleton } from "@/components/home/hero-banner-skeleton";
-import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import AuthLayout from "@/app/(auth)/layout";
 import AuthLoading from "@/app/(auth)/loading";
@@ -11,13 +10,6 @@ import BusinessDetailLoading from "@/app/(marketplace)/mzansi-business/[id]/load
 import EventsLoading from "@/app/(marketplace)/promotions/events/loading";
 import TourismEventsLayout from "@/app/tourism-events/layout";
 import TourismEventDetailLoading from "@/app/tourism-events/[id]/loading";
-import DashboardLoading from "@/app/dashboard/loading";
-import BusinessesLoading from "@/app/dashboard/businesses/loading";
-import LeadsLoading from "@/app/dashboard/leads/loading";
-import ListingsLoading from "@/app/dashboard/listings/loading";
-import MetricsLoading from "@/app/dashboard/metrics/loading";
-import DashboardProfileLoading from "@/app/dashboard/profile/loading";
-import AdminLoading from "@/app/admin/loading";
 import VerificationLoading from "@/app/verification/loading";
 import DsarLoading from "@/app/dsar/loading";
 
@@ -27,12 +19,13 @@ import DsarLoading from "@/app/dsar/loading";
  * draws what the page will show next: the real site header on ordinary pages,
  * the showroom placeholder on the homepage, and a section's own layout and
  * loading screen inside a section. A phone's first paint then matches the page.
+ *
+ * Everything imported here ships in every page's start-up JavaScript, so only
+ * light, mostly server-rendered pieces belong here (see check:bundle-budget).
+ * The dashboard and admin shells are client code, so their pages get a plain
+ * frame without the site header instead.
  */
 export default function GlobalLoading() {
-  const dashboard = (loading: React.ReactNode) => (
-    <DashboardShell initialBadges={{}}>{loading}</DashboardShell>
-  );
-
   return (
     <RouteLoadingFrame
       header={<Header />}
@@ -89,13 +82,13 @@ export default function GlobalLoading() {
             <TourismEventDetailLoading />
           </TourismEventsLayout>
         ),
-        dashboard: dashboard(<DashboardLoading />),
-        dashboardBusinesses: dashboard(<BusinessesLoading />),
-        dashboardLeads: dashboard(<LeadsLoading />),
-        dashboardListings: dashboard(<ListingsLoading />),
-        dashboardMetrics: dashboard(<MetricsLoading />),
-        dashboardProfile: dashboard(<DashboardProfileLoading />),
-        admin: <AdminLoading />,
+        signedIn: (
+          <main id="main-content" className="min-h-screen">
+            <span className="sr-only" role="status">
+              Loading
+            </span>
+          </main>
+        ),
         verification: <VerificationLoading />,
         dsar: <DsarLoading />,
       }}

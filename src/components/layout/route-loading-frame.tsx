@@ -19,13 +19,8 @@ export type SectionFrames = {
   promotionEvents: ReactNode;
   tourism: ReactNode;
   tourismDetail: ReactNode;
-  dashboard: ReactNode;
-  dashboardBusinesses: ReactNode;
-  dashboardLeads: ReactNode;
-  dashboardListings: ReactNode;
-  dashboardMetrics: ReactNode;
-  dashboardProfile: ReactNode;
-  admin: ReactNode;
+  /** Dashboard and admin: a plain frame, since their shells are client code (bundle budget). */
+  signedIn: ReactNode;
   verification: ReactNode;
   dsar: ReactNode;
 };
@@ -56,14 +51,7 @@ export function pickSectionFrame(pathname: string, frames: SectionFrames): React
   if (detailOf(pathname, "/tourism-events")) return frames.tourismDetail;
   if (under(pathname, "/tourism-events")) return frames.tourism;
 
-  if (under(pathname, "/dashboard/businesses")) return frames.dashboardBusinesses;
-  if (under(pathname, "/dashboard/leads")) return frames.dashboardLeads;
-  if (under(pathname, "/dashboard/listings")) return frames.dashboardListings;
-  if (under(pathname, "/dashboard/metrics")) return frames.dashboardMetrics;
-  if (under(pathname, "/dashboard/profile")) return frames.dashboardProfile;
-  if (under(pathname, "/dashboard")) return frames.dashboard;
-
-  if (under(pathname, "/admin")) return frames.admin;
+  if (under(pathname, "/dashboard") || under(pathname, "/admin")) return frames.signedIn;
   if (under(pathname, "/verification")) return frames.verification;
   if (under(pathname, "/dsar")) return frames.dsar;
   return undefined;
