@@ -920,7 +920,7 @@ production:
 | Part                | Staging                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------- |
 | Website             | Worker `verifymzansi-staging`, https://verifymzansi-staging.verifymzansi.workers.dev  |
-| Database            | Supabase project `verifymzansi-staging` (`vgplszqfcmdskwseoyam`, London, Free)        |
+| Database            | Supabase project `verifymzansi-staging` (`stbcjtfbgjrymvdrmixg`, London, Free)        |
 | Storage             | R2 `verifymzansi-public-staging`, `verifymzansi-private-staging`                      |
 | Rate-limit state    | KV `verifymzansi-otp-rate-limits-staging`; Worker `verifymzansi-rate-limiter-staging` |
 | PDF and share cards | Worker `verifymzansi-offload-staging`                                                 |

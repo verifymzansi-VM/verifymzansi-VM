@@ -10,7 +10,7 @@ const configPath = path.resolve("next.config.js");
 
 /** Loads next.config.js afresh as a build with these settings would. */
 async function headersFor(environment: "staging" | "production") {
-  const ref = environment === "staging" ? "vgplszqfcmdskwseoyam" : "gntzjtuncsyefujajmjy";
+  const ref = environment === "staging" ? "stbcjtfbgjrymvdrmixg" : "gntzjtuncsyefujajmjy";
   vi.stubEnv("ENVIRONMENT", environment === "staging" ? "staging" : "");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", `https://${ref}.supabase.co`);
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "sb_publishable_synthetic");
