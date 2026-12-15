@@ -244,6 +244,10 @@ jobs:
           STAGING_AFRICASTALKING_API_KEY: ${{ secrets.STAGING_AFRICASTALKING_API_KEY }}
           STAGING_R2_ACCESS_KEY_ID: ${{ secrets.STAGING_R2_ACCESS_KEY_ID }}
           STAGING_R2_SECRET_ACCESS_KEY: ${{ secrets.STAGING_R2_SECRET_ACCESS_KEY }}
+          # Optional, all three or none: the Didit sandbox application only.
+          STAGING_DIDIT_API_KEY: ${{ secrets.STAGING_DIDIT_API_KEY }}
+          STAGING_DIDIT_WORKFLOW_ID: ${{ secrets.STAGING_DIDIT_WORKFLOW_ID }}
+          STAGING_DIDIT_WEBHOOK_SECRET: ${{ secrets.STAGING_DIDIT_WEBHOOK_SECRET }}
         run: node scripts/prepare-staging-worker-secrets.mjs
       - name: Use the staging copy's public build settings
         run: node scripts/export-cloudflare-public-env.mjs --env=staging
