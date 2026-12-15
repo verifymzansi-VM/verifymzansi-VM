@@ -1,23 +1,65 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const pathname = vi.hoisted(() => ({ current: "/about" }));
+
+vi.mock("next/navigation", () => ({ usePathname: () => pathname.current }));
+vi.mock("@/components/layout/header", () => ({
+  Header: () => <header data-testid="site-header" />,
+}));
+vi.mock("@/components/home/hero-banner-skeleton", () => ({
+  HeroBannerSkeleton: () => (
+    <div role="status" aria-label="Loading" data-testid="showroom-skeleton" />
+  ),
+}));
+
 import GlobalLoading from "./loading";
 
 describe("shared route loading fallback", () => {
+  beforeEach(() => {
+    pathname.current = "/about";
+  });
+
   it("announces exactly one status named 'Loading'", () => {
-    const { container } = render(<GlobalLoading />);
+    render(<GlobalLoading />);
 
     // getByRole throws when more than one status exists. A status takes no name
     // from its content, so its announced text is checked directly.
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent(/^Loading$/);
     expect(status).toHaveClass("sr-only");
-    expect(status.nextElementSibling?.tagName).toBe("MAIN");
-    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(6);
   });
 
-  it("keeps exactly one main landmark", () => {
+  it("keeps exactly one main landmark, reachable from the skip link", () => {
     render(<GlobalLoading />);
 
+    const mains = screen.getAllByRole("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("id", "main-content");
+  });
+
+  it("draws the site header above the placeholders, like the page it stands in for", () => {
+    render(<GlobalLoading />);
+
+    const header = screen.getByTestId("site-header");
+    expect(header.nextElementSibling?.tagName).toBe("MAIN");
+  });
+
+  it("draws the homepage showroom placeholder on the homepage", () => {
+    pathname.current = "/";
+    render(<GlobalLoading />);
+
+    expect(screen.getByTestId("site-header")).toBeInTheDocument();
+    expect(screen.getByTestId("showroom-skeleton")).toBeInTheDocument();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getAllByRole("main")).toHaveLength(1);
+  });
+
+  it.each(["/banned", "/offline"])("draws no header on %s, which has none", (path) => {
+    pathname.current = path;
+    render(<GlobalLoading />);
+
+    expect(screen.queryByTestId("site-header")).not.toBeInTheDocument();
+    expect(screen.getByRole("main")).toBeInTheDocument();
   });
 });

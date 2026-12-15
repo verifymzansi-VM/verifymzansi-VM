@@ -17,7 +17,7 @@ function firstPictureOf(start: VideoModeStart | null): string | null {
   return item.kind === "photo" ? item.url : (item.poster ?? null);
 }
 
-function BrandLoading({ firstPicture }: { firstPicture?: string | null }) {
+export function BrandLoading({ firstPicture }: { firstPicture?: string | null }) {
   return (
     <div
       id="main-content"
