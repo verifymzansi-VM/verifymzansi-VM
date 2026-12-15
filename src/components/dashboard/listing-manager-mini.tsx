@@ -261,7 +261,9 @@ export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps
             {visible.map((post) => {
               const status = STATUS_CONFIG[post.status] ?? STATUS_CONFIG.draft;
               const thumbnail = post.photos?.[0] ? normalizeMediaUrl(post.photos[0]) : null;
-              const title = post.title?.slice(0, 60) || "Untitled";
+              // The row truncates long titles with an ellipsis; cutting the text here
+              // left them broken mid-word with no ellipsis.
+              const title = post.title?.trim() || "Untitled";
               const isRejected = post.status === "rejected";
               const dateStr = getRelativeDate(post.updated_at || post.created_at);
               const showExpiry = post.status === "live" || post.status === "active";
@@ -287,7 +289,9 @@ export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps
 
                   {/* Title + meta */}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">{title}</p>
+                    <p className="truncate text-sm font-semibold text-foreground" title={title}>
+                      {title}
+                    </p>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                       <span
                         className={cn(

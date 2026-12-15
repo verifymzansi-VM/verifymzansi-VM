@@ -14,6 +14,10 @@ vi.mock("@/lib/foundation/restored-browser-client", () => ({
           error: null,
         }),
         challengeAndVerify: async () => ({ error: null }),
+        getAuthenticatorAssuranceLevel: async () => ({
+          data: { currentLevel: "aal2", nextLevel: "aal2" },
+          error: null,
+        }),
       },
     },
   }),

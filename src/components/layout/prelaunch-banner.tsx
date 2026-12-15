@@ -66,13 +66,16 @@ export function PrelaunchBanner() {
     return () => window.clearTimeout(timer);
   }, [blocked]);
 
-  // The page behind doesn't scroll while the pop-up is open.
+  // The page behind doesn't scroll while the pop-up is open. The lock is on
+  // <html>: on <body> it turned the body into a scroll container, and the
+  // sticky header then left the screen on a scrolled page (globals.css).
   useEffect(() => {
     if (!open || checking) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = previous;
+      root.style.overflow = previous;
     };
   }, [open, checking]);
 

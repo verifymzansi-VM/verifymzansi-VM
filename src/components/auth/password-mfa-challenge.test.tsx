@@ -2,13 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PasswordMfaChallenge } from "./password-mfa-challenge";
 
-const { listFactors, challengeAndVerify } = vi.hoisted(() => ({
+const { listFactors, challengeAndVerify, getAuthenticatorAssuranceLevel } = vi.hoisted(() => ({
+  getAuthenticatorAssuranceLevel: vi.fn(async () => ({
+    data: { currentLevel: "aal2", nextLevel: "aal2" },
+    error: null,
+  })),
   listFactors: vi.fn(),
   challengeAndVerify: vi.fn(),
 }));
 vi.mock("@/lib/foundation/restored-browser-client", () => ({
   getRestoredFoundationBrowserClient: () => ({
-    auth: { mfa: { listFactors, challengeAndVerify } },
+    auth: { mfa: { listFactors, challengeAndVerify, getAuthenticatorAssuranceLevel } },
   }),
 }));
 
@@ -44,7 +48,9 @@ describe("password authenticator challenge", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
   it("clears refused codes and never advances the password flow", async () => {
-    challengeAndVerify.mockResolvedValue({ error: { message: "bad code" } });
+    challengeAndVerify.mockResolvedValue({
+      error: { message: "bad code", status: 422, code: "mfa_verification_failed" },
+    });
     const onVerified = vi.fn();
     render(<PasswordMfaChallenge onVerified={onVerified} />);
     enterCode();
@@ -71,5 +77,26 @@ describe("password authenticator challenge", () => {
     fireEvent.click(screen.getByRole("button", { name: "Verify authenticator" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Please try again");
     expect(screen.getByRole("button", { name: "Verify authenticator" })).toBeEnabled();
+  });
+  it("does not report success when the session was not raised", async () => {
+    challengeAndVerify.mockResolvedValue({ error: null });
+    getAuthenticatorAssuranceLevel.mockResolvedValueOnce({
+      data: { currentLevel: "aal1", nextLevel: "aal2" },
+      error: null,
+    });
+    const onVerified = vi.fn();
+    render(<PasswordMfaChallenge onVerified={onVerified} />);
+    enterCode();
+    fireEvent.click(screen.getByRole("button", { name: "Verify authenticator" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be confirmed");
+    expect(onVerified).not.toHaveBeenCalled();
+  });
+  it("offers Cancel only when the page can close the step", () => {
+    const onCancel = vi.fn();
+    const { rerender } = render(<PasswordMfaChallenge onVerified={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    rerender(<PasswordMfaChallenge onVerified={vi.fn()} onCancel={onCancel} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
+import {
+  verifyAuthenticatorCode,
+  withAuthenticatorDeadline,
+} from "@/lib/foundation/authenticator-code";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,9 +13,12 @@ import { Label } from "@/components/ui/label";
 /** Verify an already enrolled factor without leaving a password/recovery form. */
 export function PasswordMfaChallenge({
   onVerified,
+  onCancel,
   prompt = "Verify your authenticator, then submit your password again.",
 }: {
   onVerified: () => void;
+  /** Shows a Cancel button that closes the step without verifying. */
+  onCancel?: () => void;
   /** The line above the code box. */
   prompt?: string;
 }) {
@@ -25,20 +32,28 @@ export function PasswordMfaChallenge({
     setError(null);
     try {
       const client = createClient();
-      const { data, error: factorError } = await client.auth.mfa.listFactors();
+      const { data, error: factorError } = await withAuthenticatorDeadline(
+        client.auth.mfa.listFactors()
+      );
       if (factorError) throw factorError;
       const factor = data?.totp.find((item) => item.status === "verified");
       if (!factor) {
         setError("No verified authenticator is available. Contact support for account recovery.");
         return;
       }
-      const { error: verifyError } = await client.auth.mfa.challengeAndVerify({
-        factorId: factor.id,
-        code,
-      });
-      if (verifyError) {
+      const result = await verifyAuthenticatorCode(client, factor.id, code);
+      if (result === "wrong_code") {
         setError("That code did not work. Enter the current code from your authenticator app.");
         setCode("");
+        return;
+      }
+      if (result === "rate_limited") {
+        setError("Too many attempts. Wait a minute, then enter the current code from your app.");
+        setCode("");
+        return;
+      }
+      if (result === "not_raised") {
+        setError("Your code was accepted but could not be confirmed. Refresh and try again.");
         return;
       }
       setCode("");
@@ -74,9 +89,16 @@ export function PasswordMfaChallenge({
           {error}
         </p>
       )}
-      <Button type="button" onClick={() => void verify()} disabled={busy || code.length !== 6}>
-        {busy ? "Verifying…" : "Verify authenticator"}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => void verify()} disabled={busy || code.length !== 6}>
+          {busy ? "Verifying…" : "Verify authenticator"}
+        </Button>
+        {onCancel && (
+          <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

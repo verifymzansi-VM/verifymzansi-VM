@@ -215,6 +215,24 @@
     overflow-x: clip;
   }
 
+  /* An open menu, dialog or select locks page scrolling by setting
+     overflow: hidden on <body> (Radix, data-scroll-locked). That turns the
+     body into a scroll container, and the sticky header then sticks to the
+     body instead of the window: on a scrolled page the header and the menu
+     it opened jump out of view. Lock the window on <html> instead, so the
+     header stays where it is. */
+  /* Browsers without :has() keep the old lock on <body>. */
+  @supports selector(:has(*)) {
+    html:has(> body[data-scroll-locked]) {
+      overflow: hidden !important;
+    }
+
+    html body[data-scroll-locked] {
+      overflow-x: clip !important;
+      overflow-y: visible !important;
+    }
+  }
+
   /* The Mzansi ground: an Ndebele-inspired lattice behind every page.
      A diamond chain with a bead at each heart, then a fringe row of
      chevrons and ticks, like a band of beadwork. It is drawn as a mask so
