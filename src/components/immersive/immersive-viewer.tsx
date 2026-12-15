@@ -951,8 +951,8 @@ function ViewerQuickControls({ onClose }: { onClose: () => void }) {
   const appearance = useViewerAppearance();
   const light = appearance?.theme === "light";
   return (
-    // The rail starts 16px below the video's top; -mt-2 lines these up with its mute button.
-    <div className="viewer-quick-controls -mt-2 flex shrink-0 items-center justify-center gap-2">
+    // The rail starts 16px below the video's top; viewer.css lifts these 12px so their top lines up with the mute button.
+    <div className="viewer-quick-controls flex shrink-0 items-center justify-center gap-2">
       <button
         type="button"
         onClick={appearance?.toggle}
