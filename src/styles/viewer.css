@@ -291,6 +291,12 @@
   }
 }
 
+/* The rail starts 16px below the video; lifting these 12px puts their top level with
+   the mute button (4px below the video). */
+.viewer-quick-controls {
+  margin-top: -12px;
+}
+
 /* Short windows: smaller light/dark and close, so the profile arrows keep their room. */
 @media (max-height: 560px) {
   .viewer-quick-controls button {
