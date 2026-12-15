@@ -7,7 +7,7 @@ import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supaba
  * above all of them, so it only ends a check that has truly stopped
  * answering, never a slow one that is about to succeed.
  */
-export const AUTHENTICATOR_REQUEST_DEADLINE_MS = 50_000;
+const AUTHENTICATOR_REQUEST_DEADLINE_MS = 50_000;
 
 /** Rejects when `request` has not answered in time, so a button can never keep
  * spinning without saying what went wrong. */
