@@ -2,6 +2,7 @@
 
 import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
 import { PasswordMfaChallenge } from "@/components/auth/password-mfa-challenge";
+import { withAuthenticatorDeadline } from "@/lib/foundation/authenticator-code";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -170,29 +171,40 @@ export default function ProfilePage() {
   const [twoStep, setTwoStep] = useState<{ factorId: string; since: string } | null>();
   const [twoStepTurningOff, setTwoStepTurningOff] = useState(false);
   const [twoStepError, setTwoStepError] = useState<string | null>(null);
+  // The app is being removed after a verified code: the code box is replaced
+  // by a status line so it cannot be sent or cancelled twice.
+  const [twoStepRemoving, setTwoStepRemoving] = useState(false);
   const provinces = getProvinceNames();
   const cities = province ? getCitiesForProvince(province) : [];
 
   useEffect(() => {
     let cancelled = false;
-    createClient()
-      .auth.mfa.listFactors()
+    withAuthenticatorDeadline(createClient().auth.mfa.listFactors())
       .then(({ data, error }) => {
-        if (cancelled || error) return;
+        if (cancelled) return;
+        if (error) throw error;
         const factor = data?.totp.find((item) => item.status === "verified");
         setTwoStep(factor ? { factorId: factor.id, since: factor.created_at } : null);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled)
+          setTwoStepError(
+            "Your two-step sign-in settings could not be loaded. Refresh to try again."
+          );
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
   async function turnOffTwoStep() {
-    if (!twoStep) return;
+    if (!twoStep || twoStepRemoving) return;
     setTwoStepError(null);
+    setTwoStepRemoving(true);
     try {
-      const { error } = await createClient().auth.mfa.unenroll({ factorId: twoStep.factorId });
+      const { error } = await withAuthenticatorDeadline(
+        createClient().auth.mfa.unenroll({ factorId: twoStep.factorId })
+      );
       if (error) throw error;
       setTwoStep(null);
       setTwoStepTurningOff(false);
@@ -200,6 +212,8 @@ export default function ProfilePage() {
       router.refresh();
     } catch {
       setTwoStepError("Two-step sign-in could not be turned off. Try again.");
+    } finally {
+      setTwoStepRemoving(false);
     }
   }
 
@@ -1347,6 +1361,17 @@ export default function ProfilePage() {
               <Separator />
 
               {/* Two-step sign-in */}
+              {twoStep === undefined && twoStepError && (
+                <>
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium">Two-step sign-in</p>
+                    <p role="alert" className="text-sm text-destructive">
+                      {twoStepError}
+                    </p>
+                  </div>
+                  <Separator />
+                </>
+              )}
               {twoStep !== undefined && (
                 <>
                   <div className="space-y-2">
@@ -1381,10 +1406,19 @@ export default function ProfilePage() {
                         </Button>
                       )}
                     </div>
-                    {twoStep && twoStepTurningOff && (
+                    {twoStep && twoStepTurningOff && twoStepRemoving && (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        Turning off two-step sign-in…
+                      </p>
+                    )}
+                    {twoStep && twoStepTurningOff && !twoStepRemoving && (
                       <PasswordMfaChallenge
                         prompt="Enter a code from your authenticator app to turn two-step sign-in off."
                         onVerified={() => void turnOffTwoStep()}
+                        onCancel={() => {
+                          setTwoStepTurningOff(false);
+                          setTwoStepError(null);
+                        }}
                       />
                     )}
                     {twoStepError && (

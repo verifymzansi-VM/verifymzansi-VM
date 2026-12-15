@@ -1,15 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
+import {
+  verifyAuthenticatorCode,
+  withAuthenticatorDeadline,
+} from "@/lib/foundation/authenticator-code";
 
 type Step =
   | { kind: "loading" }
+  | { kind: "unavailable" }
   | { kind: "enrol" }
   | { kind: "scan"; factorId: string; qrUrl: string | null; secret: string }
   | { kind: "verify"; factorId: string };
@@ -38,35 +42,33 @@ export function TwoStepClient({
   /** The name the authenticator app shows for this account. */
   factorName?: string;
 }) {
-  const router = useRouter();
   const [step, setStep] = useState<Step>({ kind: "loading" });
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Which step the member is on comes from Auth's own list. When it cannot be
+  // read, the page offers to try again: offering setup instead would ask a
+  // member who already has an app to add a second one.
+  const [loadAttempt, setLoadAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    createClient()
-      .auth.mfa.listFactors()
+    const unavailable = () => {
+      if (cancelled) return;
+      setStep({ kind: "unavailable" });
+    };
+    withAuthenticatorDeadline(createClient().auth.mfa.listFactors())
       .then(({ data, error: listError }) => {
         if (cancelled) return;
-        if (listError) {
-          setError("Your authenticator settings could not be loaded. Refresh to try again.");
-          setStep({ kind: "enrol" });
-          return;
-        }
+        if (listError) return unavailable();
         const verified = data?.totp.find((factor) => factor.status === "verified");
         setStep(verified ? { kind: "verify", factorId: verified.id } : { kind: "enrol" });
       })
-      .catch(() => {
-        if (cancelled) return;
-        setError("Your authenticator settings could not be loaded. Refresh to try again.");
-        setStep({ kind: "enrol" });
-      });
+      .catch(unavailable);
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   useEffect(() => {
     return () => {
@@ -80,16 +82,15 @@ export function TwoStepClient({
     const supabase = createClient();
     try {
       // Remove any half-finished setup so enrolment can start cleanly.
-      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const { data: factors } = await withAuthenticatorDeadline(supabase.auth.mfa.listFactors());
       for (const factor of factors?.all ?? []) {
         if (factor.factor_type === "totp" && factor.status === "unverified") {
-          await supabase.auth.mfa.unenroll({ factorId: factor.id });
+          await withAuthenticatorDeadline(supabase.auth.mfa.unenroll({ factorId: factor.id }));
         }
       }
-      const { data, error: enrolError } = await supabase.auth.mfa.enroll({
-        factorType: "totp",
-        friendlyName: factorName,
-      });
+      const { data, error: enrolError } = await withAuthenticatorDeadline(
+        supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: factorName })
+      );
       if (enrolError || !data) throw enrolError ?? new Error("No enrolment data");
       setStep({
         kind: "scan",
@@ -107,29 +108,60 @@ export function TwoStepClient({
   async function verify(event: React.FormEvent) {
     event.preventDefault();
     if (step.kind !== "scan" && step.kind !== "verify") return;
+    if (busy || !/^\d{6}$/.test(code)) return;
     setBusy(true);
     setError(null);
+    const fail = (message: string, clearCode = false) => {
+      setBusy(false);
+      if (clearCode) setCode("");
+      setError(message);
+    };
     try {
-      const { error: verifyError } = await createClient().auth.mfa.challengeAndVerify({
-        factorId: step.factorId,
-        code,
-      });
-      if (verifyError) {
-        setBusy(false);
-        setCode("");
-        setError("That code did not work. Enter the current code from your app.");
+      const result = await verifyAuthenticatorCode(createClient(), step.factorId, code);
+      if (result === "wrong_code") {
+        fail("That code did not work. Enter the current code from your app.", true);
         return;
       }
-      router.replace(next);
-      router.refresh();
+      if (result === "rate_limited") {
+        fail("Too many attempts. Wait a minute, then enter the current code from your app.", true);
+        return;
+      }
+      // The raised session must be in place before the next page asks the
+      // server: otherwise the server sends the member straight back here.
+      if (result === "not_raised") {
+        fail("Your code was accepted but the sign-in did not finish. Refresh and try again.");
+        return;
+      }
+      // A full page load, never an in-place swap: the server reads the new
+      // session cookies afresh, and if it sends the member back here the page
+      // starts over instead of leaving this button spinning.
+      window.location.replace(next);
     } catch {
-      setBusy(false);
-      setError("Could not verify that code. Check your connection and try again.");
+      fail("Could not verify that code. Check your connection and try again.");
     }
   }
 
   if (step.kind === "loading") {
     return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" />;
+  }
+
+  if (step.kind === "unavailable") {
+    return (
+      <div className="space-y-4">
+        <p role="alert" className="text-sm text-destructive">
+          Your authenticator settings could not be loaded. Check your connection and try again.
+        </p>
+        <Button
+          onClick={() => {
+            setStep({ kind: "loading" });
+            setLoadAttempt((attempt) => attempt + 1);
+          }}
+          className="w-full"
+        >
+          Try again
+        </Button>
+      </div>
+    );
   }
 
   if (step.kind === "enrol") {
