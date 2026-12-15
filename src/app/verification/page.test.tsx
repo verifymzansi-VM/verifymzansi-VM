@@ -1736,6 +1736,60 @@ describe("VerificationPage", () => {
         });
       });
     });
+
+    it("points to support, with no retry or person, for a banned or already verified ID number", async () => {
+      statusResponse = phoneDone();
+      withAvailability({
+        route: "automatic",
+        reason: null,
+        check: {
+          id: "33333333-3333-4333-8333-333333333333",
+          status: "declined",
+          decline_reason: "identity_blocked",
+          can_ask_person: false,
+          ask_person_until: "2026-11-25T10:00:00Z",
+          asked_at: null,
+        },
+      });
+      render(<VerificationPage />);
+      expect(await screen.findByText(/We couldn’t verify your ID/i)).toBeTruthy();
+      expect(
+        screen.getByText(/These identity details can't be used on VerifyMzansi/i)
+      ).toBeTruthy();
+      expect(screen.getByText(/contact support at support@verifymzansi\.com/i)).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: /Try the ID check again/i })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Ask a person to look again/i })
+      ).not.toBeInTheDocument();
+    });
+
+    it("does not point to 'ask a person' once a person can no longer be asked", async () => {
+      statusResponse = phoneDone();
+      withAvailability({
+        route: "automatic",
+        reason: null,
+        check: {
+          id: "44444444-4444-4444-8444-444444444444",
+          status: "declined",
+          decline_reason: "not_confirmed",
+          can_ask_person: false,
+          ask_person_until: "2026-11-25T10:00:00Z",
+          asked_at: null,
+        },
+      });
+      render(<VerificationPage />);
+      expect(await screen.findByText(/couldn't confirm your ID/i)).toBeTruthy();
+      expect(screen.getByText(/contact support at support@verifymzansi\.com/i)).toBeTruthy();
+      expect(
+        screen.queryByText(/If you think this is wrong, ask a person/i)
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Ask a person to look again/i })
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Try the ID check again/i })).toBeTruthy();
+    });
   });
 
   it("treats duplicate pending ID uploads as already submitted and advances to the selfie step", async () => {
