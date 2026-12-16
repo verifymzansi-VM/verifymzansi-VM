@@ -125,7 +125,7 @@ function addDaysIso(value: string | null | undefined, days: number) {
   return new Date(timestamp + days * 24 * 60 * 60 * 1000).toISOString();
 }
 
-export function isLiveStatus(status: string) {
+function isLiveStatus(status: string) {
   return status === "active" || status === "live";
 }
 
@@ -156,11 +156,11 @@ export function applyDashboardExpiryStatus(item: DashboardItem, now = new Date()
     : item;
 }
 
-export function isPendingStatus(status: string) {
+function isPendingStatus(status: string) {
   return status === "pending_review" || status === "pending_moderation";
 }
 
-export function isEndedItem(item: Pick<DashboardItem, "status" | "status_reason">) {
+function isEndedItem(item: Pick<DashboardItem, "status" | "status_reason">) {
   return (
     item.status === "expired" ||
     item.status === "sold" ||

@@ -40,7 +40,7 @@ export const readRestoredOwnerDashboardSnapshot = cache(async (accountId: string
  * rules as My posts (src/lib/dashboard/owner-post-items.ts), so the overview's
  * counts match the My posts tabs.
  */
-export async function readOwnerPostItems(
+async function readOwnerPostItems(
   api: FoundationAuthenticatedApi,
   accountId: string
 ): Promise<DashboardItem[]> {

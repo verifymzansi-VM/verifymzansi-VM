@@ -9511,6 +9511,32 @@
       ]
     },
     {
+      "id": "LIM-RL-posts-action",
+      "title": "Shared rate limit for \"posts:action\"",
+      "value": "30 per minute",
+      "category": "rate",
+      "action": "posts:action",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"posts:action\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-listing_create",
       "title": "Shared rate limit for \"listing_create\"",
       "value": "10 per minute, 30 per hour",
