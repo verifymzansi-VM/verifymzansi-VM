@@ -1,11 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { nextBookableDay } from "@/test/bookable-day";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { isBookable } from "@/lib/business-verification/seen";
 import { SeenRequest, BookingStatus, VisitAlert } from "./seen-request";
 import { SeenPanel } from "@/components/admin/business-verification/seen-panel";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/utils/csrf-client", () => ({ withCsrfHeaders: (headers: unknown) => headers }));
-const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+const tomorrow = nextBookableDay();
 const hour = tomorrow + "T08:00:00.000Z";
 const area = { city: "Durban", available: false, address: "1 Test Street", alert: false };
 const mock = () => {

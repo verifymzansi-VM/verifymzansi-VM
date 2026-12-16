@@ -5,6 +5,9 @@ import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 /** Bulk actions on the member's own posts (plan B4, part 3). */
 export type PostBulkAction = "pause" | "reactivate" | "mark_sold" | "send_for_review";
 export const POST_BULK_LIMIT = 50;
+/** Deletes go one request per post and share the post actions' limit of 30
+ * a minute, so at most 20 are deleted at a time. */
+export const POST_BULK_DELETE_LIMIT = 20;
 
 export const POST_BULK_LABELS: Record<PostBulkAction, string> = {
   pause: "Pause",
@@ -49,6 +52,48 @@ export async function runPostBulkAction(
       message = "Network error. Please try again.";
     }
     answers.push(...chunk.map((post) => ({ id: post.id, ok: false as const, message })));
+  }
+  return answers;
+}
+
+/**
+ * Deletes the ticked posts one by one through the same request as a single
+ * delete (POST /api/content/delete, with its ownership and revision checks)
+ * and answers each post. One that fails does not stop the others.
+ */
+export async function runPostBulkDelete(
+  posts: {
+    id: string;
+    revision: number;
+    area: string;
+    contentType: "listing" | "business" | "promotion";
+  }[]
+): Promise<PostBulkResult[]> {
+  const answers: PostBulkResult[] = [];
+  for (const post of posts.slice(0, POST_BULK_DELETE_LIMIT)) {
+    let message = "This post could not be deleted. Reload your posts and try again.";
+    try {
+      const res = await fetch("/api/content/delete", {
+        method: "POST",
+        headers: withCsrfHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          itemId: post.id,
+          area: post.area,
+          contentType: post.contentType,
+          expectedRevision: post.revision,
+          operationId: crypto.randomUUID(),
+        }),
+      });
+      if (res.ok) {
+        answers.push({ id: post.id, ok: true, status: "deleted" });
+        continue;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (typeof data.error === "string") message = data.error;
+    } catch {
+      message = "Network error. Please try again.";
+    }
+    answers.push({ id: post.id, ok: false, message });
   }
   return answers;
 }

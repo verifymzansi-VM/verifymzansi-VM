@@ -53,6 +53,29 @@ describe("DeletePostButton", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Deleted");
   });
 
+  it("still says Post deleted when the reloaded list removes the row", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok()));
+    const view = render(
+      <DeletePostButton
+        itemId="post-1"
+        area="MZANSI_MARKET"
+        expectedRevision={3}
+        contentType="listing"
+      />
+    );
+    // The refresh is still running when the reloaded list arrives without the
+    // post: its row (and this button) leaves in that same render.
+    refresh.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitUntilArmed();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Deleting"));
+    expect(toast).not.toHaveBeenCalled();
+    view.unmount();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Post deleted" }));
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
   it("puts Keep it where Delete was and ignores a confirm click straight after opening", () => {
     const fetchMock = vi.fn().mockResolvedValue(ok());
     vi.stubGlobal("fetch", fetchMock);

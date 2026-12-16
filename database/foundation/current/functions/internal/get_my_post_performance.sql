@@ -120,8 +120,8 @@ begin
           'social', t.social_taps))
         order by t.detail_views + t.contacts desc, t.appearances desc, t.id)
       from (select * from per_post
-        where appearances + detail_views + unique_viewers + contacts + saves + shares > 0
-        order by detail_views + contacts desc, appearances desc, id limit 10) t), '[]'::jsonb),
+        where live or appearances + detail_views + unique_viewers + contacts + saves + shares > 0
+        order by detail_views + contacts desc, appearances desc, id limit 500) t), '[]'::jsonb),
     'sources', coalesce((select jsonb_agg(jsonb_build_object('source', v.source, 'views', v.views)
         order by v.views desc, v.source)
       from (select sum(views_direct) as direct, sum(views_internal) as internal, sum(views_search) as search,

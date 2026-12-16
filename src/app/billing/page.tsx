@@ -1,54 +1,82 @@
 import { TrialPolicy } from "@/components/billing/trial-policy";
 import { BillingFaq } from "@/components/billing/billing-faq";
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
 import { getCommercialCatalog } from "@/lib/commercial/plans";
 import { PricingOffers } from "@/components/billing/pricing-offers";
-import { BrandSurface } from "@/components/brand";
+import { CurrentSlotsSummary } from "@/components/billing/current-slots-summary";
+import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { getTrustPublicConfig } from "@/lib/trust-public-config";
 import { readVatStatusWording } from "@/lib/foundation/vat-registration";
+import { readFoundationServerSession } from "@/lib/foundation/server-session";
+import { readFoundationMySlots, type FoundationMySlots } from "@/lib/foundation/billing-runtime";
+import { readPostingAllowance, restoredPostingPlanInfo } from "@/lib/foundation/posting-allowance";
+import { readDashboardSidebarBadges } from "@/lib/dashboard/sidebar-badges";
 
 export const metadata = {
-  title: "Billing & Plans",
+  title: "Plans and billing",
   description:
     "View your posting slots, manage billing, and choose a once-off plan on VerifyMzansi.",
 };
 
 export const dynamic = "force-dynamic";
 
+/**
+ * The member's running slots, and whether their free first post is still
+ * there to use. Null when they cannot be read: the page then shows the plans
+ * and the free-post banner, as before.
+ */
+async function readMyBilling(): Promise<{
+  slots: FoundationMySlots["slots"];
+  freePostAvailable: boolean;
+} | null> {
+  try {
+    const { api } = await readFoundationServerSession();
+    const [mine, allowance] = await Promise.all([
+      readFoundationMySlots(api),
+      readPostingAllowance(api, "MZANSI_MARKET"),
+    ]);
+    return {
+      slots: mine.slots,
+      freePostAvailable: restoredPostingPlanInfo(allowance).freePostAvailable,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export default async function BillingPage() {
   // The trial policy shows its fixed defaults (DEFAULT_COMMERCIAL_SETTINGS.trials).
-  const [catalog, vatStatus] = await Promise.all([getCommercialCatalog(), readVatStatusWording()]);
+  const [catalog, vatStatus, mine, badges] = await Promise.all([
+    getCommercialCatalog(),
+    readVatStatusWording(),
+    readMyBilling(),
+    readDashboardSidebarBadges(),
+  ]);
   const trustConfig = getTrustPublicConfig();
 
+  // Inside the dashboard's own frame (sidebar and phone menu), as every other
+  // page the dashboard sidebar opens.
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header isAuthenticated />
-      <main id="main-content" className="flex-1 scroll-mt-24 bg-background">
-        <BrandSurface as="section">
-          <div className="container-page pb-9 pt-6 sm:pb-11 sm:pt-8">
-            <PageHeader
-              title="Choose your plan"
-              description="Individual slots, Multi-listing packages, and Business Sponsors — paid once via Ozow, never auto-renewing."
-              breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Billing" }]}
-              tone="inverse"
-            />
-          </div>
-        </BrandSurface>
+    <DashboardShell initialBadges={badges}>
+      <div className="space-y-8">
+        <PageHeader
+          title="Plans and billing"
+          description="Individual slots, Multi-listing packages, and Business Sponsors — paid once via Ozow, never auto-renewing."
+          breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Plans and billing" }]}
+        />
 
-        <div className="container-page space-y-10 py-8 sm:py-10">
-          <TrialPolicy variant="banner" />
+        {mine ? <CurrentSlotsSummary slots={mine.slots} /> : null}
 
-          <PricingOffers offers={catalog.retail} onSale={catalog.onSale} renewalNote />
+        {/* The free first post only while the member can still use it. */}
+        {mine === null || mine.freePostAvailable ? <TrialPolicy variant="banner" /> : null}
 
-          <BillingFaq
-            merchantName={trustConfig.ozowMerchantName}
-            vatStatus={vatStatus ?? undefined}
-          />
-        </div>
-      </main>
-      <Footer />
-    </div>
+        <PricingOffers offers={catalog.retail} onSale={catalog.onSale} renewalNote />
+
+        <BillingFaq
+          merchantName={trustConfig.ozowMerchantName}
+          vatStatus={vatStatus ?? undefined}
+        />
+      </div>
+    </DashboardShell>
   );
 }

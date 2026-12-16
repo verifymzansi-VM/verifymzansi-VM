@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyDashboardExpiryStatus,
   buildDashboardItems,
+  bulkActionsForItem,
   countExpiringSoon,
   groupDashboardItems,
   isLiveEvent,
@@ -133,5 +134,23 @@ describe("isLiveEvent and countExpiringSoon", () => {
       [event("e1", "live", { end_date: soon })]
     );
     expect(countExpiringSoon(items, 7, now)).toBe(2);
+  });
+});
+
+describe("bulkActionsForItem", () => {
+  const post = (status: string, extra: Partial<DashboardItem> = {}) =>
+    ({ status, source: "listing", status_reason: null, promotion_type: null, ...extra }) as const;
+
+  it("offers only the bulk actions that apply to the post's state", () => {
+    expect(bulkActionsForItem(post("live"))).toEqual(["pause", "mark_sold"]);
+    expect(bulkActionsForItem(post("live", { source: "business" }))).toEqual(["pause"]);
+    expect(bulkActionsForItem(post("expired"))).toEqual(["reactivate"]);
+    expect(
+      bulkActionsForItem(post("expired", { source: "promotion", promotion_type: "event" }))
+    ).toEqual([]);
+    expect(bulkActionsForItem(post("draft"))).toEqual(["send_for_review"]);
+    expect(bulkActionsForItem(post("rejected"))).toEqual(["send_for_review"]);
+    expect(bulkActionsForItem(post("rejected"), true)).toEqual([]);
+    expect(bulkActionsForItem(post("pending_review"))).toEqual([]);
   });
 });

@@ -357,6 +357,8 @@ describe("Dashboard listings page", () => {
     expect(document.querySelector('a[href="/post/edit-business/business-pending"]')).toBeNull();
 
     expect(screen.getAllByRole("button", { name: "Resubmit" })).toHaveLength(3);
+    // A live Market item: the link says what the check gives, not a buyer's viewing.
+    expect(screen.getByRole("link", { name: "Get Viewed badge" })).toBeInTheDocument();
     expect(screen.getAllByText(/Edit your content then resubmit for review/i)).toHaveLength(3);
   });
 
@@ -407,5 +409,10 @@ describe("Dashboard listings page", () => {
     expect(screen.getByText("Replaced")).toBeInTheDocument();
     expect(screen.getByText(/You posted a corrected copy/)).toBeInTheDocument();
     expect(screen.getByText(/Will be deleted on/)).toBeInTheDocument();
+    // The replaced copy is kept for the record: it is not sent for review again.
+    expect(screen.queryByRole("button", { name: "Resubmit" })).toBeNull();
+    // A business card's Verify link; Market items say what the check gives.
+    expect(screen.getByRole("link", { name: "Verify" })).toBeInTheDocument();
+    expect(screen.queryByText("Book a viewing")).toBeNull();
   });
 });

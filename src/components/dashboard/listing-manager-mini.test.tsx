@@ -148,4 +148,21 @@ describe("ListingManagerMini", () => {
     );
     expect(screen.getByText(/Showing Mzansi Market posts only/)).toBeInTheDocument();
   });
+
+  it("marks a rejected post replaced by a corrected copy as Replaced, with nothing to fix", () => {
+    const now = new Date().toISOString();
+    render(
+      <ListingManagerMini
+        posts={[
+          { id: "old", title: "Day One Fest", status: "rejected", replaced: true, created_at: now },
+          { id: "other", title: "Lamp", status: "rejected", created_at: now },
+        ]}
+      />
+    );
+    expect(screen.getByText("Replaced")).toBeInTheDocument();
+    // Only the post still to fix has a Fix button.
+    expect(screen.getAllByRole("link", { name: /Fix/ })).toHaveLength(1);
+    // The Rejected filter counts only the post still to fix.
+    expect(screen.getByRole("button", { name: /Rejected/ })).toHaveTextContent("Rejected1");
+  });
 });

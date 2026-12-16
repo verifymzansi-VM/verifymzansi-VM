@@ -921,7 +921,8 @@ export default function ProfilePage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="displayName" className="flex items-center gap-1.5">
-                    Display Name *
+                    {/* A locked name cannot be edited, so it is not marked required. */}
+                    {isNameLocked ? "Display Name" : "Display Name *"}
                     {isNameLocked && (
                       <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Locked" />
                     )}
@@ -1234,20 +1235,23 @@ export default function ProfilePage() {
                 </>
               )}
 
-              <Separator />
-
-              {/* Forgot password link */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium">Forgot password?</p>
-                  <p className="text-xs text-muted-foreground">
-                    Reset via email if you can&apos;t remember it.
-                  </p>
-                </div>
-                <Button asChild variant="outline" size="sm" className="h-11">
-                  <Link href="/forgot-password">Reset Password</Link>
-                </Button>
-              </div>
+              {/* Forgot password link: only an account with a password can reset one. */}
+              {isPasswordAccount && (
+                <>
+                  <Separator />
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium">Forgot password?</p>
+                      <p className="text-xs text-muted-foreground">
+                        Reset via email if you can&apos;t remember it.
+                      </p>
+                    </div>
+                    <Button asChild variant="outline" size="sm" className="h-11">
+                      <Link href="/forgot-password">Reset Password</Link>
+                    </Button>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

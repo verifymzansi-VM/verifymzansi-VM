@@ -1,5 +1,6 @@
 /** @vitest-environment node */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextBookableDay } from "@/test/bookable-day";
 import { NextRequest, NextResponse } from "next/server";
 import { GET as read } from "./route";
 import { POST as preview } from "./cipc/preview/route";
@@ -96,7 +97,7 @@ describe("owner business-verification routes on foundation", () => {
     const options = routeOptions();
     expect(options).toMatchObject({ mutate: true, successStatus: 201 });
     rpc.mockResolvedValue({ data: { caseId, status: "pending" }, error: null });
-    const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
+    const hour = nextBookableDay() + "T08:00:00.000Z";
     const visit = {
       method: "visit",
 

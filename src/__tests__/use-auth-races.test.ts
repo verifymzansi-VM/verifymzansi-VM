@@ -34,6 +34,11 @@ vi.mock("@/lib/foundation/restored-profile", () => ({
   restoredAccountProfile: (account: { account_id: string }) => ({
     user_id: account.account_id,
     display_name: account.account_id,
+    // The account "verified" stands for one whose ID, phone and place are checked.
+    account_verification_status: account.account_id === "verified" ? "verified" : "incomplete",
+    account_status: "active",
+    strikes: 0,
+    legal_hold: false,
   }),
 }));
 
@@ -74,6 +79,14 @@ describe("auth session request races", () => {
       authChanged = callback;
       return { data: { subscription: { unsubscribe: vi.fn() } } };
     });
+  });
+
+  it("gives a verified member the ID reviewed trust level the header reads", async () => {
+    getUser.mockResolvedValue({ data: { user: user("verified") } });
+    fetchFoundationAccountSession.mockResolvedValue(account("verified"));
+    renderHook(() => useAuth());
+    await waitFor(() => expect(useAuthStore.getState().user?.id).toBe("verified"));
+    expect(useAuthStore.getState().trustLevel).toBe(3);
   });
 
   it("cannot restore a user when an earlier lookup completes after sign-out", async () => {
@@ -120,7 +133,7 @@ describe("auth session request races", () => {
       oldAccount.resolve(account("old"));
     });
     expect(useAuthStore.getState().user?.id).toBe("new");
-    expect(useAuthStore.getState().profile).toEqual({ user_id: "new", display_name: "new" });
+    expect(useAuthStore.getState().profile).toMatchObject({ user_id: "new", display_name: "new" });
   });
 
   describe("a session that owes the second sign-in step", () => {

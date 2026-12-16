@@ -15507,6 +15507,25 @@
       ]
     },
     {
+      "id": "LIM-APP-post-bulk-delete",
+      "title": "My posts bulk Delete: at most 20 posts at a time (deletes share the 30 per minute posts:action limit)",
+      "value": 20,
+      "unit": "posts",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "src/lib/posting/post-bulk-client.ts",
+          "contains": "export const POST_BULK_DELETE_LIMIT = 20;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/components/listings/post-bulk-actions.test.tsx"
+        }
+      ]
+    },
+    {
       "id": "LIM-APP-content-bulk",
       "title": "Request body cap for /api/content/bulk",
       "value": 8192,
@@ -16806,8 +16825,8 @@
     },
     {
       "file": "database/foundation/current/functions/internal/get_my_post_performance.sql",
-      "contains": "order by detail_views + contacts desc, appearances desc, id limit 10) t), '[]'::jsonb),",
-      "reason": "display cap: the Performance page lists the owner's 10 busiest posts (the restored page shows 10)"
+      "contains": "order by detail_views + contacts desc, appearances desc, id limit 500) t), '[]'::jsonb),",
+      "reason": "display cap: the Performance page lists every live post of the owner plus any with activity, at most 500 (the reader in src/lib/foundation/post-performance.ts accepts 500)"
     },
     {
       "file": "src/lib/presentation/storefront.ts",

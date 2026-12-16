@@ -341,19 +341,38 @@ test.describe("Video posts", () => {
           element.seekable.length ? element.seekable.end(element.seekable.length - 1) : 0
         );
         expect(seekable).toBeGreaterThanOrEqual(target);
+        // WebKit on Linux (GStreamer) sometimes drops a seek asked for while it
+        // is still buffering: no "seeked" ever comes. Ask again, up to three
+        // times, and accept the seek once the video sits at the new position.
         await video.evaluate(
           (element: HTMLVideoElement, to: number) =>
             new Promise<void>((resolve, reject) => {
-              const timer = setTimeout(() => reject(new Error("seek timed out")), 15_000);
-              element.addEventListener(
-                "seeked",
-                () => {
-                  clearTimeout(timer);
-                  resolve();
-                },
-                { once: true }
-              );
-              element.currentTime = to;
+              let tries = 0;
+              let retry: ReturnType<typeof setTimeout> | undefined;
+              const done = () => {
+                clearTimeout(retry);
+                clearTimeout(timer);
+                element.removeEventListener("seeked", onSeeked);
+                resolve();
+              };
+              const onSeeked = () => {
+                if (Math.abs(element.currentTime - to) < 0.5 || element.currentTime > to) done();
+              };
+              const ask = () => {
+                tries += 1;
+                element.currentTime = to;
+                retry = setTimeout(() => {
+                  if (!element.seeking && element.currentTime >= to - 0.5) done();
+                  else if (tries < 3) ask();
+                }, 5_000);
+              };
+              const timer = setTimeout(() => {
+                clearTimeout(retry);
+                element.removeEventListener("seeked", onSeeked);
+                reject(new Error("seek timed out"));
+              }, 20_000);
+              element.addEventListener("seeked", onSeeked);
+              ask();
             }),
           target
         );

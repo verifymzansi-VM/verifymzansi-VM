@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useCallback } from "react";
+import { computeTrustLevel } from "@/lib/constants/trust-scale";
 import { useAuthStore } from "@/stores/auth-store";
 import { readAccountVerificationStatus } from "@/lib/account/compat";
 import { hasAuthSessionCookie } from "@/lib/supabase/auth-session-cookie";
@@ -222,7 +223,16 @@ async function fetchAuthUserShared(options?: { force?: boolean }): Promise<void>
       }
       const nextProfile = restoredAccountProfile(account, authUser, verification);
       const latest = useAuthStore.getState();
-      latest.setTrustLevel(0);
+      // The header's "Get verified" or ID reviewed badge reads this: the same
+      // trust level the dashboard works out from the same verification facts.
+      latest.setTrustLevel(
+        computeTrustLevel(
+          nextProfile.account_verification_status,
+          undefined,
+          nextProfile.account_status,
+          { strikes: nextProfile.strikes ?? 0, legalHold: nextProfile.legal_hold ?? false }
+        )
+      );
       latest.setUser({
         id: account.account_id,
         email: account.email ?? "",

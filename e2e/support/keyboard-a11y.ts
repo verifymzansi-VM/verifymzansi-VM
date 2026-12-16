@@ -42,6 +42,17 @@ async function expectFocusReturnsAfterEscape(page: Page, opener: Locator) {
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  // Let the 200 ms opening animation finish first. Escape pressed while it
+  // still ran sometimes left the closed dialog on screen in Linux WebKit (its
+  // closing animation never reported an end), failing only on the advisory
+  // WebKit runs; a person cannot press Escape inside that first frame anyway.
+  await dialog.evaluate((element) =>
+    Promise.all(
+      element
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.finished.catch(() => {}))
+    )
+  );
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
