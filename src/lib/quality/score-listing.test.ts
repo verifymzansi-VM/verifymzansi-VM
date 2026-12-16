@@ -88,6 +88,18 @@ describe("scoreListingQuality", () => {
     );
   });
 
+  it("counts a video as media, as its cover frame becomes the first photo", () => {
+    const videoOnly = scoreListingQuality({ ...good, photos: [], videoCount: 1 });
+    const onePhoto = scoreListingQuality({ ...good, photos: [good.photos[0]] });
+    expect(videoOnly.issues.map((issue) => issue.code)).not.toContain("no_photos");
+    expect(videoOnly.issues.map((issue) => issue.code)).toContain("few_photos");
+    expect(videoOnly.score).toBe(onePhoto.score);
+    const none = scoreListingQuality({ ...good, photos: [] });
+    expect(none.issues.find((issue) => issue.code === "no_photos")?.message).toBe(
+      "Add at least one clear photo or video."
+    );
+  });
+
   it("normalises titles for duplicate detection", () => {
     expect(normaliseTitle("  Samsung 55-inch  Smart TV! ")).toBe("samsung 55 inch smart tv");
   });

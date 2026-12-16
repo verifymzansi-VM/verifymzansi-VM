@@ -14,6 +14,11 @@ export interface QualityInput {
   photos?: ReadonlyArray<string | null | undefined> | null;
   /** Photos chosen but not uploaded yet (posting wizard). */
   pendingPhotoCount?: number;
+  /**
+   * Videos on the post, saved or chosen. A post with only a video gets the
+   * video's cover frame as its first photo, so the video counts as one photo.
+   */
+  videoCount?: number;
   /** Other titles by the same owner in the last 30 days (for duplicate detection). */
   recentOwnerTitles?: ReadonlyArray<string>;
   /** Photo URLs already used by the owner's other live posts. */
@@ -98,8 +103,9 @@ export function scoreListingQuality(input: QualityInput): QualityResult {
     add("missing_category", "warning", 10, "Choose a category so people can find this.");
   if (!input.location) add("missing_location", "warning", 10, "Add a town or city.");
 
-  const photoCount = photos.length + (input.pendingPhotoCount ?? 0);
-  if (photoCount === 0) add("no_photos", "warning", 15, "Add at least one clear photo.");
+  const imageCount = photos.length + (input.pendingPhotoCount ?? 0);
+  const photoCount = imageCount === 0 && (input.videoCount ?? 0) > 0 ? 1 : imageCount;
+  if (photoCount === 0) add("no_photos", "warning", 15, "Add at least one clear photo or video.");
   else if (photoCount < 3)
     add("few_photos", "info", 5, "Posts with 3 or more photos get more interest.");
   if (photos.some((url) => !/^https:\/\//i.test(url)))

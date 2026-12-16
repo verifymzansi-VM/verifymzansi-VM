@@ -1133,6 +1133,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
         category: item.category,
         location: item.location_city,
         photos: item.photos,
+        videoCount: item.videos?.length ?? 0,
         recentOwnerTitles: item.owner_recent_titles,
         ownerPhotoUrls: item.owner_photo_urls,
       })
