@@ -14,6 +14,7 @@ import {
   Scale,
   ShieldCheck,
   Trash2,
+  X,
 } from "lucide-react";
 import { BrandShield } from "@/components/shared/brand-shield";
 import { TrustPatchArt } from "@/components/trust/trust-patch";
@@ -155,77 +156,146 @@ export function StatusCallout({
   );
 }
 
-/* ── Step card ─────────────────────────────────────────────────────────── */
+/* ── Full-screen flow ──────────────────────────────────────────────────── */
 
+const FLOW_STEP_NAMES = ["Phone", "ID", "Selfie", "Area"] as const;
+
+/**
+ * Get verified, one screen at a time, in the style of the Didit check: one
+ * card (the whole screen on a phone, a centred card on a computer) with a
+ * slim progress line at the top, one question in the middle and the action
+ * at the bottom, so nothing needs scrolling. No site header, menus or panels.
+ */
+export function VerificationFlowShell({
+  stepNumber,
+  closeHref,
+  children,
+}: {
+  /** The step on screen (1 to 4); none while the page loads. */
+  stepNumber?: number;
+  closeHref: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-full-screen-popup
+      className="flex min-h-dvh justify-center bg-background sm:items-center sm:bg-muted/60 sm:p-6"
+    >
+      <div className="flex min-h-dvh w-full flex-col bg-background sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:min-h-[min(720px,calc(100dvh-3rem))] sm:max-w-[440px] sm:overflow-hidden sm:rounded-[28px] sm:border sm:border-border/70 sm:shadow-xl">
+        <header className="flex shrink-0 items-center gap-2 px-3 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <span aria-hidden="true" className="h-11 w-11 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+            {stepNumber !== undefined && (
+              <div className="flex w-full max-w-44 gap-1" aria-hidden="true">
+                {FLOW_STEP_NAMES.map((name, index) => (
+                  <span
+                    key={name}
+                    className={cn(
+                      "h-[3px] flex-1 rounded-full transition-colors",
+                      index < stepNumber ? "bg-brand-green-600" : "bg-muted"
+                    )}
+                  />
+                ))}
+              </div>
+            )}
+            <h1
+              id="verification-title"
+              className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground"
+            >
+              {stepNumber !== undefined
+                ? `Step ${stepNumber} of ${FLOW_STEP_NAMES.length} · ${FLOW_STEP_NAMES[stepNumber - 1]}`
+                : "Get verified"}
+            </h1>
+          </div>
+          <Link
+            href={closeHref}
+            prefetch={false}
+            aria-label="Close and go back to VerifyMzansi"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </Link>
+        </header>
+        <main
+          id="main-content"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 sm:px-7"
+        >
+          {children}
+        </main>
+        <p className="flex shrink-0 items-center justify-center gap-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 text-[11px] text-muted-foreground">
+          Secured by
+          <BrandShield className="h-3.5 w-3.5" />
+          <span className="font-semibold text-foreground">VerifyMzansi</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ── One screen of a step ──────────────────────────────────────────────── */
+
+/**
+ * One screen: an icon, a short title and one line in the middle, the fields
+ * under it, and the step's actions pinned to the bottom of the card.
+ */
 export function StepCard({
   id,
   stepNumber,
-  totalSteps = 4,
   title,
+  screenTitle,
   icon: Icon,
+  art,
   why,
   children,
   className,
 }: {
   id: string;
   stepNumber: number;
-  totalSteps?: number;
+  /** The step's name ("ID details"): the heading's accessible name keeps it. */
   title: string;
+  /** What this screen asks ("Your names"), shown instead of the step's name. */
+  screenTitle?: string;
   icon: IconType;
-  /** One short reassurance line, specific to this step. */
-  why: ReactNode;
+  /** Shown instead of the icon (a partner's logo on its own screen). */
+  art?: ReactNode;
+  /** One short line under the title. */
+  why?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
+  const shown = screenTitle ?? title;
   return (
-    <section aria-labelledby={id} className={cn("surface-card overflow-hidden", className)}>
-      <div className="p-4 pb-3 sm:p-6 sm:pb-4">
-        <div className="flex items-center gap-3.5 sm:gap-4">
+    <section aria-labelledby={id} className={cn("flex flex-1 flex-col pt-4", className)}>
+      <div className="flex flex-col items-center text-center">
+        {art ?? (
           <span
             aria-hidden="true"
-            className="area-market-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl sm:h-12 sm:w-12"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-green-600/10 text-link dark:bg-muted"
           >
-            <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
+            <Icon className="h-7 w-7" />
           </span>
-          <div className="min-w-0">
-            {/* The accessible name stays "Step N: Title" — e2e journeys find steps by it. */}
-            <h2 id={id} aria-label={`Step ${stepNumber}: ${title}`} className="font-body">
-              <span className="block text-xs font-semibold text-link sm:text-sm">
-                Step {stepNumber} of {totalSteps}
-              </span>{" "}
-              <span className="mt-0.5 block font-display text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">
-                {title}
-              </span>
-            </h2>
-          </div>
-        </div>
-        <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-muted-foreground">
-          <Lock className="mt-1 h-4 w-4 shrink-0 text-link" aria-hidden="true" />
-          {why}
-        </p>
+        )}
+        {/* The accessible name starts "Step N: Title" — e2e journeys find steps by it. */}
+        <h2
+          id={id}
+          aria-label={`Step ${stepNumber}: ${title}${screenTitle ? `. ${screenTitle}` : ""}`}
+          className="mt-3 font-display text-2xl font-bold leading-tight tracking-tight text-foreground"
+        >
+          {shown}
+        </h2>
+        {why && <p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground">{why}</p>}
       </div>
-      <div className="space-y-5 border-t border-border/60 p-4 sm:p-6">{children}</div>
+      <div className="mt-5 flex flex-1 flex-col gap-4">{children}</div>
     </section>
   );
 }
 
-/** Label + hint pair for a group of inputs inside a step. */
-export function FieldGroupHeading({ title, hint }: { title: string; hint?: ReactNode }) {
-  return (
-    <div>
-      <h3 className="font-body text-sm font-semibold text-foreground">{title}</h3>
-      {hint && <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-/** Back / primary action row. Stacks on phones so the primary action is full-width. */
+/**
+ * The step's actions, at the bottom of the card: the main action full width
+ * on top, going back under it.
+ */
 export function StepActions({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
-      {children}
-    </div>
-  );
+  return <div className="mt-auto flex flex-col-reverse gap-2 pb-1 pt-4">{children}</div>;
 }
 
 /* ── Aside panels ──────────────────────────────────────────────────────── */

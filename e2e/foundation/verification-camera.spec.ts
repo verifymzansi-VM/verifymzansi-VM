@@ -178,6 +178,8 @@ test.describe("verification wizard with the camera", () => {
     await page.locator("#idNumber").fill(syntheticIdNumber());
     await expect(page.getByText(/id number valid/i)).toBeVisible();
 
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+
     await page
       .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
       .check();
@@ -243,7 +245,7 @@ test.describe("verification wizard with the camera", () => {
     await page.route("**/vendor/mediapipe/**", (route) => route.abort());
     await page.getByRole("button", { name: /open camera/i }).click();
     await expect(page.locator("video")).toBeVisible({ timeout: 20_000 });
-    const selfieDialog = page.getByRole("dialog", { name: "Selfie verification" });
+    const selfieDialog = page.getByRole("dialog", { name: "Take a selfie" });
     await expect(selfieDialog).toBeVisible();
     const bounds = await selfieDialog.boundingBox();
     const viewport = page.viewportSize()!;

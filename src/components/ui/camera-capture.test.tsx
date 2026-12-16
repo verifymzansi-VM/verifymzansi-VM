@@ -129,7 +129,7 @@ describe("full-screen selfie session", () => {
     mockGetUserMedia.mockResolvedValueOnce(createMockStream());
     render(<CameraCapture onCapture={vi.fn()} facingMode="user" requireLiveness />);
     await clickOpenCamera();
-    expect(await screen.findByRole("dialog", { name: "Selfie verification" })).toBeVisible();
+    expect(await screen.findByRole("dialog", { name: "Take a selfie" })).toBeVisible();
     await waitFor(() => expect(livenessMocks.start).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "Close camera" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

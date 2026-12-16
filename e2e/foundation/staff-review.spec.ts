@@ -496,6 +496,7 @@ test.describe("staff review with an authenticator", () => {
         await page.getByLabel("Surname (as on your ID)").fill(member.lastName);
         await page.getByLabel("13-digit SA ID number").fill(member.idNumber);
         await expect(page.getByText("ID number valid")).toBeVisible();
+        await page.getByRole("button", { name: "Continue", exact: true }).click();
         await page
           .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
           .check();
@@ -505,7 +506,7 @@ test.describe("staff review with an authenticator", () => {
         await expect
           .poll(() => reply("/api/verification/upload").length, { timeout: 30_000 })
           .toBe(1);
-        await expect(page.getByRole("heading", { name: "Live selfie" })).toBeVisible({
+        await expect(page.getByRole("heading", { name: /step 3: selfie check/i })).toBeVisible({
           timeout: 20_000,
         });
         await takeSelfieForManualReview(page);

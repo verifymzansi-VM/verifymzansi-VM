@@ -1,9 +1,8 @@
 "use client";
 
-import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
 import { type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 /** A viewport-sized camera surface, including on browsers without Fullscreen API support. */
 export function SelfieCameraDialog({
@@ -34,26 +33,24 @@ export function SelfieCameraDialog({
             onRestoreFocus();
           }}
         >
-          <header className="col-span-2 flex shrink-0 items-center gap-3 px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-green-500/15">
-              <ShieldCheck className="h-5 w-5 text-brand-green-300" aria-hidden />
-            </span>
-            <div className="flex-1">
-              <Dialog.Title className="font-body text-base font-semibold">
-                {documentTitle ?? "Selfie verification"}
-              </Dialog.Title>
-              <Dialog.Description className="text-xs text-white/70">
-                {documentTitle
-                  ? "Fit all four corners in the frame. Hold still for automatic capture."
-                  : "Follow the guide. Your photo is taken automatically."}
-              </Dialog.Description>
-            </div>
+          <header className="col-span-2 flex shrink-0 items-start gap-2 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <Dialog.Close
               aria-label="Close camera"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             >
-              <X className="h-5 w-5" aria-hidden="true" />
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </Dialog.Close>
+            <div className="min-w-0 flex-1 pt-2 text-center">
+              <Dialog.Title className="font-body text-lg font-semibold">
+                {documentTitle ?? "Take a selfie"}
+              </Dialog.Title>
+              <Dialog.Description className="mx-auto mt-1 max-w-xs text-xs leading-5 text-white/70">
+                {documentTitle
+                  ? "Good light, all four corners in the frame, no glare."
+                  : "Good light, no glasses or hat. Keep your head in the oval."}
+              </Dialog.Description>
+            </div>
+            <span aria-hidden="true" className="h-11 w-11 shrink-0" />
           </header>
           {children}
         </Dialog.Content>

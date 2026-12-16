@@ -61,7 +61,8 @@ test("Get verified opened from an in-app link is a document load before the chec
   }).toPass({ timeout: 20_000 });
   await item.click();
 
-  const start = page.getByRole("button", { name: /Start ID check/ });
+  // The automatic route opens on its names screen, before the check's consent.
+  const start = page.getByRole("button", { name: "Continue to the ID check" });
   await expect(start).toBeVisible({ timeout: 30_000 });
   expect(new URL(page.url()).pathname).toBe("/verification");
   // The page is now a document load of /verification (the one reload after

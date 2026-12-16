@@ -160,13 +160,25 @@ async function postFromCheckFrame(origin: string, data: unknown, fromFrame = tru
   });
 }
 
+/**
+ * The Didit route's first screen (names) or its start screen: either shows
+ * the member is on the independent check's route.
+ */
+const CHECK_ROUTE = /Start ID check|Continue to the ID check/i;
+
 /** Takes a photo with the (stand-in) camera on the current step. */
 async function takeCameraPhoto() {
   fireEvent.click(await screen.findByRole("button", { name: /Take test photo/i }));
 }
 
-/** Ticks the staff route's consent box on the ID step. */
+/**
+ * Goes on from the ID details screen to the staff route's consent screen (its
+ * own screen since the one-question-per-screen flow) and ticks the box.
+ */
 function agreeToStaffReview() {
+  if (!screen.queryByRole("checkbox", { name: /staff compare my selfie/i })) {
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  }
   fireEvent.click(screen.getByRole("checkbox", { name: /staff compare my selfie/i }));
 }
 
@@ -614,7 +626,10 @@ describe("VerificationPage", () => {
     expect(
       screen.getAllByText(/Your selfie was not accepted\. Retake a clear selfie/i).length
     ).toBeGreaterThan(0);
-    expect(screen.getByLabelText(/Your area: saved/i)).toBeInTheDocument();
+    // The saved area is kept: the flow opens on the selfie, not the area step.
+    expect(
+      screen.queryByRole("heading", { name: /Step 4: Confirm your province and city/i })
+    ).not.toBeInTheDocument();
   });
 
   it("returns to pending status after resubmitting selfie when location is already approved", async () => {
@@ -1131,6 +1146,9 @@ describe("VerificationPage", () => {
       target: { value: "8001015009087" },
     });
     expect(screen.queryByText("Take test photo")).toBeNull();
+    // The consent is the next screen, after the details.
+    expect(screen.queryByRole("checkbox", { name: /staff compare my selfie/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     const consent = screen.getByRole("checkbox", { name: /staff compare my selfie/i });
     expect(consent).not.toBeChecked();
@@ -1187,7 +1205,7 @@ describe("VerificationPage", () => {
     ).toBeInTheDocument();
 
     // Without the details, the phone link is not made.
-    expect(screen.getByRole("button", { name: "Select your ID type" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Continue on your phone/i })).toBeNull();
     expect(
       fetchCalls().some(([input]) => String(input).includes("/api/verification/handoff"))
@@ -1203,6 +1221,7 @@ describe("VerificationPage", () => {
       target: { value: "8001015009087" },
     });
     // Without the consent for staff to compare the photos, no phone link either.
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("button", { name: "Select your ID type" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Continue on your phone/i })).toBeNull();
     expect(
@@ -1270,11 +1289,9 @@ describe("VerificationPage", () => {
         ).toBe(true)
       );
       expect(screen.getByLabelText(/13-digit SA ID number/i)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Select your ID type" })).toBeDisabled();
-      expect(
-        screen.getByText(/Our team checks your ID, usually within 1–2 working days/i)
-      ).toBeTruthy();
-      expect(screen.queryByRole("button", { name: /Start ID check/i })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+      expect(screen.getByText(/photograph it and take a selfie for staff review/i)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: CHECK_ROUTE })).not.toBeInTheDocument();
       expect(screen.queryByText(/independent verification/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/isn't available right now/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/kept until 5 years/i)).not.toBeInTheDocument();
@@ -1292,21 +1309,24 @@ describe("VerificationPage", () => {
       statusResponse = phoneDone();
       withAvailability({ route: "automatic", reason: null, check: null });
       render(<VerificationPage />);
-      const start = await screen.findByRole("button", { name: /Start ID check/i });
+      const toCheck = await screen.findByRole("button", { name: "Continue to the ID check" });
       expect(screen.queryByLabelText(/13-digit SA ID number/i)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Take test photo/i })).not.toBeInTheDocument();
-      expect(screen.getByText(/kept until 90 days after you close your account/i)).toBeTruthy();
-      expect(screen.getByText(/held in Ireland \(European Union\)/i)).toBeTruthy();
-      expect(screen.getByRole("link", { name: /Verification Privacy Notice/i })).toHaveAttribute(
-        "href",
-        "https://didit.me/terms/verification-privacy-notice"
-      );
+      expect(toCheck).toBeDisabled();
       fireEvent.change(screen.getByLabelText(/All first names \(as on your ID\)/i), {
         target: { value: "Thando Sipho" },
       });
       fireEvent.change(screen.getByLabelText(/Surname \(as on your ID\)/i), {
         target: { value: "Dlamini" },
       });
+      fireEvent.click(toCheck);
+      const start = screen.getByRole("button", { name: /Start ID check/i });
+      expect(screen.getByText(/kept until 90 days after you close your account/i)).toBeTruthy();
+      expect(screen.getByText(/held in Ireland \(European Union\)/i)).toBeTruthy();
+      expect(screen.getByRole("link", { name: /Verification Privacy Notice/i })).toHaveAttribute(
+        "href",
+        "https://didit.me/terms/verification-privacy-notice"
+      );
       expect(start).toBeDisabled();
       fireEvent.click(start);
       const posts = () =>
@@ -1418,7 +1438,7 @@ describe("VerificationPage", () => {
       expect(screen.queryByLabelText(/13-digit SA ID number/i)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Take test photo/i })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /Try again/i }));
-      expect(await screen.findByRole("button", { name: /Start ID check/i })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: CHECK_ROUTE })).toBeTruthy();
       expect(screen.queryByText(/The ID step didn't load/i)).not.toBeInTheDocument();
     });
 
@@ -1443,7 +1463,7 @@ describe("VerificationPage", () => {
         fireEvent.click(await screen.findByRole("button", { name: /^Back$/i }));
         expect(await screen.findByText(/Your ID is verified/i)).toBeTruthy();
         expect(screen.queryByText(/A person will check your ID/i)).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: /Start ID check/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: CHECK_ROUTE })).not.toBeInTheDocument();
         unmount();
       }
     });
@@ -1457,7 +1477,7 @@ describe("VerificationPage", () => {
       });
       render(<VerificationPage />);
       // Shown at once, then the steps read for this result show no accepted ID.
-      expect(await screen.findByRole("button", { name: /Start ID check/i })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: CHECK_ROUTE })).toBeTruthy();
       expect(screen.queryByText(/Your ID is verified/i)).not.toBeInTheDocument();
     });
 
@@ -1514,7 +1534,7 @@ describe("VerificationPage", () => {
       expect(await screen.findByText(/A person will check your ID/i)).toBeTruthy();
       expect(screen.getByRole("button", { name: /Meanwhile, add your location/i })).toBeTruthy();
       await waitFor(() => expect(statusReads()).toBeGreaterThan(before));
-      expect(screen.queryByRole("button", { name: /Start ID check/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: CHECK_ROUTE })).not.toBeInTheDocument();
     });
 
     it("keeps the last good answer when a later read is refused (429)", async () => {
@@ -1562,7 +1582,7 @@ describe("VerificationPage", () => {
           )
         );
         expect(screen.getByText(/Loading the ID step/i)).toBeTruthy();
-        expect(screen.queryByRole("button", { name: /Start ID check/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: CHECK_ROUTE })).not.toBeInTheDocument();
         expect(
           fetchCalls().some(
             ([input, init]) =>
@@ -1598,7 +1618,7 @@ describe("VerificationPage", () => {
       };
       const statusReads = () =>
         fetchCalls().filter(([input]) => String(input).includes("/api/verification/status")).length;
-      const startButton = () => screen.queryByRole("button", { name: /Start ID check/i });
+      const startButton = () => screen.queryByRole("button", { name: CHECK_ROUTE });
 
       it("never offers Start on an older 'sent back' while the steps cannot be read again", async () => {
         statusResponse = stale();
@@ -1632,7 +1652,7 @@ describe("VerificationPage", () => {
         // Staff really sent this check's submission back: Start is right now.
         statusResponse = stale();
         expect(
-          await screen.findByRole("button", { name: /Start ID check/i }, { timeout: 4_000 })
+          await screen.findByRole("button", { name: CHECK_ROUTE }, { timeout: 4_000 })
         ).toBeTruthy();
         expect(screen.queryByText(/A person will check your ID/i)).not.toBeInTheDocument();
       }, 20_000);
@@ -1665,7 +1685,7 @@ describe("VerificationPage", () => {
         statusResponse = phoneDone();
         withAvailability(withStaff);
         render(<VerificationPage />);
-        expect(await screen.findByRole("button", { name: /Start ID check/i })).toBeTruthy();
+        expect(await screen.findByRole("button", { name: CHECK_ROUTE })).toBeTruthy();
         expect(screen.queryByText(/A person will check your ID/i)).not.toBeInTheDocument();
       });
     });
@@ -1694,7 +1714,7 @@ describe("VerificationPage", () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         await act(() => vi.advanceTimersByTimeAsync(100));
         expect(replace).not.toHaveBeenCalled();
-        expect(screen.queryByRole("button", { name: /Start ID check/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: CHECK_ROUTE })).not.toBeInTheDocument();
       } finally {
         vi.useRealTimers();
         Object.defineProperty(window, "location", { configurable: true, value: realLocation });
