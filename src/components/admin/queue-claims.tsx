@@ -97,7 +97,7 @@ export function ClaimBadge({ type, id }: { type: ClaimItemType; id: string }) {
 }
 
 /** Whole minutes until the claim ends, rounded up; null once it has ended. */
-export function claimMinutesLeft(expiresAt: string, now = Date.now()): number | null {
+function claimMinutesLeft(expiresAt: string, now = Date.now()): number | null {
   const left = Date.parse(expiresAt) - now;
   return Number.isFinite(left) && left > 0 ? Math.ceil(left / 60_000) : null;
 }

@@ -43,7 +43,7 @@ function categoryName(item: ModerationItem) {
 }
 
 /** Where the approved post is live (an approved edit updates the post it edits). */
-export function livePostHref(item: ModerationItem) {
+function livePostHref(item: ModerationItem) {
   const id = item.targetId ?? item.id;
   if (item.area === "MZANSI_MARKET") return `/listing/${id}`;
   if (item.area === "MZANSI_BUSINESS") return `/mzansi-business/${id}`;
