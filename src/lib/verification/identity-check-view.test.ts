@@ -158,6 +158,25 @@ describe("the ID step's view of the independent check", () => {
     ).toEqual({ kind: "manual", fallback: false });
   });
 
+  it("offers neither 'try again' nor 'ask a person' for a banned or already verified ID number", () => {
+    const blocked = {
+      id,
+      status: "declined",
+      decline_reason: "identity_blocked",
+      can_ask_person: false,
+      ask_person_until: "2026-11-25T10:00:00Z",
+      asked_at: null,
+    };
+    expect(identityCheckView(route("automatic", null, blocked))).toEqual({
+      kind: "declined",
+      checkId: id,
+      reason: "identity_blocked",
+      canRetry: false,
+      canAsk: false,
+      askBy: null,
+    });
+  });
+
   it("asks for the result only while a check runs, 4 times a minute", () => {
     expect(identityCheckWaiting({ kind: "frame", url: "x" })).toBe(true);
     expect(identityCheckWaiting({ kind: "checking" })).toBe(true);

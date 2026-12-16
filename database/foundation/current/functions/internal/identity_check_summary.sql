@@ -14,7 +14,8 @@ AS $function$
     'session_url',case when k.status='started' and k.expires_at>statement_timestamp() then k.session_url end,
     'declined_at',k.declined_at,'ask_person_until',k.declined_at+interval '5 days',
     'decline_reason',case when k.status='declined' then case
-      when k.reasons && array['banned','duplicate','high_risk']::text[] then 'not_confirmed'
+      when k.reasons && array['banned','duplicate']::text[] then 'identity_blocked'
+      when 'high_risk'=any(k.reasons) then 'not_confirmed'
       when 'under_18'=any(k.reasons) then 'under_18'
       when k.reasons && array['document_not_accepted','id_number_invalid']::text[] then 'id_unreadable'
       when 'names_differ'=any(k.reasons) then 'names_differ'

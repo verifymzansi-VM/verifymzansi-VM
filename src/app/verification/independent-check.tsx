@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { PartnerLogo } from "@/components/shared/partner-logo";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { isIdentityCheckFrameMessage } from "@/lib/verification/identity-check-frame";
 import {
@@ -626,7 +627,20 @@ const DECLINE_TEXT: Record<DeclineReason, { text: string; tip: string }> = {
     text: "The automatic check couldn't confirm your ID.",
     tip: "If you think this is wrong, ask a person to look again.",
   },
+  // A banned ID number or one verified on another account; never says which.
+  identity_blocked: {
+    text: "These identity details can't be used on VerifyMzansi.",
+    tip: `If you think this is a mistake, contact support at ${SUPPORT_CONTACT_EMAIL}.`,
+  },
 };
+
+/** The tip when a person can no longer be asked (the 5 days passed, or the
+ * decline cannot go to a person): never point to a button that isn't there. */
+const NO_ASK_TIP = `If you think this is wrong, contact support at ${SUPPORT_CONTACT_EMAIL}.`;
+const tipFor = (reason: DeclineReason, canAsk: boolean) =>
+  !canAsk && (reason === "not_confirmed" || reason === "under_18")
+    ? NO_ASK_TIP
+    : DECLINE_TEXT[reason].tip;
 
 const ASK_NOTE = { min: 20, max: 2000 } as const;
 
@@ -743,7 +757,7 @@ export function IndependentCheckDeclined({
     <>
       <StatusCallout tone="attention" title="We couldn’t verify your ID." role="alert">
         <p>{words.text}</p>
-        <p className="text-xs leading-5">{words.tip}</p>
+        <p className="text-xs leading-5">{tipFor(view.reason, view.canAsk)}</p>
       </StatusCallout>
       {asking ? (
         <AskPersonForm

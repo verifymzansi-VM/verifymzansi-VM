@@ -184,6 +184,38 @@ the applied register for the production record.
   and the business check retention suite. Test the full upload and deletion
   cycle with synthetic documents in staging before release.
 
+## Refuse a reused or banned ID number, 16 December 2026
+
+`20261215231500_refuse_reused_identity.sql` is applied (see the applied
+register). Three replaced function bodies; no table, api command, argument or
+grant is added, removed or renamed (expand only).
+
+- **Refused at upload.** `internal.assess_identity_upload` answers
+  `blocked: true` for an ID number verified on another account, as it already
+  did for a banned one. The manual and phone-camera uploads then refuse with
+  their one neutral message, so such an upload no longer reaches the staff queue
+  (it used to arrive with only a risk score of 75).
+- **No person for a blocked automatic check.** `internal.identity_check_askable`
+  is false for a decline whose reasons include `banned` or `duplicate`; staff
+  could never accept it.
+- **The member is told to contact support.** `internal.identity_check_summary`
+  gives such a decline `decline_reason` `identity_blocked` (never which of the
+  two). The page shows "These identity details can't be used on VerifyMzansi"
+  with the support address, and no "Try again" or "Ask a person".
+
+Unchanged: accepting a banned or already accepted identity is still refused, one
+active accepted identity per fingerprint, and a declined check's photos are
+deleted 5 days after the decline.
+
+**Order: apply first, then merge the website.** The live website reads an
+unknown `decline_reason` as "not confirmed", so it keeps working in between.
+Read-only preflight:
+`../preflight/20261215231500_refuse_reused_identity.check.sql` (expect one
+summary row reading "refuse reused identity: update not applied; reused or
+banned ID numbers waiting for a person: N"; after: "already applied; ...").
+Rollback: `../rollback/20261215231500_refuse_reused_identity.down.sql`.
+Behaviour test: `scripts/test-foundation-refuse-reused-identity.mjs`.
+
 ## Order, app and social taps, 14 December 2026
 
 `20261214213000_more_tap_types.sql` is applied (see the applied register). Three
@@ -10808,5 +10840,12 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   afterwards both function bodies matched the update's and the three counters
   existed, with grants unchanged. The production fingerprint afterwards matched
   the full replay (except the known schema grant difference).
+- `20261215231500_refuse_reused_identity.sql`: applied 2026-12-16 00:00 UTC;
+  with owner approval, through the Supabase connector in one transaction, before
+  the website that shows the new decline reason (PR #559). The read-only
+  preflight read "refuse reused identity: update not applied" before; afterwards
+  all three function bodies matched the update's, with owners and grants
+  unchanged. The production fingerprint afterwards matched the full replay
+  (except the known schema grant difference).
 
 <!-- applied-register:end -->

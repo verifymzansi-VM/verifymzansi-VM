@@ -33,9 +33,15 @@ export const identityCheckAvailabilitySchema = z
 export type IdentityCheckAvailability = z.infer<typeof identityCheckAvailabilitySchema>;
 
 /** Why an automatic check declined, in the member's words (the database
- * never names a ban, a duplicate or a risk score). */
+ * never names a ban, a duplicate or a risk score: identity_blocked covers a
+ * banned ID number and one verified on another account alike). */
 export type DeclineReason =
-  "id_unreadable" | "names_differ" | "under_18" | "photo_not_matched" | "not_confirmed";
+  | "id_unreadable"
+  | "names_differ"
+  | "under_18"
+  | "photo_not_matched"
+  | "not_confirmed"
+  | "identity_blocked";
 
 export type IdentityCheckView =
   /** Today's camera route; `fallback` adds the picture 08 line. */
@@ -66,6 +72,7 @@ const DECLINE_REASONS: readonly DeclineReason[] = [
   "under_18",
   "photo_not_matched",
   "not_confirmed",
+  "identity_blocked",
 ];
 
 export function identityCheckView(
@@ -109,13 +116,16 @@ export function identityCheckView(
   // instead of the camera route (tryAgain only opens a new automatic check).
   if (latest?.status === "declined" && !latest.asked_at && (!tryAgain || !automatic)) {
     const canAsk = latest.can_ask_person === true;
+    const reason =
+      DECLINE_REASONS.find((known) => known === latest.decline_reason) ?? "not_confirmed";
     if (automatic || canAsk)
       return {
         kind: "declined",
         checkId: latest.id,
-        reason:
-          DECLINE_REASONS.find((reason) => reason === latest.decline_reason) ?? "not_confirmed",
-        canRetry: automatic,
+        reason,
+        // Another attempt with a banned or already verified ID number is
+        // declined again (and paid for): the member contacts support instead.
+        canRetry: automatic && reason !== "identity_blocked",
         canAsk,
         askBy: canAsk ? (latest.ask_person_until ?? null) : null,
       };
