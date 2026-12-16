@@ -253,7 +253,8 @@ export function PostCreateClient({
         </Alert>
       )}
 
-      <div className="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Cards fit their words: stretched to the screen height, the buttons sat far below. */}
+      <div className="grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {POST_OPTIONS.map((option, index) => {
           const OptionIcon = option.icon;
           const headingId = `post-option-${option.id}`;
