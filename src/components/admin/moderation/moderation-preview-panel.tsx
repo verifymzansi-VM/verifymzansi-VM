@@ -26,7 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { VideoWithPoster } from "@/components/ui/video-with-poster";
-import { formatZAR, formatRelativeTime } from "@/lib/utils/format";
+import { formatZAR } from "@/lib/utils/format";
 import { formatVideoLength, formatVideoLimit } from "@/lib/media/video-length";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
@@ -34,6 +34,9 @@ import { cn } from "@/lib/utils";
 import { getContentEditChanges, type ContentEditChange } from "@/lib/content-edit-diff";
 import { PAYMENT_METHOD_LABELS } from "@/lib/forms/business-form";
 import { SubmittedDetails, plainCategoryName } from "./submitted-details";
+import { LinkedText } from "./linked-text";
+import { LiveRelativeTime } from "./live-relative-time";
+import { getListingConditionLabel } from "@/lib/constants/listing-condition";
 import {
   hasBusinessDeliveryAvailable,
   PRIMARY_ORDER_CHANNEL_LABELS,
@@ -70,6 +73,8 @@ export interface ModerationItem {
   video_thumbnail?: string | null;
   price_cents?: number | null;
   price_negotiable?: boolean;
+  /** The listing's condition code, for example "like_new". */
+  condition?: string | null;
   /** How the listing is priced: an amount, free or on request. */
   price_mode?: "amount" | "free" | "on_request" | null;
   location_province?: string;
@@ -210,7 +215,7 @@ function BusinessInfoCard({
 }: {
   icon: React.ReactNode;
   label: string;
-  value: string;
+  value: React.ReactNode;
 }) {
   return (
     <div className="rounded-lg border bg-muted/30 px-3 py-2">
@@ -584,7 +589,11 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
             </div>
           </div>
 
-          {allMedia.length === 0 && !logoUrl ? (
+          {allMedia.length === 0 && !logoUrl && !item.foundation ? (
+            <p className="rounded-xl border border-dashed bg-muted/20 p-4 text-sm text-muted-foreground">
+              Media hidden until you claim
+            </p>
+          ) : allMedia.length === 0 && !logoUrl ? (
             <div
               className="rounded-xl border border-dashed bg-muted/20 p-4"
               data-testid="business-media-empty-state"
@@ -793,7 +802,7 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
           <div className="space-y-1.5">
             <h4 className="text-sm font-semibold">Description</h4>
             <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
-              {item.description}
+              <LinkedText text={item.description} />
             </p>
           </div>
         )}
@@ -923,7 +932,7 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
             <BusinessInfoCard
               icon={<Package className="h-3.5 w-3.5" />}
               label="Submitted"
-              value={formatRelativeTime(item.created_at)}
+              value={<LiveRelativeTime date={item.created_at} />}
             />
             {item.map_directions && (
               <BusinessInfoCard
@@ -1110,6 +1119,9 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
   }
 
   const attributes = item.attributes ?? {};
+  const condition = getListingConditionLabel(
+    item.condition ?? (typeof attributes.condition === "string" ? attributes.condition : null)
+  );
 
   const locationParts = [
     item.location_address,
@@ -1274,7 +1286,10 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
           </div>
         ) : (
           <div className="aspect-video rounded-lg bg-muted flex items-center justify-center">
-            <p className="text-sm text-muted-foreground">No media</p>
+            <p className="text-sm text-muted-foreground">
+              {/* An unclaimed row is a summary: its media is not sent yet. */}
+              {item.foundation ? "No media" : "Media hidden until you claim"}
+            </p>
           </div>
         )}
 
@@ -1298,9 +1313,9 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
                 {plainCategoryName({ ...item, contentType: item.contentType ?? "listing" })}
               </Badge>
             )}
-            {typeof attributes.condition === "string" && (
-              <Badge variant="outline" className="text-[10px] capitalize">
-                {attributes.condition.replace(/_/g, " ")}
+            {condition && (
+              <Badge variant="outline" className="text-[10px]">
+                {condition}
               </Badge>
             )}
           </div>
@@ -1331,7 +1346,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
           <div className="space-y-1.5">
             <h4 className="text-sm font-semibold">Description</h4>
             <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
-              {item.description}
+              <LinkedText text={item.description} />
             </p>
           </div>
         )}
@@ -1370,7 +1385,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
 
         {/* ── Submission Time ──────────────────────── */}
         <p className="text-xs text-muted-foreground">
-          Submitted {formatRelativeTime(item.created_at)}
+          Submitted <LiveRelativeTime date={item.created_at} />
         </p>
       </div>
     </div>
