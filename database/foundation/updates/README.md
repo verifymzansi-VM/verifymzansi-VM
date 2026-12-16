@@ -10877,6 +10877,13 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   all three function bodies matched the update's, with owners and grants
   unchanged. The production fingerprint afterwards matched the full replay
   (except the known schema grant difference).
-- `20261216180000_dashboard_reads_and_booking_days.sql`: pending
+- `20261216180000_dashboard_reads_and_booking_days.sql`: applied 2026-12-16
+  23:20 UTC; with owner approval, through the Supabase connector in one
+  transaction, straight after the website release (PR #567) deployed
+  (website-first). The read-only preflight read "dashboard reads and booking
+  days: update not applied" before; afterwards all three function bodies matched
+  the update's, the new holiday function existed without API grants, and owners
+  and grants were unchanged. The production fingerprint afterwards matched the
+  full replay (except the known schema grant difference).
 
 <!-- applied-register:end -->
