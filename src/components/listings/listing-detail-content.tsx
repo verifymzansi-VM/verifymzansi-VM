@@ -43,7 +43,7 @@ import { PostTopLinks } from "@/components/listings/post-links";
 import {
   JOB_SAFETY_LINE,
   MEET_SAFELY_LINE,
-  hasDeliveryMethods,
+  meetsInPublic,
 } from "@/lib/domains/listings/market-extras";
 
 export interface ListingDetailRecord {
@@ -227,7 +227,7 @@ export function ListingDetailContent({
   const detailFacts = facts.slice(6);
   // The meet-safely line sits with the "How the buyer gets it" answer, which is
   // every item category's last question, so the last fact shown.
-  const meetSafely = hasDeliveryMethods(listing.attributes) ? (
+  const meetSafely = meetsInPublic(listing.attributes) ? (
     <p className="text-xs text-muted-foreground" data-meet-safely>
       {MEET_SAFELY_LINE}
     </p>

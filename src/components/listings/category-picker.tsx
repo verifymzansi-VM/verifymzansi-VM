@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { PostLabel as Label } from "@/components/post/post-label";
 import { FieldHelp } from "@/components/post/field-help";
 import { POST_FIELD_GUIDANCE } from "@/lib/forms/post-guidance";
-import { MEET_SAFELY_LINE } from "@/lib/domains/listings/market-extras";
+import { MEET_SAFELY_LINE, meetsInPublic } from "@/lib/domains/listings/market-extras";
 import { cn } from "@/lib/utils";
 import { Check, ChevronDown } from "lucide-react";
 
@@ -238,7 +238,7 @@ export function CategoryPicker({
                   error={errors[`attributes.${field.name}`]}
                 />
               );
-              if (field.name !== "delivery_methods") return input;
+              if (field.name !== "delivery_methods" || !meetsInPublic(attributes)) return input;
               return (
                 <div key={field.name} className="space-y-2 sm:col-span-2">
                   {input}
@@ -404,9 +404,6 @@ function AttributeInput({
           {POST_FIELD_GUIDANCE[field.name] && (
             <FieldHelp label={field.label}>{POST_FIELD_GUIDANCE[field.name]}</FieldHelp>
           )}
-          {field.placeholder && (
-            <p className="text-xs text-muted-foreground">{field.placeholder}</p>
-          )}
           <Input
             id={inputId}
             data-listing-attribute={field.name}
@@ -480,9 +477,6 @@ function AttributeInput({
           {POST_FIELD_GUIDANCE[field.name] && (
             <FieldHelp label={field.label}>{POST_FIELD_GUIDANCE[field.name]}</FieldHelp>
           )}
-          {field.placeholder && (
-            <p className="text-xs text-muted-foreground">{field.placeholder}</p>
-          )}
           <Input
             id={inputId}
             data-listing-attribute={field.name}
@@ -523,7 +517,7 @@ function AttributeInput({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {options.map((opt) => {
               const optionValue = typeof opt === "string" ? opt : opt.value;
-              const optionLabel = typeof opt === "string" ? opt.replace(/_/g, " ") : opt.label;
+              const optionLabel = typeof opt === "string" ? sentenceCase(opt) : opt.label;
               const isChecked = selected.includes(optionValue);
 
               return (
@@ -542,7 +536,7 @@ function AttributeInput({
                     onChange={() => toggleItem(optionValue)}
                     className="h-3.5 w-3.5 rounded border-input accent-brand-green-600 focus:ring-brand-green"
                   />
-                  <span className="capitalize">{optionLabel}</span>
+                  <span>{optionLabel}</span>
                 </label>
               );
             })}
@@ -552,4 +546,10 @@ function AttributeInput({
       );
     }
   }
+}
+
+/** A plain option code such as "meet_public" as a label: "Meet public". */
+function sentenceCase(code: string): string {
+  const words = code.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
