@@ -643,7 +643,8 @@ export function PostFormFooter({
         type="button"
         variant="outline"
         onClick={onBack}
-        disabled={isFirstStep}
+        // Leaving the step mid-upload would cut the upload off.
+        disabled={isFirstStep || isSubmitting}
         className={cn("h-11 rounded-full px-5", isFirstStep && "hidden")}
       >
         Back

@@ -9,6 +9,11 @@ describe("PostFormFooter", () => {
     vi.clearAllMocks();
   });
 
+  it("keeps Back disabled while the post uploads", () => {
+    render(<PostFormFooter currentStep={2} totalSteps={3} onBack={vi.fn()} isSubmitting />);
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+  });
+
   it("does not submit the form while advancing into the final step", () => {
     const handleSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => event.preventDefault());
 
