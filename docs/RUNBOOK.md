@@ -1184,11 +1184,10 @@ values with one read-only Management API request and compares them:
   correct the name in a pull request.
 
 Not checked on purpose: `disable_signup` (it changes at launch) and every
-secret. Leaked-password protection (`password_hibp_enabled`) stays expected
-`false` until the project moves to Supabase Pro, where it becomes available; the
-website's own leaked-password check covers sign-ups meanwhile. Session limits
-(`sessions_timebox`, `sessions_inactivity_timeout`) are `0` on the Free plan,
-where the website's own clean-up ends sessions.
+secret. The project is on Supabase Pro (since December 2026), so leaked-password
+protection (`password_hibp_enabled`) is expected on, alongside the website's own
+leaked-password check, and sessions end after 90 days (`sessions_timebox` 2160
+hours) or 30 days without use (`sessions_inactivity_timeout` 720 hours).
 
 Owner steps (the agent never changes live settings):
 
@@ -1211,9 +1210,9 @@ Owner steps (the agent never changes live settings):
 3. Run Deploy once (or wait for the next release) and read the step summary of
    "Recheck live sign-in settings". Send the agent the names of any settings
    that differ or are not in the live answer, never their values.
-4. On Supabase Pro: switch on leaked-password protection and set the session
-   time-box (90 days) and inactivity timeout (30 days); the agent then updates
-   the expected file in a small pull request.
+4. Authentication → Attack Protection: leaked-password protection on.
+   Authentication → Sessions: time-box 90 days (2160 hours), inactivity timeout
+   30 days (720 hours). These are Pro-plan settings.
 
 ### Lost authenticator app (second sign-in step)
 

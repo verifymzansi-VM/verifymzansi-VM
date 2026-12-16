@@ -182,8 +182,10 @@ describe("check-auth-settings", () => {
       env: { production: { vars: Record<string, string> } };
     };
     assert.equal(expected.projectRef, wrangler.env.production.vars.FOUNDATION_PROJECT_REF);
-    // Leaked-password protection stays off until the Pro plan (website check meanwhile).
-    assert.equal(expected.settings.password_hibp_enabled, false);
+    // The project is on Supabase Pro: leaked-password protection and session limits are on.
+    assert.equal(expected.settings.password_hibp_enabled, true);
+    assert.equal(expected.settings.sessions_timebox, 2160);
+    assert.equal(expected.settings.sessions_inactivity_timeout, 720);
     assert.ok(!("disable_signup" in expected.settings));
   });
 
