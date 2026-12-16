@@ -79,7 +79,7 @@ export function ListingPriceFields({
           />
         </div>
       )}
-      {!isJob && (value.mode === "amount" || value.mode === "on_request") && (
+      {!isJob && value.mode === "amount" && (
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"

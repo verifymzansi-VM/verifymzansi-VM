@@ -386,7 +386,7 @@ describe("EditListingPage", () => {
     expectFoundationPostFields(payload, { expectedRevision: 4 });
   });
 
-  it("opens a Price on request post with no amount and saves it unchanged", async () => {
+  it("opens a Price on request post with no amount and saves it without Negotiable", async () => {
     const { data } = await mockMaybeSingle();
     mockMaybeSingle.mockResolvedValue({
       data: { ...data, price_mode: "on_request", price_cents: null, price_negotiable: true },
@@ -399,7 +399,8 @@ describe("EditListingPage", () => {
       expect(screen.getByRole("radio", { name: "Price on request" })).toBeChecked();
     });
     expect(screen.queryByLabelText("Asking price (ZAR)")).not.toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Price negotiable" })).toBeChecked();
+    // "Negotiable" goes with an amount only, so an older post's flag is dropped.
+    expect(screen.queryByRole("checkbox", { name: "Price negotiable" })).toBeNull();
     expect(listingCardSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({ price: 0, priceMode: "on_request" })
     );
@@ -409,7 +410,7 @@ describe("EditListingPage", () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
     const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
-    expect(payload).toMatchObject({ price_mode: "on_request", price_zar: 0, negotiable: true });
+    expect(payload).toMatchObject({ price_mode: "on_request", price_zar: 0, negotiable: false });
   });
 
   it("opens an existing Free post (price 0) with Free selected", async () => {

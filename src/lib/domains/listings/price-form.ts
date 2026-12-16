@@ -53,9 +53,8 @@ export function changeListingPriceCategory(
   return {
     ...form,
     negotiable:
-      category === "jobs_services" || !["amount", "on_request"].includes(form.mode)
-        ? false
-        : form.negotiable,
+      // "Negotiable" applies to an amount only, not to Free or Price on request.
+      category === "jobs_services" || form.mode !== "amount" ? false : form.negotiable,
   };
 }
 

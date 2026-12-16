@@ -11,13 +11,14 @@ import {
 } from "./price-form";
 
 describe("explicit listing price workflow", () => {
-  it("roundtrips negotiable Price on request without a hidden amount", () => {
+  it("roundtrips a stored negotiable Price on request without a hidden amount", () => {
     const form: ListingPriceForm = { mode: "on_request", amount: "", negotiable: true };
     const terms = listingPriceFormToTerms(form, "electronics");
     const stored = storeListingPriceTerms(terms, "electronics");
     expect(stored).toEqual({ price_mode: "on_request", price_cents: null, price_negotiable: true });
     expect(restoreListingPriceForm(stored, "electronics")).toEqual(form);
-    expect(changeListingPriceCategory(form, "vehicles").negotiable).toBe(true);
+    // Older posts keep it stored, but the form offers Negotiable with an amount only.
+    expect(changeListingPriceCategory(form, "vehicles").negotiable).toBe(false);
     expect(changeListingPriceCategory(form, "jobs_services").negotiable).toBe(false);
     expect(() => listingPriceFormToTerms({ ...form, amount: "10" }, "electronics")).toThrow();
     expect(() => listingPriceFormToTerms(form, "jobs_services")).toThrow();
