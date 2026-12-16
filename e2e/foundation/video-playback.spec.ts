@@ -342,8 +342,9 @@ test.describe("Video posts", () => {
         );
         expect(seekable).toBeGreaterThanOrEqual(target);
         // WebKit on Linux (GStreamer) sometimes drops a seek asked for while it
-        // is still buffering: no "seeked" ever comes. Ask again, up to three
-        // times, and accept the seek once the video sits at the new position.
+        // plays and buffers: no "seeked" ever comes. Seek while paused, ask
+        // again up to three times, accept the seek once the video sits at the
+        // new position, then play on.
         await video.evaluate(
           (element: HTMLVideoElement, to: number) =>
             new Promise<void>((resolve, reject) => {
@@ -353,6 +354,8 @@ test.describe("Video posts", () => {
                 clearTimeout(retry);
                 clearTimeout(timer);
                 element.removeEventListener("seeked", onSeeked);
+                // Carry on playing from the new position.
+                void element.play().catch(() => {});
                 resolve();
               };
               const onSeeked = () => {
@@ -360,6 +363,9 @@ test.describe("Video posts", () => {
               };
               const ask = () => {
                 tries += 1;
+                // Seek while paused: GStreamer settles a paused seek far more
+                // reliably than one made while it plays and buffers.
+                element.pause();
                 element.currentTime = to;
                 retry = setTimeout(() => {
                   if (!element.seeking && element.currentTime >= to - 0.5) done();
