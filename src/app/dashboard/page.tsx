@@ -170,6 +170,7 @@ export default async function DashboardPage({
         area: item.area,
         source: item.source,
         liveEvent: isLiveEvent(item),
+        replaced: replacedRejected.has(item.id),
         photos: item.photos,
         view_count: engagement.get(item.id)?.views ?? item.view_count ?? null,
         expires_at: item.expires_at,

@@ -50,6 +50,7 @@ export function DeletePostButton({
   // Set synchronously, so a second click before React re-renders sends nothing.
   const inFlight = useRef(false);
   const toasted = useRef(false);
+  const deletedRef = useRef(false);
   const keepRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const { toast } = useToast();
@@ -84,13 +85,28 @@ export function DeletePostButton({
   }, [confirming, isBusiness, itemId]);
 
   // Say "Post deleted" only once the list has reloaded without the post, so
-  // the message and the list agree.
+  // the message and the list agree. The reload normally removes this row (and
+  // this button) in the same render the refresh finishes, so the message is
+  // sent as the button leaves; the toast lives outside the row, so it stays.
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
   useEffect(() => {
     if (deleted && !refreshing && !toasted.current) {
       toasted.current = true;
-      toast({ title: "Post deleted", variant: "success" });
+      toastRef.current({ title: "Post deleted", variant: "success" });
     }
-  }, [deleted, refreshing, toast]);
+  }, [deleted, refreshing]);
+  useEffect(
+    () => () => {
+      if (deletedRef.current && !toasted.current) {
+        toasted.current = true;
+        toastRef.current({ title: "Post deleted", variant: "success" });
+      }
+    },
+    []
+  );
 
   function openConfirm() {
     setArmed(false);
@@ -123,6 +139,7 @@ export function DeletePostButton({
       }
 
       // Keep the row busy until the refreshed list has arrived.
+      deletedRef.current = true;
       setDeleted(true);
       startRefresh(() => router.refresh());
     } catch {

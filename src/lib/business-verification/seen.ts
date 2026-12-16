@@ -4,6 +4,8 @@
  * staff member approves. Visited addresses and photos are never public.
  */
 
+import { isSaPublicHoliday } from "./sa-public-holidays";
+
 export const MIN_SEEN_PHOTOS = 3;
 
 export const PREMISES_TYPES = [
@@ -88,12 +90,23 @@ export const BOOKING_DAYS = 30;
 export const hourOptions = Array.from({ length: 7 }, (_, index) => index + 10);
 export const hourLabel = (hour: number) =>
   String(hour).padStart(2, "0") + ":00 – " + String(hour + 1).padStart(2, "0") + ":00";
+/**
+ * Whether a viewing can be booked at this hour: on the hour, from 10:00 to
+ * 17:00 South African time, within the next 30 days, Monday to Saturday, and
+ * never on a South African public holiday (nobody is on duty then). The owner's
+ * booking request and staff scheduling are both checked with this on the
+ * server, so a day the calendar does not offer is refused there too.
+ */
 export function isBookable(value: string, now = Date.now()) {
   const t = Date.parse(value);
   if (!Number.isFinite(t) || t <= now || t > now + BOOKING_DAYS * 86400000 || t % 3600000 !== 0)
     return false;
   const instant = new Date(t);
-  return instant.toISOString() === value && hourOptions.includes(instant.getUTCHours() + 2);
+  if (instant.toISOString() !== value || !hourOptions.includes(instant.getUTCHours() + 2))
+    return false;
+  // South Africa is UTC+2 all year (no daylight saving).
+  const saDay = new Date(t + 2 * 3600000);
+  return saDay.getUTCDay() !== 0 && !isSaPublicHoliday(saDay.toISOString().slice(0, 10));
 }
 export function formatAppointment(value: string) {
   const t = new Date(value);

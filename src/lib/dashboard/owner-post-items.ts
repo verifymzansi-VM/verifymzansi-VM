@@ -231,3 +231,27 @@ export function countExpiringSoon(items: DashboardItem[], days: number, now = ne
     return Number.isFinite(time) && time > now.getTime() && time < limit;
   }).length;
 }
+
+/** Bulk actions on My posts (the same names as api.run_my_post_bulk_action). */
+type BulkAction = "pause" | "reactivate" | "mark_sold" | "send_for_review";
+
+/**
+ * The bulk actions that apply to one post in its current state, so the bulk
+ * bar offers only those: pause a live post, mark a live Market item sold,
+ * reactivate an ended post (not a free event), send a draft or a rejected post
+ * for review (not one already replaced by a corrected copy). Delete applies to
+ * every post and is not listed.
+ */
+export function bulkActionsForItem(
+  item: Pick<DashboardItem, "status" | "status_reason" | "source" | "promotion_type">,
+  replaced = false
+): BulkAction[] {
+  const isFreeEvent = item.source === "promotion" && item.promotion_type === "event";
+  if (isLiveStatus(item.status)) {
+    return item.source === "listing" ? ["pause", "mark_sold"] : ["pause"];
+  }
+  if (isEndedItem(item)) return isFreeEvent ? [] : ["reactivate"];
+  if (item.status === "draft") return ["send_for_review"];
+  if (item.status === "rejected") return replaced ? [] : ["send_for_review"];
+  return [];
+}

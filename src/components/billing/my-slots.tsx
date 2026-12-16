@@ -10,6 +10,7 @@ import type {
 } from "@/lib/foundation/billing-runtime";
 import { MySlotPackage } from "./my-slot-package";
 import { PackageTeamMemberships } from "./package-team-renewal";
+import { slotGroupCount, slotKindName } from "./slot-wording";
 
 type Slot = FoundationMySlots["slots"][number];
 type SlotPost = Slot["posts"][number];
@@ -23,14 +24,8 @@ const SOURCE: Record<Slot["source"], { label: string; icon: typeof Layers }> = {
   sponsorship: { label: "Sponsored place", icon: Building2 },
 };
 
-function slotName(slot: Slot) {
-  if (slot.individual) return "Individual slot";
-  if (slot.source === "sponsorship" && slot.sponsor) return `Paid by ${slot.sponsor}`;
-  // Free credits (20261122130744_free_credits.sql): "...: 1 post", "...: 3 posts".
-  if (slot.source === "free_credit")
-    return `${SOURCE.free_credit.label}: ${slot.places} post${slot.places === 1 ? "" : "s"}`;
-  return SOURCE[slot.source].label;
-}
+// Free credits (20261122130744_free_credits.sql): "...: 1 post", "...: 3 posts".
+const slotName = slotKindName;
 
 /** The post's own page to manage it from (the edit flow for its kind). */
 function postHref(post: SlotPost) {
@@ -42,16 +37,9 @@ function postHref(post: SlotPost) {
       : `/post/edit-listing/${post.id}`;
 }
 
-const FREE_SOURCES = new Set<Slot["source"]>([
-  "intro_trial",
-  "staff_grant",
-  "free_credit",
-  "sponsorship",
-]);
-
 /**
  * Identical slots (same kind, sponsor, state and dates) show as one card with
- * counts, e.g. "25 free slots, 16 empty", instead of 25 look-alike cards. An
+ * counts, e.g. "25 slots from VerifyMzansi (free), 9 in use, 16 empty", instead of 25 look-alike cards. An
  * Individual slot is renewed on its own, so it always keeps its own card.
  */
 function groupSlots(slots: Slot[]): Slot[][] {
@@ -72,9 +60,10 @@ function groupSlots(slots: Slot[]): Slot[][] {
   return [...groups.values()];
 }
 
-function groupCount(group: Slot[], empty: number) {
-  const free = FREE_SOURCES.has(group[0]!.source) ? "free " : "";
-  return `${group.length} ${free}slots, ${empty} empty`;
+function groupCount(group: Slot[]) {
+  const places = group.reduce((sum, each) => sum + each.places, 0);
+  const used = group.reduce((sum, each) => sum + each.posts.length, 0);
+  return slotGroupCount(group[0]!.source, places, used);
 }
 
 function daysLeft(endsAt: string, now: Date) {
@@ -222,9 +211,7 @@ export function MySlots({
                             : `Ends ${formatSaLongDate(slot.ends_at)}`}
                       </p>
                       {grouped ? (
-                        <p className="text-sm font-medium text-foreground">
-                          {groupCount(group, empty)}
-                        </p>
+                        <p className="text-sm font-medium text-foreground">{groupCount(group)}</p>
                       ) : null}
                       {slot.renewed_until && slot.renewals.length > 0 ? (
                         <p className="text-xs font-medium text-link">
@@ -303,6 +290,12 @@ export function MySlots({
           })}
         </ul>
       )}
+      {listed.length > 0 || pkg ? (
+        // A live event uses no slot, so the counts above leave events out.
+        <p className="text-sm text-muted-foreground">
+          Events are free and don&apos;t need a slot, so live events aren&apos;t counted here.
+        </p>
+      ) : null}
       {closed && listed.length > 0 ? (
         <p className="text-sm text-muted-foreground">
           Individual slots run to their own end dates. New ones can&apos;t be bought while your

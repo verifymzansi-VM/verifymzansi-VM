@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { VIEWER_CHECK_EVENT } from "@/lib/engagement";
+import { useAuth } from "@/hooks/use-auth";
+import { useSignedInShell } from "@/components/providers/session-hint-provider";
 
 const PrelaunchBannerDialog = dynamic(
   () => import("./prelaunch-banner-dialog").then((mod) => mod.PrelaunchBannerDialog),
@@ -47,7 +49,10 @@ function rememberClosed() {
 /**
  * Full-screen "Launching soon" pop-up shown each time a visitor opens the site.
  * Escape, the close button or "Explore the site" closes it for the rest of that
- * visit; the site works normally behind it. Signed-in members see it too.
+ * visit; the site works normally behind it. Signed-in members never see it
+ * (on any page): they are already using the site, not previewing it. While the
+ * session is still loading, a device with a session counts as signed in, so
+ * the pop-up never flashes up for a member.
  */
 export function PrelaunchBanner() {
   const pathname = usePathname();
@@ -55,7 +60,9 @@ export function PrelaunchBanner() {
   // A "not a robot" check on screen: the pop-up steps aside until it is done,
   // so the check is never covered and focus stays with it.
   const [checking, setChecking] = useState(false);
-  const blocked = BANNER_BLOCKED_PATH_PREFIXES.some((prefix) => pathname?.startsWith(prefix));
+  const signedIn = useSignedInShell(useAuth());
+  const blocked =
+    signedIn || BANNER_BLOCKED_PATH_PREFIXES.some((prefix) => pathname?.startsWith(prefix));
 
   useEffect(() => {
     const onCheck = (event: Event) =>

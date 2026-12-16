@@ -299,7 +299,11 @@ describe("MySlots", () => {
     render(<MySlots now={now} buyHref={buyHref} individual={individual} slots={grants} />);
     const cards = screen.getAllByTestId("my-slot");
     expect(cards).toHaveLength(1);
-    expect(within(cards[0]!).getByText("25 free slots, 16 empty")).toBeInTheDocument();
+    expect(
+      within(cards[0]!).getByText("25 slots from VerifyMzansi (free), 9 in use, 16 empty")
+    ).toBeInTheDocument();
+    // A live event uses no slot: the page says so, so the counts don't look wrong.
+    expect(screen.getByText(/Events are free and don.t need a slot/)).toBeInTheDocument();
     expect(within(cards[0]!).getByText("16 empty")).toBeInTheDocument();
     expect(within(cards[0]!).getAllByRole("link", { name: /^Post \d+$/ })).toHaveLength(9);
   });

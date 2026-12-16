@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { nextBookableHour } from "./lib/foundation-next-bookable-hour.mjs";
 import { replaySteps } from "./lib/foundation-replay.mjs";
 import { startLintDatabase, applySteps } from "./lib/foundation-sql-lint.mjs";
 import { createChecks, openAreaWorld } from "./lib/foundation-sql-checks.mjs";
@@ -32,7 +33,7 @@ try {
   const version = (id) =>
     sql(`select updated_at from private.frontend_business_checks where id='${id}'`);
   const state = () => call("get_my_frontend_business_review_state", business, owner);
-  const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
+  const hour = nextBookableHour();
   const next = hour.replace("T08:", "T14:");
   const booking = { ...business, p_consent: true, p_method: "visit", p_slots: [hour] };
   await checks.check("saved address, coverage and one-time owner notice", async () => {

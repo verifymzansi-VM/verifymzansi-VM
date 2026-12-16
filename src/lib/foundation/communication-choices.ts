@@ -47,6 +47,20 @@ const emailHistorySchema = z.strictObject({
         kind: z.string().regex(/^[a-z_]{1,80}$/),
         status: z.enum(["sent", "failed"]),
         at: z.iso.datetime({ offset: true }),
+        // Added by update 20261216180000_dashboard_reads_and_booking_days; absent
+        // before it is applied, null when the email was not about a post.
+        post_id: z.uuid().nullable().optional(),
+        post_title: z.string().max(300).nullable().optional(),
+        check_kind: z
+          .string()
+          .regex(/^[a-z_]{1,40}$/)
+          .nullable()
+          .optional(),
+        check_outcome: z
+          .string()
+          .regex(/^[a-z_]{1,40}$/)
+          .nullable()
+          .optional(),
       })
     )
     .max(50),
@@ -57,7 +71,13 @@ export type RestoredEmailActivityItem = {
   id: string;
   action: "communication_email_sent" | "communication_email_failed";
   created_at: string;
-  metadata: { template: string };
+  metadata: {
+    template: string;
+    post_id?: string;
+    post_title?: string;
+    check_kind?: string;
+    check_outcome?: string;
+  };
 };
 
 export class FoundationCommunicationError extends Error {
@@ -150,6 +170,12 @@ export async function readEmailHistory(
     id: item.id,
     action: item.status === "sent" ? "communication_email_sent" : "communication_email_failed",
     created_at: item.at,
-    metadata: { template: item.kind },
+    metadata: {
+      template: item.kind,
+      ...(item.post_id ? { post_id: item.post_id } : {}),
+      ...(item.post_title ? { post_title: item.post_title } : {}),
+      ...(item.check_kind ? { check_kind: item.check_kind } : {}),
+      ...(item.check_outcome ? { check_outcome: item.check_outcome } : {}),
+    },
   }));
 }

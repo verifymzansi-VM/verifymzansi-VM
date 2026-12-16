@@ -50,6 +50,7 @@ import {
 import {
   applyDashboardExpiryStatus,
   buildDashboardItems,
+  bulkActionsForItem,
   getPostExpiresAt,
   groupDashboardItems,
   isLiveEvent,
@@ -58,6 +59,7 @@ import {
   type DashboardItem,
 } from "@/lib/dashboard/owner-post-items";
 import { readFoundationMySlotPackage } from "@/lib/foundation/billing-runtime";
+import { emptySlotsInArea } from "@/lib/dashboard/slot-capacity";
 import { readMyCopyDrafts } from "@/lib/foundation/post-copy";
 import { PostMoreMenu } from "@/components/listings/post-more-menu";
 import { PostBulkProvider, PostSelectBox } from "@/components/listings/post-bulk-actions";
@@ -216,6 +218,9 @@ export default async function ListingsPage({
   const filteredDrafts = byArea(drafts);
 
   const { slotUsage, planAdmins } = nativeData;
+  // A business posts to Tourism & Events: its Post button opens the form
+  // straight away while a slot covering that section is empty.
+  const tourismSlots = emptySlotsInArea(slotUsage, "PROMOTIONS_EVENTS");
 
   const hasAnyItems = items.length > 0;
   const areaLabel = areaFilter ? AREA_LABELS[areaFilter] : null;
@@ -292,6 +297,7 @@ export default async function ListingsPage({
                 <ListingList
                   listings={filteredActive}
                   canCopy={canCopy}
+                  tourismSlots={tourismSlots}
                   empty={
                     hasAnyItems
                       ? {
@@ -466,6 +472,9 @@ function RejectedListingList({
                     id={listing.id}
                     revision={listing.revision}
                     title={listing.title}
+                    actions={bulkActionsForItem(listing, isReplaced)}
+                    area={listing.area}
+                    contentType={listing.source}
                   />
                   <Thumbnail item={listing} muted />
 
@@ -520,13 +529,17 @@ function RejectedListingList({
                         Edit
                       </Link>
                     </Button>
-                    <ResubmitButton
-                      itemId={listing.id}
-                      area={listing.area}
-                      expectedRevision={listing.revision}
-                      contentType={listing.source}
-                      editHref={getEditHref(listing)}
-                    />
+                    {/* A replaced copy is kept for the record only: the corrected
+                        copy is the one in review, so this one is not sent again. */}
+                    {isReplaced ? null : (
+                      <ResubmitButton
+                        itemId={listing.id}
+                        area={listing.area}
+                        expectedRevision={listing.revision}
+                        contentType={listing.source}
+                        editHref={getEditHref(listing)}
+                      />
+                    )}
                     <DeletePostButton
                       itemId={listing.id}
                       area={listing.area}
@@ -565,7 +578,14 @@ function DraftList({
             <Card>
               <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
                 <div className="flex items-start gap-3 sm:gap-4">
-                  <PostSelectBox id={draft.id} revision={draft.revision} title={draft.title} />
+                  <PostSelectBox
+                    id={draft.id}
+                    revision={draft.revision}
+                    title={draft.title}
+                    actions={bulkActionsForItem(draft)}
+                    area={draft.area}
+                    contentType={draft.source}
+                  />
                   <Thumbnail item={draft} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
@@ -630,9 +650,12 @@ function ListingList({
   listings,
   empty,
   canCopy = false,
+  tourismSlots = 0,
 }: {
   listings: DashboardItem[];
   empty: { title: string; description: string; showCta?: boolean };
+  /** Empty slots covering Tourism & Events (for a business's Post button). */
+  tourismSlots?: number;
   /** "More" with "Copy this post" on Market listings (running package). */
   canCopy?: boolean;
 }) {
@@ -660,6 +683,9 @@ function ListingList({
                     id={listing.id}
                     revision={listing.revision}
                     title={listing.title}
+                    actions={bulkActionsForItem(listing)}
+                    area={listing.area}
+                    contentType={listing.source}
                   />
                   <Thumbnail item={listing} />
 
@@ -713,7 +739,7 @@ function ListingList({
                         prefetch={false}
                       >
                         <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-                        {listing.source === "listing" ? "Book a viewing" : "Verify"}
+                        {listing.source === "listing" ? "Get Viewed badge" : "Verify"}
                       </Link>
                     </Button>
                   )}
@@ -722,6 +748,8 @@ function ListingList({
                       accountTitle={listing.title}
                       area="PROMOTIONS_EVENTS"
                       postHref={`/post/create-tourism?business_id=${listing.id}`}
+                      freePostHref={`/post/create-tourism?business_id=${listing.id}&type=event`}
+                      emptySlots={tourismSlots}
                     />
                   )}
                   {canCopy && listing.source === "listing" ? (

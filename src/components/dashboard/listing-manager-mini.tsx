@@ -26,6 +26,9 @@ export interface MiniListingPost {
   source?: "listing" | "business" | "promotion";
   /** A live event: its removal date is when it ends. */
   liveEvent?: boolean;
+  /** A rejected post the owner has since posted again as a corrected copy:
+   * shown as "Replaced", with nothing to fix (as on My posts). */
+  replaced?: boolean;
   photos?: string[] | null;
   view_count?: number | null;
   expires_at?: string | null;
@@ -61,6 +64,7 @@ const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   pending_review: { label: "In review", className: PENDING_TONE },
   flagged_for_review: { label: "In review", className: PENDING_TONE },
   rejected: { label: "Rejected", className: REJECTED_TONE },
+  replaced: { label: "Replaced", className: NEUTRAL_TONE },
   draft: { label: "Draft", className: NEUTRAL_TONE },
   expired: { label: "Expired", className: NEUTRAL_TONE },
   sold: { label: "Sold", className: NEUTRAL_TONE },
@@ -126,6 +130,7 @@ function getPostExpiresAt(post: MiniListingPost) {
 }
 
 function getDisplayStatus(post: MiniListingPost, nowMs = Date.now()) {
+  if (post.status === "rejected" && post.replaced) return "replaced";
   if (!(post.status === "live" || post.status === "active")) {
     return post.status;
   }

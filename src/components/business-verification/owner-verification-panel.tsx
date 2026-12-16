@@ -206,7 +206,7 @@ function StepShell({
                   (kind === "seen"
                     ? earned
                       ? "Approved for this post."
-                      : "Book a viewing without CIPC registration."
+                      : "We look at your business or item on a video call or a visit. You don't need CIPC registration."
                     : TRUST_PATCH_COPY[kind].meaning)}
               </p>
             </div>

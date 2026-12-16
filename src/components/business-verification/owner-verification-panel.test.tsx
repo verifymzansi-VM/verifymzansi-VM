@@ -238,7 +238,7 @@ describe("Check states", () => {
   it("shows each check with its badge artwork, its meaning and a text chip", async () => {
     render(<OwnerVerificationPanel businessId="b1" />);
     expect(await screen.findByRole("heading", { name: "CIPC registered" })).toBeInTheDocument();
-    expect(screen.getByText(/Book a viewing without CIPC/)).toBeInTheDocument();
+    expect(screen.getByText(/You don't need CIPC registration/)).toBeInTheDocument();
     expect(screen.getAllByText("Not yet")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "CIPC registered" })).toBeInTheDocument();
   });

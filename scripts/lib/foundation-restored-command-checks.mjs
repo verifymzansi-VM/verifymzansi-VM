@@ -3,6 +3,7 @@
 // scripts/lib/foundation-sql-checks.mjs). They were first checked by the
 // retired scripts/test-restored-post-commands.mjs on the older prototype
 // fixture; each function here runs in the suite named in its comment.
+import { nextBookableHour } from "./foundation-next-bookable-hour.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { processIdentityNumber } from "../../src/lib/domains/verification/identity-processing.ts";
@@ -763,7 +764,7 @@ export async function testBusinessReviewCommands(world) {
     sql(`select updated_at from private.frontend_business_checks where id='${id}';`);
 
   // ------------------------------------------------------------------ Seen
-  const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
+  const hour = nextBookableHour();
   const seen = await call(
     "request_frontend_business_seen",
     {

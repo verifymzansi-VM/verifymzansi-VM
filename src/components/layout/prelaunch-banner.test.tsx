@@ -30,12 +30,13 @@ describe("PrelaunchBanner", () => {
     auth.isAuthenticated = false;
   });
 
-  it("shows to a signed-in member too", async () => {
+  it.each(["/", "/billing"])("never shows to a signed-in member (%s)", async (pathname) => {
+    mockUsePathname.mockReturnValue(pathname);
     auth.isAuthenticated = true;
     render(<PrelaunchBanner />);
-    expect(await screen.findByRole("dialog", {}, { timeout: 4_000 })).toHaveTextContent(
-      "We're launching soon."
-    );
+    // Long enough for the pop-up (300 ms) and its code to arrive for a visitor.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_500)));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   afterEach(() => {

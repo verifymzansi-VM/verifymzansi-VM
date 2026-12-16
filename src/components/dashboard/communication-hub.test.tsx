@@ -39,3 +39,62 @@ describe("CommunicationHub preferences", () => {
     expect(screen.getAllByRole("switch")).toHaveLength(2);
   });
 });
+
+describe("CommunicationHub activity and email history", () => {
+  it("disables Mark all read and Clear activity when there is nothing to act on", async () => {
+    render(<CommunicationHub />);
+    expect(await screen.findByText(/No updates yet/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mark all read" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Clear activity" })).toBeDisabled();
+  });
+
+  it("names the business and what changed, with a link to the check", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const body = url.startsWith("/api/communications/preferences")
+          ? { preferences: ALL_OFF }
+          : url.startsWith("/api/communications/email-activity")
+            ? {
+                items: [
+                  {
+                    id: "22222222-2222-4222-8222-222222222222",
+                    action: "communication_email_sent",
+                    created_at: new Date().toISOString(),
+                    metadata: {
+                      template: "business_check_update",
+                      post_id: id,
+                      post_title: "Joe's Plumbing",
+                      check_kind: "cipc",
+                      check_outcome: "approved",
+                    },
+                  },
+                ],
+              }
+            : {
+                notifications: [
+                  {
+                    id: "n1",
+                    type: "info",
+                    title: "Update",
+                    read: false,
+                    created_at: new Date().toISOString(),
+                  },
+                ],
+                unreadCount: 1,
+              };
+        return new Response(JSON.stringify(body), { status: 200 });
+      })
+    );
+    render(<CommunicationHub />);
+    expect(await screen.findByRole("button", { name: "Mark all read" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("tab", { name: /Email history/i }));
+    expect(await screen.findByText("CIPC check update")).toBeInTheDocument();
+    expect(screen.getByText("Joe's Plumbing · Approved")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See details" })).toHaveAttribute(
+      "href",
+      `/dashboard/businesses/${id}/verification?check=cipc`
+    );
+  });
+});
