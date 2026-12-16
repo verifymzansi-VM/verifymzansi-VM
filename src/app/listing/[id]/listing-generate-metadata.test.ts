@@ -45,7 +45,7 @@ describe("generateMetadata", () => {
     const meta = await generateMetadata(makeParams("pending-listing-id"));
 
     // Must NOT expose any private data — just a safe fallback title
-    expect(meta.title).toBe("Listing Not Found");
+    expect(meta.title).toBe("Post not found");
     expect(meta.description).toBeUndefined();
     expect(JSON.stringify(meta)).not.toContain("secret");
   });

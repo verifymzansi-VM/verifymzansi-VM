@@ -98,7 +98,7 @@ export async function isMissingDetailPage(
       return !listed;
     }
 
-    const key = `post:${page.id}`;
+    const key = `post:${page.id.toLowerCase()}`;
     let kind = recall(key, now());
     if (kind === null) {
       kind = await withinTimeout(() => reads.postKind(page.id));
@@ -109,6 +109,12 @@ export async function isMissingDetailPage(
   } catch {
     return false;
   }
+}
+
+/** A post this server instance just deleted: forget that it existed, so its
+ * address answers 404 at once here rather than after the minute. */
+export function forgetDetailPagePost(id: string) {
+  remembered.delete(`post:${id.toLowerCase()}`);
 }
 
 /** Tests only: forget remembered answers. */

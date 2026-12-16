@@ -74,7 +74,7 @@ export function handlePostBulkAction(request: NextRequest) {
   return handleFoundationOwnerRoute({
     request,
     log,
-    action: "inbox:update",
+    action: "posts:action",
     mutate: true,
     maxBytes: 8192,
     unavailableMessage: "The action could not be confirmed. Reload your posts before trying again.",

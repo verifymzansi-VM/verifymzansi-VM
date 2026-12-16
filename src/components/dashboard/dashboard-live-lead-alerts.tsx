@@ -20,6 +20,8 @@ interface DashboardLiveLeadAlertsProps {
   includeVerification?: boolean;
   /** Live businesses that could get the CIPC or Seen sticker. */
   unstickeredBusinessCount?: number;
+  /** Live tourism venues that could get the CIPC or Seen sticker. */
+  unstickeredTourismCount?: number;
   /** Where the nudge goes: the one business's verification page, or the list. */
   unstickeredBusinessHref?: string;
 }
@@ -37,6 +39,7 @@ export function DashboardLiveLeadAlerts({
   stepsRemaining,
   includeVerification = true,
   unstickeredBusinessCount = 0,
+  unstickeredTourismCount = 0,
   unstickeredBusinessHref = "/dashboard/listings?area=MZANSI_BUSINESS",
 }: DashboardLiveLeadAlertsProps) {
   const { unreadCount, isLoading } = useLeadsUnread();
@@ -62,6 +65,7 @@ export function DashboardLiveLeadAlerts({
         stepsRemaining={stepsRemaining}
         includeVerification={includeVerification}
         unstickeredBusinessCount={unstickeredBusinessCount}
+        unstickeredTourismCount={unstickeredTourismCount}
         unstickeredBusinessHref={unstickeredBusinessHref}
       />
     </>

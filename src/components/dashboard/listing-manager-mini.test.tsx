@@ -96,4 +96,56 @@ describe("ListingManagerMini", () => {
     expect(screen.getByText("Old listing")).toBeInTheDocument();
     expect(screen.getAllByText("Expired").length).toBeGreaterThan(0);
   });
+
+  it("links tourism venues to the business form and says when a live event ends", () => {
+    render(
+      <ListingManagerMini
+        posts={[
+          {
+            id: "venue-1",
+            title: "Beach Bar",
+            status: "live",
+            area: "PROMOTIONS_EVENTS",
+            source: "business",
+            created_at: "2026-12-01T10:00:00Z",
+            expires_at: "2099-01-01T10:00:00Z",
+          },
+          {
+            id: "event-1",
+            title: "Day One Fest",
+            status: "live",
+            area: "PROMOTIONS_EVENTS",
+            source: "promotion",
+            liveEvent: true,
+            created_at: "2026-12-01T10:00:00Z",
+            expires_at: "2099-01-01T10:00:00Z",
+            deletes_at: "2099-01-01T10:00:00Z",
+          },
+        ]}
+      />
+    );
+    const editLinks = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(editLinks).toContain("/post/edit-business/venue-1");
+    expect(editLinks).toContain("/post/edit-tourism/event-1");
+    expect(screen.getByText(/Event ends/)).toBeInTheDocument();
+    expect(screen.queryByText(/Will be deleted/)).not.toBeInTheDocument();
+  });
+
+  it("says so when only Market posts could be read", () => {
+    render(
+      <ListingManagerMini
+        marketOnly
+        posts={[
+          {
+            id: "listing-1",
+            title: "Shoes",
+            status: "live",
+            created_at: "2026-12-01T10:00:00Z",
+            expires_at: "2099-01-01T10:00:00Z",
+          },
+        ]}
+      />
+    );
+    expect(screen.getByText(/Showing Mzansi Market posts only/)).toBeInTheDocument();
+  });
 });

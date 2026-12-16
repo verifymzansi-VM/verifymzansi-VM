@@ -106,6 +106,7 @@ describe("rate-limiter worker", () => {
         ["profile:avatar", 5],
         ["inbox:read", 60],
         ["inbox:update", 30],
+        ["posts:action", 30],
       ] as const) {
         for (let n = 0; n < limit; n++)
           expect(

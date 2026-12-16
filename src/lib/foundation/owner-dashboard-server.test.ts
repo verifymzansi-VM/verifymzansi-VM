@@ -2,7 +2,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { readRestoredOwnerDashboard } from "./owner-dashboard-server";
 import { readFoundationServerSession } from "./server-session";
 import { readFoundationOwnerDashboard, dashboardPosts } from "./owner-dashboard";
-import { readRestoredOwnerPost } from "./restored-owner-posts";
+import {
+  listRestoredOwnerPosts,
+  readRestoredOwnerPost,
+  restoredOwnerPostRow,
+} from "./restored-owner-posts";
 
 vi.mock("./server-session", () => ({ readFoundationServerSession: vi.fn() }));
 vi.mock("./owner-dashboard", () => ({
@@ -11,7 +15,11 @@ vi.mock("./owner-dashboard", () => ({
   dashboardVerificationSteps: vi.fn(() => []),
   dashboardPosts: vi.fn(),
 }));
-vi.mock("./restored-owner-posts", () => ({ readRestoredOwnerPost: vi.fn() }));
+vi.mock("./restored-owner-posts", () => ({
+  readRestoredOwnerPost: vi.fn(),
+  listRestoredOwnerPosts: vi.fn(),
+  restoredOwnerPostRow: vi.fn(),
+}));
 
 const api = { rpc: vi.fn() };
 beforeEach(() => {
@@ -24,6 +32,62 @@ beforeEach(() => {
   vi.mocked(readFoundationOwnerDashboard).mockResolvedValue(
     {} as Awaited<ReturnType<typeof readFoundationOwnerDashboard>>
   );
+  // Unless a test says otherwise, the all-sections read fails and the overview
+  // falls back to the snapshot's Market posts.
+  vi.mocked(listRestoredOwnerPosts).mockRejectedValue(new Error("Your posts could not be loaded"));
+  vi.mocked(restoredOwnerPostRow).mockImplementation(
+    (post) => post as unknown as ReturnType<typeof restoredOwnerPostRow>
+  );
+});
+
+it("reads the owner's posts in all three sections, as My posts does", async () => {
+  vi.mocked(dashboardPosts).mockReturnValue([]);
+  const rows: Record<string, unknown[]> = {
+    listing: [
+      {
+        id: "l1",
+        title: "Shoes",
+        status: "live",
+        area: "MZANSI_MARKET",
+        created_at: "2026-12-03T10:00:00Z",
+      },
+    ],
+    business: [
+      {
+        id: "b1",
+        business_name: "Pontos",
+        status: "live",
+        area: "MZANSI_BUSINESS",
+        created_at: "2026-12-02T10:00:00Z",
+      },
+      {
+        id: "t1",
+        business_name: "Beach Bar",
+        status: "live",
+        area: "PROMOTIONS_EVENTS",
+        created_at: "2026-12-01T10:00:00Z",
+      },
+    ],
+    event: [{ id: "e1", title: "Fest", status: "rejected", created_at: "2026-11-30T10:00:00Z" }],
+  };
+  vi.mocked(listRestoredOwnerPosts).mockImplementation(
+    async (_api, kind) => rows[kind] as Awaited<ReturnType<typeof listRestoredOwnerPosts>>
+  );
+  const { postItems, posts } = await readRestoredOwnerDashboard("owner");
+  expect(vi.mocked(listRestoredOwnerPosts).mock.calls.map(([, kind]) => kind)).toEqual([
+    "listing",
+    "business",
+    "event",
+  ]);
+  expect(postItems?.map((item) => [item.id, item.source, item.area])).toEqual([
+    ["l1", "listing", "MZANSI_MARKET"],
+    ["b1", "business", "MZANSI_BUSINESS"],
+    ["t1", "business", "PROMOTIONS_EVENTS"],
+    ["e1", "promotion", "PROMOTIONS_EVENTS"],
+  ]);
+  // No Market-only fallback when every section was read.
+  expect(posts).toEqual([]);
+  expect(readRestoredOwnerPost).not.toHaveBeenCalled();
 });
 
 it("reads the deletion date only for ended posts and tolerates a failed read", async () => {
@@ -38,7 +102,8 @@ it("reads the deletion date only for ended posts and tolerates a failed read", a
       ReturnType<typeof readRestoredOwnerPost>
     >;
   });
-  const { posts } = await readRestoredOwnerDashboard("owner");
+  const { posts, postItems } = await readRestoredOwnerDashboard("owner");
+  expect(postItems).toBeNull();
   expect(posts.map((post) => [post.id, post.deletes_at])).toEqual([
     ["live", null],
     ["sold", "2026-11-12T08:00:00.000Z"],

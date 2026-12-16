@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: ListingDetailPageProps): Prom
   const listing = await restoredListingDetail(id);
 
   if (!listing) {
-    return { title: "Listing Not Found" };
+    return { title: "Post not found" };
   }
 
   return publicPageMetadata({

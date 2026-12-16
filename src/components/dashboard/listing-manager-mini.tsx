@@ -21,6 +21,11 @@ export interface MiniListingPost {
   title: string | null;
   status: string;
   area?: string | null;
+  /** Which kind of post: a business (Mzansi Business or a tourism venue), an
+   * event or a Market listing. Picks the edit page. */
+  source?: "listing" | "business" | "promotion";
+  /** A live event: its removal date is when it ends. */
+  liveEvent?: boolean;
   photos?: string[] | null;
   view_count?: number | null;
   expires_at?: string | null;
@@ -34,6 +39,8 @@ interface ListingManagerMiniProps {
   posts: MiniListingPost[];
   /** Maximum posts per tab (default 5) */
   limit?: number;
+  /** Only Market posts could be read: say so rather than show a partial count as all. */
+  marketOnly?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -82,7 +89,9 @@ const TABS: { key: TabKey; label: string; statuses: string[] }[] = [
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
-function getEditHref(id: string, area?: string | null): string {
+function getEditHref(id: string, area?: string | null, source?: string): string {
+  // Tourism venues are businesses: they use the business form, as on My posts.
+  if (source === "business") return `/post/edit-business/${id}`;
   switch (area) {
     case "MZANSI_BUSINESS":
       return `/post/edit-business/${id}`;
@@ -132,7 +141,11 @@ function getDisplayStatus(post: MiniListingPost, nowMs = Date.now()) {
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps) {
+export function ListingManagerMini({
+  posts,
+  limit = 5,
+  marketOnly = false,
+}: ListingManagerMiniProps) {
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const displayPosts = posts.map((post) => ({
     ...post,
@@ -204,6 +217,12 @@ export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps
           <ChevronRight aria-hidden="true" className="h-4 w-4" />
         </Link>
       </div>
+
+      {marketOnly ? (
+        <p className="px-4 pt-1 text-xs text-muted-foreground sm:px-5">
+          Showing Mzansi Market posts only right now. Manage all to see every post.
+        </p>
+      ) : null}
 
       {/* Status filter — horizontally scrollable on mobile */}
       <div
@@ -308,7 +327,10 @@ export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps
                       </span>
                       <span suppressHydrationWarning>{dateStr}</span>
                       {post.deletes_at ? (
-                        <span>Will be deleted on {formatSaLongDate(post.deletes_at)}</span>
+                        <span>
+                          {post.liveEvent ? "Event ends" : "Will be deleted on"}{" "}
+                          {formatSaLongDate(post.deletes_at)}
+                        </span>
                       ) : null}
                     </div>
                     {showExpiry ? (
@@ -331,7 +353,7 @@ export function ListingManagerMini({ posts, limit = 5 }: ListingManagerMiniProps
                     )}
                   >
                     <Link
-                      href={getEditHref(post.id, post.area)}
+                      href={getEditHref(post.id, post.area, post.source)}
                       aria-label={isRejected ? `Fix ${title}` : `Edit ${title}`}
                     >
                       {isRejected ? (

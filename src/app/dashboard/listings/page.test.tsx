@@ -359,4 +359,53 @@ describe("Dashboard listings page", () => {
     expect(screen.getAllByRole("button", { name: "Resubmit" })).toHaveLength(3);
     expect(screen.getAllByText(/Edit your content then resubmit for review/i)).toHaveLength(3);
   });
+
+  it("names the section once, says when a live event ends, and marks a replaced rejected copy", async () => {
+    postManager(
+      [],
+      [
+        {
+          id: "business-live",
+          business_name: "Pontos",
+          status: "live",
+          created_at: "2026-03-01T00:00:00.000Z",
+          area: "MZANSI_BUSINESS",
+          expires_at: "2026-09-01T00:00:00.000Z",
+        },
+      ],
+      [
+        {
+          id: "event-rejected",
+          title: "Day One Fest 2027",
+          status: "rejected",
+          promotion_type: "event",
+          created_at: "2026-03-01T00:00:00.000Z",
+          end_date: "2026-04-01T00:00:00.000Z",
+          deletes_at: "2026-04-01T00:00:00.000Z",
+          status_reason: "Replaced by a corrected post.",
+        },
+        {
+          id: "event-live",
+          title: "Day One Fest 2027",
+          status: "live",
+          promotion_type: "event",
+          created_at: "2026-03-02T00:00:00.000Z",
+          end_date: "2026-04-01T00:00:00.000Z",
+          deletes_at: "2026-04-01T00:00:00.000Z",
+        },
+      ]
+    );
+    render(await ListingsPage({ searchParams: Promise.resolve({}) }));
+    // The section pill only: no second "Mzansi Business" line where a price goes.
+    const business = document.getElementById("post-business-live")!;
+    expect(business.textContent?.match(/Mzansi Business/g)).toHaveLength(1);
+    // A live event shows when it ends, not that it "will be deleted".
+    const live = document.getElementById("post-event-live")!;
+    expect(live.textContent).toContain("Event ends");
+    expect(live.textContent).not.toContain("Will be deleted");
+    // The rejected copy that was posted again is marked, not hidden or deleted.
+    expect(screen.getByText("Replaced")).toBeInTheDocument();
+    expect(screen.getByText(/You posted a corrected copy/)).toBeInTheDocument();
+    expect(screen.getByText(/Will be deleted on/)).toBeInTheDocument();
+  });
 });

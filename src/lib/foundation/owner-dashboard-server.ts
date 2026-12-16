@@ -7,7 +7,17 @@ import {
   dashboardVerificationSteps,
   dashboardPosts,
 } from "./owner-dashboard";
-import { readRestoredOwnerPost } from "./restored-owner-posts";
+import {
+  listRestoredOwnerPosts,
+  readRestoredOwnerPost,
+  restoredOwnerPostRow,
+} from "./restored-owner-posts";
+import {
+  applyDashboardExpiryStatus,
+  buildDashboardItems,
+  sortByNewest,
+  type DashboardItem,
+} from "@/lib/dashboard/owner-post-items";
 import { readIntroTrial, restoredTrialClaim } from "./intro-trial";
 import { restoredPostEngagement } from "./marketplace-server";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
@@ -25,24 +35,52 @@ export const readRestoredOwnerDashboardSnapshot = cache(async (accountId: string
   };
 });
 
+/**
+ * Every post of the owner in all three sections, built and grouped by the same
+ * rules as My posts (src/lib/dashboard/owner-post-items.ts), so the overview's
+ * counts match the My posts tabs.
+ */
+async function readOwnerPostItems(
+  api: FoundationAuthenticatedApi,
+  accountId: string
+): Promise<DashboardItem[]> {
+  const [listings, businesses, events] = await Promise.all([
+    listRestoredOwnerPosts(api, "listing"),
+    listRestoredOwnerPosts(api, "business"),
+    listRestoredOwnerPosts(api, "event"),
+  ]);
+  const rows = (posts: typeof listings) =>
+    posts.map((post) => restoredOwnerPostRow(post, accountId));
+  return sortByNewest(
+    buildDashboardItems(rows(listings), rows(businesses), rows(events)).map((item) =>
+      applyDashboardExpiryStatus(item)
+    )
+  );
+}
+
 export const readRestoredOwnerDashboard = cache(async (accountId: string) => {
   const { current, snapshot, verificationSteps } =
     await readRestoredOwnerDashboardSnapshot(accountId);
-  const rawPosts = dashboardPosts(snapshot);
-  const [posts, introTrial, engagement] = await Promise.all([
+  // All sections. Only if that read fails does the overview fall back to the
+  // snapshot's Market posts (postItems null), and then says so.
+  const postItems = await readOwnerPostItems(current.api, accountId).catch(() => null);
+  const rawPosts = postItems ? [] : dashboardPosts(snapshot);
+  const ids = postItems ? postItems.map((post) => post.id) : rawPosts.map((post) => post.id);
+  const [marketPosts, introTrial, engagement] = await Promise.all([
     withDeletionDates(current.api, rawPosts),
     // The trial card's record; without it the card shows nothing, as before.
     readIntroTrial(current.api).then(restoredTrialClaim, () => null),
     // View totals of the owner's publicly listed posts.
     Promise.resolve()
-      .then(() => restoredPostEngagement(rawPosts.map((post) => post.id)))
+      .then(() => restoredPostEngagement(ids))
       .catch(() => new Map<string, { views: number; likes: number }>()),
   ]);
   return {
     snapshot,
     profile: presentedDashboardProfile(snapshot, current.account, current.user),
     verificationSteps,
-    posts,
+    posts: marketPosts,
+    postItems,
     introTrial,
     engagement,
   };

@@ -375,6 +375,9 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   // so reads stay modest per client.
   "inbox:read": [{ limit: 60, ttl: 60 }],
   "inbox:update": [{ limit: 30, ttl: 60 }],
+  // Owner post actions (delete, resubmit, deactivate, mark sold, bulk): their
+  // own bucket, so reading leads and notifications never blocks them.
+  "posts:action": [{ limit: 30, ttl: 60 }],
 
   // ── Organisations ────────────────────────────────────
   "organisation:public": [{ limit: 120, ttl: 60 }],

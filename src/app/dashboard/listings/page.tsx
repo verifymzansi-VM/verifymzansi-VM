@@ -47,77 +47,29 @@ import {
   type MarketplaceArea,
   type PromotionType,
 } from "@/types/enums";
-import { FREE_POST_CONFIG } from "@/lib/constants/pricing";
+import {
+  applyDashboardExpiryStatus,
+  buildDashboardItems,
+  getPostExpiresAt,
+  groupDashboardItems,
+  isLiveEvent,
+  replacedRejectedIds,
+  sortByNewest,
+  type DashboardItem,
+} from "@/lib/dashboard/owner-post-items";
 import { readFoundationMySlotPackage } from "@/lib/foundation/billing-runtime";
 import { readMyCopyDrafts } from "@/lib/foundation/post-copy";
 import { PostMoreMenu } from "@/components/listings/post-more-menu";
 import { PostBulkProvider, PostSelectBox } from "@/components/listings/post-bulk-actions";
 import { SocialShareLine, SocialShareProvider } from "@/components/listings/social-share-control";
 import { readMySocialShareChoices } from "@/lib/foundation/social-share-choices";
-import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
+import { HELD_VIDEO_MESSAGES } from "@/lib/media/video-copies";
 
 export const metadata = {
   title: "My posts",
   description:
     "Manage your marketplace content across Mzansi Market, Mzansi Business, and Tourism & Events.",
 };
-
-type DashboardItem = {
-  revision?: number;
-  id: string;
-  status: string;
-  title: string;
-  price_cents?: number | null;
-  category?: string | null;
-  created_at?: string | null;
-  published_at?: string | null;
-  area: MarketplaceArea;
-  /** Which table the item originated from — used for edit/view routing. */
-  source: "listing" | "business" | "promotion";
-  view_count?: number | null;
-  photos?: string[];
-  expires_at?: string | null;
-  /** When the post is deleted (new backend only): 3 days after it ends, or an event's end. */
-  deletes_at?: string | null;
-  status_reason?: string | null;
-  promotion_type?: string | null;
-  start_date?: string | null;
-  end_date?: string | null;
-  /** Visibility funded by an organisation (derived from the slot). */
-  sponsored?: boolean;
-  /** A video the server still converts, or could not convert. */
-  video_status?: HeldVideoState;
-};
-
-type BusinessDashboardRow = {
-  revision?: number;
-  id: string;
-  business_name?: string | null;
-  status: string;
-  category?: string | null;
-  created_at?: string | null;
-  area?: string | null;
-  cover_photo?: string | null;
-  logo_url?: string | null;
-  gallery_photos?: string[] | null;
-  expires_at?: string | null;
-  deletes_at?: string | null;
-  status_reason?: string | null;
-  view_count?: number | null;
-  video_status?: HeldVideoState;
-};
-
-function sortByNewest(items: DashboardItem[]) {
-  return [...items].sort((a, b) => {
-    const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
-    const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
-    return bTime - aTime;
-  });
-}
-
-function toDashboardItems(input: unknown): DashboardItem[] {
-  return Array.isArray(input) ? (input as DashboardItem[]) : [];
-}
 
 function getEditHref(item: DashboardItem) {
   // Tourism businesses live in the businesses table with area PROMOTIONS_EVENTS;
@@ -132,12 +84,17 @@ function getEditHref(item: DashboardItem) {
   }
 }
 
+/** The price, or null: the section is already on the card's section pill. */
 function getDisplayPrice(item: DashboardItem) {
   if (typeof item.price_cents === "number" && item.price_cents > 0) {
     return formatZAR(item.price_cents);
   }
+  return null;
+}
 
-  return AREA_LABELS[item.area];
+function PriceLine({ item, className }: { item: DashboardItem; className: string }) {
+  const price = getDisplayPrice(item);
+  return price ? <p className={`mt-0.5 text-sm font-semibold ${className}`}>{price}</p> : null;
 }
 
 function getViewCountLabel(count: number | null | undefined) {
@@ -162,45 +119,6 @@ function getViewHref(item: DashboardItem) {
 
 function shouldShowExpiryCountdown(item: DashboardItem) {
   return (item.status === "active" || item.status === "live") && !!getPostExpiresAt(item);
-}
-
-function addDaysIso(value: string | null | undefined, days: number) {
-  if (!value) return null;
-  const timestamp = new Date(value).getTime();
-  if (!Number.isFinite(timestamp)) return null;
-  return new Date(timestamp + days * 24 * 60 * 60 * 1000).toISOString();
-}
-
-function getPostExpiresAt(item: DashboardItem) {
-  if (item.expires_at) return item.expires_at;
-
-  if (item.source === "promotion") {
-    return addDaysIso(item.published_at ?? item.created_at, FREE_POST_CONFIG.durationDays);
-  }
-
-  return addDaysIso(item.created_at, FREE_POST_CONFIG.durationDays);
-}
-
-function isExpiredByVisibilityWindow(item: DashboardItem, now = new Date()) {
-  if (!(item.status === "active" || item.status === "live")) {
-    return false;
-  }
-
-  const expiresAt = getPostExpiresAt(item);
-  if (!expiresAt) return false;
-
-  const expiryTime = new Date(expiresAt).getTime();
-  return Number.isFinite(expiryTime) && expiryTime <= now.getTime();
-}
-
-function applyDashboardExpiryStatus(item: DashboardItem, now = new Date()): DashboardItem {
-  return isExpiredByVisibilityWindow(item, now)
-    ? {
-        ...item,
-        status: "expired",
-        status_reason: item.status_reason ?? "Post visibility period expired",
-      }
-    : item;
 }
 
 export default async function ListingsPage({
@@ -256,54 +174,11 @@ export default async function ListingsPage({
   ]);
   const [listingResponse, businessResponse, promotionResponse] = nativeData.responses;
 
-  const baseItems = [
-    ...toDashboardItems(listingResponse.data).map((listing) => ({
-      ...listing,
-      source: "listing" as const,
-      expires_at: listing.expires_at ?? null,
-      view_count: listing.view_count ?? null,
-    })),
-    ...(Array.isArray(businessResponse.data)
-      ? (businessResponse.data as unknown as BusinessDashboardRow[])
-      : []
-    ).map((business) => ({
-      id: business.id,
-      revision: business.revision,
-      title: business.business_name || "Untitled business",
-      status: business.status,
-      category: business.category,
-      created_at: business.created_at,
-      area: (business.area === "PROMOTIONS_EVENTS"
-        ? "PROMOTIONS_EVENTS"
-        : "MZANSI_BUSINESS") as MarketplaceArea,
-      source: "business" as const,
-      photos: [
-        business.cover_photo,
-        business.logo_url,
-        ...(Array.isArray(business.gallery_photos) ? business.gallery_photos : []),
-      ].filter(Boolean) as string[],
-      status_reason: business.status_reason,
-      video_status: business.video_status,
-      expires_at: business.expires_at ?? null,
-      deletes_at: business.deletes_at ?? null,
-      price_cents: null,
-      view_count: business.view_count ?? null,
-    })),
-    ...toDashboardItems(promotionResponse.data).map((promotion) => ({
-      ...promotion,
-      area: "PROMOTIONS_EVENTS" as const,
-      source: "promotion" as const,
-      photos: Array.isArray(promotion.photos) ? promotion.photos : [],
-      expires_at:
-        ((promotion as Record<string, unknown>).expires_at as string | null) ??
-        ((promotion as Record<string, unknown>).end_date as string | null) ??
-        null,
-      promotion_type:
-        ((promotion as Record<string, unknown>).promotion_type as string | null) ?? null,
-      start_date: ((promotion as Record<string, unknown>).start_date as string | null) ?? null,
-      end_date: ((promotion as Record<string, unknown>).end_date as string | null) ?? null,
-    })),
-  ];
+  const baseItems = buildDashboardItems(
+    listingResponse.data,
+    businessResponse.data,
+    promotionResponse.data
+  );
 
   const sponsoredIds = nativeData.sponsoredIds;
   // View totals of the owner's publicly listed posts.
@@ -318,20 +193,9 @@ export default async function ListingsPage({
       .map((item) => applyDashboardExpiryStatus(item))
   );
 
-  const active = items.filter((item) => item.status === "active" || item.status === "live");
-  const pending = items.filter(
-    (item) => item.status === "pending_review" || item.status === "pending_moderation"
-  );
-  const expired = items.filter(
-    (item) =>
-      item.status === "expired" ||
-      item.status === "sold" ||
-      (item.status === "hidden" && item.status_reason === OWNER_DEACTIVATED_REASON)
-  );
-  const rejected = items.filter((item) => item.status === "rejected");
-  // Drafts: unfinished copies (deleted by the 14-day rule)
-  // and spreadsheet drafts (plan B4), sent for review with the bulk bar.
-  const drafts = items.filter((item) => item.status === "draft");
+  const { active, pending, expired, rejected, drafts } = groupDashboardItems(items);
+  // Rejected posts the owner has since posted again (a corrected copy).
+  const replaced = replacedRejectedIds(items);
 
   const byArea = (list: DashboardItem[]) =>
     areaFilter ? list.filter((item) => item.area === areaFilter) : list;
@@ -444,7 +308,7 @@ export default async function ListingsPage({
                 />
               </TabsContent>
               <TabsContent value="rejected" className="mt-4">
-                <RejectedListingList listings={filteredRejected} />
+                <RejectedListingList listings={filteredRejected} replaced={replaced} />
               </TabsContent>
               <TabsContent value="expired" className="mt-4">
                 <ListingList
@@ -533,7 +397,14 @@ function ItemMeta({ item }: { item: DashboardItem }) {
         <span>{getViewCountLabel(item.view_count)}</span>
       </span>
       <span>Posted {formatRelativeTime(item.created_at || new Date().toISOString())}</span>
-      {item.deletes_at ? <span>Will be deleted on {formatSaLongDate(item.deletes_at)}</span> : null}
+      {item.deletes_at ? (
+        // A live event is removed when it ends: say when it ends, not that it
+        // "will be deleted", which reads as a problem with a live post.
+        <span>
+          {isLiveEvent(item) ? "Event ends" : "Will be deleted on"}{" "}
+          {formatSaLongDate(item.deletes_at)}
+        </span>
+      ) : null}
       {item.video_status ? (
         <span role="status" className="basis-full font-medium text-amber-700 dark:text-amber-300">
           {HELD_VIDEO_MESSAGES[item.video_status]}
@@ -543,7 +414,14 @@ function ItemMeta({ item }: { item: DashboardItem }) {
   );
 }
 
-function RejectedListingList({ listings }: { listings: DashboardItem[] }) {
+function RejectedListingList({
+  listings,
+  replaced,
+}: {
+  listings: DashboardItem[];
+  /** Rejected posts the owner has since posted again: shown last, marked "Replaced". */
+  replaced: Set<string>;
+}) {
   if (!listings.length) {
     return (
       <EmptyState
@@ -554,78 +432,106 @@ function RejectedListingList({ listings }: { listings: DashboardItem[] }) {
     );
   }
 
+  // Stable: posts still to fix first, replaced copies after them.
+  const ordered = [
+    ...listings.filter((listing) => !replaced.has(listing.id)),
+    ...listings.filter((listing) => replaced.has(listing.id)),
+  ];
+
   return (
     <ul className="space-y-3">
-      {listings.map((listing) => (
-        <li key={listing.id}>
-          <Card className="border-brand-red-300/70 dark:border-brand-red-500/30">
-            <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
-              <div className="flex items-start gap-3 sm:gap-4">
-                <PostSelectBox id={listing.id} revision={listing.revision} title={listing.title} />
-                <Thumbnail item={listing} muted />
+      {ordered.map((listing) => {
+        const isReplaced = replaced.has(listing.id);
+        return (
+          <li key={listing.id}>
+            <Card
+              className={
+                isReplaced
+                  ? "border-border/70 opacity-90"
+                  : "border-brand-red-300/70 dark:border-brand-red-500/30"
+              }
+            >
+              <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
+                <div className="flex items-start gap-3 sm:gap-4">
+                  <PostSelectBox
+                    id={listing.id}
+                    revision={listing.revision}
+                    title={listing.title}
+                  />
+                  <Thumbnail item={listing} muted />
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="min-w-0 truncate text-sm font-semibold text-foreground sm:text-base">
-                      {listing.title}
-                    </h3>
-                    <Badge variant="rejected" className="shrink-0 text-[11px]">
-                      Rejected
-                    </Badge>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="min-w-0 truncate text-sm font-semibold text-foreground sm:text-base">
+                        {listing.title}
+                      </h3>
+                      {isReplaced ? (
+                        <Badge variant="secondary" className="shrink-0 text-[11px]">
+                          Replaced
+                        </Badge>
+                      ) : (
+                        <Badge variant="rejected" className="shrink-0 text-[11px]">
+                          Rejected
+                        </Badge>
+                      )}
+                    </div>
+                    <PriceLine item={listing} className="text-foreground" />
+                    <ItemMeta item={listing} />
                   </div>
-                  <p className="mt-0.5 text-sm font-semibold text-foreground">
-                    {getDisplayPrice(listing)}
-                  </p>
-                  <ItemMeta item={listing} />
                 </div>
-              </div>
 
-              <div className="flex items-start gap-2.5 rounded-xl border border-brand-red-200 bg-brand-red-50 p-3 dark:border-brand-red-500/30 dark:bg-brand-red-500/10">
-                <XCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                <div className="text-sm">
-                  <p className="font-semibold text-destructive">Reason for rejection</p>
-                  <p className="mt-0.5 text-foreground">
-                    {listing.status_reason ||
-                      "This item was rejected. No specific reason was provided."}
-                  </p>
+                <div className="flex items-start gap-2.5 rounded-xl border border-brand-red-200 bg-brand-red-50 p-3 dark:border-brand-red-500/30 dark:bg-brand-red-500/10">
+                  <XCircle
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+                  />
+                  <div className="text-sm">
+                    <p className="font-semibold text-destructive">Reason for rejection</p>
+                    <p className="mt-0.5 text-foreground">
+                      {listing.status_reason ||
+                        "This item was rejected. No specific reason was provided."}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex flex-col gap-3 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-muted-foreground">
-                  Edit your content then resubmit for review.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button asChild variant="outline" size="sm" className="h-11 gap-1.5 px-4">
-                    <Link
-                      href={getEditHref(listing)}
-                      prefetch={false}
-                      aria-label={`Edit ${listing.title}`}
-                    >
-                      <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
-                      Edit
-                    </Link>
-                  </Button>
-                  <ResubmitButton
-                    itemId={listing.id}
-                    area={listing.area}
-                    expectedRevision={listing.revision}
-                    contentType={listing.source}
-                    editHref={getEditHref(listing)}
-                  />
-                  <DeletePostButton
-                    itemId={listing.id}
-                    area={listing.area}
-                    expectedRevision={listing.revision}
-                    contentType={listing.source}
-                  />
+                <div className="flex flex-col gap-3 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    {isReplaced
+                      ? "You posted a corrected copy. You can delete this one; nothing else changes."
+                      : "Edit your content then resubmit for review."}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild variant="outline" size="sm" className="h-11 gap-1.5 px-4">
+                      <Link
+                        href={getEditHref(listing)}
+                        prefetch={false}
+                        aria-label={`Edit ${listing.title}`}
+                      >
+                        <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                        Edit
+                      </Link>
+                    </Button>
+                    <ResubmitButton
+                      itemId={listing.id}
+                      area={listing.area}
+                      expectedRevision={listing.revision}
+                      contentType={listing.source}
+                      editHref={getEditHref(listing)}
+                    />
+                    <DeletePostButton
+                      itemId={listing.id}
+                      area={listing.area}
+                      expectedRevision={listing.revision}
+                      contentType={listing.source}
+                    />
+                  </div>
                 </div>
-              </div>
-              <SocialShareLine postId={listing.id} title={listing.title} />
-            </CardContent>
-          </Card>
-        </li>
-      ))}
+                <SocialShareLine postId={listing.id} title={listing.title} />
+              </CardContent>
+            </Card>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -661,9 +567,7 @@ function DraftList({
                         Draft
                       </Badge>
                     </div>
-                    <p className="mt-0.5 text-sm font-semibold text-link">
-                      {getDisplayPrice(draft)}
-                    </p>
+                    <PriceLine item={draft} className="text-link" />
                     {deletesAt.get(draft.id) ? (
                       <p className="mt-1.5 text-xs text-muted-foreground">
                         Will be deleted on {formatSaLongDate(deletesAt.get(draft.id)!)}
@@ -755,9 +659,7 @@ function ListingList({
                         <StatusBadges item={listing} />
                       </div>
                     </div>
-                    <p className="mt-0.5 text-sm font-semibold text-link">
-                      {getDisplayPrice(listing)}
-                    </p>
+                    <PriceLine item={listing} className="text-link" />
                     <ItemMeta item={listing} />
                     {shouldShowExpiryCountdown(listing) ? (
                       <ExpiryCountdownBadge

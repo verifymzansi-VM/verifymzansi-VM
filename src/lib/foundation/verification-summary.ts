@@ -48,6 +48,7 @@ export async function buildVerificationSummary(
     const { business, stickers, cases } = checks[index];
     return {
       listing: post.kind === "listing",
+      tourism: post.kind === "business" && post.area === "tourism_events",
       id: post.id,
       name: business.name?.trim() || post.content.title?.trim() || "Your business",
       public: post.status === "live",
@@ -75,10 +76,20 @@ export const readMyVerificationSummary = cache(async (): Promise<VerificationSum
 
 /** Live businesses that hold neither business badge and have nothing open: the dashboard nudge. */
 export function unbadgedBusinessIds(summary: VerificationSummary): string[] {
+  return unbadgedBusinesses(summary).map((b) => b.id);
+}
+
+function unbadgedBusinesses(summary: VerificationSummary) {
   const idle = (s: CheckStatus) => !s.earned && s.state !== "in_review" && s.state !== "needs_you";
-  return summary.businesses
-    .filter((b) => !b.listing && b.public && idle(b.cipc) && idle(b.seen))
-    .map((b) => b.id);
+  return summary.businesses.filter((b) => !b.listing && b.public && idle(b.cipc) && idle(b.seen));
+}
+
+/** The nudge's counts, split as the dashboard tiles split them: Mzansi
+ * Business businesses and Tourism & Events venues. */
+export function unbadgedBusinessCounts(summary: VerificationSummary) {
+  const all = unbadgedBusinesses(summary);
+  const tourism = all.filter((b) => b.tourism).length;
+  return { businesses: all.length - tourism, tourism };
 }
 
 /** A suspended or banned account (42501) cannot apply; the hub says so plainly. */
