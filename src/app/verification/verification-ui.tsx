@@ -14,6 +14,7 @@ import {
   Scale,
   ShieldCheck,
   Trash2,
+  X,
 } from "lucide-react";
 import { BrandShield } from "@/components/shared/brand-shield";
 import { TrustPatchArt } from "@/components/trust/trust-patch";
@@ -155,6 +156,75 @@ export function StatusCallout({
   );
 }
 
+/* ── Full-screen flow ──────────────────────────────────────────────────── */
+
+/**
+ * Get verified, step by step, on the whole screen: no site header, menus or
+ * side panels; only a way out, the progress and the step itself (the same
+ * for the Didit check and the manual route). `fill` gives the step all the
+ * space under the bar (the Didit check's frame).
+ */
+export function VerificationFlowShell({
+  stepNumber,
+  totalSteps = 4,
+  closeHref,
+  fill = false,
+  children,
+}: {
+  /** The step on screen; none while the page loads. */
+  stepNumber?: number;
+  totalSteps?: number;
+  closeHref: string;
+  fill?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div data-full-screen-popup className="flex min-h-dvh flex-col bg-background">
+      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="mx-auto flex h-14 w-full max-w-xl items-center gap-1 px-2 sm:px-4">
+          <Link
+            href={closeHref}
+            prefetch={false}
+            aria-label="Close and go back to VerifyMzansi"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </Link>
+          <p
+            id="verification-title"
+            className="flex flex-1 items-center gap-2 font-display text-base font-bold text-foreground"
+          >
+            <BrandShield className="h-5 w-5" />
+            Get verified
+          </p>
+        </div>
+        {stepNumber !== undefined && (
+          <div className="mx-auto flex w-full max-w-xl gap-1.5 px-4 pb-2.5" aria-hidden="true">
+            {Array.from({ length: totalSteps }, (_, index) => (
+              <span
+                key={index}
+                className={cn(
+                  "h-1 flex-1 rounded-full transition-colors",
+                  index < stepNumber ? "bg-brand-green-600" : "bg-muted"
+                )}
+              />
+            ))}
+          </div>
+        )}
+      </header>
+      <main id="main-content" className={cn("flex-1", fill && "flex flex-col")}>
+        {fill ? (
+          children
+        ) : (
+          <div className="mx-auto w-full max-w-xl space-y-5 px-4 pt-5 sm:pb-10 sm:pt-8">
+            {children}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
 /* ── Step card ─────────────────────────────────────────────────────────── */
 
 export function StepCard({
@@ -178,8 +248,15 @@ export function StepCard({
   className?: string;
 }) {
   return (
-    <section aria-labelledby={id} className={cn("surface-card overflow-hidden", className)}>
-      <div className="p-4 pb-3 sm:p-6 sm:pb-4">
+    // Flat on phones (the full-screen flow is the page); a card from sm up.
+    <section
+      aria-labelledby={id}
+      className={cn(
+        "sm:rounded-2xl sm:border sm:border-border/70 sm:bg-card sm:shadow-sm",
+        className
+      )}
+    >
+      <div className="pb-3 sm:p-6 sm:pb-4">
         <div className="flex items-center gap-3.5 sm:gap-4">
           <span
             aria-hidden="true"
@@ -204,7 +281,7 @@ export function StepCard({
           {why}
         </p>
       </div>
-      <div className="space-y-5 border-t border-border/60 p-4 sm:p-6">{children}</div>
+      <div className="space-y-5 pt-2 sm:border-t sm:border-border/60 sm:p-6">{children}</div>
     </section>
   );
 }
@@ -219,10 +296,14 @@ export function FieldGroupHeading({ title, hint }: { title: string; hint?: React
   );
 }
 
-/** Back / primary action row. Stacks on phones so the primary action is full-width. */
+/**
+ * Back / primary action row. On phones it stays pinned to the bottom of the
+ * screen, primary action on top and full width, so the next step is never
+ * something to look for.
+ */
 export function StepActions({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-border/60 bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4 sm:backdrop-blur-none">
       {children}
     </div>
   );

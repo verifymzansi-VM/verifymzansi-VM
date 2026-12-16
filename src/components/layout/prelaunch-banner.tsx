@@ -12,7 +12,14 @@ const PrelaunchBannerDialog = dynamic(
 
 // Full-screen viewers cover the page and have their own controls; task pages
 // (posting, the dashboard, staff screens) need their first tap to reach the page.
-const BANNER_BLOCKED_PATH_PREFIXES = ["/video-mode", "/post/", "/dashboard", "/admin"];
+const BANNER_BLOCKED_PATH_PREFIXES = [
+  "/video-mode",
+  "/post/",
+  "/dashboard",
+  "/admin",
+  "/verification",
+  "/verify/",
+];
 
 // Tab storage: closing the tab (or the browser) forgets it, so the pop-up shows
 // again the next time the site is opened, but not on every page or reload.

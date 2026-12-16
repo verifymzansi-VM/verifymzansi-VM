@@ -29,7 +29,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -80,6 +79,7 @@ import {
   StatusCallout,
   StepActions,
   StepCard,
+  VerificationFlowShell,
   WhatHappensNextPanel,
   type CalloutTone,
   type OverallVerificationState,
@@ -443,22 +443,6 @@ function getInitialWizardStep({
   return nextMissing ?? "complete";
 }
 
-const SAST_OFFSET_MS = 2 * 60 * 60 * 1000;
-
-/** HH:mm in South African time, identical on every device (no Intl/locale APIs). */
-function formatUploadedTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return "";
-  const sast = new Date(date.getTime() + SAST_OFFSET_MS);
-  const hours = String(sast.getUTCHours()).padStart(2, "0");
-  const minutes = String(sast.getUTCMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
-}
-function uploadTimestampLabel(value: string | null): string {
-  const time = value ? formatUploadedTime(value) : "";
-  return time ? `Sent at ${time}` : "Time not recorded";
-}
-
 /** Date of birth from the ID digits (a UTC-midnight Date), read in UTC so it never shifts a day. */
 function formatDateOfBirth(date: Date): string {
   return `${date.getUTCDate()} ${SA_MONTHS_LONG[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
@@ -717,10 +701,7 @@ export default function VerificationPage() {
   const persistedLocationSubmitted = ["approved"].includes(
     serverStepMap.get("location")?.status ?? ""
   );
-  const persistedLocationStep = serverStepMap.get("location");
   const locationSaved = persistedLocationSubmitted || manualSubmitted;
-  const locationVerified = persistedLocationStep?.status === "approved" || manualSubmitted;
-  const hasSelectedLocation = Boolean(province && city);
   const locationSummary = formatLocationSummary("", city, province);
   const allStepsResolved = useMemo(
     () =>
@@ -748,11 +729,15 @@ export default function VerificationPage() {
     emailConfirmationRequired || verificationUnavailable || verificationInAdminReview;
   const showIdCamera =
     takingId && !idSent && !verificationSubmissionBlocked && idView.kind === "manual";
-  const focusedCheck = (step === "id_doc" && idView.kind === "manual") || step === "selfie";
+  // Every step runs full screen (VerificationFlowShell), the same for the
+  // Didit check and the manual route; the normal page returns once it is all
+  // submitted.
+  const inFlow = step !== "complete";
+  const diditFrameOpen = step === "id_doc" && handoff?.step !== "id_doc" && idView.kind === "frame";
   const stepAnchor = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (focusedCheck) stepAnchor.current?.scrollIntoView?.({ block: "start" });
-  }, [focusedCheck, step, showIdCamera, handoff]);
+    if (inFlow) stepAnchor.current?.scrollIntoView?.({ block: "start" });
+  }, [inFlow, step, showIdCamera, handoff]);
   const blockedSubmissionTitle = verificationInAdminReview
     ? "Verification already submitted"
     : "Confirm your email first";
@@ -1577,8 +1562,6 @@ export default function VerificationPage() {
   }, [accountVerified, completedSteps, serverStepMap, step]);
 
   const currentStepStatus = step === "complete" ? null : serverStepMap.get(step);
-  const idDocumentStatus = serverStepMap.get("id_doc")?.status;
-  const selfieStatus = serverStepMap.get("selfie")?.status;
   const currentStepStatusDetail = getStepStatusDetail(currentStepStatus);
 
   const doneStepCount = accountVerified
@@ -1659,61 +1642,777 @@ export default function VerificationPage() {
 
   if (_sessionLoading) {
     return (
-      <div className="flex min-h-screen flex-col">
-        <Header isAuthenticated />
-        <main id="main-content" className="flex-1">
-          <div className="container-page py-5 sm:py-8">
-            <div className="mx-auto w-full max-w-5xl space-y-5" aria-busy="true">
-              <section className="hero-panel p-5 sm:p-7">
-                <Breadcrumbs items={breadcrumbs} />
-                <h1 className="mt-4 font-display text-[1.75rem] font-bold leading-[1.1] tracking-tight sm:text-[2.25rem]">
-                  Checking verification status
-                </h1>
-                <p
-                  role="status"
-                  className="mt-2 flex items-center gap-2 text-sm leading-6 text-muted-foreground sm:text-base"
-                >
+      <VerificationFlowShell closeHref={completionHref}>
+        <div aria-busy="true" className="space-y-3 py-10 text-center">
+          <h1 className="font-display text-xl font-bold text-foreground">
+            Checking verification status
+          </h1>
+          <p
+            role="status"
+            className="flex items-center justify-center gap-2 text-sm leading-6 text-muted-foreground"
+          >
+            <Loader2
+              className="h-4 w-4 shrink-0 animate-spin text-link motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            Loading your latest verification status...
+          </p>
+        </div>
+      </VerificationFlowShell>
+    );
+  }
+
+  const stepBody = (
+    <>
+      {reviewAttentionStep && (
+        <StatusCallout
+          tone="attention"
+          title={`Action needed on ${getStepLabel(reviewAttentionStep)}.`}
+        >
+          {/* The open step repeats the reviewer's note, so only show it here
+                        when the member is looking at a different step. */}
+          {step !== reviewAttentionStep &&
+            getStepStatusDetail(serverStepMap.get(reviewAttentionStep)) && (
+              <p>{getStepStatusDetail(serverStepMap.get(reviewAttentionStep))}</p>
+            )}
+          <p>Review the notes on that step, replace the document if needed, and submit again.</p>
+        </StatusCallout>
+      )}
+
+      {!reviewAttentionStep && accountVerificationStatus === "verified" && step !== "complete" && (
+        <StatusCallout tone="success">
+          <p>Your verification is approved. You can still review the submitted details below.</p>
+        </StatusCallout>
+      )}
+
+      {/* On the complete screen the submitted card carries this message,
+                    so it is only shown here while a step is still open. */}
+      {verificationInAdminReview && step !== "complete" && (
+        <StatusCallout tone="pending">
+          <p>{inAdminReviewMessage}</p>
+        </StatusCallout>
+      )}
+
+      {showBlockedNotice && (
+        <StatusCallout
+          tone="pending"
+          icon={verificationUnavailable ? AlertTriangle : MailCheck}
+          title={
+            verificationUnavailable
+              ? "Verification temporarily unavailable."
+              : "Confirm your email before sending documents and your area."
+          }
+        >
+          <p>
+            {verificationUnavailable
+              ? VERIFICATION_TEMPORARILY_UNAVAILABLE_DESCRIPTION
+              : EMAIL_CONFIRMATION_BLOCKER_DESCRIPTION}
+          </p>
+        </StatusCallout>
+      )}
+
+      {step === "phone" && (
+        <StepCard
+          id="verification-step-phone"
+          stepNumber={1}
+          title="Phone + OTP"
+          icon={Smartphone}
+          why={STEP_WHY.phone}
+        >
+          {renderStepStatusNotice(false)}
+
+          <div className="space-y-2">
+            <Label htmlFor="phone">SA mobile number</Label>
+            <Input
+              id="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="071 234 5678"
+              value={phone}
+              onChange={(e) => handlePhoneChange(e.target.value)}
+              title="Enter a valid SA mobile number (e.g. 071 234 5678)"
+              disabled={phoneVerified || verificationUnavailable}
+              aria-invalid={shownPhoneError ? "true" : undefined}
+              aria-describedby={shownPhoneError ? "phone-error" : undefined}
+              className={cn(
+                "h-12 text-base sm:h-12 sm:text-base",
+                shownPhoneError && "border-destructive"
+              )}
+            />
+            {shownPhoneError && (
+              <p id="phone-error" role="alert" className="inline-form-error flex gap-1.5">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{shownPhoneError.message}</span>
+              </p>
+            )}
+          </div>
+
+          {!phoneVerified && (
+            <div className="space-y-2">
+              <Button
+                onClick={handleSendOtp}
+                disabled={
+                  isLoading || !isPhoneValid || otpRetryAfterSeconds > 0 || verificationUnavailable
+                }
+                variant={otpSent ? "outline" : "trust-verified"}
+                size="lg"
+                className="w-full sm:w-auto"
+              >
+                {isLoading ? (
                   <Loader2
-                    className="h-4 w-4 shrink-0 animate-spin text-link motion-reduce:animate-none"
+                    className="h-4 w-4 animate-spin motion-reduce:animate-none"
                     aria-hidden="true"
                   />
-                  Loading your latest verification status...
+                ) : (
+                  <MessageSquareText className="h-4 w-4" aria-hidden="true" />
+                )}
+                {isLoading ? "Sending code..." : otpSent ? "Resend code" : "Send code"}
+              </Button>
+              {otpRetryAfterSeconds > 0 && (
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  You can resend a new code in {formatCountdown(otpRetryAfterSeconds)}.
                 </p>
-                <div className="mt-6 grid grid-cols-5 gap-2" aria-hidden="true">
-                  {Array.from({ length: 5 }, (_, index) => (
-                    <div key={index} className="flex flex-col items-center gap-2">
-                      <Skeleton className="h-9 w-9 rounded-full" />
-                      <Skeleton className="h-3 w-12" />
-                    </div>
-                  ))}
-                </div>
-              </section>
-              <div
-                className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
-                aria-hidden="true"
+              )}
+              {otpSupportMessage && !otpSent && (
+                <p className="rounded-xl bg-muted/70 px-3.5 py-3 text-xs leading-5 text-muted-foreground">
+                  {otpSupportMessage}
+                </p>
+              )}
+            </div>
+          )}
+
+          {otpSent && !phoneVerified && (
+            <div className="space-y-4 rounded-2xl border border-border bg-muted/40 p-4 sm:p-5">
+              {otpExpirySeconds > 0 ? (
+                <p className="text-sm leading-6 text-muted-foreground">
+                  Enter the 6-digit code sent to {formattedPhone}. Code expires in{" "}
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatCountdown(otpExpirySeconds)}
+                  </span>
+                  .
+                </p>
+              ) : (
+                <p className="text-sm font-semibold text-destructive" role="alert">
+                  Your code has expired. Please request a new one.
+                </p>
+              )}
+              {otpSupportMessage && (
+                <p className="rounded-xl bg-card px-3.5 py-3 text-xs leading-5 text-muted-foreground">
+                  {otpSupportMessage}
+                </p>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="otp">6-digit code</Label>
+                <Input
+                  id="otp"
+                  maxLength={6}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={otp}
+                  onChange={(e) => {
+                    setOtp(e.target.value.replace(/\D/g, ""));
+                    setOtpError(null);
+                  }}
+                  aria-invalid={otpError ? "true" : undefined}
+                  aria-describedby={otpError ? "otp-error" : undefined}
+                  className={cn(
+                    "h-14 max-w-xs text-center font-display text-2xl font-semibold tracking-[0.4em] sm:h-14 sm:text-2xl",
+                    otpError && "border-destructive"
+                  )}
+                />
+                {otpError && (
+                  <p id="otp-error" role="alert" className="inline-form-error flex gap-1.5">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{otpError}</span>
+                  </p>
+                )}
+              </div>
+              <Button
+                onClick={handleVerifyOtp}
+                disabled={isLoading || !isOtpValid || otpExpirySeconds === 0}
+                variant="trust-verified"
+                size="lg"
+                className="w-full sm:w-auto"
               >
-                <div className="surface-card space-y-4 p-5 sm:p-6">
-                  <div className="flex items-center gap-4">
-                    <Skeleton className="h-12 w-12 rounded-2xl" />
-                    <div className="flex-1 space-y-2">
-                      <Skeleton className="h-3 w-20" />
-                      <Skeleton className="h-6 w-48" />
-                    </div>
-                  </div>
-                  <Skeleton className="h-14 w-full rounded-xl" />
-                  <Skeleton className="h-12 w-full rounded-xl" />
-                  <Skeleton className="h-12 w-40 rounded-xl" />
+                {isLoading && (
+                  <Loader2
+                    className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                )}
+                {isLoading ? "Verifying code..." : "Verify code"}
+              </Button>
+            </div>
+          )}
+
+          {phoneVerified && (
+            <>
+              <StatusCallout tone="success">
+                <p className="font-semibold">Phone number verified: {formattedPhone}</p>
+              </StatusCallout>
+              <StepActions>
+                <Button
+                  variant="ghost"
+                  className="h-11"
+                  disabled={isLoading}
+                  onClick={() => {
+                    setPhoneVerified(false);
+                    setOtpSent(false);
+                    setOtp("");
+                    setOtpExpirySeconds(0);
+                    setOtpRetryAfterSeconds(0);
+                    setOtpSupportMessage(null);
+                    clearStepCompletion("phone");
+                  }}
+                >
+                  Change phone number
+                </Button>
+                <Button
+                  variant="trust-verified"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  onClick={() => setStep("id_doc")}
+                >
+                  Next: ID details
+                </Button>
+              </StepActions>
+            </>
+          )}
+        </StepCard>
+      )}
+
+      {step === "id_doc" && handoff?.step === "id_doc" && (
+        <StepCard
+          id="verification-step-id"
+          stepNumber={2}
+          title="Continue on your phone"
+          icon={Smartphone}
+          why="Your photos go straight from your phone to us."
+        >
+          <ContinueOnPhonePanel
+            codeCacheRef={handoffCodesRef}
+            details={handoff.details}
+            onBack={() => setHandoff(null)}
+            isDone={handoffDone}
+            onDone={finishHandoff}
+          />
+        </StepCard>
+      )}
+
+      {step === "id_doc" && handoff?.step !== "id_doc" && (
+        <StepCard
+          id="verification-step-id"
+          stepNumber={2}
+          title={showIdCamera ? "Photograph your ID" : "ID details"}
+          icon={IdCard}
+          why={STEP_WHY.id_doc}
+        >
+          {(idView.kind === "manual" ||
+            idView.kind === "start" ||
+            idView.kind === "loading" ||
+            idView.kind === "failed") &&
+            renderStepStatusNotice(true)}
+          {idView.kind === "loading" && <IndependentCheckLoading blocked={idView.blocked} />}
+          {idView.kind === "failed" && <IndependentCheckReadFailed onRetry={identityCheck.retry} />}
+          {idView.kind === "manual" && idView.fallback && <AutomaticCheckFallbackNote />}
+
+          {((idView.kind === "manual" && !showIdCamera && !idSent) || idView.kind === "start") && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="firstName">All first names (as on your ID)</Label>
+                  <Input
+                    id="firstName"
+                    maxLength={100}
+                    autoComplete="given-name"
+                    value={firstName}
+                    disabled={verificationSubmissionBlocked}
+                    aria-invalid={showFirstNameError || undefined}
+                    aria-describedby={
+                      showFirstNameError ? "firstName-error names-hint" : "names-hint"
+                    }
+                    onBlur={() => setNameFieldsTouched((prev) => ({ ...prev, first: true }))}
+                    onChange={(e) => {
+                      setFirstName(e.target.value);
+                      setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
+                      clearStepCompletion("id_doc");
+                    }}
+                    className="h-12 sm:h-12"
+                  />
+                  {showFirstNameError && (
+                    <p id="firstName-error" className="inline-form-error">
+                      {firstNameError}
+                    </p>
+                  )}
                 </div>
-                <div className="surface-card hidden space-y-3 p-5 lg:block">
-                  <Skeleton className="h-5 w-40" />
-                  <Skeleton className="h-12 w-full" />
-                  <Skeleton className="h-12 w-full" />
+
+                <div className="space-y-2">
+                  <Label htmlFor="lastName">Surname (as on your ID)</Label>
+                  <Input
+                    id="lastName"
+                    maxLength={100}
+                    autoComplete="family-name"
+                    value={lastName}
+                    disabled={verificationSubmissionBlocked}
+                    aria-invalid={showLastNameError || undefined}
+                    aria-describedby={
+                      showLastNameError ? "lastName-error names-hint" : "names-hint"
+                    }
+                    onBlur={() => setNameFieldsTouched((prev) => ({ ...prev, last: true }))}
+                    onChange={(e) => {
+                      setLastName(e.target.value);
+                      setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
+                      clearStepCompletion("id_doc");
+                    }}
+                    className="h-12 sm:h-12"
+                  />
+                  {showLastNameError && (
+                    <p id="lastName-error" className="inline-form-error">
+                      {lastNameError}
+                    </p>
+                  )}
                 </div>
               </div>
+              <p id="names-hint" className="-mt-2 text-xs leading-5 text-muted-foreground">
+                Type every first name in the same order as your ID. Your verified name can&apos;t be
+                changed later.
+              </p>
+            </>
+          )}
+
+          {idView.kind === "start" && (
+            <IndependentCheckStart
+              namesReady={!firstNameError && !lastNameError}
+              firstName={normalizedFirstName}
+              lastName={normalizedLastName}
+              disabled={verificationSubmissionBlocked}
+              onStarted={handleCheckStarted}
+              onBack={() => setStep("phone")}
+            />
+          )}
+          {idView.kind === "checking" && (
+            <IndependentCheckChecking
+              stopped={checkPolling.stopped}
+              onCheckAgain={checkPolling.checkAgain}
+            />
+          )}
+          {idView.kind === "approved" && (
+            <IndependentCheckApproved
+              fullName={verifiedNames?.full ?? null}
+              publicName={verifiedNames?.public ?? null}
+              onContinue={() => setStep("location")}
+            />
+          )}
+          {idView.kind === "with_staff" && (
+            <IndependentCheckWithStaff onContinue={() => setStep("location")} />
+          )}
+          {idView.kind === "declined" && (
+            <IndependentCheckDeclined
+              view={idView}
+              onTryAgain={() => setCheckTryAgain(true)}
+              onAsked={async () => {
+                await refreshIdentityCheck();
+                await syncVerificationStatus();
+              }}
+            />
+          )}
+
+          {idView.kind === "manual" && (
+            <>
+              {idSent ? (
+                <StatusCallout tone="success">We’ve received your ID photo.</StatusCallout>
+              ) : !showIdCamera ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="idNumber">13-digit SA ID number</Label>
+                    <Input
+                      id="idNumber"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      value={idNumber}
+                      disabled={verificationSubmissionBlocked}
+                      aria-invalid={idChecksumValid === false || Boolean(idAgeError) || undefined}
+                      aria-describedby={
+                        idNumber.length === 13 && idChecksumValid !== null
+                          ? "idNumber-feedback"
+                          : undefined
+                      }
+                      onChange={(e) => {
+                        setIdNumber(e.target.value.replace(/\D/g, "").slice(0, 13));
+                        setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
+                        clearStepCompletion("id_doc");
+                      }}
+                      className="h-12 font-medium tabular-nums tracking-wide sm:h-12"
+                    />
+                    {idNumber.length === 13 && idChecksumValid !== null && (
+                      <div
+                        id="idNumber-feedback"
+                        className={cn(
+                          "rounded-xl border px-3.5 py-3 text-sm",
+                          idChecksumValid && !idAgeError
+                            ? "border-brand-green-600/20 bg-brand-green-50 text-foreground dark:border-border dark:bg-muted"
+                            : "border-brand-red-600/20 bg-brand-red-50 text-destructive dark:border-brand-red-400/25 dark:bg-brand-red-500/10"
+                        )}
+                      >
+                        {idChecksumValid ? (
+                          <div className="space-y-1">
+                            {!idAgeError && (
+                              <div className="flex items-center gap-1.5 font-semibold">
+                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                ID number valid
+                              </div>
+                            )}
+                            {(idDob || idGender) && (
+                              <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
+                                {idDob && (
+                                  <div className="flex gap-1">
+                                    <dt>Date of birth:</dt>
+                                    <dd className="font-medium">{idDob}</dd>
+                                  </div>
+                                )}
+                                {idGender && (
+                                  <div className="flex gap-1">
+                                    <dt>Gender:</dt>
+                                    <dd className="font-medium">{idGender}</dd>
+                                  </div>
+                                )}
+                              </dl>
+                            )}
+                            {idAgeError && (
+                              <div className="flex items-center gap-1.5 pt-1 font-semibold text-destructive">
+                                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                                {idAgeError}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 font-medium">
+                            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                            Invalid ID number — please check and re-enter
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {reviewConsentNeeded && (
+                    <StaffReviewConsent
+                      checked={reviewConsent}
+                      disabled={verificationSubmissionBlocked || isUploadingId}
+                      onChange={setReviewConsent}
+                    />
+                  )}
+
+                  <p className="text-sm text-muted-foreground">
+                    Have your original Smart ID card or green ID book ready. You’ll photograph it
+                    and take a selfie for staff review. Photos from your gallery or files can&apos;t
+                    be used.
+                  </p>
+                </>
+              ) : (
+                <div className="space-y-3">
+                  <FieldGroupHeading
+                    title={idReviewing ? "Check your photo" : "Photo of your ID"}
+                  />
+                  <CameraCapture
+                    facingMode="environment"
+                    telemetryContext="id_doc"
+                    documentGuide
+                    onReviewChange={setIdReviewing}
+                    onContinueOnPhone={() => startHandoff("id_doc")}
+                    onReset={() => {
+                      setIdFile(null);
+                      setIdCaptureToken(null);
+                      setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
+                      clearStepCompletion("id_doc");
+                    }}
+                    disabled={verificationSubmissionBlocked || isUploadingId}
+                    getCaptureToken={() => requestCaptureToken("id_front")}
+                    onCapture={(file, meta) => {
+                      setIdFile(file);
+                      setIdCaptureToken(meta?.captureToken ?? null);
+                      setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
+                      clearStepCompletion("id_doc");
+                    }}
+                  />
+                  {idFileError && idFile && (
+                    <p className="inline-form-error" role="alert">
+                      {idFileError}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <StepActions>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  disabled={isUploadingId}
+                  onClick={() => {
+                    if (!showIdCamera) {
+                      setStep("phone");
+                      return;
+                    }
+                    setIdFile(null);
+                    setIdCaptureToken(null);
+                    setIdReviewing(false);
+                    setTakingId(false);
+                  }}
+                  className="w-full sm:w-auto"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Back
+                </Button>
+                <Button
+                  onClick={showIdCamera || idSent ? goToSelfieStep : () => setTakingId(true)}
+                  disabled={
+                    (showIdCamera || idSent ? !isIdReady : !detailsReady) ||
+                    (reviewConsentNeeded && !reviewConsent) ||
+                    isUploadingId ||
+                    verificationSubmissionBlocked
+                  }
+                  variant="trust-verified"
+                  size="lg"
+                  className="w-full sm:w-auto sm:min-w-40"
+                >
+                  {isUploadingId ? (
+                    <>
+                      <Loader2
+                        className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
+                      Sending…
+                    </>
+                  ) : showIdCamera || idSent ? (
+                    "Continue"
+                  ) : (
+                    "Select your ID type"
+                  )}
+                </Button>
+              </StepActions>
+            </>
+          )}
+        </StepCard>
+      )}
+
+      {step === "selfie" && handoff?.step === "selfie" && (
+        <StepCard
+          id="verification-step-selfie"
+          stepNumber={3}
+          title="Continue on your phone"
+          icon={Smartphone}
+          why="Your photos go straight from your phone to us."
+        >
+          <ContinueOnPhonePanel
+            codeCacheRef={handoffCodesRef}
+            details={null}
+            onBack={() => setHandoff(null)}
+            isDone={handoffDone}
+            onDone={finishHandoff}
+          />
+        </StepCard>
+      )}
+
+      {step === "selfie" && handoff?.step !== "selfie" && (
+        <StepCard
+          id="verification-step-selfie"
+          stepNumber={3}
+          title="Selfie check"
+          icon={ScanFace}
+          why={STEP_WHY.selfie}
+        >
+          {renderStepStatusNotice(true)}
+
+          {selfieSent ? (
+            <StatusCallout tone="success">We’ve received your selfie.</StatusCallout>
+          ) : (
+            <div className="space-y-3">
+              <FieldGroupHeading
+                title={selfieFile ? "Check your selfie" : "Live selfie"}
+                hint={
+                  selfieFile
+                    ? "Make sure your whole face is clear. Continue to send it for review."
+                    : undefined
+                }
+              />
+              <CameraCapture
+                facingMode="user"
+                telemetryContext="selfie"
+                disabled={verificationSubmissionBlocked || isUploadingSelfie}
+                requireLiveness
+                onContinueOnPhone={() => startHandoff("selfie")}
+                onReset={() => {
+                  setSelfieFile(null);
+                  setSelfieCaptureToken(null);
+                  setSelfieLivenessPassed(false);
+                  setUploadReceipts((prev) => ({ ...prev, selfie: undefined }));
+                  clearStepCompletion("selfie");
+                }}
+                getCaptureToken={() => requestCaptureToken("selfie")}
+                onCapture={(file, meta) => {
+                  setSelfieFile(file);
+                  setSelfieLivenessPassed(meta?.livenessPassed ?? false);
+                  setSelfieCaptureToken(meta?.captureToken ?? null);
+                  setUploadReceipts((prev) => ({ ...prev, selfie: undefined }));
+                  clearStepCompletion("selfie");
+                }}
+              />
+              {selfieFileError && selfieFile && (
+                <p className="inline-form-error" role="alert">
+                  {selfieFileError}
+                </p>
+              )}
             </div>
+          )}
+
+          <StepActions>
+            <Button
+              variant="outline"
+              size="lg"
+              disabled={isUploadingSelfie}
+              onClick={() => {
+                setSelfieFile(null);
+                setSelfieCaptureToken(null);
+                setSelfieLivenessPassed(false);
+                setStep("id_doc");
+              }}
+              className="w-full sm:w-auto"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back
+            </Button>
+            <Button
+              onClick={goToLocationStep}
+              disabled={!isSelfieReady || isUploadingSelfie || verificationSubmissionBlocked}
+              variant="trust-verified"
+              size="lg"
+              className="w-full sm:w-auto sm:min-w-40"
+            >
+              {isUploadingSelfie ? (
+                <>
+                  <Loader2
+                    className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                  Sending…
+                </>
+              ) : (
+                "Continue"
+              )}
+            </Button>
+          </StepActions>
+        </StepCard>
+      )}
+
+      {step === "location" && (
+        <StepCard
+          id="verification-step-location"
+          stepNumber={4}
+          title="Confirm your province and city"
+          icon={MapPin}
+          why={STEP_WHY.location}
+        >
+          {renderStepStatusNotice(true)}
+
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Pick your province and city so nearby buyers can find your posts. Your area is saved
+              straight away — no street address or proof of residence is needed. If your town is not
+              listed, select the nearest city in your province.
+            </p>
+            {!locationSubmissionLocked && (
+              <>
+                <Button
+                  onClick={handleDetectLocation}
+                  variant="outline"
+                  disabled={detectingLocation || manualSubmitting || verificationSubmissionBlocked}
+                >
+                  {detectingLocation ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Navigation className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {detectingLocation ? "Detecting location..." : "Detect province and city"}
+                </Button>
+                <p className="text-sm text-muted-foreground" role="status">
+                  {locationDetectionMessage ||
+                    "Detection is approximate. You can also select your location manually."}
+                </p>
+                <LocationSelector
+                  value={{ province, city }}
+                  onChange={(value) => {
+                    setProvince(value.province);
+                    setCity(value.city);
+                  }}
+                  cityLabel="City"
+                  showTown={false}
+                  showAddress={false}
+                  disabled={detectingLocation || manualSubmitting || verificationSubmissionBlocked}
+                />
+              </>
+            )}
+            {locationSaved && locationSummary && (
+              <StatusCallout tone="success" title="Area saved">
+                {locationSummary}
+              </StatusCallout>
+            )}
           </div>
-        </main>
-      </div>
+
+          <StepActions>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => setStep(idView.kind === "manual" ? "selfie" : "id_doc")}
+              disabled={manualSubmitting}
+              className="w-full sm:w-auto"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back
+            </Button>
+            {!locationSubmissionLocked && (
+              <Button
+                onClick={handleManualLocationSubmit}
+                disabled={
+                  !province ||
+                  !city ||
+                  detectingLocation ||
+                  manualSubmitting ||
+                  verificationSubmissionBlocked
+                }
+                variant="trust-verified"
+                size="lg"
+                className="w-full sm:w-auto"
+              >
+                {manualSubmitting ? (
+                  <Loader2
+                    className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <MapPin className="h-4 w-4" aria-hidden="true" />
+                )}
+                Save location &amp; finish
+              </Button>
+            )}
+          </StepActions>
+        </StepCard>
+      )}
+    </>
+  );
+
+  if (inFlow) {
+    const stepNumber = { phone: 1, id_doc: 2, selfie: 3, location: 4 }[step];
+    return diditFrameOpen && idView.kind === "frame" ? (
+      <VerificationFlowShell stepNumber={stepNumber} closeHref={completionHref} fill>
+        <IndependentCheckFrame url={idView.url} onFinished={handleCheckFinished} fill />
+      </VerificationFlowShell>
+    ) : (
+      <VerificationFlowShell stepNumber={stepNumber} closeHref={completionHref}>
+        <div ref={stepAnchor} className="scroll-mt-24 space-y-5">
+          {stepBody}
+        </div>
+      </VerificationFlowShell>
     );
   }
 
@@ -1723,38 +2422,7 @@ export default function VerificationPage() {
       <main id="main-content" className="flex-1">
         <div className="container-page py-5 sm:py-8">
           <div className="mx-auto w-full max-w-5xl space-y-5 sm:space-y-6">
-            {focusedCheck ? (
-              <div
-                ref={stepAnchor}
-                className="mx-auto max-w-xl scroll-mt-40 space-y-3 md:scroll-mt-28"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <h1 id="verification-title" className="font-display text-lg font-bold">
-                    Verify your identity
-                  </h1>
-                  <span className="text-sm text-muted-foreground">
-                    {locationSaved ? (
-                      <span aria-label="Your area: saved">Area saved</span>
-                    ) : step === "selfie" ? (
-                      "Selfie"
-                    ) : (
-                      "South African ID"
-                    )}
-                  </span>
-                </div>
-                <div className="flex gap-1.5" aria-hidden="true">
-                  {[1, 2, 3, 4].map((n) => (
-                    <span
-                      key={n}
-                      className={cn(
-                        "h-1 flex-1 rounded-full",
-                        n <= (step === "selfie" ? 3 : 2) ? "bg-brand-green-600" : "bg-muted"
-                      )}
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : (
+            {
               <section aria-labelledby="verification-title" className="hero-panel">
                 <div
                   aria-hidden="true"
@@ -1797,798 +2465,13 @@ export default function VerificationPage() {
                   </div>
                 </div>
               </section>
-            )}
+            }
 
-            {!focusedCheck && (
-              <VerificationHub idState={hubIdState} collapsed={step !== "complete"} />
-            )}
+            <VerificationHub idState={hubIdState} collapsed={false} />
 
-            <div
-              className={
-                focusedCheck
-                  ? "mx-auto grid max-w-xl gap-5"
-                  : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6"
-              }
-            >
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
               <div className="min-w-0 space-y-5">
-                {reviewAttentionStep && (
-                  <StatusCallout
-                    tone="attention"
-                    title={`Action needed on ${getStepLabel(reviewAttentionStep)}.`}
-                  >
-                    {/* The open step repeats the reviewer's note, so only show it here
-                        when the member is looking at a different step. */}
-                    {step !== reviewAttentionStep &&
-                      getStepStatusDetail(serverStepMap.get(reviewAttentionStep)) && (
-                        <p>{getStepStatusDetail(serverStepMap.get(reviewAttentionStep))}</p>
-                      )}
-                    <p>
-                      Review the notes on that step, replace the document if needed, and submit
-                      again.
-                    </p>
-                  </StatusCallout>
-                )}
-
-                {!reviewAttentionStep &&
-                  accountVerificationStatus === "verified" &&
-                  step !== "complete" && (
-                    <StatusCallout tone="success">
-                      <p>
-                        Your verification is approved. You can still review the submitted details
-                        below.
-                      </p>
-                    </StatusCallout>
-                  )}
-
-                {/* On the complete screen the submitted card carries this message,
-                    so it is only shown here while a step is still open. */}
-                {verificationInAdminReview && step !== "complete" && (
-                  <StatusCallout tone="pending">
-                    <p>{inAdminReviewMessage}</p>
-                  </StatusCallout>
-                )}
-
-                {showBlockedNotice && (
-                  <StatusCallout
-                    tone="pending"
-                    icon={verificationUnavailable ? AlertTriangle : MailCheck}
-                    title={
-                      verificationUnavailable
-                        ? "Verification temporarily unavailable."
-                        : "Confirm your email before sending documents and your area."
-                    }
-                  >
-                    <p>
-                      {verificationUnavailable
-                        ? VERIFICATION_TEMPORARILY_UNAVAILABLE_DESCRIPTION
-                        : EMAIL_CONFIRMATION_BLOCKER_DESCRIPTION}
-                    </p>
-                  </StatusCallout>
-                )}
-
-                {step === "phone" && (
-                  <StepCard
-                    id="verification-step-phone"
-                    stepNumber={1}
-                    title="Phone + OTP"
-                    icon={Smartphone}
-                    why={STEP_WHY.phone}
-                  >
-                    {renderStepStatusNotice(false)}
-
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">SA mobile number</Label>
-                      <Input
-                        id="phone"
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        placeholder="071 234 5678"
-                        value={phone}
-                        onChange={(e) => handlePhoneChange(e.target.value)}
-                        title="Enter a valid SA mobile number (e.g. 071 234 5678)"
-                        disabled={phoneVerified || verificationUnavailable}
-                        aria-invalid={shownPhoneError ? "true" : undefined}
-                        aria-describedby={shownPhoneError ? "phone-error" : undefined}
-                        className={cn(
-                          "h-12 text-base sm:h-12 sm:text-base",
-                          shownPhoneError && "border-destructive"
-                        )}
-                      />
-                      {shownPhoneError && (
-                        <p id="phone-error" role="alert" className="inline-form-error flex gap-1.5">
-                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span>{shownPhoneError.message}</span>
-                        </p>
-                      )}
-                    </div>
-
-                    {!phoneVerified && (
-                      <div className="space-y-2">
-                        <Button
-                          onClick={handleSendOtp}
-                          disabled={
-                            isLoading ||
-                            !isPhoneValid ||
-                            otpRetryAfterSeconds > 0 ||
-                            verificationUnavailable
-                          }
-                          variant={otpSent ? "outline" : "trust-verified"}
-                          size="lg"
-                          className="w-full sm:w-auto"
-                        >
-                          {isLoading ? (
-                            <Loader2
-                              className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <MessageSquareText className="h-4 w-4" aria-hidden="true" />
-                          )}
-                          {isLoading ? "Sending code..." : otpSent ? "Resend code" : "Send code"}
-                        </Button>
-                        {otpRetryAfterSeconds > 0 && (
-                          <p className="text-xs text-muted-foreground" aria-live="polite">
-                            You can resend a new code in {formatCountdown(otpRetryAfterSeconds)}.
-                          </p>
-                        )}
-                        {otpSupportMessage && !otpSent && (
-                          <p className="rounded-xl bg-muted/70 px-3.5 py-3 text-xs leading-5 text-muted-foreground">
-                            {otpSupportMessage}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {otpSent && !phoneVerified && (
-                      <div className="space-y-4 rounded-2xl border border-border bg-muted/40 p-4 sm:p-5">
-                        {otpExpirySeconds > 0 ? (
-                          <p className="text-sm leading-6 text-muted-foreground">
-                            Enter the 6-digit code sent to {formattedPhone}. Code expires in{" "}
-                            <span className="font-semibold tabular-nums text-foreground">
-                              {formatCountdown(otpExpirySeconds)}
-                            </span>
-                            .
-                          </p>
-                        ) : (
-                          <p className="text-sm font-semibold text-destructive" role="alert">
-                            Your code has expired. Please request a new one.
-                          </p>
-                        )}
-                        {otpSupportMessage && (
-                          <p className="rounded-xl bg-card px-3.5 py-3 text-xs leading-5 text-muted-foreground">
-                            {otpSupportMessage}
-                          </p>
-                        )}
-                        <div className="space-y-2">
-                          <Label htmlFor="otp">6-digit code</Label>
-                          <Input
-                            id="otp"
-                            maxLength={6}
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            value={otp}
-                            onChange={(e) => {
-                              setOtp(e.target.value.replace(/\D/g, ""));
-                              setOtpError(null);
-                            }}
-                            aria-invalid={otpError ? "true" : undefined}
-                            aria-describedby={otpError ? "otp-error" : undefined}
-                            className={cn(
-                              "h-14 max-w-xs text-center font-display text-2xl font-semibold tracking-[0.4em] sm:h-14 sm:text-2xl",
-                              otpError && "border-destructive"
-                            )}
-                          />
-                          {otpError && (
-                            <p
-                              id="otp-error"
-                              role="alert"
-                              className="inline-form-error flex gap-1.5"
-                            >
-                              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                              <span>{otpError}</span>
-                            </p>
-                          )}
-                        </div>
-                        <Button
-                          onClick={handleVerifyOtp}
-                          disabled={isLoading || !isOtpValid || otpExpirySeconds === 0}
-                          variant="trust-verified"
-                          size="lg"
-                          className="w-full sm:w-auto"
-                        >
-                          {isLoading && (
-                            <Loader2
-                              className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                              aria-hidden="true"
-                            />
-                          )}
-                          {isLoading ? "Verifying code..." : "Verify code"}
-                        </Button>
-                      </div>
-                    )}
-
-                    {phoneVerified && (
-                      <>
-                        <StatusCallout tone="success">
-                          <p className="font-semibold">Phone number verified: {formattedPhone}</p>
-                        </StatusCallout>
-                        <StepActions>
-                          <Button
-                            variant="ghost"
-                            className="h-11"
-                            disabled={isLoading}
-                            onClick={() => {
-                              setPhoneVerified(false);
-                              setOtpSent(false);
-                              setOtp("");
-                              setOtpExpirySeconds(0);
-                              setOtpRetryAfterSeconds(0);
-                              setOtpSupportMessage(null);
-                              clearStepCompletion("phone");
-                            }}
-                          >
-                            Change phone number
-                          </Button>
-                          <Button
-                            variant="trust-verified"
-                            size="lg"
-                            className="w-full sm:w-auto"
-                            onClick={() => setStep("id_doc")}
-                          >
-                            Next: ID details
-                          </Button>
-                        </StepActions>
-                      </>
-                    )}
-                  </StepCard>
-                )}
-
-                {step === "id_doc" && handoff?.step === "id_doc" && (
-                  <StepCard
-                    id="verification-step-id"
-                    stepNumber={2}
-                    title="Continue on your phone"
-                    icon={Smartphone}
-                    why="Your photos go straight from your phone to us."
-                  >
-                    <ContinueOnPhonePanel
-                      codeCacheRef={handoffCodesRef}
-                      details={handoff.details}
-                      onBack={() => setHandoff(null)}
-                      isDone={handoffDone}
-                      onDone={finishHandoff}
-                    />
-                  </StepCard>
-                )}
-
-                {step === "id_doc" && handoff?.step !== "id_doc" && (
-                  <StepCard
-                    id="verification-step-id"
-                    stepNumber={2}
-                    title={showIdCamera ? "Photograph your ID" : "ID details"}
-                    icon={IdCard}
-                    why={STEP_WHY.id_doc}
-                  >
-                    {(idView.kind === "manual" ||
-                      idView.kind === "start" ||
-                      idView.kind === "loading" ||
-                      idView.kind === "failed") &&
-                      renderStepStatusNotice(true)}
-                    {idView.kind === "loading" && (
-                      <IndependentCheckLoading blocked={idView.blocked} />
-                    )}
-                    {idView.kind === "failed" && (
-                      <IndependentCheckReadFailed onRetry={identityCheck.retry} />
-                    )}
-                    {idView.kind === "manual" && idView.fallback && <AutomaticCheckFallbackNote />}
-
-                    {((idView.kind === "manual" && !showIdCamera && !idSent) ||
-                      idView.kind === "start") && (
-                      <>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <div className="space-y-2">
-                            <Label htmlFor="firstName">All first names (as on your ID)</Label>
-                            <Input
-                              id="firstName"
-                              maxLength={100}
-                              autoComplete="given-name"
-                              value={firstName}
-                              disabled={verificationSubmissionBlocked}
-                              aria-invalid={showFirstNameError || undefined}
-                              aria-describedby={
-                                showFirstNameError ? "firstName-error names-hint" : "names-hint"
-                              }
-                              onBlur={() =>
-                                setNameFieldsTouched((prev) => ({ ...prev, first: true }))
-                              }
-                              onChange={(e) => {
-                                setFirstName(e.target.value);
-                                setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
-                                clearStepCompletion("id_doc");
-                              }}
-                              className="h-12 sm:h-12"
-                            />
-                            {showFirstNameError && (
-                              <p id="firstName-error" className="inline-form-error">
-                                {firstNameError}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="space-y-2">
-                            <Label htmlFor="lastName">Surname (as on your ID)</Label>
-                            <Input
-                              id="lastName"
-                              maxLength={100}
-                              autoComplete="family-name"
-                              value={lastName}
-                              disabled={verificationSubmissionBlocked}
-                              aria-invalid={showLastNameError || undefined}
-                              aria-describedby={
-                                showLastNameError ? "lastName-error names-hint" : "names-hint"
-                              }
-                              onBlur={() =>
-                                setNameFieldsTouched((prev) => ({ ...prev, last: true }))
-                              }
-                              onChange={(e) => {
-                                setLastName(e.target.value);
-                                setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
-                                clearStepCompletion("id_doc");
-                              }}
-                              className="h-12 sm:h-12"
-                            />
-                            {showLastNameError && (
-                              <p id="lastName-error" className="inline-form-error">
-                                {lastNameError}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <p
-                          id="names-hint"
-                          className="-mt-2 text-xs leading-5 text-muted-foreground"
-                        >
-                          Type every first name in the same order as your ID. Your verified name
-                          can&apos;t be changed later.
-                        </p>
-                      </>
-                    )}
-
-                    {idView.kind === "start" && (
-                      <IndependentCheckStart
-                        namesReady={!firstNameError && !lastNameError}
-                        firstName={normalizedFirstName}
-                        lastName={normalizedLastName}
-                        disabled={verificationSubmissionBlocked}
-                        onStarted={handleCheckStarted}
-                        onBack={() => setStep("phone")}
-                      />
-                    )}
-                    {idView.kind === "frame" && (
-                      <IndependentCheckFrame url={idView.url} onFinished={handleCheckFinished} />
-                    )}
-                    {idView.kind === "checking" && (
-                      <IndependentCheckChecking
-                        stopped={checkPolling.stopped}
-                        onCheckAgain={checkPolling.checkAgain}
-                      />
-                    )}
-                    {idView.kind === "approved" && (
-                      <IndependentCheckApproved
-                        fullName={verifiedNames?.full ?? null}
-                        publicName={verifiedNames?.public ?? null}
-                        onContinue={() => setStep("location")}
-                      />
-                    )}
-                    {idView.kind === "with_staff" && (
-                      <IndependentCheckWithStaff onContinue={() => setStep("location")} />
-                    )}
-                    {idView.kind === "declined" && (
-                      <IndependentCheckDeclined
-                        view={idView}
-                        onTryAgain={() => setCheckTryAgain(true)}
-                        onAsked={async () => {
-                          await refreshIdentityCheck();
-                          await syncVerificationStatus();
-                        }}
-                      />
-                    )}
-
-                    {idView.kind === "manual" && (
-                      <>
-                        {idSent ? (
-                          <StatusCallout tone="success">
-                            We’ve received your ID photo.
-                          </StatusCallout>
-                        ) : !showIdCamera ? (
-                          <>
-                            <div className="space-y-2">
-                              <Label htmlFor="idNumber">13-digit SA ID number</Label>
-                              <Input
-                                id="idNumber"
-                                inputMode="numeric"
-                                autoComplete="off"
-                                value={idNumber}
-                                disabled={verificationSubmissionBlocked}
-                                aria-invalid={
-                                  idChecksumValid === false || Boolean(idAgeError) || undefined
-                                }
-                                aria-describedby={
-                                  idNumber.length === 13 && idChecksumValid !== null
-                                    ? "idNumber-feedback"
-                                    : undefined
-                                }
-                                onChange={(e) => {
-                                  setIdNumber(e.target.value.replace(/\D/g, "").slice(0, 13));
-                                  setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
-                                  clearStepCompletion("id_doc");
-                                }}
-                                className="h-12 font-medium tabular-nums tracking-wide sm:h-12"
-                              />
-                              {idNumber.length === 13 && idChecksumValid !== null && (
-                                <div
-                                  id="idNumber-feedback"
-                                  className={cn(
-                                    "rounded-xl border px-3.5 py-3 text-sm",
-                                    idChecksumValid && !idAgeError
-                                      ? "border-brand-green-600/20 bg-brand-green-50 text-foreground dark:border-border dark:bg-muted"
-                                      : "border-brand-red-600/20 bg-brand-red-50 text-destructive dark:border-brand-red-400/25 dark:bg-brand-red-500/10"
-                                  )}
-                                >
-                                  {idChecksumValid ? (
-                                    <div className="space-y-1">
-                                      {!idAgeError && (
-                                        <div className="flex items-center gap-1.5 font-semibold">
-                                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                          ID number valid
-                                        </div>
-                                      )}
-                                      {(idDob || idGender) && (
-                                        <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
-                                          {idDob && (
-                                            <div className="flex gap-1">
-                                              <dt>Date of birth:</dt>
-                                              <dd className="font-medium">{idDob}</dd>
-                                            </div>
-                                          )}
-                                          {idGender && (
-                                            <div className="flex gap-1">
-                                              <dt>Gender:</dt>
-                                              <dd className="font-medium">{idGender}</dd>
-                                            </div>
-                                          )}
-                                        </dl>
-                                      )}
-                                      {idAgeError && (
-                                        <div className="flex items-center gap-1.5 pt-1 font-semibold text-destructive">
-                                          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                                          {idAgeError}
-                                        </div>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <div className="flex items-center gap-1.5 font-medium">
-                                      <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                                      Invalid ID number — please check and re-enter
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-
-                            {reviewConsentNeeded && (
-                              <StaffReviewConsent
-                                checked={reviewConsent}
-                                disabled={verificationSubmissionBlocked || isUploadingId}
-                                onChange={setReviewConsent}
-                              />
-                            )}
-
-                            <p className="text-sm text-muted-foreground">
-                              Have your original Smart ID card or green ID book ready. You’ll
-                              photograph it and take a selfie for staff review. Photos from your
-                              gallery or files can&apos;t be used.
-                            </p>
-                          </>
-                        ) : (
-                          <div className="space-y-3">
-                            <FieldGroupHeading
-                              title={idReviewing ? "Check your photo" : "Photo of your ID"}
-                            />
-                            <CameraCapture
-                              facingMode="environment"
-                              telemetryContext="id_doc"
-                              documentGuide
-                              onReviewChange={setIdReviewing}
-                              onContinueOnPhone={() => startHandoff("id_doc")}
-                              onReset={() => {
-                                setIdFile(null);
-                                setIdCaptureToken(null);
-                                setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
-                                clearStepCompletion("id_doc");
-                              }}
-                              disabled={verificationSubmissionBlocked || isUploadingId}
-                              getCaptureToken={() => requestCaptureToken("id_front")}
-                              onCapture={(file, meta) => {
-                                setIdFile(file);
-                                setIdCaptureToken(meta?.captureToken ?? null);
-                                setUploadReceipts((prev) => ({ ...prev, id_doc: undefined }));
-                                clearStepCompletion("id_doc");
-                              }}
-                            />
-                            {idFileError && idFile && (
-                              <p className="inline-form-error" role="alert">
-                                {idFileError}
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        <StepActions>
-                          <Button
-                            variant="outline"
-                            size="lg"
-                            disabled={isUploadingId}
-                            onClick={() => {
-                              if (!showIdCamera) {
-                                setStep("phone");
-                                return;
-                              }
-                              setIdFile(null);
-                              setIdCaptureToken(null);
-                              setIdReviewing(false);
-                              setTakingId(false);
-                            }}
-                            className="w-full sm:w-auto"
-                          >
-                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                            Back
-                          </Button>
-                          <Button
-                            onClick={
-                              showIdCamera || idSent ? goToSelfieStep : () => setTakingId(true)
-                            }
-                            disabled={
-                              (showIdCamera || idSent ? !isIdReady : !detailsReady) ||
-                              (reviewConsentNeeded && !reviewConsent) ||
-                              isUploadingId ||
-                              verificationSubmissionBlocked
-                            }
-                            variant="trust-verified"
-                            size="lg"
-                            className="w-full sm:w-auto sm:min-w-40"
-                          >
-                            {isUploadingId ? (
-                              <>
-                                <Loader2
-                                  className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                                  aria-hidden="true"
-                                />
-                                Sending…
-                              </>
-                            ) : showIdCamera || idSent ? (
-                              "Continue"
-                            ) : (
-                              "Select your ID type"
-                            )}
-                          </Button>
-                        </StepActions>
-                      </>
-                    )}
-                  </StepCard>
-                )}
-
-                {step === "selfie" && handoff?.step === "selfie" && (
-                  <StepCard
-                    id="verification-step-selfie"
-                    stepNumber={3}
-                    title="Continue on your phone"
-                    icon={Smartphone}
-                    why="Your photos go straight from your phone to us."
-                  >
-                    <ContinueOnPhonePanel
-                      codeCacheRef={handoffCodesRef}
-                      details={null}
-                      onBack={() => setHandoff(null)}
-                      isDone={handoffDone}
-                      onDone={finishHandoff}
-                    />
-                  </StepCard>
-                )}
-
-                {step === "selfie" && handoff?.step !== "selfie" && (
-                  <StepCard
-                    id="verification-step-selfie"
-                    stepNumber={3}
-                    title="Selfie check"
-                    icon={ScanFace}
-                    why={STEP_WHY.selfie}
-                  >
-                    {renderStepStatusNotice(true)}
-
-                    {selfieSent ? (
-                      <StatusCallout tone="success">We’ve received your selfie.</StatusCallout>
-                    ) : (
-                      <div className="space-y-3">
-                        <FieldGroupHeading
-                          title={selfieFile ? "Check your selfie" : "Live selfie"}
-                          hint={
-                            selfieFile
-                              ? "Make sure your whole face is clear. Continue to send it for review."
-                              : undefined
-                          }
-                        />
-                        <CameraCapture
-                          facingMode="user"
-                          telemetryContext="selfie"
-                          disabled={verificationSubmissionBlocked || isUploadingSelfie}
-                          requireLiveness
-                          onContinueOnPhone={() => startHandoff("selfie")}
-                          onReset={() => {
-                            setSelfieFile(null);
-                            setSelfieCaptureToken(null);
-                            setSelfieLivenessPassed(false);
-                            setUploadReceipts((prev) => ({ ...prev, selfie: undefined }));
-                            clearStepCompletion("selfie");
-                          }}
-                          getCaptureToken={() => requestCaptureToken("selfie")}
-                          onCapture={(file, meta) => {
-                            setSelfieFile(file);
-                            setSelfieLivenessPassed(meta?.livenessPassed ?? false);
-                            setSelfieCaptureToken(meta?.captureToken ?? null);
-                            setUploadReceipts((prev) => ({ ...prev, selfie: undefined }));
-                            clearStepCompletion("selfie");
-                          }}
-                        />
-                        {selfieFileError && selfieFile && (
-                          <p className="inline-form-error" role="alert">
-                            {selfieFileError}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    <StepActions>
-                      <Button
-                        variant="outline"
-                        size="lg"
-                        disabled={isUploadingSelfie}
-                        onClick={() => {
-                          setSelfieFile(null);
-                          setSelfieCaptureToken(null);
-                          setSelfieLivenessPassed(false);
-                          setStep("id_doc");
-                        }}
-                        className="w-full sm:w-auto"
-                      >
-                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        Back
-                      </Button>
-                      <Button
-                        onClick={goToLocationStep}
-                        disabled={
-                          !isSelfieReady || isUploadingSelfie || verificationSubmissionBlocked
-                        }
-                        variant="trust-verified"
-                        size="lg"
-                        className="w-full sm:w-auto sm:min-w-40"
-                      >
-                        {isUploadingSelfie ? (
-                          <>
-                            <Loader2
-                              className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                              aria-hidden="true"
-                            />
-                            Sending…
-                          </>
-                        ) : (
-                          "Continue"
-                        )}
-                      </Button>
-                    </StepActions>
-                  </StepCard>
-                )}
-
-                {step === "location" && (
-                  <StepCard
-                    id="verification-step-location"
-                    stepNumber={4}
-                    title="Confirm your province and city"
-                    icon={MapPin}
-                    why={STEP_WHY.location}
-                  >
-                    {renderStepStatusNotice(true)}
-
-                    <div className="space-y-4">
-                      <p className="text-sm text-muted-foreground">
-                        Pick your province and city so nearby buyers can find your posts. Your area
-                        is saved straight away — no street address or proof of residence is needed.
-                        If your town is not listed, select the nearest city in your province.
-                      </p>
-                      {!locationSubmissionLocked && (
-                        <>
-                          <Button
-                            onClick={handleDetectLocation}
-                            variant="outline"
-                            disabled={
-                              detectingLocation || manualSubmitting || verificationSubmissionBlocked
-                            }
-                          >
-                            {detectingLocation ? (
-                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                            ) : (
-                              <Navigation className="h-4 w-4" aria-hidden="true" />
-                            )}
-                            {detectingLocation
-                              ? "Detecting location..."
-                              : "Detect province and city"}
-                          </Button>
-                          <p className="text-sm text-muted-foreground" role="status">
-                            {locationDetectionMessage ||
-                              "Detection is approximate. You can also select your location manually."}
-                          </p>
-                          <LocationSelector
-                            value={{ province, city }}
-                            onChange={(value) => {
-                              setProvince(value.province);
-                              setCity(value.city);
-                            }}
-                            cityLabel="City"
-                            showTown={false}
-                            showAddress={false}
-                            disabled={
-                              detectingLocation || manualSubmitting || verificationSubmissionBlocked
-                            }
-                          />
-                        </>
-                      )}
-                      {locationSaved && locationSummary && (
-                        <StatusCallout tone="success" title="Area saved">
-                          {locationSummary}
-                        </StatusCallout>
-                      )}
-                    </div>
-
-                    <StepActions>
-                      <Button
-                        variant="outline"
-                        size="lg"
-                        onClick={() => setStep(idView.kind === "manual" ? "selfie" : "id_doc")}
-                        disabled={manualSubmitting}
-                        className="w-full sm:w-auto"
-                      >
-                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        Back
-                      </Button>
-                      {!locationSubmissionLocked && (
-                        <Button
-                          onClick={handleManualLocationSubmit}
-                          disabled={
-                            !province ||
-                            !city ||
-                            detectingLocation ||
-                            manualSubmitting ||
-                            verificationSubmissionBlocked
-                          }
-                          variant="trust-verified"
-                          size="lg"
-                          className="w-full sm:w-auto"
-                        >
-                          {manualSubmitting ? (
-                            <Loader2
-                              className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <MapPin className="h-4 w-4" aria-hidden="true" />
-                          )}
-                          Save location &amp; finish
-                        </Button>
-                      )}
-                    </StepActions>
-                  </StepCard>
-                )}
+                {stepBody}
 
                 {step === "complete" && (
                   <section
@@ -2690,81 +2573,7 @@ export default function VerificationPage() {
               </div>
 
               <aside aria-label="About verification" className="space-y-4 lg:sticky lg:top-32">
-                {step === "location" ? (
-                  <section
-                    aria-labelledby="verification-review-title"
-                    className="surface-card p-4 sm:p-5"
-                  >
-                    <h2
-                      id="verification-review-title"
-                      className="font-body text-base font-bold text-foreground"
-                    >
-                      Review before saving
-                    </h2>
-                    <ul className="mt-3 divide-y divide-border/70 text-sm">
-                      <ReviewRow
-                        label="Phone"
-                        done={phoneVerified}
-                        value={phoneVerified ? "Verified" : "Pending"}
-                      />
-                      <ReviewRow
-                        label="ID document"
-                        done={idSent}
-                        value={
-                          uploadReceipts.id_doc
-                            ? `${idDocumentStatus ? `${formatStatusLabel(idDocumentStatus)} - ` : ""}${uploadTimestampLabel(uploadReceipts.id_doc.uploadedAtIso)}`
-                            : idSent
-                              ? "Received"
-                              : "Not taken yet: go back to the ID step to take the photo"
-                        }
-                        detail={
-                          idChecksumValid && idDob
-                            ? `Date of birth: ${idDob}${idGender ? `, ${idGender}` : ""}`
-                            : null
-                        }
-                      />
-                      <ReviewRow
-                        label="Selfie"
-                        done={selfieSent}
-                        value={
-                          uploadReceipts.selfie
-                            ? `${selfieStatus ? `${formatStatusLabel(selfieStatus)} - ` : ""}${uploadTimestampLabel(uploadReceipts.selfie.uploadedAtIso)}`
-                            : selfieSent
-                              ? "Received"
-                              : "Not taken yet: go back to the selfie step to take your photo"
-                        }
-                      />
-                      <ReviewRow
-                        label="Your area"
-                        done={Boolean((locationSaved && locationSummary) || hasSelectedLocation)}
-                        value={locationSummary || "Not set"}
-                        detail={
-                          locationSaved
-                            ? "Saved"
-                            : hasSelectedLocation
-                              ? "Selected - not saved yet"
-                              : null
-                        }
-                        detailTone={
-                          locationVerified || (locationSaved && locationSummary) ? "good" : "muted"
-                        }
-                      />
-                    </ul>
-                  </section>
-                ) : (
-                  step !== "complete" && (
-                    <WhatHappensNextPanel
-                      independent={
-                        checkView.kind === "manual"
-                          ? null
-                          : checkView.kind === "declined"
-                            ? "declined"
-                            : "unclear"
-                      }
-                    />
-                  )
-                )}
-                {step === "complete" && accountVerified && <WhatHappensNextPanel verified />}
+                {accountVerified && <WhatHappensNextPanel verified />}
                 <PrivacyPanel independent={checkView.kind !== "manual"} />
                 <HelpLinkCard />
               </aside>
@@ -2773,47 +2582,5 @@ export default function VerificationPage() {
         </div>
       </main>
     </div>
-  );
-}
-
-function ReviewRow({
-  label,
-  done,
-  value,
-  detail,
-  detailTone = "muted",
-}: {
-  label: string;
-  done: boolean;
-  value: string;
-  detail?: string | null;
-  detailTone?: "good" | "muted";
-}) {
-  return (
-    <li className="flex items-start gap-3 py-3 first:pt-1 last:pb-0">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-          done ? "bg-brand-green-600 text-white" : "bg-muted text-muted-foreground"
-        )}
-      >
-        {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock3 className="h-3.5 w-3.5" />}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-foreground">{label}</p>
-        <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{value}</p>
-        {detail && (
-          <p
-            className={cn(
-              "mt-0.5 text-xs leading-5",
-              detailTone === "good" ? "font-medium text-link" : "text-muted-foreground"
-            )}
-          >
-            {detail}
-          </p>
-        )}
-      </div>
-    </li>
   );
 }

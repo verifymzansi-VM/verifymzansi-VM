@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   ArrowLeft,
   ChevronRight,
+  Fingerprint,
   History,
   IdCard,
   Loader2,
@@ -338,6 +339,10 @@ export function IndependentCheckStart({
             It runs inside this page and receives no name, email or phone number.
           </InfoRow>
           <InfoRow icon={History}>It deletes its copy of your ID photo after 1 month.</InfoRow>
+          <InfoRow icon={Fingerprint}>
+            Once you&apos;re verified, your selfie and ID number are kept until 90 days after you
+            close your account.
+          </InfoRow>
         </ul>
       </div>
       <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5">
@@ -381,6 +386,9 @@ export function IndependentCheckStart({
           .
         </Label>
       </div>
+      <p className="text-xs leading-5 text-muted-foreground">
+        The check opens full screen and uses your camera only. Use your phone if you can.
+      </p>
       {error && (
         <p className="inline-form-error" role="alert">
           {error}
@@ -409,9 +417,6 @@ export function IndependentCheckStart({
           Start ID check
         </Button>
       </StepActions>
-      <p className="text-center text-xs leading-5 text-muted-foreground">
-        The check opens in this page and uses your camera only. Use your phone if you can.
-      </p>
     </>
   );
 }
@@ -475,9 +480,13 @@ function frameEvent(data: unknown): string | null {
 export function IndependentCheckFrame({
   url,
   onFinished,
+  fill = false,
 }: {
   url: string;
   onFinished: () => void;
+  /** Take all the space it is given (the full-screen flow), with no frame
+   * around it, so the check looks like its own screen. */
+  fill?: boolean;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
@@ -489,13 +498,23 @@ export function IndependentCheckFrame({
     return () => window.removeEventListener("message", listen);
   }, [onFinished]);
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+    <div
+      className={
+        fill
+          ? "relative min-h-0 flex-1"
+          : "overflow-hidden rounded-2xl border border-border bg-card"
+      }
+    >
       <iframe
         ref={frameRef}
         src={url}
         title="Independent ID check"
         allow="camera"
-        className="block h-[640px] max-h-[80vh] w-full border-0"
+        className={
+          fill
+            ? "absolute inset-0 block h-full w-full border-0"
+            : "block h-[640px] max-h-[80vh] w-full border-0"
+        }
       />
     </div>
   );
@@ -547,12 +566,12 @@ export function IndependentCheckChecking({
 
 function ContinueButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <div className="border-t border-border/60 pt-4">
+    <StepActions>
       <Button variant="trust-verified" size="lg" className="w-full" onClick={onClick}>
         {label}
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
       </Button>
-    </div>
+    </StepActions>
   );
 }
 

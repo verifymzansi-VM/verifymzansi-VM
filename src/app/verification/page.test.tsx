@@ -614,7 +614,10 @@ describe("VerificationPage", () => {
     expect(
       screen.getAllByText(/Your selfie was not accepted\. Retake a clear selfie/i).length
     ).toBeGreaterThan(0);
-    expect(screen.getByLabelText(/Your area: saved/i)).toBeInTheDocument();
+    // The saved area is kept: the flow opens on the selfie, not the area step.
+    expect(
+      screen.queryByRole("heading", { name: /Step 4: Confirm your province and city/i })
+    ).not.toBeInTheDocument();
   });
 
   it("returns to pending status after resubmitting selfie when location is already approved", async () => {
@@ -1271,9 +1274,7 @@ describe("VerificationPage", () => {
       );
       expect(screen.getByLabelText(/13-digit SA ID number/i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Select your ID type" })).toBeDisabled();
-      expect(
-        screen.getByText(/Our team checks your ID, usually within 1–2 working days/i)
-      ).toBeTruthy();
+      expect(screen.getByText(/photograph it and take a selfie for staff review/i)).toBeTruthy();
       expect(screen.queryByRole("button", { name: /Start ID check/i })).not.toBeInTheDocument();
       expect(screen.queryByText(/independent verification/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/isn't available right now/i)).not.toBeInTheDocument();
