@@ -412,56 +412,6 @@ function CreateListingForm() {
     [videoCoverFile]
   );
 
-  const listingCompleteness = useMemo(() => {
-    const base = [
-      !!title.trim(),
-      !!description.trim(),
-      !!price || priceMode === "free" || priceMode === "on_request",
-      !!category,
-      !!province,
-      !!city,
-      photoFiles.length + existingPhotos.length > 0,
-      contactMethods.length > 0,
-    ];
-    const catDef = category ? CATEGORIES.find((c) => c.value === category) : undefined;
-    const attrFields = (catDef?.attributeFields ?? []).filter((field) => {
-      if (field.formHidden) return false;
-      if (!field.dependsOnValue || !field.dependsOn) {
-        return true;
-      }
-
-      const parentValue = categoryAttributes[field.dependsOn];
-      if (parentValue === undefined || parentValue === null || parentValue === "") {
-        return false;
-      }
-
-      const allowedValues = Array.isArray(field.dependsOnValue)
-        ? field.dependsOnValue
-        : [field.dependsOnValue];
-      return allowedValues.includes(String(parentValue));
-    });
-    const attrFilled = attrFields.map((f: { name: string; type: string }) => {
-      const v = categoryAttributes[f.name];
-      if (v === undefined || v === "" || v === false) return false;
-      if (Array.isArray(v) && v.length === 0) return false;
-      return true;
-    });
-    const all = [...base, ...attrFilled];
-    return all.length === 0 ? 0 : Math.round((all.filter(Boolean).length / all.length) * 100);
-  }, [
-    title,
-    description,
-    price,
-    priceMode,
-    category,
-    province,
-    city,
-    photoFiles,
-    existingPhotos,
-    contactMethods,
-    categoryAttributes,
-  ]);
-
   const isPropertyRentListing =
     category === "property" && categoryAttributes["listing_intent"] === "rent";
 
@@ -1454,7 +1404,6 @@ function CreateListingForm() {
                 onStepChange={setStep}
                 onFieldError={(key) => focusFirstError({ [key]: fieldErrors[key] })}
                 currentStep={step}
-                completeness={listingCompleteness}
                 aside={renderPreviewAside()}
                 notice={
                   draftOffer ? (

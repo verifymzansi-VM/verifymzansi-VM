@@ -109,8 +109,6 @@ interface PostFormScaffoldProps {
   onFieldError?: (key: string) => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  /** Optional completeness percentage (0-100). Shows a progress bar when provided. */
-  completeness?: number;
   /**
    * Optional side panel (live preview, tips). Rendered beside the form on wide
    * screens only, so mobile keeps a single focused column.
@@ -118,16 +116,6 @@ interface PostFormScaffoldProps {
   aside?: React.ReactNode;
   /** A note shown under the heading, above the steps (a copy of a post). */
   notice?: React.ReactNode;
-}
-
-function completenessTone(value: number): { bar: string; label: string } {
-  if (value >= 80) {
-    return { bar: "bg-brand-green-600 dark:bg-brand-green-400", label: "Looking strong" };
-  }
-  if (value >= 50) {
-    return { bar: "bg-brand-gold-500 dark:bg-brand-gold-400", label: "Getting there" };
-  }
-  return { bar: "bg-muted-foreground/50", label: "Just started" };
 }
 
 export function PostFormScaffold({
@@ -149,7 +137,6 @@ export function PostFormScaffold({
   onFieldError,
   children,
   footer,
-  completeness,
   aside,
   notice,
 }: PostFormScaffoldProps) {
@@ -163,9 +150,6 @@ export function PostFormScaffold({
   const safeStep = Math.min(Math.max(currentStep, 0), steps.length - 1);
   const activeStep = steps[safeStep];
   const StepIcon = activeStep.icon;
-  const roundedCompleteness =
-    completeness != null ? Math.min(Math.max(Math.round(completeness), 0), 100) : null;
-  const tone = roundedCompleteness != null ? completenessTone(roundedCompleteness) : null;
 
   useEffect(() => {
     if (error && errorRef.current) {
@@ -291,11 +275,6 @@ export function PostFormScaffold({
                 <p className="text-sm font-semibold text-foreground">
                   Step {safeStep + 1} of {steps.length}
                 </p>
-                {roundedCompleteness != null && tone ? (
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {roundedCompleteness}% complete
-                  </p>
-                ) : null}
               </div>
 
               <nav aria-label={`${badgeLabel} creation steps`}>
