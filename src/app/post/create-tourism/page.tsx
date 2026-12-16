@@ -72,7 +72,9 @@ import {
 } from "@/lib/constants/categories";
 import { PhotoOrderList } from "@/components/post/photo-order-list";
 import {
+  PostDraftResumePrompt,
   PostDraftStatus,
+  type PostDraftOffer,
   PostFormFooter,
   PostFormScaffold,
   PostFormSection,
@@ -564,6 +566,9 @@ function CreateTourismContent() {
     discard: discardDraft,
     lastSavedAt,
   } = usePostDraftAutosave<CreateTourismDraft>("tourism", user?.id, !isLoading);
+  // A draft from an earlier visit waits for "Continue" or "Start fresh"; until
+  // then nothing is autosaved over it.
+  const [draftOffer, setDraftOffer] = useState<PostDraftOffer | null>(null);
   // The draft is applied once; a later re-run of the restore effect does not repeat it.
   const draftAppliedRef = useRef(false);
 
@@ -676,7 +681,7 @@ function CreateTourismContent() {
       }
       // A late restore fills only what is still empty: never text already typed.
       const keep = (saved: string) => (current: string) => current || saved;
-      queueMicrotask(() => {
+      const apply = () => {
         setStep(draft.step);
         if (d.listingType && !requestedListingType)
           setListingType(d.listingType as TourismListingType);
@@ -770,14 +775,14 @@ function CreateTourismContent() {
         if (d.socialYoutube) setSocialYoutube(keep(d.socialYoutube));
         if (d.mapDirections) setMapDirections(keep(d.mapDirections));
         if (d.businessId) setBusinessId(keep(d.businessId));
-        toast({ title: "Draft restored", description: "Continuing where you left off." });
-      });
+      };
+      queueMicrotask(() => setDraftOffer({ savedAt: draft.savedAt, title: d.title, apply }));
     });
   }, [user?.id, isLoading, restoreDraft, requestedListingType, toast]);
 
   // Auto-save draft
   useEffect(() => {
-    if (!user?.id || isLoading || isSubmitting || submitSucceeded) return;
+    if (!user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     const draftData: CreateTourismDraft = {
       listingType,
       title,
@@ -885,6 +890,7 @@ function CreateTourismContent() {
     isLoading,
     isSubmitting,
     submitSucceeded,
+    draftOffer,
     saveDraft,
     step,
     listingType,
@@ -1745,6 +1751,7 @@ function CreateTourismContent() {
 
   function handleDiscardDraft() {
     discardDraft();
+    setDraftOffer(null);
     setStep(0);
     // Discarding keeps the route the owner chose (for example ?type=event).
     setListingType(requestedListingType ?? "tourism_business");
@@ -2093,6 +2100,21 @@ function CreateTourismContent() {
                 ]}
                 badgeLabel="Tourism & Events"
                 area="tourism"
+                notice={
+                  draftOffer ? (
+                    <PostDraftResumePrompt
+                      offer={draftOffer}
+                      onContinue={() => {
+                        draftOffer.apply();
+                        setDraftOffer(null);
+                      }}
+                      onStartFresh={() => {
+                        discardDraft();
+                        setDraftOffer(null);
+                      }}
+                    />
+                  ) : undefined
+                }
                 steps={STEPS.map((s, i) =>
                   listingType === "event"
                     ? {

@@ -86,7 +86,9 @@ import { BUSINESS_CATEGORY_LABELS, type BusinessCategory, type BusinessType } fr
 import { cn } from "@/lib/utils";
 import { PhotoOrderList } from "@/components/post/photo-order-list";
 import {
+  PostDraftResumePrompt,
   PostDraftStatus,
+  type PostDraftOffer,
   PostFormFooter,
   PostFormScaffold,
   PostFormSection,
@@ -439,6 +441,9 @@ function CreateBusinessContent() {
     lastSavedAt,
     setLastSavedAt,
   } = usePostDraftAutosave<BusinessDraftData>("business", user?.id, !isLoading);
+  // A draft from an earlier visit waits for "Continue" or "Start fresh"; until
+  // then nothing is autosaved over it.
+  const [draftOffer, setDraftOffer] = useState<PostDraftOffer | null>(null);
   const locationValue: LocationValue = {
     province,
     city,
@@ -539,7 +544,7 @@ function CreateBusinessContent() {
       const restoredType = (restoredData.businessType as BusinessType) || "";
       // A late restore never replaces text already typed (only empty fields are filled).
       const keep = (saved: string) => (current: string) => current || saved;
-      queueMicrotask(() => {
+      const apply = () => {
         setStep(Math.min(Math.max(restored.step ?? 0, 0), STEPS.length - 1));
         setBusinessType(restoredType);
         if (restoredType) {
@@ -615,17 +620,15 @@ function CreateBusinessContent() {
         if (restoredData.numberOfEmployees)
           setNumberOfEmployees(keep(restoredData.numberOfEmployees));
         setLastSavedAt(restored.savedAt ?? null);
-        toast({
-          title: "Draft restored",
-          description: "You can continue from where you left off.",
-          variant: "success",
-        });
-      });
+      };
+      queueMicrotask(() =>
+        setDraftOffer({ savedAt: restored.savedAt, title: restoredData.businessName, apply })
+      );
     });
-  }, [user?.id, isLoading, submitSucceeded, restoreDraft, setLastSavedAt, toast]);
+  }, [user?.id, isLoading, submitSucceeded, restoreDraft, setLastSavedAt]);
 
   useEffect(() => {
-    if (!user?.id || isLoading || isSubmitting || submitSucceeded) return;
+    if (!user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
 
     const draft: BusinessDraftData & BusinessDraftExtras = {
       businessType,
@@ -674,6 +677,7 @@ function CreateBusinessContent() {
     isLoading,
     isSubmitting,
     submitSucceeded,
+    draftOffer,
     saveDraft,
     step,
     businessType,
@@ -1244,6 +1248,7 @@ function CreateBusinessContent() {
 
   function handleDiscardDraft() {
     discardDraft();
+    setDraftOffer(null);
     setStep(0);
     setBusinessType(initialType);
     setBusinessDetails(initialType ? getDefaultBusinessDetails(initialType) : null);
@@ -1456,6 +1461,21 @@ function CreateBusinessContent() {
                 ]}
                 badgeLabel="Mzansi Business"
                 area="business"
+                notice={
+                  draftOffer ? (
+                    <PostDraftResumePrompt
+                      offer={draftOffer}
+                      onContinue={() => {
+                        draftOffer.apply();
+                        setDraftOffer(null);
+                      }}
+                      onStartFresh={() => {
+                        discardDraft();
+                        setDraftOffer(null);
+                      }}
+                    />
+                  ) : undefined
+                }
                 aside={renderPreviewAside()}
                 steps={STEPS}
                 onStepChange={setStep}

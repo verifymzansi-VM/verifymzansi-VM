@@ -1287,6 +1287,11 @@ describe("CreateListingPage", () => {
       );
     }
 
+    /** The saved draft is offered first; the seller chooses Continue. */
+    async function continueDraft() {
+      fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    }
+
     beforeEach(() => {
       useAuthMock.mockReturnValue({
         user: { id: DRAFT_USER_ID, email: "draft@test.com" },
@@ -1295,9 +1300,16 @@ describe("CreateListingPage", () => {
       });
     });
 
-    it("restores title and description from a saved draft and shows a toast", async () => {
+    it("asks before restoring a saved draft, then fills title and description on Continue", async () => {
       seedDraft();
       render(<CreateListingPage />);
+
+      expect(
+        await screen.findByRole("heading", { name: /^Continue draft from / })
+      ).toBeInTheDocument();
+      expect(screen.getByText(/"Saved iPhone 15" is saved on this device/)).toBeInTheDocument();
+      expect(screen.getByLabelText("Title (Required)")).toHaveValue("");
+      await continueDraft();
 
       await waitFor(() => {
         expect(screen.getByLabelText("Title (Required)")).toHaveValue("Saved iPhone 15");
@@ -1305,12 +1317,24 @@ describe("CreateListingPage", () => {
       expect(screen.getByLabelText("Description (Required)")).toHaveValue(
         "A draft description from last session."
       );
-      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Draft restored" }));
+      expect(screen.queryByTestId("post-draft-resume")).toBeNull();
+    });
+
+    it("Start fresh removes the saved draft and keeps the form empty", async () => {
+      seedDraft();
+      render(<CreateListingPage />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Start fresh" }));
+
+      expect(screen.queryByTestId("post-draft-resume")).toBeNull();
+      expect(screen.getByLabelText("Title (Required)")).toHaveValue("");
+      expect(localStorage.getItem(`vm-draft:listing:${DRAFT_USER_ID}`)).toBeNull();
     });
 
     it("restores an old draft with price 0 and no price choice as Free", async () => {
       seedDraft({ price: "0", negotiable: false, step: 1 });
       render(<CreateListingPage />);
+      await continueDraft();
 
       await waitFor(() => {
         expect(screen.getByRole("radio", { name: "Free" })).toBeChecked();
@@ -1320,6 +1344,7 @@ describe("CreateListingPage", () => {
     it("clears restored fields when discard draft is clicked", async () => {
       seedDraft();
       render(<CreateListingPage />);
+      await continueDraft();
 
       await waitFor(() => {
         expect(screen.getByLabelText("Title (Required)")).toHaveValue("Saved iPhone 15");
@@ -1689,14 +1714,12 @@ describe("CreateListingPage", () => {
       );
       try {
         render(<CreateListingPage />);
+        await continueDraft();
         await waitFor(() => {
           expect(screen.getByLabelText("Title (Required)")).toHaveValue("Saved iPhone 15");
         });
         expect(mockToast).toHaveBeenCalledWith(
           expect.objectContaining({ title: "This template can't be opened" })
-        );
-        expect(mockToast).toHaveBeenCalledWith(
-          expect.objectContaining({ title: "Draft restored" })
         );
       } finally {
         global.fetch = base;
@@ -1707,6 +1730,7 @@ describe("CreateListingPage", () => {
     it("still validates missing category after restoring a draft", async () => {
       seedDraft({ category: "" });
       render(<CreateListingPage />);
+      await continueDraft();
 
       await waitFor(() => {
         expect(screen.getByLabelText("Title (Required)")).toHaveValue("Saved iPhone 15");

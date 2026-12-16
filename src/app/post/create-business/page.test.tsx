@@ -1291,6 +1291,11 @@ describe("CreateBusinessPage", () => {
       );
     }
 
+    /** The saved draft is offered first; the poster chooses Continue. */
+    async function continueDraft() {
+      fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    }
+
     beforeEach(() => {
       useAuthMock.mockReturnValue({
         user: { id: DRAFT_USER_ID, email: "draft@test.com" },
@@ -1299,19 +1304,24 @@ describe("CreateBusinessPage", () => {
       });
     });
 
-    it("restores business name from a saved draft and shows a toast", async () => {
+    it("asks before restoring a saved draft, then fills the business name on Continue", async () => {
       seedDraft();
       render(<CreateBusinessPage />);
 
+      expect(
+        await screen.findByText(/"Saved Boutique" is saved on this device/)
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText(/Business Name/)).toHaveValue("");
+      await continueDraft();
       await waitFor(() => {
         expect(screen.getByLabelText(/Business Name/)).toHaveValue("Saved Boutique");
       });
-      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Draft restored" }));
     });
 
     it("restores service areas typed into an old draft's serviceAreasInput", async () => {
       seedDraft({ businessType: "mobile_service", serviceAreasInput: "Soweto, Sandton" });
       render(<CreateBusinessPage />);
+      await continueDraft();
       await waitFor(() => {
         expect(screen.getByLabelText(/Business Name/)).toHaveValue("Saved Boutique");
       });
@@ -1323,6 +1333,7 @@ describe("CreateBusinessPage", () => {
     it("clears restored fields when discard draft is clicked", async () => {
       seedDraft();
       render(<CreateBusinessPage />);
+      await continueDraft();
 
       await waitFor(() => {
         expect(screen.getByLabelText(/Business Name/)).toHaveValue("Saved Boutique");

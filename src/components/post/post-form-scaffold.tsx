@@ -16,6 +16,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/layout/breadcrumbs";
 import { cn } from "@/lib/utils";
+import { formatSaLongDate } from "@/lib/utils/format";
 import { fieldLabelFor, plainFieldMessage } from "@/lib/forms/field-paths";
 
 export interface PostFormStep {
@@ -498,6 +499,64 @@ export function PostDraftStatus({ lastSavedAt, onDiscard }: PostDraftStatusProps
         Discard draft
       </button>
     </div>
+  );
+}
+
+/** A draft this device saved earlier, offered before the form shows it. */
+export interface PostDraftOffer {
+  savedAt: number | string | Date | null | undefined;
+  /** The draft's title or name, when it has one. */
+  title?: string | null;
+  /** Fills the form from the draft. */
+  apply: () => void;
+}
+
+/** "18 November 2026 at 14:05": the day and time a draft was saved. */
+function formatDraftSaved(value: number | string | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${formatSaLongDate(date)} at ${formatClockTime(date)}`;
+}
+
+interface PostDraftResumePromptProps {
+  offer: PostDraftOffer;
+  onContinue: () => void;
+  onStartFresh: () => void;
+}
+
+/**
+ * Asks before an earlier draft fills the form, so a new post never opens on an
+ * old draft's category and answers without the poster knowing.
+ */
+export function PostDraftResumePrompt({
+  offer,
+  onContinue,
+  onStartFresh,
+}: PostDraftResumePromptProps) {
+  const saved = offer.savedAt ? formatDraftSaved(offer.savedAt) : "";
+  const title = offer.title?.trim();
+  return (
+    <section
+      aria-labelledby="post-draft-resume-heading"
+      data-testid="post-draft-resume"
+      className="rounded-2xl border border-brand-gold-200 bg-brand-gold-50/70 p-4 text-sm dark:border-brand-gold-800/60 dark:bg-brand-gold-950/25"
+    >
+      <h2 id="post-draft-resume-heading" className="font-semibold text-foreground">
+        {saved ? `Continue draft from ${saved}?` : "Continue your saved draft?"}
+      </h2>
+      <p className="mt-1 text-muted-foreground">
+        {title ? `"${title}" is saved on this device.` : "A draft is saved on this device."} Start
+        fresh to remove it.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" onClick={onContinue}>
+          Continue
+        </Button>
+        <Button type="button" variant="outline" onClick={onStartFresh}>
+          Start fresh
+        </Button>
+      </div>
+    </section>
   );
 }
 

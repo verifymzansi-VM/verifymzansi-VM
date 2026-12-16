@@ -133,6 +133,11 @@ vi.mock("@/components/billing/plan-gate", () => ({
 }));
 
 vi.mock("@/components/post/post-form-scaffold", () => ({
+  PostDraftResumePrompt: ({ onContinue }: { onContinue: () => void }) => (
+    <button type="button" onClick={onContinue}>
+      Continue
+    </button>
+  ),
   PostDraftStatus: ({ onDiscard }: { onDiscard: () => void }) => (
     <button type="button" onClick={onDiscard}>
       Discard draft
@@ -149,13 +154,16 @@ vi.mock("@/components/post/post-form-scaffold", () => ({
     footer,
     error,
     errorAction,
+    notice,
   }: {
     children: React.ReactNode;
     footer?: React.ReactNode;
     error?: string | null;
     errorAction?: React.ReactNode;
+    notice?: React.ReactNode;
   }) => (
     <div>
+      {notice}
       {error ? <div>{error}</div> : null}
       {errorAction}
       {children}
@@ -410,6 +418,7 @@ describe("CreateTourismPage type switch behavior", () => {
         },
       });
       render(<CreateTourismPage />);
+      fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
       await screen.findByRole("button", { name: /Submit for review/i });
       fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
       acceptPostingTerms();
@@ -443,6 +452,7 @@ describe("CreateTourismPage type switch behavior", () => {
         },
       });
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await waitFor(() =>
       expect(screen.getByLabelText("Description (Required)")).toHaveValue(
         "A saved description for the lodge by the lagoon."
