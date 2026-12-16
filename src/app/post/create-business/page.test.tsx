@@ -1082,7 +1082,7 @@ describe("CreateBusinessPage", () => {
     expect(screen.getByText("In review")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to My posts" })).toHaveAttribute(
       "href",
-      "/dashboard/listings?area=MZANSI_BUSINESS"
+      "/dashboard/listings?area=MZANSI_BUSINESS&tab=pending"
     );
     expect(screen.queryByRole("button", { name: /Submit for review/i })).not.toBeInTheDocument();
     expect(mockToast).not.toHaveBeenCalledWith(

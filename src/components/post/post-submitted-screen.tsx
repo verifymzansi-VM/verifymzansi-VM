@@ -35,8 +35,9 @@ export function PostSubmittedScreen({
     headingRef.current?.focus();
     window.scrollTo({ top: 0 });
   }, []);
-  const myPostsHref = `/dashboard/listings?area=${area}`;
-  const postHref = postId ? `${myPostsHref}#post-${postId}` : myPostsHref;
+  // My posts opens on "In review", where the new post is, marked by its anchor.
+  const reviewHref = `/dashboard/listings?area=${area}&tab=pending`;
+  const postHref = postId ? `${reviewHref}#post-${postId}` : reviewHref;
   return (
     <section
       aria-labelledby="post-submitted-title"
@@ -54,7 +55,8 @@ export function PostSubmittedScreen({
           Submitted
         </h1>
         <p className="text-base text-muted-foreground">
-          Our team reviews every post before it goes live.
+          Our team reviews every post before it goes live. It shows as In review in My posts until
+          then, and we notify you as soon as it is live.
         </p>
       </div>
       <Link
@@ -68,10 +70,10 @@ export function PostSubmittedScreen({
       </Link>
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
         <Link
-          href={myPostsHref}
+          href={postHref}
           className="inline-flex h-11 items-center justify-center rounded-full bg-brand-green-700 px-6 text-sm font-semibold text-white hover:bg-brand-green-800"
         >
-          Go to My posts
+          {postId ? "View your post" : "Go to My posts"}
         </Link>
         <Link
           href="/post/create"

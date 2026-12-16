@@ -472,11 +472,11 @@ describe("CreateListingPage", () => {
     // A clear submitted screen replaces the form: no pop-up, no redirect.
     expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
     expect(
-      screen.getByText("Our team reviews every post before it goes live.")
+      screen.getByText(/^Our team reviews every post before it goes live\./)
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Used iPhone 15\s*In review/ })).toHaveAttribute(
       "href",
-      "/dashboard/listings?area=MZANSI_MARKET"
+      "/dashboard/listings?area=MZANSI_MARKET&tab=pending"
     );
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockToast).not.toHaveBeenCalledWith(
@@ -514,7 +514,8 @@ describe("CreateListingPage", () => {
     expect(screen.getByRole("radio", { name: "Enter a price" })).toBeChecked();
     fireEvent.click(screen.getByRole("radio", { name: "Price on request" }));
     expect(screen.queryByLabelText(/^Asking price \(ZAR\)/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Price negotiable" }));
+    // "Negotiable" goes with an amount only.
+    expect(screen.queryByRole("checkbox", { name: "Price negotiable" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -531,7 +532,7 @@ describe("CreateListingPage", () => {
     });
     const request = fetchMock.mock.calls.find((call) => call[0] === "/api/listings")!;
     const payload = JSON.parse(request[1].body as string);
-    expect(payload).toMatchObject({ price_mode: "on_request", price_zar: 0, negotiable: true });
+    expect(payload).toMatchObject({ price_mode: "on_request", price_zar: 0, negotiable: false });
   });
 
   it("asks for a price when Amount is chosen and left empty", () => {

@@ -1541,13 +1541,13 @@ describe("CreateTourismPage type switch behavior", () => {
 
     expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
     expect(
-      screen.getByText("Our team reviews every post before it goes live.")
+      screen.getByText(/^Our team reviews every post before it goes live\./)
     ).toBeInTheDocument();
     expect(screen.getByText("Soweto Food Festival")).toBeInTheDocument();
     expect(screen.getByText("In review")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to My posts" })).toHaveAttribute(
       "href",
-      "/dashboard/listings?area=PROMOTIONS_EVENTS"
+      "/dashboard/listings?area=PROMOTIONS_EVENTS&tab=pending"
     );
     expect(screen.queryByRole("button", { name: /Submit for review/i })).not.toBeInTheDocument();
     expect(routerPushMock).not.toHaveBeenCalled();
