@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -90,7 +90,58 @@ export function ClaimBadge({ type, id }: { type: ClaimItemType; id: string }) {
       <Badge variant={claim.mine ? "default" : "outline"} className="text-[10px]">
         {claim.mine ? "Claimed by you" : `Claimed by ${claim.holderName}`}
       </Badge>
+      {claim.mine && <ClaimCountdown expiresAt={claim.expiresAt} />}
       {!claim.mine && canFree && <FreeClaimButton type={type} id={id} />}
+    </span>
+  );
+}
+
+/** Whole minutes until the claim ends, rounded up; null once it has ended. */
+export function claimMinutesLeft(expiresAt: string, now = Date.now()): number | null {
+  const left = Date.parse(expiresAt) - now;
+  return Number.isFinite(left) && left > 0 ? Math.ceil(left / 60_000) : null;
+}
+
+/** "12 min left · Extend" on an item I hold. Extend renews all my claims. */
+function ClaimCountdown({ expiresAt }: { expiresAt: string }) {
+  const router = useRouter();
+  const [, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [, startTransition] = useTransition();
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((tick) => tick + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const minutes = claimMinutesLeft(expiresAt);
+  // A claim lasts 15 or 30 minutes; a longer time is not a real lease.
+  if (minutes === null || minutes > 60) return null;
+
+  async function extend() {
+    setBusy(true);
+    try {
+      await postQueue({ action: "renew" });
+      startTransition(() => router.refresh());
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+      <span>{minutes} min left</span>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-6 px-2 text-xs"
+        onClick={(event) => {
+          event.stopPropagation();
+          void extend();
+        }}
+        disabled={busy}
+        title="Adds time to every item you hold"
+      >
+        Extend
+      </Button>
     </span>
   );
 }
@@ -139,6 +190,12 @@ export function QueueClaimBar({
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  // "You have N new items" is out of date once the held items are decided.
+  const [seenClaims, setSeenClaims] = useState(myClaims);
+  if (myClaims !== seenClaims) {
+    if (myClaims < seenClaims) setMessage(null);
+    setSeenClaims(myClaims);
+  }
 
   if (!canClaim) return null;
   const claimMinutes = queue === "kyc" || queue === "business_kyc" ? 30 : 15;
