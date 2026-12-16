@@ -186,7 +186,7 @@ the applied register for the production record.
 
 ## Refuse a reused or banned ID number, 16 December 2026
 
-`20261215231500_refuse_reused_identity.sql` is pending (see the applied
+`20261215231500_refuse_reused_identity.sql` is applied (see the applied
 register). Three replaced function bodies; no table, api command, argument or
 grant is added, removed or renamed (expand only).
 
@@ -10840,7 +10840,12 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   afterwards both function bodies matched the update's and the three counters
   existed, with grants unchanged. The production fingerprint afterwards matched
   the full replay (except the known schema grant difference).
-- `20261215231500_refuse_reused_identity.sql`: pending; apply first, then merge
-  the website that shows the new decline reason, once the owner approves
+- `20261215231500_refuse_reused_identity.sql`: applied 2026-12-16 00:00 UTC;
+  with owner approval, through the Supabase connector in one transaction, before
+  the website that shows the new decline reason (PR #559). The read-only
+  preflight read "refuse reused identity: update not applied" before; afterwards
+  all three function bodies matched the update's, with owners and grants
+  unchanged. The production fingerprint afterwards matched the full replay
+  (except the known schema grant difference).
 
 <!-- applied-register:end -->
