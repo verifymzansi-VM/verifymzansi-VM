@@ -104,10 +104,7 @@ function claimMinutesLeft(expiresAt: string, now = Date.now()): number | null {
 
 /** "12 min left · Extend" on an item I hold. Extend renews all my claims. */
 function ClaimCountdown({ expiresAt }: { expiresAt: string }) {
-  const router = useRouter();
   const [, setTick] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [, startTransition] = useTransition();
   useEffect(() => {
     const timer = window.setInterval(() => setTick((tick) => tick + 1), 30_000);
     return () => window.clearInterval(timer);
@@ -115,6 +112,19 @@ function ClaimCountdown({ expiresAt }: { expiresAt: string }) {
   const minutes = claimMinutesLeft(expiresAt);
   // A claim lasts 15 or 30 minutes; a longer time is not a real lease.
   if (minutes === null || minutes > 60) return null;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+      <span>{minutes} min left</span>
+      <ExtendClaimsButton />
+    </span>
+  );
+}
+
+/** Renews every claim I hold, then reloads the queue. */
+function ExtendClaimsButton() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [, startTransition] = useTransition();
 
   async function extend() {
     setBusy(true);
@@ -127,22 +137,19 @@ function ClaimCountdown({ expiresAt }: { expiresAt: string }) {
   }
 
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-      <span>{minutes} min left</span>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="h-6 px-2 text-xs"
-        onClick={(event) => {
-          event.stopPropagation();
-          void extend();
-        }}
-        disabled={busy}
-        title="Adds time to every item you hold"
-      >
-        Extend
-      </Button>
-    </span>
+    <Button
+      size="sm"
+      variant="ghost"
+      className="h-6 px-2 text-xs"
+      onClick={(event) => {
+        event.stopPropagation();
+        void extend();
+      }}
+      disabled={busy}
+      title="Adds time to every item you hold"
+    >
+      Extend
+    </Button>
   );
 }
 

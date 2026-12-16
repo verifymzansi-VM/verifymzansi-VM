@@ -127,7 +127,7 @@ async function expectSubmitted(page: Page, title: string, area: string) {
     .filter({ hasText: title })
     .filter({ hasText: "In review" })
     .getAttribute("href");
-  expect(href?.startsWith(`/dashboard/listings?area=${area}#post-`)).toBe(true);
+  expect(href?.startsWith(`/dashboard/listings?area=${area}&tab=pending#post-`)).toBe(true);
 }
 
 /** Ticks the posting-terms box when the form shows it (accepted terms may hide it). */
