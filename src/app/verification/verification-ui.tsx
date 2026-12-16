@@ -198,14 +198,14 @@ export function VerificationFlowShell({
                 ))}
               </div>
             )}
-            <p
+            <h1
               id="verification-title"
               className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground"
             >
               {stepNumber !== undefined
                 ? `Step ${stepNumber} of ${FLOW_STEP_NAMES.length} · ${FLOW_STEP_NAMES[stepNumber - 1]}`
                 : "Get verified"}
-            </p>
+            </h1>
           </div>
           <Link
             href={closeHref}
@@ -287,16 +287,6 @@ export function StepCard({
       </div>
       <div className="mt-5 flex flex-1 flex-col gap-4">{children}</div>
     </section>
-  );
-}
-
-/** Label + hint pair for a group of inputs inside a step. */
-export function FieldGroupHeading({ title, hint }: { title: string; hint?: ReactNode }) {
-  return (
-    <div>
-      <h3 className="font-body text-sm font-semibold text-foreground">{title}</h3>
-      {hint && <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{hint}</p>}
-    </div>
   );
 }
 

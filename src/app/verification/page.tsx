@@ -27,7 +27,6 @@ import {
   type VerificationReviewState,
 } from "@/components/trust/verification-progress";
 import { Button } from "@/components/ui/button";
-import { PartnerLogo } from "@/components/shared/partner-logo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -58,6 +57,8 @@ import { identityCheckView } from "@/lib/verification/identity-check-view";
 import { IDENTITY_REVIEW_CONSENT_VERSION } from "@/lib/verification/identity-check-consent";
 import {
   AutomaticCheckFallbackNote,
+  CHECK_CONSENT_HEADING,
+  CheckConsentLogo,
   IndependentCheckApproved,
   IndependentCheckChecking,
   IndependentCheckDeclined,
@@ -544,8 +545,9 @@ export default function VerificationPage() {
   // Photos are taken with the camera on this page only (no file or gallery upload).
   const [takingId, setTakingId] = useState(false);
   // The ID step in two screens: the details (names, and the ID number on the
-  // staff route), then the consent (staff review, or the Didit check's own).
+  // staff route), then the consent (staff review, or the independent check's own).
   const [idScreen, setIdScreen] = useState<"names" | "consent">("names");
+  const [idScreenRoute, setIdScreenRoute] = useState<string | null>(null);
   const [idReviewing, setIdReviewing] = useState(false);
   // "Continue on your phone" for the ID step (with the typed details) or the selfie.
   const [handoff, setHandoff] = useState<{
@@ -684,6 +686,12 @@ export default function VerificationPage() {
       : identityCheck.availability === undefined || checkDocument !== "ready"
         ? { kind: "loading" as const, blocked: checkDocument === "blocked" }
         : checkView;
+  // A route change (the check paused, or a manual ID back to the check)
+  // starts the ID step again on its first screen.
+  if (idScreenRoute !== idView.kind) {
+    setIdScreenRoute(idView.kind);
+    if (idScreen !== "names") setIdScreen("names");
+  }
   const persistedPhoneVerified = ["approved", "pending"].includes(
     serverStepMap.get("phone")?.status ?? ""
   );
@@ -733,10 +741,10 @@ export default function VerificationPage() {
   const showIdCamera =
     takingId && !idSent && !verificationSubmissionBlocked && idView.kind === "manual";
   // Every step runs full screen (VerificationFlowShell), the same for the
-  // Didit check and the manual route; the normal page returns once it is all
+  // independent check and the manual route; the normal page returns once it is all
   // submitted.
   const inFlow = step !== "complete";
-  const diditFrameOpen = step === "id_doc" && handoff?.step !== "id_doc" && idView.kind === "frame";
+  const checkFrameOpen = step === "id_doc" && handoff?.step !== "id_doc" && idView.kind === "frame";
   const stepAnchor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (inFlow) stepAnchor.current?.scrollIntoView?.({ block: "start" });
@@ -1412,6 +1420,7 @@ export default function VerificationPage() {
     setTakingId(false);
     setIdReviewing(false);
     setReviewConsent(false);
+    setIdScreen("names");
     handoffCodesRef.current = null;
   }, []);
   const finishHandoff = useCallback(() => {
@@ -1647,9 +1656,9 @@ export default function VerificationPage() {
     return (
       <VerificationFlowShell closeHref={completionHref}>
         <div aria-busy="true" className="space-y-3 py-10 text-center">
-          <h1 className="font-display text-xl font-bold text-foreground">
+          <h2 className="font-display text-xl font-bold text-foreground">
             Checking verification status
-          </h1>
+          </h2>
           <p
             role="status"
             className="flex items-center justify-center gap-2 text-sm leading-6 text-muted-foreground"
@@ -1678,7 +1687,7 @@ export default function VerificationPage() {
         : idView.kind === "start"
           ? idScreen === "names"
             ? { title: "Your names", why: "Type them exactly as on your ID." }
-            : { title: "Didit checks your ID", why: "Our independent verification partner." }
+            : CHECK_CONSENT_HEADING
           : {};
   const namesValid = !firstNameError && !lastNameError;
 
@@ -1742,7 +1751,7 @@ export default function VerificationPage() {
           icon={Smartphone}
           why={
             phoneVerified
-              ? formattedPhone
+              ? formattedPhone || "This number is verified on your account."
               : otpSent
                 ? `We sent a 6-digit code to ${formattedPhone}.`
                 : STEP_WHY.phone
@@ -1870,6 +1879,12 @@ export default function VerificationPage() {
                   {otpSupportMessage}
                 </p>
               )}
+              {shownPhoneError && (
+                <p role="alert" className="inline-form-error flex justify-center gap-1.5">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{shownPhoneError.message}</span>
+                </p>
+              )}
               {otpRetryAfterSeconds > 0 && (
                 <p className="text-center text-xs text-muted-foreground" aria-live="polite">
                   You can resend a new code in {formatCountdown(otpRetryAfterSeconds)}.
@@ -1923,7 +1938,7 @@ export default function VerificationPage() {
               <div className="flex justify-center">
                 <CheckCircle2 className="h-16 w-16 text-meaning-ok" aria-hidden="true" />
               </div>
-              <p className="sr-only">Phone number verified: {formattedPhone}</p>
+              {formattedPhone && <p className="sr-only">Phone number verified: {formattedPhone}</p>}
               <StepActions>
                 <Button
                   variant="ghost"
@@ -1981,12 +1996,8 @@ export default function VerificationPage() {
           title={showIdCamera ? "Photograph your ID" : "ID details"}
           screenTitle={showIdCamera && idReviewing ? "Check your photo" : idScreenCopy.title}
           icon={IdCard}
-          // Didit's logo on the screen that hands over to Didit, nowhere else.
-          art={
-            idView.kind === "start" && idScreen === "consent" ? (
-              <PartnerLogo partner="didit" />
-            ) : undefined
-          }
+          // The partner's logo on the screen that hands over to it, nowhere else.
+          art={idView.kind === "start" && idScreen === "consent" ? <CheckConsentLogo /> : undefined}
           why={
             showIdCamera
               ? idReviewing
@@ -2522,11 +2533,16 @@ export default function VerificationPage() {
 
   if (inFlow) {
     const stepNumber = { phone: 1, id_doc: 2, selfie: 3, location: 4 }[step];
-    // On the Didit route the check itself is Didit's own flow on the whole
+    // On the independent check's route the check itself is the partner's own flow on the whole
     // screen, with nothing of ours around it.
-    return diditFrameOpen && idView.kind === "frame" ? (
+    return checkFrameOpen && idView.kind === "frame" ? (
       <main id="main-content">
-        <IndependentCheckFrame url={idView.url} onFinished={handleCheckFinished} fill />
+        <IndependentCheckFrame
+          url={idView.url}
+          onFinished={handleCheckFinished}
+          closeHref={completionHref}
+          fill
+        />
       </main>
     ) : (
       <VerificationFlowShell stepNumber={stepNumber} closeHref={completionHref}>

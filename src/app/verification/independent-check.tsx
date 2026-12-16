@@ -11,8 +11,10 @@ import {
   ScanFace,
   ShieldCheck,
   UserCheck,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PartnerLogo } from "@/components/shared/partner-logo";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
@@ -266,6 +268,17 @@ function InfoRow({ icon: Icon, children }: { icon: typeof IdCard; children: Reac
   );
 }
 
+/** The heading of the screen that hands over to the partner's check. */
+export const CHECK_CONSENT_HEADING = {
+  title: "Didit checks your ID",
+  why: "Our independent verification partner.",
+};
+
+/** The partner's logo, shown only on that screen. */
+export function CheckConsentLogo() {
+  return <PartnerLogo partner="didit" />;
+}
+
 export function IndependentCheckStart({
   namesReady,
   firstName,
@@ -451,13 +464,21 @@ function frameEvent(data: unknown): string | null {
   return null;
 }
 
+/** The frame's messages that mean the member left the check without
+ * finishing it (Didit's own close, cancel or error). */
+const FRAME_LEAVE_EVENTS = new Set(["didit:cancelled", "didit:close_request", "didit:error"]);
+
 export function IndependentCheckFrame({
   url,
   onFinished,
+  closeHref,
   fill = false,
 }: {
   url: string;
   onFinished: () => void;
+  /** Full screen only: where the close button, and Didit's own close,
+   * cancel or error, take the member. */
+  closeHref?: string;
   /** Cover the whole screen with Didit's own flow, nothing of ours around it. */
   fill?: boolean;
 }) {
@@ -465,11 +486,15 @@ export function IndependentCheckFrame({
   useEffect(() => {
     function listen(event: MessageEvent) {
       if (!isIdentityCheckFrameMessage(event, frameRef.current?.contentWindow)) return;
-      if (frameEvent(event.data) === "didit:completed") onFinished();
+      const name = frameEvent(event.data);
+      if (name === "didit:completed") onFinished();
+      else if (closeHref && name && FRAME_LEAVE_EVENTS.has(name)) {
+        window.location.assign(closeHref);
+      }
     }
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
-  }, [onFinished]);
+  }, [onFinished, closeHref]);
   return (
     <div
       className={
@@ -489,6 +514,18 @@ export function IndependentCheckFrame({
             : "block h-[640px] max-h-[80vh] w-full border-0"
         }
       />
+      {fill && closeHref && (
+        // The one control of ours on the check: a way out that always works,
+        // whatever the check shows.
+        <Link
+          href={closeHref}
+          prefetch={false}
+          aria-label="Close the ID check and go back to VerifyMzansi"
+          className="absolute right-2 top-[max(0.5rem,env(safe-area-inset-top))] z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white shadow-sm transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      )}
     </div>
   );
 }

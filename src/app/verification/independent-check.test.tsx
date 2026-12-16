@@ -1,10 +1,15 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   IDENTITY_CHECK_POLL_LIMIT_MS,
   IDENTITY_CHECK_POLL_MS,
 } from "@/lib/verification/identity-check-view";
-import { readReloadChoice, useCheckDocument, useIdentityCheckPolling } from "./independent-check";
+import {
+  IndependentCheckFrame,
+  readReloadChoice,
+  useCheckDocument,
+  useIdentityCheckPolling,
+} from "./independent-check";
 
 const realLocation = window.location;
 function at(href: string) {
@@ -122,5 +127,62 @@ describe("asking for the result", () => {
     expect(result.current.stopped).toBe(true);
     rerender({ id: "d" });
     expect(result.current.stopped).toBe(false);
+  });
+});
+
+describe("the check on the whole screen", () => {
+  function post(data: unknown, origin = "https://verify.didit.me") {
+    const frame = document.querySelector<HTMLIFrameElement>('iframe[title="Independent ID check"]');
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", { origin, data, source: frame?.contentWindow ?? null })
+      );
+    });
+  }
+  function withAssign() {
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { href: "http://localhost/verification", assign },
+    });
+    return assign;
+  }
+
+  it("always offers a way back to VerifyMzansi", () => {
+    render(
+      <IndependentCheckFrame
+        url="https://verify.didit.me/s"
+        onFinished={() => {}}
+        closeHref="/dashboard"
+        fill
+      />
+    );
+    expect(
+      screen.getByRole("link", { name: "Close the ID check and go back to VerifyMzansi" })
+    ).toHaveAttribute("href", "/dashboard");
+  });
+
+  it("leaves the check when Didit closes, cancels or fails, and only for its own frame", () => {
+    const assign = withAssign();
+    const onFinished = vi.fn();
+    render(
+      <IndependentCheckFrame
+        url="https://verify.didit.me/s"
+        onFinished={onFinished}
+        closeHref="/dashboard"
+        fill
+      />
+    );
+    post({ type: "didit:cancelled" }, "https://evil.example");
+    post({ type: "didit:step_started" });
+    expect(assign).not.toHaveBeenCalled();
+    for (const type of ["didit:cancelled", "didit:close_request", "didit:error"]) {
+      post({ type });
+    }
+    expect(assign).toHaveBeenCalledTimes(3);
+    expect(assign).toHaveBeenCalledWith("/dashboard");
+    expect(onFinished).not.toHaveBeenCalled();
+    post({ type: "didit:completed" });
+    expect(onFinished).toHaveBeenCalledTimes(1);
   });
 });
