@@ -7,7 +7,7 @@ import {
 
 export async function generateMetadata({ params }: BusinessDetailPageProps): Promise<Metadata> {
   const { id } = await params;
-  return (await generateBusinessDetailMetadata(id)) ?? { title: "Business Not Found" };
+  return (await generateBusinessDetailMetadata(id)) ?? { title: "Post not found" };
 }
 
 export default async function BusinessDetailPage({ params }: BusinessDetailPageProps) {

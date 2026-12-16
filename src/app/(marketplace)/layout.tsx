@@ -3,7 +3,9 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 
 export const metadata: Metadata = {
-  title: "Marketplace",
+  // A plain title here would stop the site's "| VerifyMzansi" suffix reaching
+  // the pages below; repeat the root template so every page keeps it.
+  title: { default: "Marketplace", template: "%s | VerifyMzansi" },
   description:
     "Browse South African classified ads, business services, tourism accommodation, experiences, venues, and events on VerifyMzansi.",
 };

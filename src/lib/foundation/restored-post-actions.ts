@@ -6,6 +6,7 @@ import { createLogger } from "../utils/logger";
 import { hasDatabaseReason } from "./error-reasons";
 import { videoLengthRefusalMessage } from "./video-length-refusal";
 import { foundationArea, foundationKind, restoredAreaSchema } from "./areas";
+import { forgetDetailPagePost } from "./missing-detail-page";
 const log = createLogger("OwnerPostActions");
 const common = {
   operationId: z.uuid(),
@@ -41,7 +42,7 @@ export function handleRestoredPostAction(
   return handleFoundationOwnerRoute({
     request,
     log,
-    action: "inbox:update",
+    action: "posts:action",
     mutate: true,
     unavailableMessage: "The action could not be confirmed. Reload your posts before trying again.",
     signInMessage: "Sign in to manage your posts",
@@ -145,6 +146,7 @@ export function handleRestoredPostAction(
         })
         .parse(result.data);
       if (ack.id !== id.toLowerCase()) throw new Error("Post action changed");
+      if (ack.status === "deleted") forgetDetailPagePost(ack.id);
       return ack;
     },
   });

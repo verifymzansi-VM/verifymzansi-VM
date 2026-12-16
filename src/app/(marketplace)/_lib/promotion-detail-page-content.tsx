@@ -25,7 +25,7 @@ export async function generatePromotionDetailMetadata(id: string): Promise<Metad
   const promotion = await restoredEventDetail(id);
 
   if (!promotion) {
-    return { title: "Tourism & Events Listing Not Found" };
+    return { title: "Post not found" };
   }
 
   return publicPageMetadata({

@@ -33,6 +33,8 @@ interface NeedsAttentionProps {
   includeVerification?: boolean;
   /** Live businesses with neither the CIPC nor the Seen sticker. */
   unstickeredBusinessCount?: number;
+  /** Live tourism venues with neither sticker (counted apart, as the tiles are). */
+  unstickeredTourismCount?: number;
   /** Where the nudge goes: the one business's verification page, or the list. */
   unstickeredBusinessHref?: string;
 }
@@ -42,6 +44,21 @@ const iconTones = {
   warning: "bg-meaning-warn/15 text-meaning-warn",
   info: "bg-meaning-info/15 text-meaning-info",
 };
+
+/** "Verify 2 businesses and 5 tourism venues": the same split as the Businesses
+ * and Tourism & Events tiles, so the numbers agree. Null when there is none. */
+export function verifyNudgeLabel(businesses: number, tourism: number): string | null {
+  const businessText =
+    businesses === 1 ? "1 business" : businesses > 1 ? `${businesses} businesses` : null;
+  const tourismText =
+    tourism === 1 ? "1 tourism venue" : tourism > 1 ? `${tourism} tourism venues` : null;
+  if (businessText && tourismText) return `Verify ${businessText} and ${tourismText}`;
+  if (businesses === 1) return "Verify your business";
+  if (tourism === 1) return "Verify your tourism venue";
+  if (businessText) return `Verify ${businessText}`;
+  if (tourismText) return `Verify ${tourismText}`;
+  return null;
+}
 
 export function NeedsAttention({
   unreadLeadCount,
@@ -53,6 +70,7 @@ export function NeedsAttention({
   stepsRemaining,
   includeVerification = true,
   unstickeredBusinessCount = 0,
+  unstickeredTourismCount = 0,
   unstickeredBusinessHref = "/dashboard/listings?area=MZANSI_BUSINESS",
 }: NeedsAttentionProps) {
   const items: NeedsAttentionItem[] = [];
@@ -86,7 +104,7 @@ export function NeedsAttention({
 
   if (expiringListingCount > 0) {
     items.push({
-      label: `${expiringListingCount} listing${expiringListingCount > 1 ? "s" : ""} expiring soon`,
+      label: `${expiringListingCount} post${expiringListingCount > 1 ? "s" : ""} expiring soon`,
       href: "/dashboard/listings",
       icon: Hourglass,
       variant: "warning",
@@ -120,12 +138,10 @@ export function NeedsAttention({
     }
   }
 
-  if (unstickeredBusinessCount > 0) {
+  const unverifiedLabel = verifyNudgeLabel(unstickeredBusinessCount, unstickeredTourismCount);
+  if (unverifiedLabel) {
     items.push({
-      label:
-        unstickeredBusinessCount > 1
-          ? `Verify ${unstickeredBusinessCount} businesses`
-          : "Verify your business",
+      label: unverifiedLabel,
       href: unstickeredBusinessHref,
       icon: BadgeCheck,
       variant: "info",

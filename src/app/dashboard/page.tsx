@@ -38,8 +38,14 @@ import {
 } from "@/lib/foundation/owner-dashboard-server";
 import {
   readMyVerificationSummary,
-  unbadgedBusinessIds,
+  unbadgedBusinessCounts,
 } from "@/lib/foundation/verification-summary";
+import {
+  countExpiringSoon,
+  groupDashboardItems,
+  isLiveEvent,
+  replacedRejectedIds,
+} from "@/lib/dashboard/owner-post-items";
 
 /** Supabase-shaped empty response for use as a fallback. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -99,12 +105,24 @@ export default async function DashboardPage({
 
   const profile = profileResult.data;
   const verificationSteps = verificationStepsResult.data;
-  const activeListings = activeListingsResult.count || 0;
+  // Every section's posts, grouped as the My posts tabs group them. Only when
+  // that read failed do the counts fall back to the snapshot's Market posts.
+  const postItems = foundationDashboard.postItems;
+  const postGroups = postItems ? groupDashboardItems(postItems) : null;
+  const replacedRejected = postItems ? replacedRejectedIds(postItems) : new Set<string>();
+  const activeListings = postGroups ? postGroups.active.length : activeListingsResult.count || 0;
   const unreadLeadCount = unreadLeadsResult.count || 0;
   const activePromos = activePromosResult.count || 0;
-  const rejectedListingCount = rejectedListingsResult.count || 0;
-  const pendingModerationCount = pendingModerationResult.count || 0;
-  const expiringListingCount = expiringListingsResult.count || 0;
+  // A rejected post the owner has already posted again needs no fixing.
+  const rejectedListingCount = postGroups
+    ? postGroups.rejected.filter((item) => !replacedRejected.has(item.id)).length
+    : rejectedListingsResult.count || 0;
+  const pendingModerationCount = postGroups
+    ? postGroups.pending.length
+    : pendingModerationResult.count || 0;
+  const expiringListingCount = postItems
+    ? countExpiringSoon(postItems, 7)
+    : expiringListingsResult.count || 0;
   const expiringPromoCount = expiringPromosResult.count || 0;
   const businessCount = businessCountResult.count || 0;
   // Every business check, read once for this request (the badges card and the
@@ -112,7 +130,9 @@ export default async function DashboardPage({
   const badgeSummary =
     businessCount > 0 ? await readMyVerificationSummary().catch(() => null) : null;
   // Live businesses with neither the CIPC nor the Seen badge and nothing open.
-  const unstickered = badgeSummary ? unbadgedBusinessIds(badgeSummary) : [];
+  const unstickered = badgeSummary
+    ? unbadgedBusinessCounts(badgeSummary)
+    : { businesses: 0, tourism: 0 };
   const tourismEventsCount = activePromos + (tourismBusinessCountResult.count || 0);
 
   const verificationSummary = summarizeVerification(
@@ -141,33 +161,48 @@ export default async function DashboardPage({
   const avatarUrl: string | null = profile?.avatar_url ?? null;
 
   // Build posts for the mini listing manager (engagement already overlapped in readRestoredOwnerDashboard).
-  const listingRows = ownerListingsResult.data ?? [];
   const engagement = foundationDashboard.engagement;
-  const posts: MiniListingPost[] = listingRows.map(
-    (l: {
-      id: string;
-      title: string | null;
-      status: string;
-      area?: string | null;
-      photos?: string[] | null;
-      view_count?: number | null;
-      expires_at?: string | null;
-      deletes_at?: string | null;
-      created_at: string;
-      updated_at?: string | null;
-    }) => ({
-      id: l.id,
-      title: l.title,
-      status: l.status,
-      area: l.area,
-      photos: l.photos,
-      view_count: engagement.get(l.id)?.views ?? l.view_count ?? null,
-      expires_at: l.expires_at,
-      deletes_at: l.deletes_at ?? null,
-      created_at: l.created_at,
-      updated_at: l.updated_at,
-    })
-  );
+  const posts: MiniListingPost[] = postItems
+    ? postItems.map((item) => ({
+        id: item.id,
+        title: item.title,
+        status: item.status,
+        area: item.area,
+        source: item.source,
+        liveEvent: isLiveEvent(item),
+        photos: item.photos,
+        view_count: engagement.get(item.id)?.views ?? item.view_count ?? null,
+        expires_at: item.expires_at,
+        deletes_at: item.deletes_at ?? null,
+        created_at: item.created_at ?? new Date(0).toISOString(),
+        updated_at: item.updated_at,
+      }))
+    : (ownerListingsResult.data ?? []).map(
+        (l: {
+          id: string;
+          title: string | null;
+          status: string;
+          area?: string | null;
+          photos?: string[] | null;
+          view_count?: number | null;
+          expires_at?: string | null;
+          deletes_at?: string | null;
+          created_at: string;
+          updated_at?: string | null;
+        }) => ({
+          id: l.id,
+          title: l.title,
+          status: l.status,
+          area: l.area,
+          source: "listing" as const,
+          photos: l.photos,
+          view_count: engagement.get(l.id)?.views ?? l.view_count ?? null,
+          expires_at: l.expires_at,
+          deletes_at: l.deletes_at ?? null,
+          created_at: l.created_at,
+          updated_at: l.updated_at,
+        })
+      );
 
   // Verification chip helpers
   const isVerified = trustLevel >= 3;
@@ -301,7 +336,8 @@ export default async function DashboardPage({
         verificationStatus={verificationSummary.accountVerificationStatus}
         stepsRemaining={stepsRemaining}
         includeVerification={false}
-        unstickeredBusinessCount={idReviewed ? unstickered.length : 0}
+        unstickeredBusinessCount={idReviewed ? unstickered.businesses : 0}
+        unstickeredTourismCount={idReviewed ? unstickered.tourism : 0}
         unstickeredBusinessHref="/verification"
       />
 
@@ -318,7 +354,7 @@ export default async function DashboardPage({
               hasBusinesses={businessCount > 0}
             />
           ) : (
-            <ListingManagerMini posts={posts} />
+            <ListingManagerMini posts={posts} marketOnly={!postItems} />
           )}
           {showDashboardOnboarding && recentLeads.length === 0 ? null : (
             <RecentLeads leads={recentLeads} hasPosts={hasAnyPosts} />

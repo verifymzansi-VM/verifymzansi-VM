@@ -336,6 +336,8 @@ export type BusinessCheckSummary = {
   name: string;
   /** False while the post is not public (pending moderation, paused, expired, sold). */
   listing?: boolean;
+  /** A tourism venue (a business posted under Tourism & Events). */
+  tourism?: boolean;
   public: boolean;
   cipc: CheckStatus;
   seen: CheckStatus;

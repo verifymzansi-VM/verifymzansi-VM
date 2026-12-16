@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  forgetDetailPagePost,
   forgetMissingDetailPageAnswers,
   isMissingDetailPage,
   type MissingDetailPageReads,
@@ -117,6 +118,15 @@ describe("isMissingDetailPage", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("answers 404 straight after a delete on this server, whatever the id's case", async () => {
+    const postKind = vi.fn(async () => "listing" as const);
+    const page = { area: "listing" as const, id: POST.toUpperCase() };
+    expect(await isMissingDetailPage(page, reads({ postKind }))).toBe(false);
+    forgetDetailPagePost(POST);
+    // Read again (not the remembered "exists"): the post is gone now.
+    expect(await isMissingDetailPage(page, reads())).toBe(true);
   });
 
   it("remembers an existing post for a minute, but never a missing one", async () => {
