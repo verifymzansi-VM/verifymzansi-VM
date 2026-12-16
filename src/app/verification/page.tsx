@@ -2001,7 +2001,7 @@ export default function VerificationPage() {
           why={
             showIdCamera
               ? idReviewing
-                ? "Can you read your name and ID number?"
+                ? "Check it before you send it."
                 : "Use the original, not a copy or a screen."
               : (idScreenCopy.why ?? STEP_WHY.id_doc)
           }
@@ -2464,11 +2464,10 @@ export default function VerificationPage() {
                   )}
                   {detectingLocation ? "Detecting location..." : "Detect province and city"}
                 </Button>
-                {locationDetectionMessage && (
-                  <p className="text-center text-sm text-muted-foreground" role="status">
-                    {locationDetectionMessage}
-                  </p>
-                )}
+                <p className="text-center text-sm text-muted-foreground" role="status">
+                  {locationDetectionMessage ||
+                    "Detection is approximate. You can also select your location manually."}
+                </p>
                 <LocationSelector
                   value={{ province, city }}
                   onChange={(value) => {
