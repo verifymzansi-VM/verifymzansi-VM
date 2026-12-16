@@ -6,7 +6,7 @@ import { ListingContactActions } from "@/app/listing/[id]/listing-contact-action
 import { ContentContactActions } from "@/components/listings/content-contact-actions";
 import { businessContactConfig } from "@/components/listings/contact-action-configs";
 import { ContactChallengeHost } from "@/components/contact/contact-challenge-host";
-import { resetRevealStoreForTests } from "@/lib/contact/reveal-store";
+import { CHECK_FAILED_MESSAGE, resetRevealStoreForTests } from "@/lib/contact/reveal-store";
 
 const { widgetProps } = vi.hoisted(() => ({
   widgetProps: [] as Array<Record<string, unknown>>,
@@ -122,7 +122,7 @@ describe("seller contact actions", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
-  it("a failed check shows its message on the tap, and the next tap starts it again", async () => {
+  it("a check that fails again in view shows a plain message, and the next tap starts it again", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch");
     render(
       withHost(
@@ -130,9 +130,14 @@ describe("seller contact actions", () => {
       )
     );
     fireEvent.click(screen.getByRole("button", { name: "Call" }));
+    // The out-of-sight check fails: it gets one more go, in view.
+    (widgetProps.at(-1)!.onError as (message: string) => void)("300010");
+    await waitFor(() => expect(widgetProps.at(-1)!.appearance).toBe("always"));
+    expect(screen.queryByRole("alert")).toBeNull();
     const before = widgetProps.length;
-    (widgetProps.at(-1)!.onError as (message: string) => void)("Challenge failed");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Challenge failed");
+    (widgetProps.at(-1)!.onError as (message: string) => void)("300010");
+    expect(await screen.findByRole("alert")).toHaveTextContent(CHECK_FAILED_MESSAGE);
+    expect(screen.queryByText(/300010/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Call" }));
     await waitFor(() => expect(widgetProps.length).toBeGreaterThan(before));
     expect(fetchMock).not.toHaveBeenCalled();

@@ -2,6 +2,33 @@ import type { ContentTargetType } from "@/lib/engagement";
 import { CONTENT_SHARED_EVENT } from "@/lib/analytics/commercial-events";
 
 const TABLES = { listing: "listings", business: "businesses", promotion: "promotions" } as const;
+
+/**
+ * Copy the link. Some browsers (in-app browsers, an unfocused page, a denied
+ * permission) refuse the clipboard API; the older copy command still works there.
+ */
+async function copyLink(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch (cause) {
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+    document.body.appendChild(field);
+    field.select();
+    let copied = false;
+    try {
+      copied = typeof document.execCommand === "function" && document.execCommand("copy");
+    } catch {
+      copied = false;
+    } finally {
+      field.remove();
+    }
+    if (!copied) throw cause;
+  }
+}
 /** Sharing still succeeds if metrics are temporarily unavailable. Cancellation does nothing. */
 export async function shareContent({
   title,
@@ -30,7 +57,7 @@ export async function shareContent({
         return null;
     }
   }
-  if (method === "copy") await navigator.clipboard.writeText(canonical.href);
+  if (method === "copy") await copyLink(canonical.href);
   if (recordMetrics)
     window.dispatchEvent(
       new CustomEvent(CONTENT_SHARED_EVENT, { detail: { table: TABLES[targetType], id: targetId } })
