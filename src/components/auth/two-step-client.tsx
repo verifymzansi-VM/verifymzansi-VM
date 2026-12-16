@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
 import {
+  AUTHENTICATOR_LIST_DEADLINE_MS,
   verifyAuthenticatorCode,
   withAuthenticatorDeadline,
 } from "@/lib/foundation/authenticator-code";
@@ -37,12 +38,17 @@ function svgDataUriToBlobUrl(dataUri: string): string | null {
 export function TwoStepClient({
   next,
   factorName = "VerifyMzansi",
+  verifiedFactorId,
 }: {
   next: string;
   /** The name the authenticator app shows for this account. */
   factorName?: string;
+  /** The account's verified app, when the page has read it: the code box shows at once. */
+  verifiedFactorId?: string | null;
 }) {
-  const [step, setStep] = useState<Step>({ kind: "loading" });
+  const [step, setStep] = useState<Step>(
+    verifiedFactorId ? { kind: "verify", factorId: verifiedFactorId } : { kind: "loading" }
+  );
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,13 +57,15 @@ export function TwoStepClient({
   // read, the page offers to try again: offering setup instead would ask a
   // member who already has an app to add a second one.
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const knownFactor = Boolean(verifiedFactorId) && loadAttempt === 0;
   useEffect(() => {
+    if (knownFactor) return;
     let cancelled = false;
     const unavailable = () => {
       if (cancelled) return;
       setStep({ kind: "unavailable" });
     };
-    withAuthenticatorDeadline(createClient().auth.mfa.listFactors())
+    withAuthenticatorDeadline(createClient().auth.mfa.listFactors(), AUTHENTICATOR_LIST_DEADLINE_MS)
       .then(({ data, error: listError }) => {
         if (cancelled) return;
         if (listError) return unavailable();
@@ -68,7 +76,7 @@ export function TwoStepClient({
     return () => {
       cancelled = true;
     };
-  }, [loadAttempt]);
+  }, [loadAttempt, knownFactor]);
 
   useEffect(() => {
     return () => {

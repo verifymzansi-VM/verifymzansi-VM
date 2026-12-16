@@ -20,7 +20,12 @@ vi.mock("@/lib/foundation/request-api", async (original) => ({
 }));
 vi.mock("@/components/shared/brand-logo", () => ({ BrandLogo: () => null }));
 vi.mock("@/components/auth/two-step-client", () => ({
-  TwoStepClient: ({ next }: { next: string }) => <p>client returns to {next}</p>,
+  TwoStepClient: ({ next, verifiedFactorId }: { next: string; verifiedFactorId?: string }) => (
+    <p>
+      client returns to {next}
+      {verifiedFactorId ? ` with app ${verifiedFactorId}` : ""}
+    </p>
+  ),
 }));
 
 const caller = vi.mocked(readFoundationRequestCaller);
@@ -57,10 +62,11 @@ describe("member two-step page", () => {
   });
 
   it("asks for the code when the account has an app, even if setup was asked", async () => {
-    signedIn([{ factor_type: "totp", status: "verified" }]);
+    signedIn([{ id: "factor-1", factor_type: "totp", status: "verified" }]);
     await page({ next: "/admin/dsar", setup: "1" });
     expect(screen.getByText("Enter the code from your authenticator app.")).toBeInTheDocument();
-    expect(screen.getByText("client returns to /admin/dsar")).toBeInTheDocument();
+    // The code box needs no second read in the browser.
+    expect(screen.getByText("client returns to /admin/dsar with app factor-1")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Not now" })).toBeNull();
     expect(screen.getByText(/Lost your authenticator app\?/)).toHaveTextContent(
       `Lost your authenticator app? Email ${SUPPORT_CONTACT_EMAIL} and we will help you get back in.`

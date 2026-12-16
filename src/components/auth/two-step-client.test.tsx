@@ -127,4 +127,30 @@ describe("TwoStepClient code step", () => {
     expect(await screen.findByLabelText("6-digit code")).toBeInTheDocument();
     expect(listFactors).toHaveBeenCalledTimes(2);
   });
+
+  it("shows the code box at once when the page already knows the verified app", async () => {
+    listFactors.mockReturnValue(new Promise(() => {}));
+    challengeAndVerify.mockResolvedValue({ data: {}, error: null });
+    getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal2", nextLevel: "aal2" },
+      error: null,
+    });
+    render(<TwoStepClient next="/dashboard" verifiedFactorId="factor-9" />);
+    expect(screen.getByLabelText("6-digit code")).toBeInTheDocument();
+    expect(listFactors).not.toHaveBeenCalled();
+    await enterCode();
+    expect(challengeAndVerify).toHaveBeenCalledWith({ factorId: "factor-9", code: "123456" });
+  });
+
+  it("stops the spinner within a few seconds when the app list never answers", async () => {
+    vi.useFakeTimers();
+    listFactors.mockReturnValue(new Promise(() => {}));
+    render(<TwoStepClient next="/dashboard" />);
+    expect(screen.getByLabelText("Loading")).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_000);
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
 });

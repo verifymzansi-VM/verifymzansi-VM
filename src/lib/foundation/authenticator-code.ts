@@ -9,15 +9,23 @@ import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supaba
  */
 const AUTHENTICATOR_REQUEST_DEADLINE_MS = 50_000;
 
+/**
+ * How long the page waits to learn which step the member is on (one read of
+ * their authenticator list) before offering Try again. The read is local and
+ * quick; one that hangs (often another tab holding the sign-in lock after an
+ * account switch) should not leave a spinner on screen.
+ */
+export const AUTHENTICATOR_LIST_DEADLINE_MS = 8_000;
+
 /** Rejects when `request` has not answered in time, so a button can never keep
  * spinning without saying what went wrong. */
-export function withAuthenticatorDeadline<T>(request: PromiseLike<T>): Promise<T> {
+export function withAuthenticatorDeadline<T>(
+  request: PromiseLike<T>,
+  deadlineMs: number = AUTHENTICATOR_REQUEST_DEADLINE_MS
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("authenticator request timed out")),
-      AUTHENTICATOR_REQUEST_DEADLINE_MS
-    );
+    timer = setTimeout(() => reject(new Error("authenticator request timed out")), deadlineMs);
   });
   return Promise.race([Promise.resolve(request), deadline]).finally(() => clearTimeout(timer));
 }
