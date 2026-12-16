@@ -107,6 +107,18 @@ describe("Admin home", () => {
     expect(screen.queryByText("Website health")).not.toBeInTheDocument();
   });
 
+  it("says 1 action today, not 1 actions", async () => {
+    getStaffDashboard.mockResolvedValue({
+      role: "moderator",
+      generated_at: "",
+      queues,
+      shift: { ...shift, actions_today: 1 },
+    });
+    render(await AdminHomePage());
+    expect(screen.getByText(/1 action today/)).toBeInTheDocument();
+    expect(screen.queryByText(/1 actions today/)).not.toBeInTheDocument();
+  });
+
   it("gives governors decisions, deadlines and oversight with their totals", async () => {
     staffGuard.as("governance_controller", "gov-1");
     getStaffDashboard.mockResolvedValue({
