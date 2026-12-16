@@ -28,6 +28,20 @@ export const STAGING_WORKER_SECRETS = [
   ["R2_SECRET_ACCESS_KEY", "present"],
 ];
 
+/**
+ * Automatic ID checks on staging (optional): the Didit SANDBOX application's
+ * key, its published workflow id and the secret of the sandbox webhook that
+ * points at the staging address. All three or none; with none, staging keeps
+ * automatic checks off, as the website does when they are unset. Never the
+ * live application's key: the sandbox approves without a real check.
+ * @type {Array<[string, string]>}
+ */
+export const OPTIONAL_STAGING_DIDIT_SECRETS = [
+  ["DIDIT_API_KEY", "present"],
+  ["DIDIT_WORKFLOW_ID", "uuid"],
+  ["DIDIT_WEBHOOK_SECRET", "present"],
+];
+
 /** @type {Record<string, (value: string) => boolean>} */
 const RULES = {
   "supabase-secret": (value) => /^sb_secret_[A-Za-z0-9_-]{20,}$/.test(value),
@@ -35,6 +49,7 @@ const RULES = {
   long: (value) => value.length >= 32,
   resend: (value) => /^re_[A-Za-z0-9_]{10,}$/.test(value),
   present: (value) => value.length >= 8,
+  uuid: (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),
 };
 
 /**
@@ -55,6 +70,24 @@ export function collectStagingSecrets(env) {
       problems.push(`STAGING_${name} is malformed (${rule})`);
     else secrets[name] = value;
   }
+  const didit = OPTIONAL_STAGING_DIDIT_SECRETS.map(([name, rule]) => ({
+    name,
+    rule,
+    value: env[`STAGING_${name}`] ?? "",
+  }));
+  const diditSet = didit.filter((item) => item.value.length > 0);
+  if (diditSet.length > 0 && diditSet.length < didit.length)
+    problems.push(
+      `Set all of ${didit.map((item) => `STAGING_${item.name}`).join(", ")} or none; missing: ${didit
+        .filter((item) => item.value.length === 0)
+        .map((item) => `STAGING_${item.name}`)
+        .join(", ")}`
+    );
+  else
+    for (const { name, rule, value } of diditSet)
+      if (value !== value.trim() || !RULES[rule](value))
+        problems.push(`STAGING_${name} is malformed (${rule})`);
+      else secrets[name] = value;
   // The R2 S3 endpoint needs the account id; staging shares the Cloudflare
   // account (an identifier, not a credential) but has its own buckets and key.
   if (/^[0-9a-f]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? ""))

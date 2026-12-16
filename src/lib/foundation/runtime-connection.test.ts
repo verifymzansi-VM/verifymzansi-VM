@@ -52,10 +52,10 @@ it("allows the staging project only on the staging Worker, and production never 
   const staging = {
     ...environment,
     ENVIRONMENT: "staging",
-    FOUNDATION_SUPABASE_URL: "https://vgplszqfcmdskwseoyam.supabase.co",
-    FOUNDATION_PROJECT_REF: "vgplszqfcmdskwseoyam",
+    FOUNDATION_SUPABASE_URL: "https://stbcjtfbgjrymvdrmixg.supabase.co",
+    FOUNDATION_PROJECT_REF: "stbcjtfbgjrymvdrmixg",
   };
-  expect(readFoundationRuntimeConnection(staging).expectedProjectRef).toBe("vgplszqfcmdskwseoyam");
+  expect(readFoundationRuntimeConnection(staging).expectedProjectRef).toBe("stbcjtfbgjrymvdrmixg");
   // The production Worker cannot be pointed at staging, nor staging at production.
   expect(() => readFoundationRuntimeConnection({ ...staging, ENVIRONMENT: "production" })).toThrow(
     "Unapproved"

@@ -66,8 +66,8 @@ jobs:
         github.event.workflow_run.head_repository.full_name == github.repository))
     env:
       # Public values (wrangler.toml [env.staging]); a test keeps them in step.
-      STAGING_SUPABASE_URL: https://vgplszqfcmdskwseoyam.supabase.co
-      STAGING_PUBLISHABLE_KEY: sb_publishable_mKDEhmQ-Ik-DIxdKVxVang_IA5aVLD1
+      STAGING_SUPABASE_URL: https://stbcjtfbgjrymvdrmixg.supabase.co
+      STAGING_PUBLISHABLE_KEY: sb_publishable_CLfJsr-REj7m6CnXfP5xtw_5YUEbN3i
       STAGING_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.environment == 'staging' }}
     outputs:
       configured: ${{ steps.decide.outputs.configured }}
@@ -169,7 +169,7 @@ jobs:
             -H "apikey: $STAGING_FOUNDATION_SUPABASE_SECRET_KEY" \
             "$STAGING_SUPABASE_URL/auth/v1/admin/users?page=1&per_page=1" || true)"
           if [ "$status" != "200" ]; then
-            echo "::error title=Wrong staging secret key::The staging project refused STAGING_FOUNDATION_SUPABASE_SECRET_KEY ($status). It must be a secret key of project vgplszqfcmdskwseoyam, never another project's."
+            echo "::error title=Wrong staging secret key::The staging project refused STAGING_FOUNDATION_SUPABASE_SECRET_KEY ($status). It must be a secret key of project stbcjtfbgjrymvdrmixg, never another project's."
             exit 1
           fi
           echo "The staging secret key belongs to the staging project."
@@ -244,6 +244,10 @@ jobs:
           STAGING_AFRICASTALKING_API_KEY: ${{ secrets.STAGING_AFRICASTALKING_API_KEY }}
           STAGING_R2_ACCESS_KEY_ID: ${{ secrets.STAGING_R2_ACCESS_KEY_ID }}
           STAGING_R2_SECRET_ACCESS_KEY: ${{ secrets.STAGING_R2_SECRET_ACCESS_KEY }}
+          # Optional, all three or none: the Didit sandbox application only.
+          STAGING_DIDIT_API_KEY: ${{ secrets.STAGING_DIDIT_API_KEY }}
+          STAGING_DIDIT_WORKFLOW_ID: ${{ secrets.STAGING_DIDIT_WORKFLOW_ID }}
+          STAGING_DIDIT_WEBHOOK_SECRET: ${{ secrets.STAGING_DIDIT_WEBHOOK_SECRET }}
         run: node scripts/prepare-staging-worker-secrets.mjs
       - name: Use the staging copy's public build settings
         run: node scripts/export-cloudflare-public-env.mjs --env=staging

@@ -8,6 +8,7 @@ import { parse } from "yaml";
 import { parse as parseToml } from "smol-toml";
 import {
   collectStagingSecrets,
+  OPTIONAL_STAGING_DIDIT_SECRETS,
   STAGING_WORKER_SECRETS,
 } from "../../scripts/prepare-staging-worker-secrets.mjs";
 import { deployedVersionProblem } from "../../scripts/check-staging-deployed-version.mjs";
@@ -448,8 +449,47 @@ describe("staging before production (M0.15b)", () => {
       new Set([
         "CLOUDFLARE_ACCOUNT_ID",
         ...STAGING_WORKER_SECRETS.map(([name]: [string, string]) => `STAGING_${name}`),
+        ...OPTIONAL_STAGING_DIDIT_SECRETS.map(([name]: [string, string]) => `STAGING_${name}`),
       ])
     );
+  });
+
+  it("gives staging the Didit sandbox settings all together or not at all", () => {
+    const env: Record<string, string> = { CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) };
+    const none = collectStagingSecrets(env);
+    expect(none.problems.filter((problem) => problem.includes("DIDIT"))).toEqual([]);
+    expect(none.secrets).not.toHaveProperty("DIDIT_API_KEY");
+
+    const didit = {
+      STAGING_DIDIT_API_KEY: "k".repeat(40),
+      STAGING_DIDIT_WORKFLOW_ID: "c01535c5-63e7-4d14-b099-51b88e417e5d",
+      STAGING_DIDIT_WEBHOOK_SECRET: "w".repeat(40),
+    };
+    const all = collectStagingSecrets({ ...env, ...didit });
+    expect(all.problems.filter((problem) => problem.includes("DIDIT"))).toEqual([]);
+    expect(all.secrets.DIDIT_WORKFLOW_ID).toBe(didit.STAGING_DIDIT_WORKFLOW_ID);
+    expect(all.secrets.DIDIT_API_KEY).toBe(didit.STAGING_DIDIT_API_KEY);
+    expect(all.secrets.DIDIT_WEBHOOK_SECRET).toBe(didit.STAGING_DIDIT_WEBHOOK_SECRET);
+
+    const partial = collectStagingSecrets({ ...env, ...didit, STAGING_DIDIT_WEBHOOK_SECRET: "" });
+    expect(partial.problems).toContain(
+      "Set all of STAGING_DIDIT_API_KEY, STAGING_DIDIT_WORKFLOW_ID, STAGING_DIDIT_WEBHOOK_SECRET or none; missing: STAGING_DIDIT_WEBHOOK_SECRET"
+    );
+    expect(partial.secrets).not.toHaveProperty("DIDIT_API_KEY");
+
+    const malformed = collectStagingSecrets({
+      ...env,
+      ...didit,
+      STAGING_DIDIT_WORKFLOW_ID: "not-a-workflow",
+    });
+    expect(malformed.problems).toContain("STAGING_DIDIT_WORKFLOW_ID is malformed (uuid)");
+    expect(JSON.stringify(malformed.problems)).not.toContain(didit.STAGING_DIDIT_API_KEY);
+  });
+
+  it("keeps the Didit settings out of the staging decision and production", () => {
+    const decideEnv = Object.keys(jobs["staging-config"].steps![0].env!);
+    expect(decideEnv.filter((name) => name.includes("DIDIT"))).toEqual([]);
+    expect(JSON.stringify(jobs.deploy)).not.toContain("STAGING_DIDIT");
   });
 
   it("gives staging only STAGING_* secrets, scoped to the steps that need them", () => {

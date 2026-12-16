@@ -920,7 +920,7 @@ production:
 | Part                | Staging                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------- |
 | Website             | Worker `verifymzansi-staging`, https://verifymzansi-staging.verifymzansi.workers.dev  |
-| Database            | Supabase project `verifymzansi-staging` (`vgplszqfcmdskwseoyam`, London, Free)        |
+| Database            | Supabase project `verifymzansi-staging` (`stbcjtfbgjrymvdrmixg`, London, Free)        |
 | Storage             | R2 `verifymzansi-public-staging`, `verifymzansi-private-staging`                      |
 | Rate-limit state    | KV `verifymzansi-otp-rate-limits-staging`; Worker `verifymzansi-rate-limiter-staging` |
 | PDF and share cards | Worker `verifymzansi-offload-staging`                                                 |
@@ -1017,6 +1017,22 @@ a production value; every one is new.
 | `STAGING_R2_ACCESS_KEY_ID`, `STAGING_R2_SECRET_ACCESS_KEY` | R2 → Manage API tokens → token with Object Read & Write on the two `-staging` buckets only                                                                                                                                                                                                                        |
 
 ¹ `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+
+**Automatic ID checks on staging (optional).** Three more environment secrets
+turn on Didit on staging. Set all three or none: a partial set stops the staging
+deploy, and none leaves automatic checks off (members take photos on the page,
+as on any site without them). They are not part of the 15 above, so staging runs
+with or without them.
+
+| Environment secret             | Value                                                                                                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STAGING_DIDIT_API_KEY`        | The API key of the Didit **sandbox** application ("verifymzansi (Sandbox)"). Never the live application's key                                                     |
+| `STAGING_DIDIT_WORKFLOW_ID`    | The sandbox application's published workflow id ("Free KYC", the `workflow_id`, not a version id)                                                                 |
+| `STAGING_DIDIT_WEBHOOK_SECRET` | The secret of the sandbox application's webhook: version 3, event `status.updated`, to `https://verifymzansi-staging.verifymzansi.workers.dev/api/webhooks/didit` |
+
+The sandbox simulates every check and never bills, so it must never reach
+production: a sandbox approval is not a real identity check. After a deploy,
+switch Verify accounts to "automatic" on staging to start using it.
 
 Turnstile on staging uses Cloudflare's published always-pass test keys; nothing
 to set.

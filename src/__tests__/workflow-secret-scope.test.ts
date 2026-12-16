@@ -157,7 +157,13 @@ const ALLOWED: Record<string, Allow> = {
     "deploy-staging": {
       environment: "staging",
       steps: {
-        "staging-secrets": ["CLOUDFLARE_ACCOUNT_ID", ...STAGING_WORKER],
+        "staging-secrets": [
+          "CLOUDFLARE_ACCOUNT_ID",
+          ...STAGING_WORKER,
+          "STAGING_DIDIT_API_KEY",
+          "STAGING_DIDIT_WEBHOOK_SECRET",
+          "STAGING_DIDIT_WORKFLOW_ID",
+        ],
         "staging-build": ["STAGING_FOUNDATION_SUPABASE_SECRET_KEY"],
         "staging-record": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
         "staging-offload": ["CLOUDFLARE_ACCOUNT_ID", "STAGING_CLOUDFLARE_API_TOKEN"],
