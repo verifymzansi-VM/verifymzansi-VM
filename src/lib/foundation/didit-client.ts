@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { fetchWithoutRedirects } from "../utils/fetch-without-redirects";
 import { IDENTITY_CHECK_FRAME_ORIGIN } from "../verification/identity-check-frame";
 
 /**
@@ -48,7 +49,8 @@ async function call(
   signal?: AbortSignal
 ) {
   try {
-    return await fetch(`${API}${path}`, {
+    // Workers refuse redirect:"error"; this helper refuses redirects instead.
+    return await fetchWithoutRedirects(`${API}${path}`, {
       method,
       headers: {
         "x-api-key": config.apiKey,
@@ -57,7 +59,6 @@ async function call(
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: signal ?? AbortSignal.timeout(TIMEOUT_MS),
-      redirect: "error",
     });
   } catch {
     throw new DiditError("outage");
@@ -185,7 +186,7 @@ export async function fetchDiditImage(url: string) {
     throw new DiditError("outage", undefined, "media_host");
   let response: Response;
   try {
-    response = await fetch(parsed, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+    response = await fetchWithoutRedirects(parsed, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     throw new DiditError("outage", undefined, "media_fetch");
   }
