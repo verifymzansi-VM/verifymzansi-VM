@@ -65,6 +65,7 @@ async function computerMakesLink(page: Page, member: VerifiedMember) {
   await page.getByLabel("Surname (as on your ID)").fill(member.lastName);
   await page.getByLabel("13-digit SA ID number").fill(syntheticIdNumber());
   await expect(page.getByText("ID number valid")).toBeVisible();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page
     .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
     .check();

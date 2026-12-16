@@ -437,6 +437,7 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
     await page.getByLabel("13-digit SA ID number").fill(member.idNumber);
     await expect(page.getByText("ID number valid")).toBeVisible();
     await expect(page.locator('input[type="file"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page
       .getByRole("checkbox", { name: /I agree that VerifyMzansi staff compare my selfie/ })
       .check();
@@ -446,7 +447,7 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
     await expect.poll(() => reply("/api/verification/upload").length, { timeout: 30_000 }).toBe(1);
 
     // Selfie step: the camera again, for manual review (no face check here).
-    await expect(page.getByRole("heading", { name: "Live selfie" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /step 3: selfie check/i })).toBeVisible();
     await expect(page.locator('input[type="file"]')).toHaveCount(0);
     await takeSelfieForManualReview(page);
     await page.getByRole("button", { name: "Continue" }).click();

@@ -1120,7 +1120,12 @@ export function CameraCapture({
                 </div>
               </div>
             )}
-            <div className="mx-auto flex max-w-md gap-2.5">
+            <div
+              className={cn(
+                "mx-auto flex max-w-md gap-2.5",
+                immersive && "relative w-full items-center justify-center py-1"
+              )}
+            >
               {torchAvailable && (
                 <Button
                   type="button"
@@ -1130,29 +1135,62 @@ export function CameraCapture({
                   aria-label={torchOn ? "Turn the light off" : "Turn the light on"}
                   onClick={() => void toggleTorch()}
                   disabled={disabled}
-                  className="w-12 shrink-0 px-0 text-foreground"
+                  className={cn(
+                    "w-12 shrink-0 px-0 text-foreground",
+                    immersive &&
+                      "absolute left-6 top-1/2 h-12 -translate-y-1/2 rounded-full border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                  )}
                 >
                   <Flashlight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
-              <Button
-                type="button"
-                ref={takePhotoButtonRef}
-                onClick={takePhoto}
-                disabled={disabled || !captureAllowed || isCapturing}
-                variant="trust-verified"
-                size="lg"
-                className="w-full"
-              >
-                <Camera className="h-4 w-4" aria-hidden="true" />
-                {isCapturing
-                  ? "Saving photo..."
-                  : requireLiveness && !captureAllowed
-                    ? "Complete quick face check"
-                    : manualCapture
-                      ? "Take photo for manual review"
-                      : "Take photo"}
-              </Button>
+              {immersive ? (
+                // One big round shutter, as on a phone camera.
+                <button
+                  type="button"
+                  ref={takePhotoButtonRef}
+                  onClick={takePhoto}
+                  disabled={disabled || !captureAllowed || isCapturing}
+                  className="group flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full border-4 border-white/90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green-300 focus-visible:ring-offset-4 focus-visible:ring-offset-[#07130f] disabled:opacity-40"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-white transition-transform group-active:scale-90"
+                  >
+                    {isCapturing && (
+                      <Loader2 className="h-6 w-6 animate-spin text-[#07130f] motion-reduce:animate-none" />
+                    )}
+                  </span>
+                  <span className="sr-only">
+                    {isCapturing
+                      ? "Saving photo..."
+                      : requireLiveness && !captureAllowed
+                        ? "Complete quick face check"
+                        : manualCapture
+                          ? "Take photo for manual review"
+                          : "Take photo"}
+                  </span>
+                </button>
+              ) : (
+                <Button
+                  type="button"
+                  ref={takePhotoButtonRef}
+                  onClick={takePhoto}
+                  disabled={disabled || !captureAllowed || isCapturing}
+                  variant="trust-verified"
+                  size="lg"
+                  className="w-full"
+                >
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  {isCapturing
+                    ? "Saving photo..."
+                    : requireLiveness && !captureAllowed
+                      ? "Complete quick face check"
+                      : manualCapture
+                        ? "Take photo for manual review"
+                        : "Take photo"}
+                </Button>
+              )}
             </div>
             {documentGuide && (
               <p className="text-center text-xs leading-5 text-white/75">

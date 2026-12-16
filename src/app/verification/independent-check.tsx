@@ -5,8 +5,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   ArrowLeft,
   ChevronRight,
-  Fingerprint,
-  History,
   IdCard,
   Loader2,
   RotateCcw,
@@ -15,7 +13,6 @@ import {
   UserCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PartnerLogo } from "@/components/shared/partner-logo";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
@@ -36,7 +33,7 @@ import {
   type IdentityCheckAvailability,
   type IdentityCheckView,
 } from "@/lib/verification/identity-check-view";
-import { FieldGroupHeading, StatusCallout, StepActions } from "./verification-ui";
+import { StatusCallout, StepActions } from "./verification-ui";
 
 /**
  * The independent ID check on the ID step of Get verified (Didit plan,
@@ -317,46 +314,26 @@ export function IndependentCheckStart({
 
   return (
     <>
-      <div className="space-y-3">
-        {/* Didit's logo at the step it runs; this step only shows when Didit does the check. */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <FieldGroupHeading title="Didit, our independent verification partner, will ask you to" />
-          <PartnerLogo partner="didit" />
-        </div>
-        <ul className="space-y-2.5">
-          <InfoRow icon={IdCard}>
-            Photograph your SA ID card or green ID book with your camera
-          </InfoRow>
-          <InfoRow icon={ScanFace}>
-            Record a short selfie video, to check it&apos;s really you
-          </InfoRow>
-        </ul>
-      </div>
-      <div className="space-y-3">
-        <FieldGroupHeading title="Your data" />
-        <ul className="space-y-2.5">
-          <InfoRow icon={ShieldCheck}>
-            It runs inside this page and receives no name, email or phone number.
-          </InfoRow>
-          <InfoRow icon={History}>It deletes its copy of your ID photo after 1 month.</InfoRow>
-          <InfoRow icon={Fingerprint}>
-            Once you&apos;re verified, your selfie and ID number are kept until 90 days after you
-            close your account.
-          </InfoRow>
-        </ul>
-      </div>
-      <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5">
+      <ul className="space-y-2.5">
+        <InfoRow icon={IdCard}>Photograph your SA ID with your camera</InfoRow>
+        <InfoRow icon={ScanFace}>Record a short selfie video</InfoRow>
+        <InfoRow icon={ShieldCheck}>
+          Didit gets no name, email or phone and deletes your ID photo after 1 month. Your selfie
+          and ID number are kept until 90 days after you close your account.
+        </InfoRow>
+      </ul>
+      <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3">
         <input
           type="checkbox"
           id="identity-check-consent"
           checked={agreed}
           disabled={disabled || starting}
           onChange={(event) => setAgreed(event.target.checked)}
-          className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-brand-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:accent-brand-green-400"
+          className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-brand-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:accent-brand-green-400"
         />
         <Label
           htmlFor="identity-check-consent"
-          className="cursor-pointer text-sm font-normal leading-6 text-foreground"
+          className="cursor-pointer text-xs font-normal leading-5 text-foreground"
         >
           I agree that VerifyMzansi asks Didit, our independent verification partner, to check my ID
           and my face, with my data held in Ireland (European Union) and some of Didit&apos;s
@@ -386,16 +363,13 @@ export function IndependentCheckStart({
           .
         </Label>
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">
-        The check opens full screen and uses your camera only. Use your phone if you can.
-      </p>
       {error && (
         <p className="inline-form-error" role="alert">
           {error}
         </p>
       )}
       <StepActions>
-        <Button variant="outline" size="lg" onClick={onBack} className="w-full sm:w-auto">
+        <Button variant="ghost" size="lg" onClick={onBack} className="w-full">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back
         </Button>
@@ -404,7 +378,7 @@ export function IndependentCheckStart({
           disabled={!agreed || !namesReady || disabled || starting}
           variant="trust-verified"
           size="lg"
-          className="w-full sm:w-auto sm:min-w-40"
+          className="w-full"
         >
           {starting ? (
             <Loader2
@@ -484,8 +458,7 @@ export function IndependentCheckFrame({
 }: {
   url: string;
   onFinished: () => void;
-  /** Take all the space it is given (the full-screen flow), with no frame
-   * around it, so the check looks like its own screen. */
+  /** Cover the whole screen with Didit's own flow, nothing of ours around it. */
   fill?: boolean;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -501,7 +474,7 @@ export function IndependentCheckFrame({
     <div
       className={
         fill
-          ? "relative min-h-0 flex-1"
+          ? "fixed inset-0 z-[150] bg-white"
           : "overflow-hidden rounded-2xl border border-border bg-card"
       }
     >
