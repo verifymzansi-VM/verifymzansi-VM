@@ -58,6 +58,21 @@ describe("a new session", () => {
     });
   });
 
+  it("asks for redirects by hand (Workers refuse redirect:error) and refuses one", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(null, { status: 302, headers: { location: "https://elsewhere.example/" } })
+    );
+    await expect(createDiditSession(config, check)).rejects.toMatchObject({ reason: "outage" });
+    expect(fetchMock.mock.calls[0]![1].redirect).toBe("manual");
+    fetchMock.mockResolvedValueOnce(
+      new Response(null, { status: 307, headers: { location: "https://elsewhere.example/" } })
+    );
+    await expect(fetchDiditImage("https://media.didit.me/a.jpg")).rejects.toMatchObject({
+      detail: "media_fetch",
+    });
+    expect(fetchMock.mock.calls[1]![1].redirect).toBe("manual");
+  });
+
   it("refuses a link outside the frame origin", async () => {
     fetchMock.mockResolvedValue(reply(201, { session_id: session, url: "https://evil.example/x" }));
     await expect(createDiditSession(config, check)).rejects.toMatchObject({ reason: "outage" });
