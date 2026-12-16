@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  CheckCancelled,
   arm,
   getRevealed,
   revealKey,
@@ -129,6 +130,8 @@ export function useReachOwner(
           else setSheetOpen(true);
         })
         .catch((cause: unknown) => {
+          // The visitor closed the check card: they changed their mind.
+          if (cause instanceof CheckCancelled) return;
           setError(cause instanceof Error ? cause.message : "Couldn't get the number. Try again.");
           setSheetOpen(true);
         })
@@ -165,7 +168,11 @@ export function ReachSheet({
         <DialogHeader>
           <DialogTitle>Contact {name}</DialogTitle>
           <DialogDescription>
-            {owner.numbers ? "Tap to open WhatsApp or call." : "Getting the number…"}
+            {owner.numbers
+              ? "Tap to open WhatsApp or call."
+              : owner.busy
+                ? "Getting the number…"
+                : "The number didn't load."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
