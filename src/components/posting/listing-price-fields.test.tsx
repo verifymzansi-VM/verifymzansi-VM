@@ -26,6 +26,8 @@ describe("foundation price fields", () => {
       );
     }
     render(<Form />);
+    // One "Price": the section heading. The group names the choice instead.
+    expect(screen.getByRole("group", { name: "How you price it" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Price (R)")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

@@ -550,7 +550,9 @@ describe("CreateListingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     expect(
-      within(screen.getByRole("group", { name: "Price" })).getByText("Enter a valid price.")
+      within(screen.getByRole("group", { name: "How you price it" })).getByText(
+        "Enter a valid price."
+      )
     ).toBeInTheDocument();
   });
 
