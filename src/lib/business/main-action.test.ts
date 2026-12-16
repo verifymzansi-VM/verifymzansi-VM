@@ -42,6 +42,11 @@ describe("storeLink", () => {
 });
 
 describe("mainActionAvailable", () => {
+  it("treats a Market listing's private enquiry as enquiries switched on", () => {
+    expect(mainActionAvailable("enquiry", { contactMethods: ["call", "in_app"] })).toBe(true);
+    expect(mainActionAvailable("enquiry", { contactMethods: ["call"] })).toBe(false);
+  });
+
   it("needs the contact option or the link the button uses", () => {
     expect(mainActionAvailable("call", { ...channels, appStoreUrl: "", playStoreUrl: "" })).toBe(
       true

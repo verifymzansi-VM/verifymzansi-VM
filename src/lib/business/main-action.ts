@@ -174,7 +174,9 @@ export function mainActionAvailable(action: MainAction, channels: MainActionChan
     case "call":
       return channels.contactMethods.includes("call");
     case "enquiry":
-      return channels.contactMethods.includes("form");
+      // Business and Tourism call the inbox "form"; a Market listing's
+      // private enquiry ("in_app") is always on.
+      return channels.contactMethods.includes("form") || channels.contactMethods.includes("in_app");
     case "website":
       return filled(channels.website);
     case "booking":
