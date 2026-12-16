@@ -108,10 +108,10 @@ export function PrelaunchBannerDialog({ open, onClose }: PrelaunchBannerDialogPr
           <div
             aria-hidden="true"
             data-full-screen-popup
-            className="fixed inset-0 z-[90] animate-in fade-in-0 bg-brand-green-950/85"
+            className="fixed inset-0 z-[130] animate-in fade-in-0 bg-brand-green-950/85"
           />
         ) : null}
-        <DialogPrimitive.Content className="brand-alive fixed left-1/2 top-1/2 z-[90] w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-brand-green-950 text-white shadow-2xl duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 focus:outline-none">
+        <DialogPrimitive.Content className="brand-alive fixed left-1/2 top-1/2 z-[130] w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-brand-green-950 text-white shadow-2xl duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 focus:outline-none">
           <div
             aria-hidden="true"
             className="brand-aurora absolute -inset-[12%] -z-10 bg-[radial-gradient(ellipse_at_top,rgba(249,168,38,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(8,98,74,0.45),transparent_60%)]"
