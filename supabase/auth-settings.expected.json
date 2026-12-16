@@ -4,7 +4,7 @@
   "settings": {
     "password_min_length": 12,
     "password_required_characters": "",
-    "password_hibp_enabled": false,
+    "password_hibp_enabled": true,
     "mailer_autoconfirm": false,
     "audit_log_disable_postgres": false,
     "mailer_secure_email_change_enabled": true,
@@ -29,14 +29,14 @@
     "smtp_sender_name": "VerifyMzansi Accounts",
     "smtp_max_frequency": 60,
     "rate_limit_email_sent": 30,
-    "sessions_timebox": 0,
-    "sessions_inactivity_timeout": 0
+    "sessions_timebox": 2160,
+    "sessions_inactivity_timeout": 720
   },
   "notes": {
-    "password_hibp_enabled": "Off on the Free plan, where Supabase does not offer it; the website's own leaked-password check (src/lib/security/pwned-passwords.ts) covers sign-ups meanwhile. Set true when the project moves to Pro.",
+    "password_hibp_enabled": "On since the project moved to Supabase Pro (December 2026). The website's own leaked-password check (src/lib/security/pwned-passwords.ts) stays as a second check on sign-ups.",
     "rate_limit_email_sent": "30 an hour matches Resend's free plan; 100 on a paid plan.",
-    "sessions_timebox": "0 (no limit) on the Free plan, where the website's own clean-up ends sessions; 2160 hours (90 days) on Pro.",
-    "sessions_inactivity_timeout": "0 (no limit) on the Free plan; 720 hours (30 days) on Pro.",
+    "sessions_timebox": "2160 hours (90 days), a Pro-plan setting; the website's own clean-up still runs.",
+    "sessions_inactivity_timeout": "720 hours (30 days), a Pro-plan setting.",
     "disable_signup": "Not checked: it changes at launch."
   }
 }
