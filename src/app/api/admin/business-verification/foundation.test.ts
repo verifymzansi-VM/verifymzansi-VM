@@ -1,5 +1,6 @@
 /** @vitest-environment node */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextBookableDay } from "@/test/bookable-day";
 import { NextRequest, NextResponse } from "next/server";
 import { POST as adminCopy } from "./[id]/admin-copy/route";
 import { POST as decide } from "./[id]/decide/route";
@@ -212,7 +213,7 @@ describe("staff business-verification routes on foundation", () => {
   it("schedules and reports a visit", async () => {
     await visit(request("visit"), params);
     const options = routeOptions();
-    const hour = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z";
+    const hour = nextBookableDay() + "T08:00:00.000Z";
     const result = { ok: true, updatedAt };
     rpc.mockResolvedValue({ data: result, error: null });
     vi.mocked(currentBusinessClaim).mockResolvedValueOnce(null);

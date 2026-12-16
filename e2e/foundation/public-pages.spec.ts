@@ -513,7 +513,7 @@ test.describe("pricing and organisations", () => {
       [`/listing/${unknown}`, "This listing isn't available"],
       ["/mzansi-business/not-a-uuid", "This post isn't available"],
       [`/mzansi-business/${unknown}`, "This post isn't available"],
-      [`/tourism-events/${unknown}`, "Page not found"],
+      [`/tourism-events/${unknown}`, "This post isn't available"],
     ] as const) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);

@@ -7,6 +7,7 @@ import { Clapperboard, Home, Plus, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { shouldShowMobileNav } from "./mobile-nav-paths";
 import { useAuth } from "@/hooks/use-auth";
+import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { useSignedInShell } from "@/components/providers/session-hint-provider";
 import { triggerHaptic } from "@/lib/utils/haptics";
 import { useOpenVideoMode } from "@/components/video-mode/video-mode-entry";
@@ -44,7 +45,10 @@ export function MobileNav() {
 }
 
 function MobileNavBar({ pathname }: { pathname: string }) {
-  const isAuthenticated = useSignedInShell(useAuth());
+  const auth = useAuth();
+  const isAuthenticated = useSignedInShell(auth);
+  // Someone already ID reviewed sees "Verified" (their badges), not an invitation.
+  const verified = isAuthenticated && auth.trustLevel >= ID_REVIEWED_TRUST_LEVEL;
   // Search sits in the header on phones, so Video mode takes its slot here.
   const openVideoMode = useOpenVideoMode();
 
@@ -63,6 +67,7 @@ function MobileNavBar({ pathname }: { pathname: string }) {
           const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
           const Icon = tab.icon;
           const isPostAction = tab.id === "post";
+          const label = tab.id === "verify" && verified ? "Verified" : tab.label;
 
           if (tab.id === "video") {
             return (
@@ -79,7 +84,7 @@ function MobileNavBar({ pathname }: { pathname: string }) {
                 <span aria-hidden="true" className="flex h-7 w-12 items-center justify-center">
                   <Icon className="h-[22px] w-[22px]" strokeWidth={2} />
                 </span>
-                <span className="leading-none">{tab.label}</span>
+                <span className="leading-none">{label}</span>
               </a>
             );
           }
@@ -118,7 +123,7 @@ function MobileNavBar({ pathname }: { pathname: string }) {
                   <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.4 : 2} />
                 </span>
               )}
-              <span className="leading-none">{tab.label}</span>
+              <span className="leading-none">{label}</span>
             </Link>
           );
         })}

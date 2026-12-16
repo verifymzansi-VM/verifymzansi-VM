@@ -22,6 +22,39 @@ vi.mock("@/components/layout/footer", () => ({
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/components/dashboard/dashboard-shell", () => ({
+  DashboardShell: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="dashboard-shell">{children}</div>
+  ),
+}));
+vi.mock("@/lib/dashboard/sidebar-badges", () => ({ readDashboardSidebarBadges: async () => ({}) }));
+const billing = vi.hoisted(() => ({ signedIn: false, freePostAvailable: true }));
+vi.mock("@/lib/foundation/server-session", () => ({
+  readFoundationServerSession: async () => {
+    if (!billing.signedIn) throw new Error("signed out");
+    return { api: {} };
+  },
+}));
+vi.mock("@/lib/foundation/billing-runtime", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readFoundationMySlots: async () => ({
+    slots: Array.from({ length: 25 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      source: "staff_grant",
+      individual: false,
+      sponsor: null,
+      places: 1,
+      state: "active",
+      ends_at: "2027-05-24T10:00:00.000Z",
+      posts: i < 10 ? [{ id: `p${i}` }] : [],
+    })),
+  }),
+}));
+vi.mock("@/lib/foundation/posting-allowance", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readPostingAllowance: async () => ({}),
+  restoredPostingPlanInfo: () => ({ freePostAvailable: billing.freePostAvailable }),
+}));
 describe("Active-area pricing parity", () => {
   // No plan is on sale (the database catalogue cannot be read here, as when paid
   // plans are paused): the R69 prices show, nothing links to checkout.
@@ -62,5 +95,22 @@ describe("Active-area pricing parity", () => {
       screen.queryByText(/Strategic, founding partner|Campaign availability/)
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Mall Shops")).not.toBeInTheDocument();
+  });
+
+  it("billing page keeps the dashboard frame and shows the member's current slots", async () => {
+    billing.signedIn = true;
+    billing.freePostAvailable = false;
+    render(await BillingPage());
+    expect(screen.getByTestId("dashboard-shell")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your current slots" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /25 slots from VerifyMzansi \(free\), 10 in use, 15 empty, until 24 May 2027/
+      )
+    ).toBeInTheDocument();
+    // The free first post is no longer offered once it can't be used.
+    expect(screen.queryByRole("heading", { name: "Your first post is free" })).toBeNull();
+    billing.signedIn = false;
+    billing.freePostAvailable = true;
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, Inbox, Mail, Loader2, Megaphone } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,10 @@ import { Label } from "@/components/ui/label";
 import { formatRelativeTime } from "@/lib/utils/format";
 import { useToast } from "@/hooks/use-toast";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
+import {
+  emailHistoryDetail,
+  type EmailHistoryMetadata,
+} from "@/lib/dashboard/email-history-detail";
 
 interface NotificationItem {
   id: string;
@@ -31,10 +36,7 @@ interface EmailActivityItem {
   id: string;
   action: "communication_email_sent" | "communication_email_failed";
   created_at: string;
-  metadata?: {
-    template?: string;
-    error?: string;
-  };
+  metadata?: EmailHistoryMetadata & { error?: string };
 }
 
 const EMAIL_TEMPLATE_CATALOG = [
@@ -258,10 +260,20 @@ export function CommunicationHub() {
               </Badge>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => void markAllRead()}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loadingNotifications || unreadCount === 0}
+                onClick={() => void markAllRead()}
+              >
                 Mark all read
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => void clearAll()}>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={loadingNotifications || sortedNotifications.length === 0}
+                onClick={() => void clearAll()}
+              >
                 Clear activity
               </Button>
             </div>
@@ -286,7 +298,15 @@ export function CommunicationHub() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-1">
-                        <p className="text-sm font-medium leading-tight">{item.title}</p>
+                        <p className="text-sm font-medium leading-tight">
+                          {item.href ? (
+                            <Link href={item.href} className="hover:underline">
+                              {item.title}
+                            </Link>
+                          ) : (
+                            item.title
+                          )}
+                        </p>
                         {item.message && (
                           <p className="text-sm text-muted-foreground leading-tight">
                             {item.message}
@@ -320,35 +340,47 @@ export function CommunicationHub() {
               </div>
             ) : emailActivity.length > 0 ? (
               <div className="space-y-3">
-                {emailActivity.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-start justify-between rounded-lg border border-border/70 px-3 py-2"
-                  >
-                    <div>
-                      <p className="text-sm font-medium capitalize">
-                        {(item.metadata?.template || "account_email").replace(/_/g, " ")}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.action === "communication_email_sent"
-                          ? "Sent to your email"
-                          : item.metadata?.error || "Could not be delivered"}
-                      </p>
+                {emailActivity.map((item) => {
+                  const detail = emailHistoryDetail(item.metadata);
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between rounded-lg border border-border/70 px-3 py-2"
+                    >
+                      <div>
+                        <p className="text-sm font-medium">{detail.title}</p>
+                        {detail.about && (
+                          <p className="text-sm text-muted-foreground">{detail.about}</p>
+                        )}
+                        {detail.href && (
+                          <Link
+                            href={detail.href}
+                            className="text-xs font-medium text-primary hover:underline"
+                          >
+                            See details
+                          </Link>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          {item.action === "communication_email_sent"
+                            ? "Sent to your email"
+                            : item.metadata?.error || "Could not be delivered"}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <Badge
+                          variant={
+                            item.action === "communication_email_sent" ? "pending" : "destructive"
+                          }
+                        >
+                          {item.action === "communication_email_sent" ? "Sent" : "Failed"}
+                        </Badge>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {formatRelativeTime(item.created_at)}
+                        </p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <Badge
-                        variant={
-                          item.action === "communication_email_sent" ? "pending" : "destructive"
-                        }
-                      >
-                        {item.action === "communication_email_sent" ? "Sent" : "Failed"}
-                      </Badge>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {formatRelativeTime(item.created_at)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">

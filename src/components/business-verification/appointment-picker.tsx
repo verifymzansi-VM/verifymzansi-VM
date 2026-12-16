@@ -29,7 +29,8 @@ export function AppointmentPicker({
     <fieldset className="space-y-2">
       <legend className="font-medium">Choose one hour · South African time</legend>
       <p className="text-sm text-muted-foreground">
-        Book up to {BOOKING_DAYS} days ahead, from 10:00 to 17:00.
+        Book up to {BOOKING_DAYS} days ahead, Monday to Saturday from 10:00 to 17:00. Sundays and
+        public holidays are closed.
       </p>
       {openDays.length === 0 && (
         <p role="status">All hours are currently full. Please check again later.</p>

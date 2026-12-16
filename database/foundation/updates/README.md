@@ -184,6 +184,36 @@ the applied register for the production record.
   and the business check retention suite. Test the full upload and deletion
   cycle with synthetic documents in staging before release.
 
+## Every live post on Performance, email details and booking days, 16 December 2026
+
+`20261216180000_dashboard_reads_and_booking_days.sql` is pending (see the
+applied register). Three replaced function bodies and one new internal function
+with no grant; no table, api command, argument or grant is added, removed or
+renamed (expand only).
+
+- **Every live post on the Performance page.**
+  `internal.get_my_post_performance` `top_posts` lists every live post of the
+  member, even one with no activity yet, plus any other post of theirs with
+  activity in the last 30 days, at most 500 (it listed only the 10 most active).
+- **What each email was about.** `internal.list_my_email_history` items gain
+  `post_id` and `post_title` (only while the post is still the member's own),
+  plus `check_kind` and `check_outcome` for a business check update. Each is
+  null when unknown.
+- **No business check on a Sunday or a public holiday.**
+  `internal.validate_seen_hour` also refuses a Sunday or a South African public
+  holiday (new `internal.is_sa_public_holiday`), as the website already does.
+  Requests already booked are not changed.
+
+**Order: website first.** The live website refuses more than 10 top posts, so
+merge the website that reads up to 500 (and treats the email fields as optional)
+first, then apply this straight after. Read-only preflight:
+`../preflight/20261216180000_dashboard_reads_and_booking_days.check.sql` (expect
+one summary row reading "dashboard reads and booking days: update not applied;
+owners with more than 10 live posts: N"; after: "already applied; ...").
+Rollback:
+`../rollback/20261216180000_dashboard_reads_and_booking_days.down.sql`.
+Behaviour test: `scripts/test-foundation-dashboard-reads-and-booking-days.mjs`.
+
 ## Refuse a reused or banned ID number, 16 December 2026
 
 `20261215231500_refuse_reused_identity.sql` is applied (see the applied
@@ -10847,5 +10877,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   all three function bodies matched the update's, with owners and grants
   unchanged. The production fingerprint afterwards matched the full replay
   (except the known schema grant difference).
+- `20261216180000_dashboard_reads_and_booking_days.sql`: pending
 
 <!-- applied-register:end -->

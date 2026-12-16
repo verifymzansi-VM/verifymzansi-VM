@@ -7,12 +7,22 @@ vi.mock("next/navigation", () => ({
   usePathname: () => route.pathname,
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ isAuthenticated: false }) }));
+const auth = vi.hoisted(() => ({ isAuthenticated: false, isLoading: false, trustLevel: 0 }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => auth }));
 vi.mock("@/components/video-mode/video-mode-entry", () => ({
   useOpenVideoMode: () => vi.fn(),
 }));
 
 describe("MobileNav", () => {
+  it("says Verified, not Get verified, to a member whose ID was reviewed", () => {
+    route.pathname = "/";
+    Object.assign(auth, { isAuthenticated: true, trustLevel: 3 });
+    render(<MobileNav />);
+    expect(screen.getByRole("link", { name: "Verified" })).toHaveAttribute("href", "/verification");
+    expect(screen.queryByRole("link", { name: "Get verified" })).toBeNull();
+    Object.assign(auth, { isAuthenticated: false, trustLevel: 0 });
+  });
+
   it("offers Video mode in the second slot; Search lives in the header", () => {
     route.pathname = "/mzansi-market";
     render(<MobileNav />);

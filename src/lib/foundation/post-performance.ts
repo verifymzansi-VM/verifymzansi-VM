@@ -190,7 +190,9 @@ const performanceSchema = z.strictObject({
           .optional(),
       })
     )
-    .max(10),
+    // Up to 10 before 20261216180000_dashboard_reads_and_booking_days.sql; every
+    // live post (and any other with activity) after it.
+    .max(500),
   sources: z
     .array(
       z.strictObject({

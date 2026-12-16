@@ -315,6 +315,8 @@ describe("ProfilePage", () => {
 
     const displayNameInput = screen.getByLabelText(/Display Name/i);
     expect(displayNameInput).toBeDisabled();
+    // A locked name cannot be edited, so it is not marked required.
+    expect(screen.queryByText(/Display Name \*/)).not.toBeInTheDocument();
   });
 
   it("hides legal name block when legal names are missing", async () => {
@@ -736,6 +738,8 @@ describe("ProfilePage", () => {
     });
 
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+    // No password to forget: Reset Password is not offered.
+    expect(screen.queryByRole("link", { name: "Reset Password" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Set Password/i }));
 
     await waitFor(() => {
@@ -747,6 +751,16 @@ describe("ProfilePage", () => {
         })
       );
     });
+    window.location.hash = "";
+  });
+
+  it("offers Reset Password to an account that has a password", async () => {
+    window.location.hash = "#security";
+    render(<ProfilePage />);
+    expect(await screen.findByRole("link", { name: "Reset Password" })).toHaveAttribute(
+      "href",
+      "/forgot-password"
+    );
     window.location.hash = "";
   });
 

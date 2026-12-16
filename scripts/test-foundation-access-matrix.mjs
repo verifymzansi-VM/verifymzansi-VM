@@ -43,6 +43,7 @@
 // and staff are Auth rows written as the database owner (staff with a verified
 // authenticator app and an AAL2 session), as the other replayed-schema checks
 // do; everything else goes through the production API commands.
+import { nextBookableHour } from "./lib/foundation-next-bookable-hour.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -1000,7 +1001,7 @@ try {
     const seen = await call("request_frontend_business_seen", {
       p_business: world.business.id,
       p_method: "video",
-      p_slots: [new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z"],
+      p_slots: [nextBookableHour()],
       p_consent: true,
     });
     world.seenCaseId = seen.caseId;
