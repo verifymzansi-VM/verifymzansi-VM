@@ -40,7 +40,9 @@ vi.mock("next/image", () => ({
 }));
 
 vi.mock("@/components/ui/tabs", () => ({
-  Tabs: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  Tabs: ({ children, defaultValue }: React.PropsWithChildren<{ defaultValue?: string }>) => (
+    <div data-default-tab={defaultValue}>{children}</div>
+  ),
   TabsList: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
   TabsTrigger: ({ children }: React.PropsWithChildren<{ value: string }>) => (
     <button type="button">{children}</button>
@@ -191,6 +193,26 @@ describe("Dashboard listings page", () => {
     // Drafts are listed (plan B4: spreadsheet drafts).
     expect(screen.getByRole("button", { name: "Drafts (2)" })).toBeInTheDocument();
     expect(screen.queryByText("Live (1)")).toBeInTheDocument();
+  });
+
+  it("opens on In review with the new post marked after a submit", async () => {
+    postManager([
+      {
+        id: "new-post",
+        title: "Just submitted",
+        status: "pending_review",
+        created_at: "2026-03-04T00:00:00Z",
+        area: "MZANSI_MARKET",
+        photos: [],
+        price_cents: 1000,
+      },
+    ]);
+    render(await ListingsPage({ searchParams: Promise.resolve({ tab: "pending" }) }));
+    expect(document.querySelector("[data-default-tab]")).toHaveAttribute(
+      "data-default-tab",
+      "pending"
+    );
+    expect(document.getElementById("post-new-post")?.className).toContain("target:");
   });
 
   it("loads the preserved post manager from the verified native owner", async () => {

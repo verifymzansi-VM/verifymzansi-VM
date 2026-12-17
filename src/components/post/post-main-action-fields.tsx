@@ -233,7 +233,9 @@ function MainActionPreview({
   const main = shownMainAction(area, category, chosen, channels);
   const whatsapp = channels.contactMethods.includes("whatsapp") && main !== "whatsapp";
   const call = channels.contactMethods.includes("call") && main !== "call";
-  const enquiry = channels.contactMethods.includes("form") && main !== "enquiry";
+  const enquiry =
+    (channels.contactMethods.includes("form") || channels.contactMethods.includes("in_app")) &&
+    main !== "enquiry";
   return (
     <figure className="space-y-2" data-main-action-preview>
       <figcaption className="text-xs font-medium text-muted-foreground">

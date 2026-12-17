@@ -21,7 +21,8 @@ export function useContentDecision<T extends { id: string; foundation?: NativeCo
   getItemId?: (item: T) => string;
   /** The version reviewed: the server refuses if the content changed since. */
   getExpectedUpdatedAt?: (item: T) => string | null | undefined;
-  onDecisionComplete?: () => void;
+  /** The item decided and how, after the server confirmed it. */
+  onDecisionComplete?: (item: T, decision: ContentDecision) => void;
   rejectReasonRequiredMessage: string;
 }) {
   const [selectedItem, setSelectedItem] = useState<T | null>(null);
@@ -92,8 +93,9 @@ export function useContentDecision<T extends { id: string; foundation?: NativeCo
       }
 
       if (submittedVersion !== reviewVersion.current) return;
+      const decided = selectedItem;
       closeDialog();
-      onDecisionComplete?.();
+      onDecisionComplete?.(decided, decision);
     } catch (err) {
       if (submittedVersion === reviewVersion.current)
         setError(err instanceof Error ? err.message : "An error occurred");

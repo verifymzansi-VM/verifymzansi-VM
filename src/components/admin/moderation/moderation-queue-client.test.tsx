@@ -197,7 +197,7 @@ describe("ModerationQueueClient", () => {
     // Reason is pre-filled and editable.
     const reasonField = screen.getByLabelText(/rejection reason/i);
     expect(reasonField).toHaveValue(
-      'Blocked: this post is categorised as "Electronics" but does not belong in Mzansi Market. Please resubmit it under the correct category.'
+      'Blocked: this post is categorised as "Electronics & Tech" but does not belong in Mzansi Market. Please resubmit it under the correct category.'
     );
 
     fireEvent.click(screen.getByRole("button", { name: /^Reject$/i }));
@@ -213,7 +213,7 @@ describe("ModerationQueueClient", () => {
       area: "MZANSI_MARKET",
       decision: "reject",
       reason:
-        'Blocked: this post is categorised as "Electronics" but does not belong in Mzansi Market. Please resubmit it under the correct category.',
+        'Blocked: this post is categorised as "Electronics & Tech" but does not belong in Mzansi Market. Please resubmit it under the correct category.',
       ...fence,
     });
   });
@@ -315,6 +315,42 @@ describe("ModerationQueueClient", () => {
     expect(actionRow).toHaveClass("max-w-full");
     expect(actionRow).toHaveClass("justify-start");
     expect(actionRow).toHaveClass("lg:justify-end");
+  });
+
+  it("names the category in words on the queue card", () => {
+    renderQueue(items);
+    expect(screen.getByText("Electronics & Tech")).toBeInTheDocument();
+    expect(screen.queryByText("electronics")).not.toBeInTheDocument();
+  });
+
+  it("says the post is published, with a link to the live post", async () => {
+    renderQueue(items);
+    fireEvent.click(screen.getAllByRole("button", { name: /approve/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /^Publish$/i }));
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent('Published "Used iPhone 15"');
+    expect(within(status).getByRole("link", { name: "View live post" })).toHaveAttribute(
+      "href",
+      "/listing/listing-1"
+    );
+  });
+
+  it("in an unclaimed item's panel, offers the claim and keeps the decisions off", async () => {
+    render(
+      <QueueClaimsProvider claims={{}} mustClaim canFree={false}>
+        <ModerationQueueClient items={[{ ...items[0], foundation: undefined }]} />
+      </QueueClaimsProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /review/i }));
+    const panel = within(screen.getByRole("dialog"));
+    for (const name of [/^Approve$/, /^Reject$/, /wrong category/i])
+      expect(panel.getByRole("button", { name, hidden: true })).toBeDisabled();
+    fireEvent.click(panel.getByRole("button", { name: "Claim next 10", hidden: true }));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith("/api/admin/queue", expect.anything())
+    );
+    expect(sentBody(0)).toEqual({ action: "claim", queue: "content", limit: 10 });
+    await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
   });
 
   describe("review panel after a decision", () => {

@@ -41,7 +41,9 @@ describe("CategoryPicker", () => {
   });
 
   it("asks clothing size and who it is for and how the buyer gets it, never a power rating", () => {
-    render(<Picker initial="clothing_accessories" />);
+    render(
+      <Picker initial="clothing_accessories" attributes={{ delivery_methods: ["meet_public"] }} />
+    );
     expect(screen.getByLabelText(/^Size/)).toHaveAttribute("maxLength", "20");
     expect(screen.getByLabelText(/^For/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Power Rating/i)).toBeNull();
@@ -54,6 +56,23 @@ describe("CategoryPicker", () => {
         "Meet in a busy public place in daylight. Some police stations allow meet-ups; check with yours first."
       )
     ).toBeInTheDocument();
+  });
+
+  it("shows options in sentence case and the meet-safely line only for a public meet-up", () => {
+    render(
+      <Picker initial="clothing_accessories" attributes={{ delivery_methods: ["collect"] }} />
+    );
+    expect(screen.getByText("Meet in a public place")).not.toHaveClass("capitalize");
+    expect(document.querySelector("[data-meet-safely]")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Meet in a public place"));
+    expect(document.querySelector("[data-meet-safely]")).not.toBeNull();
+  });
+
+  it("gives each text hint once, as the placeholder", () => {
+    render(<Picker initial="clothing_accessories" />);
+    expect(screen.getByLabelText(/^Size/)).toHaveAttribute("placeholder", "e.g. M, 32, UK 8");
+    expect(screen.queryByText("e.g. M, 32, UK 8")).toBeNull();
+    expect(screen.queryByText("e.g. Nike, Woolworths")).toBeNull();
   });
 
   it("does not ask how the buyer gets it for property or jobs", () => {

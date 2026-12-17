@@ -6,8 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/utils/format";
 import Link from "next/link";
 import { ScrollText } from "lucide-react";
-import type { AuditLogEntry } from "@/lib/utils/admin-queries";
 import { auditActionLabel } from "@/lib/admin/action-labels";
+import {
+  auditTargetName,
+  auditTargetTypeLabel,
+  groupAuditEntries,
+} from "@/lib/admin/audit-display";
 
 export const metadata = {
   title: "Audit log — Admin",
@@ -180,25 +184,33 @@ export default async function AdminAuditLogPage({
         </div>
       ) : (
         <div className="space-y-2">
-          {logs.map((entry: AuditLogEntry) => (
+          {groupAuditEntries(logs).map(({ entry, count }) => (
             <Card key={entry.id}>
               <CardContent className="py-3">
                 <div className="flex items-center gap-3">
                   <div className="flex-1 min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-medium">{auditActionLabel(entry.action)}</span>
+                      {count > 1 && (
+                        <span
+                          className="text-xs font-semibold text-muted-foreground"
+                          title={`${count} identical entries in a row; the newest is shown`}
+                        >
+                          ×{count}
+                        </span>
+                      )}
                       {entry.target_type && (
                         <Badge variant="secondary" className="text-[10px]">
-                          {entry.target_type}
+                          {auditTargetTypeLabel(entry.target_type)}
                         </Badge>
                       )}
                     </div>
-                    {entry.target_label && entry.target_id && (
+                    {entry.target_id && (
                       <Link
                         href={`/admin/audit-log?target=${entry.target_id}`}
                         className="block truncate text-sm underline-offset-2 hover:underline"
                       >
-                        {entry.target_label}
+                        {auditTargetName(entry)}
                       </Link>
                     )}
                     <p className="text-xs text-muted-foreground">

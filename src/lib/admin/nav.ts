@@ -133,7 +133,8 @@ export const ADMIN_NAV: readonly NavItem[] = [
   },
   {
     href: "/admin/moderation",
-    label: "Content moderation",
+    // Short enough to fit beside its count badge in the sidebar.
+    label: "Posts to review",
     icon: "clock",
     section: "queues",
     capability: "queue:view",

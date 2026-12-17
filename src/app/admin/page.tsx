@@ -82,7 +82,8 @@ export default async function AdminHomePage() {
                 />
                 {dashboard.shift && (
                   <p className="text-sm text-muted-foreground">
-                    {formatCount(dashboard.shift.actions_today)} actions today
+                    {formatCount(dashboard.shift.actions_today)}{" "}
+                    {dashboard.shift.actions_today === 1 ? "action" : "actions"} today
                     {dashboard.shift.escalations_open > 0 &&
                       ` · ${formatCount(dashboard.shift.escalations_open)} of your escalations waiting`}
                   </p>

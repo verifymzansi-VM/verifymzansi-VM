@@ -211,11 +211,12 @@ describe("ModerationPreviewPanel", () => {
     expect(screen.getByText("Available")).toBeInTheDocument();
   });
 
-  it("shows a compact empty state when a business has no media", () => {
+  it("shows a compact empty state when a claimed business has no media", () => {
     render(
       <ModerationPreviewPanel
         item={{
           ...baseBusinessItem,
+          foundation: { expectedRevision: 2, claimGeneration: "1", claimNonce: "x" },
           cover_photo: null,
           cover_video: null,
           gallery_photos: [],
@@ -602,6 +603,31 @@ describe("ModerationPreviewPanel claim and price (findings 267, 270, 271)", () =
     expect(screen.getByText("Claim to see details.")).toBeInTheDocument();
     expect(screen.queryByText(/\/100/)).not.toBeInTheDocument();
     expect(screen.queryByText("View as visitors will see it")).not.toBeInTheDocument();
+  });
+
+  it("says media is hidden until the claim, not that the post has none", () => {
+    render(<ModerationPreviewPanel item={baseItem} />);
+    expect(screen.getByText("Media hidden until you claim")).toBeInTheDocument();
+    expect(screen.queryByText("No media")).not.toBeInTheDocument();
+    render(<ModerationPreviewPanel item={claimed} />);
+    expect(screen.getByText("No media")).toBeInTheDocument();
+  });
+
+  it("names the condition in words and links web addresses in the description", () => {
+    render(
+      <ModerationPreviewPanel
+        item={{
+          ...claimed,
+          condition: "like_new",
+          description: "Sneakers from https://instagram.com/conniem in box.",
+        }}
+      />
+    );
+    expect(screen.getByText("Like new")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "https://instagram.com/conniem" })).toHaveAttribute(
+      "target",
+      "_blank"
+    );
   });
 
   it("shows the poster's short name and the visitor preview link once claimed", () => {

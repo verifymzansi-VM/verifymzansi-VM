@@ -6,7 +6,7 @@ vi.mock("@sentry/nextjs", () => ({
   withScope: vi.fn(),
 }));
 
-import { VideoFrameSelector } from "./video-frame-selector";
+import { VideoFrameSelector, autoFrameTime } from "./video-frame-selector";
 import { markServerCoverVideo, SERVER_COVER_NOTE } from "@/lib/media/video-decode-client";
 
 /* ------------------------------------------------------------------ */
@@ -183,6 +183,12 @@ describe("VideoFrameSelector", () => {
     Object.defineProperty(video, "duration", { value: 20 });
     fireEvent.loadedMetadata(video);
     expect(video.currentTime).toBe(seekedTo);
+  });
+
+  it("picks 1 s in for a short clip too, and the middle of a clip under 2 s", () => {
+    expect(autoFrameTime(3)).toBe(1);
+    expect(autoFrameTime(1.2)).toBeCloseTo(0.6);
+    expect(autoFrameTime(0)).toBe(0);
   });
 
   it("caps 4K cover frame captures to 1080 px on the longest side and releases the decoder on unmount", () => {

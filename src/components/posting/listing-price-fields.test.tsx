@@ -5,7 +5,7 @@ import { ListingPriceFields } from "./listing-price-fields";
 import { listingPriceFormToTerms, type ListingPriceForm } from "@/lib/domains/listings/price-form";
 
 describe("foundation price fields", () => {
-  it("offers negotiable Price on request and submits it without an amount", () => {
+  it("submits Price on request without an amount, and offers Negotiable only with a price", () => {
     const submit = vi.fn();
     function Form() {
       const [value, setValue] = useState<ListingPriceForm>({
@@ -26,12 +26,16 @@ describe("foundation price fields", () => {
       );
     }
     render(<Form />);
+    // One "Price": the section heading. The group names the choice instead.
+    expect(screen.getByRole("group", { name: "How you price it" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Price (R)")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Price negotiable" }));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(submit).toHaveBeenCalledWith({ price: { mode: "on_request" }, negotiable: true });
+    expect(submit).toHaveBeenCalledWith({ price: { mode: "on_request" }, negotiable: false });
     fireEvent.click(screen.getByRole("radio", { name: "Free" }));
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Enter a price" }));
+    expect(screen.getByRole("checkbox", { name: "Price negotiable" })).toBeInTheDocument();
   });
   it("normalizes a hidden negotiable value when category changes to jobs", () => {
     const submit = vi.fn();

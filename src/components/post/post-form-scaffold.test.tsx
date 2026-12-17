@@ -2,11 +2,16 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Check } from "lucide-react";
-import { PostFormFooter, PostFormScaffold } from "./post-form-scaffold";
+import { PostDraftResumePrompt, PostFormFooter, PostFormScaffold } from "./post-form-scaffold";
 
 describe("PostFormFooter", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("keeps Back disabled while the post uploads", () => {
+    render(<PostFormFooter currentStep={2} totalSteps={3} onBack={vi.fn()} isSubmitting />);
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
   });
 
   it("does not submit the form while advancing into the final step", () => {
@@ -121,5 +126,27 @@ describe("PostFormScaffold", () => {
     );
     const line = screen.getByText("Nothing goes live until our team has reviewed it.");
     expect(line.closest("[data-post-action-bar]")).toBeNull();
+  });
+});
+
+describe("PostDraftResumePrompt", () => {
+  it("names the draft and its date, and offers Continue and Start fresh", () => {
+    const onContinue = vi.fn();
+    const onStartFresh = vi.fn();
+    render(
+      <PostDraftResumePrompt
+        offer={{ savedAt: "2026-12-14T10:30:00Z", title: "Toyota Corolla", apply: vi.fn() }}
+        onContinue={onContinue}
+        onStartFresh={onStartFresh}
+      />
+    );
+    expect(
+      screen.getByRole("heading", { name: /^Continue draft from 14 December 2026 at \d\d:\d\d\?$/ })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/"Toyota Corolla" is saved on this device/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+    expect(onStartFresh).toHaveBeenCalledTimes(1);
   });
 });

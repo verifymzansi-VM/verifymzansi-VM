@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatRelativeTime } from "@/lib/utils/format";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
@@ -20,7 +21,8 @@ import { filterQueue, QueueToolbar, type QueueAge } from "@/components/admin/que
 import { ModerationPreviewPanel, type ModerationItem } from "./moderation-preview-panel";
 import { ContentDecisionDialog } from "@/components/admin/content-decision-dialog";
 import { useContentDecision } from "@/components/admin/use-content-decision";
-import { ClaimBadge, ClaimGate } from "@/components/admin/queue-claims";
+import { ClaimBadge, ClaimGate, postQueue } from "@/components/admin/queue-claims";
+import { plainCategoryName } from "./submitted-details";
 import { claimTypeOf } from "@/lib/admin/moderation-items";
 import { HELD_VIDEO_MESSAGES } from "@/lib/media/video-copies";
 
@@ -33,8 +35,28 @@ function formatCategoryLabel(category?: string) {
   return category.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
+/** The category as staff read it: "Clothing & Accessories", never "clothing_accessories". */
+function categoryName(item: ModerationItem) {
+  const contentType =
+    item.contentType ?? (item.area === "MZANSI_MARKET" ? ("listing" as const) : undefined);
+  return plainCategoryName({ ...item, contentType }) ?? formatCategoryLabel(item.category);
+}
+
+/** Where the approved post is live (an approved edit updates the post it edits). */
+function livePostHref(item: ModerationItem) {
+  const id = item.targetId ?? item.id;
+  if (item.area === "MZANSI_MARKET") return `/listing/${id}`;
+  if (item.area === "MZANSI_BUSINESS") return `/mzansi-business/${id}`;
+  return `/tourism-events/${id}`;
+}
+
+/** A video keeps playing behind the decision dialog unless it is paused. */
+function pauseVideos() {
+  document.querySelectorAll("video").forEach((video) => video.pause());
+}
+
 function buildWrongCategoryReason(item: ModerationItem) {
-  const categoryLabel = formatCategoryLabel(item.category);
+  const categoryLabel = categoryName(item);
   return (
     `Blocked: this post is categorised as "${categoryLabel}" but does not belong in ` +
     `${item.areaLabel}. Please resubmit it under the correct category.`
@@ -46,7 +68,13 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
   const [areaFilter, setAreaFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [age, setAge] = useState<QueueAge>("all");
-  const [previewItem, setPreviewItem] = useState<ModerationItem | null>(null);
+  // The open item is read from the latest queue, so a claim made from the
+  // panel shows the claimed details after the refresh.
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const previewItem = items.find((item) => item.id === previewId) ?? null;
+  const [published, setPublished] = useState<{ title: string; href: string } | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [claimMessage, setClaimMessage] = useState<string | null>(null);
   const {
     selectedItem,
     decision,
@@ -54,7 +82,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
     loading,
     error,
     setRejectReason,
-    openReview,
+    openReview: openDecision,
     closeDialog,
     submitDecision,
   } = useContentDecision<ModerationItem>({
@@ -63,8 +91,13 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
     getExpectedUpdatedAt: (item) => item.updated_at,
     getEndpoint: (item) =>
       item.isEditRequest ? "/api/admin/content-edits/decide" : "/api/admin/content/decide",
-    onDecisionComplete: () => {
+    onDecisionComplete: (item, decided) => {
       closePreview();
+      setPublished(
+        decided === "approve"
+          ? { title: item.title || "This post", href: livePostHref(item) }
+          : null
+      );
       router.refresh();
     },
     rejectReasonRequiredMessage: "Please provide a rejection reason.",
@@ -82,23 +115,64 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
   );
 
   function openPreview(item: ModerationItem) {
-    setPreviewItem(item);
+    setClaimMessage(null);
+    setPreviewId(item.id);
   }
 
   function closePreview() {
-    setPreviewItem(null);
+    setPreviewId(null);
+  }
+
+  function openReview(item: ModerationItem, decided: "approve" | "reject", reason?: string) {
+    pauseVideos();
+    setPublished(null);
+    openDecision(item, decided, reason);
+  }
+
+  async function claimFromPanel() {
+    setClaiming(true);
+    setClaimMessage(null);
+    try {
+      const data = await postQueue({ action: "claim", queue: "content", limit: 10 });
+      setClaimMessage(data.message ?? null);
+      router.refresh();
+    } catch (err) {
+      setClaimMessage(err instanceof Error ? err.message : "That did not work. Try again.");
+    } finally {
+      setClaiming(false);
+    }
   }
 
   function openWrongCategory(item: ModerationItem) {
     openReview(item, "reject", buildWrongCategoryReason(item));
   }
 
+  const publishedNote = published ? (
+    <p
+      role="status"
+      className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-brand-green-200 bg-brand-green-50/70 px-4 py-3 text-sm dark:border-border dark:bg-muted"
+    >
+      <span className="font-medium text-foreground">Published &quot;{published.title}&quot;</span>
+      <Link
+        href={published.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-semibold text-link underline underline-offset-2"
+      >
+        View live post
+      </Link>
+    </p>
+  ) : null;
+
   if (!items.length) {
     return (
-      <div className="text-center py-6 text-muted-foreground">
-        <Package className="h-8 w-8 mx-auto mb-3 opacity-50" />
-        <p className="text-sm">No content pending moderation.</p>
-      </div>
+      <>
+        {publishedNote}
+        <div className="text-center py-6 text-muted-foreground">
+          <Package className="h-8 w-8 mx-auto mb-3 opacity-50" />
+          <p className="text-sm">No content pending moderation.</p>
+        </div>
+      </>
     );
   }
 
@@ -112,6 +186,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
 
   return (
     <>
+      {publishedNote}
       {/* Area filter, when the queue spans more than one area */}
       {areas.length > 2 && (
         <div className="flex flex-wrap gap-2 mb-4">
@@ -196,7 +271,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                     </Badge>
                     {item.category && (
                       <Badge variant="secondary" className="text-[10px]">
-                        {item.category}
+                        {categoryName(item)}
                       </Badge>
                     )}
                   </div>
@@ -298,48 +373,67 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
               <ModerationPreviewPanel item={previewItem} />
             </div>
 
-            <SheetFooter className="border-t px-6 py-4 flex-row flex-wrap gap-2 sm:justify-between">
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  className="gap-1.5"
-                  onClick={() => {
-                    if (previewItem) openReview(previewItem, "reject");
-                  }}
-                >
-                  <XCircle className="h-4 w-4" />
-                  Reject
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950"
-                  onClick={() => {
-                    if (previewItem) openWrongCategory(previewItem);
-                  }}
-                >
-                  <FolderX className="h-4 w-4" />
-                  Wrong category
-                </Button>
-              </div>
-              <Button
-                size="sm"
-                className="gap-1.5 bg-brand-green text-white hover:bg-brand-green/90 dark:bg-brand-green dark:text-white dark:hover:bg-brand-green/90"
-                disabled={Boolean(previewItem?.video_status)}
-                title={
-                  previewItem?.video_status
-                    ? HELD_VIDEO_MESSAGES[previewItem.video_status]
-                    : undefined
-                }
-                onClick={() => {
-                  if (previewItem) openReview(previewItem, "approve");
-                }}
-              >
-                <CheckCircle className="h-4 w-4" />
-                Approve
-              </Button>
-            </SheetFooter>
+            <ClaimGate type={claimTypeOf(previewItem)} id={previewItem.id}>
+              {(claim) => (
+                <SheetFooter className="border-t px-6 py-4 flex-row flex-wrap gap-2 sm:justify-between">
+                  {claim.blocked && (
+                    <div className="flex w-full flex-wrap items-center gap-2 text-sm">
+                      <p className="mr-auto text-muted-foreground">
+                        {claim.heldByOther
+                          ? claim.blockedReason
+                          : "Claim to see the media and decide. Claiming takes the 10 oldest waiting items."}
+                      </p>
+                      {!claim.heldByOther && (
+                        <Button size="sm" onClick={claimFromPanel} disabled={claiming}>
+                          Claim next 10
+                        </Button>
+                      )}
+                      {claimMessage && (
+                        <p role="status" className="w-full text-xs text-muted-foreground">
+                          {claimMessage}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="gap-1.5"
+                      disabled={claim.blocked}
+                      onClick={() => openReview(previewItem, "reject")}
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Reject
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950"
+                      disabled={claim.blocked}
+                      onClick={() => openWrongCategory(previewItem)}
+                    >
+                      <FolderX className="h-4 w-4" />
+                      Wrong category
+                    </Button>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="gap-1.5 bg-brand-green text-white hover:bg-brand-green/90 dark:bg-brand-green dark:text-white dark:hover:bg-brand-green/90"
+                    disabled={claim.blocked || Boolean(previewItem.video_status)}
+                    title={
+                      previewItem.video_status
+                        ? HELD_VIDEO_MESSAGES[previewItem.video_status]
+                        : undefined
+                    }
+                    onClick={() => openReview(previewItem, "approve")}
+                  >
+                    <CheckCircle className="h-4 w-4" />
+                    Approve
+                  </Button>
+                </SheetFooter>
+              )}
+            </ClaimGate>
           </SheetContent>
         )}
       </Sheet>

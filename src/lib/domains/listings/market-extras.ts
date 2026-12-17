@@ -67,8 +67,12 @@ export function listingAttributesForDisplay(
   return out;
 }
 
-export function hasDeliveryMethods(attributes: Record<string, unknown> | null | undefined) {
-  return Array.isArray(attributes?.delivery_methods) && attributes.delivery_methods.length > 0;
+/** The meet-safely line applies only when the seller offers to meet in a public place. */
+export function meetsInPublic(attributes: Record<string, unknown> | null | undefined) {
+  return (
+    Array.isArray(attributes?.delivery_methods) &&
+    attributes.delivery_methods.includes("meet_public")
+  );
 }
 
 /** The contact methods sent: without a verified number (once the profile is known), no call or WhatsApp. */

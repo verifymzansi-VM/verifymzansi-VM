@@ -86,6 +86,21 @@ describe("AdminAuditLogPage", () => {
     expect(screen.queryByText(/target_id/)).not.toBeInTheDocument();
   });
 
+  it("names target types in words, names an unnamed case, and groups repeated views", async () => {
+    const caseId = "33333333-3333-4333-8333-333333333333";
+    readRestoredStaffAudit.mockResolvedValue({
+      total: 4,
+      items: [1, 2, 3].map((n) =>
+        entry({ id: `audit:view-${n}`, action: "kyc_evidence_opened", target_id: caseId })
+      ),
+    });
+    render(await AdminAuditLogPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText("Verification case")).toBeInTheDocument();
+    expect(screen.queryByText("case")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Verification case 33333333" })).toHaveLength(1);
+    expect(screen.getByText("×3")).toBeInTheDocument();
+  });
+
   it("pages through every entry, keeping the filters", async () => {
     readRestoredStaffAudit.mockResolvedValue({
       total: 120,

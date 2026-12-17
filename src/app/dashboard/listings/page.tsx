@@ -126,9 +126,18 @@ function shouldShowExpiryCountdown(item: DashboardItem) {
 export default async function ListingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ area?: string; created?: string; updated?: string; review?: string }>;
+  searchParams: Promise<{
+    area?: string;
+    created?: string;
+    updated?: string;
+    review?: string;
+    tab?: string;
+  }>;
 }) {
-  const { area: areaParam, created, updated, review } = await searchParams;
+  const { area: areaParam, created, updated, review, tab } = await searchParams;
+  // After a submit the new post is "In review": open that tab (the post's
+  // card is marked through its #post-<id> anchor).
+  const openTab = tab === "pending" ? "pending" : "active";
   const areaFilter =
     areaParam && ["MZANSI_MARKET", "MZANSI_BUSINESS", "PROMOTIONS_EVENTS"].includes(areaParam)
       ? (areaParam as MarketplaceArea)
@@ -261,7 +270,7 @@ export default async function ListingsPage({
               <AreaFilter />
             </Suspense>
 
-            <Tabs defaultValue="active" className="min-w-0 max-w-full">
+            <Tabs defaultValue={openTab} className="min-w-0 max-w-full">
               <div className="-mx-4 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:px-0">
                 <TabsList className="h-auto w-max max-w-none rounded-2xl p-1">
                   <TabsTrigger value="active" className="h-10 rounded-xl px-3.5">
@@ -662,7 +671,11 @@ function ListingList({
         const inReview =
           listing.status === "pending_review" || listing.status === "pending_moderation";
         return (
-          <li key={listing.id} id={`post-${listing.id}`} className="scroll-mt-28">
+          <li
+            key={listing.id}
+            id={`post-${listing.id}`}
+            className="scroll-mt-28 rounded-xl target:ring-2 target:ring-brand-gold-400 target:ring-offset-2"
+          >
             <Card>
               <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
                 <div className="flex items-start gap-3 sm:gap-4">

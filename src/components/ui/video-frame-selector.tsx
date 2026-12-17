@@ -96,6 +96,11 @@ export function VideoFrameSelector({
   );
 }
 
+/** Where the cover frame is picked by itself: 1 s in, or the middle of a shorter clip. */
+export function autoFrameTime(duration: number): number {
+  return duration > 0 ? Math.min(1, duration / 2) : 0;
+}
+
 function FrameScrubber({
   file,
   onFrameSelect,
@@ -156,7 +161,8 @@ function FrameScrubber({
     return () => revokePreviewBlobUrl();
   }, [revokePreviewBlobUrl]);
 
-  // Auto-select a frame at 1s (or 10% of duration) once metadata loads
+  // Auto-select a frame 1 s in once metadata loads (the middle of a clip under
+  // 2 s): phone clips often open on a dark or blurred first frame.
   const handleLoadedMetadata = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -164,7 +170,7 @@ function FrameScrubber({
     const safeDuration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
     setDuration(safeDuration);
     if (autoSelect && autoSelectedForKey !== fileKey && safeDuration > 0) {
-      const seekTarget = Math.max(0, Math.min(1, safeDuration * 0.1));
+      const seekTarget = autoFrameTime(safeDuration);
       video.currentTime = seekTarget;
     }
   }, [autoSelect, autoSelectedForKey, fileKey, onUnplayable]);
@@ -256,9 +262,8 @@ function FrameScrubber({
   const handleAutoSelect = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
-    const seekTarget = Math.min(1, duration * 0.1);
     setIsCapturing(true);
-    video.currentTime = Math.max(0, seekTarget);
+    video.currentTime = autoFrameTime(duration);
   }, [duration]);
 
   const formatTime = (sec: number) => {

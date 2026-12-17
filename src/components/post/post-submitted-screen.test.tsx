@@ -7,11 +7,17 @@ describe("PostSubmittedScreen", () => {
     render(<PostSubmittedScreen postTitle="Red jacket" area="MZANSI_MARKET" />);
     expect(screen.getByRole("heading", { name: "Submitted" })).toHaveFocus();
     expect(
-      screen.getByText("Our team reviews every post before it goes live.")
+      screen.getByText(
+        "Our team reviews every post before it goes live. It shows as In review in My posts until then, and we notify you as soon as it is live."
+      )
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Red jacket\s*In review/ })).toHaveAttribute(
       "href",
-      "/dashboard/listings?area=MZANSI_MARKET"
+      "/dashboard/listings?area=MZANSI_MARKET&tab=pending"
+    );
+    expect(screen.getByRole("link", { name: "Go to My posts" })).toHaveAttribute(
+      "href",
+      "/dashboard/listings?area=MZANSI_MARKET&tab=pending"
     );
     expect(screen.getByRole("link", { name: "Create another post" })).toHaveAttribute(
       "href",
@@ -24,7 +30,11 @@ describe("PostSubmittedScreen", () => {
     render(<PostSubmittedScreen postTitle="Red jacket" area="MZANSI_MARKET" postId={id} />);
     expect(screen.getByRole("link", { name: /Red jacket\s*In review/ })).toHaveAttribute(
       "href",
-      `/dashboard/listings?area=MZANSI_MARKET#post-${id}`
+      `/dashboard/listings?area=MZANSI_MARKET&tab=pending#post-${id}`
+    );
+    expect(screen.getByRole("link", { name: "View your post" })).toHaveAttribute(
+      "href",
+      `/dashboard/listings?area=MZANSI_MARKET&tab=pending#post-${id}`
     );
   });
 

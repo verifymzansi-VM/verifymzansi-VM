@@ -22,18 +22,19 @@ function memberReturnPath(value: unknown): string {
   return next === "/" ? "/dashboard" : next;
 }
 
-/** GoTrue's user carries its factors; a verified TOTP one means the code step. */
-function hasVerifiedAuthenticator(user: { factors?: unknown }): boolean {
-  return (
-    Array.isArray(user.factors) &&
-    user.factors.some(
-      (factor: unknown) =>
-        !!factor &&
-        typeof factor === "object" &&
-        (factor as Record<string, unknown>).factor_type === "totp" &&
-        (factor as Record<string, unknown>).status === "verified"
-    )
-  );
+/** GoTrue's user carries its factors; a verified TOTP one means the code step.
+ * Its id lets the code box show at once, without a second read in the browser. */
+function verifiedAuthenticator(user: { factors?: unknown }): { id: string | null } | null {
+  if (!Array.isArray(user.factors)) return null;
+  const factor = user.factors.find(
+    (one: unknown) =>
+      !!one &&
+      typeof one === "object" &&
+      (one as Record<string, unknown>).factor_type === "totp" &&
+      (one as Record<string, unknown>).status === "verified"
+  ) as Record<string, unknown> | undefined;
+  if (!factor) return null;
+  return { id: typeof factor.id === "string" && factor.id ? factor.id : null };
 }
 
 /**
@@ -63,7 +64,8 @@ export default async function MemberTwoStepPage({
       );
     redirect("/error?reason=unavailable");
   }
-  const enrolled = hasVerifiedAuthenticator(user);
+  const authenticator = verifiedAuthenticator(user);
+  const enrolled = authenticator !== null;
 
   return (
     <main id="main-content" className="min-h-screen bg-background px-4 py-10">
@@ -80,7 +82,7 @@ export default async function MemberTwoStepPage({
           </p>
         </div>
 
-        <TwoStepClient next={next} />
+        <TwoStepClient next={next} verifiedFactorId={authenticator?.id} />
 
         {enrolled && (
           <p className="text-sm text-muted-foreground">

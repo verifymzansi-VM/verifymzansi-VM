@@ -16,6 +16,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/layout/breadcrumbs";
 import { cn } from "@/lib/utils";
+import { formatSaLongDate } from "@/lib/utils/format";
 import { fieldLabelFor, plainFieldMessage } from "@/lib/forms/field-paths";
 
 export interface PostFormStep {
@@ -108,8 +109,6 @@ interface PostFormScaffoldProps {
   onFieldError?: (key: string) => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  /** Optional completeness percentage (0-100). Shows a progress bar when provided. */
-  completeness?: number;
   /**
    * Optional side panel (live preview, tips). Rendered beside the form on wide
    * screens only, so mobile keeps a single focused column.
@@ -117,16 +116,6 @@ interface PostFormScaffoldProps {
   aside?: React.ReactNode;
   /** A note shown under the heading, above the steps (a copy of a post). */
   notice?: React.ReactNode;
-}
-
-function completenessTone(value: number): { bar: string; label: string } {
-  if (value >= 80) {
-    return { bar: "bg-brand-green-600 dark:bg-brand-green-400", label: "Looking strong" };
-  }
-  if (value >= 50) {
-    return { bar: "bg-brand-gold-500 dark:bg-brand-gold-400", label: "Getting there" };
-  }
-  return { bar: "bg-muted-foreground/50", label: "Just started" };
 }
 
 export function PostFormScaffold({
@@ -148,7 +137,6 @@ export function PostFormScaffold({
   onFieldError,
   children,
   footer,
-  completeness,
   aside,
   notice,
 }: PostFormScaffoldProps) {
@@ -162,9 +150,6 @@ export function PostFormScaffold({
   const safeStep = Math.min(Math.max(currentStep, 0), steps.length - 1);
   const activeStep = steps[safeStep];
   const StepIcon = activeStep.icon;
-  const roundedCompleteness =
-    completeness != null ? Math.min(Math.max(Math.round(completeness), 0), 100) : null;
-  const tone = roundedCompleteness != null ? completenessTone(roundedCompleteness) : null;
 
   useEffect(() => {
     if (error && errorRef.current) {
@@ -290,11 +275,6 @@ export function PostFormScaffold({
                 <p className="text-sm font-semibold text-foreground">
                   Step {safeStep + 1} of {steps.length}
                 </p>
-                {roundedCompleteness != null && tone ? (
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {roundedCompleteness}% complete
-                  </p>
-                ) : null}
               </div>
 
               <nav aria-label={`${badgeLabel} creation steps`}>
@@ -501,6 +481,64 @@ export function PostDraftStatus({ lastSavedAt, onDiscard }: PostDraftStatusProps
   );
 }
 
+/** A draft this device saved earlier, offered before the form shows it. */
+export interface PostDraftOffer {
+  savedAt: number | string | Date | null | undefined;
+  /** The draft's title or name, when it has one. */
+  title?: string | null;
+  /** Fills the form from the draft. */
+  apply: () => void;
+}
+
+/** "18 November 2026 at 14:05": the day and time a draft was saved. */
+function formatDraftSaved(value: number | string | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${formatSaLongDate(date)} at ${formatClockTime(date)}`;
+}
+
+interface PostDraftResumePromptProps {
+  offer: PostDraftOffer;
+  onContinue: () => void;
+  onStartFresh: () => void;
+}
+
+/**
+ * Asks before an earlier draft fills the form, so a new post never opens on an
+ * old draft's category and answers without the poster knowing.
+ */
+export function PostDraftResumePrompt({
+  offer,
+  onContinue,
+  onStartFresh,
+}: PostDraftResumePromptProps) {
+  const saved = offer.savedAt ? formatDraftSaved(offer.savedAt) : "";
+  const title = offer.title?.trim();
+  return (
+    <section
+      aria-labelledby="post-draft-resume-heading"
+      data-testid="post-draft-resume"
+      className="rounded-2xl border border-brand-gold-200 bg-brand-gold-50/70 p-4 text-sm dark:border-brand-gold-800/60 dark:bg-brand-gold-950/25"
+    >
+      <h2 id="post-draft-resume-heading" className="font-semibold text-foreground">
+        {saved ? `Continue draft from ${saved}?` : "Continue your saved draft?"}
+      </h2>
+      <p className="mt-1 text-muted-foreground">
+        {title ? `"${title}" is saved on this device.` : "A draft is saved on this device."} Start
+        fresh to remove it.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" onClick={onContinue}>
+          Continue
+        </Button>
+        <Button type="button" variant="outline" onClick={onStartFresh}>
+          Start fresh
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 const ACTION_BAR_CLASS =
   "sticky bottom-0 z-30 -mx-4 flex items-center justify-between gap-3 [@media(max-height:720px)]:static border-t border-border/70 bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border sm:bg-card/95 sm:py-3 sm:elev-md";
 
@@ -584,7 +622,8 @@ export function PostFormFooter({
         type="button"
         variant="outline"
         onClick={onBack}
-        disabled={isFirstStep}
+        // Leaving the step mid-upload would cut the upload off.
+        disabled={isFirstStep || isSubmitting}
         className={cn("h-11 rounded-full px-5", isFirstStep && "hidden")}
       >
         Back

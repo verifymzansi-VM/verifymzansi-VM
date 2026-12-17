@@ -48,7 +48,8 @@ export function ListingPriceFields({
       className="space-y-3"
       aria-describedby={error ? `${id}-error` : undefined}
     >
-      <legend className="sr-only">{isJob ? "Salary" : "Price"}</legend>
+      {/* The section heading already says Price; the legend names the choice. */}
+      <legend className="sr-only">{isJob ? "How the salary is shown" : "How you price it"}</legend>
       <div className="flex flex-wrap gap-4">
         {choices.map(({ mode, label }) => (
           <label key={mode} className="flex min-h-11 items-center gap-2 text-sm">
@@ -79,7 +80,7 @@ export function ListingPriceFields({
           />
         </div>
       )}
-      {!isJob && (value.mode === "amount" || value.mode === "on_request") && (
+      {!isJob && value.mode === "amount" && (
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"

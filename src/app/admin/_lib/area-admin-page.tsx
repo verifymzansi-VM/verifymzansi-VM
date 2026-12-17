@@ -4,7 +4,6 @@ import { QueueClaimsProvider } from "@/components/admin/queue-claims";
 import { roleHasCapability } from "@/lib/auth/admin-access";
 import { AreaAdminTabs } from "@/components/admin/area-admin-tabs";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
 import {
   getActionsToday,
   getAreaReports,
@@ -92,9 +91,7 @@ export async function AreaAdminPage({ area, areaLabel, description }: AreaAdminP
         title={areaLabel}
         description={description}
         breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: areaLabel }]}
-      >
-        <Badge variant="outline">{area}</Badge>
-      </PageHeader>
+      />
 
       {[
         [settled[0], "identity checks"],
@@ -112,8 +109,8 @@ export async function AreaAdminPage({ area, areaLabel, description }: AreaAdminP
       )}
 
       <p className="text-sm text-muted-foreground">
-        Claim items from the Verification, Moderation and Reports queues to work on them here. This
-        view shows a limited set of waiting items; queue badges count the items shown.
+        Waiting items for {areaLabel}. Claim one to decide it. Only some waiting items are shown
+        here; the full queues are under Verify accounts, Posts to review and Reports.
       </p>
 
       <QueueClaimsProvider

@@ -472,11 +472,11 @@ describe("CreateListingPage", () => {
     // A clear submitted screen replaces the form: no pop-up, no redirect.
     expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
     expect(
-      screen.getByText("Our team reviews every post before it goes live.")
+      screen.getByText(/^Our team reviews every post before it goes live\./)
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Used iPhone 15\s*In review/ })).toHaveAttribute(
       "href",
-      "/dashboard/listings?area=MZANSI_MARKET"
+      "/dashboard/listings?area=MZANSI_MARKET&tab=pending"
     );
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockToast).not.toHaveBeenCalledWith(
@@ -514,7 +514,8 @@ describe("CreateListingPage", () => {
     expect(screen.getByRole("radio", { name: "Enter a price" })).toBeChecked();
     fireEvent.click(screen.getByRole("radio", { name: "Price on request" }));
     expect(screen.queryByLabelText(/^Asking price \(ZAR\)/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Price negotiable" }));
+    // "Negotiable" goes with an amount only.
+    expect(screen.queryByRole("checkbox", { name: "Price negotiable" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -531,7 +532,7 @@ describe("CreateListingPage", () => {
     });
     const request = fetchMock.mock.calls.find((call) => call[0] === "/api/listings")!;
     const payload = JSON.parse(request[1].body as string);
-    expect(payload).toMatchObject({ price_mode: "on_request", price_zar: 0, negotiable: true });
+    expect(payload).toMatchObject({ price_mode: "on_request", price_zar: 0, negotiable: false });
   });
 
   it("asks for a price when Amount is chosen and left empty", () => {
@@ -549,7 +550,9 @@ describe("CreateListingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     expect(
-      within(screen.getByRole("group", { name: "Price" })).getByText("Enter a valid price.")
+      within(screen.getByRole("group", { name: "How you price it" })).getByText(
+        "Enter a valid price."
+      )
     ).toBeInTheDocument();
   });
 
@@ -1287,6 +1290,11 @@ describe("CreateListingPage", () => {
       );
     }
 
+    /** The saved draft is offered first; the seller chooses Continue. */
+    async function continueDraft() {
+      fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    }
+
     beforeEach(() => {
       useAuthMock.mockReturnValue({
         user: { id: DRAFT_USER_ID, email: "draft@test.com" },
@@ -1295,9 +1303,16 @@ describe("CreateListingPage", () => {
       });
     });
 
-    it("restores title and description from a saved draft and shows a toast", async () => {
+    it("asks before restoring a saved draft, then fills title and description on Continue", async () => {
       seedDraft();
       render(<CreateListingPage />);
+
+      expect(
+        await screen.findByRole("heading", { name: /^Continue draft from / })
+      ).toBeInTheDocument();
+      expect(screen.getByText(/"Saved iPhone 15" is saved on this device/)).toBeInTheDocument();
+      expect(screen.getByLabelText("Title (Required)")).toHaveValue("");
+      await continueDraft();
 
       await waitFor(() => {
         expect(screen.getByLabelText("Title (Required)")).toHaveValue("Saved iPhone 15");
@@ -1305,12 +1320,24 @@ describe("CreateListingPage", () => {
       expect(screen.getByLabelText("Description (Required)")).toHaveValue(
         "A draft description from last session."
       );
-      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Draft restored" }));
+      expect(screen.queryByTestId("post-draft-resume")).toBeNull();
+    });
+
+    it("Start fresh removes the saved draft and keeps the form empty", async () => {
+      seedDraft();
+      render(<CreateListingPage />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Start fresh" }));
+
+      expect(screen.queryByTestId("post-draft-resume")).toBeNull();
+      expect(screen.getByLabelText("Title (Required)")).toHaveValue("");
+      expect(localStorage.getItem(`vm-draft:listing:${DRAFT_USER_ID}`)).toBeNull();
     });
 
     it("restores an old draft with price 0 and no price choice as Free", async () => {
       seedDraft({ price: "0", negotiable: false, step: 1 });
       render(<CreateListingPage />);
+      await continueDraft();
 
       await waitFor(() => {
         expect(screen.getByRole("radio", { name: "Free" })).toBeChecked();
@@ -1320,6 +1347,7 @@ describe("CreateListingPage", () => {
     it("clears restored fields when discard draft is clicked", async () => {
       seedDraft();
       render(<CreateListingPage />);
+      await continueDraft();
 
       await waitFor(() => {
         expect(screen.getByLabelText("Title (Required)")).toHaveValue("Saved iPhone 15");
@@ -1689,14 +1717,12 @@ describe("CreateListingPage", () => {
       );
       try {
         render(<CreateListingPage />);
+        await continueDraft();
         await waitFor(() => {
           expect(screen.getByLabelText("Title (Required)")).toHaveValue("Saved iPhone 15");
         });
         expect(mockToast).toHaveBeenCalledWith(
           expect.objectContaining({ title: "This template can't be opened" })
-        );
-        expect(mockToast).toHaveBeenCalledWith(
-          expect.objectContaining({ title: "Draft restored" })
         );
       } finally {
         global.fetch = base;
@@ -1707,6 +1733,7 @@ describe("CreateListingPage", () => {
     it("still validates missing category after restoring a draft", async () => {
       seedDraft({ category: "" });
       render(<CreateListingPage />);
+      await continueDraft();
 
       await waitFor(() => {
         expect(screen.getByLabelText("Title (Required)")).toHaveValue("Saved iPhone 15");

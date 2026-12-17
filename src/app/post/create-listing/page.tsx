@@ -52,7 +52,9 @@ import { cn } from "@/lib/utils";
 import { ListingCard } from "@/components/listings/listing-card";
 import { PhotoOrderList } from "@/components/post/photo-order-list";
 import {
+  PostDraftResumePrompt,
   PostDraftStatus,
+  type PostDraftOffer,
   PostFormFooter,
   PostFormScaffold,
   PostFormSection,
@@ -381,6 +383,9 @@ function CreateListingForm() {
     lastSavedAt,
     setLastSavedAt,
   } = usePostDraftAutosave<MarketDraftData>("listing", user?.id, !isLoading);
+  // A draft from an earlier visit waits for "Continue" or "Start fresh"; until
+  // then nothing is autosaved over it.
+  const [draftOffer, setDraftOffer] = useState<PostDraftOffer | null>(null);
   const locationValue: LocationValue = { province, city, town, address };
   // One allowance read gives every media limit (finding 221).
   const { maxPhotos, maxVideos, videoAllowed } = usePlanEntitlements("MZANSI_MARKET");
@@ -406,56 +411,6 @@ function CreateListingForm() {
     () => (videoCoverFile.length > 0 ? URL.createObjectURL(videoCoverFile[0]) : null),
     [videoCoverFile]
   );
-
-  const listingCompleteness = useMemo(() => {
-    const base = [
-      !!title.trim(),
-      !!description.trim(),
-      !!price || priceMode === "free" || priceMode === "on_request",
-      !!category,
-      !!province,
-      !!city,
-      photoFiles.length + existingPhotos.length > 0,
-      contactMethods.length > 0,
-    ];
-    const catDef = category ? CATEGORIES.find((c) => c.value === category) : undefined;
-    const attrFields = (catDef?.attributeFields ?? []).filter((field) => {
-      if (field.formHidden) return false;
-      if (!field.dependsOnValue || !field.dependsOn) {
-        return true;
-      }
-
-      const parentValue = categoryAttributes[field.dependsOn];
-      if (parentValue === undefined || parentValue === null || parentValue === "") {
-        return false;
-      }
-
-      const allowedValues = Array.isArray(field.dependsOnValue)
-        ? field.dependsOnValue
-        : [field.dependsOnValue];
-      return allowedValues.includes(String(parentValue));
-    });
-    const attrFilled = attrFields.map((f: { name: string; type: string }) => {
-      const v = categoryAttributes[f.name];
-      if (v === undefined || v === "" || v === false) return false;
-      if (Array.isArray(v) && v.length === 0) return false;
-      return true;
-    });
-    const all = [...base, ...attrFilled];
-    return all.length === 0 ? 0 : Math.round((all.filter(Boolean).length / all.length) * 100);
-  }, [
-    title,
-    description,
-    price,
-    priceMode,
-    category,
-    province,
-    city,
-    photoFiles,
-    existingPhotos,
-    contactMethods,
-    categoryAttributes,
-  ]);
 
   const isPropertyRentListing =
     category === "property" && categoryAttributes["listing_intent"] === "rent";
@@ -583,7 +538,7 @@ function CreateListingForm() {
   // A kept page (opened again from Create Post) settles again only for a template.
   // A copy (?copy=<id>) never starts from a template.
   const templateParam = copyId ? null : (searchParams?.get("template") ?? null);
-  const applyDraft = (restored: DraftEnvelope<MarketDraftData>) => {
+  const applyDraft = (restored: DraftEnvelope<MarketDraftData>, announce = true) => {
     const restoredData = restored.data;
     setStep(Math.min(Math.max(restored.step ?? 0, 0), STEPS.length - 1));
     setTitle(restoredData.title ?? "");
@@ -613,6 +568,7 @@ function CreateListingForm() {
         : null,
     });
     setLastSavedAt(restored.savedAt ?? null);
+    if (!announce) return;
     toast({
       title: "Draft restored",
       description: "You can continue from where you left off.",
@@ -624,7 +580,13 @@ function CreateListingForm() {
     if (start.templateFailed) announceTemplateFailed(toast);
     const { template } = start;
     if (!template) {
-      if (start.draft && !again) applyDraft(start.draft);
+      const draft = start.draft;
+      if (draft && !again)
+        setDraftOffer({
+          savedAt: draft.savedAt,
+          title: draft.data.title,
+          apply: () => applyDraft(draft, false),
+        });
       return;
     }
     // What the template replaces: the saved draft on a first visit, or the work
@@ -653,6 +615,7 @@ function CreateListingForm() {
         : null
       : start.draft;
     templateHold.current?.end();
+    setDraftOffer(null);
     const fields = formFieldsFromTemplate(template.data);
     // The member's area when the template has none, as an empty form gets it.
     const filled: MarketDraftData = {
@@ -725,7 +688,7 @@ function CreateListingForm() {
   }, [copyId, user?.id, isLoading, submitSucceeded, restoreDraft, templateParam]);
 
   useEffect(() => {
-    if (copyId || !user?.id || isLoading || isSubmitting || submitSucceeded) return;
+    if (copyId || !user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     const data: MarketDraftData = {
       category,
       condition,
@@ -757,6 +720,7 @@ function CreateListingForm() {
     isLoading,
     isSubmitting,
     submitSucceeded,
+    draftOffer,
     saveDraft,
     step,
     category,
@@ -1243,6 +1207,7 @@ function CreateListingForm() {
 
   function handleDiscardDraft() {
     discardDraft();
+    setDraftOffer(null);
     setStep(0);
     setTitle("");
     setDescription("");
@@ -1439,9 +1404,24 @@ function CreateListingForm() {
                 onStepChange={setStep}
                 onFieldError={(key) => focusFirstError({ [key]: fieldErrors[key] })}
                 currentStep={step}
-                completeness={listingCompleteness}
                 aside={renderPreviewAside()}
-                notice={copyOf !== null ? <CopyNotice title={copyOf} /> : undefined}
+                notice={
+                  draftOffer ? (
+                    <PostDraftResumePrompt
+                      offer={draftOffer}
+                      onContinue={() => {
+                        draftOffer.apply();
+                        setDraftOffer(null);
+                      }}
+                      onStartFresh={() => {
+                        discardDraft();
+                        setDraftOffer(null);
+                      }}
+                    />
+                  ) : copyOf !== null ? (
+                    <CopyNotice title={copyOf} />
+                  ) : undefined
+                }
                 error={formError}
                 fieldErrors={fieldErrors}
                 fieldLabels={LISTING_FIELD_LABELS}
@@ -1927,6 +1907,7 @@ function CreateListingForm() {
                         category={category || null}
                         location={city || null}
                         pendingPhotoCount={photoFiles.length + existingPhotos.length}
+                        videoCount={videoFile.length}
                       />
 
                       {copyOf !== null ? (

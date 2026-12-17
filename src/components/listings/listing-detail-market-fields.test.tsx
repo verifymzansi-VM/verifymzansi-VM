@@ -96,6 +96,11 @@ describe("ListingDetailContent: Market answers on the public page", () => {
     expect(document.querySelector("[data-meet-safely]")).toBeNull();
   });
 
+  it("shows no meet-safely line when the buyer does not meet the seller", () => {
+    show(listing({ attributes: { delivery_methods: ["collect", "courier"] } }));
+    expect(document.querySelector("[data-meet-safely]")).toBeNull();
+  });
+
   it("shows the property dates, rental terms and pets choice in plain words", () => {
     show(
       listing({

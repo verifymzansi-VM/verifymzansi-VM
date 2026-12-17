@@ -133,6 +133,11 @@ vi.mock("@/components/billing/plan-gate", () => ({
 }));
 
 vi.mock("@/components/post/post-form-scaffold", () => ({
+  PostDraftResumePrompt: ({ onContinue }: { onContinue: () => void }) => (
+    <button type="button" onClick={onContinue}>
+      Continue
+    </button>
+  ),
   PostDraftStatus: ({ onDiscard }: { onDiscard: () => void }) => (
     <button type="button" onClick={onDiscard}>
       Discard draft
@@ -149,13 +154,16 @@ vi.mock("@/components/post/post-form-scaffold", () => ({
     footer,
     error,
     errorAction,
+    notice,
   }: {
     children: React.ReactNode;
     footer?: React.ReactNode;
     error?: string | null;
     errorAction?: React.ReactNode;
+    notice?: React.ReactNode;
   }) => (
     <div>
+      {notice}
       {error ? <div>{error}</div> : null}
       {errorAction}
       {children}
@@ -410,6 +418,7 @@ describe("CreateTourismPage type switch behavior", () => {
         },
       });
       render(<CreateTourismPage />);
+      fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
       await screen.findByRole("button", { name: /Submit for review/i });
       fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
       acceptPostingTerms();
@@ -443,6 +452,7 @@ describe("CreateTourismPage type switch behavior", () => {
         },
       });
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await waitFor(() =>
       expect(screen.getByLabelText("Description (Required)")).toHaveValue(
         "A saved description for the lodge by the lagoon."
@@ -1531,13 +1541,13 @@ describe("CreateTourismPage type switch behavior", () => {
 
     expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
     expect(
-      screen.getByText("Our team reviews every post before it goes live.")
+      screen.getByText(/^Our team reviews every post before it goes live\./)
     ).toBeInTheDocument();
     expect(screen.getByText("Soweto Food Festival")).toBeInTheDocument();
     expect(screen.getByText("In review")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to My posts" })).toHaveAttribute(
       "href",
-      "/dashboard/listings?area=PROMOTIONS_EVENTS"
+      "/dashboard/listings?area=PROMOTIONS_EVENTS&tab=pending"
     );
     expect(screen.queryByRole("button", { name: /Submit for review/i })).not.toBeInTheDocument();
     expect(routerPushMock).not.toHaveBeenCalled();
