@@ -24,4 +24,3 @@ end;
 $function$;
 alter function internal.price_draft_actor() owner to postgres;
 revoke all on function internal.price_draft_actor() from public;
-grant execute on function internal.price_draft_actor() to authenticated;

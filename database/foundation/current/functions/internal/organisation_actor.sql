@@ -20,4 +20,3 @@ end;
 $function$;
 alter function internal.organisation_actor(uuid) owner to postgres;
 revoke all on function internal.organisation_actor(uuid) from public;
-grant execute on function internal.organisation_actor(uuid) to authenticated;

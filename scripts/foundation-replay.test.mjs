@@ -185,7 +185,9 @@ test("each access-policy invariant fails when the replayed schema breaks it", as
        grant execute on function internal.invariant_probe_inner(), internal.invariant_probe_outer()
          to authenticated;
        -- A listed exception that is no longer flagged.
-       revoke execute on function internal.price_draft_actor() from authenticated;
+       revoke execute on function internal.can_receive_owner_topic(text) from authenticated;
+       -- Reintroducing a removed grant must fail the replay.
+       grant execute on function internal.price_draft_actor() to authenticated;
        create function private.invariant_probe_fn() returns int language sql
          set search_path = pg_catalog as 'select 1';
        revoke execute on function private.invariant_probe_fn() from public;`,
@@ -200,9 +202,10 @@ test("each access-policy invariant fails when the replayed schema breaks it", as
     assert.deepEqual(byId["no-public-execute"], ["internal.invariant_probe_public()"]);
     assert.deepEqual(byId["fixed-search-path"], ["internal.invariant_probe_no_path()"]);
     assert.deepEqual(byId["internal-execute-only-behind-api"], [
+      "internal.can_receive_owner_topic(p_topic text) (listed exception no longer needed; remove it)",
       "internal.invariant_probe_public()",
       "internal.invariant_probe_unreached()",
-      "internal.price_draft_actor() (listed exception no longer needed; remove it)",
+      "internal.price_draft_actor()",
     ]);
     assert.deepEqual(byId["no-functions-in-private"], ["private.invariant_probe_fn()"]);
   } finally {
