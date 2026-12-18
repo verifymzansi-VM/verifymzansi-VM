@@ -204,7 +204,7 @@ function PostSlide({
           </div>
           <div className="viewer-rail flex shrink-0 flex-col items-center gap-3">
             {controls}
-            <div className="flex min-h-0 flex-1 items-center">{navigation}</div>
+            {navigation}
             <ImmersiveActionRail
               slide={slide}
               views={views}
@@ -718,6 +718,8 @@ function ViewerContent({
       if (event.ctrlKey || overlayOpen()) return; // ctrl+wheel is browser zoom
       const target = event.target as Element | null;
       if (target?.closest("[data-feed-panel]")) return;
+      const rail = target?.closest(".viewer-rail");
+      if (rail && rail.scrollHeight > rail.clientHeight) return;
       const state = wheel.current;
       const now = performance.now();
       const quiet = now - state.last > WHEEL_GESTURE_GAP_MS;
@@ -767,7 +769,10 @@ function ViewerContent({
   const touch = useRef<{ x: number; y: number; id: number } | null>(null);
   const onPointerDown = (event: React.PointerEvent) => {
     if (event.pointerType !== "touch") return;
-    if ((event.target as Element).closest("[data-feed-panel], [data-carousel-control]")) return;
+    if (
+      (event.target as Element).closest("[data-feed-panel], [data-carousel-control], .viewer-rail")
+    )
+      return;
     touch.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
   };
   const onPointerUp = (event: React.PointerEvent) => {
@@ -951,7 +956,6 @@ function ViewerQuickControls({ onClose }: { onClose: () => void }) {
   const appearance = useViewerAppearance();
   const light = appearance?.theme === "light";
   return (
-    // The rail starts 16px below the video's top; viewer.css lifts these 12px so their top lines up with the mute button.
     <div className="viewer-quick-controls flex shrink-0 items-center justify-center gap-2">
       <button
         type="button"
@@ -992,7 +996,7 @@ function ProfileNavigation({
   return (
     <nav
       aria-label="Move between profiles"
-      className="viewer-profile-navigation flex w-16 flex-col items-center gap-3"
+      className="viewer-profile-navigation flex w-16 shrink-0 flex-col items-center gap-2"
     >
       <button
         type="button"

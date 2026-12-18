@@ -102,7 +102,7 @@ export function Header(props: HeaderProps) {
     <ErrorBoundary
       label="Header"
       fallback={
-        <header className="glass-panel sticky top-0 z-50 w-full">
+        <header className="glass-panel sticky top-0 z-40 w-full">
           <div className="container-page flex h-16 items-center">
             <Link href="/" prefetch={false} className="text-lg font-bold">
               VerifyMzansi
@@ -305,7 +305,7 @@ function HeaderInner({
       inert={loadingFrame || undefined}
       aria-hidden={loadingFrame || undefined}
       className={cn(
-        "glass-panel sticky top-0 z-[110] isolate w-full transition-all duration-300",
+        "glass-panel sticky top-0 z-40 isolate w-full transition-all duration-300",
         scrolled ? "elev-sm" : "shadow-none"
       )}
     >

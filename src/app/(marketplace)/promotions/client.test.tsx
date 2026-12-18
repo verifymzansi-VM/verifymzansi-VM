@@ -144,6 +144,35 @@ describe("PromotionsExplorer", () => {
     vi.stubGlobal("fetch", fetchMock);
   });
 
+  it("cancels obsolete requests and sends only the selected shortcut to its feed", async () => {
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams("tab=tourism&subcategory=car_rental_tourism&page=invalid")
+    );
+    const { rerender } = render(<PromotionsExplorer />);
+    expect(fetchMock.mock.calls[0][0]).toContain(
+      "page=1&limit=24&category=tourism_hospitality&subcategory=car_rental_tourism"
+    );
+    const signal = fetchMock.mock.calls[0][1].signal;
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams("tab=events&event_type=sports_event&page=999")
+    );
+    rerender(<PromotionsExplorer />);
+    expect(signal.aborted).toBe(true);
+    expect(fetchMock.mock.calls[1][0]).toContain(
+      "page=100&limit=24&type=event&event_type=sports_event"
+    );
+    await waitFor(() => expect(screen.queryByTestId("promotions-grid-loading")).toBeNull());
+  });
+
+  it("offers a retry if an invalid success response would otherwise look empty", async () => {
+    useSearchParamsMock.mockReturnValue(new URLSearchParams("tab=events"));
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => null });
+    render(<PromotionsExplorer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("renders All, Tourism and Events tabs", async () => {
     render(<PromotionsExplorer />);
 

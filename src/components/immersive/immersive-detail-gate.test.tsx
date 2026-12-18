@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ImmersiveDetailGate } from "./immersive-detail-gate";
 import { useClassicSuppressed } from "./classic-suppression";
+import { useTrackContentView } from "@/hooks/use-track-content-view";
 import type { FeedSlide } from "@/lib/feed/types";
 
 const mocks = vi.hoisted(() => ({ fail: false, track: vi.fn(() => () => {}) }));
@@ -22,17 +23,49 @@ describe("desktop viewer gate", () => {
   });
 
   function matchDesktop(matches: boolean) {
+    let change: (() => void) | undefined;
     vi.spyOn(window, "matchMedia").mockImplementation((media) => ({
-      matches,
+      get matches() {
+        return matches;
+      },
       media,
       onchange: null,
       addListener: vi.fn(),
       removeListener: vi.fn(),
-      addEventListener: vi.fn(),
+      addEventListener: vi.fn((_type, listener) => {
+        change = listener;
+      }),
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
+    return (desktop: boolean) =>
+      act(() => {
+        matches = desktop;
+        change?.();
+      });
   }
+
+  function ClassicProfile() {
+    useTrackContentView("one", "listing");
+    return <p>Classic profile</p>;
+  }
+
+  it("releases classic playback and counting on resize and restores the viewer on desktop", () => {
+    const resize = matchDesktop(true);
+    window.history.replaceState(null, "", slide.href);
+    render(
+      <ImmersiveDetailGate initialSlide={slide}>
+        <ClassicProfile />
+      </ImmersiveDetailGate>
+    );
+    expect(mocks.track).not.toHaveBeenCalled();
+    resize(false);
+    expect(screen.getByText("Classic profile")).toBeVisible();
+    expect(mocks.track).toHaveBeenCalledTimes(1);
+    resize(true);
+    expect(screen.getByText("Desktop viewer")).toBeVisible();
+    expect(screen.getByText("Classic profile")).not.toBeVisible();
+  });
 
   it("keeps the classic profile on mobile", () => {
     matchDesktop(false);
@@ -85,16 +118,20 @@ describe("desktop viewer gate", () => {
     try {
       render(
         <ImmersiveDetailGate initialSlide={slide}>
-          <p>Classic profile</p>
+          <ClassicProfile />
         </ImmersiveDetailGate>
       );
       expect(screen.getByText("Classic profile")).toBeVisible();
-      expect(mocks.track).toHaveBeenCalledWith({
-        type: "listing",
-        id: "one",
-        source: "page",
-        surface: "detail",
-      });
+      expect(mocks.track).toHaveBeenCalledTimes(1);
+      expect(mocks.track).toHaveBeenCalledWith(
+        {
+          type: "listing",
+          id: "one",
+          source: "page",
+          surface: "detail",
+        },
+        expect.any(Function)
+      );
     } finally {
       consoleError.mockRestore();
     }

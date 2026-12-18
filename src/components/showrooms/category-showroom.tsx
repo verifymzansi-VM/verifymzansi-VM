@@ -100,7 +100,7 @@ function Intro({
         id={`${vertical}-showroom-title`}
         className={cn(
           "mt-2 font-display font-bold leading-[1.08] tracking-tight text-white [text-wrap:balance]",
-          large ? "text-[1.75rem] sm:text-5xl lg:text-6xl" : "text-[1.6rem] sm:text-4xl lg:text-5xl"
+          large ? "text-[1.75rem] sm:text-5xl xl:text-6xl" : "text-[1.6rem] sm:text-4xl lg:text-5xl"
         )}
       >
         {content.headline}
@@ -119,23 +119,59 @@ function Chips({
   content: CategoryShowroomContent;
   vertical: CategoryShowroomVertical;
 }) {
+  const chipClass = cn(
+    "inline-flex h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-white ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
+    THEMES[vertical].chip
+  );
   return (
     <nav aria-label={`${content.eyebrow} categories`} className="mt-4 sm:mt-5">
-      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+      <ul
+        className={cn(
+          "flex gap-2 pb-1",
+          vertical === "tourism"
+            ? "flex-col"
+            : "-mx-4 overflow-x-auto px-4 scrollbar-hide sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+        )}
+      >
         {content.chips.map((chip) => (
-          <li key={chip.href} className="shrink-0">
+          <li
+            key={chip.href}
+            className={chip.shortcuts ? "flex items-center gap-1.5 sm:gap-2" : "shrink-0"}
+          >
             <Link
               href={chip.href}
               // The area pages share a per-visitor request limit; six chips
               // prefetching would spend it on every visit.
               prefetch={false}
               className={cn(
-                "inline-flex h-11 items-center rounded-full px-4 text-sm font-semibold text-white ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
-                THEMES[vertical].chip
+                chipClass,
+                chip.shortcuts &&
+                  "w-16 shrink-0 bg-teal-950/70 px-1 text-xs text-brand-gold-200 sm:w-20 sm:text-sm"
               )}
             >
               {chip.label}
             </Link>
+            {chip.shortcuts ? (
+              <ul
+                aria-label={chip.label}
+                className="grid min-w-0 max-w-sm flex-1 grid-cols-3 gap-1.5"
+              >
+                {chip.shortcuts.map((shortcut) => (
+                  <li key={shortcut.href}>
+                    <Link
+                      href={shortcut.href}
+                      prefetch={false}
+                      className={cn(
+                        chipClass,
+                        "w-full px-1 text-center text-xs leading-tight sm:text-sm"
+                      )}
+                    >
+                      {shortcut.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -337,15 +373,15 @@ function TourismShowroom({ content }: { content: CategoryShowroomContent }) {
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-teal-950/95 via-teal-950/50 to-teal-950/10 lg:via-teal-950/40"
+        className="absolute inset-0 bg-gradient-to-t from-teal-950/95 via-teal-950/50 to-teal-950/10 lg:max-xl:to-teal-950/50 xl:via-teal-950/40"
       />
-      <div className="container-page relative flex min-h-[min(26rem,52svh)] items-end gap-10 py-6 sm:py-8 lg:min-h-[480px] lg:py-8">
+      <div className="container-page relative flex min-h-[min(26rem,52svh)] items-end gap-4 py-6 sm:py-8 lg:min-h-[480px] lg:py-8 xl:gap-10">
         <div className="min-w-0 max-w-3xl flex-1">
           <Intro content={content} vertical="tourism" large />
           <Chips content={content} vertical="tourism" />
           <Actions content={content} vertical="tourism" />
         </div>
-        <LiveSlot vertical="tourism" className="ml-auto self-start" />
+        <LiveSlot vertical="tourism" className="ml-auto self-center xl:self-start" />
       </div>
     </Shell>
   );

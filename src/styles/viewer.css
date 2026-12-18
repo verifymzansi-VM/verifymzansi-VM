@@ -122,7 +122,11 @@
 /* 104px: room for light/dark and close side by side at full size. */
 .viewer-rail {
   width: 104px;
-  height: calc(var(--frame-height) - 32px);
+  height: var(--frame-height);
+  padding-block: 4px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
 .viewer-pattern {
@@ -133,22 +137,12 @@
   opacity: 0.06;
 }
 .viewer-rail .viewer-actions {
-  gap: 16px;
+  flex-shrink: 0;
+  gap: 12px;
 }
-@media (max-height: 650px) {
+@media (max-height: 720px) {
   .viewer-rail .viewer-actions {
     gap: 8px;
-  }
-  .viewer-rail .viewer-actions > div:last-of-type > span:first-child {
-    display: none;
-  }
-}
-@media (max-height: 480px) {
-  .viewer-rail .viewer-actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
   }
 }
 
@@ -289,12 +283,6 @@
     transform: none;
     transition: none;
   }
-}
-
-/* The rail starts 16px below the video; lifting these 12px puts their top level with
-   the mute button (4px below the video). */
-.viewer-quick-controls {
-  margin-top: -12px;
 }
 
 /* Short windows: smaller light/dark and close, so the profile arrows keep their room. */

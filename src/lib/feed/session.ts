@@ -110,7 +110,12 @@ function writeJson(key: string, value: unknown) {
 
 /** Only same-site paths are ever used as a way back. */
 export function safeReturnUrl(value: string | null | undefined): string | null {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    /[\\\t\r\n]/.test(value)
+  ) {
     return null;
   }
   return value.slice(0, 600);
@@ -118,6 +123,30 @@ export function safeReturnUrl(value: string | null | undefined): string | null {
 
 function isListApi(value: unknown): value is FeedListApi {
   return typeof value === "string" && (FEED_LIST_APIS as readonly string[]).includes(value);
+}
+
+function parseContinuation(value: Record<string, unknown>): FeedSourceDescriptor["continuation"] {
+  const page = Number(value.page);
+  const pageSize = Number(value.pageSize);
+  if (
+    !isListApi(value.api) ||
+    typeof value.params !== "string" ||
+    value.params.length > 1500 ||
+    !Number.isInteger(page) ||
+    page < 1 ||
+    !Number.isInteger(pageSize) ||
+    pageSize < 1 ||
+    pageSize > 50
+  )
+    return undefined;
+  const total = Number(value.total);
+  return {
+    api: value.api,
+    params: value.params,
+    page,
+    pageSize,
+    ...(Number.isInteger(total) && total >= 0 ? { total } : {}),
+  };
 }
 
 /** Parse a container's `data-feed-source`; anything unexpected is dropped, not trusted. */
@@ -134,27 +163,8 @@ export function parseSourceAttribute(raw: string | null | undefined): FeedSource
       thenDirect: kind === "rail",
       wrap: value.wrap === true,
     };
-    const page = Number(value.page);
-    const pageSize = Number(value.pageSize);
-    if (
-      isListApi(value.api) &&
-      typeof value.params === "string" &&
-      value.params.length <= 1500 &&
-      Number.isInteger(page) &&
-      page >= 1 &&
-      Number.isInteger(pageSize) &&
-      pageSize >= 1 &&
-      pageSize <= 50
-    ) {
-      const total = Number(value.total);
-      descriptor.continuation = {
-        api: value.api,
-        params: value.params,
-        page,
-        pageSize,
-        ...(Number.isInteger(total) && total >= 0 ? { total } : {}),
-      };
-    }
+    const continuation = parseContinuation(value);
+    if (continuation) descriptor.continuation = continuation;
     return descriptor;
   } catch {
     return null;
@@ -240,11 +250,45 @@ export function saveSession(session: FeedSession) {
   writeJson(`${STORAGE_PREFIX}${session.id}`, session);
 }
 
+// Stored data can be stale or corrupt. Only continue through the public list APIs.
+function validSource(source: FeedSourceDescriptor | undefined) {
+  if (
+    !source ||
+    typeof source.label !== "string" ||
+    !["list", "rail", "search", "direct", "browse"].includes(source.kind)
+  )
+    return false;
+  if (source.kind === "browse" && !source.browse) return false;
+  if (source.browse && !["market", "business", "tourism"].includes(source.browse.vertical))
+    return false;
+  const next = source.continuation;
+  return (
+    !next ||
+    (Number.isInteger(next.page) &&
+      Number.isInteger(next.pageSize) &&
+      Boolean(parseContinuation(next)))
+  );
+}
+
+function validRefs(refs: string[]) {
+  return (
+    Array.isArray(refs) &&
+    refs.length <= FEED_SESSION_LIMIT &&
+    refs.every((ref) => typeof ref === "string" && decodeRef(ref) !== null)
+  );
+}
+
 function isLiveSession(session: FeedSession | null, now: number): session is FeedSession {
   return Boolean(
     session &&
     session.v === 1 &&
-    Array.isArray(session.refs) &&
+    typeof session.id === "string" &&
+    /^[a-z0-9]{1,20}$/i.test(session.id) &&
+    validRefs(session.refs) &&
+    validSource(session.source) &&
+    (session.returnUrl === null || safeReturnUrl(session.returnUrl) === session.returnUrl) &&
+    (session.nextPage === null || (Number.isInteger(session.nextPage) && session.nextPage > 0)) &&
+    Number.isFinite(session.createdAt) &&
     now - session.createdAt <= FEED_SESSION_TTL_MS
   );
 }
@@ -283,7 +327,7 @@ export function startSession(current: FeedRef, ctx: string | null, now = Date.no
   const recent = readJson<{ ref: string; id: string; at: number; notice: "expired" | null }>(
     RECENT_KEY
   );
-  const recentRef = recent ? decodeRef(recent.ref) : null;
+  const recentRef = typeof recent?.ref === "string" ? decodeRef(recent.ref) : null;
   if (recent && recentRef && sameRef(recentRef, current) && now - recent.at <= RECENT_TTL_MS) {
     const stored = readJson<FeedSession>(`${STORAGE_PREFIX}${recent.id}`);
     if (isLiveSession(stored, now)) {
@@ -300,9 +344,15 @@ export function startSession(current: FeedRef, ctx: string | null, now = Date.no
   } catch {
     // Ignore.
   }
-  const pendingRef = pending ? decodeRef(pending.ref) : null;
+  const pendingRef = typeof pending?.ref === "string" ? decodeRef(pending.ref) : null;
   const fromClick =
-    pending && pendingRef && now - pending.at <= PENDING_TTL_MS && sameRef(pendingRef, current);
+    pending &&
+    pendingRef &&
+    now - pending.at <= PENDING_TTL_MS &&
+    sameRef(pendingRef, current) &&
+    validSource(pending.source) &&
+    validRefs(pending.refs) &&
+    pending.refs.includes(pending.ref);
 
   const session: FeedSession = fromClick
     ? {
@@ -311,11 +361,7 @@ export function startSession(current: FeedRef, ctx: string | null, now = Date.no
         createdAt: now,
         source: pending.source,
         returnUrl: safeReturnUrl(pending.returnUrl),
-        refs: pending.refs
-          .map(decodeRef)
-          .filter((ref): ref is FeedRef => Boolean(ref))
-          .slice(0, FEED_SESSION_LIMIT)
-          .map(encodeRef),
+        refs: pending.refs,
         nextPage: pending.source.continuation ? pending.source.continuation.page + 1 : null,
         directLoaded: false,
         terminal: null,

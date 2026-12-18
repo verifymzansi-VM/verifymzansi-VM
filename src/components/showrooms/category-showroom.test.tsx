@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CategoryShowroom, ShowroomDeck } from "./category-showroom";
+import { browseFromListUrl, listHrefForBrowse } from "@/lib/feed/video-mode";
 import { CATEGORY_SHOWROOMS } from "./category-showroom-content";
 
 const { mockLoadShowroomItems } = vi.hoisted(() => ({
@@ -24,6 +25,24 @@ vi.mock("./category-showroom-deck", () => ({
 }));
 
 describe("CategoryShowroom", () => {
+  it("groups three quick filters under each Tourism & Events link", () => {
+    render(<CategoryShowroom vertical="tourism" />);
+    for (const group of CATEGORY_SHOWROOMS.tourism.chips) {
+      const links = within(screen.getByRole("list", { name: group.label })).getAllByRole("link");
+      expect(links).toHaveLength(3);
+      for (const link of links) {
+        const url = new URL(link.getAttribute("href")!, "https://example.test");
+        expect(url.hash).toBe("#listings");
+        const browse = browseFromListUrl(url.pathname, url.searchParams);
+        expect(browse?.kind).toBe(group.label === "Tourism" ? "stays" : "events");
+        expect(listHrefForBrowse(browse!)).toBe(url.pathname + url.search);
+      }
+      expect(links.map((link) => link.getAttribute("href"))).toEqual(
+        group.shortcuts.map((item) => item.href)
+      );
+    }
+  });
+
   it.each(["market", "business", "tourism"] as const)(
     "welcomes a first-time visitor to %s with its own scene and wording",
     (vertical) => {

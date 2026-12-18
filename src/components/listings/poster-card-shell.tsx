@@ -326,6 +326,36 @@ export function PosterCardShell({
   );
   const mediaFallback = <CardMediaPlaceholder />;
 
+  const media = normalizedMediaUrl ? (
+    <VideoCardPlayer
+      src={normalizedMediaUrl}
+      isVideo={hasVideo}
+      posterUrl={normalizedPosterUrl}
+      alt={mediaAlt || title}
+      sizes={immersive ? "(max-width: 640px) 50vw, 296px" : mediaSizes}
+      mode={videoMode ?? "hover"}
+      fitStrategy={effectiveFitStrategy}
+      containerAspectRatio={frame.aspectRatio}
+      muteControlVisibility={hasVideo ? "always" : "hidden"}
+      hoverScale={!hasVideo}
+      mediaClassName={
+        hasVideo ? undefined : "transition-transform duration-700 group-hover:scale-[1.03]"
+      }
+      priority={priority}
+      focalX={focalX}
+      focalY={focalY}
+      mediaWidth={mediaWidth}
+      mediaHeight={mediaHeight}
+      onEnded={onVideoEnded}
+      showPlaybackControl={showPlaybackControl}
+      stickyAutoplay={stickyAutoplay}
+      feedPlaybackActive={feedPlaybackActive}
+      deferVideoLoadUntilPlay={deferVideoLoadUntilPlay}
+      disableNativeDrag={disableNativeDrag}
+      fallback={mediaFallback}
+    />
+  ) : null;
+
   const cardInner = (
     <Card
       className={cardClassName}
@@ -345,43 +375,17 @@ export function PosterCardShell({
           immersive ? "aspect-[9/16] rounded-[20px]" : frame.aspectClassName
         )}
       >
-        {normalizedMediaUrl ? (
+        {hasVideo && media ? (
           <VideoViewTracker
             href={href}
             targetType={viewTarget?.type}
             targetId={viewTarget?.id}
             surface={viewSurface}
           >
-            <VideoCardPlayer
-              src={normalizedMediaUrl}
-              isVideo={hasVideo}
-              posterUrl={normalizedPosterUrl}
-              alt={mediaAlt || title}
-              sizes={immersive ? "(max-width: 640px) 50vw, 296px" : mediaSizes}
-              mode={videoMode ?? "hover"}
-              fitStrategy={effectiveFitStrategy}
-              containerAspectRatio={frame.aspectRatio}
-              muteControlVisibility={hasVideo ? "always" : "hidden"}
-              hoverScale={!hasVideo}
-              mediaClassName={
-                hasVideo ? undefined : "transition-transform duration-700 group-hover:scale-[1.03]"
-              }
-              priority={priority}
-              focalX={focalX}
-              focalY={focalY}
-              mediaWidth={mediaWidth}
-              mediaHeight={mediaHeight}
-              onEnded={onVideoEnded}
-              showPlaybackControl={showPlaybackControl}
-              stickyAutoplay={stickyAutoplay}
-              feedPlaybackActive={feedPlaybackActive}
-              deferVideoLoadUntilPlay={deferVideoLoadUntilPlay}
-              disableNativeDrag={disableNativeDrag}
-              fallback={mediaFallback}
-            />
+            {media}
           </VideoViewTracker>
         ) : (
-          <div className="absolute inset-0">{mediaFallback}</div>
+          (media ?? <div className="absolute inset-0">{mediaFallback}</div>)
         )}
 
         {/* Status badge — top-left corner of thumbnail */}

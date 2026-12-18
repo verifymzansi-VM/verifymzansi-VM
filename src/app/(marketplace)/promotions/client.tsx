@@ -31,7 +31,7 @@ import { getPromotionCategoryDisplayLabel } from "@/lib/utils/promotion-category
 import { triggerHaptic } from "@/lib/utils/haptics";
 import { cn } from "@/lib/utils";
 import { createLogger } from "@/lib/utils/logger";
-import { searchPagination } from "@/lib/foundation/search-depth";
+import { searchLastPage, searchPagination } from "@/lib/foundation/search-depth";
 
 const log = createLogger("PromotionsExplorer");
 
@@ -177,6 +177,7 @@ export function PromotionsExplorer() {
   const [reloadToken, setReloadToken] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
+  const pageNumber = Number(currentSearchParams.get("page"));
   const filters = useMemo(
     () => ({
       query: normalizeValue(currentSearchParams.get("q")),
@@ -190,9 +191,11 @@ export function PromotionsExplorer() {
         PromotionEventState | undefined,
       subcategory: normalizeValue(currentSearchParams.get("subcategory")),
       eventType: normalizeValue(currentSearchParams.get("event_type")),
-      page: Math.max(1, parseInt(currentSearchParams.get("page") || "1", 10)),
+      page: Number.isInteger(pageNumber)
+        ? Math.min(searchLastPage(24), Math.max(1, pageNumber))
+        : 1,
     }),
-    [currentSearchParams]
+    [currentSearchParams, pageNumber]
   );
 
   const updateFilters = useCallback(
@@ -342,7 +345,8 @@ export function PromotionsExplorer() {
 
   /* ── Data fetching ── */
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
 
     async function loadData() {
       setLoading(true);
@@ -374,16 +378,24 @@ export function PromotionsExplorer() {
         const loadTourism = async () => {
           const res = await fetch(`/api/businesses?${tourismParams.toString()}`, {
             cache: "no-store",
+            signal,
           });
-          const payload = (await res.json().catch(() => ({}))) as BusinessesResponse;
-          return { ok: res.ok, payload };
+          const payload = (await res.json().catch(() => null)) as BusinessesResponse | null;
+          return { ok: res.ok && Array.isArray(payload?.businesses), payload: payload ?? {} };
         };
         const loadEvents = async () => {
           const res = await fetch(`/api/promotions?${eventParams.toString()}`, {
             cache: "no-store",
+            signal,
           });
-          const payload = (await res.json().catch(() => ({}))) as PromotionsResponse;
-          return { ok: res.ok, payload };
+          const payload = (await res.json().catch(() => null)) as PromotionsResponse | null;
+          return {
+            ok:
+              res.ok &&
+              Array.isArray(payload?.promotions) &&
+              (payload.businesses == null || Array.isArray(payload.businesses)),
+            payload: payload ?? {},
+          };
         };
 
         const [tourismResult, eventsResult] = await Promise.all([
@@ -391,7 +403,7 @@ export function PromotionsExplorer() {
           activeTab === "tourism" ? null : loadEvents(),
         ]);
 
-        if (!active) return;
+        if (signal.aborted) return;
 
         setTourismResponse(
           tourismResult?.ok
@@ -412,9 +424,9 @@ export function PromotionsExplorer() {
               }
         );
         if (tourismResult && !tourismResult.ok) {
-          setError(tourismResult.payload.error || "Failed to load tourism businesses.");
+          setError("Failed to load tourism businesses.");
         } else if (eventsResult && !eventsResult.ok) {
-          setError(eventsResult.payload.error || "Failed to load events.");
+          setError("Failed to load events.");
         }
 
         // The post viewer continues through one feed, so the mixed view has no source.
@@ -437,7 +449,7 @@ export function PromotionsExplorer() {
 
         setLoading(false);
       } catch (loadError) {
-        if (!active) return;
+        if (signal.aborted) return;
         log.error("Tourism & Events fetch threw", {
           message: loadError instanceof Error ? loadError.message : String(loadError),
         });
@@ -448,9 +460,7 @@ export function PromotionsExplorer() {
 
     void loadData();
 
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [activeTab, filters, reloadToken]);
 
   /* ── Events data maps ── */
@@ -641,7 +651,7 @@ export function PromotionsExplorer() {
             <p className="text-sm text-muted-foreground" aria-live="polite" role="status">
               {loading ? (
                 loadingLabel
-              ) : (
+              ) : error ? null : (
                 <>
                   <span className="font-medium text-foreground">{total}</span> {resultNoun} found
                 </>

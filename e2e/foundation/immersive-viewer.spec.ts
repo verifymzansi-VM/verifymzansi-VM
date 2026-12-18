@@ -59,6 +59,20 @@ for (const [width, height] of dimensions) {
         );
         const profileNavigation = page.getByRole("navigation", { name: "Move between profiles" });
         await expect(profileNavigation).toHaveText("");
+        const gaps = await profileNavigation.evaluate((nav) => {
+          const [up, down] = [...nav.querySelectorAll("button")].map((button) =>
+            button.getBoundingClientRect()
+          );
+          const actions = nav
+            .closest(".viewer-rail")!
+            .querySelector(".viewer-actions")!
+            .getBoundingClientRect();
+          return [down.top - up.bottom, actions.top - down.bottom];
+        });
+        for (const gap of gaps) {
+          expect(gap).toBeGreaterThanOrEqual(4);
+          expect(gap).toBeLessThanOrEqual(16);
+        }
         await expect(page.getByText("Auto media", { exact: true })).toHaveCount(0);
         for (const label of ["Previous profile", "Next profile"]) {
           const circle = await profileNavigation
