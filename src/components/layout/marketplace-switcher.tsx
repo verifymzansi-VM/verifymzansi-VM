@@ -71,7 +71,7 @@ export function MarketplaceSwitcher() {
             aria-label={tab.label}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "header-action inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold leading-none lg:min-h-0 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 lg:min-w-0 lg:flex-none lg:gap-1.5 lg:px-4 lg:py-2 2xl:max-[1519px]:px-3 lg:text-sm",
+              "header-action inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 max-[350px]:px-1 py-1.5 text-xs font-semibold leading-none lg:min-h-0 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 lg:min-w-0 lg:flex-none lg:gap-1.5 lg:px-4 lg:py-2 2xl:max-[1519px]:px-3 lg:text-sm",
               isActive
                 ? tab.activeClass
                 : cn("text-muted-foreground hover:text-foreground", tab.hoverClass)

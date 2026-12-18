@@ -15,7 +15,6 @@ import dynamic from "next/dynamic";
 import { PostDetailLoading } from "@/components/immersive/post-detail-loading";
 import { IMMERSIVE_MIN_WIDTH_QUERY } from "@/lib/feed/session";
 import type { FeedSlide } from "@/lib/feed/types";
-import { trackContentViewAfterDwell } from "@/lib/views/content-views";
 
 // Loaded only on desktop; a failed download falls back to the classic page.
 const ImmersiveViewer = dynamic(
@@ -63,6 +62,7 @@ function pageShell(): HTMLElement | null {
  */
 /** The viewer is never the suppressed classic page. */
 const notSuppressed = () => false;
+const suppressed = () => true;
 
 export function ImmersiveDetailGate({
   initialSlide,
@@ -79,11 +79,10 @@ export function ImmersiveDetailGate({
     () => typeof window !== "undefined" && window.matchMedia(IMMERSIVE_MIN_WIDTH_QUERY).matches
   );
   const fellBack = useRef(false);
-  // Cancels the classic page's pending view when the page is left first.
-  const cancelView = useRef<(() => void) | null>(null);
-  useEffect(() => () => cancelView.current?.(), []);
-  const isSuppressed = useCallback(() => desktopAtStart && !fellBack.current, [desktopAtStart]);
   const [mode, setMode] = useState<Mode>("pending");
+  // Changing the getter wakes the classic player when the window becomes narrow.
+  const isSuppressed =
+    mode === "immersive" || (mode === "pending" && desktopAtStart) ? suppressed : notSuppressed;
   const activeHref = useRef(initialSlide.href);
 
   useIsomorphicLayoutEffect(() => {
@@ -103,7 +102,11 @@ export function ImmersiveDetailGate({
   useEffect(() => {
     const query = window.matchMedia(IMMERSIVE_MIN_WIDTH_QUERY);
     function onChange() {
-      if (query.matches) return;
+      if (fellBack.current) return;
+      if (query.matches) {
+        setMode("immersive");
+        return;
+      }
       // Narrowing the window: show the classic page of the post on screen,
       // never the stale page of the post that was opened first.
       const current = `${window.location.pathname}`;
@@ -135,16 +138,9 @@ export function ImmersiveDetailGate({
     fellBack.current = true;
     wrapperRef.current?.classList.remove("min-h-[200vh]");
     classicRef.current?.removeAttribute("hidden");
+    // The classic page's own view hook resumes with the player.
     setMode("classic");
-    // The classic page counts once it has been visible for two seconds.
-    cancelView.current?.();
-    cancelView.current = trackContentViewAfterDwell({
-      type: initialSlide.targetType,
-      id: initialSlide.id,
-      source: "page",
-      surface: "detail",
-    });
-  }, [initialSlide]);
+  }, []);
 
   return (
     <ClassicSuppressionProvider value={isSuppressed}>

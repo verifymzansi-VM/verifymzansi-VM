@@ -7,6 +7,8 @@ import {
   feedSourceAttribute,
   parseSourceAttribute,
   safeReturnUrl,
+  saveSession,
+  readBrowseSession,
   startSession,
 } from "./session";
 
@@ -77,6 +79,7 @@ describe("safeReturnUrl", () => {
   it("only allows same-site paths", () => {
     expect(safeReturnUrl("/mzansi-market?page=2")).toBe("/mzansi-market?page=2");
     expect(safeReturnUrl("//evil.example")).toBeNull();
+    expect(safeReturnUrl("/\t/other.example")).toBeNull();
     expect(safeReturnUrl("https://evil.example")).toBeNull();
     expect(safeReturnUrl("/\\evil")).toBeNull();
   });
@@ -135,6 +138,36 @@ describe("startSession", () => {
     const resumed = startSession({ kind: "l", id: ids[2] }, session.id, Date.now() + 60_000);
     expect(resumed.resumed).toBe(true);
     expect(resumed.session.id).toBe(session.id);
+  });
+
+  it("drops stale or malformed session data on desktop and in Video mode", () => {
+    const current = { kind: "l", id: ids[0] } as const;
+    const { session } = startSession(current, null);
+    saveSession({ ...session, returnUrl: "https://other.example" });
+    expect(startSession(current, session.id).session.returnUrl).toBeNull();
+    sessionStorage.setItem(
+      "vm:feed:broken",
+      JSON.stringify({ ...session, source: null, refs: [null] })
+    );
+    expect(readBrowseSession("broken")).toBeNull();
+    expect(startSession(current, "broken").resumed).toBe(false);
+    sessionStorage.setItem(
+      "vm:feed:badlist",
+      JSON.stringify({
+        ...session,
+        source: {
+          kind: "list",
+          label: "Test",
+          continuation: {
+            api: "https://other.example",
+            page: 1,
+            pageSize: 24,
+            params: "",
+          },
+        },
+      })
+    );
+    expect(startSession(current, "badlist").resumed).toBe(false);
   });
 
   it("explains a missing or expired session and starts fresh from the post", () => {

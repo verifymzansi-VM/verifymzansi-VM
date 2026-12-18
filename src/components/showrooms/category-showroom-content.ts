@@ -10,6 +10,7 @@ export interface CategoryShowroomChip {
   label: string;
   /** The list page with this filter set, ending at the listings. */
   href: string;
+  shortcuts?: { label: string; href: string }[];
 }
 
 export interface CategoryShowroomContent {
@@ -96,8 +97,22 @@ export const CATEGORY_SHOWROOMS = {
     intro:
       "Stays, experiences, venues and live events across South Africa, from hosts and organisers whose ID we've reviewed.",
     chips: [
-      chip("/tourism-events", "Tourism", "tab=tourism"),
-      chip("/tourism-events", "Events", "tab=events"),
+      {
+        ...chip("/tourism-events", "Tourism", "tab=tourism"),
+        shortcuts: [
+          chip("/tourism-events", "Hotels", "tab=tourism&subcategory=hotel_resort"),
+          chip("/tourism-events", "Guest houses", "tab=tourism&subcategory=guest_house_bnb"),
+          chip("/tourism-events", "Car rentals", "tab=tourism&subcategory=car_rental_tourism"),
+        ],
+      },
+      {
+        ...chip("/tourism-events", "Events", "tab=events"),
+        shortcuts: [
+          chip("/tourism-events", "Concerts", "tab=events&event_type=festival_concert"),
+          chip("/tourism-events", "Markets", "tab=events&event_type=market_expo"),
+          chip("/tourism-events", "Sports", "tab=events&event_type=sports_event"),
+        ],
+      },
     ],
     browseLabel: "Browse tourism & events",
     exploreLabel: "Explore tourism & events",

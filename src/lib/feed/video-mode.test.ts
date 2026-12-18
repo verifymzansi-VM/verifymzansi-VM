@@ -52,6 +52,16 @@ describe("Video mode entry from a list", () => {
     expect(browseFromListUrl("/promotions/events", params(""))?.kind).toBe("events");
   });
 
+  it.each([
+    ["tab=tourism", "stays", null, null],
+    ["tab=tourism&subcategory=guest_house_bnb", "stays", "guest_house_bnb", null],
+    ["tab=events&event_type=festival_concert", "events", null, "festival_concert"],
+  ])("keeps %s on entry and return", (search, kind, category, eventType) => {
+    const browse = browseFromListUrl("/tourism-events", params(search!))!;
+    expect(browse).toMatchObject({ kind, category, eventType });
+    expect(listHrefForBrowse(browse)).toBe(`/tourism-events?${search}`);
+  });
+
   it("opens the remembered section from home and other pages", () => {
     expect(browseFromListUrl("/", params("category=vehicles"))).toBeNull();
     expect(videoModeHref(null)).toBe("/video-mode");

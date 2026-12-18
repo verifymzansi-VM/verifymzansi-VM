@@ -596,6 +596,13 @@
     width: calc(var(--category-deck-card) * 2.64 + 96px);
   }
 
+  /* Keep room for the two rows of shortcuts on small laptops. */
+  @media (min-width: 1024px) and (max-width: 1120px) {
+    [data-category-theme="tourism"] .category-deck {
+      --category-deck-card: clamp(156px, calc(36vw - 213px), 190px);
+    }
+  }
+
   @media (min-width: 1280px) {
     .category-deck {
       --category-deck-card: 220px;

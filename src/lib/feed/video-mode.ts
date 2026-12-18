@@ -50,8 +50,12 @@ export function browseFromListUrl(pathname: string, search: URLSearchParams): Fe
       pathname.startsWith("/promotions/events") ||
       search.get("tab") === "events" ||
       search.get("type") === "event";
-    if (events) candidates.push(["kind", "events"]);
-    candidates.push(["category", search.get("subcategory")]);
+    if (events) {
+      candidates.push(["kind", "events"], ["eventType", search.get("event_type")]);
+    } else {
+      if (search.get("tab") === "tourism") candidates.push(["kind", "stays"]);
+      candidates.push(["category", search.get("subcategory")]);
+    }
   }
 
   const params = new URLSearchParams({ v: vertical });
@@ -74,8 +78,13 @@ export function listHrefForBrowse(browse: FeedBrowse) {
   if (browse.province) params.set("province", browse.province);
   if (browse.query) params.set("q", browse.query);
   if (browse.vertical === "tourism") {
-    if (browse.kind === "events") params.set("tab", "events");
-    if (browse.category) params.set("subcategory", browse.category);
+    if (browse.kind === "events" || browse.eventType) {
+      params.set("tab", "events");
+      if (browse.eventType) params.set("event_type", browse.eventType);
+    } else if (browse.kind === "stays" || browse.category) {
+      params.set("tab", "tourism");
+      if (browse.category) params.set("subcategory", browse.category);
+    }
   } else if (browse.category) {
     params.set("category", browse.category);
   }

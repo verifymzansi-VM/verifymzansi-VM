@@ -55,6 +55,30 @@ const readFrames = (slides: Locator) =>
 test.use({ serviceWorkers: "block" });
 
 test.describe("area showrooms", () => {
+  for (const area of areas.filter((item) => item.hasShowroomPosts)) {
+    test(`${area.name} Explore keeps profile controls above the site header`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "This smoke runs in Chromium only.");
+      await page.goto(area.path);
+      await page
+        .getByTestId("category-showroom")
+        .getByRole("link", { name: /^Explore /i })
+        .click();
+      const viewer = page.locator('[aria-roledescription="post viewer"]');
+      const close = viewer.getByRole("button", { name: "Close viewer" });
+      await expect(close).toBeVisible();
+      // A visible button can still be painted over by the inert page underneath.
+      const layers = await viewer.evaluate((el) => ({
+        viewer: Number(getComputedStyle(el).zIndex),
+        header: Number(getComputedStyle(document.querySelector("header")!).zIndex),
+      }));
+      expect(layers.viewer).toBeGreaterThan(layers.header);
+      await close.click();
+      await expect(page.getByTestId("category-showroom")).toBeVisible();
+    });
+  }
+
   for (const area of areas) {
     test(`${area.name} welcomes visitors without filling the screen`, async ({
       page,
