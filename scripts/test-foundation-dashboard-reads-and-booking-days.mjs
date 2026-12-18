@@ -44,12 +44,14 @@ await runTwoAdminUpdateCheck(
   async ({ database, check, kit, world }) => {
     const { q, json, fails, member, service, steps, index } = kit;
     // 10:00 South African time on the next given ISO weekday (1 Monday .. 7
-    // Sunday) at least two days ahead: always inside the 30-day window.
+    // Sunday) within the 30-day window. Skip holidays so the Saturday case
+    // always tests a working day, even over Christmas and New Year.
     const nextDay = (isodow) =>
       `(select (d + time '10:00') at time zone 'Africa/Johannesburg' from generate_series(
         (now() at time zone 'Africa/Johannesburg')::date + 2,
-        (now() at time zone 'Africa/Johannesburg')::date + 8, interval '1 day') g(d)
-        where extract(isodow from d) = ${isodow} limit 1)`;
+        (now() at time zone 'Africa/Johannesburg')::date + 29, interval '1 day') g(d)
+        where extract(isodow from d) = ${isodow} and not internal.is_sa_public_holiday(d::date)
+        order by d limit 1)`;
 
     q(`create or replace function vmtest.media(p_owner uuid) returns uuid language plpgsql as $$
       declare oid uuid:=gen_random_uuid(); begin

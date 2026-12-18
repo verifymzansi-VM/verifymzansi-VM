@@ -59,7 +59,7 @@ test.describe("area showrooms", () => {
     test(`${area.name} Explore keeps profile controls above the site header`, async ({
       page,
     }, testInfo) => {
-      test.skip(testInfo.project.name !== "chromium", "Desktop Explore uses a fine pointer.");
+      test.skip(testInfo.project.name !== "chromium", "This smoke runs in Chromium only.");
       await page.goto(area.path);
       await page
         .getByTestId("category-showroom")
