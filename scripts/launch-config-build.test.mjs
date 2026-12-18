@@ -28,7 +28,7 @@ const production = {
 const staging = {
   ...production,
   ENVIRONMENT: "staging",
-  NEXT_PUBLIC_SUPABASE_URL: "https://stbcjtfbgjrymvdrmixg.supabase.co",
+  NEXT_PUBLIC_SUPABASE_URL: "https://elffcygxzknhwrrsconq.supabase.co",
 };
 /** What scripts/foundation-e2e.mjs build sees. */
 const localCopy = {
