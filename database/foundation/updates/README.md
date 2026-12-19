@@ -10889,4 +10889,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
 - `20261216180000_dashboard_reads_and_booking_days.sql`: pending
 - `20261218161908_align_helper_permissions.sql`: pending
 
+- `20261219110927_pending_post_corrections.sql`: pending
+
 <!-- applied-register:end -->

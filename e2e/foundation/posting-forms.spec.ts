@@ -121,13 +121,17 @@ async function enterPostingForm(page: Page, firstField: Locator) {
 async function expectSubmitted(page: Page, title: string, area: string) {
   await expect(page.getByRole("heading", { name: "Submitted" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Our team reviews every post before it goes live.")).toBeVisible();
-  // The link opens My posts at the new post's card.
+  // The status opens My posts and the preview opens the owner-only page.
   const href = await page
     .getByRole("link")
     .filter({ hasText: title })
     .filter({ hasText: "In review" })
     .getAttribute("href");
-  expect(href?.startsWith(`/dashboard/listings?area=${area}&tab=pending#post-`)).toBe(true);
+  expect(href).toBe(`/dashboard/listings?area=${area}&tab=pending`);
+  await expect(page.getByRole("link", { name: "Preview your post" })).toHaveAttribute(
+    "href",
+    /^\/dashboard\/listings\/preview\/[a-f0-9-]+$/
+  );
 }
 
 /** Ticks the posting-terms box when the form shows it (accepted terms may hide it). */
@@ -224,7 +228,7 @@ test("a market listing is submitted through its form, then edited", async ({ pag
   expect(saved).toMatchObject({ kind: "listing", area: "market" });
   expect(saved.status).not.toBe("live");
 
-  // A post waiting for review cannot be edited (foundation rule); once a
+  // Once a
   // moderator approves it, an edit goes back to review while the live post
   // keeps showing the approved version.
   try {

@@ -17,7 +17,7 @@ export interface UploadSlot {
 export interface UploadProgressValue {
   percent: number;
   phase?: "preparing" | "uploading";
-  /** While a video converts: about how many seconds are left (null: not known yet). */
+  /** Seconds left in the current phase (null: not known yet). */
   secondsLeft?: number | null;
 }
 
@@ -83,14 +83,14 @@ function computeShown(
     if (previous && previous.phase === phase && previous.percent > percent) {
       percent = previous.percent;
     }
-    // The slowest video still converting sets the slot's estimate.
+    // Show the slowest active file in this phase, excluding completed transfers.
     const left = reported
-      .filter(([, part]) => part.phase === "preparing" && part.secondsLeft != null)
+      .filter(([, part]) => part.phase === phase && part.secondsLeft != null && part.percent < 100)
       .map(([, part]) => part.secondsLeft as number);
     shown[slot] = {
       percent,
       phase,
-      ...(phase === "preparing" && left.length ? { secondsLeft: Math.max(...left) } : {}),
+      ...(phase && percent < 100 && left.length ? { secondsLeft: Math.max(...left) } : {}),
     };
   }
   return shown;
@@ -251,10 +251,13 @@ export function UploadProgressPanel({ slots, visible, progress }: UploadProgress
                   </span>
                 </div>
               )}
-              {current?.phase === "preparing" && current.secondsLeft != null && (
+              {current?.secondsLeft != null && current.percent < 100 && (
                 // Hidden from screen readers for the same reason as the number above.
                 <p className="mt-1 text-xs text-muted-foreground" aria-hidden="true">
                   {timeLeftLabel(current.secondsLeft)}
+                  {current.phase === "uploading"
+                    ? " to upload, then we check the video."
+                    : " to convert."}
                 </p>
               )}
             </div>

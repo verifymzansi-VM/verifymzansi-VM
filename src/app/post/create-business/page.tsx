@@ -163,7 +163,7 @@ const STEPS: PostFormStep[] = [
     description: "Where and how you serve customers",
   },
   { label: "Contact & opening hours", icon: Phone, description: "How customers get in touch" },
-  { label: "Photos & review", icon: Camera, description: "Check what customers will see" },
+  { label: "Media & review", icon: Camera, description: "Check what customers will see" },
 ];
 
 /** Draft fields added after BusinessDraftData; older drafts lack them. */
@@ -1929,7 +1929,7 @@ function CreateBusinessContent() {
 
                 {step === 1 && (
                   <div className="space-y-6">
-                    <PostFormSection title="Location & customer access">
+                    <PostFormSection title="Customer visits and service area">
                       <CustomerAccessFields
                         storeNumber={storeNumber}
                         onStoreNumberChange={setStoreNumber}
@@ -2097,7 +2097,7 @@ function CreateBusinessContent() {
                   <div className="space-y-6">
                     <PostFormSection
                       title="Photos and video"
-                      description="Your first photo is the cover on cards."
+                      description="Your first photo is the cover. For video only, choose a cover frame below."
                     >
                       <MediaLimitsLine />
                       <div id="business-gallery" className="space-y-2 rounded-lg">

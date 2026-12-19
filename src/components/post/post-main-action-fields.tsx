@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { PostLabel } from "@/components/post/post-label";
 import {
   AREA_ACTIONS,
-  defaultMainAction,
   isAreaAction,
   mainActionAvailable,
   mainActionLabel,
@@ -94,7 +93,7 @@ export function MainActionFields({
     chosen && !mainActionAvailable(chosen, withOwnLinks(value, channels))
       ? mainActionNeeds(chosen)
       : null;
-  const suggested = defaultMainAction(area, category);
+  const suggested = shownMainAction(area, category, null, withOwnLinks(value, channels));
   const business = area === "business";
 
   return (

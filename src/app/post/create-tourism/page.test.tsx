@@ -701,12 +701,13 @@ describe("CreateTourismPage type switch behavior", () => {
     // Call uses the verified account number (shown masked); nothing is typed.
     expect(screen.queryByLabelText(/Phone number/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/WhatsApp Number/)).not.toBeInTheDocument();
-    // Every form starts with Call, WhatsApp and Message on.
-    expect(screen.getByRole("switch", { name: "Call" })).toBeChecked();
-    expect(screen.getByRole("switch", { name: "WhatsApp" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Call" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "WhatsApp" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Contact form" })).toBeChecked();
     expect(screen.getAllByText(/Your verified number 08/).length).toBe(2);
     expect(screen.queryByLabelText(/^Email/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Call" }));
+    fireEvent.click(screen.getByRole("switch", { name: "WhatsApp" }));
     // Attractions are fixed venues: no "How do visitors join" question.
     expect(screen.queryByText(/How do visitors join/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Street address"), {
@@ -735,7 +736,7 @@ describe("CreateTourismPage type switch behavior", () => {
     expect(body).not.toHaveProperty("email");
     expect(body.phone).toBe("0821234567");
     expect(body.whatsapp).toBe("0821234567");
-    expect(body.contact_methods).toEqual(["call", "whatsapp", "form"]);
+    expect(body.contact_methods).toEqual(["form", "call", "whatsapp"]);
     expect(body.category_details.tgcsa_grading).toBe("4_star");
     expect(body.category_details.minimum_stay_nights).toBe(2);
   });
@@ -1601,7 +1602,8 @@ describe("CreateTourismPage type switch behavior", () => {
     expect(screen.getByText("ID will be checked at the door")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    // Call, WhatsApp and Message start on; the inbox is switched off here.
+    fireEvent.click(screen.getByRole("switch", { name: "Call" }));
+    fireEvent.click(screen.getByRole("switch", { name: "WhatsApp" }));
     fireEvent.click(screen.getByRole("switch", { name: "Contact form" }));
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });

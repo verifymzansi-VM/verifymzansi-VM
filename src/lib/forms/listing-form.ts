@@ -124,11 +124,8 @@ export function validateListingAttributes(
   return errors;
 }
 
-/**
- * Every posting form starts with Call, WhatsApp and Message on; each can be
- * switched off. Business and Tourism call Message "form" (the inbox).
- */
-export const DEFAULT_CONTACT_METHODS = ["call", "whatsapp", "form"];
+/** Publishing a verified number requires an explicit choice. */
+export const DEFAULT_CONTACT_METHODS = ["form"];
 
 /** Market's Message is the private enquiry, always on whatever else the seller picks. */
 export const DEFAULT_LISTING_CONTACT_METHODS = DEFAULT_CONTACT_METHODS.map((method) =>

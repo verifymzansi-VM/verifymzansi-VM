@@ -657,7 +657,11 @@ export default function EditListingPage() {
         variant: "success",
       });
       setUploadStatuses((c) => ({ ...c, saving: "done" }));
-      router.push("/dashboard/listings");
+      router.push(
+        data?.pendingReview && data.editId === null
+          ? "/dashboard/listings?area=MZANSI_MARKET&updated=listing&review=pending&tab=pending"
+          : "/dashboard/listings"
+      );
     } catch (error: unknown) {
       const uploadFailure = getListingMediaUploadErrorState(error);
       if (uploadFailure) {

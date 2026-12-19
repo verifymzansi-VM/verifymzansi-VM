@@ -72,12 +72,8 @@ describe("post templates", () => {
       address: "",
       contactMethods: ["call", "in_app"],
     });
-    // Without saved methods, the shared default: Call, WhatsApp and the enquiry.
-    expect(formFieldsFromTemplate({ category: "electronics" }).contactMethods).toEqual([
-      "call",
-      "whatsapp",
-      "in_app",
-    ]);
+    // Without saved methods, only private enquiries are enabled.
+    expect(formFieldsFromTemplate({ category: "electronics" }).contactMethods).toEqual(["in_app"]);
   });
 
   it("summarises a card as section, category and number of details", () => {

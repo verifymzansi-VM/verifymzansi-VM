@@ -35,9 +35,8 @@ export function PostSubmittedScreen({
     headingRef.current?.focus();
     window.scrollTo({ top: 0 });
   }, []);
-  // My posts opens on "In review", where the new post is, marked by its anchor.
+  // Start at the top of My posts so the sticky header never covers the heading.
   const reviewHref = `/dashboard/listings?area=${area}&tab=pending`;
-  const postHref = postId ? `${reviewHref}#post-${postId}` : reviewHref;
   return (
     <section
       aria-labelledby="post-submitted-title"
@@ -60,7 +59,7 @@ export function PostSubmittedScreen({
         </p>
       </div>
       <Link
-        href={postHref}
+        href={reviewHref}
         className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border px-4 py-3 text-left hover:bg-muted/50"
       >
         <span className="min-w-0 truncate font-semibold text-foreground">{postTitle}</span>
@@ -70,10 +69,10 @@ export function PostSubmittedScreen({
       </Link>
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
         <Link
-          href={postHref}
+          href={postId ? "/dashboard/listings/preview/" + postId : reviewHref}
           className="inline-flex h-11 items-center justify-center rounded-full bg-brand-green-700 px-6 text-sm font-semibold text-white hover:bg-brand-green-800"
         >
-          {postId ? "View your post" : "Go to My posts"}
+          {postId ? "Preview your post" : "Go to My posts"}
         </Link>
         <Link
           href="/post/create"

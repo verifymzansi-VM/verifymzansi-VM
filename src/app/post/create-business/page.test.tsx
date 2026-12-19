@@ -248,7 +248,7 @@ describe("CreateBusinessPage", () => {
       target: { value: "Johannesburg" },
     });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
-    expect(screen.getByRole("switch", { name: "Call" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Call" })).not.toBeChecked();
   }
 
   async function completeLocationStep() {
@@ -325,7 +325,7 @@ describe("CreateBusinessPage", () => {
       target: { value: "Johannesburg" },
     });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
-    expect(screen.getByRole("switch", { name: "Call" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Call" })).not.toBeChecked();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
   }
 
@@ -1135,9 +1135,10 @@ describe("CreateBusinessPage", () => {
     await completeAccessStep();
     expect(screen.queryByLabelText(/Phone Number/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Your verified number 08/).length).toBe(2);
-    // Every form starts with Call, WhatsApp and Message on; WhatsApp is switched off.
+    // Only opt in to calls.
     expect(screen.getByRole("switch", { name: "VerifyMzansi inbox" })).toBeChecked();
-    fireEvent.click(screen.getByRole("switch", { name: "WhatsApp" }));
+    expect(screen.getByRole("switch", { name: "WhatsApp" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("switch", { name: "Call" }));
     expect(screen.getByText("Enquiries arrive in your account")).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
     acceptBusinessTerms();
@@ -1146,7 +1147,7 @@ describe("CreateBusinessPage", () => {
     });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
-    expect(payload.contact_methods).toEqual(["call", "form"]);
+    expect(payload.contact_methods).toEqual(["form", "call"]);
     expect(payload.phone).toBe("0821234567");
     expect(payload.whatsapp).toBeUndefined();
     expect(payload.slug).toMatch(/^nomsa-fashion-[a-z0-9]{4}$/);

@@ -127,7 +127,7 @@ describe("useUploadProgress", () => {
         progress={{ video: { phase: "preparing", percent: 40, secondsLeft: 72 } }}
       />
     );
-    expect(screen.getByText("About 1 min left")).toBeInTheDocument();
+    expect(screen.getByText("About 1 min left to convert.")).toBeInTheDocument();
     rerender(
       <UploadProgressPanel
         visible
@@ -140,10 +140,10 @@ describe("useUploadProgress", () => {
       <UploadProgressPanel
         visible
         slots={slots}
-        progress={{ video: { phase: "uploading", percent: 40 } }}
+        progress={{ video: { phase: "uploading", percent: 40, secondsLeft: 45 } }}
       />
     );
-    expect(screen.queryByText(/left$/)).not.toBeInTheDocument();
+    expect(screen.getByText(/About 45 s left to upload/)).toBeInTheDocument();
   });
 
   it("words the estimate in seconds (rounded up to 5) or minutes", () => {
