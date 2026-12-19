@@ -284,10 +284,10 @@ export function MemberInvitationsClient({
                 >
                   <div className="min-w-0 flex-1 basis-56">
                     <p className="break-all text-sm font-semibold text-foreground">{row.email}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                       <Badge variant={view.badge}>{view.label}</Badge>
                       <span>{view.dateLine}</span>
-                    </p>
+                    </div>
                   </div>
                   {view.canWithdraw && (
                     <Button
