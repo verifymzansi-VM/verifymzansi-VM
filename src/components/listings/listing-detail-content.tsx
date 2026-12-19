@@ -138,6 +138,70 @@ export interface ListingSellerBusiness {
   cipcCheckedAt: string | null;
 }
 
+export function SimilarListingsSection({
+  similarItems,
+  similarSellers = new Map<string, SimilarSellerRow>(),
+}: {
+  similarItems: SimilarListingRow[];
+  similarSellers?: Map<string, SimilarSellerRow>;
+}) {
+  if (similarItems.length === 0) return null;
+  return (
+    <div className="space-y-3 lg:col-span-2">
+      <div className="flex items-center justify-between">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-muted-foreground">Keep browsing</p>
+          <h2 className="font-display text-xl font-semibold">Similar listings</h2>
+        </div>
+        <Link
+          href="/mzansi-market"
+          className="text-sm font-medium text-brand-green hover:underline"
+        >
+          View all
+        </Link>
+      </div>
+      <div
+        className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(0,15rem))]"
+        data-feed-source={feedSourceAttribute({ kind: "rail", label: "Similar listings" })}
+      >
+        {similarItems.map((item) => {
+          const sellerRow = similarSellers.get(readOwnerId(item) ?? "");
+          const videoUrl = item.videos?.[0];
+          return (
+            <ListingCard
+              key={item.id}
+              id={item.id}
+              title={item.title}
+              price={item.price_cents ?? 0}
+              priceMode={item.price_mode}
+              negotiable={item.price_negotiable}
+              imageUrl={videoUrl || item.photos?.[0]}
+              posterUrl={item.video_thumbnail || item.photos?.[0] || undefined}
+              isVideo={Boolean(videoUrl)}
+              province={item.location_province}
+              city={item.location_city}
+              category={item.category}
+              attributes={item.attributes}
+              condition={item.condition ?? undefined}
+              createdAt={item.created_at}
+              ownerTrustLevel={
+                sellerRow ? computeTrustLevel(sellerRow.account_verification_status) : 0
+              }
+              viewCount={item.view_count ?? undefined}
+              featured={item.featured}
+              logoUrl={item.logo_url}
+              focalX={item.focal_x}
+              focalY={item.focal_y}
+              mediaWidth={item.media_width}
+              mediaHeight={item.media_height}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function ListingDetailContent({
   listing,
   seller,
@@ -462,59 +526,8 @@ export function ListingDetailContent({
 
           {similarListingsSlot !== undefined ? (
             similarListingsSlot
-          ) : showSimilarListings && similarItems.length > 0 ? (
-            <div className="space-y-3 lg:col-span-2">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold text-muted-foreground">Keep browsing</p>
-                  <h2 className="font-display text-xl font-semibold">Similar listings</h2>
-                </div>
-                <Link
-                  href="/mzansi-market"
-                  className="text-sm font-medium text-brand-green hover:underline"
-                >
-                  View all
-                </Link>
-              </div>
-              <div
-                className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(0,15rem))]"
-                data-feed-source={feedSourceAttribute({ kind: "rail", label: "Similar listings" })}
-              >
-                {similarItems.map((item) => {
-                  const sellerRow = similarSellers.get(readOwnerId(item) ?? "");
-                  const videoUrl = item.videos?.[0];
-                  return (
-                    <ListingCard
-                      key={item.id}
-                      id={item.id}
-                      title={item.title}
-                      price={item.price_cents ?? 0}
-                      priceMode={item.price_mode}
-                      negotiable={item.price_negotiable}
-                      imageUrl={videoUrl || item.photos?.[0]}
-                      posterUrl={item.video_thumbnail || item.photos?.[0] || undefined}
-                      isVideo={Boolean(videoUrl)}
-                      province={item.location_province}
-                      city={item.location_city}
-                      category={item.category}
-                      attributes={item.attributes}
-                      condition={item.condition ?? undefined}
-                      createdAt={item.created_at}
-                      ownerTrustLevel={
-                        sellerRow ? computeTrustLevel(sellerRow.account_verification_status) : 0
-                      }
-                      viewCount={item.view_count ?? undefined}
-                      featured={item.featured}
-                      logoUrl={item.logo_url}
-                      focalX={item.focal_x}
-                      focalY={item.focal_y}
-                      mediaWidth={item.media_width}
-                      mediaHeight={item.media_height}
-                    />
-                  );
-                })}
-              </div>
-            </div>
+          ) : showSimilarListings ? (
+            <SimilarListingsSection similarItems={similarItems} similarSellers={similarSellers} />
           ) : null}
         </div>
 

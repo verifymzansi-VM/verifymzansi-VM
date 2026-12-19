@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { publicPersonName } from "@/lib/account/public-name";
 import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import {
@@ -18,10 +17,9 @@ import { Footer } from "@/components/layout/footer";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import {
   ListingDetailContent,
+  SimilarListingsSection,
   type SimilarListingRow,
 } from "@/components/listings/listing-detail-content";
-import { ListingCard } from "@/components/listings/listing-card";
-import { feedSourceAttribute } from "@/lib/feed/session";
 import type { Metadata } from "next";
 import { normalizeOwnerRecord, normalizeOwnerRecords } from "@/lib/account/compat";
 import { ImmersiveDetailGate } from "@/components/immersive/immersive-detail-gate";
@@ -231,54 +229,13 @@ async function StreamedSimilarListings({
   })) as SimilarListingRow[];
 
   return (
-    <div className="space-y-3 lg:col-span-2">
-      <div className="flex items-center justify-between">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-muted-foreground">Keep browsing</p>
-          <h2 className="font-display text-xl font-semibold">Similar listings</h2>
-        </div>
-        <Link
-          href="/mzansi-market"
-          className="text-sm font-medium text-brand-green hover:underline"
-        >
-          View all
-        </Link>
-      </div>
-      <div
-        className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(0,15rem))]"
-        data-feed-source={feedSourceAttribute({ kind: "rail", label: "Similar listings" })}
-      >
-        {similarItems.map((item) => {
-          const videoUrl = item.videos?.[0];
-          return (
-            <ListingCard
-              key={item.id}
-              id={item.id}
-              title={item.title}
-              price={item.price_cents ?? 0}
-              priceMode={item.price_mode}
-              negotiable={item.price_negotiable}
-              imageUrl={videoUrl || item.photos?.[0]}
-              posterUrl={item.video_thumbnail || item.photos?.[0] || undefined}
-              isVideo={Boolean(videoUrl)}
-              province={item.location_province}
-              city={item.location_city}
-              category={item.category}
-              attributes={item.attributes}
-              condition={item.condition ?? undefined}
-              createdAt={item.created_at}
-              ownerTrustLevel={0}
-              viewCount={undefined}
-              featured={item.featured}
-              logoUrl={item.logo_url}
-              focalX={item.focal_x}
-              focalY={item.focal_y}
-              mediaWidth={item.media_width}
-              mediaHeight={item.media_height}
-            />
-          );
-        })}
-      </div>
-    </div>
+    <SimilarListingsSection
+      similarItems={similarItems.map((item) => ({
+        ...item,
+        view_count: null,
+        like_count: null,
+        viewer_has_liked: false,
+      }))}
+    />
   );
 }
