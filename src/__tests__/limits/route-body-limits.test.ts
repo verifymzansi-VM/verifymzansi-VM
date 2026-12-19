@@ -22,6 +22,7 @@ import { POST as billingInvoices } from "@/app/api/billing/invoices/route";
 import { POST as packageAddInvoice } from "@/app/api/billing/package-add-invoice/route";
 import { POST as packageInvoice } from "@/app/api/billing/package-invoice/route";
 import { POST as payInvoice } from "@/app/api/pay-invoice/route";
+import { POST as contactGeneral } from "@/app/api/contact/general/route";
 import { POST as cspReport } from "@/app/api/csp-report/route";
 import { POST as dsarSubmit } from "@/app/api/dsar/submit/route";
 import { POST as engagementLike } from "@/app/api/engagement/like/route";
@@ -262,6 +263,7 @@ const ROUTES: Array<[string, number, Route]> = [
     131072,
     (r) => handleRestoredPostMutation(r, "listings"),
   ],
+  ["LIM-APP-contact-general", 8192, contactGeneral],
   ["LIM-APP-internal-bindings-verify", 8192, bindingsVerify],
 ];
 

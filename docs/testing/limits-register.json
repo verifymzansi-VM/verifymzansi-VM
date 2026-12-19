@@ -21,6 +21,25 @@
       ]
     },
     {
+      "id": "LIM-APP-contact-general",
+      "title": "Request body cap for /api/contact/general",
+      "value": 8192,
+      "unit": "bytes",
+      "category": "size",
+      "enforcedAt": [
+        {
+          "file": "src/app/api/contact/general/route.ts",
+          "contains": "maxBytes: 8_192"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "src/__tests__/limits/route-body-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-admin-social-sharing",
       "title": "Shared rate limit for \"admin:social-sharing\"",
       "value": "60 per minute",

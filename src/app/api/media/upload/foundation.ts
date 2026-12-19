@@ -75,8 +75,8 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
     const shouldReserveBudget =
       !exceedsSingleUploadLimit &&
       (isRawVideo ||
-        (Number.isFinite(declaredHeaderBytes) &&
-          declaredHeaderBytes > MULTIPART_BUDGET_THRESHOLD_BYTES));
+        !Number.isFinite(declaredHeaderBytes) ||
+        declaredHeaderBytes > MULTIPART_BUDGET_THRESHOLD_BYTES);
     if (shouldReserveBudget) {
       const declared = parseDeclaredUploadBytes(rawContentLength, maxAllowedBytes);
       const release = reserveIsolateUploadBytes(declared);

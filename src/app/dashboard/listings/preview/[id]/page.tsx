@@ -25,12 +25,20 @@ export default async function PostPreview({ params }: { params: Promise<{ id: st
   if (!post || post.edit_of || post.status === "archived") notFound();
   const row = restoredOwnerPostRow(post, account.account_id);
   if (post.status !== "pending_moderation")
-    redirect(`/dashboard/listings?area=${row.area}#post-${id}`);
-  const held = row.videos.length ? (await readHeldVideos(api, [id])).get(id) : undefined;
-  const item = withHeldVideos(row, id, held);
+    redirect(`/dashboard/listings?area=${row.area}#post-${post.id}`);
+  const held = row.videos.length ? (await readHeldVideos(api, [post.id])).get(post.id) : undefined;
+  const item = withHeldVideos(row, post.id, held);
   const editor = { listing: "edit-listing", business: "edit-business", event: "edit-tourism" }[
     post.kind
   ];
+  const priceLabel =
+    item.price_cents == null
+      ? null
+      : item.price_cents === 0
+        ? post.kind === "event"
+          ? "Free entry"
+          : "Free"
+        : formatZAR(item.price_cents);
   return (
     <article className="mx-auto max-w-3xl space-y-5">
       <Link className="link-arrow" href={`/dashboard/listings?area=${item.area}&tab=pending`}>
@@ -52,7 +60,7 @@ export default async function PostPreview({ params }: { params: Promise<{ id: st
       <p className="text-muted-foreground">
         {[item.location_city, item.location_province].filter(Boolean).join(", ")}
       </p>
-      {item.price_cents != null && <p className="font-semibold">{formatZAR(item.price_cents)}</p>}
+      {priceLabel && <p className="font-semibold">{priceLabel}</p>}
       {item.video_status && <p role="status">{HELD_VIDEO_MESSAGES[item.video_status]}</p>}
       {item.videos.map((url, index) => (
         <video

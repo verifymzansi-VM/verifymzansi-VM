@@ -73,6 +73,7 @@ export function collectAppRouteBundles(
 /** The part of a route's client reference manifest the budget reads. */
 export type ClientReferenceManifest = {
   clientModules?: Record<string, { chunks?: unknown[] }>;
+  entryCSSFiles?: Record<string, Array<{ path?: unknown }>>;
 };
 
 /**
@@ -89,6 +90,53 @@ export function routeClientChunkFiles(manifest: ClientReferenceManifest): string
       if (typeof chunk !== "string" || !chunk.endsWith(".js")) continue;
       // Paths are URL-encoded (`app/listing/%5Bid%5D/...`); the files on disk are not.
       files.add(decodeURIComponent(chunk.replace(/^\/?_next\//, "").replace(/^\//, "")));
+    }
+  }
+  return [...files].sort();
+}
+
+/**
+ * Returns the suffix keys in `entryCSSFiles` that actually render for `route`:
+ * the root layout, every intermediate ancestor layout along `route`, and the
+ * route's own page entry. Excludes sibling pages/layouts (`src/app/page`,
+ * `src/app/(auth)/layout`, etc.) that Next.js includes in the shared manifest map.
+ */
+function routeCssManifestSuffixes(route: string): Set<string> {
+  const normalized = toPosixPath(route).replace(/^\/+/, "");
+  const parts = normalized.split("/").filter(Boolean);
+  const suffixes = new Set<string>(["/app/layout", `/app/${normalized}`]);
+  // Ancestor directories between `app/` and the final `page` segment.
+  for (let i = 1; i < parts.length; i += 1) {
+    suffixes.add(`/app/${parts.slice(0, i).join("/")}/layout`);
+  }
+  return suffixes;
+}
+
+/**
+ * Every render-blocking CSS file a route loads at start, as paths relative to
+ * `.next/`. Route-only stylesheets split out of `globals.css` only count on the
+ * routes whose layout chain or page entry actually imports them.
+ */
+export function routeEntryCssFiles(manifest: ClientReferenceManifest, route?: string): string[] {
+  const allowedSuffixes = route ? routeCssManifestSuffixes(route) : null;
+  const files = new Set<string>();
+  for (const [key, entries] of Object.entries(manifest.entryCSSFiles ?? {})) {
+    if (!Array.isArray(entries)) continue;
+    if (allowedSuffixes) {
+      const normalizedKey = toPosixPath(key);
+      let matches = false;
+      for (const suffix of allowedSuffixes) {
+        if (normalizedKey.endsWith(suffix)) {
+          matches = true;
+          break;
+        }
+      }
+      if (!matches) continue;
+    }
+    for (const entry of entries) {
+      const cssPath = entry?.path;
+      if (typeof cssPath !== "string" || !cssPath.endsWith(".css")) continue;
+      files.add(decodeURIComponent(cssPath.replace(/^\/?_next\//, "").replace(/^\//, "")));
     }
   }
   return [...files].sort();

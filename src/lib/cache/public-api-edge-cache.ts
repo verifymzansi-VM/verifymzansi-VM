@@ -95,15 +95,21 @@ export async function withPublicApiEdgeCache<T extends Response>(
   }
 
   const storeClone = response.clone();
-  const storeHeaders = new Headers(storeClone.headers);
-  storeHeaders.delete("set-cookie");
-  storeHeaders.set("x-origin-cache-control", cacheControl);
-  const toStore = new Response(storeClone.body, {
-    status: storeClone.status,
-    headers: storeHeaders,
-  });
-
-  const putPromise = cache.put(cacheKey, toStore).catch(() => {
+  const putPromise = (async () => {
+    const bytes = await storeClone.arrayBuffer();
+    if (bytes.byteLength > MAX_EDGE_CACHE_BYTES) {
+      return;
+    }
+    const storeHeaders = new Headers(storeClone.headers);
+    storeHeaders.delete("set-cookie");
+    storeHeaders.set("x-origin-cache-control", cacheControl);
+    storeHeaders.set("content-length", String(bytes.byteLength));
+    const toStore = new Response(bytes, {
+      status: storeClone.status,
+      headers: storeHeaders,
+    });
+    await cache.put(cacheKey, toStore);
+  })().catch(() => {
     // Cache write errors must never break a live response.
   });
   const waitUntil = options.waitUntil !== undefined ? options.waitUntil : syncWorkerWaitUntil();

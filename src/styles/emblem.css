@@ -1,0 +1,135 @@
+/* ── Verification emblem: the shield lands on water ─────────────
+   Seen from above. --emblem (set by the component) sizes the shield. The
+   water is a canvas (water-surface.tsx) stretched over the whole green
+   surface behind the copy. The shield drops flat toward the water: it starts
+   close to the viewer, large and soft-shadowed, shrinks onto the surface and
+   settles with a small bounce; the splash rings out from there. Then it bobs,
+   rising a touch and settling back, each settle sending a new ripple. */
+.water-surface {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  /* water-surface.tsx shows it once it is placed over the surface (no layout shift). */
+  visibility: hidden;
+}
+
+[data-emblem] > .emblem-shield {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.emblem-shield {
+  width: calc(var(--emblem) * 0.58);
+  height: calc(var(--emblem) * 0.58);
+  object-fit: contain;
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.45));
+  /* Before water-surface.tsx is ready the shield stays hidden; if the scripts
+     are slow, it fades in already resting on the water after 3 s. */
+  animation: emblem-fade-in 0.8s ease-out 3s both;
+}
+
+/* Ready in time: the full drop, then the float. */
+[data-emblem][data-water-ready] > .emblem-shield {
+  animation:
+    emblem-drop 2.6s linear both,
+    emblem-float 7s ease-in-out 3.2s infinite;
+}
+
+/* Once it rests on the water the shield can be pressed: it dips into the water
+   (water-surface.tsx sends the ring) and springs back on release. */
+[data-emblem][data-water-ready] > .emblem-shield[data-pressable] {
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: scale 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+[data-emblem][data-water-ready] > .emblem-shield[data-pressed] {
+  scale: 0.93;
+  transition-duration: 0.12s;
+  transition-timing-function: ease-out;
+}
+
+/* Ready too late for the drop: it is already fading in at rest, so it keeps
+   that fade (same name in the same slot, so it is not restarted) and floats. */
+[data-emblem][data-water-ready="late"] > .emblem-shield {
+  animation:
+    emblem-fade-in 0.8s ease-out 3s both,
+    emblem-float 7s ease-in-out 3.8s infinite;
+}
+
+/* The shield glides down and slows as it nears the water, touches it softly
+   (a slight give as the water takes its weight), lifts a touch and settles.
+   Each keyframe sets the easing into the next one. The shadow tightens as the
+   shield nears the surface. */
+@keyframes emblem-drop {
+  0% {
+    transform: scale(1.7);
+    filter: drop-shadow(0 50px 44px rgb(0 0 0 / 0.14));
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.25, 0.55, 0.35, 1);
+  }
+  20% {
+    opacity: 1;
+  }
+  55% {
+    transform: scale(0.975);
+    filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.5));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+  }
+  72% {
+    transform: scale(1.012);
+    filter: drop-shadow(0 11px 19px rgb(0 0 0 / 0.43));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+  }
+  84% {
+    transform: scale(0.995);
+    filter: drop-shadow(0 9px 17px rgb(0 0 0 / 0.46));
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: none;
+    filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.45));
+    opacity: 1;
+  }
+}
+
+/* Starts settled on the water; each new cycle sends a ripple (water-surface.tsx listens). */
+@keyframes emblem-float {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.45));
+  }
+  50% {
+    transform: scale(1.03);
+    filter: drop-shadow(0 15px 24px rgb(0 0 0 / 0.38));
+  }
+}
+
+@keyframes emblem-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-emblem] > .emblem-shield,
+  [data-emblem][data-water-ready] > .emblem-shield,
+  [data-emblem][data-water-ready] > .emblem-shield[data-pressable] {
+    animation: none;
+    pointer-events: none;
+    transition: none;
+  }
+}
+
+html[data-playwright="1"] [data-emblem] > .emblem-shield,
+html[data-playwright="1"] [data-emblem][data-water-ready] > .emblem-shield,
+html[data-playwright="1"] [data-emblem][data-water-ready="late"] > .emblem-shield {
+  animation: none;
+}

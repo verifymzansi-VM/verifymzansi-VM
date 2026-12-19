@@ -23,7 +23,10 @@ import { shareStyleNonce } from "@/lib/security/style-nonce";
 // Before any dialog can open: its scroll lock needs the page's CSP nonce.
 if (typeof document !== "undefined") shareStyleNonce();
 
-type SentryModule = typeof SentryNextjs;
+type SentryModule = Pick<
+  typeof SentryNextjs,
+  "init" | "captureException" | "captureMessage" | "captureRouterTransitionStart"
+>;
 
 type BufferedError = {
   error: unknown;
@@ -112,11 +115,20 @@ function ensureSentryLoaded(): Promise<SentryModule | null> {
   if (!sentryDsn) return Promise.resolve(null);
   if (sentryModule) return Promise.resolve(sentryModule);
   if (!sentryLoadPromise) {
-    sentryLoadPromise = import("@sentry/nextjs")
-      .then((mod) => {
-        sentryModule = mod;
-        initialiseSentry(mod);
-        return mod;
+    sentryLoadPromise = import(
+      /* webpackExports: ["init", "captureException", "captureMessage", "captureRouterTransitionStart"] */
+      "@sentry/nextjs"
+    )
+      .then(({ init, captureException, captureMessage, captureRouterTransitionStart }) => {
+        const client: SentryModule = {
+          init,
+          captureException,
+          captureMessage,
+          captureRouterTransitionStart,
+        };
+        sentryModule = client;
+        initialiseSentry(client);
+        return client;
       })
       .catch(() => {
         // Dynamic import failed (offline, chunk mismatch after a deploy).

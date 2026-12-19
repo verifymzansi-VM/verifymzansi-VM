@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { collectAppRouteBundles, routeClientChunkFiles, routeFromAppChunk } from "./bundle-budget";
+import {
+  collectAppRouteBundles,
+  routeClientChunkFiles,
+  routeEntryCssFiles,
+  routeFromAppChunk,
+} from "./bundle-budget";
 
 describe("bundle budget app route chunks", () => {
   const appChunksDir = "C:/repo/.next/static/chunks/app";
@@ -72,5 +77,37 @@ describe("route client chunk files", () => {
 
   it("returns nothing for a manifest without client modules", () => {
     expect(routeClientChunkFiles({})).toEqual([]);
+  });
+});
+
+describe("route entry CSS files", () => {
+  it("lists each unique render-blocking stylesheet for the route's layout chain and page", () => {
+    const manifest = {
+      entryCSSFiles: {
+        "C:\\repo\\src\\app\\layout": [
+          { path: "static/css/global.css" },
+          { path: "/_next/static/css/fonts.css" },
+        ],
+        "C:\\repo\\src\\app\\page": [
+          { path: "static/css/global.css" },
+          { path: "static/css/home.css" },
+        ],
+        "C:\\repo\\src\\app\\(auth)\\layout": [{ path: "static/css/emblem.css" }],
+        "C:\\repo\\src\\app\\listing\\[id]\\page": [],
+      },
+    };
+    expect(routeEntryCssFiles(manifest, "/page")).toEqual([
+      "static/css/fonts.css",
+      "static/css/global.css",
+      "static/css/home.css",
+    ]);
+    expect(routeEntryCssFiles(manifest, "/listing/[id]/page")).toEqual([
+      "static/css/fonts.css",
+      "static/css/global.css",
+    ]);
+  });
+
+  it("returns nothing for a manifest without entryCSSFiles", () => {
+    expect(routeEntryCssFiles({}, "/page")).toEqual([]);
   });
 });

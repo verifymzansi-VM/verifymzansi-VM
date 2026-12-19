@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import "@/styles/home.css";
 
 import { BUSINESS_STICKER_SUMMARIES } from "@/components/trust/business-stickers";
 import { TrustPatchArt } from "@/components/trust/trust-patch";

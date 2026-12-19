@@ -1,0 +1,106 @@
+/* Homepage rails and "Why VerifyMzansi": light hover motion for mouse users only.
+   Touch screens skip it (no sticky hover, no extra work while scrolling), and only
+   transform animates, so it stays on the compositor. */
+
+@media (hover: hover) and (pointer: fine) {
+  .home-rail-icon {
+    transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .home-rail:hover .home-rail-icon {
+    transform: scale(1.06) rotate(-6deg);
+  }
+
+  /* The feature's top rule fills with brand green from the left. */
+  .home-feature::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: theme("colors.brand-green.600");
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .home-feature:hover::before {
+    transform: scaleX(1);
+  }
+
+  /* Rails: the card under the pointer lifts on a neutral shadow. Neighbours stay fully
+     clear — no fade or desaturation while one card plays. No coloured halo. */
+  .home-rail [data-rail-item-index] {
+    transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .home-rail [data-rail-item-index] img,
+  .home-rail [data-rail-item-index] video {
+    transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .home-rail [data-rail-item-index]:hover {
+    transform: translateY(-6px);
+  }
+  .home-rail [data-rail-item-index]:hover .rounded-\[20px\] {
+    box-shadow: var(--shadow-lg);
+  }
+  .home-rail [data-rail-item-index]:hover img,
+  .home-rail [data-rail-item-index]:hover video {
+    transform: scale(1.05);
+  }
+
+  /* "View all" fills with a tint of the rail colour. */
+  .home-rail-link:hover {
+    background-color: rgb(var(--rail-rgb, 20 154 107) / 0.1);
+  }
+
+  /* The feature lifts and the title follows. */
+  .home-feature {
+    transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .home-feature:hover {
+    transform: translateY(-4px);
+  }
+  .home-feature h3 {
+    transition: color 300ms ease;
+  }
+  .home-feature:hover h3 {
+    color: hsl(var(--link));
+  }
+}
+
+/* Rail titles carry a short underline in the rail colour that grows on hover. */
+.home-rail-title {
+  padding-bottom: 4px;
+  background-image: linear-gradient(
+    rgb(var(--rail-rgb, 20 154 107)),
+    rgb(var(--rail-rgb, 20 154 107))
+  );
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 1.25rem 3px;
+  transition: background-size 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .home-rail:hover .home-rail-title {
+    background-size: 3rem 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-rail-icon,
+  .home-feature::before,
+  .home-feature,
+  .home-rail-title,
+  .home-rail [data-rail-item-index],
+  .home-rail [data-rail-item-index] img,
+  .home-rail [data-rail-item-index] video {
+    transition: none !important;
+  }
+  .home-feature:hover,
+  .home-rail [data-rail-item-index]:hover,
+  .home-rail [data-rail-item-index]:hover img,
+  .home-rail [data-rail-item-index]:hover video {
+    transform: none !important;
+  }
+}

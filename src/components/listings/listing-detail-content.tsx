@@ -3,7 +3,7 @@
 import { TrustPatch } from "@/components/trust/trust-patch";
 import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
 import { feedSourceAttribute } from "@/lib/feed/session";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Calendar, Eye, MapPin } from "lucide-react";
@@ -145,6 +145,7 @@ export function ListingDetailContent({
   showSimilarListings = true,
   similarItems = [],
   similarSellers = new Map<string, SimilarSellerRow>(),
+  similarListingsSlot,
   photoCount,
   trackView = true,
   layoutMode = "public",
@@ -158,6 +159,8 @@ export function ListingDetailContent({
   showSimilarListings?: boolean;
   similarItems?: SimilarListingRow[];
   similarSellers?: Map<string, SimilarSellerRow>;
+  /** Optional server-streamed slot for Similar listings (used by /listing/[id]). */
+  similarListingsSlot?: ReactNode;
   photoCount?: number;
   trackView?: boolean;
   layoutMode?: "public" | "review";
@@ -457,7 +460,9 @@ export function ListingDetailContent({
             </Card>
           ) : null}
 
-          {showSimilarListings && similarItems.length > 0 ? (
+          {similarListingsSlot !== undefined ? (
+            similarListingsSlot
+          ) : showSimilarListings && similarItems.length > 0 ? (
             <div className="space-y-3 lg:col-span-2">
               <div className="flex items-center justify-between">
                 <div className="space-y-1">

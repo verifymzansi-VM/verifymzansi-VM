@@ -1,7 +1,8 @@
 "use client";
 
 import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
+import type { FilterOrganisation } from "@/hooks/use-filter-organisations";
 import Link from "next/link";
 import { ArrowRight, FileText, RotateCw, SearchX, SlidersHorizontal } from "lucide-react";
 import { BrandSurface } from "@/components/brand";
@@ -37,6 +38,12 @@ const PREVIEW_SIZE = 4;
 const PREVIEW_ITEM_CLASS = ["", "", "", "max-sm:hidden lg:max-xl:hidden"];
 
 export type SearchAreaKey = Source["key"] | "pages";
+export type InitialSearchAreaResult = {
+  rows: Result[];
+  total: number;
+  limit: number;
+  error: boolean;
+};
 type SearchTab = SearchAreaKey | "all";
 
 /** null while loading, "error" when the source failed, otherwise the total. */
@@ -96,6 +103,7 @@ function SearchResults({
   city,
   org,
   view,
+  initialData,
   onSummary,
   onSeeAll,
 }: {
@@ -105,19 +113,31 @@ function SearchResults({
   city?: string;
   org?: string;
   view: ResultsView;
+  initialData?: InitialSearchAreaResult;
   onSummary?: (key: Source["key"], summary: SourceSummary) => void;
   onSeeAll: () => void;
 }) {
   const sectionRef = useRef<HTMLElement>(null);
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(view === "full" ? PAGE_SIZE : PREVIEW_SIZE);
+  const [limit, setLimit] = useState(
+    initialData?.limit ?? (view === "full" ? PAGE_SIZE : PREVIEW_SIZE)
+  );
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     rows: Result[];
     total: number;
     loading: boolean;
     error: boolean;
-  }>({ rows: [], total: 0, loading: true, error: false });
+  }>(() =>
+    initialData
+      ? {
+          rows: initialData.rows,
+          total: initialData.total,
+          loading: false,
+          error: initialData.error,
+        }
+      : { rows: [], total: 0, loading: true, error: false }
+  );
 
   // Back on "All", the preview starts from the first page again.
   // Moving into an area's own tab upgrades from the 4-item preview to a full page when more matches exist.
@@ -140,7 +160,12 @@ function SearchResults({
     }
   }
 
+  const initialSatisfied = Boolean(
+    initialData && page === 1 && attempt === 0 && limit === initialData.limit
+  );
+
   useEffect(() => {
+    if (initialSatisfied) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
       controller.abort();
@@ -178,7 +203,7 @@ function SearchResults({
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [source.key, query, province, city, org, page, limit, attempt]);
+  }, [source.key, query, province, city, org, page, limit, attempt, initialSatisfied]);
 
   const summary: SourceSummary = state.loading ? null : state.error ? "error" : state.total;
   useEffect(() => {
@@ -431,12 +456,52 @@ function NoResults({ query, hasFilters }: { query: string; hasFilters: boolean }
   );
 }
 
+function StreamedSearchResults({
+  initialPromise,
+  ...props
+}: {
+  initialPromise: Promise<InitialSearchAreaResult>;
+  source: Source;
+  query: string;
+  province?: string;
+  city?: string;
+  org?: string;
+  view: ResultsView;
+  onSummary?: (key: Source["key"], summary: SourceSummary) => void;
+  onSeeAll: () => void;
+}) {
+  const initialData = use(initialPromise);
+  return <SearchResults {...props} initialData={initialData} />;
+}
+
+function SearchAreaSkeleton({ source }: { source: Source }) {
+  return (
+    <section aria-busy="true" className="space-y-4">
+      <SectionHeading
+        id={`results-${source.key}-loading-title`}
+        label={source.label}
+        icon={source.icon}
+        tileClassName={source.tileClassName}
+      />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {Array.from({ length: PREVIEW_SIZE }).map((_, index) => (
+          <div key={index} className={PREVIEW_ITEM_CLASS[index]}>
+            <SearchResultCardSkeleton />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function SiteSearch({
   query,
   province = "",
   city = "",
   org = "",
   area,
+  initialOrganisations,
+  initialPromises,
 }: {
   query: string;
   province?: string;
@@ -444,6 +509,8 @@ export function SiteSearch({
   org?: string;
   /** Opens one area's tab instead of "All". */
   area?: SearchAreaKey;
+  initialOrganisations?: FilterOrganisation[];
+  initialPromises?: Partial<Record<Source["key"], Promise<InitialSearchAreaResult>>>;
 }) {
   const resultsRef = useRef<HTMLDivElement>(null);
   const tabListRef = useRef<HTMLUListElement>(null);
@@ -482,10 +549,13 @@ export function SiteSearch({
       : "error";
   const activeTab: SearchTab = tabs.some((item) => item.key === tab) ? tab : "all";
   const nothingFound = activeTab === "all" && counts.every((count) => count === 0);
-  // "All" shows one placeholder until every area has answered, then every
-  // section at once, so the page does not jump as each one arrives.
+  // When server-streamed Suspense promises are present, each area streams into
+  // view independently without blocking on slower sibling areas. Client-only
+  // fallback preserves the single placeholder until every area has answered.
   const allWaiting =
-    activeTab === "all" && sources.some((source) => (summaries[source.key] ?? null) === null);
+    !initialPromises &&
+    activeTab === "all" &&
+    sources.some((source) => (summaries[source.key] ?? null) === null);
 
   // On phones the tabs scroll sideways: keep the open one in view.
   useEffect(() => {
@@ -552,6 +622,7 @@ export function SiteSearch({
             filters={filters}
             onFiltersChange={setFilters}
             showPopular={!isSearching}
+            initialOrganisations={initialOrganisations}
           />
 
           {isSearching ? (
@@ -635,19 +706,47 @@ export function SiteSearch({
             ) : null}
             {nothingFound ? <NoResults query={query} hasFilters={hasFilters} /> : null}
             <div hidden={allWaiting} className="space-y-8 sm:space-y-10">
-              {sources.map((source) => (
-                <SearchResults
-                  key={`${source.key}:${query}:${province}:${city}:${org}`}
-                  source={source}
-                  query={query}
-                  province={province || undefined}
-                  city={city || undefined}
-                  org={org || undefined}
-                  view={viewFor(source.key)}
-                  onSummary={handleSummary}
-                  onSeeAll={() => selectTab(source.key)}
-                />
-              ))}
+              {sources.map((source) => {
+                const areaPromise = initialPromises?.[source.key];
+                const areaKey = `${source.key}:${query}:${province}:${city}:${org}`;
+                if (areaPromise) {
+                  return (
+                    <Suspense
+                      key={areaKey}
+                      fallback={
+                        viewFor(source.key) === "hidden" ? null : (
+                          <SearchAreaSkeleton source={source} />
+                        )
+                      }
+                    >
+                      <StreamedSearchResults
+                        initialPromise={areaPromise}
+                        source={source}
+                        query={query}
+                        province={province || undefined}
+                        city={city || undefined}
+                        org={org || undefined}
+                        view={viewFor(source.key)}
+                        onSummary={handleSummary}
+                        onSeeAll={() => selectTab(source.key)}
+                      />
+                    </Suspense>
+                  );
+                }
+                return (
+                  <SearchResults
+                    key={areaKey}
+                    source={source}
+                    query={query}
+                    province={province || undefined}
+                    city={city || undefined}
+                    org={org || undefined}
+                    view={viewFor(source.key)}
+                    onSummary={handleSummary}
+                    onSeeAll={() => selectTab(source.key)}
+                  />
+                );
+              })}
               {pages.length ? (
                 <PageResults
                   pages={pages}

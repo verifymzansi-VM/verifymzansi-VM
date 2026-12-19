@@ -114,7 +114,7 @@ function ClaimCountdown({ expiresAt }: { expiresAt: string }) {
   if (minutes === null || minutes > 60) return null;
   return (
     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-      <span>{minutes} min left</span>
+      <span suppressHydrationWarning>{minutes} min left</span>
       <ExtendClaimsButton />
     </span>
   );
@@ -124,32 +124,43 @@ function ClaimCountdown({ expiresAt }: { expiresAt: string }) {
 function ExtendClaimsButton() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   async function extend() {
     setBusy(true);
+    setError(null);
     try {
       await postQueue({ action: "renew" });
       startTransition(() => router.refresh());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not extend claim");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Button
-      size="sm"
-      variant="ghost"
-      className="h-6 px-2 text-xs"
-      onClick={(event) => {
-        event.stopPropagation();
-        void extend();
-      }}
-      disabled={busy}
-      title="Adds time to every item you hold"
-    >
-      Extend
-    </Button>
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-6 px-2 text-xs"
+        onClick={(event) => {
+          event.stopPropagation();
+          void extend();
+        }}
+        disabled={busy}
+        title="Adds time to every item you hold"
+      >
+        Extend
+      </Button>
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -157,12 +168,14 @@ function ExtendClaimsButton() {
 function FreeClaimButton({ type, id }: { type: ClaimItemType; id: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   async function free() {
     const reason = window.prompt("Why free this item for someone else?");
     if (!reason || reason.trim().length < 5) return;
     setBusy(true);
+    setError(null);
     try {
       await postQueue({
         action: "reassign",
@@ -172,15 +185,30 @@ function FreeClaimButton({ type, id }: { type: ClaimItemType; id: string }) {
         reason: reason.trim(),
       });
       startTransition(() => router.refresh());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not free claim");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={free} disabled={busy}>
-      Free
-    </Button>
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-6 px-2 text-xs"
+        onClick={() => void free()}
+        disabled={busy}
+      >
+        Free
+      </Button>
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
+    </>
   );
 }
 

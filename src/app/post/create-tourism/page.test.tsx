@@ -473,7 +473,7 @@ describe("CreateTourismPage type switch behavior", () => {
   });
 
   /** Fills an event up to the media step (Step 4). */
-  function fillEventToMediaStep() {
+  async function fillEventToMediaStep() {
     searchParamGetMock.mockImplementation((key: string) => (key === "type" ? "event" : null));
     render(<CreateTourismPage />);
     fireEvent.change(screen.getByLabelText("Event name (Required)"), {
@@ -496,7 +496,7 @@ describe("CreateTourismPage type switch behavior", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("switch", { name: "Call" }));
     fireEvent.click(screen.getByRole("switch", { name: "Contact form" }));
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
   }
@@ -557,7 +557,7 @@ describe("CreateTourismPage type switch behavior", () => {
         : { ok: true, json: async () => ({ id: "ok" }) }
     );
 
-    if (kind === "event") fillEventToMediaStep();
+    if (kind === "event") await fillEventToMediaStep();
     else fillTourismBusinessToMediaStep();
     await termsLoaded();
     fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
@@ -581,7 +581,7 @@ describe("CreateTourismPage type switch behavior", () => {
       }),
     });
 
-    fillEventToMediaStep();
+    await fillEventToMediaStep();
     fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
     acceptPostingTerms();
     fireEvent.click(screen.getByRole("button", { name: /Submit for review/i }));
@@ -1534,7 +1534,7 @@ describe("CreateTourismPage type switch behavior", () => {
 
   it("shows the Submitted screen with the post In review instead of leaving the page", async () => {
     acceptEverySubmit();
-    fillEventToMediaStep();
+    await fillEventToMediaStep();
     await termsLoaded();
     fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
     acceptPostingTerms();

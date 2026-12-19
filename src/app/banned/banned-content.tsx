@@ -9,7 +9,6 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { clearClientAccountState } from "@/hooks/use-auth";
 import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
-import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
 
 const CONSEQUENCES = [
   "Your listings are hidden from the marketplace",
@@ -24,7 +23,9 @@ export function BannedPageContent() {
     setSigningOut(true);
     try {
       try {
-        await createClient().auth.signOut({ scope: "local" });
+        const { getRestoredFoundationBrowserClient } =
+          await import("@/lib/foundation/restored-browser-client");
+        await getRestoredFoundationBrowserClient().auth.signOut({ scope: "local" });
       } catch {
         // Local sign-out clears the browser session even if the server rejects a banned JWT.
       }

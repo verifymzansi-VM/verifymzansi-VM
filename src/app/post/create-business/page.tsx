@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
 import { SocialShareQuestion } from "@/components/post/social-share-question";
 import {
@@ -72,7 +73,7 @@ import {
   type UploadSlotStatus,
 } from "@/components/ui/upload-progress-panel";
 import { PlanGate, usePlanEntitlements } from "@/components/billing/plan-gate";
-import { LocationSelector, type LocationValue } from "@/components/ui/location-selector";
+import type { LocationValue } from "@/components/ui/location-selector";
 import {
   ALL_BUSINESS_CATEGORIES,
   BUSINESS_CATEGORIES,
@@ -140,8 +141,19 @@ import {
 } from "@/lib/forms/business-type-details";
 import type { BusinessDetails } from "@/types/business-details";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
-import { BusinessLayoutRouter } from "@/components/business/layouts/business-layout-router";
 import { BusinessCard } from "@/components/listings/business-card";
+
+const LocationSelector = dynamic(
+  () => import("@/components/ui/location-selector").then((m) => m.LocationSelector),
+  { ssr: false }
+);
+const BusinessLayoutRouter = dynamic(
+  () =>
+    import("@/components/business/layouts/business-layout-router").then(
+      (m) => m.BusinessLayoutRouter
+    ),
+  { ssr: false }
+);
 import type { LayoutTemplate } from "@/lib/business/layout-templates";
 import type { BusinessDraftData } from "@/lib/post-drafts/storage";
 import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";

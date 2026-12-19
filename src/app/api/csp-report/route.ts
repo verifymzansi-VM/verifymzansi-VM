@@ -9,10 +9,15 @@ const log = createLogger("CSP");
 const MAX_BODY_SIZE = 10_240; // 10 KB
 const cspTextField = (max: number) =>
   z.preprocess((value) => {
+    if (value == null) return undefined;
     if (typeof value !== "string") return value;
     const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : undefined;
+    return trimmed.length > 0 ? trimmed.slice(0, max) : undefined;
   }, z.string().max(max).optional());
+const cspLineNumberField = z.preprocess(
+  (value) => (value == null ? undefined : value),
+  z.number().int().min(0).max(10_000_000).optional()
+);
 const cspReportSchema = z
   .object({
     "blocked-uri": cspTextField(200),
@@ -20,7 +25,7 @@ const cspReportSchema = z
     "document-uri": cspTextField(200),
     "effective-directive": cspTextField(100),
     "source-file": cspTextField(200),
-    "line-number": z.number().int().min(0).max(10_000_000).optional(),
+    "line-number": cspLineNumberField,
   })
   .superRefine((value, ctx) => {
     if (!Object.values(value).some((field) => field !== undefined)) {
