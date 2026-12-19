@@ -17,6 +17,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
+import { nextBookableHour } from "./lib/foundation-next-bookable-hour.mjs";
 import { emailOfLength, lit, openLimitsDb, refused } from "./lib/limits-sql-harness.mjs";
 import { acceptIdentity } from "./lib/limits-sql-fixtures.mjs";
 
@@ -471,7 +472,7 @@ const ROWS = [
     id: "LIM-F-request_frontend_business_seen",
     as: "member",
     sql: (n) =>
-      `select api.request_frontend_business_seen(${uuid()},'video',${texts(Array.from({ length: n }, () => new Date(Date.now() + 86400000).toISOString().slice(0, 10) + "T08:00:00.000Z"))},true)`,
+      `select api.request_frontend_business_seen(${uuid()},'video',${texts(Array.from({ length: n }, nextBookableHour))},true)`,
     at: [1],
     then: /business unavailable for this member/,
     over: [0, 2],

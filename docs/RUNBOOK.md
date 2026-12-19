@@ -920,7 +920,7 @@ production:
 | Part                | Staging                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------- |
 | Website             | Worker `verifymzansi-staging`, https://verifymzansi-staging.verifymzansi.workers.dev  |
-| Database            | Supabase project `verifymzansi-staging` (`stbcjtfbgjrymvdrmixg`, London, Free)        |
+| Database            | Supabase project `verifymzansi-staging` (`elffcygxzknhwrrsconq`, London, Free)        |
 | Storage             | R2 `verifymzansi-public-staging`, `verifymzansi-private-staging`                      |
 | Rate-limit state    | KV `verifymzansi-otp-rate-limits-staging`; Worker `verifymzansi-rate-limiter-staging` |
 | PDF and share cards | Worker `verifymzansi-offload-staging`                                                 |
@@ -943,10 +943,8 @@ runs `e2e/foundation/fixture-smoke.spec.ts` against it
 staging deploy or smoke test stops the release. The job `staging-config` decides
 first:
 
-- None of the 15 `STAGING_*` secrets set: "Staging skipped", production deploys
-  as before.
-- Some but not all set (`STAGING_CLOUDFLARE_API_TOKEN` included): the release
-  fails until they are complete.
+- A missing staging secret stops the release, even if all 15 are absent. The
+  time-limited owner override below is the only way to skip staging.
 - The staging project does not answer (paused or unreachable), or
   `STAGING_FOUNDATION_SUPABASE_SECRET_KEY` is not a key of the staging project:
   the release fails before anything deploys.

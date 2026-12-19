@@ -48,4 +48,3 @@ end;
 $function$;
 alter function internal.staff_actor(text) owner to postgres;
 revoke all on function internal.staff_actor(text) from public;
-grant execute on function internal.staff_actor(text) to authenticated;

@@ -261,9 +261,25 @@ Zone strict mode fails when zone governance warnings are present
 (`DNSSEC DS record`, `www hostname behavior`) in addition to runtime-critical
 warnings.
 
-For the recommended Cloudflare WAF/rate-limit baseline, use:
+## Edge rules for application traffic
 
-- `docs/playbooks/cloudflare-edge-hardening-baseline.md`
+Keep POST limits consistent across the original and foundation sign-in,
+recovery and phone routes. Review both route families when adding an alias.
+Use the same limit for equivalent actions and keep the shared application
+limits in place. Verify the result on staging with synthetic accounts.
+
+Use rate limits and application authentication for JSON APIs and callbacks.
+Browser challenges return HTML and can interrupt signed provider callbacks.
+Preserve signature validation, duplicate handling and ordinary WAF checks on
+webhooks. Check a signed staging delivery and a retry before release.
+
+Keep private files and account responses outside public cache rules. Check
+both custom domains and the managed domain on the private R2 bucket. Confirm
+that the main Worker has preview URLs and its default subdomain disabled.
+Keep monitoring and rate-limiter routes authenticated for automation.
+
+See [Cloudflare challenge compatibility](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/)
+and [rate limiting guidance](https://developers.cloudflare.com/waf/rate-limiting-rules/best-practices/).
 
 ## Troubleshooting Order
 

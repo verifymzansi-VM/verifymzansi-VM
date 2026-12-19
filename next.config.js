@@ -24,7 +24,7 @@ if (
   }
   const hostedOrigin =
     process.env.ENVIRONMENT === "staging"
-      ? "https://stbcjtfbgjrymvdrmixg.supabase.co"
+      ? "https://elffcygxzknhwrrsconq.supabase.co"
       : "https://gntzjtuncsyefujajmjy.supabase.co";
   const hosted = targetUrl.origin === hostedOrigin;
   const local =

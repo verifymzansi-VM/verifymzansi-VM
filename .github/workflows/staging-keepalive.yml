@@ -26,8 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      STAGING_SUPABASE_URL: https://stbcjtfbgjrymvdrmixg.supabase.co
-      STAGING_PUBLISHABLE_KEY: sb_publishable_CLfJsr-REj7m6CnXfP5xtw_5YUEbN3i
+      STAGING_SUPABASE_URL: https://elffcygxzknhwrrsconq.supabase.co
+      STAGING_PUBLISHABLE_KEY: sb_publishable_69Cbh4qw6NWRZyztz8M-wQ_ihVVIsdC
     steps:
       - name: Anonymous read of the current posting terms
         run: |

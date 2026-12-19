@@ -11,5 +11,4 @@ AS $function$
 $function$;
 alter function internal.entitlement_usable(text,timestamp with time zone,timestamp with time zone) owner to postgres;
 revoke all on function internal.entitlement_usable(text,timestamp with time zone,timestamp with time zone) from public;
-grant execute on function internal.entitlement_usable(text,timestamp with time zone,timestamp with time zone) to authenticated;
 grant execute on function internal.entitlement_usable(text,timestamp with time zone,timestamp with time zone) to service_role;

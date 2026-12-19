@@ -263,14 +263,6 @@ export const POLICY_INVARIANTS = [
       // candidate creates only where Realtime exists (hosted, not this replay);
       // policies run as the caller.
       "internal.can_receive_owner_topic(p_topic text)": "Realtime channel policy",
-      // Called only from SECURITY DEFINER functions, so the grant to
-      // authenticated is not needed. Revoke in a database update, then delete
-      // these entries.
-      "internal.entitlement_usable(p_status text, p_starts timestamp with time zone, p_ends timestamp with time zone)":
-        "unneeded grant (definer callers only)",
-      "internal.organisation_actor(p_org uuid)": "unneeded grant (definer callers only)",
-      "internal.price_draft_actor()": "unneeded grant (definer callers only)",
-      "internal.staff_actor(p_capability text)": "unneeded grant (definer callers only)",
     },
   },
   {

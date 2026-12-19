@@ -4,7 +4,7 @@
 // setting (wrangler.toml), never by a request: only the staging Worker sets
 // ENVIRONMENT="staging", and only it may reach the staging project.
 export const PRODUCTION_PROJECT_REF = "gntzjtuncsyefujajmjy";
-export const STAGING_PROJECT_REF = "stbcjtfbgjrymvdrmixg";
+export const STAGING_PROJECT_REF = "elffcygxzknhwrrsconq";
 
 /** The hosted project a server running with this ENVIRONMENT may use. */
 export function approvedHostedProjectRef(environment: string | undefined): string {

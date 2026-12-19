@@ -62,7 +62,7 @@ describe("staging isolation preflight", () => {
     expect(checkStagingIsolation(config, { requireStaging: true })).toEqual([]);
     const vars = config.env!.staging.vars!;
     expect(vars.ENVIRONMENT).toBe("staging");
-    expect(vars.FOUNDATION_PROJECT_REF).toBe("stbcjtfbgjrymvdrmixg");
+    expect(vars.FOUNDATION_PROJECT_REF).toBe("elffcygxzknhwrrsconq");
     // Cloudflare's published always-pass test site key, never the live one.
     expect(vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY).toBe("1x00000000000000000000AA");
     expect(vars.FOUNDATION_PHONE_VERIFICATION_ENABLED).toBe("false");

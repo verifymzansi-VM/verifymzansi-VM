@@ -109,7 +109,7 @@ async function hasDsRecordViaDoh(domain) {
     try {
       const response = await fetch(url, {
         headers: {
-          accept: "application/dns-json, application/json",
+          accept: "application/dns-json",
           "user-agent": "verifymzansi-cloudflare-posture-check/1.0",
         },
       });

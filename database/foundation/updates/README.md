@@ -97,6 +97,15 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Internal helper permissions, 18 December 2026
+
+Apply first, after the preceding updates and owner approval. Run
+`../preflight/20261218161908_align_helper_permissions.check.sql` first. Four
+true values mean ready. Four false values mean already applied. Stop on mixed
+results. Verify the same API role matrix after staging. The matching file in
+`../rollback/` restores the prior four grants if needed. The Realtime policy
+helper keeps its existing permission.
+
 ## Posting terms posting-v9, 14 December 2026
 
 `20261214100500_posting_terms_v9.sql` is applied (see the applied register).
@@ -10878,5 +10887,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   unchanged. The production fingerprint afterwards matched the full replay
   (except the known schema grant difference).
 - `20261216180000_dashboard_reads_and_booking_days.sql`: pending
+- `20261218161908_align_helper_permissions.sql`: pending
 
 <!-- applied-register:end -->

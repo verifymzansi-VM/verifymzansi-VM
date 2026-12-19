@@ -388,12 +388,12 @@ describe("staging before production (M0.15b)", () => {
     }
   ).env.staging.vars;
 
-  it("makes production wait for staging, but never for a staging copy that is skipped", () => {
+  it("allows staging to be skipped only on explicit owner override", () => {
     expect(jobs.deploy.needs).toEqual(["staging-config", "deploy-staging"]);
     for (const condition of [
       "!cancelled()",
       "needs.staging-config.result == 'success'",
-      "needs.deploy-staging.result == 'success' || needs.deploy-staging.result == 'skipped'",
+      "needs.staging-config.outputs.configured == 'false' && needs.deploy-staging.result == 'skipped'",
       // A manual staging-only rehearsal never deploys production.
       "(github.event_name != 'workflow_dispatch' || inputs.environment == 'production')",
     ])
@@ -420,8 +420,7 @@ describe("staging before production (M0.15b)", () => {
     expect(steps[0].env?.STAGING_BYPASS_UNTIL).toBe("${{ vars.STAGING_BYPASS_UNTIL }}");
     expect(decide).toContain("72 * 3600");
     expect(decide).toContain("Staging skipped");
-    // Some but not all secrets set: the release stops.
-    expect(decide).toMatch(/Staging half configured[\s\S]*exit 1/);
+    expect(decide).toMatch(/Incomplete staging configuration[\s\S]*exit 1/);
     const probe = steps.find((step) => step.run?.includes("/auth/v1/health"));
     expect(probe?.run).toContain("Staging project paused/unreachable");
     const keyProbe = steps.find((step) => step.run?.includes("/auth/v1/admin/users"));
@@ -646,14 +645,14 @@ describe("staging decision (the staging-config bash block, run for real)", () =>
     expect(secretNames).toHaveLength(15);
     expect(secretNames).toContain("STAGING_CLOUDFLARE_API_TOKEN");
     const none = run({});
-    expect([none.status, none.configured]).toEqual([0, "false"]);
-    expect(none.log).toContain("Staging skipped");
+    expect([none.status, none.configured]).toEqual([1, undefined]);
+    expect(none.log).toContain("Incomplete staging configuration");
     const all = run(allSecrets);
     expect([all.status, all.configured]).toEqual([0, "true"]);
     const { STAGING_CLOUDFLARE_API_TOKEN: _token, ...withoutToken } = allSecrets;
     const noToken = run(withoutToken);
     expect(noToken.status).toBe(1);
-    expect(noToken.log).toMatch(/Staging half configured.*STAGING_CLOUDFLARE_API_TOKEN/);
+    expect(noToken.log).toMatch(/Incomplete staging configuration.*STAGING_CLOUDFLARE_API_TOKEN/);
     const onlyToken = run({ STAGING_CLOUDFLARE_API_TOKEN: "synthetic-value" });
     expect(onlyToken.status).toBe(1);
     expect(onlyToken.log).toContain("STAGING_RESEND_API_KEY");
@@ -663,7 +662,7 @@ describe("staging decision (the staging-config bash block, run for real)", () =>
     for (const until of [iso(24), iso(71, true)]) {
       const bypassed = run({ ...allSecrets, STAGING_BYPASS_UNTIL: until });
       expect([bypassed.status, bypassed.configured], until).toEqual([0, "false"]);
-      expect(bypassed.log).toContain("owner bypass");
+      expect(bypassed.log).toContain("Owner override active");
     }
     for (const until of [
       "tomorrow",

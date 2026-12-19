@@ -264,8 +264,8 @@ pnpm supabase:cli -- --env-file=.env.local projects list
   resource bindings. It checks dynamic health, rejects unauthenticated job
   execution, and renders login with its security policy. CI and deployment both
   require it; the deployment still requires live readiness afterward.
-- OpenNext is pinned to 1.20.12 for Next.js 16.4 manifest support. Review
-  adapter release notes and rerun the Worker check when upgrading Next.js.
+- OpenNext is pinned to 1.21.1 alongside Next.js 16.5.3. Review adapter release
+  notes and rerun the Worker check when upgrading Next.js.
 - The Sentry 10.75.2 patch defers its build-helper module loader until a
   build-time version lookup needs it. This prevents the exported build helper
   from crashing Worker instrumentation on import. Both package formats have

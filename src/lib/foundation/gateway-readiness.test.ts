@@ -247,12 +247,12 @@ describe("throttled foundation readiness for the deep health check", () => {
   });
 
   it("starts a fresh cache when the project URL changes", async () => {
-    const stagingUrl = "https://stbcjtfbgjrymvdrmixg.supabase.co";
+    const stagingUrl = "https://elffcygxzknhwrrsconq.supabase.co";
     const staging = {
       ...environment,
       ENVIRONMENT: "staging",
       FOUNDATION_SUPABASE_URL: stagingUrl,
-      FOUNDATION_PROJECT_REF: "stbcjtfbgjrymvdrmixg",
+      FOUNDATION_PROJECT_REF: "elffcygxzknhwrrsconq",
       NEXT_PUBLIC_SUPABASE_URL: stagingUrl,
     };
     const fetcher = gateway();
