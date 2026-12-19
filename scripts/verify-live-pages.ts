@@ -34,7 +34,6 @@ type RouteTarget = {
 type BoundaryCheck = {
   name: string;
   path: string;
-  expectedUrlPattern: RegExp;
 };
 
 type DynamicDiscovery = {
@@ -256,7 +255,7 @@ const PUBLIC_ROUTE_TARGETS: RouteTarget[] = [
     scope: "public",
     readySelectors: ["main", 'h1:has-text("Verification Help")'],
     titleIncludes: ["Verification Help"],
-    bodyIncludes: ["Verification Help", "Blurry Image"],
+    bodyIncludes: ["Verification Help", "Blurry photo"],
   },
   {
     name: "safety-scam-alerts-desktop",
@@ -633,27 +632,22 @@ const BOUNDARY_CHECKS: BoundaryCheck[] = [
   {
     name: "public-to-dashboard-redirect",
     path: "/dashboard",
-    expectedUrlPattern: /\/login/i,
   },
   {
     name: "public-to-post-create-redirect",
     path: "/post/create",
-    expectedUrlPattern: /\/login/i,
   },
   {
     name: "public-to-admin-redirect",
     path: "/admin",
-    expectedUrlPattern: /\/(login|admin|dashboard|banned)/i,
   },
   {
     name: "public-to-billing-success-redirect",
     path: "/billing/success",
-    expectedUrlPattern: /\/login\?returnUrl=%2Fbilling%2Fsuccess/i,
   },
   {
     name: "public-to-billing-cancel-redirect",
     path: "/billing/cancel",
-    expectedUrlPattern: /\/login\?returnUrl=%2Fbilling%2Fcancel/i,
   },
 ];
 
@@ -813,7 +807,8 @@ function attachRuntimeCapture(page: Page): ConsoleCapture {
 
   page.on("console", (message) => {
     if (message.type() === "error") {
-      consoleErrors.push(message.text());
+      const source = URL.parse(message.location().url)?.origin;
+      consoleErrors.push(source ? source + ": " + message.text() : message.text());
     }
   });
 
@@ -940,13 +935,12 @@ async function assertAuthUi(page: Page) {
 
   const unavailableCopy = page.getByText(/security verification is temporarily unavailable/i);
   const failedCopy = page.getByText(/security check failed/i);
-  const iframeLocator = page.locator("iframe");
-  const iframeCount = await iframeLocator.count();
-  const unavailableCount = await unavailableCopy.count();
-
-  if (requireRealTurnstile && iframeCount === 0 && unavailableCount === 0) {
+  const widget = page.locator(
+    'iframe[src^="https://challenges.cloudflare.com/"], input[name="cf-turnstile-response"]'
+  );
+  if (requireRealTurnstile) {
     await Promise.race([
-      iframeLocator
+      widget
         .first()
         .waitFor({ state: "attached", timeout: turnstileTimeoutMs })
         .catch(() => {}),
@@ -960,11 +954,9 @@ async function assertAuthUi(page: Page) {
         .catch(() => {}),
     ]);
 
-    const iframeCountAfter = await iframeLocator.count();
-    const unavailableAfter = await unavailableCopy.count();
-    const failedAfter = await failedCopy.count();
-
-    if (iframeCountAfter === 0 && unavailableAfter === 0 && failedAfter === 0) {
+    if ((await unavailableCopy.isVisible()) || (await failedCopy.isVisible()))
+      throw new Error("The sign-in security check reported a failure or is unavailable");
+    if ((await widget.count()) === 0) {
       const diagnostics = await page.evaluate(() => {
         const el = document.getElementById("vmz-public-config");
         const turnstileSiteKey = el instanceof HTMLElement ? el.dataset.turnstileSiteKey || "" : "";
@@ -982,9 +974,8 @@ async function assertAuthUi(page: Page) {
 
       throw new Error(
         [
-          "Auth page rendered without a Turnstile iframe or explicit unavailable state",
+          "Auth page rendered without a Turnstile widget",
           `turnstileSiteKey=${diagnostics.turnstileSiteKey || "(missing)"}`,
-          `sawFailureCopy=${failedAfter > 0}`,
           `turnstileScriptsLoaded=${diagnostics.turnstileScripts.length}`,
           `allIframes=${JSON.stringify(diagnostics.iframes)}`,
           `cspViolations=${JSON.stringify(diagnostics.cspViolations)}`,
@@ -1225,8 +1216,14 @@ async function verifyBoundary(browser: Browser, check: BoundaryCheck): Promise<R
     }
 
     await page.waitForTimeout(loadSettleMs);
-    if (!check.expectedUrlPattern.test(page.url())) {
-      throw new Error(`Final URL ${page.url()} did not match ${check.expectedUrlPattern}`);
+    const login = new URL(page.url());
+    if (
+      !response.ok() ||
+      login.origin !== new URL(baseUrl).origin ||
+      login.pathname !== "/login" ||
+      login.searchParams.get("returnUrl") !== check.path
+    ) {
+      throw new Error("Expected a working sign-in page returning to " + check.path);
     }
 
     return {
