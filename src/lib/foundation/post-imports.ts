@@ -71,8 +71,11 @@ export type PostImportRowResult =
 export function postImportRefusal(code: string, reason: string | null): string {
   if (code === "PT429")
     return "You have as many drafts as your account may hold. Finish or delete some drafts first.";
-  if (code === "PT409" && reason === "posting_terms_required")
-    return "Review and accept the current posting terms, then upload again.";
+  if (
+    code === "PT409" &&
+    (reason === "posting_terms_required" || reason === "posting_terms_changed")
+  )
+    return "Refresh the page, review the current posting terms and upload the unsaved rows again.";
   if (code === "PT409") return "This row changed since it was checked. Upload the file again.";
   if (code === "42501") return "Posting is unavailable for this account.";
   return "Check this row's details and upload it again.";
