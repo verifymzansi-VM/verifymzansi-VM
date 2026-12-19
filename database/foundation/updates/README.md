@@ -99,7 +99,7 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Internal helper permissions, 18 December 2026
 
-Apply first, after the preceding updates and owner approval. Run
+Applied before PR #570 merged (see the applied register). Run
 `../preflight/20261218161908_align_helper_permissions.check.sql` first. Four
 true values mean ready. Four false values mean already applied. Stop on mixed
 results. Verify the same API role matrix after staging. The matching file in
@@ -195,7 +195,7 @@ the applied register for the production record.
 
 ## Every live post on Performance, email details and booking days, 16 December 2026
 
-`20261216180000_dashboard_reads_and_booking_days.sql` is pending (see the
+`20261216180000_dashboard_reads_and_booking_days.sql` is applied (see the
 applied register). Three replaced function bodies and one new internal function
 with no grant; no table, api command, argument or grant is added, removed or
 renamed (expand only).
@@ -10886,7 +10886,14 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   all three function bodies matched the update's, with owners and grants
   unchanged. The production fingerprint afterwards matched the full replay
   (except the known schema grant difference).
-- `20261216180000_dashboard_reads_and_booking_days.sql`: pending
-- `20261218161908_align_helper_permissions.sql`: pending
+- `20261216180000_dashboard_reads_and_booking_days.sql`: applied 2026-12-16
+  23:20 UTC; after PR #567 deployed. The production statement log records the
+  four functions in one transaction. The read-only schema comparison on 19
+  December confirmed their definitions before the next update.
+- `20261218161908_align_helper_permissions.sql`: applied 2026-12-19 02:49 UTC;
+  with owner approval through the Supabase connector in one transaction before
+  PR #570 merged. The four preflight results went from true to false. The API
+  checks passed and the production fingerprint matched the full replay except
+  for the documented Auth schema grant.
 
 <!-- applied-register:end -->
