@@ -42,6 +42,11 @@ export function ContactSwitches({
   return (
     <fieldset id={id} tabIndex={-1} className="space-y-2 rounded-xl focus:outline-none">
       <legend className="text-sm font-semibold text-foreground">{legend} (Required)</legend>
+      {phone && options.some((option) => option.usesVerifiedNumber) && (
+        <p className="text-sm text-muted-foreground">
+          Turn on calls or WhatsApp only if you want customers to see your verified number.
+        </p>
+      )}
       <ul className="divide-y divide-border/70 rounded-2xl border border-border">
         {options.map((option) => {
           const needsPhone = option.usesVerifiedNumber && !phone;

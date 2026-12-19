@@ -308,7 +308,10 @@ export default function EditBusinessPage() {
         capturePostRevision(b);
 
         setListingArea(b.area === "PROMOTIONS_EVENTS" ? "PROMOTIONS_EVENTS" : "MZANSI_BUSINESS");
-        hadStoredAccess.current = Boolean(b.category_details?.customer_access);
+        hadStoredAccess.current =
+          Boolean(b.category_details?.customer_access) ||
+          !b.business_details ||
+          (b.business_type === "standalone_shop" && !b.business_details.street_address);
         setBusinessType(b.business_type || "standalone_shop");
         setBusinessName(b.business_name || "");
         setSlug(b.slug || "");
@@ -320,7 +323,9 @@ export default function EditBusinessPage() {
           // Older posts without a stored choice used whichever numbers they had.
           contact_methods:
             b.category_details?.contact_methods ??
-            [b.phone && "call", b.whatsapp && "whatsapp"].filter(Boolean),
+            [b.phone && "call", b.whatsapp && "whatsapp", !b.phone && !b.whatsapp && "form"].filter(
+              Boolean
+            ),
           customer_access:
             b.category_details?.customer_access ??
             legacyAccessFromRecord({
@@ -754,7 +759,7 @@ export default function EditBusinessPage() {
       const body = {
         contact_methods: contactMethods,
         business_name: businessName.trim(),
-        slug,
+        slug: slug.trim() || `business-${businessId}`,
         business_type: businessType,
         category,
         subcategory: subcategory || undefined,
@@ -845,7 +850,7 @@ export default function EditBusinessPage() {
       });
       setUploadStatuses((c) => ({ ...c, saving: "done" }));
       router.push(
-        `/dashboard/listings?area=MZANSI_BUSINESS&updated=business${data?.pendingReview === true ? "&review=pending" : ""}`
+        `/dashboard/listings?area=${listingArea}&updated=${listingArea === "PROMOTIONS_EVENTS" ? "tourism" : "business"}${data?.pendingReview === true ? (data.editId === null ? "&review=pending&tab=pending" : "&review=pending") : ""}`
       );
     } catch (error: unknown) {
       const uploadFailure = getBusinessMediaUploadErrorState(error);
@@ -976,10 +981,15 @@ export default function EditBusinessPage() {
                 <Label htmlFor="slug">Custom profile link (Optional)</Label>
                 <Input
                   id="slug"
+                  aria-describedby="profile-link-hint"
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
                   maxLength={60}
                 />
+                <p id="profile-link-hint" className="text-xs text-muted-foreground">
+                  Leave blank for an automatic link, or use 3 to 60 lowercase letters, numbers or
+                  hyphens.
+                </p>
               </div>
 
               <div className="space-y-2">

@@ -304,7 +304,7 @@ describe("CreateListingPage", () => {
     expect(screen.queryByText("Clear photos and honest details get more replies.")).toBeNull();
     expect(within(stepNav).getAllByText("What are you listing?").length).toBeGreaterThan(0);
     expect(within(stepNav).getAllByText("Price, location & contact").length).toBeGreaterThan(0);
-    expect(within(stepNav).getAllByText("Photos & review").length).toBeGreaterThan(0);
+    expect(within(stepNav).getAllByText("Media & review").length).toBeGreaterThan(0);
   });
 
   it("preselects the category chosen on the post chooser", async () => {
@@ -2013,21 +2013,20 @@ describe("CreateListingPage", () => {
       const call = screen.getByRole("switch", { name: "Phone call" });
       const whatsapp = screen.getByRole("switch", { name: "WhatsApp" });
       const enquiry = screen.getByRole("switch", { name: "Private enquiry" });
-      // Every form starts with Call, WhatsApp and Message on.
-      expect(call).toBeChecked();
-      expect(whatsapp).toBeChecked();
+      expect(call).not.toBeChecked();
+      expect(whatsapp).not.toBeChecked();
       expect(enquiry).toBeChecked();
       expect(enquiry).toBeDisabled();
       expect(screen.getAllByText(/Your verified number 08• ••• 4567/)).toHaveLength(2);
       // Nothing to type: no phone inputs.
       expect(screen.queryByRole("textbox", { name: /phone|whatsapp/i })).toBeNull();
 
-      fireEvent.click(call);
+      fireEvent.click(whatsapp);
       expect(whatsapp).toBeChecked();
       expect(call).not.toBeChecked();
       stepTwo();
       const payload = await submitAndReadPayload();
-      expect(payload.contactMethods).toEqual(["whatsapp", "in_app"]);
+      expect(payload.contactMethods).toEqual(["in_app", "whatsapp"]);
     });
 
     it("sends only the private enquiry when the account has no verified number", async () => {

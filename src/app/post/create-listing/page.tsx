@@ -156,7 +156,7 @@ const STEPS: PostFormStep[] = [
     icon: Tag,
     description: "Price, area and how buyers reach you",
   },
-  { label: "Photos & review", icon: Camera, description: "Photos, video and review" },
+  { label: "Media & review", icon: Camera, description: "Photos, video and review" },
 ];
 
 const FIELD_SELECT_CLASS =
@@ -333,7 +333,10 @@ function CreateListingForm() {
   const [contactMethods, setContactMethods] = useState<string[]>(DEFAULT_LISTING_CONTACT_METHODS);
   const [links, setLinks] = useState<OnlinePresenceValues>(EMPTY_MARKET_LINKS);
   const [mainAction, setMainAction] = useState<MainActionValues>(EMPTY_MAIN_ACTION);
-  const mainActionChannels = { contactMethods, website: links.website };
+  const mainActionChannels = {
+    contactMethods: sentContactMethods(contactMethods, profile),
+    website: links.website,
+  };
   const [logoFile, setLogoFile] = useState<File[]>([]);
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [videoFile, setVideoFile] = useState<File[]>([]);
@@ -1746,8 +1749,8 @@ function CreateListingForm() {
                       title="Photos and video"
                       description={
                         category === "jobs_services"
-                          ? "Your first photo is the cover."
-                          : `${PHOTO_OR_VIDEO_RULE} Your first photo is the cover.`
+                          ? "Your first photo is the cover. For video only, choose a cover frame below."
+                          : `${PHOTO_OR_VIDEO_RULE} Your first photo is the cover. For video only, choose a cover frame below.`
                       }
                     >
                       <MediaLimitsLine />

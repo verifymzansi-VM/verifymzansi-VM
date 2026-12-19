@@ -17,8 +17,7 @@ export type ContactValues = { phone: string; whatsapp: string; website: string }
 /**
  * The chosen contact methods. Call and WhatsApp count only with a number to
  * publish (the verified number), and the website counts whenever it is filled
- * in, from the links section. Without a stored choice, the posting forms'
- * default (Call and WhatsApp when there is a number, and the inbox).
+ * in, from the links section. New profiles start with the inbox only.
  */
 export function readContactMethods(value: unknown, values: ContactValues): string[] {
   const chosen = Array.isArray(value)

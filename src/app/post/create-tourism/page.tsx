@@ -143,7 +143,7 @@ import {
 const SELECT_CLASS =
   "flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground";
 
-const STEPS: PostFormStep[] = [
+const TOURISM_STEPS: PostFormStep[] = [
   {
     label: "About your listing",
     icon: TreePalm,
@@ -155,7 +155,17 @@ const STEPS: PostFormStep[] = [
     icon: MapPin,
     description: "Address, contact and hours",
   },
-  { label: "Photos & review", icon: Camera, description: "Photos, video and review" },
+  { label: "Media & review", icon: Camera, description: "Photos, video and review" },
+];
+const EVENT_STEPS: PostFormStep[] = [
+  { ...TOURISM_STEPS[0], label: "About your event", description: "Name and description" },
+  { ...TOURISM_STEPS[1], label: "When, where & entry", description: "Dates, venue and tickets" },
+  {
+    ...TOURISM_STEPS[2],
+    label: "Contact & visitor information",
+    description: "How visitors reach you",
+  },
+  TOURISM_STEPS[3],
 ];
 
 /** Call and WhatsApp use the account's verified number: nothing to type. */
@@ -434,6 +444,7 @@ function CreateTourismContent() {
   const [listingType, setListingType] = useState<TourismListingType>(
     requestedListingType ?? "tourism_business"
   );
+  const steps = listingType === "event" ? EVENT_STEPS : TOURISM_STEPS;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const maxTitleLength = listingType === "event" ? 120 : BUSINESS_TEXT_LIMITS.name;
@@ -1304,7 +1315,7 @@ function CreateTourismContent() {
       setFieldErrors(stepErrors[firstInvalidStep]);
       const count = Object.keys(stepErrors[firstInvalidStep]).length;
       setFormError(
-        `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${firstInvalidStep + 1} \u2014 ${STEPS[firstInvalidStep].label}.`
+        `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${firstInvalidStep + 1} \u2014 ${steps[firstInvalidStep].label}.`
       );
       focusFirstError(stepErrors[firstInvalidStep], firstInvalidStep);
       return;
@@ -1526,7 +1537,7 @@ function CreateTourismContent() {
               const errors = { images: message };
               setStep(3);
               setFieldErrors(errors);
-              setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+              setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
               focusFirstError(errors, 3);
               return;
             }
@@ -1534,7 +1545,7 @@ function CreateTourismContent() {
               const errors = { videos: message };
               setStep(3);
               setFieldErrors(errors);
-              setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+              setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
               focusFirstError(errors, 3);
               return;
             }
@@ -1550,7 +1561,7 @@ function CreateTourismContent() {
           setFieldErrors(normalizedFieldErrors);
           setFormError(
             count > 0
-              ? `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${targetStep + 1} \u2014 ${STEPS[targetStep].label}.`
+              ? `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${targetStep + 1} \u2014 ${steps[targetStep].label}.`
               : normalized.formError
           );
           if (count > 0) {
@@ -1682,7 +1693,7 @@ function CreateTourismContent() {
               const errors = { images: message };
               setStep(3);
               setFieldErrors(errors);
-              setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+              setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
               focusFirstError(errors, 3);
               return;
             }
@@ -1690,7 +1701,7 @@ function CreateTourismContent() {
               const errors = { videos: message };
               setStep(3);
               setFieldErrors(errors);
-              setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+              setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
               focusFirstError(errors, 3);
               return;
             }
@@ -1706,7 +1717,7 @@ function CreateTourismContent() {
           setFieldErrors(normalizedFieldErrors);
           setFormError(
             count > 0
-              ? `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${targetStep + 1} \u2014 ${STEPS[targetStep].label}.`
+              ? `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${targetStep + 1} \u2014 ${steps[targetStep].label}.`
               : normalized.formError
           );
           if (count > 0) {
@@ -1726,7 +1737,7 @@ function CreateTourismContent() {
         const errors = { video_thumbnail: error.message };
         setStep(3);
         setFieldErrors((current) => ({ ...current, ...errors }));
-        setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+        setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
         focusFirstError(errors, 3);
         return;
       }
@@ -2115,19 +2126,7 @@ function CreateTourismContent() {
                     />
                   ) : undefined
                 }
-                steps={STEPS.map((s, i) =>
-                  listingType === "event"
-                    ? {
-                        ...s,
-                        label: [
-                          "About your event",
-                          "When, where & entry",
-                          "Contact & visitor information",
-                          "Photos & review",
-                        ][i],
-                      }
-                    : s
-                )}
+                steps={steps}
                 onStepChange={setStep}
                 onFieldError={(key) => focusFirstError({ [key]: fieldErrors[key] })}
                 currentStep={step}
@@ -2135,9 +2134,9 @@ function CreateTourismContent() {
                 fieldErrors={fieldErrors}
                 fieldLabels={FIELD_LABELS}
                 errorStepLabel={
-                  formError ? `Step ${step + 1} \u2014 ${STEPS[step].label}` : undefined
+                  formError ? `Step ${step + 1} \u2014 ${steps[step].label}` : undefined
                 }
-                stepHasErrors={STEPS.map((_, i) =>
+                stepHasErrors={steps.map((_, i) =>
                   // Only flag steps after a validation attempt has surfaced
                   // errors — never show red on a pristine form.
                   Object.keys(fieldErrors).some((key) => getStepForFieldKey(key) === i)
@@ -2186,7 +2185,7 @@ function CreateTourismContent() {
 
                     <PostFormFooter
                       currentStep={step}
-                      totalSteps={STEPS.length}
+                      totalSteps={steps.length}
                       onBack={() => {
                         clearErrors();
                         setStep((s) => Math.max(s - 1, 0));
@@ -2206,14 +2205,14 @@ function CreateTourismContent() {
                             setFieldErrors((c) => ({ ...c, ...errors }));
                             const count = Object.keys(errors).length;
                             setFormError(
-                              `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${i + 1} \u2014 ${STEPS[i].label}.`
+                              `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${i + 1} \u2014 ${steps[i].label}.`
                             );
                             focusFirstError(errors, i);
                             return;
                           }
                         }
                         clearErrors();
-                        setStep((s) => Math.min(s + 1, STEPS.length - 1));
+                        setStep((s) => Math.min(s + 1, steps.length - 1));
                         requestAnimationFrame(() => {
                           document
                             .getElementById("post-form-top")

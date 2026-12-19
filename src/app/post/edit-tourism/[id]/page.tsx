@@ -675,7 +675,7 @@ export default function EditPromotionPage() {
       });
       setUploadStatuses((c) => ({ ...c, saving: "done" }));
       router.push(
-        `/dashboard/listings?area=PROMOTIONS_EVENTS&updated=promotion${data?.pendingReview === true ? "&review=pending" : ""}`
+        `/dashboard/listings?area=PROMOTIONS_EVENTS&updated=promotion${data?.pendingReview === true ? (data.editId === null ? "&review=pending&tab=pending" : "&review=pending") : ""}`
       );
     } catch (error: unknown) {
       const uploadFailure = getPromotionMediaUploadErrorState(error);

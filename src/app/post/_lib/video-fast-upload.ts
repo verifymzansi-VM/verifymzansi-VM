@@ -48,7 +48,7 @@ export type VideoUploadProgress = {
   percent: number;
   /** The file this reading is for, so several videos can share one progress bar. */
   file?: File;
-  /** While converting: about how many seconds are left, once there is a pace to go by. */
+  /** Seconds left in this phase, once there is a pace to go by. */
   secondsLeft?: number | null;
 };
 
@@ -327,14 +327,28 @@ export async function uploadVideoWithFastPath({
     }
     const uploadFile = prepared.file;
     // What is uploaded must itself have a readable length within the limit.
-    assertVideoLength(await readVideoLengthSeconds(uploadFile), maxSeconds);
+    assertVideoLength(
+      uploadFile === file && original !== null
+        ? original
+        : await readVideoLengthSeconds(uploadFile),
+      maxSeconds
+    );
     // Every video goes through the server-validated /api/media/upload route;
     // the direct-to-storage routes it once tried first are retired.
     const url = await withUploadSlot(() => {
+      const transferStarted = Date.now();
       onProgress?.({ phase: "uploading", percent: 0, file });
       return uploadViaServer(
         uploadFile,
-        (percent) => onProgress?.({ phase: "uploading", percent, file }),
+        (percent) => {
+          const secondsLeft = conversionSecondsLeft(transferStarted, percent);
+          onProgress?.({
+            phase: "uploading",
+            percent,
+            file,
+            ...(secondsLeft == null ? {} : { secondsLeft }),
+          });
+        },
         prepared
       );
     });

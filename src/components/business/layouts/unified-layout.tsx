@@ -724,11 +724,17 @@ export function UnifiedLayout({
     ) : (
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl bg-muted/40 p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Photos</p>
+          <p className="text-xs font-semibold text-muted-foreground">
+            {business.cover_video && !galleryPhotos.length ? "Video" : "Photos"}
+          </p>
           <p className="mt-1 text-sm font-medium">
             {galleryPhotos.length > 0
               ? `${galleryPhotos.length} ${galleryPhotos.length === 1 ? "photo" : "photos"}`
-              : "Main photo shown"}
+              : business.cover_video
+                ? "Video cover shown"
+                : business.cover_photo
+                  ? "Main photo shown"
+                  : "No photos added"}
           </p>
         </div>
         {hideLiveOffers ? null : (
