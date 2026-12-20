@@ -218,9 +218,10 @@ export function StickyContactBar({
       follow &&
       link(follow, <Globe className="h-4 w-4" aria-hidden />, "Follow us", style, "social_click"),
   };
-  const options = mainAction
-    ? AREA_ACTIONS[business.category === "tourism_hospitality" ? "tourism" : "business"]
-    : (Object.keys(actions) as MainAction[]);
+  const options =
+    mainAction && actions[mainAction]?.(OUTLINED)
+      ? AREA_ACTIONS[business.category === "tourism_hospitality" ? "tourism" : "business"]
+      : (Object.keys(actions) as MainAction[]);
   const enabled = options.filter((k) => actions[k]?.(OUTLINED));
   const buttons = orderedActions(mainAction, business.category_details?.action_order, enabled).map(
     (a, i) => actions[a]?.(i ? OUTLINED : a === "whatsapp" ? WHATSAPP : FILLED)

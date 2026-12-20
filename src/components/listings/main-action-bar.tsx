@@ -158,9 +158,10 @@ export function MainActionBar({
         </a>
       ),
   };
-  const options = action
-    ? AREA_ACTIONS[who === "seller" ? "market" : "events"]
-    : (Object.keys(actions) as MainAction[]);
+  const options =
+    action && actions[action]?.(OUTLINED)
+      ? AREA_ACTIONS[who === "seller" ? "market" : "events"]
+      : (Object.keys(actions) as MainAction[]);
   const available = options.filter((k) => actions[k]?.(OUTLINED));
   const buttons = orderedActions(action, actionOrder, available).map((a, i) =>
     actions[a]?.(i ? OUTLINED : a === "whatsapp" ? WHATSAPP : FILLED)
