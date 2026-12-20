@@ -1,8 +1,9 @@
 import Image from "next/image";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { preload } from "react-dom";
-import { BRAND_SHIELD_LARGE_SRC } from "@/components/brand";
+import { BRAND_SHIELD_LARGE_SRC } from "@/components/brand/brand-mark";
 import { cn } from "@/lib/utils";
+import "@/styles/showroom.css";
 
 /** Screens that get the mobile artwork: everything the <picture> source does not cover. */
 const MOBILE_ARTWORK_MEDIA = "(max-width: 767.98px) and (orientation: portrait)";

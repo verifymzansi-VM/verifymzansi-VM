@@ -134,6 +134,8 @@ function PostBulkBar() {
     lines: null,
   });
   const keepRef = useRef<HTMLButtonElement>(null);
+  const inFlightRef = useRef(false);
+  const warningReqRef = useRef(0);
   const count = selection.picked.size;
   const tooMany = count > POST_BULK_LIMIT;
 
@@ -160,34 +162,52 @@ function PostBulkBar() {
   }
 
   async function run(action: PostBulkAction) {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setRunning(action);
     setAnswers(null);
-    // Only the ticked posts this action applies to.
-    finish(
-      await runPostBulkAction(
-        action,
-        posts.filter((post) => post.actions.includes(action))
-      )
-    );
+    try {
+      // Only the ticked posts this action applies to.
+      finish(
+        await runPostBulkAction(
+          action,
+          posts.filter((post) => post.actions.includes(action))
+        )
+      );
+    } finally {
+      inFlightRef.current = false;
+      setRunning(null);
+    }
   }
 
   function askDelete() {
     setArmed(false);
     setConfirming(true);
+    const requestId = ++warningReqRef.current;
     const businesses = posts.filter((post) => post.contentType === "business");
     if (!businesses.length) {
       setWarnings({ loading: false, lines: null });
       return;
     }
     setWarnings({ loading: true, lines: null });
-    void businessWarnings(businesses).then((lines) => setWarnings({ loading: false, lines }));
+    void businessWarnings(businesses).then((lines) => {
+      if (warningReqRef.current === requestId) {
+        setWarnings({ loading: false, lines });
+      }
+    });
   }
 
   async function runDelete() {
-    if (!armed || running) return;
+    if (!armed || running || inFlightRef.current) return;
+    inFlightRef.current = true;
     setRunning("delete");
     setAnswers(null);
-    finish(await runPostBulkDelete(posts));
+    try {
+      finish(await runPostBulkDelete(posts));
+    } finally {
+      inFlightRef.current = false;
+      setRunning(null);
+    }
   }
 
   const busy = running !== null;

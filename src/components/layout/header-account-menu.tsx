@@ -64,10 +64,10 @@ export function HeaderAccountMenu({
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/verification" prefetch={false} className="cursor-pointer">
+            <a href="/verification" className="cursor-pointer">
               <BrandShield className="mr-2 h-4 w-4" />
               Verification
-            </Link>
+            </a>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link href="/dashboard/settings" prefetch={false} className="cursor-pointer">

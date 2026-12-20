@@ -115,6 +115,7 @@ export async function POST(request: NextRequest) {
     if (originBlock) return originBlock;
 
     const bodyResult = await parseAndValidateJsonRequest(request, contactFormSchema, {
+      maxBytes: 8_192,
       invalidJsonMessage: "Invalid JSON payload",
       validationErrorMessage: "Invalid input",
       includeValidationDetails: false,
@@ -127,17 +128,18 @@ export async function POST(request: NextRequest) {
 
     // ── CAPTCHA verification ─────────────────────────────────
     if (process.env.TURNSTILE_SECRET_KEY) {
+      const expectedHostname = new URL(process.env.NEXT_PUBLIC_APP_URL ?? request.url).hostname;
       const captchaResult = await verifyTurnstileToken({
         token: turnstileToken,
         remoteIp: getClientIp(request),
+        ...(process.env.NODE_ENV === "production" ? { expectedHostnames: [expectedHostname] } : {}),
       });
       if (captchaResult.temporary)
         return NextResponse.json({ error: "CAPTCHA service unavailable" }, { status: 503 });
       if (
         !captchaResult.success ||
         (process.env.NODE_ENV === "production" &&
-          captchaResult.hostname !==
-            new URL(process.env.NEXT_PUBLIC_APP_URL ?? request.url).hostname)
+          captchaResult.hostname?.toLowerCase() !== expectedHostname.toLowerCase())
       ) {
         return NextResponse.json({ error: "CAPTCHA verification failed" }, { status: 400 });
       }

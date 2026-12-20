@@ -9,7 +9,6 @@ import { AlertTriangle, Loader2, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
 import { isPlaywrightTestMode } from "@/lib/supabase/playwright-mode";
 import { fetchPostingAllowance } from "@/lib/foundation/posting-allowance-client";
 import { restoredPostingPlanInfo, restoredPostingPlans } from "@/lib/foundation/posting-allowance";
@@ -290,27 +289,39 @@ export function PlanGate({
     }
     document.addEventListener("visibilitychange", handleVisibilityChange);
     let authAccount: string | null | undefined;
-    const authChanges = createClient().auth.onAuthStateChange((event, session) => {
-      const next = session?.user.id ?? null;
-      // The first event only reports the account already signed in: the read
-      // above is for it, so starting a second read would only delay the form.
-      if (event === "INITIAL_SESSION") {
-        authAccount = next;
-        return;
-      }
-      if (authAccount === next) return;
-      authAccount = next;
-      ++readGeneration;
-      queueMicrotask(() => {
-        if (!cancelled) {
-          setLoading(true);
-          void checkEntitlements();
-        }
+    let authUnsubscribe: (() => void) | null = null;
+    void import("@/lib/foundation/restored-browser-client")
+      .then(({ getRestoredFoundationBrowserClient }) => {
+        if (cancelled) return;
+        const subscription = getRestoredFoundationBrowserClient().auth.onAuthStateChange(
+          (event, session) => {
+            const next = session?.user.id ?? null;
+            // The first event only reports the account already signed in: the read
+            // above is for it, so starting a second read would only delay the form.
+            if (event === "INITIAL_SESSION") {
+              authAccount = next;
+              return;
+            }
+            if (authAccount === next) return;
+            authAccount = next;
+            ++readGeneration;
+            queueMicrotask(() => {
+              if (!cancelled) {
+                setLoading(true);
+                void checkEntitlements();
+              }
+            });
+          }
+        ).data.subscription;
+        if (cancelled) subscription.unsubscribe();
+        else authUnsubscribe = () => subscription.unsubscribe();
+      })
+      .catch(() => {
+        // Initial read above already ran; ignore auth listener load failure.
       });
-    }).data.subscription;
     return () => {
       cancelled = true;
-      authChanges.unsubscribe();
+      authUnsubscribe?.();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [area]);

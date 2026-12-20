@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
 import { SocialShareQuestion } from "@/components/post/social-share-question";
 import {
@@ -50,7 +51,7 @@ import { VideoFrameSelector } from "@/components/ui/video-frame-selector";
 import { PHOTO_OR_VIDEO_RULE, photosWithVideoCover } from "@/lib/forms/video-cover-photo";
 import { MediaCropPreview, type CropPosition } from "@/components/ui/media-crop-preview";
 import { PlanGate, usePlanEntitlements } from "@/components/billing/plan-gate";
-import { LocationSelector, type LocationValue } from "@/components/ui/location-selector";
+import type { LocationValue } from "@/components/ui/location-selector";
 import {
   TOURISM_SUBCATEGORIES,
   TOURISM_AMENITIES,
@@ -119,14 +120,29 @@ import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import type { TourismDraftData } from "@/lib/post-drafts/storage";
-import { BusinessLayoutRouter } from "@/components/business/layouts/business-layout-router";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
 import { PromotionCard } from "@/components/listings/promotion-card";
-import {
-  PromotionDetailContent,
-  type PromotionDetailRecord,
-  type PromotionAdvertiserRecord,
+import type {
+  PromotionDetailRecord,
+  PromotionAdvertiserRecord,
 } from "@/components/listings/promotion-detail-content";
+
+const LocationSelector = dynamic(
+  () => import("@/components/ui/location-selector").then((m) => m.LocationSelector),
+  { ssr: false }
+);
+const BusinessLayoutRouter = dynamic(
+  () =>
+    import("@/components/business/layouts/business-layout-router").then(
+      (m) => m.BusinessLayoutRouter
+    ),
+  { ssr: false }
+);
+const PromotionDetailContent = dynamic(
+  () =>
+    import("@/components/listings/promotion-detail-content").then((m) => m.PromotionDetailContent),
+  { ssr: false }
+);
 import { normalizeUserEnteredUrl } from "@/lib/utils/external-url";
 import {
   MainActionFields,

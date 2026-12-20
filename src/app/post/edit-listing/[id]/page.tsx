@@ -146,7 +146,10 @@ export default function EditListingPage() {
   const [contactMethods, setContactMethods] = useState<string[]>(DEFAULT_LISTING_CONTACT_METHODS);
   const [links, setLinks] = useState<OnlinePresenceValues>(EMPTY_MARKET_LINKS);
   const [mainAction, setMainAction] = useState<MainActionValues>(EMPTY_MAIN_ACTION);
-  const mainActionChannels = { contactMethods, website: links.website };
+  const mainActionChannels = {
+    contactMethods: sentContactMethods(contactMethods, profile),
+    website: links.website,
+  };
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submissionInFlightRef = useRef(false);

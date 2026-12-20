@@ -330,7 +330,7 @@ describe("CreateListingPage", () => {
     expect(mockToast).not.toHaveBeenCalled();
   });
 
-  it("shows the shared final action label on the last step", () => {
+  it("shows the shared final action label on the last step", async () => {
     render(<CreateListingPage />);
 
     fireEvent.click(screen.getByText("Select Electronics"));
@@ -345,7 +345,7 @@ describe("CreateListingPage", () => {
     fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -365,7 +365,7 @@ describe("CreateListingPage", () => {
     expect(screen.queryByLabelText("Condition")).not.toBeInTheDocument();
   });
 
-  it("renders saved category attributes inside the shared listing preview", () => {
+  it("renders saved category attributes inside the shared listing preview", async () => {
     render(<CreateListingPage />);
 
     fireEvent.click(screen.getByText("Select Electronics"));
@@ -380,12 +380,15 @@ describe("CreateListingPage", () => {
     fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    expect(screen.getByText(/Listing preview/i)).toBeInTheDocument();
-    expect(document.querySelector('[data-layout-mode="review"]')).not.toBeNull();
+    expect(await screen.findByText(/Listing preview/i)).toBeInTheDocument();
+    await waitFor(
+      () => expect(document.querySelector('[data-layout-mode="review"]')).not.toBeNull(),
+      { timeout: 5000 }
+    );
     expect(screen.getByText("Brand")).toBeInTheDocument();
     expect(screen.getByText("Apple")).toBeInTheDocument();
     expect(screen.getByText(/Electronics/i)).toBeInTheDocument();
@@ -429,7 +432,7 @@ describe("CreateListingPage", () => {
     fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -516,7 +519,7 @@ describe("CreateListingPage", () => {
     expect(screen.queryByLabelText(/^Asking price \(ZAR\)/i)).not.toBeInTheDocument();
     // "Negotiable" goes with an amount only.
     expect(screen.queryByRole("checkbox", { name: "Price negotiable" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -535,7 +538,7 @@ describe("CreateListingPage", () => {
     expect(payload).toMatchObject({ price_mode: "on_request", price_zar: 0, negotiable: false });
   });
 
-  it("asks for a price when Amount is chosen and left empty", () => {
+  it("asks for a price when Amount is chosen and left empty", async () => {
     render(<CreateListingPage />);
     fireEvent.click(screen.getByText("Select Electronics"));
     fireEvent.change(screen.getByLabelText("Title (Required)"), {
@@ -545,7 +548,7 @@ describe("CreateListingPage", () => {
       target: { value: "A clean listing description with enough detail to continue." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -594,7 +597,7 @@ describe("CreateListingPage", () => {
     fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 

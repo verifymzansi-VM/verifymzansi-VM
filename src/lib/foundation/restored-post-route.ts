@@ -22,6 +22,7 @@ import {
 } from "./restored-owner-posts";
 import { restoredPublicDetail } from "./marketplace-server";
 import { restoredPublicRow, type PublicCollection } from "./marketplace-read";
+import { checkPublicReadLimit } from "../utils/rate-limit";
 import { createLogger } from "../utils/logger";
 import type { Json } from "../../../database/foundation/api.types";
 const log = createLogger("RestoredPostCommands");
@@ -260,13 +261,33 @@ export async function handleRestoredPostRead(
   const key =
     collection === "listings" ? "listing" : collection === "businesses" ? "business" : "promotion";
   if (collection !== "listings" && request.nextUrl.searchParams.get("owner") !== "1") {
+    const rate = checkPublicReadLimit(request, `${collection}:detail`, 120);
+    if (rate.limited) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        {
+          status: 429,
+          headers: {
+            "Cache-Control": "private, no-store",
+            "Retry-After": String(rate.retryAfter ?? 60),
+          },
+        }
+      );
+    }
     if (!z.uuid().safeParse(id).success)
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     try {
       const post = await restoredPublicDetail(id);
       if (!post || post.kind !== kind)
         return NextResponse.json({ error: "Post not found" }, { status: 404 });
-      return NextResponse.json({ [key]: restoredPublicRow(post, post) });
+      return NextResponse.json(
+        { [key]: restoredPublicRow(post, post) },
+        {
+          headers: {
+            "Cache-Control": "public, max-age=15, s-maxage=30, stale-while-revalidate=60",
+          },
+        }
+      );
     } catch {
       return NextResponse.json({ error: "Post is temporarily unavailable" }, { status: 503 });
     }

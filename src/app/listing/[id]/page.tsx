@@ -1,3 +1,4 @@
+import { Suspense, use } from "react";
 import { publicPersonName } from "@/lib/account/public-name";
 import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import {
@@ -8,7 +9,7 @@ import {
 import { readRestoredCollection } from "@/lib/foundation/marketplace-read";
 import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import { notFound } from "next/navigation";
-import { BusinessAffiliationsSection } from "@/components/organisations/business-affiliations-section";
+import { StreamedBusinessAffiliations } from "@/components/organisations/streamed-business-affiliations";
 import { readRestoredBusinessAffiliations } from "@/lib/foundation/public-business-affiliations";
 import { ContactActionTracker } from "@/components/analytics/contact-action-tracker";
 import { Header } from "@/components/layout/header";
@@ -16,8 +17,8 @@ import { Footer } from "@/components/layout/footer";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import {
   ListingDetailContent,
+  SimilarListingsSection,
   type SimilarListingRow,
-  type SimilarSellerRow,
 } from "@/components/listings/listing-detail-content";
 import type { Metadata } from "next";
 import { normalizeOwnerRecord, normalizeOwnerRecords } from "@/lib/account/compat";
@@ -101,39 +102,13 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       }
     : null;
 
-  const [sellerBusiness, similarCollection, affiliations] = await Promise.all([
-    // A listing in a checked business's storefront names the business and
-    // links to its stock (item 17b).
-    sellerBusinessRead,
-    // Fetch similar listings (same category, excluding current)
-    readRestoredCollection(
-      foundationServerPublicApi(),
-      "listings",
-      new URLSearchParams({ category: listing.category ?? "", limit: "5" }),
-      { withEngagement: false }
-    ),
-    // Organisation tags (paid posts only), in every section.
-    affiliationsRead,
-  ]);
-  const similarListings = similarCollection.rows.filter((row) => row.id !== id).slice(0, 4);
-
-  // Similar listings for the cards below the post
-  const similarItems = (
-    normalizeOwnerRecords(
-      similarListings as unknown as Array<
-        SimilarListingRow & {
-          owner_id?: string | null;
-          seller_id?: string | null;
-          featured_until?: string | null;
-        }
-      >
-    ) as Array<SimilarListingRow & { featured_until?: string | null }>
-  ).map(({ featured_until, ...item }) => ({
-    ...item,
-    // The stored flag stays true after the paid window ends; trust the date.
-    featured: Boolean(featured_until && new Date(featured_until) > new Date()),
-  })) as SimilarListingRow[];
-  const similarSellers = new Map<string, SimilarSellerRow>();
+  const sellerBusiness = await sellerBusinessRead;
+  const similarCollectionRead = readRestoredCollection(
+    foundationServerPublicApi(),
+    "listings",
+    new URLSearchParams({ category: listing.category ?? "", limit: "5" }),
+    { withEngagement: false }
+  ).catch(() => ({ rows: [] }));
   const listingViewCount = listing.view_count ?? 0;
 
   const immersiveSlide = presentListingSlide(
@@ -208,16 +183,14 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
             }}
             seller={safeSeller}
             sellerBusiness={sellerBusiness}
-            similarItems={similarItems.map((item) => ({
-              ...item,
-              view_count: null,
-              like_count: null,
-              viewer_has_liked: false,
-            }))}
-            similarSellers={similarSellers}
+            similarListingsSlot={
+              <Suspense fallback={null}>
+                <StreamedSimilarListings id={id} collectionPromise={similarCollectionRead} />
+              </Suspense>
+            }
             showContactActions={true}
           />
-          <BusinessAffiliationsSection affiliations={affiliations} />
+          <StreamedBusinessAffiliations promise={affiliationsRead} />
         </div>
       </main>
 
@@ -227,4 +200,42 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
 
   // Desktop opens the post viewer; phones, search engines and no-JS visitors get `page`.
   return <ImmersiveDetailGate initialSlide={immersiveSlide}>{page}</ImmersiveDetailGate>;
+}
+
+function StreamedSimilarListings({
+  id,
+  collectionPromise,
+}: {
+  id: string;
+  collectionPromise: Promise<{ rows: Array<Record<string, unknown>> }>;
+}) {
+  const similarCollection = use(collectionPromise);
+  const similarListings = similarCollection.rows.filter((row) => row.id !== id).slice(0, 4);
+  if (similarListings.length === 0) return null;
+
+  const similarItems = (
+    normalizeOwnerRecords(
+      similarListings as unknown as Array<
+        SimilarListingRow & {
+          owner_id?: string | null;
+          seller_id?: string | null;
+          featured_until?: string | null;
+        }
+      >
+    ) as Array<SimilarListingRow & { featured_until?: string | null }>
+  ).map(({ featured_until, ...item }) => ({
+    ...item,
+    featured: Boolean(featured_until && new Date(featured_until) > new Date()),
+  })) as SimilarListingRow[];
+
+  return (
+    <SimilarListingsSection
+      similarItems={similarItems.map((item) => ({
+        ...item,
+        view_count: null,
+        like_count: null,
+        viewer_has_liked: false,
+      }))}
+    />
+  );
 }

@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useCallback, useId } from "react";
-import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
 import { createLogger } from "@/lib/utils/logger";
-import type { RealtimeChannel } from "@supabase/supabase-js";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { subscribeFoundationOwnerInbox } from "@/lib/foundation/owner-inbox-realtime";
 
 const log = createLogger("useRealtime");
@@ -53,6 +52,7 @@ export function useRealtime({
   enabled = true,
 }: UseRealtimeOptions) {
   const channelRef = useRef<RealtimeChannel | null>(null);
+  const clientRef = useRef<SupabaseClient | null>(null);
   const privateCleanupRef = useRef<(() => void) | null>(null);
   const channelInstanceId = useId().replace(/:/g, "_");
   const callbackRef = useRef(onEvent);
@@ -65,10 +65,9 @@ export function useRealtime({
   const cleanup = useCallback(() => {
     privateCleanupRef.current?.();
     privateCleanupRef.current = null;
-    if (channelRef.current) {
+    if (channelRef.current && clientRef.current) {
       // Use the same singleton client that created the subscription
-      const supabase = createClient();
-      supabase.removeChannel(channelRef.current);
+      clientRef.current.removeChannel(channelRef.current);
       channelRef.current = null;
     }
     connectionCallbackRef.current?.(false);
@@ -79,76 +78,96 @@ export function useRealtime({
       return cleanup;
     }
 
-    const supabase = createClient();
-    if (table === "leads" || table === "notifications") {
-      if (!filterValue) return cleanup;
-      let cancelled = false;
-      void supabase.auth
-        .getSession()
-        .then(async ({ data }) => {
-          // A token candidate only: the private channel's database policy checks
-          // the signed subject and live session before delivering any signal.
-          if (cancelled || !data.session?.access_token || data.session.user.id !== filterValue)
-            return;
-          const stop = await subscribeFoundationOwnerInbox(
-            supabase,
-            filterValue,
-            data.session.access_token,
-            () => {
-              if (!cancelled) callbackRef.current({ eventType: "REVALIDATE" });
-            },
-            (connected) => {
-              if (!cancelled) connectionCallbackRef.current?.(connected);
-            }
-          );
-          if (cancelled) stop();
-          else privateCleanupRef.current = stop;
-        })
-        .catch(() => {
-          if (!cancelled) {
-            connectionCallbackRef.current?.(false);
-            log.warn("Inbox realtime is unavailable");
-          }
-        });
-      return () => {
-        cancelled = true;
-        cleanup();
-      };
-    }
+    let cancelled = false;
 
-    let filter: string | undefined;
-    if (filterColumn && filterValue) {
-      filter = `${filterColumn}=eq.${filterValue}`;
-    }
+    void import("@/lib/foundation/restored-browser-client")
+      .then(({ getRestoredFoundationBrowserClient }) => {
+        if (cancelled) return;
+        const supabase = getRestoredFoundationBrowserClient();
+        clientRef.current = supabase;
 
-    const channel = supabase
-      .channel(`realtime:${table}:${event}:${filter || "all"}:${channelInstanceId}`)
-      .on(
-        "postgres_changes" as "system",
-        {
-          event,
-          schema: "public",
-          table,
-          ...(filter ? { filter } : {}),
-        } as Record<string, unknown>,
-        (payload: Record<string, unknown>) => {
-          callbackRef.current(payload);
+        if (table === "leads" || table === "notifications") {
+          if (!filterValue) return;
+          void supabase.auth
+            .getSession()
+            .then(async ({ data }) => {
+              // A token candidate only: the private channel's database policy checks
+              // the signed subject and live session before delivering any signal.
+              if (cancelled || !data.session?.access_token || data.session.user.id !== filterValue)
+                return;
+              const stop = await subscribeFoundationOwnerInbox(
+                supabase,
+                filterValue,
+                data.session.access_token,
+                () => {
+                  if (!cancelled) callbackRef.current({ eventType: "REVALIDATE" });
+                },
+                (connected) => {
+                  if (!cancelled) connectionCallbackRef.current?.(connected);
+                }
+              );
+              if (cancelled) stop();
+              else privateCleanupRef.current = stop;
+            })
+            .catch(() => {
+              if (!cancelled) {
+                connectionCallbackRef.current?.(false);
+                log.warn("Inbox realtime is unavailable");
+              }
+            });
+          return;
         }
-      )
-      .subscribe((status, err) => {
-        if (status === "SUBSCRIBED") {
-          connectionCallbackRef.current?.(true);
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          log.warn("Realtime subscription degraded", { table, status, error: err?.message });
-          // Graceful degradation — don't let WebSocket failures crash the app.
-          // iOS Safari throws SecurityError when CSP blocks wss:// connections;
-          // catching here prevents the error from reaching the React error boundary.
-          cleanup();
+
+        let filter: string | undefined;
+        if (filterColumn && filterValue) {
+          filter = `${filterColumn}=eq.${filterValue}`;
+        }
+
+        const channel = supabase
+          .channel(`realtime:${table}:${event}:${filter || "all"}:${channelInstanceId}`)
+          .on(
+            "postgres_changes" as "system",
+            {
+              event,
+              schema: "public",
+              table,
+              ...(filter ? { filter } : {}),
+            } as Record<string, unknown>,
+            (payload: Record<string, unknown>) => {
+              callbackRef.current(payload);
+            }
+          )
+          .subscribe((status, err) => {
+            if (status === "SUBSCRIBED") {
+              connectionCallbackRef.current?.(true);
+            } else if (
+              status === "CHANNEL_ERROR" ||
+              status === "TIMED_OUT" ||
+              status === "CLOSED"
+            ) {
+              log.warn("Realtime subscription degraded", { table, status, error: err?.message });
+              // Graceful degradation — don't let WebSocket failures crash the app.
+              // iOS Safari throws SecurityError when CSP blocks wss:// connections;
+              // catching here prevents the error from reaching the React error boundary.
+              cleanup();
+            }
+          });
+
+        if (cancelled) {
+          supabase.removeChannel(channel);
+        } else {
+          channelRef.current = channel;
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          connectionCallbackRef.current?.(false);
         }
       });
 
-    channelRef.current = channel;
-
-    return cleanup;
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
   }, [table, event, filterColumn, filterValue, enabled, cleanup, channelInstanceId]);
 }

@@ -61,4 +61,40 @@ describe("Continue on your phone codes", () => {
     panel({ current: null });
     await waitFor(() => expect(linksMade()).toBe(3));
   });
+
+  it("pauses polling while hidden and checks immediately when the tab becomes visible", async () => {
+    const isDone = vi.fn().mockResolvedValue(false);
+    const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    let visibility: DocumentVisibilityState = "hidden";
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibility,
+    });
+    try {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      render(
+        <ContinueOnPhonePanel
+          details={details}
+          codeCacheRef={{ current: null }}
+          onBack={() => {}}
+          isDone={isDone}
+          onDone={() => {}}
+        />
+      );
+      await screen.findByRole("img", { name: /QR code/ });
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(isDone).not.toHaveBeenCalled();
+
+      visibility = "visible";
+      document.dispatchEvent(new Event("visibilitychange"));
+      await waitFor(() => expect(isDone).toHaveBeenCalledTimes(1));
+    } finally {
+      if (visibilityDescriptor) {
+        Object.defineProperty(document, "visibilityState", visibilityDescriptor);
+      } else {
+        delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+      }
+      vi.useRealTimers();
+    }
+  });
 });

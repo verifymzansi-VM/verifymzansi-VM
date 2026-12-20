@@ -11,7 +11,7 @@ import { ContactActionTracker } from "@/components/analytics/contact-action-trac
 import type { Metadata } from "next";
 
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { BusinessAffiliationsSection } from "@/components/organisations/business-affiliations-section";
+import { StreamedBusinessAffiliations } from "@/components/organisations/streamed-business-affiliations";
 import { readRestoredBusinessAffiliations } from "@/lib/foundation/public-business-affiliations";
 import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import { PromotionDetailContent } from "@/components/listings/promotion-detail-content";
@@ -65,12 +65,9 @@ export async function PromotionDetailPageContent({ id }: { id: string }) {
       }
     : null;
 
-  const [linkedBusinessRow, affiliations] = await Promise.all([
-    promotion.business_id
-      ? restoredEventHostBusiness(promotion.business_id)
-      : Promise.resolve(null),
-    affiliationsRead,
-  ]);
+  const linkedBusinessRow = promotion.business_id
+    ? await restoredEventHostBusiness(promotion.business_id)
+    : null;
   const linkedBusiness = linkedBusinessRow ? toPublicVerification(linkedBusinessRow) : null;
   const promotionViewCount = promotion.view_count ?? 0;
 
@@ -139,7 +136,7 @@ export async function PromotionDetailPageContent({ id }: { id: string }) {
           advertiserProfile={safeAdvertiser}
           linkedBusiness={linkedBusiness}
         />
-        <BusinessAffiliationsSection affiliations={affiliations} />
+        <StreamedBusinessAffiliations promise={affiliationsRead} />
       </div>
     </>
   );

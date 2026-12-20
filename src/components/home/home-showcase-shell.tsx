@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { ArrowRight, Building2, ShoppingBag, TreePalm, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import "@/styles/home.css";
 
 type ShowcaseTone = "green" | "blue" | "teal";
 

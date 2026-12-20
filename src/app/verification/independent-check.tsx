@@ -29,8 +29,8 @@ import {
   IDENTITY_CHECK_POLL_LIMIT_MS,
   IDENTITY_CHECK_POLL_MS,
   formatAskByDate,
-  identityCheckAvailabilitySchema,
   identityCheckWaiting,
+  parseIdentityCheckAvailability,
   type DeclineReason,
   type IdentityCheckAvailability,
   type IdentityCheckView,
@@ -98,8 +98,7 @@ async function readIdentityCheck(signal?: AbortSignal): Promise<IdentityCheckAva
       cache: "no-store",
       signal: controller.signal,
     });
-    const parsed = identityCheckAvailabilitySchema.safeParse(res.ok ? await res.json() : null);
-    return parsed.success ? parsed.data : null;
+    return parseIdentityCheckAvailability(res.ok ? await res.json() : null);
   } catch {
     return null;
   } finally {

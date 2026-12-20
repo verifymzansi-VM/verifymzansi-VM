@@ -160,6 +160,6 @@ describe("FocalPointPicker", () => {
   it("defaults to centre (0.5, 0.5) when no value provided", () => {
     render(<FocalPointPicker {...defaultProps} />);
     const button = screen.getByRole("button", { name: /click to set focal point/i });
-    expect(button).toHaveClass("focal-pos-x-50", "focal-pos-y-50");
+    expect(button).toHaveStyle({ "--focal-pos-x": "50%", "--focal-pos-y": "50%" });
   });
 });

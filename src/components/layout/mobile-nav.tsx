@@ -89,6 +89,26 @@ function MobileNavBar({ pathname }: { pathname: string }) {
             );
           }
 
+          if (tab.id === "verify" && resolvedHref === "/verification") {
+            return (
+              <a
+                key={tab.id}
+                href={resolvedHref}
+                onClick={() => triggerHaptic("light")}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "group relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-xl text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  isActive ? "text-link" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span aria-hidden="true" className="flex h-7 w-12 items-center justify-center">
+                  <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.5 : 2} />
+                </span>
+                <span className="leading-none">{label}</span>
+              </a>
+            );
+          }
+
           return (
             <Link
               key={tab.id}

@@ -49,9 +49,9 @@ async function LiveVideos() {
   }
   if (videos.length === 0) return <VideoShowcase />;
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[19rem]">
       <LivePostCard items={videos} />
-      <p className="mt-3 text-center text-xs text-muted-foreground">
+      <p className="mt-3 min-h-[2rem] text-center text-xs leading-4 text-muted-foreground">
         Real video posts on VerifyMzansi. Pause or turn the sound on with the buttons on the card.
       </p>
     </div>

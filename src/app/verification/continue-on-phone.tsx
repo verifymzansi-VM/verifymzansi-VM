@@ -128,12 +128,15 @@ export function ContinueOnPhonePanel({
     if (!code) return;
     let stopped = false;
     let polling = false;
-    const timer = window.setInterval(async () => {
+    const poll = async () => {
+      if (stopped) return;
       if (Date.parse(code.expiresAt) <= Date.now()) {
         setExpired(true);
+        stopped = true;
         window.clearInterval(timer);
         return;
       }
+      if (document.visibilityState !== "visible") return;
       if (polling) return;
       polling = true;
       try {
@@ -147,10 +150,20 @@ export function ContinueOnPhonePanel({
       } finally {
         polling = false;
       }
+    };
+    const timer = window.setInterval(() => {
+      void poll();
     }, POLL_MS);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void poll();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       stopped = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [code, isDone, onDone]);
 

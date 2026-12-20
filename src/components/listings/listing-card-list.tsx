@@ -14,7 +14,7 @@ import { ContentLikeButton } from "@/components/listings/content-like-button";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import { cn } from "@/lib/utils";
 import { describeListingPrice } from "@/lib/presentation/listing-price";
-import { getFocalPositionClassName } from "@/lib/utils/media-position-classes";
+import { getFocalPositionStyle } from "@/lib/utils/media-position-classes";
 import type { TrustLevel } from "@/types/enums";
 
 const CARD_ASPECT_RATIO = 9 / 16;
@@ -133,10 +133,8 @@ export const ListingCardList = memo(function ListingCardList({
                     src={normalizedImageUrl}
                     alt={title}
                     fill
-                    className={cn(
-                      "bg-slate-900 object-contain focal-position-object transition-transform duration-700 group-hover:scale-[1.04]",
-                      getFocalPositionClassName(focalX, focalY)
-                    )}
+                    className="bg-slate-900 object-contain focal-position-object transition-transform duration-700 group-hover:scale-[1.04]"
+                    style={getFocalPositionStyle(focalX, focalY)}
                     sizes="160px"
                   />
                 )

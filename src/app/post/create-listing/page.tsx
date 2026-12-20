@@ -12,6 +12,7 @@ import { settleMediaUploads } from "@/app/post/_lib/settle-media-uploads";
 import { ListingQualityHint } from "@/components/post/listing-quality-hint";
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePostTransport } from "@/hooks/use-post-transport";
 import Link from "next/link";
@@ -45,7 +46,7 @@ import {
   type UploadSlotStatus,
 } from "@/components/ui/upload-progress-panel";
 import { PlanGate, usePlanEntitlements } from "@/components/billing/plan-gate";
-import { LocationSelector, type LocationValue } from "@/components/ui/location-selector";
+import type { LocationValue } from "@/components/ui/location-selector";
 import type { ListingCategory, ListingCondition } from "@/types/enums";
 import { mapListingCategory } from "@/lib/utils/enum-compat";
 import { cn } from "@/lib/utils";
@@ -118,7 +119,15 @@ import {
   marketLinksPayload,
 } from "@/lib/domains/listings/market-links";
 import { LISTING_CONDITIONS } from "@/lib/constants/listing-condition";
-import { ListingDetailContent } from "@/components/listings/listing-detail-content";
+
+const LocationSelector = dynamic(
+  () => import("@/components/ui/location-selector").then((m) => m.LocationSelector),
+  { ssr: false }
+);
+const ListingDetailContent = dynamic(
+  () => import("@/components/listings/listing-detail-content").then((m) => m.ListingDetailContent),
+  { ssr: false }
+);
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import { VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
 import {

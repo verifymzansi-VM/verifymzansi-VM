@@ -28,7 +28,6 @@ import { PublicRuntimeConfigBridge } from "@/components/providers/public-runtime
 import { VideoPlaybackProvider } from "@/contexts/video-playback-context";
 import { Toaster } from "@/components/ui/toaster";
 import { ContactChallengeHost } from "@/components/contact/contact-challenge-host";
-import { PointerGlow } from "@/components/marketing/pointer-glow";
 import { AutoReveal } from "@/components/marketing/auto-reveal";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
 import { DeferredPwaInstallPrompt } from "@/components/pwa-install-prompt-deferred";
@@ -330,7 +329,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {showPrelaunchBanner ? <PrelaunchBanner /> : null}
               <VideoPlaybackProvider>{children}</VideoPlaybackProvider>
               <MobileNav />
-              <PointerGlow />
               <AutoReveal />
               <DeferredPwaInstallPrompt />
               <ServiceWorkerRegistrar />

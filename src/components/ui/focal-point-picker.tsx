@@ -4,7 +4,7 @@ import { useState, useCallback, useRef } from "react";
 import Image from "next/image";
 import { Crosshair } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getFocalPositionClassName } from "@/lib/utils/media-position-classes";
+import { getFocalPositionStyle } from "@/lib/utils/media-position-classes";
 import { clampNormalizedPoint, nudgeNormalizedPoint } from "@/lib/utils/focal-point";
 
 export interface FocalPoint {
@@ -43,7 +43,7 @@ export function FocalPointPicker({
 }: FocalPointPickerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [hovering, setHovering] = useState(false);
-  const focalPositionClassName = getFocalPositionClassName(value.x, value.y);
+  const focalPositionStyle = getFocalPositionStyle(value.x, value.y);
 
   const handleClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -83,10 +83,8 @@ export function FocalPointPicker({
         role="button"
         tabIndex={0}
         aria-label="Click to set focal point on image"
-        className={cn(
-          "relative cursor-crosshair overflow-hidden rounded-xl border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-          focalPositionClassName
-        )}
+        className="relative cursor-crosshair overflow-hidden rounded-xl border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        style={focalPositionStyle}
         onClick={handleClick}
         onTouchStart={handleTouch}
         onMouseEnter={() => setHovering(true)}

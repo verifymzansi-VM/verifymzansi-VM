@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 /**
  * What the ID step of Get verified shows (Didit plan, section 3), worked out
  * from GET /api/verification/identity-check. Safe in client components.
@@ -10,27 +8,60 @@ import { z } from "zod";
  * "manual" (reason "paused" or "limit"): the camera route, with one line
  * saying the automatic check isn't available right now (picture 08).
  */
-const check = z
-  .object({
-    id: z.string(),
-    status: z.string(),
-    session_url: z.string().nullable().optional(),
-    ask_person_until: z.string().nullable().optional(),
-    decline_reason: z.string().nullable().optional(),
-    can_ask_person: z.boolean().optional(),
-    asked_at: z.string().nullable().optional(),
-    with_person: z.boolean().optional(),
-  })
-  .passthrough();
+export interface IdentityCheckRecord {
+  id: string;
+  status: string;
+  session_url?: string | null;
+  ask_person_until?: string | null;
+  decline_reason?: string | null;
+  can_ask_person?: boolean;
+  asked_at?: string | null;
+  with_person?: boolean;
+  [key: string]: unknown;
+}
 
-export const identityCheckAvailabilitySchema = z
-  .object({
-    route: z.enum(["manual", "automatic"]),
-    reason: z.string().nullable().optional(),
-    check: check.nullable().optional(),
-  })
-  .passthrough();
-export type IdentityCheckAvailability = z.infer<typeof identityCheckAvailabilitySchema>;
+export interface IdentityCheckAvailability {
+  route: "manual" | "automatic";
+  reason?: string | null;
+  check?: IdentityCheckRecord | null;
+  [key: string]: unknown;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isOptionalNullableString(value: unknown): value is string | null | undefined {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+function isOptionalBoolean(value: unknown): value is boolean | undefined {
+  return value === undefined || typeof value === "boolean";
+}
+
+function isIdentityCheckRecord(value: unknown): value is IdentityCheckRecord {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === "string" &&
+    typeof value.status === "string" &&
+    isOptionalNullableString(value.session_url) &&
+    isOptionalNullableString(value.ask_person_until) &&
+    isOptionalNullableString(value.decline_reason) &&
+    isOptionalBoolean(value.can_ask_person) &&
+    isOptionalNullableString(value.asked_at) &&
+    isOptionalBoolean(value.with_person)
+  );
+}
+
+export function parseIdentityCheckAvailability(value: unknown): IdentityCheckAvailability | null {
+  if (!isRecord(value)) return null;
+  if (value.route !== "manual" && value.route !== "automatic") return null;
+  if (!isOptionalNullableString(value.reason)) return null;
+  if (value.check !== undefined && value.check !== null && !isIdentityCheckRecord(value.check)) {
+    return null;
+  }
+  return value as IdentityCheckAvailability;
+}
 
 /** Why an automatic check declined, in the member's words (the database
  * never names a ban, a duplicate or a risk score: identity_blocked covers a

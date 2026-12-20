@@ -4,6 +4,7 @@ import { gzipSync } from "node:zlib";
 import {
   collectAppRouteBundles,
   routeClientChunkFiles,
+  routeEntryCssFiles,
   type ClientReferenceManifest,
   type RouteBundle,
 } from "../src/lib/build/bundle-budget";
@@ -37,21 +38,26 @@ const failBudgetKb = Number(process.env.BUNDLE_BUDGET_FAIL_KB ?? "130");
  * with a reason in the pull request.
  */
 const KEY_ROUTE_BUDGETS = [
-  { label: "home (/)", route: "/page", failGzipKb: 350 },
-  { label: "post page (/listing/[id])", route: "/listing/[id]/page", failGzipKb: 388 },
+  { label: "home (/)", route: "/page", failGzipKb: 350, failCssGzipKb: 42 },
+  {
+    label: "post page (/listing/[id])",
+    route: "/listing/[id]/page",
+    failGzipKb: 388,
+    failCssGzipKb: 39,
+  },
   {
     label: "business page (/mzansi-business/[id])",
     route: "/(marketplace)/mzansi-business/[id]/page",
     // 432 -> 434 (video plan phase 3, PR #444): the light copy picker and the
     // HD button (src/hooks/use-video-source.ts), about 1 KB gzip.
     failGzipKb: 434,
+    failCssGzipKb: 39,
   },
 ] as const;
-/** All global stylesheets together (gzip); render-blocking on every page.
- * 44 -> 45 (PR #555): the stylesheets were at 44 KB when the scroll lock moved
- * to <html> (globals.css, data-scroll-locked), so the sticky header stays on
- * screen while a menu or dialog is open; that rule is under 0.2 KB gzip. */
-const STYLESHEET_FAIL_GZIP_KB = 45;
+/** Upper bound for total emitted CSS across all routes (gzip), including
+ * route-split chunks (viewer, video-mode, showroom, emblem, home, post-create).
+ * Per-route render-blocking CSS is enforced separately via `failCssGzipKb`. */
+const TOTAL_STYLESHEET_FAIL_GZIP_KB = 48;
 
 function readJson<T>(filePath: string): T | null {
   if (!existsSync(filePath)) {
@@ -169,10 +175,8 @@ function checkKeyRouteBudgets(buildManifest: BuildManifest | null): void {
   if (rootFiles.length === 0) fail("build-manifest.json lists no rootMainFiles.");
   const over: string[] = [];
   for (const budget of KEY_ROUTE_BUDGETS) {
-    const files = unique([
-      ...rootFiles,
-      ...routeClientChunkFiles(readClientReferenceManifest(budget.route)),
-    ]);
+    const manifest = readClientReferenceManifest(budget.route);
+    const files = unique([...rootFiles, ...routeClientChunkFiles(manifest)]);
     const total = files.reduce((sum, file) => {
       const filePath = resolve(nextDir, file);
       if (!existsSync(filePath)) fail(`Missing/unreadable referenced bundle: ${filePath}`);
@@ -182,6 +186,18 @@ function checkKeyRouteBudgets(buildManifest: BuildManifest | null): void {
       `Start-up JS ${budget.label}: ${Math.round(total)}KB gzip in ${files.length} files (budget ${budget.failGzipKb}KB)`
     );
     if (total > budget.failGzipKb) over.push(`${budget.label}=${Math.round(total)}KB`);
+
+    const cssFiles = routeEntryCssFiles(manifest, budget.route);
+    if (cssFiles.length === 0) fail(`No entryCSSFiles listed for ${budget.route}.`);
+    const routeCss = cssFiles.reduce((sum, file) => {
+      const filePath = resolve(nextDir, file);
+      if (!existsSync(filePath)) fail(`Missing/unreadable referenced stylesheet: ${filePath}`);
+      return sum + gzipKb(filePath);
+    }, 0);
+    console.warn(
+      `Start-up CSS ${budget.label}: ${routeCss.toFixed(1)}KB gzip in ${cssFiles.length} files (budget ${budget.failCssGzipKb}KB)`
+    );
+    if (routeCss > budget.failCssGzipKb) over.push(`${budget.label} css=${routeCss.toFixed(1)}KB`);
   }
   const cssDir = resolve(nextDir, "static", "css");
   const stylesheets = existsSync(cssDir)
@@ -191,9 +207,9 @@ function checkKeyRouteBudgets(buildManifest: BuildManifest | null): void {
   if (stylesheets.length === 0) fail(`No stylesheets found in ${cssDir}.`);
   const css = stylesheets.reduce((sum, file) => sum + gzipKb(join(cssDir, file)), 0);
   console.warn(
-    `Stylesheets: ${Math.round(css)}KB gzip in ${stylesheets.length} files (budget ${STYLESHEET_FAIL_GZIP_KB}KB)`
+    `Total stylesheets: ${css.toFixed(1)}KB gzip across ${stylesheets.length} files (budget ${TOTAL_STYLESHEET_FAIL_GZIP_KB}KB)`
   );
-  if (css > STYLESHEET_FAIL_GZIP_KB) over.push(`stylesheets=${Math.round(css)}KB`);
+  if (css > TOTAL_STYLESHEET_FAIL_GZIP_KB) over.push(`total stylesheets=${css.toFixed(1)}KB`);
   if (over.length > 0) fail(`Key page budget exceeded: ${over.join(", ")}.`);
 }
 

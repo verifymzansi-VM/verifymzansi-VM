@@ -1,16 +1,17 @@
+import { Suspense, use } from "react";
 import {
   restoredBusinessDetail,
   restoredStorefront,
   restoredStorefrontFirstPage,
 } from "@/lib/foundation/marketplace-server";
 import { BusinessStorefront } from "@/components/business/business-storefront";
-import { STOREFRONT_PAGE_SIZE } from "@/lib/presentation/storefront";
+import { STOREFRONT_PAGE_SIZE, type StorefrontSummary } from "@/lib/presentation/storefront";
 import reference from "@/lib/domains/taxonomy/reference.json";
 import { readRestoredBusinessAffiliations } from "@/lib/foundation/public-business-affiliations";
 import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import { publicPageMetadata } from "@/lib/sharing/page-metadata";
 import type { Metadata } from "next";
-import { BusinessAffiliationsSection } from "@/components/organisations/business-affiliations-section";
+import { StreamedBusinessAffiliations } from "@/components/organisations/streamed-business-affiliations";
 import { ContactActionTracker } from "@/components/analytics/contact-action-tracker";
 import { notFound, redirect } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
@@ -108,24 +109,38 @@ export async function generateBusinessDetailMetadata(
 }
 
 /** The public business page's reads that need only its id: organisation
- * tags, and the storefront with its first page of stock (item 17b; null when
- * a read fails or it has no live listings). */
+ * tags (streamed below the fold), and the lightweight storefront summary
+ * (awaited so businesses with stock keep the classic page rather than the
+ * immersive viewer; the stock page itself streams below the fold). */
 function businessSideReads(id: string) {
   const affiliations = Promise.resolve()
     .then(() => readRestoredBusinessAffiliations(foundationServerPublicApi(), [id]))
     .catch(() => []);
-  const storefront = restoredStorefront(id).then(async (summary) => ({
-    storefront: summary,
-    // A storefront with no live listings yet shows nothing: the page is as before.
-    stock: summary?.listings
-      ? await restoredStorefrontFirstPage(summary, STOREFRONT_PAGE_SIZE)
-      : null,
-  }));
-  storefront.catch(() => {
-    // Only marks it handled: the page awaits it and meets any error there; if
-    // notFound() leaves it unread, the failure has nothing left to affect.
-  });
+  const storefront = restoredStorefront(id).catch(() => null);
   return [affiliations, storefront] as const;
+}
+
+function StreamedBusinessStorefront({
+  storefront,
+  stockPromise,
+}: {
+  storefront: StorefrontSummary;
+  stockPromise: ReturnType<typeof restoredStorefrontFirstPage>;
+}) {
+  const stock = use(stockPromise);
+  if (!stock?.cards.length) return null;
+  return (
+    <BusinessStorefront
+      storefront={storefront}
+      areaLabels={Object.fromEntries(
+        storefront.areas.map(({ province, city }) => [
+          `${province}:${city}`,
+          reference.cities.find((row) => row.id === city)?.label ?? city,
+        ])
+      )}
+      initial={stock}
+    />
+  );
 }
 
 export async function BusinessDetailPageContent({
@@ -175,9 +190,15 @@ export async function BusinessDetailPageContent({
     ? computeTrustLevel(readAccountVerificationStatus(ownerProfile))
     : null;
   const breadcrumbs = getBreadcrumbs(isOwnerPreview, business.business_name, resolvedSection);
-  const [affiliations, { storefront, stock }] = isOwnerPreview
-    ? [[], { storefront: null, stock: null }]
-    : await Promise.all(early ?? businessSideReads(business.id));
+  const [affiliationsPromise, storefrontPromise] = isOwnerPreview
+    ? [null, null]
+    : (early ?? businessSideReads(business.id));
+  const storefront = storefrontPromise ? await storefrontPromise : null;
+  const hasStorefront = Boolean(storefront && storefront.listings > 0);
+  const stockPromise =
+    hasStorefront && storefront
+      ? restoredStorefrontFirstPage(storefront, STOREFRONT_PAGE_SIZE).catch(() => null)
+      : null;
   const promotionsWithLikes = promotions.map((promotion) => ({
     ...promotion,
     view_count: null,
@@ -185,11 +206,10 @@ export async function BusinessDetailPageContent({
     viewer_has_liked: false,
   }));
   const businessViewCount = business.view_count ?? 0;
-  const shownStorefront = storefront && stock?.cards.length ? { summary: storefront, stock } : null;
   // Owner previews of drafts keep the classic page with its preview banner; so
   // does a business with a storefront, whose stock the viewer cannot show.
   const immersiveSlide =
-    !isOwnerPreview && !shownStorefront
+    !isOwnerPreview && !hasStorefront
       ? presentBusinessSlide(business, ownerProfile, promotions, {
           views: businessViewCount,
           likes: business.like_count ?? 0,
@@ -227,21 +247,20 @@ export async function BusinessDetailPageContent({
           ownerProfile={ownerProfile}
           promotions={promotionsWithLikes}
           showPublicActions={!isOwnerPreview}
-          hideLiveOffers={Boolean(shownStorefront)}
+          hideLiveOffers={hasStorefront}
         />
-        {shownStorefront ? (
-          <BusinessStorefront
-            storefront={shownStorefront.summary}
-            areaLabels={Object.fromEntries(
-              shownStorefront.summary.areas.map(({ province, city }) => [
-                `${province}:${city}`,
-                reference.cities.find((row) => row.id === city)?.label ?? city,
-              ])
-            )}
-            initial={shownStorefront.stock}
-          />
+        {hasStorefront && storefront && stockPromise ? (
+          <Suspense
+            fallback={
+              <div className="h-48 animate-pulse rounded-2xl bg-muted/60" aria-hidden="true" />
+            }
+          >
+            <StreamedBusinessStorefront storefront={storefront} stockPromise={stockPromise} />
+          </Suspense>
         ) : null}
-        <BusinessAffiliationsSection affiliations={affiliations} />
+        {affiliationsPromise ? (
+          <StreamedBusinessAffiliations promise={affiliationsPromise} />
+        ) : null}
       </div>
     </div>
   );

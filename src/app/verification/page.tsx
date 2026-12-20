@@ -2,6 +2,7 @@
 
 import { privateRequest } from "@/lib/verification/private-request";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -50,8 +51,6 @@ import {
   VERIFICATION_EMAIL_CONFIRMATION_REQUIRED_MESSAGE,
   isVerificationEmailConfirmationRequired,
 } from "@/lib/constants/verification-email-confirmation";
-import { LocationSelector } from "@/components/ui/location-selector";
-import { CameraCapture } from "@/components/ui/camera-capture";
 import { isValidSaPhone, sanitizeSaPhoneInput } from "@/lib/utils/phone";
 import { identityCheckView } from "@/lib/verification/identity-check-view";
 import { IDENTITY_REVIEW_CONSENT_VERSION } from "@/lib/verification/identity-check-consent";
@@ -86,11 +85,20 @@ import {
   type OverallVerificationState,
 } from "./verification-ui";
 import { VerificationHub, type HubIdState } from "./verification-hub";
-import {
-  ContinueOnPhonePanel,
-  type HandoffCodeCache,
-  type HandoffDetails,
-} from "./continue-on-phone";
+import type { HandoffCodeCache, HandoffDetails } from "./continue-on-phone";
+
+const LocationSelector = dynamic(
+  () => import("@/components/ui/location-selector").then((m) => m.LocationSelector),
+  { ssr: false }
+);
+const CameraCapture = dynamic(
+  () => import("@/components/ui/camera-capture").then((m) => m.CameraCapture),
+  { ssr: false }
+);
+const ContinueOnPhonePanel = dynamic(
+  () => import("./continue-on-phone").then((m) => m.ContinueOnPhonePanel),
+  { ssr: false }
+);
 
 type WizardStep = "phone" | "id_doc" | "selfie" | "location" | "complete";
 type UploadReceipt = { name: string; uploadedAtIso: string | null };

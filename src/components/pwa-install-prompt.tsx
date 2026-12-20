@@ -8,15 +8,9 @@ import { isPlaywrightTestMode } from "@/lib/supabase/playwright-mode";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { InAppInstallSteps, IOSInstallSteps } from "@/components/pwa/install-steps";
 import { isDismissalActive, PROMPT_DISMISSED_STORAGE_KEY } from "@/lib/pwa/install-environment";
-import { shouldShowMobileNav } from "@/components/layout/mobile-nav-paths";
+import { isPwaInstallPromptRouteAllowed } from "@/components/layout/mobile-nav-paths";
 
 const HOME_PROMPT_MIN_SCROLL_Y = 360;
-
-// The banner sits just above the bottom tab bar, so it only shows where that bar
-// does. Elsewhere (detail pages, posting, checkout, auth, dashboards, /install) the
-// bottom edge belongs to the page's own sticky actions. The showroom sections also
-// keep their bottom edge for the feed controls.
-const PROMPT_BLOCKED_PATH_PREFIXES = ["/mzansi-market", "/mzansi-business", "/tourism-events"];
 
 function safeGetLocalStorageItem(key: string) {
   try {
@@ -48,12 +42,7 @@ export function PwaInstallPrompt() {
   const pathname = usePathname();
   const isPlaywright = isPlaywrightTestMode();
   const [dismissed, setDismissed] = useState(readDismissed);
-  const promptBlockedForRoute =
-    pathname == null ||
-    !shouldShowMobileNav(pathname) ||
-    PROMPT_BLOCKED_PATH_PREFIXES.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-    );
+  const promptBlockedForRoute = !isPwaInstallPromptRouteAllowed(pathname);
   const promptSuppressed = isPlaywright || dismissed || promptBlockedForRoute;
   const { environment, canPrompt, promptInstall } = usePwaInstall(!promptSuppressed);
   const needsHelp = environment === "ios" || environment === "in-app";

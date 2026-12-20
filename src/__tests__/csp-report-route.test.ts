@@ -170,4 +170,39 @@ describe("POST /api/csp-report", () => {
       })
     );
   });
+
+  it("accepts Safari/WebKit reports with null optional fields and full-length directives", async () => {
+    const longDirective = `script-src 'self' 'nonce-abc123' https://challenges.cloudflare.com https://media.verifymzansi.com ${"'strict-dynamic' ".repeat(10)}`;
+    const res = await POST(
+      new Request("http://localhost/api/csp-report", {
+        method: "POST",
+        headers: { "content-type": "application/reports+json" },
+        body: JSON.stringify([
+          {
+            type: "csp-violation",
+            url: "https://verifymzansi.com/login",
+            body: {
+              blockedURL: "inline",
+              "violated-directive": longDirective,
+              effectiveDirective: "script-src",
+              documentURL: "https://verifymzansi.com/login",
+              sourceFile: null,
+              lineNumber: null,
+            },
+          },
+        ]),
+      }) as never
+    );
+
+    expect(res.status).toBe(204);
+    expect(mockWarn).toHaveBeenCalledWith(
+      "CSP violation",
+      expect.objectContaining({
+        blockedUri: "inline",
+        effectiveDirective: "script-src",
+        sourceFile: undefined,
+        lineNumber: undefined,
+      })
+    );
+  });
 });

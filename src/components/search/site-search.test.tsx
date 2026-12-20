@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SiteSearch } from "./site-search";
 
+const routerPush = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: routerPush, replace: vi.fn(), prefetch: vi.fn() }),
+}));
+
 /** Content searches only; the Business Sponsor list is fetched separately. */
 function contentCalls(fetcher: { mock: { calls: unknown[][] } }) {
   return fetcher.mock.calls.filter(([url]) =>

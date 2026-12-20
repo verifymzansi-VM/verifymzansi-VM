@@ -194,7 +194,11 @@ self.addEventListener("push", (event) => {
         body:
           typeof parsed?.body === "string" && parsed.body.length > 0 ? parsed.body : payload.body,
         url:
-          typeof parsed?.url === "string" && parsed.url.startsWith("/") ? parsed.url : payload.url,
+          typeof parsed?.url === "string" &&
+          parsed.url.startsWith("/") &&
+          !parsed.url.startsWith("//")
+            ? parsed.url
+            : payload.url,
         icon:
           typeof parsed?.icon === "string" && parsed.icon.length > 0 ? parsed.icon : payload.icon,
         tag: typeof parsed?.tag === "string" && parsed.tag.length > 0 ? parsed.tag : payload.tag,
@@ -226,7 +230,12 @@ self.addEventListener("notificationclick", (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-      const targetUrl = new URL(targetPath, self.location.origin).href;
+      const resolved = new URL(targetPath, self.location.origin);
+      const safeUrl =
+        resolved.origin === self.location.origin
+          ? resolved
+          : new URL("/dashboard", self.location.origin);
+      const targetUrl = safeUrl.href;
 
       for (const client of clients) {
         if (client.url === targetUrl && "focus" in client) {
@@ -235,7 +244,7 @@ self.addEventListener("notificationclick", (event) => {
       }
 
       if (self.clients.openWindow) {
-        return self.clients.openWindow(targetPath);
+        return self.clients.openWindow(safeUrl.pathname + safeUrl.search + safeUrl.hash);
       }
 
       return undefined;

@@ -60,6 +60,10 @@ export const SOURCES = [
 
 export type Source = (typeof SOURCES)[number];
 
+export function isSearchable(query: string) {
+  return /[\p{L}\p{N}]/u.test(query);
+}
+
 /** Minimum shape every result row must have; everything else is optional. */
 export type Result = {
   id: string;

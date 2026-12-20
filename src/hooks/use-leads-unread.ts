@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRealtime } from "@/hooks/use-realtime";
-import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
 import { getOwnerColumn, type OwnerColumn } from "@/lib/account/compat";
 import { LEADS_UNREAD_URL, sharedInboxRead } from "@/lib/notifications/shared-inbox-reads";
 
@@ -58,7 +57,6 @@ export function useLeadsUnread(initialUnreadCount?: number): UseLeadsUnreadResul
     }
 
     let cancelled = false;
-    const supabase = createClient();
 
     async function hydrateUnreadCount() {
       const hasInitialCount = initialUnreadCount !== undefined;
@@ -68,6 +66,10 @@ export function useLeadsUnread(initialUnreadCount?: number): UseLeadsUnreadResul
         setIsLoading(true);
       }
       try {
+        const { getRestoredFoundationBrowserClient } =
+          await import("@/lib/foundation/restored-browser-client");
+        if (cancelled) return;
+        const supabase = getRestoredFoundationBrowserClient();
         const detectedOwnerColumn = await getOwnerColumn(supabase, "leads");
         if (!cancelled) {
           setOwnerColumn(detectedOwnerColumn);
