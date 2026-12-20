@@ -39,7 +39,7 @@ import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import type { AccountVerificationStatus } from "@/types/enums";
 import { placeLine } from "@/lib/utils/place-line";
 import { POST_MEDIA_FIRST_SCREEN_HEIGHT } from "@/components/listings/poster-caption";
-import { PostTopLinks } from "@/components/listings/post-links";
+import { DirectionsLink, PostTopLinks } from "@/components/listings/post-links";
 import {
   JOB_SAFETY_LINE,
   MEET_SAFELY_LINE,
@@ -75,6 +75,8 @@ export interface ListingDetailRecord {
   website?: string | null;
   social_links?: Record<string, string | null | undefined> | null;
   /** The seller's main button (presentation primary_action). */
+  map_directions?: string | null;
+  action_order?: unknown;
   primary_action?: string | null;
   media_width?: number | null;
   media_height?: number | null;
@@ -423,6 +425,7 @@ export function ListingDetailContent({
                 </span>
               </div>
 
+              <DirectionsLink url={listing.map_directions} />
               {/* The seller's links, under the title: on a phone's first screen. */}
               <PostTopLinks
                 className="flex justify-center lg:justify-start [&>ul]:justify-center lg:[&>ul]:justify-start"
@@ -522,12 +525,6 @@ export function ListingDetailContent({
                 {deliveryInQuickFacts ? null : meetSafely}
               </CardContent>
             </Card>
-          ) : null}
-
-          {similarListingsSlot !== undefined ? (
-            similarListingsSlot
-          ) : showSimilarListings ? (
-            <SimilarListingsSection similarItems={similarItems} similarSellers={similarSellers} />
           ) : null}
         </div>
 
@@ -671,18 +668,29 @@ export function ListingDetailContent({
             </CardContent>
           </Card>
         </div>
+        <div className="lg:col-span-full">
+          {" "}
+          {similarListingsSlot !== undefined ? (
+            similarListingsSlot
+          ) : showSimilarListings ? (
+            <SimilarListingsSection similarItems={similarItems} similarSellers={similarSellers} />
+          ) : null}
+        </div>
       </article>
 
       {showStickyBar ? (
         <MainActionBar
           action={mainAction}
+          actionOrder={listing.action_order}
           who="seller"
           phone={canCall ? sellerPhone : null}
           whatsapp={canWhatsapp ? sellerWhatsappUrl : null}
           revealable={revealable}
           contact={listingContactConfig(listing.id, listing.title)}
           enquiry={
-            showContactActions && listing.contact_methods?.includes("form")
+            showContactActions &&
+            (listing.contact_methods?.includes("form") ||
+              listing.contact_methods?.includes("in_app"))
               ? listingContactConfig(listing.id, listing.title)
               : null
           }

@@ -138,10 +138,10 @@ describe("presentListingSlide", () => {
 });
 
 describe("presentBusinessSlide", () => {
-  it("hides a home business's map pin and drops unsafe links", () => {
+  it("uses the public map pin and drops unsafe links", () => {
     const slide = presentBusinessSlide(business, owner, [], engagement);
     const links = slide.right.find((section) => section.type === "links");
-    expect(JSON.stringify(slide)).not.toContain("my+house");
+    expect(slide.mapUrl).toBe("https://maps.google.com/?q=my+house");
     expect(JSON.stringify(slide)).not.toContain("javascript:");
     expect(links).toBeUndefined();
     expect(slide.headline.hours).toEqual({ Mon_Fri: "08:00-17:00" });

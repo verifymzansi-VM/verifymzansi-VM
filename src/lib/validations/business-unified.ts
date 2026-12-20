@@ -362,7 +362,11 @@ export const businessSchema = z
               message: "Select a city or town.",
             });
         }
-        if (result.data.publishAddress && !data.location_address?.trim())
+        if (
+          result.data.publishAddress &&
+          !data.location_address?.trim() &&
+          !data.map_directions?.trim()
+        )
           ctx.addIssue({
             code: "custom",
             path: ["location_address"],
@@ -376,6 +380,7 @@ export const businessSchema = z
           TOUR_ACTIVITIES.has(data.subcategory ?? "") &&
           result.data.methods.includes("visit") &&
           !data.location_address?.trim() &&
+          !data.map_directions?.trim() &&
           !(typeof meetingPoint === "string" && meetingPoint.trim())
         )
           ctx.addIssue({

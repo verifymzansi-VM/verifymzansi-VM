@@ -2038,3 +2038,23 @@ export const BUSINESS_TYPE_OPTIONS: BusinessTypeOption[] = [
     description: "A stall at a flea market, farmers market, or community market.",
   },
 ];
+
+const EVENT_PROMPTS: Record<string, [string, string]> = {
+  festival_concert: ["Performers and set times", "ticket"],
+  conference_seminar: ["Speakers and agenda", "delegate"],
+  market_expo: ["Stalls and exhibitors", "visitor"],
+  sports_event: ["Teams, races and start times", "entry"],
+  cultural_heritage: ["Performances and programme", "ticket"],
+  food_wine: ["Menu and tastings", "guest"],
+  outdoor_adventure: ["Route and activities", "participant"],
+  workshop_masterclass: ["Facilitators and skills covered", "seat"],
+  charity_fundraiser: ["Cause and fundraising activities", "ticket"],
+  community_gathering: ["Activities and programme", "guest"],
+  comedy_theatre: ["Cast and show times", "ticket"],
+  kids_family: ["Family activities", "ticket"],
+  nightlife_party: ["DJs and set times", "ticket"],
+};
+export function eventPrompts(key: string) {
+  const [programme, unit] = EVENT_PROMPTS[key] ?? ["Programme highlights", "ticket"];
+  return { programme, unit };
+}

@@ -148,6 +148,7 @@ describe("per-area choices", () => {
       "booking",
       "order",
       "app",
+      "follow",
     ]);
     expect(AREA_ACTIONS.tourism[0]).toBe("booking");
     expect(AREA_ACTIONS.events[0]).toBe("tickets");

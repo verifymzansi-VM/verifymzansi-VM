@@ -39,7 +39,7 @@ import { formatRandAmount, formatSaLongDate, formatZARShort } from "@/lib/utils/
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { cn } from "@/lib/utils";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
-import { PostTopLinks } from "@/components/listings/post-links";
+import { DirectionsLink, PostTopLinks } from "@/components/listings/post-links";
 import {
   EVENT_ID_CHECK_LINE,
   eventChecksId,
@@ -197,23 +197,26 @@ function EventCountdown({
   if (!timeLeft) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-blue/20 bg-gradient-to-r from-brand-blue/5 to-brand-blue/10 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-brand-blue">
+    <div
+      role="timer"
+      className="grid gap-3 rounded-3xl bg-gradient-to-br from-[#063b31] to-[#052520] p-4 text-white shadow-sm"
+    >
+      <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-amber-300">
         <Timer className="h-4 w-4" />
-        <span className="hidden sm:inline">{label}</span>
+        <span className="inline">{label}</span>
       </div>
-      <div className="flex flex-1 flex-wrap gap-2 text-center sm:justify-center">
+      <div className="grid grid-cols-4 gap-2 text-center">
         {[
-          { value: timeLeft.days, label: "D" },
-          { value: timeLeft.hours, label: "H" },
-          { value: timeLeft.minutes, label: "M" },
-          { value: timeLeft.seconds, label: "S" },
+          { value: timeLeft.days, label: "Days" },
+          { value: timeLeft.hours, label: "Hours" },
+          { value: timeLeft.minutes, label: "Min" },
+          { value: timeLeft.seconds, label: "Sec" },
         ].map((unit) => (
-          <div key={unit.label} className="min-w-[2.5rem]">
-            <div className="font-display text-lg font-bold tabular-nums sm:text-xl">
+          <div key={unit.label} className="rounded-xl bg-white/10 py-2 ring-1 ring-white/15">
+            <div className="text-2xl font-semibold tabular-nums sm:text-3xl">
               {String(unit.value).padStart(2, "0")}
             </div>
-            <div className="text-[13px] text-muted-foreground">{unit.label}</div>
+            <div className="text-xs text-white/80">{unit.label}</div>
           </div>
         ))}
       </div>
@@ -222,7 +225,7 @@ function EventCountdown({
           asChild
           variant="outline"
           size="sm"
-          className="w-full justify-center gap-1 text-xs sm:ml-auto sm:w-auto"
+          className="min-h-11 w-full justify-center gap-1 text-sm text-foreground"
         >
           <a
             href={calendarUrl}
@@ -695,6 +698,11 @@ export function PromotionDetailContent({
           !activeMedia && (isReviewLayout ? "2xl:col-span-2" : "lg:col-span-2")
         )}
       >
+        <EventCountdown
+          targetDate={countdownTarget}
+          label={eventState === "upcoming" ? "Starts in" : "Ends in"}
+          calendarUrl={calendarUrl}
+        />
         {/* ═══ TITLE BAR — fallback when no media hero ═══ */}
         {!activeMedia && (
           <div>
@@ -794,6 +802,7 @@ export function PromotionDetailContent({
                   </div>
                 ) : null}
               </div>
+              <DirectionsLink url={promotion.event_details?.map_directions} />
               {(promotion.location_city || promotion.location_province) && (
                 <div className="flex items-start gap-2 text-sm text-muted-foreground">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -813,13 +822,6 @@ export function PromotionDetailContent({
               )}
             </CardContent>
           </Card>
-
-          {/* ═══ EVENT COUNTDOWN (compact) ═══ */}
-          <EventCountdown
-            targetDate={countdownTarget}
-            label={eventState === "upcoming" ? "Starts in" : "Ends in"}
-            calendarUrl={calendarUrl}
-          />
 
           {/* ═══ CONTACT ACTIONS — mobile-first, above details ═══ */}
           {showContactActions && (
@@ -1286,6 +1288,7 @@ export function PromotionDetailContent({
       {showStickyBar && (
         <MainActionBar
           action={mainAction}
+          actionOrder={promotion.event_details?.action_order}
           who="organiser"
           phone={canCall ? contactPhone(advertiserProfile?.phone) : null}
           whatsapp={

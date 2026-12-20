@@ -1,11 +1,12 @@
 "use client";
+import { ProfilePreview, EditColumns } from "@/components/post/profile-preview";
 import {
   EMPTY_MAIN_ACTION,
   MainActionFields,
   mainActionErrors,
   type MainActionValues,
 } from "@/components/post/post-main-action-fields";
-import { isAreaAction } from "@/lib/business/main-action";
+import { readOrder, isAreaAction } from "@/lib/business/main-action";
 import { PostSelect } from "@/components/post/post-select";
 
 import { settleMediaUploads } from "@/app/post/_lib/settle-media-uploads";
@@ -15,7 +16,11 @@ import { useRouter, useParams } from "next/navigation";
 import { usePostTransport } from "@/hooks/use-post-transport";
 import { Loader2, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { ContactSwitches, type ContactSwitchOption } from "@/components/post/contact-switches";
+import {
+  usePostNumbers,
+  ContactSwitches,
+  type ContactSwitchOption,
+} from "@/components/post/contact-switches";
 import {
   OnlinePresenceFields,
   type OnlinePresenceValues,
@@ -144,6 +149,8 @@ export default function EditListingPage() {
     priceForm
   );
   const [contactMethods, setContactMethods] = useState<string[]>(DEFAULT_LISTING_CONTACT_METHODS);
+  const numberEditor = usePostNumbers();
+  const restoreNumbers = numberEditor.restore;
   const [links, setLinks] = useState<OnlinePresenceValues>(EMPTY_MARKET_LINKS);
   const [mainAction, setMainAction] = useState<MainActionValues>(EMPTY_MAIN_ACTION);
   const mainActionChannels = {
@@ -282,10 +289,12 @@ export default function EditListingPage() {
             (data.attributes as Record<string, string | boolean | string[]>) || {}
           )
         );
+        restoreNumbers(data);
         setLinks(marketLinksFromRow(data as Record<string, unknown>));
         const savedAction = (data as Record<string, unknown>).primary_action;
         setMainAction({
           ...EMPTY_MAIN_ACTION,
+          actionOrder: readOrder((data as Record<string, unknown>).action_order),
           primaryAction: isAreaAction("market", savedAction) ? savedAction : null,
         });
         setProvince(data.location_province || "");
@@ -349,7 +358,7 @@ export default function EditListingPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, router, toast, capturePostRevision]);
+  }, [id, router, toast, capturePostRevision, restoreNumbers]);
 
   useEffect(() => {
     void ensureCsrfTokenReady();
@@ -477,6 +486,8 @@ export default function EditListingPage() {
       errors.contactMethods = "Choose at least one contact method.";
     }
     Object.assign(errors, marketLinksErrors(links));
+    const numberError = numberEditor.error(contactMethods);
+    if (numberError) errors.contactMethods = numberError;
     const mainActionProblem = mainActionErrors("market", mainAction, mainActionChannels);
     if (mainActionProblem.primary_action) errors.primaryAction = mainActionProblem.primary_action;
 
@@ -606,6 +617,7 @@ export default function EditListingPage() {
         method: "PUT",
         headers: withCsrfHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
+          postNumbers: numberEditor.numbers,
           ...postFields(true),
           title: title.trim(),
           description: description.trim(),
@@ -626,6 +638,7 @@ export default function EditListingPage() {
           logo_url: finalLogoUrl,
           contactMethods: sentContactMethods(contactMethods, profile),
           ...marketLinksPayload(links),
+          action_order: mainAction.actionOrder,
           ...(mainAction.primaryAction ? { primaryAction: mainAction.primaryAction } : {}),
           media_width: mediaDimensions?.width,
           media_height: mediaDimensions?.height,
@@ -728,7 +741,7 @@ export default function EditListingPage() {
 
       <main id="main-content" className="flex-1">
         <div className="container-page py-6">
-          <div className="mx-auto max-w-3xl space-y-5">
+          <div className="mx-auto max-w-6xl space-y-5">
             <PageHeader
               title="Edit listing"
               breadcrumbs={[
@@ -740,347 +753,10 @@ export default function EditListingPage() {
             <PackageRulesNote kind="listing" />
 
             <form noValidate onSubmit={handleSubmit} className="space-y-4">
-              <div className="surface-card space-y-6 p-4 sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full border border-brand-green-200 bg-brand-green-50 px-2.5 py-0.5 text-xs font-semibold text-link dark:border-border dark:bg-muted">
-                    Mzansi Market
-                  </span>
-                  {/* Post templates (running package only). */}
-                  <SaveTemplateButton
-                    defaultName={title}
-                    packageRunning={packageRunning}
-                    data={() =>
-                      templateDataFromForm({
-                        category,
-                        condition,
-                        categoryAttributes,
-                        description,
-                        province,
-                        city,
-                        town,
-                        address: locationAddress,
-                        contactMethods,
-                      })
-                    }
-                  />
-                </div>
-                {formError && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-                  >
-                    {formError}
-                  </div>
-                )}
-
-                <PostFormSection title="Details">
-                  {/* ── Category Picker ────────────────────────── */}
-                  <CategoryPicker
-                    value={category}
-                    onChange={handleCategoryChange}
-                    attributes={categoryAttributes}
-                    onAttributeChange={handleAttributeChange}
-                    errors={fieldErrors}
-                  />
-                  {fieldErrors.category && (
-                    <p className="inline-form-error">{fieldErrors.category}</p>
-                  )}
-
-                  {category !== "jobs_services" &&
-                    category !== "auto_parts" &&
-                    category !== "property" && (
-                      <div className="space-y-2">
-                        <Label htmlFor="condition">Condition</Label>
-                        <PostSelect
-                          id="condition"
-                          aria-label="Condition"
-                          className="flex h-11 w-full rounded-xl border border-input bg-muted px-3.5 py-2 text-base shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 sm:h-10 sm:text-sm"
-                          value={condition}
-                          onChange={(e) => setCondition(e.target.value as ListingCondition | "")}
-                        >
-                          <option value="">Condition not specified</option>
-                          {LISTING_CONDITIONS.map((item) => (
-                            <option key={item.value} value={item.value}>
-                              {item.label}
-                            </option>
-                          ))}
-                        </PostSelect>
-                      </div>
-                    )}
-
-                  {/* ── Title ──────────────────────────────────── */}
-                  <div className="space-y-2">
-                    <Label htmlFor="title">Title *</Label>
-                    <Input
-                      id="title"
-                      value={title}
-                      onChange={(e) => {
-                        setTitle(e.target.value.slice(0, TITLE_MAX));
-                        clearErrors("title");
-                      }}
-                      required
-                      maxLength={TITLE_MAX}
-                      aria-invalid={!!fieldErrors.title}
-                      className={cn(fieldErrors.title && "border-destructive")}
-                    />
-                    {fieldErrors.title && <p className="inline-form-error">{fieldErrors.title}</p>}
-                  </div>
-
-                  {/* ── Description ────────────────────────────── */}
-                  <div className="space-y-2">
-                    <Label htmlFor="description">Description *</Label>
-                    <Textarea
-                      id="description"
-                      maxLength={DESC_MAX}
-                      placeholder="Describe your listing..."
-                      value={description}
-                      onChange={(e) => {
-                        setDescription(e.target.value.slice(0, DESC_MAX));
-                        clearErrors("description");
-                      }}
-                      required
-                      className={cn(
-                        "min-h-[100px]",
-                        fieldErrors.description && "border-destructive"
-                      )}
-                      aria-invalid={!!fieldErrors.description}
-                    />
-                    {fieldErrors.description && (
-                      <p className="inline-form-error">{fieldErrors.description}</p>
-                    )}
-                  </div>
-                </PostFormSection>
-
-                <PostFormSection
-                  title={category === "jobs_services" ? "Salary and area" : "Price and area"}
-                >
-                  {/* ── Price ──────────────────────────────────── */}
-                  {category !== "jobs_services" ? (
-                    <ListingPriceFields
-                      category={category || "other_items"}
-                      value={priceForm}
-                      onChange={(next) => {
-                        setPriceMode(next.mode);
-                        setPrice(next.amount);
-                        setNegotiable(next.negotiable);
-                        clearErrors("price_zar");
-                      }}
-                      amountId="price"
-                      amountLabel={
-                        category === "property" && categoryAttributes.listing_intent === "rent"
-                          ? "Monthly Rent (ZAR)"
-                          : "Asking price (ZAR)"
-                      }
-                      error={fieldErrors.price_zar}
-                    />
-                  ) : (
-                    <div className="space-y-2">
-                      <Label htmlFor="price">Salary (ZAR) (Optional)</Label>
-                      <Input
-                        id="price"
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        step="0.01"
-                        value={price}
-                        onChange={(e) => {
-                          setPrice(e.target.value);
-                          clearErrors("price_zar");
-                        }}
-                        className={cn(fieldErrors.price_zar && "border-destructive")}
-                        aria-invalid={!!fieldErrors.price_zar}
-                      />
-                      {fieldErrors.price_zar && (
-                        <p className="inline-form-error">{fieldErrors.price_zar}</p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* ── Location: Province / City / Town / Address ───────── */}
-                  <LocationSelector
-                    value={{
-                      province,
-                      city,
-                      town,
-                      address: locationAddress,
-                    }}
-                    onChange={(newLocation) => {
-                      setProvince(newLocation.province);
-                      setCity(newLocation.city);
-                      setTown(newLocation.town || "");
-                      setLocationAddress(newLocation.address || "");
-                      clearErrors("province", "city", "town", "address");
-                    }}
-                    showTown={true}
-                    showAddress={true}
-                    errors={fieldErrors}
-                  />
-                </PostFormSection>
-
-                <PostFormSection
-                  title="Photos and video"
-                  description={category === "jobs_services" ? undefined : PHOTO_OR_VIDEO_RULE}
-                >
-                  <MediaLimitsLine />
-                  <MediaUpload
-                    id="edit-listing-photos-input"
-                    label="Photos"
-                    description="Your first photo is the cover on cards. With only a video, its cover image becomes the first photo."
-                    maxFiles={maxPhotos}
-                    files={newPhotoFiles}
-                    existing={keptPhotos.map((url, i) => ({
-                      url: displayKeptPhotos[i] || normalizeMediaUrl(url),
-                      label: `Photo ${i + 1}`,
-                    }))}
-                    onRemoveExisting={(index) => {
-                      if (!window.confirm("Remove this photo?")) return;
-                      const removed = keptPhotos[index];
-                      setExistingPhotos((prev) => prev.filter((url) => url !== removed));
-                      clearErrors("images");
-                    }}
-                    error={fieldErrors.images}
-                    onChange={(files) => {
-                      setNewPhotoFiles(files);
-                      clearErrors("images");
-                    }}
-                    accept="image/*"
-                  />
-
-                  {/* ── Focal Point Picker ────────────────────── */}
-                  {keptPhotos.length > 0 && (
-                    <FocalPointPicker
-                      src={normalizeMediaUrl(keptPhotos[0])}
-                      alt="Set focal point for primary photo"
-                      value={focalPoint}
-                      onChange={setFocalPoint}
-                    />
-                  )}
-
-                  <MediaUpload
-                    id="edit-listing-video-input"
-                    label={`Video (max ${maxVideos})${!videoAllowed ? " — Upgrade to unlock" : ""}`}
-                    description={`Upright clips work best; put the best part first. ${VIDEO_SOUND_OFF_TIP}`}
-                    maxFiles={Math.max(maxVideos, existingVideos.length)}
-                    files={newVideoFile}
-                    existing={existingVideos.map((url, i) => ({
-                      url: displayExistingVideos[i] || normalizeVideoUrl(url),
-                      isVideo: true,
-                      label: `Video ${i + 1}`,
-                    }))}
-                    onRemoveExisting={(index) => {
-                      if (!window.confirm("Remove this video?")) return;
-                      setExistingVideos((prev) => prev.filter((_, i) => i !== index));
-                      clearErrors("videos");
-                    }}
-                    error={fieldErrors.videos}
-                    onChange={(files) => {
-                      setNewVideoFile(files);
-                      prewarmVideosForFastUpload(files);
-                      if (files.length === 0) {
-                        setNewVideoCoverFile([]);
-                      }
-                      clearErrors("videos");
-                    }}
-                    accept="video/*"
-                    disabled={!videoAllowed}
-                    previewShape="wide"
-                  />
-                  {videoStatus && existingVideos.some(isHeldVideoUrl) ? (
-                    <p
-                      role="status"
-                      className="text-xs font-medium text-amber-700 dark:text-amber-300"
-                    >
-                      {HELD_VIDEO_MESSAGES[videoStatus]}
-                    </p>
-                  ) : null}
-
-                  <MediaUpload
-                    id="edit-listing-logo-input"
-                    label="Listing logo (optional)"
-                    description="Shown on listing cards."
-                    maxFiles={1}
-                    files={newLogoFile}
-                    existing={
-                      existingLogo
-                        ? [{ url: normalizeMediaUrl(existingLogo), label: "Current logo" }]
-                        : []
-                    }
-                    onRemoveExisting={() => {
-                      if (!window.confirm("Remove the logo?")) return;
-                      setExistingLogo(null);
-                    }}
-                    error={fieldErrors.logo_url}
-                    onChange={(files) => {
-                      setNewLogoFile(files);
-                      clearErrors("logo_url");
-                    }}
-                    accept="image/*"
-                    recommendedAspect="Recommended: square image, at least 96 x 96."
-                  />
-
-                  {/* ── Video Cover Image ────────────────────── */}
-                  {(existingVideos.length > 0 || newVideoFile.length > 0) && (
-                    <MediaUpload
-                      label="Video Cover Image (1 max) — Shown before video plays"
-                      maxFiles={1}
-                      files={newVideoCoverFile}
-                      error={fieldErrors.videoThumbnail}
-                      onChange={(files) => {
-                        setNewVideoCoverFile(files);
-                        clearErrors("videoThumbnail");
-                      }}
-                      accept="image/*"
-                    />
-                  )}
-                </PostFormSection>
-
-                {/* ── Contact methods and links ─────────────── */}
-                <ContactSwitches
-                  id="listing-contact-methods"
-                  legend="How buyers reach you"
-                  options={CONTACT_OPTIONS}
-                  selected={contactMethods}
-                  onChange={changeContacts}
-                  verifiedPhone={profile?.phone}
-                  error={fieldErrors.contactMethods}
-                />
-                <OnlinePresenceFields
-                  values={links}
-                  onChange={(field, value) => {
-                    setLinks((current) => ({ ...current, [field]: value }));
-                    clearErrors(field);
-                  }}
-                  errors={fieldErrors}
-                  showMapPin={false}
-                  title="Website and social media"
-                  description="Optional. Buyers can tap them on your post."
-                />
-                <MainActionFields
-                  area="market"
-                  category={category}
-                  value={mainAction}
-                  onChange={(next) => {
-                    setMainAction(next);
-                    clearErrors("primaryAction");
-                  }}
-                  channels={mainActionChannels}
-                  errors={{ primary_action: fieldErrors.primaryAction }}
-                />
-              </div>
-
-              <section
-                aria-labelledby="edit-listing-preview-heading"
-                className="space-y-3 rounded-2xl border border-dashed border-border bg-muted/30 p-4"
-              >
-                <h2
-                  id="edit-listing-preview-heading"
-                  className="text-base font-semibold text-foreground"
-                >
-                  Listing preview
-                </h2>
-                <div className="max-w-[264px]">
+              <EditColumns
+                card={
                   <ListingCard
-                    id={id}
+                    id="preview-listing"
                     title={title || "Your listing title"}
                     price={previewPriceCents}
                     priceMode={previewPriceMode}
@@ -1096,48 +772,396 @@ export default function EditListingPage() {
                     condition={condition || undefined}
                     createdAt={new Date().toISOString()}
                   />
+                }
+              >
+                <div className="surface-card space-y-6 p-4 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center rounded-full border border-brand-green-200 bg-brand-green-50 px-2.5 py-0.5 text-xs font-semibold text-link dark:border-border dark:bg-muted">
+                      Mzansi Market
+                    </span>
+                    {/* Post templates (running package only). */}
+                    <SaveTemplateButton
+                      defaultName={title}
+                      packageRunning={packageRunning}
+                      data={() =>
+                        templateDataFromForm({
+                          category,
+                          condition,
+                          categoryAttributes,
+                          description,
+                          province,
+                          city,
+                          town,
+                          address: locationAddress,
+                          contactMethods,
+                        })
+                      }
+                    />
+                  </div>
+                  {formError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+                    >
+                      {formError}
+                    </div>
+                  )}
+
+                  <PostFormSection title="Details">
+                    {/* ── Category Picker ────────────────────────── */}
+                    <CategoryPicker
+                      value={category}
+                      onChange={handleCategoryChange}
+                      attributes={categoryAttributes}
+                      onAttributeChange={handleAttributeChange}
+                      errors={fieldErrors}
+                    />
+                    {fieldErrors.category && (
+                      <p className="inline-form-error">{fieldErrors.category}</p>
+                    )}
+
+                    {category !== "jobs_services" &&
+                      category !== "auto_parts" &&
+                      category !== "property" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="condition">Condition</Label>
+                          <PostSelect
+                            id="condition"
+                            aria-label="Condition"
+                            className="flex h-11 w-full rounded-xl border border-input bg-muted px-3.5 py-2 text-base shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 sm:h-10 sm:text-sm"
+                            value={condition}
+                            onChange={(e) => setCondition(e.target.value as ListingCondition | "")}
+                          >
+                            <option value="">Condition not specified</option>
+                            {LISTING_CONDITIONS.map((item) => (
+                              <option key={item.value} value={item.value}>
+                                {item.label}
+                              </option>
+                            ))}
+                          </PostSelect>
+                        </div>
+                      )}
+
+                    {/* ── Title ──────────────────────────────────── */}
+                    <div className="space-y-2">
+                      <Label htmlFor="title">Title *</Label>
+                      <Input
+                        id="title"
+                        value={title}
+                        onChange={(e) => {
+                          setTitle(e.target.value.slice(0, TITLE_MAX));
+                          clearErrors("title");
+                        }}
+                        required
+                        maxLength={TITLE_MAX}
+                        aria-invalid={!!fieldErrors.title}
+                        className={cn(fieldErrors.title && "border-destructive")}
+                      />
+                      {fieldErrors.title && (
+                        <p className="inline-form-error">{fieldErrors.title}</p>
+                      )}
+                    </div>
+
+                    {/* ── Description ────────────────────────────── */}
+                    <div className="space-y-2">
+                      <Label htmlFor="description">Description *</Label>
+                      <Textarea
+                        id="description"
+                        maxLength={DESC_MAX}
+                        placeholder="Describe your listing..."
+                        value={description}
+                        onChange={(e) => {
+                          setDescription(e.target.value.slice(0, DESC_MAX));
+                          clearErrors("description");
+                        }}
+                        required
+                        className={cn(
+                          "min-h-[100px]",
+                          fieldErrors.description && "border-destructive"
+                        )}
+                        aria-invalid={!!fieldErrors.description}
+                      />
+                      {fieldErrors.description && (
+                        <p className="inline-form-error">{fieldErrors.description}</p>
+                      )}
+                    </div>
+                  </PostFormSection>
+
+                  <PostFormSection
+                    title={category === "jobs_services" ? "Salary and area" : "Price and area"}
+                  >
+                    {/* ── Price ──────────────────────────────────── */}
+                    {category !== "jobs_services" ? (
+                      <ListingPriceFields
+                        category={category || "other_items"}
+                        value={priceForm}
+                        onChange={(next) => {
+                          setPriceMode(next.mode);
+                          setPrice(next.amount);
+                          setNegotiable(next.negotiable);
+                          clearErrors("price_zar");
+                        }}
+                        amountId="price"
+                        amountLabel={
+                          category === "property" && categoryAttributes.listing_intent === "rent"
+                            ? "Monthly Rent (ZAR)"
+                            : "Asking price (ZAR)"
+                        }
+                        error={fieldErrors.price_zar}
+                      />
+                    ) : (
+                      <div className="space-y-2">
+                        <Label htmlFor="price">Salary (ZAR) (Optional)</Label>
+                        <Input
+                          id="price"
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.01"
+                          value={price}
+                          onChange={(e) => {
+                            setPrice(e.target.value);
+                            clearErrors("price_zar");
+                          }}
+                          className={cn(fieldErrors.price_zar && "border-destructive")}
+                          aria-invalid={!!fieldErrors.price_zar}
+                        />
+                        {fieldErrors.price_zar && (
+                          <p className="inline-form-error">{fieldErrors.price_zar}</p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* ── Location: Province / City / Town / Address ───────── */}
+                    <LocationSelector
+                      value={{
+                        province,
+                        city,
+                        town,
+                        address: locationAddress,
+                      }}
+                      onChange={(newLocation) => {
+                        setProvince(newLocation.province);
+                        setCity(newLocation.city);
+                        setTown(newLocation.town || "");
+                        setLocationAddress(newLocation.address || "");
+                        clearErrors("province", "city", "town", "address");
+                      }}
+                      showTown={true}
+                      showAddress={true}
+                      errors={fieldErrors}
+                    />
+                  </PostFormSection>
+
+                  <PostFormSection
+                    title="Photos and video"
+                    description={category === "jobs_services" ? undefined : PHOTO_OR_VIDEO_RULE}
+                  >
+                    <MediaLimitsLine />
+                    <MediaUpload
+                      id="edit-listing-photos-input"
+                      label="Photos"
+                      description="Your first photo is the cover on cards. With only a video, its cover image becomes the first photo."
+                      maxFiles={maxPhotos}
+                      files={newPhotoFiles}
+                      existing={keptPhotos.map((url, i) => ({
+                        url: displayKeptPhotos[i] || normalizeMediaUrl(url),
+                        label: `Photo ${i + 1}`,
+                      }))}
+                      onRemoveExisting={(index) => {
+                        if (!window.confirm("Remove this photo?")) return;
+                        const removed = keptPhotos[index];
+                        setExistingPhotos((prev) => prev.filter((url) => url !== removed));
+                        clearErrors("images");
+                      }}
+                      error={fieldErrors.images}
+                      onChange={(files) => {
+                        setNewPhotoFiles(files);
+                        clearErrors("images");
+                      }}
+                      accept="image/*"
+                    />
+
+                    {/* ── Focal Point Picker ────────────────────── */}
+                    {keptPhotos.length > 0 && (
+                      <FocalPointPicker
+                        src={normalizeMediaUrl(keptPhotos[0])}
+                        alt="Set focal point for primary photo"
+                        value={focalPoint}
+                        onChange={setFocalPoint}
+                      />
+                    )}
+
+                    <MediaUpload
+                      id="edit-listing-video-input"
+                      label={`Video (max ${maxVideos})${!videoAllowed ? " — Upgrade to unlock" : ""}`}
+                      description={`Upright clips work best; put the best part first. ${VIDEO_SOUND_OFF_TIP}`}
+                      maxFiles={Math.max(maxVideos, existingVideos.length)}
+                      files={newVideoFile}
+                      existing={existingVideos.map((url, i) => ({
+                        url: displayExistingVideos[i] || normalizeVideoUrl(url),
+                        isVideo: true,
+                        label: `Video ${i + 1}`,
+                      }))}
+                      onRemoveExisting={(index) => {
+                        if (!window.confirm("Remove this video?")) return;
+                        setExistingVideos((prev) => prev.filter((_, i) => i !== index));
+                        clearErrors("videos");
+                      }}
+                      error={fieldErrors.videos}
+                      onChange={(files) => {
+                        setNewVideoFile(files);
+                        prewarmVideosForFastUpload(files);
+                        if (files.length === 0) {
+                          setNewVideoCoverFile([]);
+                        }
+                        clearErrors("videos");
+                      }}
+                      accept="video/*"
+                      disabled={!videoAllowed}
+                      previewShape="wide"
+                    />
+                    {videoStatus && existingVideos.some(isHeldVideoUrl) ? (
+                      <p
+                        role="status"
+                        className="text-xs font-medium text-amber-700 dark:text-amber-300"
+                      >
+                        {HELD_VIDEO_MESSAGES[videoStatus]}
+                      </p>
+                    ) : null}
+
+                    <MediaUpload
+                      id="edit-listing-logo-input"
+                      label="Listing logo (optional)"
+                      description="Shown on listing cards."
+                      maxFiles={1}
+                      files={newLogoFile}
+                      existing={
+                        existingLogo
+                          ? [{ url: normalizeMediaUrl(existingLogo), label: "Current logo" }]
+                          : []
+                      }
+                      onRemoveExisting={() => {
+                        if (!window.confirm("Remove the logo?")) return;
+                        setExistingLogo(null);
+                      }}
+                      error={fieldErrors.logo_url}
+                      onChange={(files) => {
+                        setNewLogoFile(files);
+                        clearErrors("logo_url");
+                      }}
+                      accept="image/*"
+                      recommendedAspect="Recommended: square image, at least 96 x 96."
+                    />
+
+                    {/* ── Video Cover Image ────────────────────── */}
+                    {(existingVideos.length > 0 || newVideoFile.length > 0) && (
+                      <MediaUpload
+                        label="Video Cover Image (1 max) — Shown before video plays"
+                        maxFiles={1}
+                        files={newVideoCoverFile}
+                        error={fieldErrors.videoThumbnail}
+                        onChange={(files) => {
+                          setNewVideoCoverFile(files);
+                          clearErrors("videoThumbnail");
+                        }}
+                        accept="image/*"
+                      />
+                    )}
+                  </PostFormSection>
+
+                  {/* ── Contact methods and links ─────────────── */}
+                  <ContactSwitches
+                    id="listing-contact-methods"
+                    legend="How buyers reach you"
+                    options={CONTACT_OPTIONS}
+                    selected={contactMethods}
+                    onChange={changeContacts}
+                    editor={numberEditor}
+                    verifiedPhone={profile?.phone}
+                    error={fieldErrors.contactMethods}
+                  />
+                  <OnlinePresenceFields
+                    values={links}
+                    onChange={(field, value) => {
+                      setLinks((current) => ({ ...current, [field]: value }));
+                      clearErrors(field);
+                    }}
+                    errors={fieldErrors}
+
+                    description="Optional. Buyers can tap them on your post."
+                  />
+                  <MainActionFields
+                    area="market"
+                    category={category}
+                    value={mainAction}
+                    onChange={(next) => {
+                      setMainAction(next);
+                      clearErrors("primaryAction");
+                    }}
+                    channels={mainActionChannels}
+                    errors={{ primary_action: fieldErrors.primaryAction }}
+                  />
                 </div>
-                <ListingDetailContent
-                  listing={{
-                    id,
-                    owner_id: "preview-seller",
-                    title: title || "Your listing title",
-                    description: description || "Your listing description will appear here.",
-                    price_cents: previewPriceCents,
-                    price_mode: previewPriceMode,
-                    price_negotiable: negotiable,
-                    category: category || null,
-                    condition: condition || null,
-                    attributes: normalizedPreviewAttributes,
-                    photos: previewPhotos,
-                    videos: previewVideos,
-                    video_thumbnail: previewVideoThumbnail,
-                    logo_url: previewLogo,
-                    location_province: province || null,
-                    location_city: city || null,
-                    location_suburb: town || null,
-                    location_address: locationAddress || null,
-                    contact_methods: sentContactMethods(contactMethods, profile),
-                    website: previewLinks.website,
-                    social_links: previewLinks.social_links,
-                    created_at: new Date().toISOString(),
-                  }}
-                  seller={{
-                    display_name: "You",
-                    location_province: province || null,
-                    location_city: city || null,
-                    // Posts are made by ID-verified members: the preview shows that badge.
-                    account_verification_status: "verified",
-                    phone: null,
-                    masked_phone_public: null,
-                  }}
-                  similarItems={[]}
-                  similarSellers={new Map()}
-                  showContactActions={false}
-                  showSimilarListings={false}
-                  photoCount={previewPhotos.length}
-                  layoutMode="review"
-                />
+              </EditColumns>
+              <section
+                aria-labelledby="edit-listing-preview-heading"
+                className="space-y-3 rounded-2xl border border-dashed border-border bg-muted/30 p-2 sm:p-4"
+              >
+                <h2
+                  id="edit-listing-preview-heading"
+                  className="text-base font-semibold text-foreground"
+                >
+                  Listing preview
+                </h2>
+
+                <ProfilePreview>
+                  <ListingDetailContent
+                    listing={{
+                      id,
+                      owner_id: "preview-seller",
+                      title: title || "Your listing title",
+                      description: description || "Your listing description will appear here.",
+                      price_cents: previewPriceCents,
+                      price_mode: previewPriceMode,
+                      price_negotiable: negotiable,
+                      category: category || null,
+                      condition: condition || null,
+                      attributes: normalizedPreviewAttributes,
+                      photos: previewPhotos,
+                      videos: previewVideos,
+                      video_thumbnail: previewVideoThumbnail,
+                      logo_url: previewLogo,
+                      location_province: province || null,
+                      location_city: city || null,
+                      location_suburb: town || null,
+                      location_address: locationAddress || null,
+                      contact_methods: sentContactMethods(contactMethods, profile),
+                      website: previewLinks.website,
+                      map_directions: links.mapDirections,
+                      primary_action: mainAction.primaryAction,
+                      action_order: mainAction.actionOrder,
+                      social_links: previewLinks.social_links,
+                      created_at: new Date().toISOString(),
+                    }}
+                    seller={{
+                      display_name: "You",
+                      location_province: province || null,
+                      location_city: city || null,
+                      // Posts are made by ID-verified members: the preview shows that badge.
+                      account_verification_status: "verified",
+                      phone: null,
+                      masked_phone_public: null,
+                    }}
+                    similarItems={[]}
+                    similarSellers={new Map()}
+                    showContactActions={false}
+                    showSimilarListings={false}
+                    photoCount={previewPhotos.length}
+                    trackView={false}
+                    layoutMode="review"
+                  />
+                </ProfilePreview>
               </section>
 
               {needsTerms && (

@@ -6,7 +6,7 @@ import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import type { ContactActionConfig } from "@/components/listings/contact-action-types";
-import type { MainAction } from "@/lib/business/main-action";
+import { orderedActions, type MainAction } from "@/lib/business/main-action";
 import { ReachSheet, reachTarget, useReachOwner } from "@/components/contact/reach-owner";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,7 @@ function webHref(url: string | null | undefined): string | null {
  */
 export function MainActionBar({
   action,
+  actionOrder,
   who,
   phone,
   whatsapp,
@@ -44,6 +45,7 @@ export function MainActionBar({
   website,
   tickets,
 }: {
+  actionOrder?: unknown;
   action: MainAction | null;
   /** Who a call reaches: "seller" or "organiser". */
   who: "seller" | "organiser";
@@ -137,58 +139,29 @@ export function MainActionBar({
         )}
       />
     ) : null;
-  const link = (href: string | null, icon: ReactNode, label: string) =>
-    href ? (
-      <a key={label} href={href} {...EXTERNAL} className={FILLED}>
-        {icon}
-        {label}
-      </a>
-    ) : null;
-  /** Call and WhatsApp outlined. */
-  const outlinedContacts = (): ReactNode[] => [callButton(OUTLINED), whatsappButton(OUTLINED)];
-
-  let buttons: ReactNode[] = [];
-  switch (action) {
-    case "whatsapp": {
-      const main = whatsappButton(WHATSAPP);
-      if (main) buttons = [main, callButton(OUTLINED)];
-      break;
-    }
-    case "call": {
-      const main = callButton(FILLED);
-      if (main) buttons = [main, whatsappButton(OUTLINED)];
-      break;
-    }
-    case "enquiry": {
-      const main = enquiryButton(FILLED);
-      if (main) buttons = [main, ...outlinedContacts()];
-      break;
-    }
-    case "website": {
-      const main = link(
-        webHref(website),
-        <Globe className="h-4 w-4" aria-hidden="true" />,
-        "Visit website"
-      );
-      if (main) buttons = [main, ...outlinedContacts()];
-      break;
-    }
-    case "tickets": {
-      const main = link(
-        webHref(tickets),
-        <Ticket className="h-4 w-4" aria-hidden="true" />,
-        "Buy tickets"
-      );
-      if (main) buttons = [main, ...outlinedContacts()];
-      break;
-    }
-  }
-  if (!buttons.some(Boolean)) {
-    // No main button: Call, then WhatsApp. Only the first is filled.
-    const call = callButton(FILLED);
-    buttons = [call, whatsappButton(call ? OUTLINED : FILLED)];
-  }
-
+  const actions: Partial<Record<MainAction, (style: string) => ReactNode>> = {
+    call: callButton,
+    whatsapp: whatsappButton,
+    enquiry: enquiryButton,
+    website: (style) =>
+      webHref(website) && (
+        <a key="website" href={webHref(website)!} {...EXTERNAL} className={style}>
+          <Globe className="h-4 w-4" aria-hidden />
+          Visit website
+        </a>
+      ),
+    tickets: (style) =>
+      webHref(tickets) && (
+        <a key="tickets" href={webHref(tickets)!} {...EXTERNAL} className={style}>
+          <Ticket className="h-4 w-4" aria-hidden />
+          Buy tickets
+        </a>
+      ),
+  };
+  const available = (Object.keys(actions) as MainAction[]).filter((k) => actions[k]?.(OUTLINED));
+  const buttons = orderedActions(action, actionOrder, available).map((a, i) =>
+    actions[a]?.(i ? OUTLINED : a === "whatsapp" ? WHATSAPP : FILLED)
+  );
   if (!buttons.some(Boolean)) return null;
   return (
     <>

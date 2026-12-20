@@ -1,7 +1,7 @@
 "use client";
 
 import { DEFAULT_CONTACT_METHODS } from "@/lib/forms/listing-form";
-import { ContactSwitches, type ContactSwitchOption } from "./contact-switches";
+import { type NumberEditor, ContactSwitches, type ContactSwitchOption } from "./contact-switches";
 
 /** Call and WhatsApp use the account's verified number; the inbox needs no number. */
 const BUSINESS_CONTACT_SWITCHES: readonly ContactSwitchOption[] = [
@@ -46,11 +46,13 @@ export function selectedContacts(methods: string[], values: ContactValues) {
 /** The business contact block: on/off switches, with the verified number shown masked. */
 export function BusinessContactFields({
   methods,
+  editor,
   verifiedPhone,
   onMethods,
   errors,
 }: {
   methods: string[];
+  editor?: NumberEditor;
   verifiedPhone: string | null | undefined;
   onMethods: (value: string[]) => void;
   errors: Record<string, string>;
@@ -61,6 +63,7 @@ export function BusinessContactFields({
       options={BUSINESS_CONTACT_SWITCHES}
       selected={methods.filter((method) => method !== "website")}
       onChange={onMethods}
+      editor={editor}
       verifiedPhone={verifiedPhone}
       error={errors.contact_methods || errors.phone || errors.whatsapp}
     />

@@ -292,3 +292,45 @@
     height: 36px;
   }
 }
+
+/* Keep the three control groups distinct and the share action at the foot. */
+.viewer-rail {
+  gap: clamp(12px, 2.4dvh, 26px);
+  padding-block: 8px 4px;
+}
+.viewer-rail .viewer-profile-navigation {
+  margin-top: auto;
+  padding-block: 12px;
+  border-block: 1px solid var(--viewer-border);
+}
+.viewer-rail .viewer-actions {
+  gap: clamp(4px, 1.2dvh, 12px);
+  padding-bottom: 0;
+}
+@media (max-height: 820px) {
+  .viewer-rail .viewer-action-circle,
+  .viewer-profile-navigation button {
+    width: 44px;
+    height: 44px;
+  }
+  .viewer-rail .viewer-actions {
+    gap: 6px;
+  }
+  .viewer-rail .viewer-rail-action {
+    gap: 2px;
+  }
+}
+
+.draft-slide {
+  height: 100dvh;
+  padding-inline: 12px;
+  container-type: inline-size;
+}
+.draft-slide .viewer-slide {
+  --frame-width: min(56.25dvh, calc(100cqw - 570px));
+}
+@media (min-width: 1280px) {
+  .draft-slide .viewer-slide {
+    --frame-width: min(56.25dvh, calc(100cqw - 802px));
+  }
+}

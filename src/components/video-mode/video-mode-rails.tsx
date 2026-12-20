@@ -281,7 +281,9 @@ function barPlan(slide: FeedSlide): BarPlan {
   const posterMain = slide.mainAction?.action ?? null;
   const firstContact = (["whatsapp", "call"] as const).find((kind) => routes[kind]) ?? null;
   let main: BarPlan["main"];
-  if (posterMain && posterMain !== "enquiry" && posterButtonWorks(slide, routes)) main = "poster";
+  if (posterMain === "enquiry" && slide.otherActions) main = "enquiry";
+  else if (posterMain && posterMain !== "enquiry" && posterButtonWorks(slide, routes))
+    main = "poster";
   else if (!posterMain && slide.contact.cta) main = "cta";
   else if (firstContact) main = firstContact;
   else main = posterMain === "enquiry" ? "enquiry" : null;
@@ -303,8 +305,8 @@ function barPlan(slide: FeedSlide): BarPlan {
 function sideContacts(slide: FeedSlide): SideContact[] {
   const plan = barPlan(slide);
   const routes = contactRoutes(slide);
-  const inBar = new Set<string>();
-  if (plan.secondary) inBar.add(plan.secondary);
+  const inBar = new Set<string>(slide.otherActions?.map((a) => a.action));
+  if (!slide.otherActions && plan.secondary) inBar.add(plan.secondary);
   if (plan.main === "whatsapp" || plan.main === "call" || plan.main === "enquiry")
     inBar.add(plan.main);
   const posterMain = slide.mainAction?.action;
@@ -460,6 +462,19 @@ export function ActionRail({
         />
       ) : null}
 
+      {slide.mapUrl && (
+        <a
+          className={RAIL_ITEM}
+          href={slide.mapUrl}
+          target="_blank"
+          rel="noopener noreferrer nofollow ugc"
+          data-contact-action="directions_click"
+          aria-label="Open map"
+        >
+          <MapPin className={VM_GLYPH} />
+          <span className="text-xs">Map</span>
+        </a>
+      )}
       <CircleButton
         label={
           copied
@@ -608,6 +623,7 @@ export function PostSummary({
 }
 
 const MAIN_ICONS = {
+  follow: Globe,
   booking: CalendarCheck,
   tickets: Ticket,
   order: ShoppingBag,
@@ -657,7 +673,10 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
       : plan.main === "poster" && (main?.action === "whatsapp" || main?.action === "call")
         ? main.action
         : null;
-  const barContacts = [mainContact, plan.secondary].filter(
+  const extraNumbers = slide.otherActions?.flatMap(({ action }) =>
+    action === "call" || action === "whatsapp" ? [action] : []
+  ) as BarContact[] | undefined;
+  const barContacts = [mainContact, ...(extraNumbers ?? [plan.secondary])].filter(
     (kind): kind is BarContact => kind !== null
   );
   const reach = useReachOwner(reachTarget(config), {
@@ -810,9 +829,43 @@ export function ActionBar({ slide, onDetails }: { slide: FeedSlide; onDetails: (
     : null;
 
   return (
-    <div className="flex items-center gap-2" data-vm-control>
+    <div className="flex items-center gap-1.5" data-vm-control>
       {button}
-      {secondary}
+      {slide.otherActions
+        ? slide.otherActions.map(({ action, label, href, stores }) => {
+            if (action === "whatsapp" || action === "call")
+              return contactButton(action, smallClass, contactIcon(action), label);
+            const Icon = MAIN_ICONS[action];
+            if (action === "enquiry")
+              return (
+                <ContentEnquiryAction
+                  key={action}
+                  config={config}
+                  contentClassName={VM_DIALOG_SHEET}
+                  renderTrigger={(open) => (
+                    <button type="button" className={smallClass} aria-label={label} onClick={open}>
+                      <Icon className="size-5" />
+                    </button>
+                  )}
+                />
+              );
+            const url = action === "app" ? appStoreFor(stores) : href;
+            return url ? (
+              <a
+                key={action}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer nofollow ugc"
+                data-contact-action={TRACKED[action]}
+                aria-label={label}
+                title={label}
+                className={smallClass}
+              >
+                <Icon className="size-5" />
+              </a>
+            ) : null;
+          })
+        : secondary}
       <Link
         href={slide.href}
         prefetch={false}

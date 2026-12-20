@@ -1,4 +1,5 @@
 "use client";
+import { ProfilePreview } from "@/components/post/profile-preview";
 import {
   EMPTY_MAIN_ACTION,
   MainActionFields,
@@ -100,7 +101,11 @@ import { CATEGORIES } from "@/lib/constants/categories";
 import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { loadDraft, type DraftEnvelope } from "@/lib/post-drafts/storage";
-import { ContactSwitches, type ContactSwitchOption } from "@/components/post/contact-switches";
+import {
+  usePostNumbers,
+  ContactSwitches,
+  type ContactSwitchOption,
+} from "@/components/post/contact-switches";
 import {
   OnlinePresenceFields,
   type OnlinePresenceValues,
@@ -340,6 +345,7 @@ function CreateListingForm() {
   const [town, setTown] = useState("");
   const [address, setAddress] = useState("");
   const [contactMethods, setContactMethods] = useState<string[]>(DEFAULT_LISTING_CONTACT_METHODS);
+  const numberEditor = usePostNumbers();
   const [links, setLinks] = useState<OnlinePresenceValues>(EMPTY_MARKET_LINKS);
   const [mainAction, setMainAction] = useState<MainActionValues>(EMPTY_MAIN_ACTION);
   const mainActionChannels = {
@@ -572,9 +578,11 @@ function CreateListingForm() {
         ? withListingEnquiry(restoredData.contactMethods)
         : DEFAULT_LISTING_CONTACT_METHODS
     );
+    numberEditor.restore(restoredData);
     setLinks({ ...EMPTY_MARKET_LINKS, ...restoredData.links });
     setMainAction({
       ...EMPTY_MAIN_ACTION,
+      actionOrder: restoredData.actionOrder,
       primaryAction: isAreaAction("market", restoredData.primaryAction)
         ? restoredData.primaryAction
         : null,
@@ -618,6 +626,8 @@ function CreateListingForm() {
       address,
       contactMethods,
       links,
+      postNumbers: numberEditor.numbers,
+      actionOrder: mainAction.actionOrder,
       primaryAction: mainAction.primaryAction,
     };
     const files = { photoFiles, videoFile, videoCoverFile };
@@ -661,6 +671,7 @@ function CreateListingForm() {
     setTown(fields.town);
     setAddress(fields.address);
     setContactMethods(fields.contactMethods);
+    numberEditor.restore({});
     setLinks(EMPTY_MARKET_LINKS);
     const userId = user?.id;
     const undo = draft
@@ -716,6 +727,8 @@ function CreateListingForm() {
       address,
       contactMethods,
       links,
+      postNumbers: numberEditor.numbers,
+      actionOrder: mainAction.actionOrder,
       primaryAction: mainAction.primaryAction,
     };
     const hold = templateHold.current;
@@ -749,6 +762,7 @@ function CreateListingForm() {
     address,
     contactMethods,
     links,
+    numberEditor.numbers,
     mainAction,
   ]);
 
@@ -839,6 +853,8 @@ function CreateListingForm() {
         errors.contactMethods = "Choose at least one contact method.";
       }
       Object.assign(errors, marketLinksErrors(links));
+      const numberError = numberEditor.error(contactMethods);
+      if (numberError) errors.contactMethods = numberError;
       const mainActionProblem = mainActionErrors("market", mainAction, mainActionChannels);
       if (mainActionProblem.primary_action) errors.primaryAction = mainActionProblem.primary_action;
     }
@@ -1044,6 +1060,7 @@ function CreateListingForm() {
       const priced = listingPriceSubmission(category, priceForm);
       if ("error" in priced) throw new Error(priced.error);
       const body = {
+        postNumbers: numberEditor.numbers,
         ...postFields(copyId !== null),
         title: title.trim(),
         description: description.trim(),
@@ -1068,6 +1085,7 @@ function CreateListingForm() {
         videoThumbnail: videoThumbnailUrl,
         contactMethods: sentContactMethods(contactMethods, profile),
         ...marketLinksPayload(links),
+        action_order: mainAction.actionOrder,
         ...(mainAction.primaryAction ? { primaryAction: mainAction.primaryAction } : {}),
         media_width: mediaDimensions?.width,
         media_height: mediaDimensions?.height,
@@ -1234,6 +1252,7 @@ function CreateListingForm() {
     setTown("");
     setAddress("");
     setContactMethods(DEFAULT_LISTING_CONTACT_METHODS);
+    numberEditor.restore({});
     setLinks(EMPTY_MARKET_LINKS);
     setLogoFile([]);
     setPhotoFiles([]);
@@ -1302,7 +1321,7 @@ function CreateListingForm() {
     return (
       <section
         aria-labelledby="listing-preview-heading"
-        className="rounded-2xl border border-dashed border-border bg-muted/30 p-4"
+        className="rounded-2xl border border-dashed border-border bg-muted/30 p-2 sm:p-4"
       >
         <h3
           id="listing-preview-heading"
@@ -1313,46 +1332,49 @@ function CreateListingForm() {
         </h3>
         <p className="mb-4 text-sm text-muted-foreground">What buyers see once it's approved.</p>
 
-        <div className="mb-4 max-w-[264px]">{renderCardPreview()}</div>
-
-        <ListingDetailContent
-          listing={{
-            id: "preview-listing",
-            owner_id: "preview-owner",
-            title: title || "Your listing title",
-            description: description || "Your listing description will appear here.",
-            price_cents: previewPriceCents,
-            price_mode: previewPriceMode,
-            price_negotiable: negotiable,
-            category: category || null,
-            condition: condition || null,
-            attributes: normalizedAttributes,
-            photos: allPhotoPreviewUrls,
-            videos: videoPreviewUrl ? [videoPreviewUrl] : [],
-            video_thumbnail: videoCoverPreviewUrl,
-            logo_url: cardLogoUrl,
-            location_province: province || null,
-            location_city: city || null,
-            location_suburb: town || null,
-            location_address: address || null,
-            contact_methods: sentContactMethods(contactMethods, profile),
-            website: previewLinks.website,
-            social_links: previewLinks.social_links,
-            created_at: new Date().toISOString(),
-          }}
-          seller={{
-            display_name: "You",
-            location_province: province || null,
-            location_city: city || null,
-            // Only ID-verified members reach this form, so the preview shows their real badge.
-            account_verification_status: "verified",
-          }}
-          showContactActions={false}
-          showSimilarListings={false}
-          photoCount={allPhotoPreviewUrls.length}
-          trackView={false}
-          layoutMode="review"
-        />
+        <ProfilePreview>
+          <ListingDetailContent
+            listing={{
+              id: "preview-listing",
+              owner_id: "preview-owner",
+              title: title || "Your listing title",
+              description: description || "Your listing description will appear here.",
+              price_cents: previewPriceCents,
+              price_mode: previewPriceMode,
+              price_negotiable: negotiable,
+              category: category || null,
+              condition: condition || null,
+              attributes: normalizedAttributes,
+              photos: allPhotoPreviewUrls,
+              videos: videoPreviewUrl ? [videoPreviewUrl] : [],
+              video_thumbnail: videoCoverPreviewUrl,
+              logo_url: cardLogoUrl,
+              location_province: province || null,
+              location_city: city || null,
+              location_suburb: town || null,
+              location_address: address || null,
+              contact_methods: sentContactMethods(contactMethods, profile),
+              website: previewLinks.website,
+              map_directions: links.mapDirections,
+              primary_action: mainAction.primaryAction,
+              action_order: mainAction.actionOrder,
+              social_links: previewLinks.social_links,
+              created_at: new Date().toISOString(),
+            }}
+            seller={{
+              display_name: "You",
+              location_province: province || null,
+              location_city: city || null,
+              // Only ID-verified members reach this form, so the preview shows their real badge.
+              account_verification_status: "verified",
+            }}
+            showContactActions={false}
+            showSimilarListings={false}
+            photoCount={allPhotoPreviewUrls.length}
+            trackView={false}
+            layoutMode="review"
+          />
+        </ProfilePreview>
       </section>
     );
   }
@@ -1403,6 +1425,7 @@ function CreateListingForm() {
           <PlanGate area="MZANSI_MARKET" onTrialSelected={setTrialDays}>
             <form noValidate onSubmit={handleSubmit}>
               <PostFormScaffold
+                fullPreview={step === 2 ? renderPreview() : null}
                 title="Post an item"
                 description="Required fields are marked."
                 breadcrumbs={[
@@ -1722,6 +1745,7 @@ function CreateListingForm() {
                       options={CONTACT_OPTIONS}
                       selected={contactMethods}
                       onChange={changeContacts}
+                      editor={numberEditor}
                       verifiedPhone={profile?.phone}
                       error={fieldErrors.contactMethods}
                     />
@@ -1733,8 +1757,7 @@ function CreateListingForm() {
                         clearErrors(field);
                       }}
                       errors={fieldErrors}
-                      showMapPin={false}
-                      title="Website and social media"
+
                       description="Optional. Buyers can tap them on your post."
                     />
 
@@ -1950,8 +1973,6 @@ function CreateListingForm() {
                         />
                       )}
                     </PostFormSection>
-
-                    {renderPreview()}
                   </div>
                 )}
               </PostFormScaffold>

@@ -143,6 +143,7 @@ export interface FeedSlide {
   contact: FeedContact;
   /** The one button the action bar shows first; null when the post has none. */
   mainAction: FeedMainAction | null;
+  otherActions?: FeedMainAction[];
   engagement: { views: number; likes: number; viewerHasLiked: boolean; shares?: number | null };
   website: string | null;
   /** The owner's own map link (Google Maps share link); never guessed from the address. */

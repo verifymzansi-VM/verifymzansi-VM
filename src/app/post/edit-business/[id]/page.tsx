@@ -1,4 +1,7 @@
 "use client";
+import { BusinessCard } from "@/components/listings/business-card";
+import { ProfilePreview, EditColumns } from "@/components/post/profile-preview";
+import { usePostNumbers } from "@/components/post/contact-switches";
 import {
   BusinessContactFields,
   readContactMethods,
@@ -54,6 +57,8 @@ import {
   TOURISM_SUBCATEGORY_FIELD_GROUPS,
 } from "@/lib/constants/categories";
 import {
+  tourismRates,
+  tourismFieldVisible,
   getCategoryDetailFields,
   TOURISM_PRICE_MAX_RAND,
   getDefaultCategoryDetails,
@@ -208,15 +213,18 @@ export default function EditBusinessPage() {
 
   // Contact & Social
   const [website, setWebsite] = useState("");
-  // Call and WhatsApp publish the account's verified number, also over an older typed one.
+
+  const numberEditor = usePostNumbers();
+  const restoreNumbers = numberEditor.restore;
   const verifiedPhone = profile?.phone?.trim() || "";
-  const contactValues = { phone: verifiedPhone, whatsapp: verifiedPhone, website };
+  const contactValues = {
+    phone: numberEditor.numbers.phone.trim() || verifiedPhone,
+    whatsapp: numberEditor.numbers.whatsapp.trim() || verifiedPhone,
+    website,
+  };
   const contactMethods = readContactMethods(categoryDetails.contact_methods, contactValues);
   const publicContacts = selectedContacts(contactMethods, contactValues);
-  // Profiles without customer access predate the address toggle and always show the pin.
-  const mapPinPublishable =
-    !categoryDetails.customer_access ||
-    readCustomerAccess(categoryDetails.customer_access).publishAddress;
+
   const [socialFacebook, setSocialFacebook] = useState("");
   const [socialInstagram, setSocialInstagram] = useState("");
   const [socialTwitter, setSocialTwitter] = useState("");
@@ -229,7 +237,19 @@ export default function EditBusinessPage() {
   const bookingUrl =
     typeof categoryDetails.booking_url === "string" ? categoryDetails.booking_url : "";
   const mainAction = readMainActionValues(categoryDetails);
-  const mainActionChannels = { contactMethods, website: publicContacts.website, bookingUrl };
+
+  const mainActionChannels = {
+    contactMethods,
+    social: {
+      facebook: socialFacebook,
+      instagram: socialInstagram,
+      twitter: socialTwitter,
+      youtube: socialYoutube,
+      tiktok: socialTiktok,
+    },
+    website: publicContacts.website,
+    bookingUrl,
+  };
   const mainActionArea = category === "tourism_hospitality" ? "tourism" : "business";
 
   // Services & Additional
@@ -360,7 +380,12 @@ export default function EditBusinessPage() {
         setLocationAddress(b.location_address || "");
         setStoreNumber(b.store_number || "");
         setProfileExtras(readBusinessProfileExtras(b.category_details));
-        setMapDirections(b.map_directions || "");
+        // Never turn a legacy private address into a public pin on an unrelated edit.
+        const hiddenAddress =
+          b.business_type === "home_business" ||
+          (b.category_details?.customer_access && !savedAccess.publishAddress);
+        setMapDirections(!hiddenAddress || b.publicPin ? b.map_directions || "" : "");
+        restoreNumbers(b);
         setWebsite(b.website || "");
         setVisit(readVisitDetails(b.business_details));
         setBusinessDetails(
@@ -412,7 +437,7 @@ export default function EditBusinessPage() {
     }
 
     void load();
-  }, [businessId, capturePostRevision]);
+  }, [businessId, capturePostRevision, restoreNumbers]);
 
   useEffect(
     () => () => {
@@ -556,11 +581,7 @@ export default function EditBusinessPage() {
 
       if (categoryDetails.customer_access) {
         for (const key of Object.keys(validationErrors))
-          if (
-            key.startsWith("business_details.") ||
-            key === "store_number" ||
-            (key === "map_directions" && !mapPinPublishable)
-          )
+          if (key.startsWith("business_details.") || key === "store_number")
             delete validationErrors[key];
         const result = customerAccessSchema.safeParse(categoryDetails.customer_access);
         if (!result.success)
@@ -581,7 +602,7 @@ export default function EditBusinessPage() {
           if (!province) validationErrors.location_province = "Select a province.";
           if (!city) validationErrors.location_city = "Select a city or town.";
         }
-        if (access.publishAddress && !locationAddress.trim())
+        if (access.publishAddress && !locationAddress.trim() && !mapDirections.trim())
           validationErrors.location_address =
             "Enter the visitor address you want to publish, or turn off public address visibility.";
         if (!description.trim())
@@ -593,7 +614,7 @@ export default function EditBusinessPage() {
         if (joinMethods.includes("meeting_point") && !meetingPoint.trim())
           validationErrors.meetingPoint =
             "Describe where visitors meet you, or deselect the meeting point option.";
-        if (joinMethods.includes("venue") && !locationAddress.trim())
+        if (joinMethods.includes("venue") && !locationAddress.trim() && !mapDirections.trim())
           validationErrors.location_address =
             "Add the address where visitors find you, or deselect the venue option.";
       }
@@ -769,7 +790,7 @@ export default function EditBusinessPage() {
         location_town: locationTown.trim() || undefined,
         location_address: locationAddress.trim() || undefined,
         store_number: businessType === "mall_store" ? storeNumber.trim() || undefined : undefined,
-        map_directions: mapPinPublishable ? mapDirections.trim() || undefined : undefined,
+        map_directions: mapDirections.trim() || undefined,
         phone: publicContacts.phone.trim() || undefined,
         whatsapp: publicContacts.whatsapp.trim() || undefined,
         website: publicContacts.website.trim() || undefined,
@@ -816,7 +837,12 @@ export default function EditBusinessPage() {
       const res = await fetch(`/api/businesses/${businessId}`, {
         method: "PATCH",
         headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ ...body, ...postFields(true) }),
+        body: JSON.stringify({
+          ...body,
+          publicPin: Boolean(mapDirections.trim()),
+          postNumbers: numberEditor.numbers,
+          ...postFields(true),
+        }),
       });
 
       const data = await res.json();
@@ -921,348 +947,435 @@ export default function EditBusinessPage() {
       <Header isAuthenticated />
 
       <main id="main-content" className="flex-1">
-        <div className="container-page max-w-3xl space-y-5 py-6">
-          <PageHeader
-            title="Edit business"
-            breadcrumbs={[
-              { label: "Dashboard", href: "/dashboard" },
-              { label: "My Businesses", href: "/dashboard/businesses" },
-              { label: "Edit" },
-            ]}
-          />
-          <PackageRulesNote kind="business" />
+        <div className="container-page max-w-6xl space-y-5 py-6">
+          <EditColumns
+            card={
+              <BusinessCard
+                id="preview-business"
+                businessName={businessName || "Your business name"}
+                businessType={businessType || "standalone_shop"}
+                category={(category || undefined) as BusinessCategory | undefined}
+                subcategory={subcategory || null}
+                coverPhoto={previewCoverPhotoUrl ?? existingCoverPhoto}
+                coverVideo={previewCoverVideo}
+                videoThumbnail={previewVideoThumbnail}
+                logoUrl={previewLogoUrl ?? existingLogo}
+                province={province || "Province"}
+                city={city || "City"}
+              />
+            }
+          >
+            <PageHeader
+              title="Edit business"
+              breadcrumbs={[
+                { label: "Dashboard", href: "/dashboard" },
+                { label: "My Businesses", href: "/dashboard/businesses" },
+                { label: "Edit" },
+              ]}
+            />
+            <PackageRulesNote kind="business" />
 
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-            >
-              {error}
-            </div>
-          )}
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              >
+                {error}
+              </div>
+            )}
 
-          <div className="surface-card">
-            <div className="space-y-5 p-4 sm:p-6">
-              {/* Business Type (read-only display) */}
-              <div className="space-y-2">
-                <p className="text-sm font-medium">Business Type</p>
-                <div className="flex items-center gap-2">
-                  {(() => {
-                    const opt = BUSINESS_TYPE_OPTIONS.find((o) => o.value === businessType);
-                    if (!opt) return <span className="text-sm">{businessType}</span>;
-                    const Icon = opt.icon;
-                    return (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-blue-200 bg-brand-blue-50 px-3 py-1 text-sm font-medium text-brand-blue-800 dark:border-brand-blue-800 dark:bg-brand-blue-950/60 dark:text-brand-blue-200">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                        {opt.label}
-                      </span>
-                    );
-                  })()}
+            <div className="surface-card">
+              <div className="space-y-5 p-4 sm:p-6">
+                {/* Business Type (read-only display) */}
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Business Type</p>
+                  <div className="flex items-center gap-2">
+                    {(() => {
+                      const opt = BUSINESS_TYPE_OPTIONS.find((o) => o.value === businessType);
+                      if (!opt) return <span className="text-sm">{businessType}</span>;
+                      const Icon = opt.icon;
+                      return (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-blue-200 bg-brand-blue-50 px-3 py-1 text-sm font-medium text-brand-blue-800 dark:border-brand-blue-800 dark:bg-brand-blue-950/60 dark:text-brand-blue-200">
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                          {opt.label}
+                        </span>
+                      );
+                    })()}
+                  </div>
                 </div>
-              </div>
 
-              {/* Basic Information */}
-              <div className="space-y-2">
-                <Label htmlFor="businessName">
-                  {listingArea === "PROMOTIONS_EVENTS"
-                    ? "Name of your stay or activity"
-                    : "Business Name"}{" "}
-                  *
-                </Label>
-                <Input
-                  id="businessName"
-                  value={businessName}
-                  onChange={(e) => setBusinessName(e.target.value)}
-                  maxLength={100}
-                />
-              </div>
+                <div className="space-y-2">
+                  <BusinessCategoryPicker
+                    value={category}
+                    onChange={(value) => {
+                      categoryAnswers.current[category] = { subcategory, details: categoryDetails };
+                      setCategory(value);
+                      setSubcategory(categoryAnswers.current[value]?.subcategory ?? "");
+                      setCategoryDetails((current) => ({
+                        ...(categoryAnswers.current[value]?.details ??
+                          getDefaultCategoryDetails(value)),
+                        customer_access: current.customer_access,
+                        ...(current.contact_methods !== undefined
+                          ? { contact_methods: current.contact_methods }
+                          : {}),
+                        ...(current.booking_url !== undefined
+                          ? { booking_url: current.booking_url }
+                          : {}),
+                        ...keepMainActionDetails(current),
+                        ...(current.meeting_point !== undefined
+                          ? { meeting_point: current.meeting_point }
+                          : {}),
+                      }));
+                    }}
+                  />
+                </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="slug">Custom profile link (Optional)</Label>
-                <Input
-                  id="slug"
-                  aria-describedby="profile-link-hint"
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                  maxLength={60}
-                />
-                <p id="profile-link-hint" className="text-xs text-muted-foreground">
-                  Leave blank for an automatic link, or use 3 to 60 lowercase letters, numbers or
-                  hyphens.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="description">
-                  {listingArea === "PROMOTIONS_EVENTS" ? "Description" : "About your business"} *
-                </Label>
-                <Textarea
-                  id="description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  rows={5}
-                  maxLength={3000}
-                />
-              </div>
-
-              {/* Services Offered (with category suggestions) */}
-              <div className="space-y-3">
-                <Label htmlFor="edit-business-service-input" className="flex items-center gap-2">
-                  <Wrench className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Products
-                  and services (Optional)
-                </Label>
+                {/* Subcategory dropdown */}
                 {category &&
                   (() => {
-                    const catDef = ALL_BUSINESS_CATEGORIES.find((c) => c.value === category);
-                    const suggestions = catDef?.serviceSuggestions ?? [];
-                    const unselected = suggestions.filter((s) => !services.includes(s));
-                    if (unselected.length === 0) return null;
+                    const catDef = BUSINESS_CATEGORIES.find((c) => c.value === category);
+                    const subcats =
+                      category === "tourism_hospitality"
+                        ? TOURISM_SUBCATEGORIES
+                        : (catDef?.subcategories ?? []);
+                    if (subcats.length === 0) return null;
                     return (
-                      <div className="space-y-1.5">
-                        <p className="text-xs font-medium text-muted-foreground">Tap to add</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {unselected.map((sug) => (
-                            <button
-                              key={sug}
-                              type="button"
-                              disabled={services.length >= 30}
-                              onClick={() =>
-                                setServices((prev) =>
-                                  prev.length < 30 && !prev.includes(sug) ? [...prev, sug] : prev
-                                )
-                              }
-                              className="inline-flex min-h-9 items-center rounded-full border border-dashed border-brand-blue-400/60 px-3 text-xs font-medium text-brand-blue-700 transition-colors hover:bg-brand-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-blue-300 dark:hover:bg-brand-blue-950/40"
-                            >
-                              + {sug}
-                            </button>
+                      <div className="space-y-2">
+                        <Label htmlFor="subcategory">
+                          {listingArea === "PROMOTIONS_EVENTS"
+                            ? "Tourism category"
+                            : "Specific business activity"}{" "}
+                          {category === "tourism_hospitality" ? "(Required)" : "(Optional)"}
+                        </Label>
+                        <PostSelect
+                          id="subcategory"
+                          aria-label="Subcategory"
+                          className={selectClass}
+                          value={subcategory}
+                          onChange={(e) => {
+                            setSubcategory(e.target.value);
+                            if (tourismGroup) {
+                              setPriceFromText("");
+                              setCategoryDetails((prev) => ({
+                                ...prev,
+                                price_unit: undefined,
+                                price_from_cents: undefined,
+                              }));
+                            }
+                          }}
+                        >
+                          <option value="">Select a category</option>
+                          {subcats.map((sub) => (
+                            <option key={sub.value} value={sub.value}>
+                              {sub.label}
+                            </option>
                           ))}
-                        </div>
+                        </PostSelect>
                       </div>
                     );
                   })()}
-                <div className="flex gap-2">
+                {/* Basic Information */}
+                <div className="space-y-2">
+                  <Label htmlFor="businessName">
+                    {listingArea === "PROMOTIONS_EVENTS"
+                      ? "Name of your stay or activity"
+                      : "Business Name"}{" "}
+                    *
+                  </Label>
                   <Input
-                    id="edit-business-service-input"
-                    value={servicesInput}
-                    onChange={(e) => setServicesInput(e.target.value)}
-                    placeholder="Type a service and press Add"
-                    maxLength={200}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addService();
-                      }
-                    }}
+                    id="businessName"
+                    value={businessName}
+                    onChange={(e) => setBusinessName(e.target.value)}
+                    maxLength={100}
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-11 w-11 shrink-0"
-                    onClick={addService}
-                    aria-label="Add service"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                  </Button>
                 </div>
-                {services.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {services.map((service, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => removeService(i)}
-                        aria-label={`Remove ${service}`}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {service}
-                        <X className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      </button>
-                    ))}
+
+                <div className="space-y-2">
+                  <Label htmlFor="slug">Custom profile link (Optional)</Label>
+                  <Input
+                    id="slug"
+                    aria-describedby="profile-link-hint"
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value)}
+                    maxLength={60}
+                  />
+                  <p id="profile-link-hint" className="text-xs text-muted-foreground">
+                    Leave blank for an automatic link, or use 3 to 60 lowercase letters, numbers or
+                    hyphens.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="description">
+                    {listingArea === "PROMOTIONS_EVENTS" ? "Description" : "About your business"} *
+                  </Label>
+                  <Textarea
+                    id="description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    rows={5}
+                    maxLength={3000}
+                  />
+                </div>
+
+                {/* Services Offered (with category suggestions) */}
+                <div className="space-y-3">
+                  <Label htmlFor="edit-business-service-input" className="flex items-center gap-2">
+                    <Wrench className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Products
+                    and services (Optional)
+                  </Label>
+                  {category &&
+                    (() => {
+                      const catDef = ALL_BUSINESS_CATEGORIES.find((c) => c.value === category);
+                      const suggestions = catDef?.serviceSuggestions ?? [];
+                      const unselected = suggestions.filter((s) => !services.includes(s));
+                      if (unselected.length === 0) return null;
+                      return (
+                        <div className="space-y-1.5">
+                          <p className="text-xs font-medium text-muted-foreground">Tap to add</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {unselected.map((sug) => (
+                              <button
+                                key={sug}
+                                type="button"
+                                disabled={services.length >= 30}
+                                onClick={() =>
+                                  setServices((prev) =>
+                                    prev.length < 30 && !prev.includes(sug) ? [...prev, sug] : prev
+                                  )
+                                }
+                                className="inline-flex min-h-9 items-center rounded-full border border-dashed border-brand-blue-400/60 px-3 text-xs font-medium text-brand-blue-700 transition-colors hover:bg-brand-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-blue-300 dark:hover:bg-brand-blue-950/40"
+                              >
+                                + {sug}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  <div className="flex gap-2">
+                    <Input
+                      id="edit-business-service-input"
+                      value={servicesInput}
+                      onChange={(e) => setServicesInput(e.target.value)}
+                      placeholder="Type a service and press Add"
+                      maxLength={200}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addService();
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-11 w-11 shrink-0"
+                      onClick={addService}
+                      aria-label="Add service"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                    </Button>
                   </div>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <BusinessCategoryPicker
-                  value={category}
-                  onChange={(value) => {
-                    categoryAnswers.current[category] = { subcategory, details: categoryDetails };
-                    setCategory(value);
-                    setSubcategory(categoryAnswers.current[value]?.subcategory ?? "");
-                    setCategoryDetails((current) => ({
-                      ...(categoryAnswers.current[value]?.details ??
-                        getDefaultCategoryDetails(value)),
-                      customer_access: current.customer_access,
-                      ...(current.contact_methods !== undefined
-                        ? { contact_methods: current.contact_methods }
-                        : {}),
-                      ...(current.booking_url !== undefined
-                        ? { booking_url: current.booking_url }
-                        : {}),
-                      ...keepMainActionDetails(current),
-                      ...(current.meeting_point !== undefined
-                        ? { meeting_point: current.meeting_point }
-                        : {}),
-                    }));
-                  }}
-                />
-              </div>
-
-              {/* Subcategory dropdown */}
-              {category &&
-                (() => {
-                  const catDef = BUSINESS_CATEGORIES.find((c) => c.value === category);
-                  const subcats =
-                    category === "tourism_hospitality"
-                      ? TOURISM_SUBCATEGORIES
-                      : (catDef?.subcategories ?? []);
-                  if (subcats.length === 0) return null;
-                  return (
-                    <div className="space-y-2">
-                      <Label htmlFor="subcategory">
-                        {listingArea === "PROMOTIONS_EVENTS"
-                          ? "Tourism category"
-                          : "Specific business activity"}{" "}
-                        (Optional)
-                      </Label>
-                      <PostSelect
-                        id="subcategory"
-                        aria-label="Subcategory"
-                        className={selectClass}
-                        value={subcategory}
-                        onChange={(e) => setSubcategory(e.target.value)}
-                      >
-                        <option value="">Select a subcategory (optional)</option>
-                        {subcats.map((sub) => (
-                          <option key={sub.value} value={sub.value}>
-                            {sub.label}
-                          </option>
-                        ))}
-                      </PostSelect>
+                  {services.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {services.map((service, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => removeService(i)}
+                          aria-label={`Remove ${service}`}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {service}
+                          <X className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        </button>
+                      ))}
                     </div>
-                  );
-                })()}
+                  )}
+                </div>
 
-              {/* Category-specific extra fields */}
-              {category &&
-                (() => {
-                  const fields = getCategoryDetailFields(category as BusinessCategory);
-                  if (fields.length === 0) return null;
-                  return (
-                    <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
-                      <p className="text-sm font-medium">
-                        Extra details for{" "}
-                        {BUSINESS_CATEGORIES.find((c) => c.value === category)?.label ??
-                          BUSINESS_CATEGORY_LABELS[
-                            category as keyof typeof BUSINESS_CATEGORY_LABELS
-                          ] ??
-                          category}
-                      </p>
-                      {fields.map((field) => {
-                        const val = categoryDetails[field.name];
-                        // Fields the create form dropped stay only while they hold a value.
-                        if (OLDER_POST_ONLY_FIELDS.has(field.name) && (val == null || val === ""))
-                          return null;
-                        // Booking link has its own dedicated input in BusinessVisitFields below.
-                        if (field.name === "booking_url") return null;
-                        // The "From" price is stored in cents and asked in rand, as on create.
-                        if (field.name === "price_from_cents") {
-                          const rand =
-                            priceFromText ??
-                            (typeof val === "number" && val > 0 ? String(val / 100) : "");
-                          const problem =
-                            fieldErrors["category_details.price_from_cents"] ??
-                            priceFromProblem(rand);
-                          return (
-                            <div key={field.name} className="space-y-1">
-                              <Label htmlFor="cat-price_from">Price from (R)</Label>
-                              <Input
-                                id="cat-price_from"
-                                type="text"
-                                inputMode="decimal"
-                                value={rand}
-                                onChange={(e) => setPriceFromText(e.target.value)}
-                                placeholder="e.g. 450"
-                                aria-invalid={problem ? true : undefined}
-                              />
-                              {problem ? <p className="inline-form-error">{problem}</p> : null}
-                            </div>
-                          );
-                        }
-                        if (field.kind === "checkbox") {
-                          return (
-                            <label key={field.name} className="flex items-center gap-2 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={!!val}
-                                onChange={(e) =>
-                                  setCategoryDetails((prev) => ({
-                                    ...prev,
-                                    [field.name]: e.target.checked,
-                                  }))
-                                }
-                                className="rounded accent-brand-green-600"
-                              />
-                              {field.label}
-                            </label>
-                          );
-                        }
-                        if (field.kind === "number") {
+                {/* Category-specific extra fields */}
+                {category &&
+                  (() => {
+                    const fields = getCategoryDetailFields(category as BusinessCategory);
+                    if (fields.length === 0) return null;
+                    return (
+                      <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+                        <p className="text-sm font-medium">
+                          Extra details for{" "}
+                          {BUSINESS_CATEGORIES.find((c) => c.value === category)?.label ??
+                            BUSINESS_CATEGORY_LABELS[
+                              category as keyof typeof BUSINESS_CATEGORY_LABELS
+                            ] ??
+                            category}
+                        </p>
+                        {fields.map((field) => {
+                          if (!tourismFieldVisible(tourismGroup, field.name)) return null;
+                          const val = categoryDetails[field.name];
+                          // Fields the create form dropped stay only while they hold a value.
+                          if (OLDER_POST_ONLY_FIELDS.has(field.name) && (val == null || val === ""))
+                            return null;
+                          // Booking link has its own dedicated input in BusinessVisitFields below.
+                          if (field.name === "booking_url") return null;
+                          // The "From" price is stored in cents and asked in rand, as on create.
+                          if (field.name === "price_from_cents") {
+                            const rand =
+                              priceFromText ??
+                              (typeof val === "number" && val > 0 ? String(val / 100) : "");
+                            const problem =
+                              fieldErrors["category_details.price_from_cents"] ??
+                              priceFromProblem(rand);
+                            return (
+                              <div key={field.name} className="space-y-1">
+                                <Label htmlFor="cat-price_from">Price from (R)</Label>
+                                <Input
+                                  id="cat-price_from"
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={rand}
+                                  onChange={(e) => setPriceFromText(e.target.value)}
+                                  placeholder="e.g. 450"
+                                  aria-invalid={problem ? true : undefined}
+                                />
+                                {problem ? <p className="inline-form-error">{problem}</p> : null}
+                              </div>
+                            );
+                          }
+                          if (field.kind === "checkbox") {
+                            return (
+                              <label key={field.name} className="flex items-center gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={!!val}
+                                  onChange={(e) =>
+                                    setCategoryDetails((prev) => ({
+                                      ...prev,
+                                      [field.name]: e.target.checked,
+                                    }))
+                                  }
+                                  className="rounded accent-brand-green-600"
+                                />
+                                {field.label}
+                              </label>
+                            );
+                          }
+                          if (field.kind === "number") {
+                            return (
+                              <div key={field.name} className="space-y-1">
+                                <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
+                                <Input
+                                  id={`cat-${field.name}`}
+                                  type="number"
+                                  min={field.min}
+                                  step={field.step}
+                                  value={val != null ? String(val) : ""}
+                                  onChange={(e) =>
+                                    setCategoryDetails((prev) => ({
+                                      ...prev,
+                                      [field.name]: e.target.value
+                                        ? Number(e.target.value)
+                                        : undefined,
+                                    }))
+                                  }
+                                  placeholder={field.placeholder}
+                                />
+                                {field.description && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {field.description}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          }
+                          if (field.kind === "list") {
+                            const listVal = Array.isArray(val) ? (val as string[]) : [];
+                            return (
+                              <div key={field.name} className="space-y-1">
+                                <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
+                                <CommaListInput
+                                  id={`cat-${field.name}`}
+                                  value={listVal}
+                                  onChange={(items) =>
+                                    setCategoryDetails((prev) => ({
+                                      ...prev,
+                                      [field.name]: items,
+                                    }))
+                                  }
+                                  placeholder={field.placeholder}
+                                />
+                                {field.description && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {field.description}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          }
+                          if (field.kind === "url") {
+                            return (
+                              <div key={field.name} className="space-y-1">
+                                <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
+                                <Input
+                                  id={`cat-${field.name}`}
+                                  type="url"
+                                  value={typeof val === "string" ? val : ""}
+                                  onChange={(e) =>
+                                    setCategoryDetails((prev) => ({
+                                      ...prev,
+                                      [field.name]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder={field.placeholder}
+                                />
+                                {field.description && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {field.description}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          }
+                          if (field.kind === "select" && field.options) {
+                            return (
+                              <div key={field.name} className="space-y-1">
+                                <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
+                                <PostSelect
+                                  id={`cat-${field.name}`}
+                                  className={selectClass}
+                                  aria-label={field.label}
+                                  value={typeof val === "string" ? val : ""}
+                                  onChange={(e) =>
+                                    setCategoryDetails((prev) => ({
+                                      ...prev,
+                                      [field.name]: e.target.value || undefined,
+                                    }))
+                                  }
+                                >
+                                  <option value="">{field.placeholder ?? "Select…"}</option>
+                                  {(field.name === "price_unit" && tourismGroup
+                                    ? tourismRates(tourismGroup, subcategory)
+                                    : field.options
+                                  ).map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </PostSelect>
+                                {field.description && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {field.description}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          }
                           return (
                             <div key={field.name} className="space-y-1">
                               <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
                               <Input
                                 id={`cat-${field.name}`}
-                                type="number"
-                                min={field.min}
-                                step={field.step}
-                                value={val != null ? String(val) : ""}
-                                onChange={(e) =>
-                                  setCategoryDetails((prev) => ({
-                                    ...prev,
-                                    [field.name]: e.target.value
-                                      ? Number(e.target.value)
-                                      : undefined,
-                                  }))
-                                }
-                                placeholder={field.placeholder}
-                              />
-                              {field.description && (
-                                <p className="text-xs text-muted-foreground">{field.description}</p>
-                              )}
-                            </div>
-                          );
-                        }
-                        if (field.kind === "list") {
-                          const listVal = Array.isArray(val) ? (val as string[]) : [];
-                          return (
-                            <div key={field.name} className="space-y-1">
-                              <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
-                              <CommaListInput
-                                id={`cat-${field.name}`}
-                                value={listVal}
-                                onChange={(items) =>
-                                  setCategoryDetails((prev) => ({
-                                    ...prev,
-                                    [field.name]: items,
-                                  }))
-                                }
-                                placeholder={field.placeholder}
-                              />
-                              {field.description && (
-                                <p className="text-xs text-muted-foreground">{field.description}</p>
-                              )}
-                            </div>
-                          );
-                        }
-                        if (field.kind === "url") {
-                          return (
-                            <div key={field.name} className="space-y-1">
-                              <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
-                              <Input
-                                id={`cat-${field.name}`}
-                                type="url"
                                 value={typeof val === "string" ? val : ""}
                                 onChange={(e) =>
                                   setCategoryDetails((prev) => ({
@@ -1277,711 +1390,654 @@ export default function EditBusinessPage() {
                               )}
                             </div>
                           );
-                        }
-                        if (field.kind === "select" && field.options) {
-                          return (
-                            <div key={field.name} className="space-y-1">
-                              <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
-                              <PostSelect
-                                id={`cat-${field.name}`}
-                                className={selectClass}
-                                aria-label={field.label}
-                                value={typeof val === "string" ? val : ""}
-                                onChange={(e) =>
-                                  setCategoryDetails((prev) => ({
-                                    ...prev,
-                                    [field.name]: e.target.value || undefined,
-                                  }))
-                                }
-                              >
-                                <option value="">{field.placeholder ?? "Select…"}</option>
-                                {field.options.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </PostSelect>
-                              {field.description && (
-                                <p className="text-xs text-muted-foreground">{field.description}</p>
-                              )}
-                            </div>
-                          );
-                        }
-                        return (
-                          <div key={field.name} className="space-y-1">
-                            <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
-                            <Input
-                              id={`cat-${field.name}`}
-                              value={typeof val === "string" ? val : ""}
-                              onChange={(e) =>
-                                setCategoryDetails((prev) => ({
-                                  ...prev,
-                                  [field.name]: e.target.value,
-                                }))
-                              }
-                              placeholder={field.placeholder}
-                            />
-                            {field.description && (
-                              <p className="text-xs text-muted-foreground">{field.description}</p>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
+                        })}
+                      </div>
+                    );
+                  })()}
 
-              <div className="space-y-3 rounded-lg border p-4">
-                <p className="text-sm font-medium">
-                  Additional business information{" "}
-                  <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
-                </p>
-                <BusinessProfileExtrasFields
-                  values={profileExtras}
-                  onChange={(patch) => setProfileExtras((current) => ({ ...current, ...patch }))}
-                />
-              </div>
-
-              {/* Location: Province / City / Town / Address */}
-              {!readCustomerAccess(categoryDetails.customer_access).methods.some(
-                (method) => method !== "online"
-              ) && (
-                <p className="text-sm text-muted-foreground">
-                  Location is optional for online-only businesses. Add a province and city if you
-                  want to appear in local search results.
-                </p>
-              )}
-              <UseRegisteredOffice
-                businessId={businessId}
-                onUse={(office) => {
-                  setProvince(office.province);
-                  setCity(office.city);
-                  setLocationTown(office.town || "");
-                  setLocationAddress(office.address || "");
-                }}
-              />
-              <LocationSelector
-                value={{
-                  province,
-                  city,
-                  town: locationTown,
-                  address: locationAddress,
-                }}
-                onChange={(newLocation) => {
-                  setProvince(newLocation.province);
-                  setCity(newLocation.city);
-                  setLocationTown(newLocation.town || "");
-                  setLocationAddress(newLocation.address || "");
-                }}
-                showTown={true}
-                showAddress={readCustomerAccess(categoryDetails.customer_access).methods.includes(
-                  "visit"
-                )}
-                areaRequired={readCustomerAccess(categoryDetails.customer_access).methods.some(
-                  (method) => method !== "online"
-                )}
-                addressRequired={
-                  readCustomerAccess(categoryDetails.customer_access).publishAddress ||
-                  (tourismGroup === "C" && joinMethods.includes("venue"))
-                }
-                errors={{
-                  province: fieldErrors.location_province,
-                  city: fieldErrors.location_city,
-                  address: fieldErrors.location_address,
-                }}
-              />
-
-              {tourismGroup === "C" ? (
-                <fieldset id="tourism-join-methods" className="space-y-3">
-                  <legend className="text-sm font-medium">
-                    How do visitors join your tour or experience? (Required)
-                  </legend>
-                  <p className="text-sm text-muted-foreground">
-                    Choose all that apply. You do not need to publish an office address.
+                <div className="space-y-3 rounded-lg border p-4">
+                  <p className="text-sm font-medium">
+                    Additional business information{" "}
+                    <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
                   </p>
-                  {(
-                    [
+                  <BusinessProfileExtrasFields
+                    values={profileExtras}
+                    onChange={(patch) => setProfileExtras((current) => ({ ...current, ...patch }))}
+                  />
+                </div>
+
+                {/* Location: Province / City / Town / Address */}
+                {!readCustomerAccess(categoryDetails.customer_access).methods.some(
+                  (method) => method !== "online"
+                ) && (
+                  <p className="text-sm text-muted-foreground">
+                    Location is optional for online-only businesses. Add a province and city if you
+                    want to appear in local search results.
+                  </p>
+                )}
+                <UseRegisteredOffice
+                  businessId={businessId}
+                  onUse={(office) => {
+                    setProvince(office.province);
+                    setCity(office.city);
+                    setLocationTown(office.town || "");
+                    setLocationAddress(office.address || "");
+                  }}
+                />
+                <LocationSelector
+                  value={{
+                    province,
+                    city,
+                    town: locationTown,
+                    address: locationAddress,
+                  }}
+                  onChange={(newLocation) => {
+                    setProvince(newLocation.province);
+                    setCity(newLocation.city);
+                    setLocationTown(newLocation.town || "");
+                    setLocationAddress(newLocation.address || "");
+                  }}
+                  showTown={true}
+                  showAddress={readCustomerAccess(categoryDetails.customer_access).methods.includes(
+                    "visit"
+                  )}
+                  areaRequired={readCustomerAccess(categoryDetails.customer_access).methods.some(
+                    (method) => method !== "online"
+                  )}
+                  addressRequired={
+                    readCustomerAccess(categoryDetails.customer_access).publishAddress ||
+                    (tourismGroup === "C" && joinMethods.includes("venue"))
+                  }
+                  errors={{
+                    province: fieldErrors.location_province,
+                    city: fieldErrors.location_city,
+                    address: fieldErrors.location_address,
+                  }}
+                />
+
+                {tourismGroup === "C" ? (
+                  <fieldset id="tourism-join-methods" className="space-y-3">
+                    <legend className="text-sm font-medium">
+                      How do visitors join your tour or experience? (Required)
+                    </legend>
+                    <p className="text-sm text-muted-foreground">
+                      Choose all that apply. You do not need to publish an office address.
+                    </p>
+                    {(
                       [
-                        "meeting_point",
-                        "At a meeting point",
-                        "For example, outside a museum or at a car park where the tour starts.",
-                      ],
-                      [
-                        "pickup",
-                        "I collect visitors",
-                        "For example, from hotels or guest houses in the areas you list.",
-                      ],
-                      [
-                        "venue",
-                        "Visitors come to our venue",
-                        "Your address above is where visitors find you.",
-                      ],
-                    ] as const
-                  ).map(([value, label, hint]) => (
+                        [
+                          "meeting_point",
+                          "At a meeting point",
+                          "For example, outside a museum or at a car park where the tour starts.",
+                        ],
+                        [
+                          "pickup",
+                          "I collect visitors",
+                          "For example, from hotels or guest houses in the areas you list.",
+                        ],
+                        [
+                          "venue",
+                          "Visitors come to our venue",
+                          "Your address above is where visitors find you.",
+                        ],
+                      ] as const
+                    ).map(([value, label, hint]) => (
+                      <label
+                        key={value}
+                        className="flex min-h-11 items-start gap-2 rounded-xl border p-3 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={label}
+                          checked={joinMethods.includes(value)}
+                          onChange={() =>
+                            changeJoinMethods(
+                              joinMethods.includes(value)
+                                ? joinMethods.filter((method) => method !== value)
+                                : [...joinMethods, value]
+                            )
+                          }
+                          className="mt-1 rounded border-input accent-brand-green-600"
+                        />
+                        <span>
+                          <span className="block font-medium">{label}</span>
+                          <span className="text-muted-foreground">{hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                    {fieldErrors.joinMethods && (
+                      <p className="inline-form-error">{fieldErrors.joinMethods}</p>
+                    )}
+                    {joinMethods.includes("meeting_point") && (
+                      <div className="space-y-2">
+                        <Label htmlFor="meetingPoint" required>
+                          Meeting point
+                        </Label>
+                        <p className="text-xs text-muted-foreground">
+                          This is shown publicly so visitors can find you.
+                        </p>
+                        <Input
+                          id="meetingPoint"
+                          value={meetingPoint}
+                          onChange={(e) => {
+                            setCategoryDetails((current) => ({
+                              ...current,
+                              meeting_point: e.target.value,
+                            }));
+                            clearErrors("meetingPoint");
+                          }}
+                          maxLength={200}
+                          placeholder="e.g. Outside the Hector Pieterson Museum, Soweto"
+                          aria-invalid={!!fieldErrors.meetingPoint}
+                        />
+                        {fieldErrors.meetingPoint && (
+                          <p className="inline-form-error">{fieldErrors.meetingPoint}</p>
+                        )}
+                      </div>
+                    )}
+                    {joinMethods.includes("pickup") && (
+                      <div className="space-y-2">
+                        <Label htmlFor="pickupAreas" required>
+                          Pickup areas
+                        </Label>
+                        <p className="text-xs text-muted-foreground">
+                          Separate places with commas, such as Sandton, Rosebank.
+                        </p>
+                        <Input
+                          id="pickupAreas"
+                          value={
+                            readCustomerAccess(categoryDetails.customer_access).serviceAreas ?? ""
+                          }
+                          onChange={(e) => {
+                            setCategoryDetails((current) => ({
+                              ...current,
+                              customer_access: {
+                                ...readCustomerAccess(current.customer_access),
+                                serviceAreas: e.target.value,
+                              },
+                            }));
+                            clearErrors("customer_access.serviceAreas");
+                          }}
+                          maxLength={2000}
+                          aria-invalid={!!fieldErrors["customer_access.serviceAreas"]}
+                        />
+                        {fieldErrors["customer_access.serviceAreas"] && (
+                          <p className="inline-form-error">
+                            {fieldErrors["customer_access.serviceAreas"]}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {readCustomerAccess(categoryDetails.customer_access).methods.includes(
+                      "visit"
+                    ) && (
+                      <label className="flex min-h-11 items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={
+                            readCustomerAccess(categoryDetails.customer_access).publishAddress
+                          }
+                          onChange={(e) =>
+                            setCategoryDetails((current) => ({
+                              ...current,
+                              customer_access: {
+                                ...readCustomerAccess(current.customer_access),
+                                publishAddress: e.target.checked,
+                              },
+                            }))
+                          }
+                          className="rounded border-input accent-brand-green-600"
+                        />
+                        Show my exact visitor address publicly
+                      </label>
+                    )}
+                  </fieldset>
+                ) : (
+                  <CustomerAccessFields
+                    storeNumber={storeNumber}
+                    onStoreNumberChange={setStoreNumber}
+                    value={readCustomerAccess(categoryDetails.customer_access)}
+                    onChange={(access) => {
+                      setCategoryDetails((current) => ({ ...current, customer_access: access }));
+                      setBusinessType(primaryBusinessType(access));
+                    }}
+                  />
+                )}
+
+                <BusinessContactFields
+                  methods={contactMethods}
+                  editor={numberEditor}
+                  verifiedPhone={verifiedPhone}
+                  errors={fieldErrors}
+                  onMethods={(methods) => {
+                    setCategoryDetails((current) => ({ ...current, contact_methods: methods }));
+                    clearErrors("contact_methods", "phone", "whatsapp");
+                  }}
+                />
+
+                <OnlinePresenceFields
+                  values={{
+                    website,
+                    mapDirections,
+                    socialFacebook,
+                    socialInstagram,
+                    socialTwitter,
+                    socialTiktok,
+                    socialYoutube,
+                  }}
+                  onChange={(field, value) => {
+                    ({
+                      website: setWebsite,
+                      mapDirections: setMapDirections,
+                      socialFacebook: setSocialFacebook,
+                      socialInstagram: setSocialInstagram,
+                      socialTwitter: setSocialTwitter,
+                      socialTiktok: setSocialTiktok,
+                      socialYoutube: setSocialYoutube,
+                    })[field](value);
+                    clearErrors(field === "mapDirections" ? "map_directions" : field);
+                  }}
+                  errors={fieldErrors}
+                />
+
+                {/* Operating Hours */}
+                {businessType === "market_stall" && !categoryDetails.customer_access ? (
+                  <div className="rounded-lg border border-dashed bg-muted/30 p-4 text-sm text-muted-foreground">
+                    <p className="font-medium text-foreground">Opening hours</p>
+                    <p className="mt-1">
+                      Your operating hours are derived from the trading days and hours above.
+                    </p>
+                  </div>
+                ) : tourismGroup === "A" ? null : (
+                  <div className="space-y-3">
+                    <p className="text-sm font-medium">Opening hours</p>
+                    <BusinessHoursFields value={hours} onChange={setHours} />
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  <p className="text-sm font-medium">Booking and visitors</p>
+                  <BusinessVisitFields
+                    bookingUrl={bookingUrl}
+                    onBookingUrlChange={(value) => {
+                      setCategoryDetails((current) => ({ ...current, booking_url: value }));
+                      clearErrors("category_details.booking_url");
+                    }}
+                    bookingUrlError={fieldErrors["category_details.booking_url"]}
+                    visit={visit}
+                    onVisitChange={setVisit}
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <p className="text-sm font-medium">Main button and app</p>
+                  <MainActionFields
+                    value={mainAction}
+                    onChange={(next) => {
+                      setCategoryDetails((current) => writeMainActionValues(current, next));
+                      clearErrors(
+                        "category_details.primary_action",
+                        "category_details.app_store_url",
+                        "category_details.play_store_url",
+                        "category_details.order_url"
+                      );
+                    }}
+                    area={mainActionArea}
+                    category={category}
+                    channels={mainActionChannels}
+                    errors={{
+                      primary_action: fieldErrors["category_details.primary_action"],
+                      app_store_url: fieldErrors["category_details.app_store_url"],
+                      play_store_url: fieldErrors["category_details.play_store_url"],
+                      order_url: fieldErrors["category_details.order_url"],
+                    }}
+                  />
+                </div>
+
+                {/* Profiles with customer access answer delivery in "How do you serve customers?". */}
+                {businessType !== "online_only" && !categoryDetails.customer_access && (
+                  <div className="space-y-3">
+                    <Label className="flex items-center gap-2">
+                      <Truck className="h-4 w-4 text-muted-foreground" /> Delivery Service
+                    </Label>
                     <label
-                      key={value}
-                      className="flex min-h-11 items-start gap-2 rounded-xl border p-3 text-sm"
+                      htmlFor="edit-delivery-available"
+                      className="flex cursor-pointer items-start gap-3 rounded-lg border bg-background px-3 py-3 text-sm"
                     >
                       <input
+                        id="edit-delivery-available"
                         type="checkbox"
-                        aria-label={label}
-                        checked={joinMethods.includes(value)}
-                        onChange={() =>
-                          changeJoinMethods(
-                            joinMethods.includes(value)
-                              ? joinMethods.filter((method) => method !== value)
-                              : [...joinMethods, value]
-                          )
-                        }
-                        className="mt-1 rounded border-input accent-brand-green-600"
+                        aria-label="Delivery available"
+                        checked={deliveryOptions.length > 0}
+                        onChange={(event) => setDeliveryAvailable(event.target.checked)}
+                        className="mt-0.5 rounded accent-brand-green-600"
                       />
-                      <span>
-                        <span className="block font-medium">{label}</span>
-                        <span className="text-muted-foreground">{hint}</span>
+                      <span className="space-y-1">
+                        <span className="block font-medium">Delivery available</span>
+                        <span className="block text-xs text-muted-foreground">
+                          Indicate whether this business offers delivery to customers.
+                        </span>
                       </span>
                     </label>
-                  ))}
-                  {fieldErrors.joinMethods && (
-                    <p className="inline-form-error">{fieldErrors.joinMethods}</p>
-                  )}
-                  {joinMethods.includes("meeting_point") && (
-                    <div className="space-y-2">
-                      <Label htmlFor="meetingPoint" required>
-                        Meeting point
-                      </Label>
-                      <p className="text-xs text-muted-foreground">
-                        This is shown publicly so visitors can find you.
-                      </p>
-                      <Input
-                        id="meetingPoint"
-                        value={meetingPoint}
-                        onChange={(e) => {
-                          setCategoryDetails((current) => ({
-                            ...current,
-                            meeting_point: e.target.value,
-                          }));
-                          clearErrors("meetingPoint");
-                        }}
-                        maxLength={200}
-                        placeholder="e.g. Outside the Hector Pieterson Museum, Soweto"
-                        aria-invalid={!!fieldErrors.meetingPoint}
-                      />
-                      {fieldErrors.meetingPoint && (
-                        <p className="inline-form-error">{fieldErrors.meetingPoint}</p>
-                      )}
-                    </div>
-                  )}
-                  {joinMethods.includes("pickup") && (
-                    <div className="space-y-2">
-                      <Label htmlFor="pickupAreas" required>
-                        Pickup areas
-                      </Label>
-                      <p className="text-xs text-muted-foreground">
-                        Separate places with commas, such as Sandton, Rosebank.
-                      </p>
-                      <Input
-                        id="pickupAreas"
-                        value={
-                          readCustomerAccess(categoryDetails.customer_access).serviceAreas ?? ""
-                        }
-                        onChange={(e) => {
-                          setCategoryDetails((current) => ({
-                            ...current,
-                            customer_access: {
-                              ...readCustomerAccess(current.customer_access),
-                              serviceAreas: e.target.value,
-                            },
-                          }));
-                          clearErrors("customer_access.serviceAreas");
-                        }}
-                        maxLength={2000}
-                        aria-invalid={!!fieldErrors["customer_access.serviceAreas"]}
-                      />
-                      {fieldErrors["customer_access.serviceAreas"] && (
-                        <p className="inline-form-error">
-                          {fieldErrors["customer_access.serviceAreas"]}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  {readCustomerAccess(categoryDetails.customer_access).methods.includes(
-                    "visit"
-                  ) && (
-                    <label className="flex min-h-11 items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={readCustomerAccess(categoryDetails.customer_access).publishAddress}
-                        onChange={(e) =>
-                          setCategoryDetails((current) => ({
-                            ...current,
-                            customer_access: {
-                              ...readCustomerAccess(current.customer_access),
-                              publishAddress: e.target.checked,
-                            },
-                          }))
-                        }
-                        className="rounded border-input accent-brand-green-600"
-                      />
-                      Show my exact visitor address publicly
-                    </label>
-                  )}
-                </fieldset>
-              ) : (
-                <CustomerAccessFields
-                  storeNumber={storeNumber}
-                  onStoreNumberChange={setStoreNumber}
-                  value={readCustomerAccess(categoryDetails.customer_access)}
-                  onChange={(access) => {
-                    setCategoryDetails((current) => ({ ...current, customer_access: access }));
-                    setBusinessType(primaryBusinessType(access));
-                  }}
-                />
-              )}
+                  </div>
+                )}
 
-              <BusinessContactFields
-                methods={contactMethods}
-                verifiedPhone={verifiedPhone}
-                errors={fieldErrors}
-                onMethods={(methods) => {
-                  setCategoryDetails((current) => ({ ...current, contact_methods: methods }));
-                  clearErrors("contact_methods", "phone", "whatsapp");
-                }}
-              />
-
-              <OnlinePresenceFields
-                values={{
-                  website,
-                  mapDirections,
-                  socialFacebook,
-                  socialInstagram,
-                  socialTwitter,
-                  socialTiktok,
-                  socialYoutube,
-                }}
-                onChange={(field, value) => {
-                  ({
-                    website: setWebsite,
-                    mapDirections: setMapDirections,
-                    socialFacebook: setSocialFacebook,
-                    socialInstagram: setSocialInstagram,
-                    socialTwitter: setSocialTwitter,
-                    socialTiktok: setSocialTiktok,
-                    socialYoutube: setSocialYoutube,
-                  })[field](value);
-                  clearErrors(field === "mapDirections" ? "map_directions" : field);
-                }}
-                errors={fieldErrors}
-                mapPinUnavailableReason={
-                  mapPinPublishable
-                    ? undefined
-                    : 'A location pin is only shown when you publish your address. Tick "Show my exact visitor address publicly" above to add one.'
-                }
-              />
-
-              {/* Operating Hours */}
-              {businessType === "market_stall" && !categoryDetails.customer_access ? (
-                <div className="rounded-lg border border-dashed bg-muted/30 p-4 text-sm text-muted-foreground">
-                  <p className="font-medium text-foreground">Opening hours</p>
-                  <p className="mt-1">
-                    Your operating hours are derived from the trading days and hours above.
-                  </p>
-                </div>
-              ) : tourismGroup === "A" ? null : (
-                <div className="space-y-3">
-                  <p className="text-sm font-medium">Opening hours</p>
-                  <BusinessHoursFields value={hours} onChange={setHours} />
-                </div>
-              )}
-
-              <div className="space-y-3">
-                <p className="text-sm font-medium">Booking and visitors</p>
-                <BusinessVisitFields
-                  bookingUrl={bookingUrl}
-                  onBookingUrlChange={(value) => {
-                    setCategoryDetails((current) => ({ ...current, booking_url: value }));
-                    clearErrors("category_details.booking_url");
-                  }}
-                  bookingUrlError={fieldErrors["category_details.booking_url"]}
-                  visit={visit}
-                  onVisitChange={setVisit}
-                />
-              </div>
-
-              <div className="space-y-3">
-                <p className="text-sm font-medium">Main button and app</p>
-                <MainActionFields
-                  value={mainAction}
-                  onChange={(next) => {
-                    setCategoryDetails((current) => writeMainActionValues(current, next));
-                    clearErrors(
-                      "category_details.primary_action",
-                      "category_details.app_store_url",
-                      "category_details.play_store_url",
-                      "category_details.order_url"
-                    );
-                  }}
-                  area={mainActionArea}
-                  category={category}
-                  channels={mainActionChannels}
-                  errors={{
-                    primary_action: fieldErrors["category_details.primary_action"],
-                    app_store_url: fieldErrors["category_details.app_store_url"],
-                    play_store_url: fieldErrors["category_details.play_store_url"],
-                    order_url: fieldErrors["category_details.order_url"],
-                  }}
-                />
-              </div>
-
-              {/* Profiles with customer access answer delivery in "How do you serve customers?". */}
-              {businessType !== "online_only" && !categoryDetails.customer_access && (
-                <div className="space-y-3">
-                  <Label className="flex items-center gap-2">
-                    <Truck className="h-4 w-4 text-muted-foreground" /> Delivery Service
-                  </Label>
-                  <label
-                    htmlFor="edit-delivery-available"
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border bg-background px-3 py-3 text-sm"
-                  >
-                    <input
-                      id="edit-delivery-available"
-                      type="checkbox"
-                      aria-label="Delivery available"
-                      checked={deliveryOptions.length > 0}
-                      onChange={(event) => setDeliveryAvailable(event.target.checked)}
-                      className="mt-0.5 rounded accent-brand-green-600"
-                    />
-                    <span className="space-y-1">
-                      <span className="block font-medium">Delivery available</span>
-                      <span className="block text-xs text-muted-foreground">
-                        Indicate whether this business offers delivery to customers.
-                      </span>
-                    </span>
-                  </label>
-                </div>
-              )}
-
-              <div className="space-y-5">
-                <MediaLimitsLine />
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  <MediaUpload
-                    id="edit-business-logo-input"
-                    label="Business logo"
-                    description="Square icon shown beside your name."
-                    maxFiles={1}
-                    files={newLogoFile}
-                    existing={
-                      existingLogo
-                        ? [{ url: normalizeMediaUrl(existingLogo), label: "Current logo" }]
-                        : []
-                    }
-                    onRemoveExisting={() => {
-                      if (window.confirm("Remove your logo?")) setExistingLogo("");
-                    }}
-                    error={fieldErrors.logo_url}
-                    onChange={(files) => {
-                      setNewLogoFile(files);
-                      clearErrors("logo_url");
-                    }}
-                    accept="image/*"
-                    recommendedAspect="Recommended: square image, at least 96 x 96."
-                  />
-                  <div className="space-y-2">
+                <div className="space-y-5">
+                  <MediaLimitsLine />
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <MediaUpload
-                      id="edit-business-cover-input"
-                      label="Cover photo"
-                      description="Wide banner for your profile page."
+                      id="edit-business-logo-input"
+                      label="Business logo"
+                      description="Square icon shown beside your name."
                       maxFiles={1}
-                      files={newCoverFile}
+                      files={newLogoFile}
                       existing={
-                        existingCoverPhoto
-                          ? [
-                              {
-                                url: normalizeMediaUrl(existingCoverPhoto),
-                                label: "Current cover photo",
-                              },
-                            ]
+                        existingLogo
+                          ? [{ url: normalizeMediaUrl(existingLogo), label: "Current logo" }]
                           : []
                       }
                       onRemoveExisting={() => {
-                        if (window.confirm("Remove your cover photo?")) setExistingCoverPhoto("");
+                        if (window.confirm("Remove your logo?")) setExistingLogo("");
                       }}
-                      error={fieldErrors.cover_photo}
+                      error={fieldErrors.logo_url}
                       onChange={(files) => {
-                        setNewCoverFile(files);
-                        clearErrors("cover_photo");
+                        setNewLogoFile(files);
+                        clearErrors("logo_url");
                       }}
                       accept="image/*"
-                      recommendedAspect="Recommended: wide landscape image around 4:1."
-                      previewShape="wide"
+                      recommendedAspect="Recommended: square image, at least 96 x 96."
                     />
-                    {existingCoverPhoto && newCoverFile.length === 0 && (
-                      <FocalPointPicker
-                        src={normalizeMediaUrl(existingCoverPhoto)}
-                        alt="Set focal point for cover photo"
-                        value={focalPoint}
-                        onChange={setFocalPoint}
+                    <div className="space-y-2">
+                      <MediaUpload
+                        id="edit-business-cover-input"
+                        label="Cover photo"
+                        description="Wide banner for your profile page."
+                        maxFiles={1}
+                        files={newCoverFile}
+                        existing={
+                          existingCoverPhoto
+                            ? [
+                                {
+                                  url: normalizeMediaUrl(existingCoverPhoto),
+                                  label: "Current cover photo",
+                                },
+                              ]
+                            : []
+                        }
+                        onRemoveExisting={() => {
+                          if (window.confirm("Remove your cover photo?")) setExistingCoverPhoto("");
+                        }}
+                        error={fieldErrors.cover_photo}
+                        onChange={(files) => {
+                          setNewCoverFile(files);
+                          clearErrors("cover_photo");
+                        }}
+                        accept="image/*"
+                        recommendedAspect="Recommended: wide landscape image around 4:1."
+                        previewShape="wide"
                       />
-                    )}
+                      {existingCoverPhoto && newCoverFile.length === 0 && (
+                        <FocalPointPicker
+                          src={normalizeMediaUrl(existingCoverPhoto)}
+                          alt="Set focal point for cover photo"
+                          value={focalPoint}
+                          onChange={setFocalPoint}
+                        />
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <MediaUpload
-                  id="edit-business-gallery-input"
-                  label="Profile photos"
-                  description="Showcase your business. Landscape photos (800×600px+) look best."
-                  maxFiles={maxPhotos}
-                  files={newGalleryFiles}
-                  existing={existingGalleryPhotos.map((url, i) => ({
-                    url: normalizeMediaUrl(url),
-                    label: `Profile photo ${i + 1}`,
-                  }))}
-                  onRemoveExisting={(index) => {
-                    setExistingGalleryPhotos((prev) => prev.filter((_, i) => i !== index));
-                    clearErrors("gallery_photos");
-                  }}
-                  error={fieldErrors.gallery_photos}
-                  onChange={(files) => {
-                    setNewGalleryFiles(files);
-                    clearErrors("gallery_photos");
-                  }}
-                  accept="image/*"
-                  recommendedAspect=""
-                />
-
-                {businessType === "mall_store" && (
                   <MediaUpload
-                    id="edit-business-mall-input"
-                    label="Mall photos"
-                    description="Optional mall entrance or landmark photos to help customers find you."
-                    maxFiles={10}
-                    files={newMallPhotoFiles}
-                    existing={existingMallPhotos.map((url, i) => ({
+                    id="edit-business-gallery-input"
+                    label="Profile photos"
+                    description="Showcase your business. Landscape photos (800×600px+) look best."
+                    maxFiles={maxPhotos}
+                    files={newGalleryFiles}
+                    existing={existingGalleryPhotos.map((url, i) => ({
                       url: normalizeMediaUrl(url),
-                      label: `Mall photo ${i + 1}`,
+                      label: `Profile photo ${i + 1}`,
                     }))}
-                    onRemoveExisting={(index) =>
-                      setExistingMallPhotos((prev) => prev.filter((_, i) => i !== index))
-                    }
-                    onChange={setNewMallPhotoFiles}
+                    onRemoveExisting={(index) => {
+                      setExistingGalleryPhotos((prev) => prev.filter((_, i) => i !== index));
+                      clearErrors("gallery_photos");
+                    }}
+                    error={fieldErrors.gallery_photos}
+                    onChange={(files) => {
+                      setNewGalleryFiles(files);
+                      clearErrors("gallery_photos");
+                    }}
                     accept="image/*"
                     recommendedAspect=""
                   />
-                )}
 
-                <MediaUpload
-                  id="edit-business-video-input"
-                  label={`Video${!videoAllowed ? " — Upgrade to unlock" : ""}`}
-                  description={`Auto-plays muted on your profile. ${VIDEO_SOUND_OFF_TIP}`}
-                  maxFiles={1}
-                  files={newPromoVideoFile}
-                  existing={
-                    existingCoverVideo && !removeVideo
-                      ? [
-                          {
-                            url: normalizeVideoUrl(existingCoverVideo),
-                            isVideo: true,
-                            label: "Current video",
-                          },
-                        ]
-                      : []
-                  }
-                  onRemoveExisting={() => {
-                    if (window.confirm("Remove the promo video?")) setRemoveVideo(true);
-                  }}
-                  error={fieldErrors.cover_video}
-                  onChange={(files) => {
-                    setNewPromoVideoFile(files);
-                    prewarmVideosForFastUpload(files);
-                    if (files.length === 0) setNewVideoThumbnailFile([]);
-                    clearErrors("cover_video", "video_thumbnail");
-                  }}
-                  accept="video/*"
-                  disabled={!videoAllowed}
-                  previewShape="wide"
-                />
-                {videoStatus && !removeVideo && isHeldVideoUrl(existingCoverVideo) ? (
-                  <p
-                    role="status"
-                    className="text-xs font-medium text-amber-700 dark:text-amber-300"
-                  >
-                    {HELD_VIDEO_MESSAGES[videoStatus]}
-                  </p>
-                ) : null}
+                  {businessType === "mall_store" && (
+                    <MediaUpload
+                      id="edit-business-mall-input"
+                      label="Mall photos"
+                      description="Optional mall entrance or landmark photos to help customers find you."
+                      maxFiles={10}
+                      files={newMallPhotoFiles}
+                      existing={existingMallPhotos.map((url, i) => ({
+                        url: normalizeMediaUrl(url),
+                        label: `Mall photo ${i + 1}`,
+                      }))}
+                      onRemoveExisting={(index) =>
+                        setExistingMallPhotos((prev) => prev.filter((_, i) => i !== index))
+                      }
+                      onChange={setNewMallPhotoFiles}
+                      accept="image/*"
+                      recommendedAspect=""
+                    />
+                  )}
 
-                {(newPromoVideoFile.length > 0 || (existingCoverVideo && !removeVideo)) && (
                   <MediaUpload
-                    id="edit-business-video-thumbnail-input"
-                    label="Video thumbnail"
-                    description="Poster shown before the video loads."
+                    id="edit-business-video-input"
+                    label={`Video${!videoAllowed ? " — Upgrade to unlock" : ""}`}
+                    description={`Auto-plays muted on your profile. ${VIDEO_SOUND_OFF_TIP}`}
                     maxFiles={1}
-                    files={newVideoThumbnailFile}
+                    files={newPromoVideoFile}
                     existing={
-                      existingVideoThumbnail && !removeVideo
+                      existingCoverVideo && !removeVideo
                         ? [
                             {
-                              url: normalizeMediaUrl(existingVideoThumbnail),
-                              label: "Current video thumbnail",
+                              url: normalizeVideoUrl(existingCoverVideo),
+                              isVideo: true,
+                              label: "Current video",
                             },
                           ]
                         : []
                     }
-                    onRemoveExisting={() => setExistingVideoThumbnail("")}
-                    error={fieldErrors.video_thumbnail}
-                    onChange={(files) => {
-                      setNewVideoThumbnailFile(files);
-                      clearErrors("video_thumbnail");
+                    onRemoveExisting={() => {
+                      if (window.confirm("Remove the promo video?")) setRemoveVideo(true);
                     }}
-                    accept="image/*"
-                    recommendedAspect=""
+                    error={fieldErrors.cover_video}
+                    onChange={(files) => {
+                      setNewPromoVideoFile(files);
+                      prewarmVideosForFastUpload(files);
+                      if (files.length === 0) setNewVideoThumbnailFile([]);
+                      clearErrors("cover_video", "video_thumbnail");
+                    }}
+                    accept="video/*"
+                    disabled={!videoAllowed}
                     previewShape="wide"
                   />
-                )}
-              </div>
-
-              <div className="rounded-xl border border-dashed border-brand-green/30 bg-brand-green/5 p-4">
-                <div className="mb-3 text-sm font-medium text-muted-foreground">
-                  Profile preview
-                </div>
-                <BusinessLayoutRouter
-                  business={
-                    {
-                      id: businessId,
-                      owner_id: "preview-seller",
-                      business_name: businessName || "Your business name",
-                      description: description || "Your business description will appear here.",
-                      status: "preview",
-                      business_type: businessType,
-                      category: category || "general_other",
-                      subcategory: subcategory || null,
-                      category_details: {
-                        ...categoryDetails,
-                        business_profile: Object.fromEntries(
-                          Object.entries(businessProfileExtrasPayload(profileExtras)).filter(
-                            ([, value]) => value !== undefined
-                          )
-                        ),
-                        venue_photos: previewMallPhotos,
-                      },
-                      cover_photo: previewCoverPhotoUrl ?? existingCoverPhoto ?? null,
-                      logo_url: previewLogoUrl ?? existingLogo ?? null,
-                      cover_video: previewCoverVideo,
-                      video_thumbnail: previewVideoThumbnail,
-                      gallery_photos: previewGalleryPhotos,
-                      social_links: Object.keys(socialLinks).length > 0 ? socialLinks : null,
-                      operating_hours: businessHoursPayload(hours),
-                      services_offered: services,
-                      payment_methods_accepted: paymentMethods,
-                      delivery_options: deliveryOptions,
-                      service_areas:
-                        serviceAreasFromAccess(
-                          readCustomerAccess(categoryDetails.customer_access)
-                        ) ?? null,
-                      location_city: city || null,
-                      location_province: province || null,
-                      location_town: locationTown || null,
-                      location_address:
-                        !categoryDetails.customer_access ||
-                        readCustomerAccess(categoryDetails.customer_access).publishAddress
-                          ? locationAddress || null
-                          : null,
-                      phone: publicContacts.phone || null,
-                      whatsapp: publicContacts.whatsapp || null,
-                      website: publicContacts.website || null,
-                      store_number: storeNumber || null,
-                      map_directions:
-                        !categoryDetails.customer_access ||
-                        readCustomerAccess(categoryDetails.customer_access).publishAddress
-                          ? mapDirections || null
-                          : null,
-                      business_details: previewDetails,
-                      layout_template: layoutTemplate,
-                    } as BusinessDetailRecord
-                  }
-                  trustLevel={null}
-                  ownerProfile={{ display_name: "You" }}
-                  promotions={[]}
-                  showPromotions={false}
-                  showPublicActions={false}
-                  layoutMode="review"
-                />
-              </div>
-
-              {/* Payment Methods */}
-              <div className="space-y-3">
-                <Label className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-muted-foreground" /> Payment Methods
-                </Label>
-                <div className="flex flex-wrap gap-3">
-                  {PAYMENT_METHOD_OPTIONS.map((option) => (
-                    <label
-                      key={option.value}
-                      className="flex items-center gap-2 text-sm cursor-pointer"
+                  {videoStatus && !removeVideo && isHeldVideoUrl(existingCoverVideo) ? (
+                    <p
+                      role="status"
+                      className="text-xs font-medium text-amber-700 dark:text-amber-300"
                     >
-                      <input
-                        type="checkbox"
-                        checked={paymentMethods.includes(option.value)}
-                        onChange={() => togglePaymentMethod(option.value)}
-                        className="rounded accent-brand-green-600"
-                      />
-                      {option.label}
-                    </label>
-                  ))}
+                      {HELD_VIDEO_MESSAGES[videoStatus]}
+                    </p>
+                  ) : null}
+
+                  {(newPromoVideoFile.length > 0 || (existingCoverVideo && !removeVideo)) && (
+                    <MediaUpload
+                      id="edit-business-video-thumbnail-input"
+                      label="Video thumbnail"
+                      description="Poster shown before the video loads."
+                      maxFiles={1}
+                      files={newVideoThumbnailFile}
+                      existing={
+                        existingVideoThumbnail && !removeVideo
+                          ? [
+                              {
+                                url: normalizeMediaUrl(existingVideoThumbnail),
+                                label: "Current video thumbnail",
+                              },
+                            ]
+                          : []
+                      }
+                      onRemoveExisting={() => setExistingVideoThumbnail("")}
+                      error={fieldErrors.video_thumbnail}
+                      onChange={(files) => {
+                        setNewVideoThumbnailFile(files);
+                        clearErrors("video_thumbnail");
+                      }}
+                      accept="image/*"
+                      recommendedAspect=""
+                      previewShape="wide"
+                    />
+                  )}
                 </div>
-              </div>
 
-              {needsTerms && (
-                <PostingTermsConsent
-                  id="business-terms-checkbox"
-                  checked={termsAccepted}
-                  onCheckedChange={(checked) => {
-                    setTermsAccepted(checked);
-                    clearErrors("termsAccepted");
-                  }}
-                  error={fieldErrors.termsAccepted}
-                  subject="business post"
-                  accent="blue"
+                {/* Payment Methods */}
+                <div className="space-y-3">
+                  <Label className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-muted-foreground" /> Payment Methods
+                  </Label>
+                  <div className="flex flex-wrap gap-3">
+                    {PAYMENT_METHOD_OPTIONS.map((option) => (
+                      <label
+                        key={option.value}
+                        className="flex items-center gap-2 text-sm cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={paymentMethods.includes(option.value)}
+                          onChange={() => togglePaymentMethod(option.value)}
+                          className="rounded accent-brand-green-600"
+                        />
+                        {option.label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {needsTerms && (
+                  <PostingTermsConsent
+                    id="business-terms-checkbox"
+                    checked={termsAccepted}
+                    onCheckedChange={(checked) => {
+                      setTermsAccepted(checked);
+                      clearErrors("termsAccepted");
+                    }}
+                    error={fieldErrors.termsAccepted}
+                    subject="business post"
+                    accent="blue"
+                  />
+                )}
+
+                {/* Actions */}
+                <UploadProgressPanel
+                  visible={isSubmitting}
+                  progress={uploadProgress.values}
+                  slots={[
+                    {
+                      key: "logo",
+                      label: "Uploading logo...",
+                      doneLabel: "Logo uploaded",
+                      status: newLogoFile.length > 0 ? uploadStatuses.logo : "skipped",
+                    },
+                    {
+                      key: "photos",
+                      label: "Uploading photos...",
+                      doneLabel: "Photos uploaded",
+                      status:
+                        newCoverFile.length > 0 ||
+                        newGalleryFiles.length > 0 ||
+                        newMallPhotoFiles.length > 0
+                          ? uploadStatuses.photos
+                          : "skipped",
+                    },
+                    {
+                      key: "video",
+                      label: "Preparing and verifying video...",
+                      doneLabel: "Video verified",
+                      status: newPromoVideoFile.length > 0 ? uploadStatuses.video : "skipped",
+                    },
+                    {
+                      key: "saving",
+                      label: "Saving business...",
+                      doneLabel: "Business saved",
+                      status: uploadStatuses.saving,
+                    },
+                  ]}
                 />
-              )}
-
-              {/* Actions */}
-              <UploadProgressPanel
-                visible={isSubmitting}
-                progress={uploadProgress.values}
-                slots={[
-                  {
-                    key: "logo",
-                    label: "Uploading logo...",
-                    doneLabel: "Logo uploaded",
-                    status: newLogoFile.length > 0 ? uploadStatuses.logo : "skipped",
-                  },
-                  {
-                    key: "photos",
-                    label: "Uploading photos...",
-                    doneLabel: "Photos uploaded",
-                    status:
-                      newCoverFile.length > 0 ||
-                      newGalleryFiles.length > 0 ||
-                      newMallPhotoFiles.length > 0
-                        ? uploadStatuses.photos
-                        : "skipped",
-                  },
-                  {
-                    key: "video",
-                    label: "Preparing and verifying video...",
-                    doneLabel: "Video verified",
-                    status: newPromoVideoFile.length > 0 ? uploadStatuses.video : "skipped",
-                  },
-                  {
-                    key: "saving",
-                    label: "Saving business...",
-                    doneLabel: "Business saved",
-                    status: uploadStatuses.saving,
-                  },
-                ]}
-              />
+              </div>
             </div>
+          </EditColumns>
+          <div className="rounded-xl border border-dashed border-brand-green/30 bg-brand-green/5 p-4">
+            <div className="mb-3 text-sm font-medium text-muted-foreground">Profile preview</div>
+            <ProfilePreview>
+              <BusinessLayoutRouter
+                business={
+                  {
+                    id: businessId,
+                    owner_id: "preview-seller",
+                    business_name: businessName || "Your business name",
+                    description: description || "Your business description will appear here.",
+                    status: "preview",
+                    business_type: businessType,
+                    category: category || "general_other",
+                    subcategory: subcategory || null,
+                    category_details: {
+                      ...categoryDetails,
+                      business_profile: Object.fromEntries(
+                        Object.entries(businessProfileExtrasPayload(profileExtras)).filter(
+                          ([, value]) => value !== undefined
+                        )
+                      ),
+                      venue_photos: previewMallPhotos,
+                    },
+                    cover_photo: previewCoverPhotoUrl ?? existingCoverPhoto ?? null,
+                    logo_url: previewLogoUrl ?? existingLogo ?? null,
+                    cover_video: previewCoverVideo,
+                    video_thumbnail: previewVideoThumbnail,
+                    gallery_photos: previewGalleryPhotos,
+                    social_links: Object.keys(socialLinks).length > 0 ? socialLinks : null,
+                    operating_hours: businessHoursPayload(hours),
+                    services_offered: services,
+                    payment_methods_accepted: paymentMethods,
+                    delivery_options: deliveryOptions,
+                    service_areas:
+                      serviceAreasFromAccess(readCustomerAccess(categoryDetails.customer_access)) ??
+                      null,
+                    location_city: city || null,
+                    location_province: province || null,
+                    location_town: locationTown || null,
+                    location_address:
+                      !categoryDetails.customer_access ||
+                      readCustomerAccess(categoryDetails.customer_access).publishAddress
+                        ? locationAddress || null
+                        : null,
+                    phone: publicContacts.phone || null,
+                    whatsapp: publicContacts.whatsapp || null,
+                    website: publicContacts.website || null,
+                    store_number: storeNumber || null,
+                    map_directions: mapDirections.trim() || null,
+                    business_details: previewDetails,
+                    layout_template: layoutTemplate,
+                  } as BusinessDetailRecord
+                }
+                trustLevel={null}
+                ownerProfile={{ display_name: "You" }}
+                promotions={[]}
+                showPromotions={false}
+                showPublicActions={false}
+                layoutMode="review"
+              />
+            </ProfilePreview>
           </div>
-
           <div className="sticky bottom-0 z-30 -mx-4 flex items-center gap-3 border-t border-border/70 bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border sm:bg-card/95 sm:py-3 sm:elev-md">
             <Button variant="outline" asChild className="h-11 rounded-full px-5">
               <Link href="/dashboard/businesses">Cancel</Link>

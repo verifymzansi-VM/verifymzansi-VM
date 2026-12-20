@@ -1,8 +1,31 @@
 "use client";
 
+import { useState, useCallback } from "react";
+import { businessNumber } from "@/lib/utils/phone";
 import Link from "next/link";
 import { maskLocalPhone } from "@/lib/utils/mask";
 import { cn } from "@/lib/utils";
+
+type Numbers = { phone: string; whatsapp: string };
+export function usePostNumbers() {
+  const [numbers, set] = useState<Numbers>({ phone: "", whatsapp: "" });
+  const restore = useCallback((row: unknown) => {
+    const value = (row as { postNumbers?: Partial<Numbers> })?.postNumbers;
+    set({ phone: value?.phone ?? "", whatsapp: value?.whatsapp ?? "" });
+  }, []);
+  function error(methods: readonly string[]) {
+    if (methods.includes("call") && numbers.phone.trim() && !businessNumber(numbers.phone))
+      return "Enter a valid South African phone number.";
+    if (
+      methods.includes("whatsapp") &&
+      numbers.whatsapp.trim() &&
+      businessNumber(numbers.whatsapp)?.kind !== "mobile"
+    )
+      return "Enter a South African mobile number for WhatsApp.";
+  }
+  return { numbers, set, restore, error };
+}
+export type NumberEditor = ReturnType<typeof usePostNumbers>;
 
 export interface ContactSwitchOption {
   /** The form's own method id ("call", "whatsapp", "form", "in_app"). */
@@ -26,6 +49,7 @@ export function ContactSwitches({
   options,
   selected,
   onChange,
+  editor,
   verifiedPhone,
   error,
 }: {
@@ -35,6 +59,7 @@ export function ContactSwitches({
   selected: readonly string[];
   onChange: (next: string[]) => void;
   /** The account's verified number; null or empty when it has none. */
+  editor?: NumberEditor;
   verifiedPhone: string | null | undefined;
   error?: string;
 }) {
@@ -44,7 +69,8 @@ export function ContactSwitches({
       <legend className="text-sm font-semibold text-foreground">{legend} (Required)</legend>
       {phone && options.some((option) => option.usesVerifiedNumber) && (
         <p className="text-sm text-muted-foreground">
-          Turn on calls or WhatsApp only if you want customers to see your verified number.
+          Use a number you have permission to share. Leave a field blank to use your verified
+          number.
         </p>
       )}
       <ul className="divide-y divide-border/70 rounded-2xl border border-border">
@@ -59,7 +85,13 @@ export function ContactSwitches({
                 <p id={detailId} className="text-xs text-muted-foreground">
                   {option.usesVerifiedNumber ? (
                     phone ? (
-                      <>Your verified number {maskLocalPhone(phone)}</>
+                      <>
+                        {editor?.numbers[option.id === "call" ? "phone" : "whatsapp"].trim() ? (
+                          "Separate number for this post"
+                        ) : (
+                          <>Your verified number {maskLocalPhone(phone)}</>
+                        )}
+                      </>
                     ) : (
                       <>
                         <Link href="/dashboard/profile" className="underline">
@@ -74,6 +106,25 @@ export function ContactSwitches({
                     option.hint
                   )}
                 </p>
+                {editor && on && option.usesVerifiedNumber && (
+                  <label className="mt-2 block text-xs font-medium">
+                    {option.id === "call" ? "Call number" : "WhatsApp number"}
+                    <input
+                      className="mt-1 block min-h-11 w-full rounded-xl border border-input bg-background px-3 text-base"
+                      type="tel"
+                      maxLength={32}
+                      autoComplete="off"
+                      placeholder={maskLocalPhone(phone)}
+                      value={editor.numbers[option.id === "call" ? "phone" : "whatsapp"]}
+                      onChange={(event) =>
+                        editor.set({
+                          ...editor.numbers,
+                          [option.id === "call" ? "phone" : "whatsapp"]: event.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                )}
               </div>
               <label className="relative inline-flex min-h-11 cursor-pointer items-center gap-2 has-[:disabled]:cursor-not-allowed">
                 <span
@@ -117,6 +168,9 @@ export function ContactSwitches({
           );
         })}
       </ul>
+      {editor?.error(selected) && !error && (
+        <p className="inline-form-error">{editor.error(selected)}</p>
+      )}
       {error ? <p className="inline-form-error">{error}</p> : null}
     </fieldset>
   );

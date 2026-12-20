@@ -1,6 +1,8 @@
 "use client";
 
-import type { ComponentType, SVGProps } from "react";
+import { type ComponentType, type SVGProps, Fragment, useState, useRef } from "react";
+import { isValidUserEnteredUrl, normalizeUserEnteredUrl } from "@/lib/utils/external-url";
+
 import { Globe, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -99,7 +101,7 @@ export function OnlinePresenceFields({
   showMapPin = true,
   mapPinUnavailableReason,
   mapPinHint = "Open Google Maps, drop a pin on your spot, tap Share and paste the link here.",
-  title = "Website, social media & location pin",
+  title = "Location and website",
   description = "Optional, but customers trust profiles they can check online and find on a map.",
 }: {
   values: OnlinePresenceValues;
@@ -112,6 +114,39 @@ export function OnlinePresenceFields({
   title?: string;
   description?: string;
 }) {
+  const [locating, setLocating] = useState(false);
+  const [notice, setNotice] = useState("");
+  const revision = useRef(0);
+  function locate() {
+    const current = ++revision.current;
+    const fail = () => {
+      if (current === revision.current) {
+        setLocating(false);
+        setNotice("Location unavailable. Open Maps and paste a shared pin below.");
+      }
+    };
+    if (!navigator.geolocation) return fail();
+    setLocating(true);
+    setNotice("");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (current !== revision.current) return;
+        setLocating(false);
+        onChange(
+          "mapDirections",
+          "https://www.google.com/maps/search/?api=1&query=" +
+            encodeURIComponent(coords.latitude.toFixed(6) + "," + coords.longitude.toFixed(6))
+        );
+        setNotice(
+          "Pin added. Estimated accuracy " +
+            Math.ceil(coords.accuracy) +
+            " m. Check it before posting."
+        );
+      },
+      fail,
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  }
   const mapPinUsable = showMapPin && !mapPinUnavailableReason;
   const fields = LINK_FIELDS.filter((config) => mapPinUsable || config.field !== "mapDirections");
 
@@ -131,52 +166,120 @@ export function OnlinePresenceFields({
           const error = errors[errorKey] ?? errors[field];
           const hintId = field === "mapDirections" ? `${field}-hint` : undefined;
           return (
-            <div
-              key={field}
-              className={cn("space-y-1.5", field === "mapDirections" && "sm:col-span-2")}
-            >
-              <Label htmlFor={field} className="flex items-center gap-2">
-                {iconClass ? (
-                  <span
-                    className={cn(
-                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-                      iconClass
-                    )}
-                    aria-hidden="true"
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                ) : (
-                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <Fragment key={field}>
+              {field === "socialFacebook" && (
+                <h3 className="font-semibold text-base sm:col-span-2">Social media</h3>
+              )}
+              <div
+                className={cn(
+                  "space-y-1.5",
+                  (field === "mapDirections" || field === "website") && "sm:col-span-2",
+                  field === "mapDirections" && "-order-1"
                 )}
-                {label}{" "}
-                <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
-              </Label>
-              <Input
-                id={field}
-                type="text"
-                inputMode="url"
-                autoComplete="url"
-                value={values[field]}
-                onChange={(event) => onChange(field, event.target.value)}
-                placeholder={placeholder}
-                aria-invalid={Boolean(error) || undefined}
-                aria-describedby={
-                  [hintId, error ? `${field}-error` : null].filter(Boolean).join(" ") || undefined
-                }
-                className={cn(error && "border-destructive")}
-              />
-              {hintId && (
-                <p id={hintId} className="text-xs text-muted-foreground">
-                  {mapPinHint}
-                </p>
-              )}
-              {error && (
-                <p id={`${field}-error`} className="inline-form-error">
-                  {error}
-                </p>
-              )}
-            </div>
+              >
+                {field === "mapDirections" && (
+                  <div className="mb-3 space-y-2">
+                    <p className="text-sm">
+                      A saved pin is public, even if your street address is private. Only use your
+                      current location when you are at the venue.
+                    </p>
+                    <div className="flex flex-wrap gap-2 text-sm font-semibold">
+                      <button
+                        type="button"
+                        disabled={locating}
+                        className="min-h-11 rounded-full bg-primary px-4 text-primary-foreground"
+                        onClick={locate}
+                      >
+                        {locating ? "Finding location…" : "Use my location"}
+                      </button>
+                      <a
+                        className="inline-flex min-h-11 items-center rounded-full border px-4"
+                        href="https://www.google.com/maps"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open Maps
+                      </a>
+                      {values.mapDirections && isValidUserEnteredUrl(values.mapDirections) && (
+                        <a
+                          className="inline-flex min-h-11 items-center text-link underline"
+                          href={normalizeUserEnteredUrl(values.mapDirections)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Check pin
+                        </a>
+                      )}
+                      {values.mapDirections && (
+                        <button
+                          type="button"
+                          className="min-h-11 text-destructive"
+                          onClick={() => {
+                            revision.current++;
+                            setLocating(false);
+                            setNotice("");
+                            onChange("mapDirections", "");
+                          }}
+                        >
+                          Remove pin
+                        </button>
+                      )}
+                    </div>
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {notice}
+                    </p>
+                  </div>
+                )}
+                <Label htmlFor={field} className="flex items-center gap-2">
+                  {iconClass ? (
+                    <span
+                      className={cn(
+                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+                        iconClass
+                      )}
+                      aria-hidden="true"
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                  ) : (
+                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  )}
+                  {label}{" "}
+                  <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
+                </Label>
+                <Input
+                  id={field}
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
+                  value={values[field]}
+                  onChange={(event) => {
+                    if (field === "mapDirections") {
+                      revision.current++;
+                      setLocating(false);
+                      setNotice("");
+                    }
+                    onChange(field, event.target.value);
+                  }}
+                  placeholder={placeholder}
+                  aria-invalid={Boolean(error) || undefined}
+                  aria-describedby={
+                    [hintId, error ? `${field}-error` : null].filter(Boolean).join(" ") || undefined
+                  }
+                  className={cn(error && "border-destructive")}
+                />
+                {hintId && (
+                  <p id={hintId} className="text-xs text-muted-foreground">
+                    {mapPinHint}
+                  </p>
+                )}
+                {error && (
+                  <p id={`${field}-error`} className="inline-form-error">
+                    {error}
+                  </p>
+                )}
+              </div>
+            </Fragment>
           );
         })}
       </div>

@@ -13,6 +13,8 @@ import type { MainAction } from "@/lib/business/main-action";
 export type MarketDraftData = ListingDraftData & {
   links?: OnlinePresenceValues;
   /** The seller's main button (absent on older drafts). */
+  postNumbers?: { phone: string; whatsapp: string };
+  actionOrder?: (MainAction | null)[];
   primaryAction?: MainAction | null;
 };
 

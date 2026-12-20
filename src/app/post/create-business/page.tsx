@@ -1,4 +1,6 @@
 "use client";
+import { ProfilePreview } from "@/components/post/profile-preview";
+import { usePostNumbers } from "@/components/post/contact-switches";
 import dynamic from "next/dynamic";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
 import { SocialShareQuestion } from "@/components/post/social-share-question";
@@ -180,6 +182,7 @@ const STEPS: PostFormStep[] = [
 
 /** Draft fields added after BusinessDraftData; older drafts lack them. */
 type BusinessDraftExtras = {
+  postNumbers?: { phone: string; whatsapp: string };
   socialYoutube: string;
   hours: BusinessHours;
   visit: VisitDetails;
@@ -392,9 +395,15 @@ function CreateBusinessContent() {
   const [storeNumber, setStoreNumber] = useState("");
   const [mapDirections, setMapDirections] = useState("");
   const [website, setWebsite] = useState("");
-  // Call and WhatsApp publish the account's verified number: nothing to type.
+
+  const numberEditor = usePostNumbers();
+  const restoreNumbers = numberEditor.restore;
   const verifiedPhone = profile?.phone?.trim() || "";
-  const contactValues = { phone: verifiedPhone, whatsapp: verifiedPhone, website };
+  const contactValues = {
+    phone: numberEditor.numbers.phone.trim() || verifiedPhone,
+    whatsapp: numberEditor.numbers.whatsapp.trim() || verifiedPhone,
+    website,
+  };
   const contactMethods = readContactMethods(categoryDetails.contact_methods, contactValues);
   const publicContacts = selectedContacts(contactMethods, contactValues);
   const [hours, setHours] = useState<BusinessHours>(EMPTY_BUSINESS_HOURS);
@@ -402,13 +411,25 @@ function CreateBusinessContent() {
   const bookingUrl =
     typeof categoryDetails.booking_url === "string" ? categoryDetails.booking_url : "";
   const mainAction = readMainActionValues(categoryDetails);
-  const mainActionChannels = { contactMethods, website: publicContacts.website, bookingUrl };
+
   const mainActionArea = category === "tourism_hospitality" ? "tourism" : "business";
   const [socialFacebook, setSocialFacebook] = useState("");
   const [socialInstagram, setSocialInstagram] = useState("");
   const [socialTwitter, setSocialTwitter] = useState("");
   const [socialTiktok, setSocialTiktok] = useState("");
   const [socialYoutube, setSocialYoutube] = useState("");
+  const mainActionChannels = {
+    contactMethods,
+    social: {
+      facebook: socialFacebook,
+      instagram: socialInstagram,
+      twitter: socialTwitter,
+      youtube: socialYoutube,
+      tiktok: socialTiktok,
+    },
+    website: publicContacts.website,
+    bookingUrl,
+  };
   const [servicesInput, setServicesInput] = useState("");
   const [services, setServices] = useState<string[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
@@ -593,6 +614,7 @@ function CreateBusinessContent() {
         setLocationAddress(keep(restoredData.locationAddress ?? ""));
         setStoreNumber(keep(restoredData.storeNumber ?? ""));
         setMapDirections(keep(restoredData.mapDirections ?? ""));
+        restoreNumbers(restoredData);
         setWebsite(keep(restoredData.website ?? ""));
         // Older drafts kept each group as text ("08:00 - 17:00").
         setHours(
@@ -637,7 +659,7 @@ function CreateBusinessContent() {
         setDraftOffer({ savedAt: restored.savedAt, title: restoredData.businessName, apply })
       );
     });
-  }, [user?.id, isLoading, submitSucceeded, restoreDraft, setLastSavedAt]);
+  }, [user?.id, isLoading, submitSucceeded, restoreDraft, setLastSavedAt, restoreNumbers]);
 
   useEffect(() => {
     if (!user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
@@ -659,6 +681,7 @@ function CreateBusinessContent() {
       mapDirections,
       phone: "",
       whatsapp: "",
+      postNumbers: numberEditor.numbers,
       website,
       hoursMonFri: "",
       hoursSat: "",
@@ -703,6 +726,7 @@ function CreateBusinessContent() {
     locationTown,
     locationAddress,
     storeNumber,
+    numberEditor.numbers,
     mapDirections,
     website,
     hours,
@@ -823,7 +847,7 @@ function CreateBusinessContent() {
       if (!result.success)
         for (const issue of result.error.issues)
           errors[`customer_access.${issue.path.join(".")}`] = issue.message;
-      if (access.publishAddress && !locationAddress.trim())
+      if (access.publishAddress && !locationAddress.trim() && !mapDirections.trim())
         errors.location_address =
           "Enter the visitor address you want to publish, or turn off public address visibility.";
       if (access.methods.some((m) => m !== "online")) {
@@ -852,9 +876,8 @@ function CreateBusinessContent() {
         mainActionErrors(mainActionArea, mainAction, mainActionChannels)
       ))
         errors[`category_details.${field}`] = message;
-      const pinVisible = readCustomerAccess(categoryDetails.customer_access).publishAddress;
+
       for (const key of STEP_SOCIAL_FIELDS) {
-        if (key === "map_directions" && !pinVisible) continue;
         if (businessValidationErrors[key]) {
           errors[key] = businessValidationErrors[key];
         }
@@ -1086,9 +1109,7 @@ function CreateBusinessContent() {
         location_town: locationTown.trim() || undefined,
         location_address: locationAddress.trim() || undefined,
         store_number: businessType === "mall_store" ? storeNumber.trim() || undefined : undefined,
-        map_directions: readCustomerAccess(categoryDetails.customer_access).publishAddress
-          ? mapDirections.trim() || undefined
-          : undefined,
+        map_directions: mapDirections.trim() || undefined,
         phone: publicContacts.phone.trim() || undefined,
         whatsapp: publicContacts.whatsapp.trim() || undefined,
         website: publicContacts.website.trim() || undefined,
@@ -1135,7 +1156,12 @@ function CreateBusinessContent() {
       const res = await fetch("/api/businesses", {
         method: "POST",
         headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ ...body, ...postFields() }),
+        body: JSON.stringify({
+          ...body,
+          publicPin: Boolean(mapDirections.trim()),
+          postNumbers: numberEditor.numbers,
+          ...postFields(),
+        }),
       });
       // The new post's id, for the Submitted screen's link (read from a copy of the answer).
       if (res.ok) setSubmittedId(await createdPostId(res));
@@ -1275,6 +1301,7 @@ function CreateBusinessContent() {
     setLocationAddress("");
     setStoreNumber("");
     setMapDirections("");
+    restoreNumbers({});
     setWebsite("");
     setHours(EMPTY_BUSINESS_HOURS);
     setVisit({ walkInPolicy: "", visitorFeatures: [] });
@@ -1372,9 +1399,7 @@ function CreateBusinessContent() {
       whatsapp: publicContacts.whatsapp || null,
       website: publicContacts.website || null,
       store_number: storeNumber || null,
-      map_directions: readCustomerAccess(categoryDetails.customer_access).publishAddress
-        ? mapDirections || null
-        : null,
+      map_directions: mapDirections.trim() || null,
       business_details: withVisitDetails(null, businessType || "standalone_shop", visit) ?? null,
       layout_template: layoutTemplate,
     };
@@ -1382,7 +1407,7 @@ function CreateBusinessContent() {
     return (
       <section
         aria-labelledby="business-preview-heading"
-        className="rounded-2xl border border-dashed border-border bg-muted/30 p-4"
+        className="rounded-2xl border border-dashed border-border bg-muted/30 p-2 sm:p-4"
       >
         <h3
           id="business-preview-heading"
@@ -1391,15 +1416,17 @@ function CreateBusinessContent() {
           <Building2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Profile preview
         </h3>
-        <BusinessLayoutRouter
-          business={previewBusiness as BusinessDetailRecord}
-          trustLevel={null}
-          ownerProfile={{ display_name: "You" }}
-          promotions={[]}
-          showPromotions={false}
-          showPublicActions={false}
-          layoutMode="review"
-        />
+        <ProfilePreview>
+          <BusinessLayoutRouter
+            business={previewBusiness as BusinessDetailRecord}
+            trustLevel={null}
+            ownerProfile={{ display_name: "You" }}
+            promotions={[]}
+            showPromotions={false}
+            showPublicActions={false}
+            layoutMode="review"
+          />
+        </ProfilePreview>
       </section>
     );
   }
@@ -1464,6 +1491,7 @@ function CreateBusinessContent() {
           <PlanGate area="MZANSI_BUSINESS" onTrialSelected={setTrialDays}>
             <form noValidate onSubmit={handleSubmit}>
               <PostFormScaffold
+                fullPreview={step === 3 ? renderReview() : null}
                 title="Add your business"
                 description="Required fields are marked."
                 breadcrumbs={[
@@ -1999,6 +2027,7 @@ function CreateBusinessContent() {
                   <div className="space-y-6">
                     <BusinessContactFields
                       methods={contactMethods}
+                      editor={numberEditor}
                       verifiedPhone={verifiedPhone}
                       errors={fieldErrors}
                       onMethods={(methods) => {
@@ -2040,11 +2069,6 @@ function CreateBusinessContent() {
                         clearErrors(field === "mapDirections" ? "map_directions" : field);
                       }}
                       errors={fieldErrors}
-                      mapPinUnavailableReason={
-                        readCustomerAccess(categoryDetails.customer_access).publishAddress
-                          ? undefined
-                          : 'A location pin is only shown when you publish your address. Tick "Show my exact visitor address publicly" in the Location step to add one.'
-                      }
                     />
 
                     <PostFormSection title="Booking and visitors" optional>
@@ -2269,7 +2293,7 @@ function CreateBusinessContent() {
                       </div>
 
                       {/* Visual placement preview */}
-                      <div className="space-y-2 rounded-2xl border border-dashed border-border bg-muted/30 p-4">
+                      <div className="space-y-2 rounded-2xl border border-dashed border-border bg-muted/30 p-2 sm:p-4">
                         <p className="text-xs font-medium text-muted-foreground">
                           How they appear together
                         </p>
@@ -2338,8 +2362,6 @@ function CreateBusinessContent() {
                         />
                       )}
                     </PostFormSection>
-
-                    {renderReview()}
                   </div>
                 )}
               </PostFormScaffold>

@@ -115,6 +115,10 @@ export const promotionSchema = z
         tickets_url: externalUrlOrEmptySchema("Enter a valid ticketing URL"),
         website: externalUrlOrEmptySchema("Enter a valid website URL"),
         /** The organiser's main button (see src/lib/business/main-action.ts). */
+        action_order: z
+          .array(z.enum(AREA_ACTIONS.events as [MainAction, ...MainAction[]]).nullable())
+          .max(2)
+          .optional(),
         primary_action: z.enum(AREA_ACTIONS.events as [MainAction, ...MainAction[]]).optional(),
         map_directions: externalUrlOrEmptySchema("Enter a valid map link"),
         social_links: eventSocialLinksSchema,

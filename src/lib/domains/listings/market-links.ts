@@ -28,7 +28,11 @@ export function marketLinksPayload(values: OnlinePresenceValues) {
     const value = values[field].trim();
     if (value) social_links[key] = value;
   }
-  return { website: values.website.trim(), social_links };
+  return {
+    ...(values.mapDirections.trim() ? { map_directions: values.mapDirections.trim() } : {}),
+    website: values.website.trim(),
+    social_links,
+  };
 }
 
 /** A saved post's links for the form. */
@@ -38,7 +42,11 @@ export function marketLinksFromRow(row: Record<string, unknown>): OnlinePresence
       ? (row.social_links as Record<string, unknown>)
       : {};
   const text = (value: unknown) => (typeof value === "string" ? value : "");
-  const values = { ...EMPTY_MARKET_LINKS, website: text(row.website) };
+  const values = {
+    ...EMPTY_MARKET_LINKS,
+    mapDirections: text(row.map_directions),
+    website: text(row.website),
+  };
   for (const [field, key] of SOCIAL_KEYS) values[field] = text(social[key]);
   return values;
 }
@@ -46,6 +54,8 @@ export function marketLinksFromRow(row: Record<string, unknown>): OnlinePresence
 /** Link errors keyed as the links block shows them ("website", "socialFacebook"). */
 export function marketLinksErrors(values: OnlinePresenceValues): Record<string, string> {
   const errors: Record<string, string> = {};
+  if (!listingSocialLinkSchema.safeParse(values.mapDirections).success)
+    errors.mapDirections = "Enter a valid map link.";
   const website = listingWebsiteSchema.safeParse(values.website);
   if (!website.success) errors.website = website.error.issues[0]!.message;
   for (const [field] of SOCIAL_KEYS) {

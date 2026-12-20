@@ -175,9 +175,6 @@ function validateStep1Tourism(v: TourismFormValues, errors: Record<string, strin
   }
 
   // Booking URL (all groups)
-  if (v.bookingUrl.trim() && !isValidUserEnteredUrl(v.bookingUrl)) {
-    errors.bookingUrl = "Enter a valid booking URL.";
-  }
 
   // Tours & Safaris (Group C)
   if (group === "C") {
@@ -243,10 +240,6 @@ function validateStep1Event(v: TourismFormValues, errors: Record<string, string>
     }
   }
 
-  if (v.ticketsUrl.trim() && !isValidUserEnteredUrl(v.ticketsUrl)) {
-    errors.ticketsUrl = "Enter a valid ticketing URL.";
-  }
-
   if (v.doorsOpen && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.doorsOpen)) {
     errors.doorsOpen = "Choose a doors-open time.";
   }
@@ -271,7 +264,7 @@ function validateStep2(v: TourismFormValues, errors: Record<string, string>) {
   ) {
     const methods = v.joinMethods ?? [];
     if (methods.length === 0) errors.joinMethods = "Choose at least one way visitors join you.";
-    if (methods.includes("venue") && !v.locationAddress?.trim()) {
+    if (methods.includes("venue") && !v.locationAddress?.trim() && !v.mapDirections?.trim()) {
       errors.locationAddress =
         "Add the address where visitors find you, or deselect the venue option.";
     }
@@ -292,6 +285,21 @@ function validateStep2(v: TourismFormValues, errors: Record<string, string>) {
     errors.contactMethods = "Verify a number on your account to use Call or WhatsApp.";
   }
 
+  if (
+    v.listingType === "tourism_business" &&
+    v.bookingUrl.trim() &&
+    !isValidUserEnteredUrl(v.bookingUrl)
+  ) {
+    errors.bookingUrl = "Enter a valid booking URL.";
+  }
+  if (
+    v.listingType === "event" &&
+    Number(v.priceZar) > 0 &&
+    v.ticketsUrl.trim() &&
+    !isValidUserEnteredUrl(v.ticketsUrl)
+  ) {
+    errors.ticketsUrl = "Enter a valid ticketing URL.";
+  }
   validateOnlinePresence(v, errors);
 }
 

@@ -892,7 +892,7 @@ describe("CreateBusinessPage", () => {
 
     expect(screen.getByText(/Step 3 of 4/i)).toBeInTheDocument();
     expect(screen.queryByText("Optional extras")).not.toBeInTheDocument();
-    expect(screen.getByText("Website, social media & location pin")).toBeVisible();
+    expect(screen.getByText("Location and website")).toBeVisible();
     for (const name of ["Website", "Facebook", "Instagram", "X (Twitter)", "TikTok", "YouTube"]) {
       const label = `${name} (Optional)`;
       expect(screen.getByLabelText(label)).toBeVisible();
