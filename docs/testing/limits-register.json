@@ -6724,7 +6724,7 @@
         {
           "file": "database/foundation/current/tables/private/verification_identity_submissions.sql",
           "symbol": "private.verification_identity_submissions",
-          "contains": "constraint verification_identity_submissions_recipe_check CHECK (recipe = 'manual-id-selfie-v1'::text AND id_artifact_id IS NOT NULL AND selfie_artifact_id IS NOT NULL OR recipe = 'didit-decision-v1'::text AND id_artifact_id IS NULL AND selfie_artifact_id IS NULL AND number_erased_at IS NOT NULL AND risk_score <= 50),"
+          "contains": "constraint verification_identity_submissions_recipe_check CHECK (recipe = 'manual-id-selfie-v1'::text AND id_artifact_id IS NOT NULL AND selfie_artifact_id IS NOT NULL OR recipe = 'didit-decision-v1'::text AND id_artifact_id IS NULL AND selfie_artifact_id IS NULL AND number_erased_at IS NOT NULL AND risk_score <= 50)"
         }
       ],
       "tests": [
