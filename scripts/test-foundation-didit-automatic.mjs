@@ -1,92 +1,53 @@
 // Synthetic users in the isolated foundation replay. No hosted service or photo access.
 import assert from "node:assert/strict";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
-import {
-  applyStepsBefore,
-  openUpdateCheck,
-  sqlJsonb,
-  sqlLiteral,
-} from "./lib/foundation-sql-checks.mjs";
+import { randomBytes, randomUUID } from "node:crypto";
+import { applyStepsBefore, openUpdateCheck, sqlJsonb } from "./lib/foundation-sql-checks.mjs";
 import { applySteps } from "./lib/foundation-sql-lint.mjs";
 
 const CONSENT = "identity-check-consent-v2";
 const { database, q, json, member, staff, service, syntheticMember, fails } =
   await openUpdateCheck("");
-/** Random hex of `size` bytes (synthetic ciphertext, IVs, tags and hashes). */
 const hex = (size) => randomBytes(size).toString("hex");
-/** A synthetic keyed ID-number fingerprint, unique to this run. */
-function fp() {
-  const digest = createHash("sha256").update(`reused-${randomUUID()}`).digest("base64url");
-  return `${digest.slice(0, 42)}Q`;
-}
-/** A synthetic encrypted ID number and a stored file receipt. */
+const fp = () => randomBytes(32).toString("base64url").slice(0, 42) + "A";
 const encrypted = () => ({
-  key_id: "identity-number-v1",
-  ciphertext: hex(13),
   iv: hex(12),
   tag: hex(16),
+  ciphertext: hex(13),
+  key_id: "identity-number-v1",
 });
 const receipt = () => ({ size: 98765, stored_sha256: hex(32), content_sha256: hex(32) });
 try {
   const { step } = applyStepsBefore(database, "20261220150747_didit_automatic_routing.sql");
   applySteps(database, [step]);
-  syntheticMember("setup");
-  q(`create or replace function vmtest.staff_member(p_label text,p_role text) returns jsonb language plpgsql as $$
-    declare m jsonb:=vmtest.member(p_label); begin
-      update auth.sessions set aal='aal2' where id=(m->>'session')::uuid;
-      insert into auth.mfa_factors(user_id,factor_type,status) values((m->>'id')::uuid,'totp','verified');
-      insert into private.staff_roles(user_id,role) values((m->>'id')::uuid,p_role);
-      return m;
-    end$$;
-    create or replace function vmtest.named_member(p_label text) returns jsonb language plpgsql as $$
-    declare m jsonb:=vmtest.member(p_label); begin
-      perform set_config('session_replication_role','replica',true);
-      insert into private.profiles(account_id) values((m->>'id')::uuid) on conflict(account_id) do nothing;
-      update private.profiles set legal_first_name='Thando Sipho',legal_last_name='Dlamini' where account_id=(m->>'id')::uuid;
-      insert into private.verification_phone_proofs(owner_id,challenge_id,phone)
-        values((m->>'id')::uuid,gen_random_uuid(),'+2784'||lpad(nextval('vmtest.phone_seq')::text,7,'0'));
-      perform set_config('session_replication_role','origin',true);
-      return m;
-    end$$;
-    -- A ban of fingerprint p_fp, still running or already over.
-    create or replace function vmtest.banned(p_fp text,p_over boolean) returns void language plpgsql as $$
-    declare at timestamptz:=case when p_over then now()-interval '6 years' else now() end;
-    begin
-      perform set_config('session_replication_role','replica',true);
-      insert into private.banned_identities(identity_hmac,decision_id,category,banned_at,retain_until)
-        values(p_fp,gen_random_uuid(),'fraud',at,at+interval '5 years');
-      perform set_config('session_replication_role','origin',true);
-    end$$;`);
-  const staffMember = (label, role) =>
-    json(`select vmtest.staff_member(${sqlLiteral(label)},${sqlLiteral(role)});`);
-  const namedMember = (label) => json(`select vmtest.named_member(${sqlLiteral(label)});`);
-  const admin = staffMember("admin", "admin");
-  json(
-    staff(
-      admin,
-      `select api.set_identity_check_mode('automatic',${sqlLiteral("Owner decision for automatic ID checks.")});`
-    )
-  );
-  const NET = createHash("sha256").update("synthetic network").digest("hex");
+  const admin = syntheticMember("admin");
+  q(`update auth.sessions set aal='aal2' where id='${admin.session}';
+    insert into auth.mfa_factors(user_id,factor_type,status) values('${admin.id}','totp','verified');
+    insert into private.staff_roles(user_id,role) values('${admin.id}','admin');`);
   const TYPED = { first_name: "Thando Sipho", last_name: "Dlamini" };
-  const startWithSession = (who) => {
-    const begun = json(member(who, `select api.start_my_identity_check(${sqlLiteral(CONSENT)});`));
+  const namedMember = (label) => {
+    const who = syntheticMember(label);
+    q(`begin;
+      set local session_replication_role='replica';
+      insert into private.profiles(account_id,legal_first_name,legal_last_name)
+        values('${who.id}','${TYPED.first_name}','${TYPED.last_name}')
+        on conflict(account_id) do update set legal_first_name=excluded.legal_first_name,legal_last_name=excluded.legal_last_name;
+      insert into private.verification_phone_proofs(owner_id,challenge_id,phone)
+        values('${who.id}',gen_random_uuid(),'+2784'||lpad(nextval('vmtest.phone_seq')::text,7,'0'));
+      insert into private.verification_localities(owner_id,province_id,city_id) values('${who.id}','gp','gp_johannesburg');
+      commit;`);
+    return who;
+  };
+  function startWithSession(who) {
     const session = randomUUID();
+    const { check_id: check } = json(
+      member(who, `select api.start_my_identity_check('${CONSENT}');`)
+    );
     json(
-      service(
-        `select api.attach_identity_check_session('${begun.check_id}','${session}','https://verify.didit.me/session/${session}','${NET}','phone');`
-      )
+      service(`select api.attach_identity_check_session('${check}','${session}',
+      'https://verify.didit.me/session/${session}','${hex(32)}','phone');`)
     );
-    return { check: begun.check_id, session };
-  };
-  /** Records an approved partner result with `print`, as the server would. */
-  const finish = (c, print, risk = 10) => {
-    json(service(`select api.begin_identity_check_evidence('${c.check}','${c.session}');`));
-    return json(
-      service(`select api.complete_identity_check('${c.check}','${c.session}','approved',array['session_moved']::text[],
-        ${sqlJsonb(receipt())},${sqlJsonb(receipt())},${sqlJsonb({ fingerprint: print, encrypted_number: encrypted() })},${sqlJsonb(TYPED)},${risk});`)
-    );
-  };
+    return { check, session };
+  }
   const latest = (who) => json(member(who, "select api.get_identity_check_availability();")).check;
 
   const mode = (value) =>
@@ -105,6 +66,7 @@ try {
     );
   const queue = () =>
     json(staff(admin, "select api.get_frontend_staff_verification_queue(100,'{}');")).total_steps;
+  mode("automatic");
   const m = namedMember("moved");
   const a = startWithSession(m);
   mode("staff_final");
@@ -130,8 +92,13 @@ try {
     ),
     "1"
   );
+  assert.equal(q(`select internal.current_verified_identity('${m.id}');`), print);
   const blocked = fp();
-  q("select vmtest.banned('" + blocked + "',false);");
+  q(`begin;
+    set local session_replication_role='replica';
+    insert into private.banned_identities(identity_hmac,decision_id,category,banned_at,retain_until)
+    values('${blocked}',gen_random_uuid(),'fraud',now(),now()+interval '5 years');
+    commit;`);
   for (const [label, status, fingerprint, reasons, expected] of [
     ["decline", "declined", null, "{}", "photo_not_matched"],
     ["duplicate", "approved", print, "{}", "identity_blocked"],
@@ -172,7 +139,13 @@ try {
   mode("staff_final");
   assert.equal(availability().route, "manual");
   const assisted = startWithSession(namedMember("assisted"));
-  assert.equal(finish(assisted, fp()).status, "with_staff");
+  assert.ok(begin(assisted).id_front);
+  const recorded = json(
+    service(`select api.complete_identity_check('${assisted.check}','${assisted.session}',
+    'approved','{session_moved}',${sqlJsonb(receipt())},${sqlJsonb(receipt())},
+    ${sqlJsonb({ fingerprint: fp(), encrypted_number: encrypted() })},${sqlJsonb(TYPED)},0);`)
+  );
+  assert.equal(recorded.status, "with_staff");
   assert.equal(queue(), 2);
   console.log("PASS Didit-only decisions, eligibility, replay, limits and staff-assisted queue");
 } finally {
