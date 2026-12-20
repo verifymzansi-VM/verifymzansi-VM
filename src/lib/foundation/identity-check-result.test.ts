@@ -148,6 +148,57 @@ describe("fully automatic Didit decisions", () => {
     return recordIdentityCheckResult(service, config, session);
   };
 
+  const requestSelfie = () => {
+    rpc
+      .mockResolvedValueOnce({ data: { provider_only: true, start: names }, error: null })
+      .mockResolvedValueOnce({
+        data: {
+          status: "selfie_required",
+          artifact_id: selfieArtifact,
+          object_key: `evidence/${caseId}/${selfieArtifact}`,
+        },
+        error: null,
+      });
+  };
+
+  it("copies only the encrypted liveness selfie after the eligibility checks", async () => {
+    vi.mocked(fetchDiditDecision).mockResolvedValue(decision());
+    requestSelfie();
+    expect((await recordIdentityCheckResult(service, config, session)).status).toBe("approved");
+    expect(fetchDiditImage).toHaveBeenCalledExactlyOnceWith(
+      decision().liveness_checks![0].reference_image
+    );
+    expect(putImmutableR2Bytes).toHaveBeenCalledTimes(1);
+    expect(putImmutableR2Bytes).toHaveBeenCalledWith(
+      expect.any(String),
+      `evidence/${caseId}/${selfieArtifact}`,
+      expect.any(Buffer)
+    );
+    expect(rpc.mock.calls[2][1]).toEqual({
+      ...completion(),
+      p_selfie: {
+        artifact_id: selfieArtifact,
+        content_sha256: expect.any(String),
+        stored_sha256: expect.any(String),
+        size: expect.any(Number),
+      },
+    });
+    expect(JSON.stringify(rpc.mock.calls)).not.toContain(adult);
+  });
+
+  it("closes an unusable selfie request so the member can retry", async () => {
+    vi.mocked(fetchDiditDecision).mockResolvedValue(decision({ liveness_checks: [] }));
+    requestSelfie();
+    await recordIdentityCheckResult(service, config, session);
+    expect(rpc.mock.calls[2][1]).toEqual({
+      p_check: check,
+      p_session_id: session,
+      p_outcome: "not_finished",
+      p_reasons: [],
+    });
+    expect(fetchDiditImage).not.toHaveBeenCalled();
+  });
+
   it("records a matching approval without IP data, photo links or an encrypted number", async () => {
     const document = { ...decision().id_verifications![0], front_image: null };
     await automatic({ ip_analyses: [], id_verifications: [document], liveness_checks: [] });

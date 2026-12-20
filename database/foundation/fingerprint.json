@@ -34,15 +34,16 @@
       "triggers": "06640305fe8ba69869a4a384d5aca54c"
     },
     "pendingApplication": [
-      "20261220150747_didit_automatic_routing.sql"
+      "20261220150747_didit_automatic_routing.sql",
+      "20261220161215_didit_decision_notices.sql"
     ]
   },
   "knownDifferences": [
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 175,
-  "lastUpdate": "20261220150747_didit_automatic_routing.sql",
+  "updateCount": 176,
+  "lastUpdate": "20261220161215_didit_decision_notices.sql",
   "categories": {
     "column_grants": {
       "items": 10,
@@ -54,23 +55,23 @@
     },
     "constraints": {
       "items": 1433,
-      "fingerprint": "b39d6958035cd12a9cfd76bed11ac879"
+      "fingerprint": "54b9a2b063862fd38246da73f98e748f"
     },
     "event_triggers": {
       "items": 1,
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1348,
-      "fingerprint": "399ecc160ee1d5ab7b2db8fb7ebbe083"
+      "items": 1349,
+      "fingerprint": "221efcf3833c1e777030997ae6309265"
     },
     "function_grants": {
       "items": 968,
       "fingerprint": "d8da3a1e3a768008e7847fcccc356ccb"
     },
     "function_metadata": {
-      "items": 1348,
-      "fingerprint": "8ec4eb355c4234c4c59501c3cd718050"
+      "items": 1349,
+      "fingerprint": "e991e13a98388823e5867f876d46ef92"
     },
     "indexes": {
       "items": 669,
@@ -89,8 +90,8 @@
       "fingerprint": "a68294e7a9bcf7c20492a72f7c724252"
     },
     "triggers": {
-      "items": 169,
-      "fingerprint": "06640305fe8ba69869a4a384d5aca54c"
+      "items": 170,
+      "fingerprint": "c67e1bb52578ba2ff189eb216b8589cd"
     }
   }
 }

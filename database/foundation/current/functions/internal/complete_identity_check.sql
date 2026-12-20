@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION internal.complete_identity_check(p_check uuid, p_sess
  SET search_path TO 'pg_catalog'
 AS $function$
 declare k private.identity_checks; subject uuid; done jsonb; submitted jsonb; s private.verification_identity_submissions;
-  c private.evidence_cases; fp text; risk integer;
+  art private.evidence_artifacts; c private.evidence_cases; fp text; risk integer;
   setting_mode text; found_reasons text[]; now_at timestamptz;
 begin
   if p_check is null or p_session_id is null or p_outcome is null
@@ -34,7 +34,7 @@ begin
     return jsonb_build_object('status','not_finished','submission_id',null);
   end if;
   if k.provider_only then
-    if p_id_front is not null or p_selfie is not null or p_names is not null or p_risk_score is not null then
+    if p_id_front is not null or (p_selfie is not null and p_outcome<>'approved') or p_names is not null or p_risk_score is not null then
       raise exception 'unexpected local evidence' using errcode='22023'; end if;
     -- In Review is not a decision. A later delivery can still approve or decline.
     if p_outcome='in_review' then return jsonb_build_object('status','started','submission_id',null); end if;
@@ -63,8 +63,8 @@ begin
         found_reasons:=array_append(found_reasons,'banned'); end if;
       if exists(select from private.accepted_identity_facts f where f.identity_hmac=fp and f.revoked_at is null) then
         found_reasons:=array_append(found_reasons,'duplicate'); end if;
-      -- Didit checks the images. Reuse the account and identity risk checks without photo hashes.
-      risk:=(internal.assess_identity_upload(subject,fp,null,null)->>'risk_score')::integer;
+      -- Didit checks the images. Repeat the eligibility checks with the selfie receipt before accepting.
+      risk:=(internal.assess_identity_upload(subject,fp,null,p_selfie->>'content_sha256')->>'risk_score')::integer;
       if risk>50 then found_reasons:=array_append(found_reasons,'high_risk'); end if;
     end if;
     if cardinality(found_reasons)>0 then
@@ -73,13 +73,31 @@ begin
       return jsonb_build_object('status','declined','submission_id',null);
     end if;
 
-    -- As for a staff submission, invalidate other pending subject decisions and
-    -- snapshot the legal names. Only a one-way ID match code is retained.
+    -- Reserve only after eligibility checks. Serialised retries share an immutable target.
+    select a.* into art from private.evidence_artifacts a where a.id=k.selfie_artifact_id
+      and a.owner_id=subject and a.case_id=c.id and a.state='intent' and a.purpose='selfie'
+      and a.created_at>clock_timestamp()-interval '30 minutes' for update;
+    if p_selfie is null then
+      if art.id is null then
+        insert into private.evidence_artifacts(case_id,owner_id,purpose,object_key)
+          values(c.id,subject,'selfie','evidence/'||c.id||'/'||pg_catalog.gen_random_uuid()) returning * into art;
+        update private.identity_checks set selfie_artifact_id=art.id where id=k.id;
+      end if;
+      return jsonb_build_object('status','selfie_required','artifact_id',art.id,'object_key',art.object_key);
+    end if;
+    if art.id is null or p_selfie->>'artifact_id' is distinct from art.id::text
+      or jsonb_typeof(p_selfie) is distinct from 'object'
+      or p_selfie-array['artifact_id','stored_sha256','content_sha256','size']<>'{}'::jsonb
+      or jsonb_typeof(p_selfie->'size') is distinct from 'number' or p_selfie->>'stored_sha256' is null then
+      raise exception 'reserved selfie receipt required' using errcode='22023'; end if;
+    done:=internal.complete_evidence_upload(art.id,p_selfie->>'stored_sha256',p_selfie->>'content_sha256',(p_selfie->>'size')::integer);
+    c.version:=(done->>'case_version')::integer;
+    -- Invalidate pending subject decisions and snapshot the legal names.
     update private.evidence_cases set version=version+1
       where subject_id=subject and status='open' and kind in('kyc','business');
-    insert into private.verification_identity_submissions(case_id,owner_id,case_version,identity_hmac,
+    insert into private.verification_identity_submissions(case_id,owner_id,case_version,selfie_artifact_id,identity_hmac,
       identity_key_id,encryption_key_id,number_erased_at,receipt_id,recipe,risk_score)
-      values(c.id,subject,c.version+1,fp,'identity-match-v1','identity-number-v1',now_at,k.id,'didit-decision-v1',risk)
+      values(c.id,subject,c.version+1,art.id,fp,'identity-match-v1','identity-number-v1',now_at,k.id,'didit-decision-v1',risk)
       returning * into s;
     insert into private.verification_current_submissions(case_id,submission_id) values(c.id,s.id)
       on conflict(case_id) do update set submission_id=excluded.submission_id;

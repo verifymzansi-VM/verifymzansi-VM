@@ -88,7 +88,7 @@ const reserved = z.strictObject({
     device_kind: z.string().nullable(),
   }),
 });
-// Fully automatic checks have no local photo targets or owner data.
+// Fully automatic checks start without photo targets. Only an eligible approval may request a selfie.
 const providerOnly = z.strictObject({
   provider_only: z.literal(true),
   start: z.strictObject({ first_name: z.string().min(1), last_name: z.string().min(1) }),
@@ -163,6 +163,7 @@ export async function recordIdentityCheckResult(
     outcome: Outcome;
     reasons?: Reason[];
     evidence?: Record<string, unknown>;
+    eligibleForSelfie?: boolean;
   }): Promise<IdentityCheckResult> => {
     const done = await service.rpc("complete_identity_check", {
       p_check: check,
@@ -175,6 +176,33 @@ export async function recordIdentityCheckResult(
     if (done.error?.code === "PT409") return { recorded: false, status: "unavailable" };
     if (done.error) throw new Error("Identity check result was not recorded");
     const status = z.object({ status: z.string() }).parse(done.data).status;
+    if (status === "selfie_required") {
+      if (!args.eligibleForSelfie || args.outcome !== "approved")
+        throw new Error("Unexpected identity check upload request");
+      const target = z
+        .strictObject({
+          status: z.literal("selfie_required"),
+          artifact_id: z.uuid(),
+          object_key: z.string().regex(stored),
+        })
+        .parse(done.data);
+      const url = decision.liveness_checks?.[0]?.reference_image;
+      if (!url) return complete({ outcome: "not_finished" });
+      const selfie = await storePhoto(target.object_key, url, true).catch(
+        async (error: unknown) => {
+          if (error instanceof PermanentResultError && error.reason === "photo_unsupported")
+            await complete({ outcome: "not_finished" });
+          throw error;
+        }
+      );
+      return complete({
+        outcome: "approved",
+        evidence: {
+          ...args.evidence,
+          p_selfie: { artifact_id: target.artifact_id, ...selfie.receipt },
+        },
+      });
+    }
     return { recorded: true, status };
   };
 
@@ -204,6 +232,7 @@ export async function recordIdentityCheckResult(
     if (reasons.length) return complete({ outcome, reasons });
     return complete({
       outcome,
+      eligibleForSelfie: true,
       evidence: {
         p_identity: {
           fingerprint: identityNumberFingerprint(number, verificationSecret("HMAC_SECRET")),

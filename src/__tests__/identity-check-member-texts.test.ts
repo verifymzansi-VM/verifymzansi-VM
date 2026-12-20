@@ -84,7 +84,7 @@ describe("automatic ID checks, member side", () => {
     // after a good-standing closure; names, phones and the one-way code stay 5 years.
     const panel = readFileSync(join(root, "app", "verification", "verification-ui.tsx"), "utf8");
     expect(panel).toContain(
-      "Fully automatic checks leave photos with Didit. For staff-assisted approvals, your selfie and ID number are kept until 90 days after you close your account. We keep verified names, phone and a one-way code for 5 years after closure."
+      "On approval, we keep your encrypted selfie for private business video checks until 90 days after you close your account. Staff-assisted checks also keep your encrypted ID number for that period. We keep verified names, phone and a one-way code for 5 years after closure."
     );
     expect(panel).not.toContain("selfie, ID number, names and phone kept until 5 years");
   });

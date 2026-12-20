@@ -1335,7 +1335,7 @@ describe("VerificationPage", () => {
       });
       fireEvent.click(toCheck);
       const start = screen.getByRole("button", { name: /Start ID check/i });
-      expect(screen.getByText(/your photos stay with Didit/i)).toBeTruthy();
+      expect(screen.getByText(/your ID photo stays with Didit/i)).toBeTruthy();
       expect(screen.getByText(/held in Ireland \(European Union\)/i)).toBeTruthy();
       expect(screen.getByRole("link", { name: /Verification Privacy Notice/i })).toHaveAttribute(
         "href",
