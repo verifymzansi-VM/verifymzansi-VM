@@ -87,19 +87,18 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const org =
     typeof params.org === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(params.org) ? params.org : "";
 
-  const initialOrganisations = await readFoundationOrganisationDirectory(
-    foundationServerPublicApi()
-  )
-    .then((entries) => entries.map(({ slug, name }) => ({ slug, name })))
-    .catch(() => []);
-
   const activeCollections = org ? (["businesses"] as const) : CONTENT_AREAS;
-  const initialPromises =
-    query && isSearchable(query)
-      ? Object.fromEntries(
-          activeCollections.map((collection) => [
+  const shouldSearch = Boolean(query && isSearchable(query));
+
+  const [initialOrganisations, areaEntries] = await Promise.all([
+    readFoundationOrganisationDirectory(foundationServerPublicApi())
+      .then((entries) => entries.map(({ slug, name }) => ({ slug, name })))
+      .catch(() => []),
+    shouldSearch
+      ? Promise.all(
+          activeCollections.map(async (collection) => [
             collection,
-            readInitialSearchArea(collection, {
+            await readInitialSearchArea(collection, {
               query,
               province: province ?? "",
               city,
@@ -108,7 +107,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             }),
           ])
         )
-      : undefined;
+      : Promise.resolve(null),
+  ]);
+
+  const initialResults = areaEntries
+    ? (Object.fromEntries(areaEntries) as Partial<
+        Record<(typeof CONTENT_AREAS)[number], InitialSearchAreaResult>
+      >)
+    : undefined;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -122,7 +128,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           org={org}
           area={area}
           initialOrganisations={initialOrganisations}
-          initialPromises={initialPromises}
+          initialResults={initialResults}
         />
       </main>
       <Footer />

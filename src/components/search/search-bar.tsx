@@ -6,7 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, ChevronDown, Loader2, MapPin, Search, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useFilterOrganisations, type FilterOrganisation } from "@/hooks/use-filter-organisations";
+import {
+  seedFilterOrganisations,
+  useFilterOrganisations,
+  type FilterOrganisation,
+} from "@/hooks/use-filter-organisations";
 import { getCitiesForProvince, getProvinceNames } from "@/lib/constants/sa-provinces";
 import { cn } from "@/lib/utils";
 import { isSearchable, POPULAR_SEARCHES } from "./search-sources";
@@ -158,6 +162,12 @@ export function SearchBar({
   const [submitting, setSubmitting] = useState(false);
   const fetchedOrganisations = useFilterOrganisations(initialOrganisations === undefined);
   const organisations = initialOrganisations ?? fetchedOrganisations;
+
+  useEffect(() => {
+    if (initialOrganisations !== undefined) {
+      seedFilterOrganisations(initialOrganisations);
+    }
+  }, [initialOrganisations]);
   const selectedProvince = filters.province ?? "";
   const selectedCity = filters.city ?? "";
   const selectedOrg = filters.org ?? "";

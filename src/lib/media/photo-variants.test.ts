@@ -65,6 +65,22 @@ describe("photo display copies", () => {
     for (const variant of variants) expect(variant.bytes.length).toBeLessThan(tiny.length);
   });
 
+  it("also makes a native-width WebP copy for portrait JPEG/PNG photos <= 800 px without enlarging", async () => {
+    expect(variantWidthsFor(576, "image/jpeg")).toEqual([800]);
+    expect(variantWidthsFor(576, "image/png")).toEqual([800]);
+    expect(variantWidthsFor(576, "image/webp")).toEqual([]);
+    expect(variantKeysFor(key, 576, "image/jpeg")).toEqual([`${key}.w800.webp`]);
+
+    const original = await detailedPhoto(576, 1024);
+    const variants = await createPhotoVariants(key, original, 576, "image/jpeg");
+
+    expect(variants.map((variant) => variant.key)).toEqual([`${key}.w800.webp`]);
+    expect(variants[0]?.width).toBe(576);
+    const meta = await sharp(variants[0]!.bytes).metadata();
+    expect(meta).toMatchObject({ format: "webp", width: 576, height: 1024 });
+    expect(variants[0]!.bytes.length).toBeLessThan(original.length);
+  });
+
   it("never throws: a photo that cannot be read gets no copies", async () => {
     await expect(createPhotoVariants(key, new Uint8Array([1, 2, 3]), 4000)).resolves.toEqual([]);
   });

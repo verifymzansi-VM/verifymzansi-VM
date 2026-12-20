@@ -294,7 +294,7 @@ export async function storeVideoCover(
   }
   const key = `media/${randomUUID()}`;
   const bucket = publicBucket(environment);
-  const stored = [key, ...variantKeysFor(key, size.width)];
+  const stored = [key, ...variantKeysFor(key, size.width, "image/jpeg")];
   await putR2Bytes(bucket, key, bytes, {
     contentType: "image/jpeg",
     cacheControl: MEDIA_CACHE_CONTROL,
