@@ -229,12 +229,7 @@ export function ListingDetailClient({
             ) : isVideo ? (
               /* ---- Autoplay video with custom controls ---- */
               <>
-                <VideoViewTracker
-                  targetId={listingId}
-                  targetType="listing"
-                  enabled={trackView}
-                  onRecorded={onViewRecorded}
-                >
+                <VideoViewTracker targetId={listingId} targetType="listing" enabled={trackView}>
                   <ProfileVideoPlayer
                     ref={videoRef}
                     key={`${activeUrl}-${videoRetries}`}
@@ -369,7 +364,6 @@ export function ListingDetailClient({
         targetType="listing"
         surface="lightbox"
         enabled={trackView}
-        onRecorded={onViewRecorded}
       >
         <MediaLightbox
           items={orderedMedia.map((m) => ({

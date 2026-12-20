@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
 import { PromotionCard } from "@/components/listings/promotion-card";
 import type { TrustLevel } from "@/types/enums";
 
@@ -53,6 +54,10 @@ export function PastEventsAccordion({ events }: { events: PastEvent[] }) {
 
       {isOpen && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5 xl:gap-6 animate-in fade-in slide-in-from-top-2 duration-300">
+          <AnalyticsImpressions
+            items={events.map((event) => ({ table: "promotions" as const, id: event.id }))}
+            surface="events_list"
+          />
           {events.map((event) => (
             <div key={event.id} className="opacity-60 hover:opacity-80 transition-opacity">
               <PromotionCard

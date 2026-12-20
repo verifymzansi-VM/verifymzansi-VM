@@ -6,15 +6,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PromotionsExplorer } from "./client";
 
-const { replaceMock, usePathnameMock, useRouterMock, useSearchParamsMock, fetchMock } = vi.hoisted(
-  () => ({
-    replaceMock: vi.fn(),
-    usePathnameMock: vi.fn(),
-    useRouterMock: vi.fn(),
-    useSearchParamsMock: vi.fn(),
-    fetchMock: vi.fn(),
-  })
-);
+const {
+  replaceMock,
+  usePathnameMock,
+  useRouterMock,
+  useSearchParamsMock,
+  fetchMock,
+  impressionsSpy,
+} = vi.hoisted(() => ({
+  replaceMock: vi.fn(),
+  usePathnameMock: vi.fn(),
+  useRouterMock: vi.fn(),
+  useSearchParamsMock: vi.fn(),
+  fetchMock: vi.fn(),
+  impressionsSpy: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({
   usePathname: usePathnameMock,
@@ -119,6 +125,13 @@ vi.mock("@/components/ui/video-card-player", () => ({
 
 vi.mock("@/components/listings/business-card", () => ({
   BusinessCard: ({ name }: { name: string }) => <div>{name}</div>,
+}));
+
+vi.mock("@/components/analytics/analytics-impressions", () => ({
+  AnalyticsImpressions: (props: unknown) => {
+    impressionsSpy(props);
+    return null;
+  },
 }));
 
 describe("PromotionsExplorer", () => {
@@ -405,5 +418,66 @@ describe("PromotionsExplorer", () => {
     });
 
     expect(screen.getAllByRole("link", { name: /List an event/i }).length).toBeGreaterThan(0);
+  });
+
+  it("tracks list impressions for both tourism businesses and events once loaded", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes("/api/businesses")) {
+        return {
+          ok: true,
+          json: async () => ({
+            businesses: [
+              {
+                id: "11111111-1111-4111-8111-111111111111",
+                business_name: "Kruger Lodge",
+                business_type: "accommodation",
+                category: "tourism_hospitality",
+                location_province: "Mpumalanga",
+                location_city: "Hazyview",
+                created_at: "2026-03-01T00:00:00.000Z",
+              },
+            ],
+            total: 1,
+            page: 1,
+            limit: 12,
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          promotions: [
+            {
+              id: "22222222-2222-4222-8222-222222222222",
+              title: "Soweto Jazz Night",
+              price_cents: 15000,
+              price_negotiable: false,
+              location_province: "Gauteng",
+              location_city: "Johannesburg",
+              promotion_type: "event",
+              view_count: 0,
+              created_at: "2026-03-01T00:00:00.000Z",
+            },
+          ],
+          accountProfiles: [],
+          businesses: [],
+          total: 1,
+          page: 1,
+          limit: 12,
+        }),
+      };
+    });
+
+    render(<PromotionsExplorer />);
+    await waitFor(() => expect(impressionsSpy).toHaveBeenCalled());
+    const lastCall = impressionsSpy.mock.calls.at(-1)?.[0] as {
+      items: Array<{ table: string; id: string }>;
+      surface: string;
+    };
+    expect(lastCall.surface).toBe("tourism_list");
+    expect(lastCall.items).toEqual([
+      { table: "businesses", id: "11111111-1111-4111-8111-111111111111" },
+      { table: "promotions", id: "22222222-2222-4222-8222-222222222222" },
+    ]);
   });
 });

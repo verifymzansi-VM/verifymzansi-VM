@@ -1,17 +1,14 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
 import type { ContentTargetType } from "@/lib/engagement";
 import { trackContentView, VIEW_WINDOW_MS } from "@/lib/views/content-views";
 
-/** MRC/IAB video standard: half the player on screen for 2 continuous seconds. */
-const VIEW_CONTINUOUS_SECONDS = 2;
+/** At least half the player must be visible on screen for watched time to count. */
 const VIEW_MIN_VISIBLE_RATIO = 0.5;
 /** Engaged view: 30 seconds, or 90% of a shorter video. */
 const ENGAGED_SECONDS = 30;
 const ENGAGED_SHARE = 0.9;
-/** A video shorter than the view threshold counts once 97% of it has played. */
-const SHORT_VIDEO_SHARE = 0.97;
 
 /** Shared IntersectionObserver across all VideoViewTracker instances to avoid per-card observers. */
 let sharedVisibilityObserver: IntersectionObserver | null = null;
@@ -84,21 +81,20 @@ interface PlaybackState {
   /** Wall-clock and media time of the last sample. */
   wall: number;
   time: number;
-  /** Seconds of uninterrupted, on-screen playback. */
-  continuous: number;
-  /** Seconds watched in total on this element. */
+  /** Seconds watched in total on this element while visible on screen. */
   watched: number;
-  viewSent: boolean;
   engagedSent: boolean;
-  /** When this element's view was sent; a looping video counts again after the window. */
+  /** When this element's engaged signal was sent; resets after VIEW_WINDOW_MS. */
   sentAt: number;
 }
 
 /**
- * Counts video views for every player inside it. Wrap any card, gallery or
- * full-screen viewer that plays a post's video. Pass `targetType` whenever the
- * link is ambiguous: /tourism-events/<id> opens tourism businesses as well as
- * events, so it cannot be inferred from the link alone.
+ * Tracks engaged video views (30 s watched, or 90% of a shorter video) for
+ * the owner's Performance page. Plain video plays are not counted as views
+ * (post pages and full-screen viewers count views after a 2-second dwell via
+ * useTrackContentView / useDwellView). Pass `targetType` whenever the link is
+ * ambiguous: /tourism-events/<id> opens tourism businesses as well as events,
+ * so it cannot be inferred from the link alone.
  */
 export function VideoViewTracker({
   children,
@@ -107,7 +103,6 @@ export function VideoViewTracker({
   targetType,
   surface,
   enabled = true,
-  onRecorded,
 }: {
   children: ReactNode;
   href?: string;
@@ -115,7 +110,6 @@ export function VideoViewTracker({
   targetType?: ContentTargetType;
   surface?: string;
   enabled?: boolean;
-  onRecorded?: () => void;
 }) {
   const inferred = targetFromHref(href);
   const id = targetId ?? inferred?.targetId;
@@ -123,10 +117,6 @@ export function VideoViewTracker({
   const states = useRef(new WeakMap<HTMLVideoElement, PlaybackState>());
   const visibility = useRef(new WeakMap<HTMLVideoElement, number>());
   const cleanups = useRef(new Map<HTMLVideoElement, () => void>());
-  const onRecordedRef = useRef(onRecorded);
-  useEffect(() => {
-    onRecordedRef.current = onRecorded;
-  }, [onRecorded]);
 
   const observe = (video: HTMLVideoElement) => {
     if (cleanups.current.has(video) || typeof IntersectionObserver === "undefined") return;
@@ -143,16 +133,14 @@ export function VideoViewTracker({
     return ratio === undefined || ratio >= VIEW_MIN_VISIBLE_RATIO;
   };
 
-  const report = (engaged: boolean) => {
+  const reportEngaged = () => {
     if (!id || !type) return;
     void trackContentView({
       type,
       id,
       source: "video",
       surface: surface ?? surfaceFromPath(window.location.pathname),
-      engaged,
-    }).then((counted) => {
-      if (counted) onRecordedRef.current?.();
+      engaged: true,
     });
   };
 
@@ -163,16 +151,12 @@ export function VideoViewTracker({
     const state: PlaybackState = previous ?? {
       wall: now,
       time: video.currentTime,
-      continuous: 0,
       watched: 0,
-      viewSent: false,
       engagedSent: false,
       sentAt: 0,
     };
-    if (state.viewSent && now - state.sentAt >= VIEW_WINDOW_MS) {
-      state.viewSent = false;
+    if (state.engagedSent && now - state.sentAt >= VIEW_WINDOW_MS) {
       state.engagedSent = false;
-      state.continuous = 0;
       state.watched = 0;
     }
     const elapsed = previous ? (now - previous.wall) / 1000 : 0;
@@ -192,41 +176,30 @@ export function VideoViewTracker({
       progress > 0 &&
       progress <= elapsed + 0.5;
 
-    if (!counts) {
-      // Off screen, hidden tab, seeking or stalled: the 2 seconds start again.
-      if (accumulate) state.continuous = 0;
-      return;
-    }
+    if (!counts) return;
 
-    const credited = Math.min(elapsed, progress);
-    state.continuous += credited;
-    state.watched += credited;
+    state.watched += Math.min(elapsed, progress);
 
     const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null;
-    const viewThreshold =
-      duration !== null && duration < VIEW_CONTINUOUS_SECONDS
-        ? duration * SHORT_VIDEO_SHARE
-        : VIEW_CONTINUOUS_SECONDS;
     const engagedThreshold =
       duration !== null ? Math.min(ENGAGED_SECONDS, duration * ENGAGED_SHARE) : ENGAGED_SECONDS;
 
-    if (!state.viewSent && state.continuous >= viewThreshold) {
-      state.viewSent = true;
-      state.sentAt = now;
-      report(false);
-    }
     if (!state.engagedSent && state.watched >= engagedThreshold) {
       state.engagedSent = true;
-      report(true);
+      state.sentAt = now;
+      reportEngaged();
     }
   };
 
-  const restart = (video: HTMLVideoElement) => {
+  const resetSampleCursor = (video: HTMLVideoElement) => {
     const state = states.current.get(video);
     if (!state) return;
-    state.continuous = 0;
     state.wall = Date.now();
     state.time = video.currentTime;
+  };
+
+  const handleResetSampleCursor = (event: SyntheticEvent<HTMLSpanElement>) => {
+    if (event.target instanceof HTMLVideoElement) resetSampleCursor(event.target);
   };
 
   useEffect(() => {
@@ -248,28 +221,22 @@ export function VideoViewTracker({
       onPlayingCapture={(event) => {
         if (!(event.target instanceof HTMLVideoElement)) return;
         observe(event.target);
-        // Pause, stall and seek already restart the 2 seconds; resuming keeps it.
         if (!states.current.has(event.target)) sample(event.target, false);
+        else resetSampleCursor(event.target);
       }}
       onTimeUpdateCapture={(event) => {
         if (event.target instanceof HTMLVideoElement && !event.target.paused)
           sample(event.target, true);
       }}
-      onSeekingCapture={(event) => {
-        if (event.target instanceof HTMLVideoElement) restart(event.target);
-      }}
-      onWaitingCapture={(event) => {
-        if (event.target instanceof HTMLVideoElement) restart(event.target);
-      }}
-      onPauseCapture={(event) => {
-        if (event.target instanceof HTMLVideoElement) restart(event.target);
-      }}
+      onSeekingCapture={handleResetSampleCursor}
+      onWaitingCapture={handleResetSampleCursor}
+      onPauseCapture={handleResetSampleCursor}
       onEndedCapture={(event) => {
         if (!(event.target instanceof HTMLVideoElement)) return;
         const video = event.target;
         sample(video, true);
-        // A replay is a fresh play (the server still counts one per 30 minutes).
-        states.current.delete(video);
+        // Reset playback cursor for a replay while keeping engagedSent inside VIEW_WINDOW_MS.
+        resetSampleCursor(video);
       }}
     >
       {children}

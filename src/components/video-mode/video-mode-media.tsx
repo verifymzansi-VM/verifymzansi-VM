@@ -181,7 +181,6 @@ export function VideoModeMedia({
   analytics,
   ignoreTap,
   controlsHidden = false,
-  onVideoViewRecorded,
   onPlayingChange,
   onUserPause,
   onSoundBlocked,
@@ -200,7 +199,6 @@ export function VideoModeMedia({
   ignoreTap: (fromPointer: boolean) => boolean;
   /** The controls are hidden: the first press of the video shows them. */
   controlsHidden?: boolean;
-  onVideoViewRecorded: () => void;
   /** The video on screen started or stopped (clean view hides the controls only while playing). */
   onPlayingChange: (playing: boolean) => void;
   /** The visitor paused to look: the post's details come back. */
@@ -241,7 +239,6 @@ export function VideoModeMedia({
           targetType={slide.targetType}
           surface={`video:${slide.vertical}`}
           enabled={analytics}
-          onRecorded={onVideoViewRecorded}
         >
           <ActiveVideo
             key={`${slide.key}:${index}`}

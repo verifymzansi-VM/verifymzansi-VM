@@ -125,13 +125,11 @@ function MediaColumn({
   business,
   galleryPhotos,
   layoutMode,
-  onViewRecorded,
 }: {
   family: BusinessProfileFamily;
   business: BusinessDetailRecord;
   galleryPhotos: string[];
   layoutMode: "public" | "review";
-  onViewRecorded: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   // Full screen shows this whole frame, arrows included, not the video alone.
@@ -274,7 +272,6 @@ function MediaColumn({
                   targetType="business"
                   surface="detail"
                   enabled={layoutMode === "public" && business.status === "live"}
-                  onRecorded={onViewRecorded}
                 >
                   <ProfileVideoPlayer
                     ref={videoRef}
@@ -457,13 +454,12 @@ function MediaColumn({
         </div>
       )}
 
-      {/* Full-screen plays count as views too. */}
+      {/* Full-screen video plays count toward engaged watch time. */}
       <VideoViewTracker
         targetId={business.id}
         targetType="business"
         surface="lightbox"
         enabled={layoutMode === "public" && business.status === "live"}
-        onRecorded={onViewRecorded}
       >
         <MediaLightbox
           items={lightboxItems}
@@ -940,7 +936,6 @@ export function UnifiedLayout({
           business={business}
           galleryPhotos={galleryPhotos}
           layoutMode={layoutMode}
-          onViewRecorded={handleViewRecorded}
         />
 
         <div className="space-y-5">{infoColumn}</div>

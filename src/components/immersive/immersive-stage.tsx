@@ -40,7 +40,6 @@ export function ImmersiveStage({
   active,
   mediaIndex,
   onMediaIndexChange,
-  onVideoViewRecorded,
   analytics = true,
   autoplay,
 }: {
@@ -48,7 +47,6 @@ export function ImmersiveStage({
   active: boolean;
   mediaIndex: number;
   onMediaIndexChange: (index: number, cause: MediaChangeCause) => void;
-  onVideoViewRecorded: () => void;
   analytics?: boolean;
   /** Off once the visitor has moved through this post's media themselves. */
   autoplay: boolean;
@@ -162,7 +160,6 @@ export function ImmersiveStage({
               targetType={slide.targetType}
               surface={`feed:${slide.vertical}`}
               enabled={analytics}
-              onRecorded={onVideoViewRecorded}
             >
               <ProfileVideoPlayer
                 key={item.url}
