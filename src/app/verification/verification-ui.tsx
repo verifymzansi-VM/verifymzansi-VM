@@ -311,7 +311,7 @@ const PRIVACY_POINTS: { icon: IconType; title: string }[] = [
 const KEPT_ONCE_VERIFIED = {
   icon: Fingerprint,
   title:
-    "Fully automatic checks leave photos with Didit. For staff-assisted approvals, your selfie and ID number are kept until 90 days after you close your account. We keep verified names, phone and a one-way code for 5 years after closure.",
+    "On approval, we keep your encrypted selfie for private business video checks until 90 days after you close your account. Staff-assisted checks also keep your encrypted ID number for that period. We keep verified names, phone and a one-way code for 5 years after closure.",
 };
 
 export function PrivacyPanel({ independent = false }: { independent?: boolean }) {

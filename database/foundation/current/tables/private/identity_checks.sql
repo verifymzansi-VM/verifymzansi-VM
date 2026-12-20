@@ -59,6 +59,7 @@ CREATE UNIQUE INDEX identity_checks_one_started_idx ON private.identity_checks U
 CREATE INDEX identity_checks_owner_idx ON private.identity_checks USING btree (owner_id, created_at DESC, id DESC);
 CREATE INDEX identity_checks_selfie_artifact_idx ON private.identity_checks USING btree (selfie_artifact_id) WHERE (selfie_artifact_id IS NOT NULL);
 CREATE INDEX identity_checks_submission_owner_idx ON private.identity_checks USING btree (submission_id, owner_id) WHERE (submission_id IS NOT NULL);
+CREATE TRIGGER identity_check_admin_notice AFTER UPDATE OF status ON private.identity_checks FOR EACH ROW WHEN (old.status = 'started'::text AND (new.status = ANY (ARRAY['approved'::text, 'declined'::text]))) EXECUTE FUNCTION internal.notify_identity_check_admins();
 CREATE TRIGGER identity_check_clear_start BEFORE UPDATE ON private.identity_checks FOR EACH ROW WHEN (new.status <> 'started'::text) EXECUTE FUNCTION internal.identity_check_clear_start();
 CREATE TRIGGER identity_check_consent_fixed BEFORE UPDATE OF consent_version, consented_at ON private.identity_checks FOR EACH ROW EXECUTE FUNCTION internal.identity_check_consent_required();
 CREATE TRIGGER identity_check_consent_required BEFORE INSERT ON private.identity_checks FOR EACH ROW EXECUTE FUNCTION internal.identity_check_consent_required();

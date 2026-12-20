@@ -330,8 +330,9 @@ export function IndependentCheckStart({
         <InfoRow icon={IdCard}>Photograph your SA ID with your camera</InfoRow>
         <InfoRow icon={ScanFace}>Record a short selfie video</InfoRow>
         <InfoRow icon={ShieldCheck}>
-          Didit deletes your ID photo within 30 days of the final decision. In fully automatic mode,
-          your photos stay with Didit. VerifyMzansi keeps a one-way code for a verified ID.
+          In fully automatic mode, your ID photo stays with Didit. If approved, we keep a one-way ID
+          code and an encrypted selfie for private business video checks. Your selfie stays off your
+          profile.
         </InfoRow>
       </ul>
       <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3">

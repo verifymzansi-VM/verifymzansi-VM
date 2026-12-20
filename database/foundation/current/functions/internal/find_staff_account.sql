@@ -28,9 +28,13 @@ begin
         'name', internal.profile_public_name(p.display_name),
         'joined_at', u.created_at,
         'closed_at', e.closed_at, 'erase_after', e.erase_after, 'erased_at', e.erased_at,
-        'id_check', case when internal.current_verified_identity(u.id) is not null then 'accepted'
+        'id_check', case when internal.frontend_business_identity_reviewed(u.id) then 'accepted'
           when exists (select 1 from private.evidence_cases c where c.subject_id = u.id and c.kind = 'kyc'
-            and c.status = 'open') then 'pending' else 'none' end,
+            and c.status = 'open' and (
+              exists(select from private.identity_checks k where k.case_id=c.id and k.status='started'
+                and k.expires_at>statement_timestamp())
+              or exists(select from private.verification_current_submissions v where v.case_id=c.id
+                and internal.identity_submission_waiting(v.submission_id)))) then 'pending' else 'none' end,
         'restrictions', (select count(*) from private.frontend_account_restrictions x where x.account_id = u.id
           and x.lifted_at is null and x.starts_at <= statement_timestamp()
           and (x.ends_at is null or x.ends_at > statement_timestamp())))

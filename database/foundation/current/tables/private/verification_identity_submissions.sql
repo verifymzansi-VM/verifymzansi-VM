@@ -36,7 +36,7 @@ create table private.verification_identity_submissions (
   constraint verification_identity_submissions_pkey PRIMARY KEY (id),
   constraint verification_identity_submissions_protocol_check CHECK (protocol = 'sa-id-hmac-sha256-v1'::text),
   constraint verification_identity_submissions_receipt_id_key UNIQUE (receipt_id),
-  constraint verification_identity_submissions_recipe_check CHECK (recipe = 'manual-id-selfie-v1'::text AND id_artifact_id IS NOT NULL AND selfie_artifact_id IS NOT NULL OR recipe = 'didit-decision-v1'::text AND id_artifact_id IS NULL AND selfie_artifact_id IS NULL AND number_erased_at IS NOT NULL AND risk_score <= 50),
+  constraint verification_identity_submissions_recipe_check CHECK (recipe = 'manual-id-selfie-v1'::text AND id_artifact_id IS NOT NULL AND selfie_artifact_id IS NOT NULL OR recipe = 'didit-decision-v1'::text AND id_artifact_id IS NULL AND number_erased_at IS NOT NULL AND risk_score <= 50),
   constraint verification_identity_submissions_risk_score_check CHECK (risk_score >= 0 AND risk_score <= 100),
   constraint verification_identity_submissions_selfie_artifact_id_fkey FOREIGN KEY (selfie_artifact_id) REFERENCES private.evidence_artifacts(id),
   constraint verification_submission_number_erasure CHECK (number_erased_at IS NULL AND number_ciphertext IS NOT NULL AND number_iv IS NOT NULL AND number_tag IS NOT NULL OR number_erased_at IS NOT NULL AND number_ciphertext IS NULL AND number_iv IS NULL AND number_tag IS NULL)

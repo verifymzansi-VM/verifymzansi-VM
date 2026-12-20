@@ -409,3 +409,32 @@ it("shows the events that were email-only in the bell", async () => {
   );
   expect(shown[4].message).toContain("Zululand Chamber");
 });
+
+it.each(["approved", "declined"])(
+  "shows an anonymous automatic %s notice in the admin bell",
+  async (outcome) => {
+    rpc.mockResolvedValueOnce({
+      data: {
+        items: [{ ...notice, kind: "admin_identity_" + outcome, warning_reason: null }],
+        unread_count: 1,
+      },
+      error: null,
+    });
+    const response = await handleRestoredNotifications(
+      new NextRequest("https://verifymzansi.com/api/notifications"),
+      "GET"
+    );
+    const { notifications } = await response.json();
+    expect(notifications).toEqual([
+      {
+        id,
+        title: "Automatic ID check " + outcome,
+        href: "/admin/verification",
+        message: expect.stringContaining("No staff review is needed."),
+        type: outcome === "approved" ? "success" : "warning",
+        read: false,
+        created_at: notice.created_at,
+      },
+    ]);
+  }
+);

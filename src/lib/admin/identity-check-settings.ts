@@ -52,7 +52,7 @@ export const IDENTITY_CHECK_MODES: ReadonlyArray<{
     title: "Didit fully automatic",
     lines: [
       "Didit approves and declines. No staff input.",
-      "ID photos and selfies stay with Didit. Members can contact support about a decline.",
+      "Only approved selfies are kept for private video checks. Admins get a notice without photos.",
     ],
   },
 ];

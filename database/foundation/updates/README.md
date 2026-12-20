@@ -100,12 +100,13 @@ preflight then reports the database ahead, and a forward fix is preferred.
 ## Fully automatic Didit checks, 20 December 2026
 
 Website-first after owner approval. Deploy the reader for both evidence
-responses, then apply `20261220150747_didit_automatic_routing.sql` immediately.
-Until the update is applied the previous routing remains in effect. Older
-readers reject the new response, so use a forward fix after activation.
+responses and selfie receipts, then apply the two 20 December updates together
+in order. Until the update is applied the previous routing remains in effect.
+Older readers reject the new response, so use a forward fix after activation.
 
 Fully automatic checks use a decision receipt and a one-way identity match code
-on approval. They do not reserve photos. Pauses and limits keep the manual
+on approval. Only the approved selfie is stored privately for video checks.
+Admins receive a result notice without photos. Pauses and limits keep the manual
 camera closed in this mode. Existing completed checks are unchanged. Run
 `node scripts/test-foundation-didit-automatic.mjs` on the local replay.
 
@@ -10916,5 +10917,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   the replay through `20261219110927_pending_post_corrections.sql` except the
   known schema grant difference).
 - `20261220150747_didit_automatic_routing.sql`: pending
+- `20261220161215_didit_decision_notices.sql`: pending
 
 <!-- applied-register:end -->
