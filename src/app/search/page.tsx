@@ -6,8 +6,7 @@ import {
   type InitialSearchAreaResult,
   type SearchAreaKey,
 } from "@/components/search/site-search";
-import { isSearchable } from "@/components/search/search-bar";
-import type { Result } from "@/components/search/search-sources";
+import { isSearchable, type Result } from "@/components/search/search-sources";
 import { normalizeProvinceName, resolveCityName } from "@/lib/constants/sa-provinces";
 import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import { readRestoredCollection, type PublicCollection } from "@/lib/foundation/marketplace-read";

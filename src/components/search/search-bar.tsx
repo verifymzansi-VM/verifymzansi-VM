@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { useFilterOrganisations, type FilterOrganisation } from "@/hooks/use-filter-organisations";
 import { getCitiesForProvince, getProvinceNames } from "@/lib/constants/sa-provinces";
 import { cn } from "@/lib/utils";
-import { POPULAR_SEARCHES } from "./search-sources";
+import { isSearchable, POPULAR_SEARCHES } from "./search-sources";
+export { isSearchable };
 
 export interface SearchFilters {
   province?: string;
@@ -37,10 +38,6 @@ export function withSearchFilters(href: string, filters: SearchFilters, includeO
   if (includeOrg && filters.org) params.set("org", filters.org);
   const search = params.toString();
   return search ? `${path}?${search}` : path;
-}
-
-export function isSearchable(query: string) {
-  return /[\p{L}\p{N}]/u.test(query);
 }
 
 function humanizeSlug(slug: string) {

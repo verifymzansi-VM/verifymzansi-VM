@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, use } from "react";
 import { publicPersonName } from "@/lib/account/public-name";
 import { safeJsonLd } from "@/lib/utils/sanitize-html";
 import {
@@ -202,14 +202,14 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
   return <ImmersiveDetailGate initialSlide={immersiveSlide}>{page}</ImmersiveDetailGate>;
 }
 
-async function StreamedSimilarListings({
+function StreamedSimilarListings({
   id,
   collectionPromise,
 }: {
   id: string;
   collectionPromise: Promise<{ rows: Array<Record<string, unknown>> }>;
 }) {
-  const similarCollection = await collectionPromise;
+  const similarCollection = use(collectionPromise);
   const similarListings = similarCollection.rows.filter((row) => row.id !== id).slice(0, 4);
   if (similarListings.length === 0) return null;
 

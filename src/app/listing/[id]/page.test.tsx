@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ListingDetailPage from "./page";
 
@@ -44,21 +44,23 @@ vi.mock("@/components/listings/listing-detail-content", () => ({
   ListingDetailContent: ({
     listing,
     seller,
-    similarItems,
-    similarSellers,
+    similarListingsSlot,
   }: {
     listing: { title: string; attributes?: Record<string, unknown> | null };
     seller: { display_name?: string | null } | null;
-    similarItems: Array<{ title: string }>;
-    similarSellers: Map<string, { display_name: string }>;
+    similarListingsSlot?: React.ReactNode;
   }) => (
     <div>
       <div>Listing Detail Mock</div>
       <div>{listing.title}</div>
       <div>{seller?.display_name ?? "No seller"}</div>
-      <div>Similar count: {similarItems.length}</div>
-      <div>Similar seller count: {similarSellers.size}</div>
       {listing.attributes?.brand ? <div>Brand {String(listing.attributes.brand)}</div> : null}
+      {similarListingsSlot}
+    </div>
+  ),
+  SimilarListingsSection: ({ similarItems }: { similarItems: Array<{ title: string }> }) => (
+    <div>
+      <div>Similar count: {similarItems.length}</div>
       {similarItems[0] ? <div>{similarItems[0].title}</div> : null}
     </div>
   ),
@@ -110,7 +112,10 @@ describe("ListingDetailPage", () => {
       total: 2,
     });
 
-    render(await ListingDetailPage({ params: Promise.resolve({ id: "listing-1" }) }));
+    const element = await ListingDetailPage({ params: Promise.resolve({ id: "listing-1" }) });
+    await act(async () => {
+      render(element);
+    });
 
     expect(screen.getByText("Listing Detail Mock")).toBeInTheDocument();
     expect(screen.getAllByText("Used iPhone 15")).toHaveLength(2);
@@ -118,8 +123,7 @@ describe("ListingDetailPage", () => {
     expect(screen.getByText("N. Seller")).toBeInTheDocument();
     expect(screen.getByText("Brand Apple")).toBeInTheDocument();
     // The current post is never offered as similar to itself.
-    expect(screen.getByText("Similar count: 1")).toBeInTheDocument();
-    expect(screen.getByText("Similar seller count: 0")).toBeInTheDocument();
+    expect(await screen.findByText("Similar count: 1")).toBeInTheDocument();
     expect(screen.getByText("Samsung Galaxy S24")).toBeInTheDocument();
     expect(readCollection).toHaveBeenCalledWith("api", "listings", expect.any(URLSearchParams), {
       withEngagement: false,

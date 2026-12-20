@@ -1,9 +1,9 @@
-import { Suspense } from "react";
+import { Suspense, use } from "react";
 import { BusinessAffiliationsSection } from "./business-affiliations-section";
 import type { PublicAffiliation } from "@/lib/organisations/affiliations";
 
-async function AffiliationsResolved({ promise }: { promise: Promise<PublicAffiliation[]> }) {
-  const affiliations = await promise;
+function AffiliationsResolved({ promise }: { promise: Promise<PublicAffiliation[]> }) {
+  const affiliations = use(promise);
   return <BusinessAffiliationsSection affiliations={affiliations} />;
 }
 

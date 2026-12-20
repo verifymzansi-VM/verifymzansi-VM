@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, use } from "react";
 import {
   restoredBusinessDetail,
   restoredStorefront,
@@ -120,14 +120,14 @@ function businessSideReads(id: string) {
   return [affiliations, storefront] as const;
 }
 
-async function StreamedBusinessStorefront({
+function StreamedBusinessStorefront({
   storefront,
   stockPromise,
 }: {
   storefront: StorefrontSummary;
   stockPromise: ReturnType<typeof restoredStorefrontFirstPage>;
 }) {
-  const stock = await stockPromise;
+  const stock = use(stockPromise);
   if (!stock?.cards.length) return null;
   return (
     <BusinessStorefront

@@ -198,7 +198,7 @@ function HeaderInner({
   );
 
   // Same shield and words as the phone tab bar's Get verified.
-  // Plain <a> ensures a full document load so /verification receives its Didit CSP/Permissions-Policy directly.
+  // Plain <a> ensures a full document load so /verification receives its verification CSP/Permissions-Policy directly.
   const renderVerifyLink = (className?: string) => (
     <Button asChild variant="ghost" size="sm" className={cn("header-action gap-1.5", className)}>
       <a href="/verification">
