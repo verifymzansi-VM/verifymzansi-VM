@@ -319,7 +319,7 @@ export function shownMainAction(
   );
 }
 
-export const SOCIAL_NETWORKS = ["facebook", "instagram", "twitter", "youtube", "tiktok"];
+const SOCIAL_NETWORKS = ["facebook", "instagram", "twitter", "youtube", "tiktok"];
 export function followLink(details: Record<string, unknown> | null | undefined, links: unknown) {
   const key = details?.follow_network;
   if (

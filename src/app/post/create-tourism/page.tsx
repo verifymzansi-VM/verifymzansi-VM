@@ -4148,47 +4148,6 @@ function CreateTourismContent() {
                           recommendedAspect="Recommended: square image, at least 96 x 96."
                         />
                       </div>
-
-                      {/* Visual placement preview */}
-                      {(photoPreviewUrls.length > 0 || logoPreviewUrl) && (
-                        <div className="space-y-2 rounded-2xl border border-dashed border-border bg-muted/30 p-2 sm:p-4">
-                          <p className="text-xs font-medium text-muted-foreground">
-                            How they appear together
-                          </p>
-                          <div className="relative overflow-hidden rounded-xl border border-border bg-muted">
-                            <div className="flex aspect-[4/1] items-center justify-center bg-gradient-to-r from-teal-200/70 to-teal-50 dark:from-teal-900/60 dark:to-teal-950/40">
-                              {photoPreviewUrls[0] ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img
-                                  src={photoPreviewUrls[0]}
-                                  alt="Cover preview"
-                                  className="w-full h-full bg-muted object-contain"
-                                  width={600}
-                                  height={150}
-                                />
-                              ) : (
-                                <span className="text-xs text-muted-foreground">Cover</span>
-                              )}
-                            </div>
-                            <div className="absolute bottom-2 left-4 h-12 w-12 overflow-hidden rounded-xl border border-border bg-card p-1 shadow-md">
-                              {logoPreviewUrl ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img
-                                  src={logoPreviewUrl}
-                                  alt="Logo preview"
-                                  className="w-full h-full object-contain rounded-md"
-                                  width={48}
-                                  height={48}
-                                />
-                              ) : (
-                                <div className="w-full h-full rounded-md bg-muted flex items-center justify-center">
-                                  <TreePalm className="h-5 w-5 text-muted-foreground" />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      )}
                     </PostFormSection>
                     <PostFormSection title="Final check">
                       <PostingTermsConsent

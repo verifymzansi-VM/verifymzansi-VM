@@ -1,3 +1,4 @@
+import { eventPrompts } from "@/lib/constants/categories";
 /**
  * Public slide builders for the desktop viewer. Pure: they take rows the server
  * already loaded and decide what each vertical shows, and where. Anything not
@@ -836,11 +837,15 @@ function ticketFigure(promotion: PromotionDetailRecord, tiers: TicketTier[]) {
     const lowest = Math.min(...prices);
     return { value: tiers.length > 1 ? `From ${formatZARShort(lowest)}` : formatZARShort(lowest) };
   }
-  if (tiers.length > 0) return { value: "Free entry" };
+  if (tiers.length > 0 || promotion.price_cents === 0) return { value: "Free entry" };
   if (promotion.price_cents != null && promotion.price_cents > 0) {
     return {
       value: formatZARShort(promotion.price_cents),
-      note: promotion.price_negotiable ? "Negotiable" : undefined,
+      note: promotion.price_negotiable
+        ? "Negotiable"
+        : promotion.event_details?.event_type
+          ? "per " + eventPrompts(promotion.event_details.event_type).unit
+          : undefined,
     };
   }
   return null;

@@ -25,7 +25,7 @@ import { getListingConditionLabel } from "@/lib/constants/listing-condition";
 import { ErrorBoundary } from "@/components/shared/error-boundary";
 import { MainActionBar } from "@/components/listings/main-action-bar";
 import { listingContactConfig } from "@/components/listings/contact-action-configs";
-import { resolveMainAction } from "@/lib/business/main-action";
+import { shownMainAction } from "@/lib/business/main-action";
 import {
   buildListingFacts,
   describeListingPrice,
@@ -272,7 +272,7 @@ export function ListingDetailContent({
       : null;
   // The seller's main button, else WhatsApp (the Market default) when the
   // listing offers it. Contacts count only where visitors may use them.
-  const mainAction = resolveMainAction("market", listing.category, listing.primary_action, {
+  const mainAction = shownMainAction("market", listing.category, listing.primary_action, {
     contactMethods: showContactActions ? (listing.contact_methods ?? []) : [],
     website: listing.website,
   });

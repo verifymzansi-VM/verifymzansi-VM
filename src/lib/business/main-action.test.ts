@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   AREA_ACTIONS,
+  orderedActions,
   cleanMainActionDetails,
   defaultMainAction,
   isAreaAction,
@@ -229,4 +230,27 @@ describe("readMainAction", () => {
     });
     expect(readMainAction(null).action).toBeNull();
   });
+});
+
+it("keeps chosen positions and replaces disabled or duplicate actions", () => {
+  const options = ["whatsapp", "call", "booking", "website"] as const;
+  expect(orderedActions("website", ["whatsapp", "booking"], options)).toEqual([
+    "website",
+    "whatsapp",
+    "booking",
+  ]);
+  expect(orderedActions("whatsapp", ["booking", "call"], options)).toEqual([
+    "whatsapp",
+    "booking",
+    "call",
+  ]);
+  expect(orderedActions("call", ["call", "website"], options)).toEqual([
+    "call",
+    "whatsapp",
+    "website",
+  ]);
+  expect(orderedActions("website", ["booking", "call"], ["whatsapp", "call"])).toEqual([
+    "whatsapp",
+    "call",
+  ]);
 });

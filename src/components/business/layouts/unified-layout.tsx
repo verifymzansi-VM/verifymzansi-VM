@@ -41,7 +41,7 @@ import {
   type BusinessPromotionRecord,
 } from "@/components/business/business-detail-content";
 import { StickyContactBar } from "@/components/business/shared/sticky-contact-bar";
-import { followLink, readMainAction, resolveMainAction } from "@/lib/business/main-action";
+import { followLink, readMainAction, shownMainAction } from "@/lib/business/main-action";
 import { ManagedByCard } from "@/components/business/shared/business-sidebar-cards";
 import { BusinessDetailsAccordion } from "@/components/business/shared/business-details-accordion";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
@@ -554,7 +554,7 @@ export function UnifiedLayout({
   // The poster's main button, else the category's usual one (food orders,
   // beauty and health book, shops send people to their website, trades get a
   // WhatsApp, stays book), when the post has what it needs.
-  const resolvedMainAction = resolveMainAction(
+  const resolvedMainAction = shownMainAction(
     family === "tourism" ? "tourism" : "business",
     business.category,
     mainAction.action,

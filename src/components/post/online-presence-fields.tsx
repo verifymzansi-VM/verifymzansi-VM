@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentType, type SVGProps, Fragment, useState, useRef } from "react";
+import { type ComponentType, type SVGProps, Fragment, useState, useEffect, useRef } from "react";
 import { isValidUserEnteredUrl, normalizeUserEnteredUrl } from "@/lib/utils/external-url";
 
 import { Globe, MapPin } from "lucide-react";
@@ -117,6 +117,12 @@ export function OnlinePresenceFields({
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState("");
   const revision = useRef(0);
+  useEffect(
+    () => () => {
+      revision.current++;
+    },
+    []
+  );
   function locate() {
     const current = ++revision.current;
     const fail = () => {

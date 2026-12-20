@@ -392,7 +392,7 @@ export function PostFormScaffold({
       {fullPreview && (
         <>
           {fullPreview}
-          {footer}
+          <div className="relative [&>.sticky]:static">{footer}</div>
         </>
       )}
     </div>

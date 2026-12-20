@@ -18,7 +18,12 @@ import { contactPhone, whatsappLink } from "@/lib/utils/contact-links";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import { cn } from "@/lib/utils";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
-import { orderedActions, followLink, type MainAction } from "@/lib/business/main-action";
+import {
+  AREA_ACTIONS,
+  orderedActions,
+  followLink,
+  type MainAction,
+} from "@/lib/business/main-action";
 import { ReachSheet, useReachOwner } from "@/components/contact/reach-owner";
 
 interface StickyContactBarProps {
@@ -213,7 +218,10 @@ export function StickyContactBar({
       follow &&
       link(follow, <Globe className="h-4 w-4" aria-hidden />, "Follow us", style, "social_click"),
   };
-  const enabled = (Object.keys(actions) as MainAction[]).filter((k) => actions[k]?.(OUTLINED));
+  const options = mainAction
+    ? AREA_ACTIONS[business.category === "tourism_hospitality" ? "tourism" : "business"]
+    : (Object.keys(actions) as MainAction[]);
+  const enabled = options.filter((k) => actions[k]?.(OUTLINED));
   const buttons = orderedActions(mainAction, business.category_details?.action_order, enabled).map(
     (a, i) => actions[a]?.(i ? OUTLINED : a === "whatsapp" ? WHATSAPP : FILLED)
   );

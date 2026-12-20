@@ -6,7 +6,7 @@ import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { StickyMobileBar } from "@/components/ui/sticky-mobile-bar";
 import { ContentEnquiryAction } from "@/components/listings/content-enquiry-action";
 import type { ContactActionConfig } from "@/components/listings/contact-action-types";
-import { orderedActions, type MainAction } from "@/lib/business/main-action";
+import { AREA_ACTIONS, orderedActions, type MainAction } from "@/lib/business/main-action";
 import { ReachSheet, reachTarget, useReachOwner } from "@/components/contact/reach-owner";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import { cn } from "@/lib/utils";
@@ -158,7 +158,10 @@ export function MainActionBar({
         </a>
       ),
   };
-  const available = (Object.keys(actions) as MainAction[]).filter((k) => actions[k]?.(OUTLINED));
+  const options = action
+    ? AREA_ACTIONS[who === "seller" ? "market" : "events"]
+    : (Object.keys(actions) as MainAction[]);
+  const available = options.filter((k) => actions[k]?.(OUTLINED));
   const buttons = orderedActions(action, actionOrder, available).map((a, i) =>
     actions[a]?.(i ? OUTLINED : a === "whatsapp" ? WHATSAPP : FILLED)
   );

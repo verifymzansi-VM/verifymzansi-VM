@@ -34,7 +34,7 @@ import { VerifiedPosition } from "@/components/trust/verified-position";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { MainActionBar } from "@/components/listings/main-action-bar";
 import { promotionContactConfig } from "@/components/listings/contact-action-configs";
-import { resolveMainAction } from "@/lib/business/main-action";
+import { shownMainAction } from "@/lib/business/main-action";
 import { formatRandAmount, formatSaLongDate, formatZARShort } from "@/lib/utils/format";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ import {
 } from "@/lib/forms/event-entry-details";
 import { type BusinessCategory, type AccountVerificationStatus } from "@/types/enums";
 import { getPromotionCategoryDisplayLabel } from "@/lib/utils/promotion-category";
-import { EVENT_AGE_RESTRICTIONS, EVENT_TYPES } from "@/lib/constants/categories";
+import { EVENT_AGE_RESTRICTIONS, EVENT_TYPES, eventPrompts } from "@/lib/constants/categories";
 import { computeTrustLevel } from "@/lib/constants/trust-scale";
 import { readAccountVerificationStatus } from "@/lib/account/compat";
 import { ProfileVideoPlayer } from "@/components/ui/profile-video-player";
@@ -234,8 +234,7 @@ function EventCountdown({
             aria-label="Add to Calendar"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Add to Calendar</span>
-            <span className="sm:hidden">Cal</span>
+            <span>Add to calendar</span>
           </a>
         </Button>
       )}
@@ -374,7 +373,7 @@ export function PromotionDetailContent({
       : null;
   // The organiser's main button, else Buy tickets (the Events default) when
   // there is a tickets link. Contacts count only where visitors may use them.
-  const mainAction = resolveMainAction("events", null, promotion.event_details?.primary_action, {
+  const mainAction = shownMainAction("events", null, promotion.event_details?.primary_action, {
     contactMethods: showContactActions ? contactMethods : [],
     website: promotion.event_details?.website,
     ticketsUrl: promotion.event_details?.tickets_url,
@@ -455,7 +454,7 @@ export function PromotionDetailContent({
   const ticketSummary =
     paidPrices.length > 0
       ? `From ${formatZARShort(Math.min(...paidPrices))}`
-      : tierPrices.length > 0
+      : tierPrices.length > 0 || promotion.price_cents === 0
         ? "Free entry"
         : promotion.event_details?.tickets_url
           ? "Tickets available"
@@ -798,7 +797,14 @@ export function PromotionDetailContent({
                 {ticketSummary ? (
                   <div className="rounded-2xl border border-slate-200/70 bg-slate-50/90 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">
                     <p className="text-xs font-semibold text-muted-foreground">Tickets</p>
-                    <p className="mt-1 text-sm font-medium">{ticketSummary}</p>
+                    <p className="mt-1 text-sm font-medium">
+                      {ticketSummary}
+                      {paidPrices.length > 0 &&
+                      tierPrices.length === 0 &&
+                      promotion.event_details?.event_type
+                        ? " per " + eventPrompts(promotion.event_details.event_type).unit
+                        : ""}
+                    </p>
                   </div>
                 ) : null}
               </div>

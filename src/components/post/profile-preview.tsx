@@ -1,5 +1,16 @@
 "use client";
 import dynamic from "next/dynamic";
+import {
+  Globe,
+  CalendarCheck,
+  Ticket,
+  MessageSquare,
+  Phone,
+  ShoppingBag,
+  Smartphone,
+} from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/social-icons";
+import { MobileButtonRow } from "@/components/ui/sticky-mobile-bar";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
 import type { ListingDetailRecord } from "@/components/listings/listing-detail-content";
@@ -10,6 +21,17 @@ import {
   presentListingSlide,
 } from "@/lib/feed/presenters";
 import { IMMERSIVE_MIN_WIDTH_QUERY } from "@/lib/feed/session";
+const previewIcons = {
+  whatsapp: WhatsAppIcon,
+  call: Phone,
+  website: Globe,
+  enquiry: MessageSquare,
+  tickets: Ticket,
+  order: ShoppingBag,
+  booking: CalendarCheck,
+  app: Smartphone,
+  follow: Globe,
+};
 const DraftSlide = dynamic(
   () => import("@/components/immersive/immersive-viewer").then((m) => m.DraftSlide),
   { ssr: false }
@@ -82,21 +104,30 @@ export function ProfilePreview({ children }: { children: ReactElement<DetailProp
           {children}
           {slide.mainAction && (
             <div
-              className="sticky bottom-0 z-10 flex items-center gap-2 rounded-xl bg-background p-2 shadow-lg"
+              className="sticky bottom-0 z-10 -mx-2 rounded-2xl bg-background p-1.5 shadow-lg"
               inert
             >
-              {[slide.mainAction, ...(slide.otherActions ?? [])].map((item, i) => (
-                <span
-                  className={
-                    i === 0
-                      ? "flex-1 rounded-full bg-primary px-3 py-3 text-center text-sm font-semibold text-primary-foreground"
-                      : "rounded-full border px-2 py-3 text-center text-xs"
-                  }
-                  key={item.action}
-                >
-                  {item.label}
-                </span>
-              ))}
+              <MobileButtonRow>
+                {[slide.mainAction, ...(slide.otherActions ?? [])].map(({ action, label }, i) => {
+                  const Icon = previewIcons[action];
+                  return (
+                    <span
+                      key={action}
+                      className={
+                        "flex items-center justify-center rounded-3xl font-semibold " +
+                        (i === 0
+                          ? action === "whatsapp"
+                            ? "bg-green-500 text-white"
+                            : "bg-primary text-primary-foreground"
+                          : "border bg-background")
+                      }
+                    >
+                      <Icon className="size-4" aria-hidden />
+                      {label}
+                    </span>
+                  );
+                })}
+              </MobileButtonRow>
             </div>
           )}
         </>
