@@ -417,7 +417,9 @@ describe("staging before production (M0.15b)", () => {
   it("skips, bypasses or fails staging on purpose, and probes the project first", () => {
     const steps = jobs["staging-config"].steps!;
     const decide = steps[0].run!;
+    expect(steps[0].env?.STAGING_ENABLED).toBe("${{ vars.STAGING_ENABLED }}");
     expect(steps[0].env?.STAGING_BYPASS_UNTIL).toBe("${{ vars.STAGING_BYPASS_UNTIL }}");
+    expect(decide).toContain("Staging disabled");
     expect(decide).toContain("72 * 3600");
     expect(decide).toContain("Staging skipped");
     expect(decide).toMatch(/Incomplete staging configuration[\s\S]*exit 1/);
@@ -433,7 +435,7 @@ describe("staging before production (M0.15b)", () => {
 
   it("checks for exactly the secrets the staging Worker needs", () => {
     const declared = Object.keys(jobs["staging-config"].steps![0].env!).filter(
-      (name) => name !== "STAGING_BYPASS_UNTIL"
+      (name) => name !== "STAGING_BYPASS_UNTIL" && name !== "STAGING_ENABLED"
     );
     expect(new Set(declared)).toEqual(
       new Set([
@@ -596,7 +598,7 @@ describe("staging decision (the staging-config bash block, run for real)", () =>
   const workflow = parse(readFileSync(".github/workflows/deploy.yml", "utf8"));
   const decide = workflow.jobs["staging-config"].steps[0];
   const secretNames = Object.keys(decide.env).filter(
-    (name: string) => name !== "STAGING_BYPASS_UNTIL"
+    (name: string) => name !== "STAGING_BYPASS_UNTIL" && name !== "STAGING_ENABLED"
   );
   const allSecrets = Object.fromEntries(
     secretNames.map((name: string) => [name, "synthetic-value"])
@@ -641,26 +643,42 @@ describe("staging decision (the staging-config bash block, run for real)", () =>
     }
   }
 
-  it("counts all 15 staging secrets, the deploy token included", () => {
+  it("skips staging cleanly when STAGING_ENABLED is not true", () => {
+    const disabled = run({});
+    expect([disabled.status, disabled.configured]).toEqual([0, "false"]);
+    expect(disabled.log).toContain("Staging disabled");
+    const explicitFalse = run({ ...allSecrets, STAGING_ENABLED: "false" });
+    expect([explicitFalse.status, explicitFalse.configured]).toEqual([0, "false"]);
+    expect(explicitFalse.log).toContain("Staging disabled");
+  });
+
+  it("counts all 15 staging secrets when STAGING_ENABLED=true, the deploy token included", () => {
     expect(secretNames).toHaveLength(15);
     expect(secretNames).toContain("STAGING_CLOUDFLARE_API_TOKEN");
-    const none = run({});
+    const none = run({ STAGING_ENABLED: "true" });
     expect([none.status, none.configured]).toEqual([1, undefined]);
     expect(none.log).toContain("Incomplete staging configuration");
-    const all = run(allSecrets);
+    const all = run({ ...allSecrets, STAGING_ENABLED: "true" });
     expect([all.status, all.configured]).toEqual([0, "true"]);
     const { STAGING_CLOUDFLARE_API_TOKEN: _token, ...withoutToken } = allSecrets;
-    const noToken = run(withoutToken);
+    const noToken = run({ ...withoutToken, STAGING_ENABLED: "true" });
     expect(noToken.status).toBe(1);
     expect(noToken.log).toMatch(/Incomplete staging configuration.*STAGING_CLOUDFLARE_API_TOKEN/);
-    const onlyToken = run({ STAGING_CLOUDFLARE_API_TOKEN: "synthetic-value" });
+    const onlyToken = run({
+      STAGING_CLOUDFLARE_API_TOKEN: "synthetic-value",
+      STAGING_ENABLED: "true",
+    });
     expect(onlyToken.status).toBe(1);
     expect(onlyToken.log).toContain("STAGING_RESEND_API_KEY");
   });
 
-  it("obeys only a strictly formatted bypass time at most 72 hours ahead", () => {
+  it("obeys only a strictly formatted bypass time at most 72 hours ahead when staging is enabled", () => {
     for (const until of [iso(24), iso(71, true)]) {
-      const bypassed = run({ ...allSecrets, STAGING_BYPASS_UNTIL: until });
+      const bypassed = run({
+        ...allSecrets,
+        STAGING_ENABLED: "true",
+        STAGING_BYPASS_UNTIL: until,
+      });
       expect([bypassed.status, bypassed.configured], until).toEqual([0, "false"]);
       expect(bypassed.log).toContain("Owner override active");
     }
@@ -674,7 +692,11 @@ describe("staging decision (the staging-config bash block, run for real)", () =>
       iso(-1),
       iso(80),
     ]) {
-      const ignored = run({ ...allSecrets, STAGING_BYPASS_UNTIL: until });
+      const ignored = run({
+        ...allSecrets,
+        STAGING_ENABLED: "true",
+        STAGING_BYPASS_UNTIL: until,
+      });
       expect([ignored.status, ignored.configured], until).toEqual([0, "true"]);
       expect(ignored.log, until).toMatch(/::warning::STAGING_BYPASS_UNTIL .*ignored/);
     }

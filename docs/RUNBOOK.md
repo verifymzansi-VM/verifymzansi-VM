@@ -943,8 +943,12 @@ runs `e2e/foundation/fixture-smoke.spec.ts` against it
 staging deploy or smoke test stops the release. The job `staging-config` decides
 first:
 
-- A missing staging secret stops the release, even if all 15 are absent. The
-  time-limited owner override below is the only way to skip staging.
+- While `STAGING_ENABLED` is not set to `true` (the same admin-only repository
+  Actions variable used by `Staging keep-alive`), normal releases skip staging
+  cleanly and deploy directly to production. Manual staging-only rehearsals
+  still require all 15 staging secrets.
+- Once `STAGING_ENABLED` is set to `true`, any missing staging secret stops the
+  release unless the time-limited owner override below is active.
 - The staging project does not answer (paused or unreachable), or
   `STAGING_FOUNDATION_SUPABASE_SECRET_KEY` is not a key of the staging project:
   the release fails before anything deploys.
