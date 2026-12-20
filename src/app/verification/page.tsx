@@ -2021,6 +2021,14 @@ export default function VerificationPage() {
             renderStepStatusNotice(true)}
           {idView.kind === "loading" && <IndependentCheckLoading blocked={idView.blocked} />}
           {idView.kind === "failed" && <IndependentCheckReadFailed onRetry={identityCheck.retry} />}
+          {idView.kind === "unavailable" && (
+            <StatusCallout tone="attention" role="status">
+              <p>The automatic ID check is temporarily unavailable. Please try again later.</p>
+              <Button variant="outline" size="sm" className="mt-2" onClick={identityCheck.retry}>
+                Check availability
+              </Button>
+            </StatusCallout>
+          )}
           {idView.kind === "manual" && idView.fallback && <AutomaticCheckFallbackNote />}
 
           {idOnNames && (

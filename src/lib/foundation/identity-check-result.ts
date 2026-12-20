@@ -15,7 +15,10 @@ import {
   FoundationVerificationError,
   verificationSecret,
 } from "./verification-runtime";
-import { processIdentityNumber } from "../domains/verification/identity-processing";
+import {
+  identityNumberFingerprint,
+  processIdentityNumber,
+} from "../domains/verification/identity-processing";
 import { isUnder18FromSaId, validateSaIdChecksum } from "../utils/sa-id-validation";
 import { detectMimeFromMagicBytes } from "../utils/file-validation";
 import { encryptData, decryptData } from "../utils/encryption";
@@ -84,6 +87,11 @@ const reserved = z.strictObject({
     network_hash: z.string().nullable(),
     device_kind: z.string().nullable(),
   }),
+});
+// Fully automatic checks have no local photo targets or owner data.
+const providerOnly = z.strictObject({
+  provider_only: z.literal(true),
+  start: z.strictObject({ first_name: z.string().min(1), last_name: z.string().min(1) }),
 });
 const stored = /^evidence\/[a-f0-9-]{36}\/[a-f0-9-]{36}$/;
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
@@ -172,17 +180,7 @@ export async function recordIdentityCheckResult(
 
   const document = decision.id_verifications?.[0];
   const face = decision.liveness_checks?.[0];
-  // Nothing a person could review.
-  if (outcome === "not_finished" || !document?.front_image || !face?.reference_image)
-    return complete({ outcome: "not_finished" });
-  // Only a valid adult South African ID number becomes a submission; anything
-  // else keeps nothing (the partner's copy is deleted at once).
-  const number = (document.personal_number ?? "").replace(/\s/g, "");
-  if (!/^\d{13}$/.test(number) || !validateSaIdChecksum(number))
-    return complete({ outcome: "not_finished", reasons: ["id_number_invalid"] });
-  if (isUnder18FromSaId(number) !== false)
-    return complete({ outcome: "not_finished", reasons: ["under_18"] });
-
+  if (outcome === "not_finished") return complete({ outcome });
   const begun = await service.rpc("begin_identity_check_evidence", {
     p_check: check,
     p_session_id: sessionId,
@@ -191,6 +189,38 @@ export async function recordIdentityCheckResult(
   // completion below answers or closes the check without evidence.
   if (begun.error?.code === "PT409") return complete({ outcome: "not_finished" });
   if (begun.error) throw new Error("Identity check evidence was not reserved");
+  const automatic = providerOnly.safeParse(begun.data);
+  const number = (document?.personal_number ?? "").replace(/\s/g, "");
+  const invalidNumber = !/^\d{13}$/.test(number) || !validateSaIdChecksum(number);
+  if (automatic.success) {
+    // A decline needs no identity data. In Review may still change at Didit.
+    if (outcome === "in_review") return { recorded: false, status: decision.status };
+    if (outcome === "declined") return complete({ outcome });
+    const reasons: Reason[] = [];
+    if (invalidNumber) reasons.push("id_number_invalid");
+    else if (isUnder18FromSaId(number) !== false) reasons.push("under_18");
+    if (document?.issuing_state !== "ZAF") reasons.push("document_not_accepted");
+    if (document && !namesMatch(automatic.data.start, document)) reasons.push("names_differ");
+    if (reasons.length) return complete({ outcome, reasons });
+    return complete({
+      outcome,
+      evidence: {
+        p_identity: {
+          fingerprint: identityNumberFingerprint(number, verificationSecret("HMAC_SECRET")),
+        },
+      },
+    });
+  }
+
+  // Staff-assisted checks need both photos.
+  if (!document?.front_image || !face?.reference_image)
+    return complete({ outcome: "not_finished" });
+  // Only a valid adult South African ID number becomes a submission; anything
+  // else keeps nothing (the partner's copy is deleted at once).
+  if (invalidNumber) return complete({ outcome: "not_finished", reasons: ["id_number_invalid"] });
+  if (isUnder18FromSaId(number) !== false)
+    return complete({ outcome: "not_finished", reasons: ["under_18"] });
+
   const targets = reserved.parse(begun.data);
   if (!stored.test(targets.id_front.object_key) || !stored.test(targets.selfie.object_key))
     throw new Error("Identity check evidence target changed");
@@ -199,7 +229,7 @@ export async function recordIdentityCheckResult(
   if (!namesMatch(start, document)) reasons.push("names_differ");
   if (document.issuing_state !== "ZAF") reasons.push("document_not_accepted");
   // The link was opened on another network or kind of device: the result
-  // goes to a person (or is declined, with "ask a person", when automatic).
+  // goes to a person on the staff-assisted route.
   // Every IP analysis the partner reports must match; none at all counts as moved.
   const analyses = decision.ip_analyses ?? [];
   if (analyses.length === 0 || analyses.some((seen) => sessionMoved(start, seen)))

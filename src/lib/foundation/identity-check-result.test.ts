@@ -141,6 +141,56 @@ describe("names (typed versus the ID)", () => {
   });
 });
 
+describe("fully automatic Didit decisions", () => {
+  const automatic = (input: Partial<DiditDecision>) => {
+    vi.mocked(fetchDiditDecision).mockResolvedValue(decision(input));
+    rpc.mockResolvedValueOnce({ data: { provider_only: true, start: names }, error: null });
+    return recordIdentityCheckResult(service, config, session);
+  };
+
+  it("records a matching approval without IP data, photo links or an encrypted number", async () => {
+    const document = { ...decision().id_verifications![0], front_image: null };
+    await automatic({ ip_analyses: [], id_verifications: [document], liveness_checks: [] });
+    expect(completion()).toEqual({
+      p_check: check,
+      p_session_id: session,
+      p_outcome: "approved",
+      p_reasons: [],
+      p_identity: { fingerprint: expect.stringMatching(/^[\w-]{43}$/) },
+    });
+    expect(fetchDiditImage).not.toHaveBeenCalled();
+    expect(putImmutableR2Bytes).not.toHaveBeenCalled();
+  });
+
+  it("waits for Didit and then handles a decline with no documents", async () => {
+    expect(await automatic({ status: "In Review" })).toEqual({
+      recorded: false,
+      status: "In Review",
+    });
+    expect(completion()).toBeUndefined();
+    await automatic({ status: "Declined", id_verifications: [], liveness_checks: [] });
+    expect(completion()).toEqual({
+      p_check: check,
+      p_session_id: session,
+      p_outcome: "declined",
+      p_reasons: [],
+    });
+    expect(fetchDiditImage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ personal_number: child }, "under_18"],
+    [{ personal_number: "123" }, "id_number_invalid"],
+    [{ issuing_state: "LSO" }, "document_not_accepted"],
+    [{ first_name: "Other" }, "names_differ"],
+  ] as const)("keeps eligibility checks for %o", async (changes, reason) => {
+    await automatic({ id_verifications: [{ ...decision().id_verifications![0], ...changes }] });
+    expect(completion().p_reasons).toEqual([reason]);
+    expect(completion().p_identity).toBeUndefined();
+    expect(fetchDiditImage).not.toHaveBeenCalled();
+  });
+});
+
 describe("recording a result", () => {
   it("records a clean pass with the photos, the encrypted number and exactly the start names", async () => {
     vi.mocked(fetchDiditDecision).mockResolvedValue(decision());
@@ -255,7 +305,7 @@ describe("recording a result", () => {
         p_outcome: "not_finished",
         p_reasons: reasons,
       });
-      expect(rpc).not.toHaveBeenCalledWith("begin_identity_check_evidence", expect.anything());
+      expect(putImmutableR2Bytes).not.toHaveBeenCalled();
     }
     expect(fetchDiditImage).not.toHaveBeenCalled();
   });

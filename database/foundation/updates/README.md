@@ -97,6 +97,18 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Fully automatic Didit checks, 20 December 2026
+
+Website-first after owner approval. Deploy the reader for both evidence
+responses, then apply `20261220150747_didit_automatic_routing.sql` immediately.
+Until the update is applied the previous routing remains in effect. Older
+readers reject the new response, so use a forward fix after activation.
+
+Fully automatic checks use a decision receipt and a one-way identity match code
+on approval. They do not reserve photos. Pauses and limits keep the manual
+camera closed in this mode. Existing completed checks are unchanged. Run
+`node scripts/test-foundation-didit-automatic.mjs` on the local replay.
+
 ## Internal helper permissions, 18 December 2026
 
 Apply first, after the preceding updates and owner approval. Run
@@ -10903,5 +10915,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (`internal.apply_frontend_post_command` and full production fingerprint match
   the replay through `20261219110927_pending_post_corrections.sql` except the
   known schema grant difference).
+- `20261220150747_didit_automatic_routing.sql`: pending
 
 <!-- applied-register:end -->

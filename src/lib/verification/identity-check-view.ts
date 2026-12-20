@@ -4,7 +4,7 @@
  *
  * The staff setting decides the route. On "manual" (the starting value) the
  * database answers route "manual" with reason "mode" and the step stays the
- * camera route members see today. A pause or the spending limit also answers
+ * camera route members see today. In staff-assisted mode a pause or the spending limit also answers
  * "manual" (reason "paused" or "limit"): the camera route, with one line
  * saying the automatic check isn't available right now (picture 08).
  */
@@ -79,6 +79,7 @@ export type IdentityCheckView =
   | { kind: "manual"; fallback: boolean }
   /** Picture 02: what the check asks, the consent tick, Start ID check. */
   | { kind: "start" }
+  | { kind: "unavailable" }
   /** Picture 02b: the check inside the page. */
   | { kind: "frame"; url: string }
   /** Picture 03: the photos are in, the result is on its way. */
@@ -131,6 +132,8 @@ export function identityCheckView(
 ): IdentityCheckView {
   if (!availability) return { kind: "manual", fallback: false };
   const automatic = availability.route === "automatic";
+  const unavailable =
+    automatic && (availability.reason === "paused" || availability.reason === "limit");
   const latest = availability.check ?? null;
   if (latest?.status === "started" && latest.session_url)
     return finished ? { kind: "checking" } : { kind: "frame", url: latest.session_url };
@@ -156,11 +159,12 @@ export function identityCheckView(
         reason,
         // Another attempt with a banned or already verified ID number is
         // declined again (and paid for): the member contacts support instead.
-        canRetry: automatic && reason !== "identity_blocked",
+        canRetry: automatic && !unavailable && reason !== "identity_blocked",
         canAsk,
         askBy: canAsk ? (latest.ask_person_until ?? null) : null,
       };
   }
+  if (unavailable) return { kind: "unavailable" };
   if (automatic) return { kind: "start" };
   return {
     kind: "manual",

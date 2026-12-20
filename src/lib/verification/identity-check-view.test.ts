@@ -28,6 +28,16 @@ describe("the ID step's view of the independent check", () => {
     expect(identityCheckView(route("manual", "limit"))).toEqual({ kind: "manual", fallback: true });
   });
 
+  it.each(["paused", "limit"])(
+    "keeps the camera closed when fully automatic checks hit %s",
+    (reason) => {
+      expect(identityCheckView(route("automatic", reason))).toEqual({ kind: "unavailable" });
+      expect(
+        identityCheckView(route("automatic", reason, { id, status: "declined" }))
+      ).toMatchObject({ kind: "declined", canRetry: false });
+    }
+  );
+
   it("offers the start screen on a Didit setting (02)", () => {
     expect(identityCheckView(route("automatic", null))).toEqual({ kind: "start" });
     expect(identityCheckView(route("automatic", null, { id, status: "not_finished" }))).toEqual({
