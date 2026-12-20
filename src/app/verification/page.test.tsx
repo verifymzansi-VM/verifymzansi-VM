@@ -1305,6 +1305,20 @@ describe("VerificationPage", () => {
       expect(screen.getByLabelText(/13-digit SA ID number/i)).toBeInTheDocument();
     });
 
+    it("keeps manual uploads closed until fully automatic checks resume", async () => {
+      statusResponse = phoneDone();
+      withAvailability(
+        { route: "automatic", reason: "paused", check: null },
+        { route: "automatic", reason: null, check: null }
+      );
+      render(<VerificationPage />);
+      const retry = await screen.findByRole("button", { name: "Check availability" });
+      expect(screen.queryByLabelText(/13-digit SA ID number/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Take test photo/i })).not.toBeInTheDocument();
+      fireEvent.click(retry);
+      expect(await screen.findByRole("button", { name: "Continue to the ID check" })).toBeTruthy();
+    });
+
     it("starts a check only after the consent tick, sending the consent with it", async () => {
       statusResponse = phoneDone();
       withAvailability({ route: "automatic", reason: null, check: null });
@@ -1321,7 +1335,7 @@ describe("VerificationPage", () => {
       });
       fireEvent.click(toCheck);
       const start = screen.getByRole("button", { name: /Start ID check/i });
-      expect(screen.getByText(/kept until 90 days after you close your account/i)).toBeTruthy();
+      expect(screen.getByText(/your photos stay with Didit/i)).toBeTruthy();
       expect(screen.getByText(/held in Ireland \(European Union\)/i)).toBeTruthy();
       expect(screen.getByRole("link", { name: /Verification Privacy Notice/i })).toHaveAttribute(
         "href",

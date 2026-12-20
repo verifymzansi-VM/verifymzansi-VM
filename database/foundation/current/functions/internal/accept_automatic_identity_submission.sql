@@ -12,7 +12,11 @@ begin
   if not found or not exists(select 1 from private.evidence_cases c
       join private.verification_current_submissions v on v.case_id=c.id and v.submission_id=s.id
       where c.id=s.case_id and c.status='open' and c.version=s.case_version)
-    or not internal.verification_artifacts_ready(s.id) then
+    or not (internal.verification_artifacts_ready(s.id)
+      or (s.recipe='didit-decision-v1' and exists(select from private.identity_checks k
+        where k.id=p_check and k.id=s.receipt_id and k.submission_id=s.id and k.owner_id=s.owner_id
+          and k.case_id=s.case_id and k.provider_only and k.status='approved' and k.session_id is not null
+          and cardinality(k.reasons)=0))) then
     raise exception 'reviewed submission changed' using errcode='PT409'; end if;
   insert into private.accepted_identity_facts(owner_id,submission_id,identity_hmac,reviewed_by,automatic_check_id)
     values(s.owner_id,s.id,s.identity_hmac,null,p_check) returning id into fact;

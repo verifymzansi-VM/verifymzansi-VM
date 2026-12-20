@@ -6711,6 +6711,30 @@
       ]
     },
     {
+      "id": "LIM-SQL-didit-decision-risk",
+      "title": "Maximum risk score for fully automatic identity acceptance",
+      "value": "<= 50",
+      "category": "range",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/complete_identity_check.sql",
+          "symbol": "internal.complete_identity_check",
+          "contains": "if risk>50 then found_reasons:=array_append(found_reasons,'high_risk'); end if;"
+        },
+        {
+          "file": "database/foundation/current/tables/private/verification_identity_submissions.sql",
+          "symbol": "private.verification_identity_submissions",
+          "contains": "constraint verification_identity_submissions_recipe_check CHECK (recipe = 'manual-id-selfie-v1'::text AND id_artifact_id IS NOT NULL AND selfie_artifact_id IS NOT NULL OR recipe = 'didit-decision-v1'::text AND id_artifact_id IS NULL AND selfie_artifact_id IS NULL AND number_erased_at IS NOT NULL AND risk_score <= 50)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-didit-automatic.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-F-review_identity_submission",
       "title": "internal.review_identity_submission",
       "value": "> 50",

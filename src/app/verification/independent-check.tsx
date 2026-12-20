@@ -330,8 +330,8 @@ export function IndependentCheckStart({
         <InfoRow icon={IdCard}>Photograph your SA ID with your camera</InfoRow>
         <InfoRow icon={ScanFace}>Record a short selfie video</InfoRow>
         <InfoRow icon={ShieldCheck}>
-          Didit gets no name, email or phone and deletes your ID photo after 1 month. Your selfie
-          and ID number are kept until 90 days after you close your account.
+          Didit deletes your ID photo within 30 days of the final decision. In fully automatic mode,
+          your photos stay with Didit. VerifyMzansi keeps a one-way code for a verified ID.
         </InfoRow>
       </ul>
       <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3">
@@ -560,8 +560,8 @@ export function IndependentCheckChecking({
         </>
       ) : (
         <p className="text-sm leading-6 text-muted-foreground">
-          We have your photos. This usually takes less than a minute, and this page updates by
-          itself.
+          Didit is checking your photos. This usually takes less than a minute, and this page
+          updates by itself.
         </p>
       )}
       <p className="text-xs leading-5 text-muted-foreground">
@@ -809,6 +809,15 @@ export function IndependentCheckDeclined({
                 Try the ID check again
               </Button>
             </section>
+          )}
+          {!view.canAsk && (
+            <p className="text-sm">
+              For help with this decision, contact{" "}
+              <a className="underline" href={`mailto:${SUPPORT_CONTACT_EMAIL}`}>
+                support
+              </a>
+              . Please don&apos;t send photos or your ID number.
+            </p>
           )}
           {view.canAsk && (
             <section className="space-y-3 rounded-2xl border border-border p-4">
