@@ -10916,7 +10916,15 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   (`internal.apply_frontend_post_command` and full production fingerprint match
   the replay through `20261219110927_pending_post_corrections.sql` except the
   known schema grant difference).
-- `20261220150747_didit_automatic_routing.sql`: pending
-- `20261220161215_didit_decision_notices.sql`: pending
+- `20261220150747_didit_automatic_routing.sql`: applied 2026-12-20 21:24 UTC;
+  applied together with the other 20 December Didit update after deployment. The
+  production catalogue matched the replay through
+  `20261220161215_didit_decision_notices.sql` except the known schema grant
+  difference.
+- `20261220161215_didit_decision_notices.sql`: applied 2026-12-20 21:24 UTC;
+  applied together with the other 20 December Didit update after deployment. The
+  production catalogue matched the replay through
+  `20261220161215_didit_decision_notices.sql` except the known schema grant
+  difference.
 
 <!-- applied-register:end -->
