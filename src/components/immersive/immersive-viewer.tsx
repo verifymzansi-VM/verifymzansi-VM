@@ -85,7 +85,6 @@ function PostSlide({
   slide,
   active,
   views,
-  onVideoView,
   tabsMode,
   analytics,
   navigation,
@@ -94,7 +93,6 @@ function PostSlide({
   slide: FeedSlide;
   active: boolean;
   views: number;
-  onVideoView: () => void;
   tabsMode: "split" | "tabs";
   analytics: boolean;
   navigation: React.ReactNode;
@@ -198,7 +196,6 @@ function PostSlide({
               mediaIndex={mediaIndex}
               onMediaIndexChange={changeMedia}
               autoplay={autoplay}
-              onVideoViewRecorded={onVideoView}
               analytics={analytics}
             />
           </div>
@@ -877,11 +874,6 @@ function ViewerContent({
                   slide={item.slide}
                   active={isActive}
                   views={item.slide.engagement.views + (viewCounts[item.slide.key] ?? 0)}
-                  onVideoView={() =>
-                    setViewCounts((counts) =>
-                      setBoundedRecord(counts, item.slide!.key, (counts[item.slide!.key] ?? 0) + 1)
-                    )
-                  }
                   tabsMode={tabsMode}
                   analytics={!preview}
                   navigation={

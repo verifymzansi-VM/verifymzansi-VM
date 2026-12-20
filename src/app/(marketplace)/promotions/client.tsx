@@ -587,10 +587,6 @@ export function PromotionsExplorer() {
       id={CATEGORY_LISTINGS_ID}
       className="container-page scroll-mt-36 py-8 space-y-7 lg:scroll-mt-24 lg:py-10"
     >
-      <AnalyticsImpressions
-        items={promotions.map((promotion) => ({ table: "promotions" as const, id: promotion.id }))}
-        surface="tourism_list"
-      />
       <PageHeader
         title="Tourism & Events"
         breadcrumbs={[{ label: "Home", href: "/" }, { label: "Tourism & Events" }]}
@@ -710,6 +706,14 @@ export function PromotionsExplorer() {
             </GridStateMessage>
           ) : (
             <>
+              <AnalyticsImpressions
+                items={gridItems.map((item) =>
+                  item.kind === "tourism"
+                    ? { table: "businesses" as const, id: item.business.id }
+                    : { table: "promotions" as const, id: item.promotion.id }
+                )}
+                surface="tourism_list"
+              />
               <div
                 id={panelId}
                 role="tabpanel"

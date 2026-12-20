@@ -5,8 +5,9 @@ import EventsPage from "./page";
 const { readCollection } = vi.hoisted(() => ({
   readCollection: vi.fn(),
 }));
-const { promotionCardSpy } = vi.hoisted(() => ({
+const { promotionCardSpy, impressionsSpy } = vi.hoisted(() => ({
   promotionCardSpy: vi.fn(),
+  impressionsSpy: vi.fn(),
 }));
 
 vi.mock("@/lib/foundation/marketplace-read", () => ({ readRestoredCollection: readCollection }));
@@ -39,6 +40,13 @@ vi.mock("@/components/listings/promotion-card", () => ({
 
 vi.mock("./past-events-accordion", () => ({
   PastEventsAccordion: () => <div>Past Events</div>,
+}));
+
+vi.mock("@/components/analytics/analytics-impressions", () => ({
+  AnalyticsImpressions: (props: unknown) => {
+    impressionsSpy(props);
+    return null;
+  },
 }));
 
 /** Upcoming events for the first read, ended events for the second. */
@@ -81,6 +89,10 @@ describe("EventsPage", () => {
     expect(card.logoUrl).toBe("https://example.com/event-logo.jpg");
     expect(card.businessName).toBeUndefined();
     expect(card.viewCount).toBeUndefined();
+    expect(impressionsSpy).toHaveBeenCalledWith({
+      items: [{ table: "promotions", id: "event-1" }],
+      surface: "events_list",
+    });
     expect(String(readCollection.mock.calls[0][2])).toBe("limit=48&event_order=start_asc");
     expect(String(readCollection.mock.calls[1][2])).toBe(
       "limit=24&event_state=ended&event_order=end_desc"

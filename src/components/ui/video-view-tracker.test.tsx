@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { VideoViewTracker } from "./video-view-tracker";
-import { resetContentViewQueueForTests } from "@/lib/views/content-views";
+import { resetContentViewQueueForTests, trackContentView } from "@/lib/views/content-views";
 
-const id = "00000000-0000-0000-0000-000000000123";
+const id = "00000000-0000-4000-8000-000000000123";
 const fetchMock = vi.fn();
 
 let now = Date.now();
@@ -24,7 +24,7 @@ function play(video: HTMLVideoElement, seconds: number, duration = 60) {
 
 async function flushQueue() {
   await act(async () => {
-    vi.advanceTimersByTime(1100);
+    await vi.advanceTimersByTimeAsync(1100);
   });
 }
 
@@ -62,101 +62,100 @@ describe("VideoViewTracker", () => {
     vi.restoreAllMocks();
   });
 
-  it("counts a view after 2 continuous seconds (MRC video standard)", async () => {
-    const onRecorded = vi.fn();
-    const { video } = renderVideo({ onRecorded });
-    play(video, 1);
+  it("does not send a plain 2-second card preview and never blocks a later page view", async () => {
+    const { video } = renderVideo();
+    play(video, 3, 60);
     await flushQueue();
     expect(fetchMock).not.toHaveBeenCalled();
-    play(video, 1);
+
+    const pageView = trackContentView({ type: "listing", id, source: "page", surface: "detail" });
     await flushQueue();
-    expect(sentEvents()).toEqual([
-      { type: "listing", id, source: "video", surface: "showroom:home", engaged: false },
-    ]);
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(onRecorded).toHaveBeenCalledTimes(1);
+    await expect(pageView).resolves.toBe(true);
+    expect(sentEvents()).toEqual([{ type: "listing", id, source: "page", surface: "detail" }]);
   });
 
-  it("restarts the 2 seconds after a pause, stall or seek", async () => {
+  it("does not credit paused, stalled, or sought jumps toward engaged time", async () => {
     const { video } = renderVideo();
-    play(video, 1);
+    play(video, 10, 120);
     fireEvent.pause(video);
-    play(video, 1);
+    now += 25_000;
     fireEvent.waiting(video);
-    play(video, 1);
     // Browsers update currentTime before firing "seeking".
-    video.currentTime = 40;
+    video.currentTime = 50;
     fireEvent.seeking(video);
-    play(video, 1);
+    play(video, 10, 120);
     await flushQueue();
     expect(fetchMock).not.toHaveBeenCalled();
-    play(video, 1);
+    play(video, 10, 120);
     await flushQueue();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentEvents()).toEqual([
+      { type: "listing", id, source: "video", surface: "showroom:home", engaged: true },
+    ]);
   });
 
   it("does not credit playback in a hidden tab", async () => {
     const visibility = vi.spyOn(document, "visibilityState", "get");
     visibility.mockReturnValue("hidden");
     const { video } = renderVideo();
-    play(video, 5);
+    play(video, 35, 60);
     await flushQueue();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("counts a short video once 97% of it has played", async () => {
+  it("sends an engaged signal once 90% of a short video has played", async () => {
     const { video } = renderVideo();
     Object.defineProperty(video, "paused", { configurable: true, value: false });
-    Object.defineProperty(video, "duration", { configurable: true, value: 1.5 });
+    Object.defineProperty(video, "duration", { configurable: true, value: 10 });
     fireEvent.playing(video);
-    now += 1000;
-    video.currentTime = 1;
-    fireEvent.timeUpdate(video);
+    for (let i = 0; i < 8; i++) {
+      now += 1000;
+      video.currentTime += 1;
+      fireEvent.timeUpdate(video);
+    }
     await flushQueue();
     expect(fetchMock).not.toHaveBeenCalled();
-    now += 500;
-    video.currentTime = 1.5;
-    fireEvent.ended(video);
+    now += 1000;
+    video.currentTime = 9;
+    fireEvent.timeUpdate(video);
     await flushQueue();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentEvents()).toEqual([
+      { type: "listing", id, source: "video", surface: "showroom:home", engaged: true },
+    ]);
   });
 
-  it("sends one engaged signal after 30 seconds, and one view per 30 minutes", async () => {
+  it("sends one engaged signal after 30 seconds, at most once per 30 minutes", async () => {
     const first = renderVideo();
     play(first.video, 31, 120);
     await flushQueue();
-    const events = sentEvents();
-    expect(events.filter((event) => !event.engaged)).toHaveLength(1);
-    expect(events.filter((event) => event.engaged)).toHaveLength(1);
+    expect(sentEvents()).toEqual([
+      { type: "listing", id, source: "video", surface: "showroom:home", engaged: true },
+    ]);
     first.unmount();
 
     const again = renderVideo();
     play(again.video, 31, 120);
     await flushQueue();
-    expect(sentEvents()).toHaveLength(2);
+    expect(sentEvents()).toHaveLength(1);
 
     now += 31 * 60 * 1000;
-    play(again.video, 3, 120);
+    play(again.video, 31, 120);
     await flushQueue();
-    expect(sentEvents()).toHaveLength(3);
+    expect(sentEvents()).toHaveLength(2);
   });
 
   it.each([
     ["listing", "listing"],
     ["mzansi-business", "business"],
     ["tourism-events", "promotion"],
-  ])("identifies %s cards from their link", async (path, type) => {
+  ])("identifies %s cards from their link", async (section, type) => {
     const { video } = renderVideo({
       targetId: undefined,
       targetType: undefined,
-      href: `/${path}/${id}`,
+      href: `/${section}/${id}`,
     });
-    play(video, 2);
+    play(video, 30, 60);
     await flushQueue();
-    expect(sentEvents()[0]).toMatchObject({ id, type });
+    expect(sentEvents()[0]).toMatchObject({ id, type, engaged: true });
   });
 
   it("uses the explicit target over an ambiguous tourism link", async () => {
@@ -165,14 +164,14 @@ describe("VideoViewTracker", () => {
       targetType: "business",
       href: `/tourism-events/${id}`,
     });
-    play(video, 2);
+    play(video, 30, 60);
     await flushQueue();
-    expect(sentEvents()[0]).toMatchObject({ id, type: "business" });
+    expect(sentEvents()[0]).toMatchObject({ id, type: "business", engaged: true });
   });
 
-  it("does not count review previews or placeholder cards", async () => {
-    play(renderVideo({ enabled: false }).video, 3);
-    play(renderVideo({ targetId: undefined, targetType: undefined, href: "#" }).video, 3);
+  it("does not track review previews or placeholder cards", async () => {
+    play(renderVideo({ enabled: false }).video, 35, 60);
+    play(renderVideo({ targetId: undefined, targetType: undefined, href: "#" }).video, 35, 60);
     await flushQueue();
     expect(fetchMock).not.toHaveBeenCalled();
   });

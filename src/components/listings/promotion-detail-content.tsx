@@ -522,7 +522,6 @@ export function PromotionDetailContent({
                     targetType="promotion"
                     surface="detail"
                     enabled={shouldTrackView}
-                    onRecorded={handleViewRecorded}
                   >
                     <ProfileVideoPlayer
                       ref={videoRef}
@@ -1271,7 +1270,6 @@ export function PromotionDetailContent({
         targetType="promotion"
         surface="lightbox"
         enabled={shouldTrackView}
-        onRecorded={handleViewRecorded}
       >
         <MediaLightbox
           items={mediaItems.map((m) => ({

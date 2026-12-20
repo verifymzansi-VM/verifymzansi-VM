@@ -2,15 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import type { FeedSlide } from "@/lib/feed/types";
-import { trackContentView } from "@/lib/views/content-views";
-
-/** A post counts as viewed after two continuous seconds on screen in the foreground. */
-const VIEW_DWELL_MS = 2000;
+import { trackContentViewAfterDwell } from "@/lib/views/content-views";
 
 /**
  * Records one page view for the post on screen (both viewers). Moving through
  * the post's own photos and videos never counts it again; a hidden tab pauses
- * the countdown.
+ * the countdown. If the visitor swipes away after 2 seconds while the request
+ * is in flight, the slide's count still updates while the viewer stays mounted.
  */
 export function useDwellView(
   slide: FeedSlide | undefined,
@@ -19,35 +17,29 @@ export function useDwellView(
 ) {
   // The latest callback, so a new one never restarts the countdown.
   const counted = useRef(onCounted);
+  const mounted = useRef(true);
   useEffect(() => {
     counted.current = onCounted;
   });
   useEffect(() => {
-    if (!slide || !surface) return;
-    let timer: number | null = null;
-    let cancelled = false;
-    const arm = () => {
-      if (timer) window.clearTimeout(timer);
-      timer = null;
-      if (document.visibilityState !== "visible") return;
-      timer = window.setTimeout(() => {
-        void trackContentView({
-          type: slide.targetType,
-          id: slide.id,
-          source: "page",
-          surface,
-        }).then((wasCounted) => {
-          if (wasCounted && !cancelled) counted.current(slide);
-        });
-        document.removeEventListener("visibilitychange", arm);
-      }, VIEW_DWELL_MS);
-    };
-    arm();
-    document.addEventListener("visibilitychange", arm);
+    mounted.current = true;
     return () => {
-      cancelled = true;
-      if (timer) window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", arm);
+      mounted.current = false;
     };
+  }, []);
+  useEffect(() => {
+    if (!slide || !surface) return;
+    return trackContentViewAfterDwell(
+      {
+        type: slide.targetType,
+        id: slide.id,
+        source: "page",
+        surface,
+      },
+      () => {
+        if (mounted.current) counted.current(slide);
+      },
+      { notifyAfterCancel: true }
+    );
   }, [slide, surface]);
 }

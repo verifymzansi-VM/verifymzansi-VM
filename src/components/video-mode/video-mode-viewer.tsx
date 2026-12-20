@@ -1133,15 +1133,6 @@ export function VideoModeViewer({
                     onPlayingChange={isActive ? setVideoPlaying : noop}
                     onUserPause={showControls}
                     onSoundBlocked={() => setMuted(true)}
-                    onVideoViewRecorded={() =>
-                      setViewCounts((counts) =>
-                        setBoundedRecord(
-                          counts,
-                          post.slide!.key,
-                          (counts[post.slide!.key] ?? 0) + 1
-                        )
-                      )
-                    }
                   />
                 ) : (
                   <LoadingPost failed={post.failed} onRetry={() => feed.retrySlide(post.id)} />
