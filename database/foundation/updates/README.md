@@ -195,7 +195,7 @@ the applied register for the production record.
 
 ## Every live post on Performance, email details and booking days, 16 December 2026
 
-`20261216180000_dashboard_reads_and_booking_days.sql` is pending (see the
+`20261216180000_dashboard_reads_and_booking_days.sql` is applied (see the
 applied register). Three replaced function bodies and one new internal function
 with no grant; no table, api command, argument or grant is added, removed or
 renamed (expand only).
@@ -10886,9 +10886,22 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   all three function bodies matched the update's, with owners and grants
   unchanged. The production fingerprint afterwards matched the full replay
   (except the known schema grant difference).
-- `20261216180000_dashboard_reads_and_booking_days.sql`: pending
-- `20261218161908_align_helper_permissions.sql`: pending
-
-- `20261219110927_pending_post_corrections.sql`: pending
+- `20261216180000_dashboard_reads_and_booking_days.sql`: applied 2026-12-20
+  01:25 UTC; verified applied in production via read-only catalogue capture
+  (`internal.is_sa_public_holiday` present, `internal.get_my_post_performance`
+  returns up to 500 posts, and full production fingerprint matches the replay
+  through `20261219110927_pending_post_corrections.sql` except the known schema
+  grant difference).
+- `20261218161908_align_helper_permissions.sql`: applied 2026-12-20 01:25 UTC;
+  verified applied in production via read-only catalogue capture (all four
+  internal helper functions have no `authenticated` execute grant, and full
+  production fingerprint matches the replay through
+  `20261219110927_pending_post_corrections.sql` except the known schema grant
+  difference).
+- `20261219110927_pending_post_corrections.sql`: applied 2026-12-20 01:25 UTC;
+  verified applied in production via read-only catalogue capture
+  (`internal.apply_frontend_post_command` and full production fingerprint match
+  the replay through `20261219110927_pending_post_corrections.sql` except the
+  known schema grant difference).
 
 <!-- applied-register:end -->
