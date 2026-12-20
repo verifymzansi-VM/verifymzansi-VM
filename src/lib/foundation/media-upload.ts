@@ -165,10 +165,11 @@ async function storePhotoVariants(
   objectKey: string,
   bytes: Uint8Array,
   width: number,
+  originalMime: string | undefined,
   write: typeof uploadToR2 | undefined
 ): Promise<void> {
   try {
-    const variants = await createPhotoVariants(objectKey, bytes, width);
+    const variants = await createPhotoVariants(objectKey, bytes, width, originalMime);
     const stored = await Promise.allSettled(
       variants.map((variant) =>
         write
@@ -187,7 +188,7 @@ async function storePhotoVariants(
       )
     );
     const saved = stored.filter((result) => result.status === "fulfilled").length;
-    const wanted = variantWidthsFor(width).length;
+    const wanted = variantWidthsFor(width, originalMime).length;
     if (saved < wanted) log.warn("Some photo display copies were not stored", { saved, wanted });
   } catch {
     log.warn("Photo display copies were not stored", { saved: 0 });
@@ -210,7 +211,8 @@ export async function storePhotoDisplayCopies(
   write?: typeof uploadToR2,
   skipExistsCheck = false
 ): Promise<void> {
-  const copyKeys = variantKeysFor(objectKey, width);
+  const originalMime = detectMimeFromMagicBytes(bytes) ?? undefined;
+  const copyKeys = variantKeysFor(objectKey, width, originalMime);
   const bucket = publicBucket(environment);
   if (
     copyKeys.length &&
@@ -219,7 +221,7 @@ export async function storePhotoDisplayCopies(
     (skipExistsCheck || (await copiesMissing(bucket, copyKeys)))
   ) {
     allowance.add(copyKeys.length);
-    await storePhotoVariants(bucket, objectKey, bytes, width, write);
+    await storePhotoVariants(bucket, objectKey, bytes, width, originalMime, write);
   }
 }
 

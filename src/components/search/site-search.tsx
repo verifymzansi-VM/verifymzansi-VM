@@ -1,7 +1,7 @@
 "use client";
 
 import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
-import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FilterOrganisation } from "@/hooks/use-filter-organisations";
 import Link from "next/link";
 import { ArrowRight, FileText, RotateCw, SearchX, SlidersHorizontal } from "lucide-react";
@@ -456,44 +456,6 @@ function NoResults({ query, hasFilters }: { query: string; hasFilters: boolean }
   );
 }
 
-function StreamedSearchResults({
-  initialPromise,
-  ...props
-}: {
-  initialPromise: Promise<InitialSearchAreaResult>;
-  source: Source;
-  query: string;
-  province?: string;
-  city?: string;
-  org?: string;
-  view: ResultsView;
-  onSummary?: (key: Source["key"], summary: SourceSummary) => void;
-  onSeeAll: () => void;
-}) {
-  const initialData = use(initialPromise);
-  return <SearchResults {...props} initialData={initialData} />;
-}
-
-function SearchAreaSkeleton({ source }: { source: Source }) {
-  return (
-    <section aria-busy="true" className="space-y-4">
-      <SectionHeading
-        id={`results-${source.key}-loading-title`}
-        label={source.label}
-        icon={source.icon}
-        tileClassName={source.tileClassName}
-      />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {Array.from({ length: PREVIEW_SIZE }).map((_, index) => (
-          <div key={index} className={PREVIEW_ITEM_CLASS[index]}>
-            <SearchResultCardSkeleton />
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export function SiteSearch({
   query,
   province = "",
@@ -501,7 +463,7 @@ export function SiteSearch({
   org = "",
   area,
   initialOrganisations,
-  initialPromises,
+  initialResults,
 }: {
   query: string;
   province?: string;
@@ -510,14 +472,22 @@ export function SiteSearch({
   /** Opens one area's tab instead of "All". */
   area?: SearchAreaKey;
   initialOrganisations?: FilterOrganisation[];
-  initialPromises?: Partial<Record<Source["key"], Promise<InitialSearchAreaResult>>>;
+  initialResults?: Partial<Record<Source["key"], InitialSearchAreaResult>>;
 }) {
   const resultsRef = useRef<HTMLDivElement>(null);
   const tabListRef = useRef<HTMLUListElement>(null);
   const [tab, setTab] = useState<SearchTab>(area ?? "all");
   // What the bar shows. Results use the applied filters from the URL (props).
   const [filters, setFilters] = useState<SearchFilters>({ province, city, org });
-  const [summaries, setSummaries] = useState<Partial<Record<Source["key"], SourceSummary>>>({});
+  const [summaries, setSummaries] = useState<Partial<Record<Source["key"], SourceSummary>>>(() => {
+    if (!initialResults) return {};
+    const seeded: Partial<Record<Source["key"], SourceSummary>> = {};
+    for (const source of SOURCES) {
+      const data = initialResults[source.key];
+      if (data) seeded[source.key] = data.error ? "error" : data.total;
+    }
+    return seeded;
+  });
   const handleSummary = useCallback((key: Source["key"], summary: SourceSummary) => {
     setSummaries((current) =>
       current[key] === summary ? current : { ...current, [key]: summary }
@@ -549,13 +519,8 @@ export function SiteSearch({
       : "error";
   const activeTab: SearchTab = tabs.some((item) => item.key === tab) ? tab : "all";
   const nothingFound = activeTab === "all" && counts.every((count) => count === 0);
-  // When server-streamed Suspense promises are present, each area streams into
-  // view independently without blocking on slower sibling areas. Client-only
-  // fallback preserves the single placeholder until every area has answered.
   const allWaiting =
-    !initialPromises &&
-    activeTab === "all" &&
-    sources.some((source) => (summaries[source.key] ?? null) === null);
+    activeTab === "all" && sources.some((source) => (summaries[source.key] ?? null) === null);
 
   // On phones the tabs scroll sideways: keep the open one in view.
   useEffect(() => {
@@ -706,47 +671,20 @@ export function SiteSearch({
             ) : null}
             {nothingFound ? <NoResults query={query} hasFilters={hasFilters} /> : null}
             <div hidden={allWaiting} className="space-y-8 sm:space-y-10">
-              {sources.map((source) => {
-                const areaPromise = initialPromises?.[source.key];
-                const areaKey = `${source.key}:${query}:${province}:${city}:${org}`;
-                if (areaPromise) {
-                  return (
-                    <Suspense
-                      key={areaKey}
-                      fallback={
-                        viewFor(source.key) === "hidden" ? null : (
-                          <SearchAreaSkeleton source={source} />
-                        )
-                      }
-                    >
-                      <StreamedSearchResults
-                        initialPromise={areaPromise}
-                        source={source}
-                        query={query}
-                        province={province || undefined}
-                        city={city || undefined}
-                        org={org || undefined}
-                        view={viewFor(source.key)}
-                        onSummary={handleSummary}
-                        onSeeAll={() => selectTab(source.key)}
-                      />
-                    </Suspense>
-                  );
-                }
-                return (
-                  <SearchResults
-                    key={areaKey}
-                    source={source}
-                    query={query}
-                    province={province || undefined}
-                    city={city || undefined}
-                    org={org || undefined}
-                    view={viewFor(source.key)}
-                    onSummary={handleSummary}
-                    onSeeAll={() => selectTab(source.key)}
-                  />
-                );
-              })}
+              {sources.map((source) => (
+                <SearchResults
+                  key={`${source.key}:${query}:${province}:${city}:${org}`}
+                  source={source}
+                  query={query}
+                  province={province || undefined}
+                  city={city || undefined}
+                  org={org || undefined}
+                  view={viewFor(source.key)}
+                  initialData={initialResults?.[source.key]}
+                  onSummary={handleSummary}
+                  onSeeAll={() => selectTab(source.key)}
+                />
+              ))}
               {pages.length ? (
                 <PageResults
                   pages={pages}

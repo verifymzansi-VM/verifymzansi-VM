@@ -8,6 +8,52 @@ export interface FilterOrganisation {
 }
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+let cachedOrganisations: { entries: FilterOrganisation[]; fetchedAt: number } | null = null;
+let inflightRequest: Promise<FilterOrganisation[]> | null = null;
+
+function readFreshCache(): FilterOrganisation[] | null {
+  if (!cachedOrganisations) return null;
+  if (Date.now() - cachedOrganisations.fetchedAt >= CACHE_TTL_MS) {
+    cachedOrganisations = null;
+    return null;
+  }
+  return cachedOrganisations.entries;
+}
+
+/** Seed the shared client cache from server-rendered data (e.g. /search SSR). */
+export function seedFilterOrganisations(entries: FilterOrganisation[]): void {
+  cachedOrganisations = { entries, fetchedAt: Date.now() };
+}
+
+/** Test-only reset for deterministic unit tests. */
+export function resetFilterOrganisationsCache(): void {
+  cachedOrganisations = null;
+  inflightRequest = null;
+}
+
+function fetchFilterOrganisationsOnce(): Promise<FilterOrganisation[]> {
+  const cached = readFreshCache();
+  if (cached) return Promise.resolve(cached);
+  if (inflightRequest) return inflightRequest;
+
+  inflightRequest = fetch("/api/organisations/search?purpose=filter")
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const data = (await res.json()) as { organisations?: FilterOrganisation[] };
+      const entries = (data.organisations ?? []).map(({ slug, name }) => ({ slug, name }));
+      cachedOrganisations = { entries, fetchedAt: Date.now() };
+      return entries;
+    })
+    .then((entries) => entries ?? [])
+    .catch(() => [])
+    .finally(() => {
+      inflightRequest = null;
+    });
+
+  return inflightRequest;
+}
 
 function subscribeDesktop(onChange: () => void) {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
@@ -27,8 +73,8 @@ function getDesktopServerSnapshot() {
 
 /**
  * Listed organisations for the "Business Sponsor" business filter, loaded on
- * demand. Shared by the desktop sidebar and the mobile filter drawer so both
- * offer the same list.
+ * demand and shared across mounts (sidebar, drawer, route transitions) via a
+ * 5-minute client cache so an empty directory is not re-fetched repeatedly.
  */
 export function useFilterOrganisations(
   enabled: boolean,
@@ -40,19 +86,19 @@ export function useFilterOrganisations(
     getDesktopSnapshot,
     getDesktopServerSnapshot
   );
-  const [organisations, setOrganisations] = useState<FilterOrganisation[]>([]);
+  const cachedNow = readFreshCache();
+  const [organisations, setOrganisations] = useState<FilterOrganisation[]>(() => cachedNow ?? []);
 
   const active = enabled && (!desktopOnly || isDesktop);
   useEffect(() => {
-    if (!active || organisations.length > 0) return;
-    const controller = new AbortController();
-    fetch("/api/organisations/search?purpose=filter", { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : { organisations: [] }))
-      .then((data: { organisations?: FilterOrganisation[] }) =>
-        setOrganisations((data.organisations ?? []).map(({ slug, name }) => ({ slug, name })))
-      )
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [active, organisations.length]);
-  return organisations;
+    if (!active || readFreshCache()) return;
+    let cancelled = false;
+    fetchFilterOrganisationsOnce().then((entries) => {
+      if (!cancelled) setOrganisations(entries);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [active]);
+  return cachedNow ?? organisations;
 }
