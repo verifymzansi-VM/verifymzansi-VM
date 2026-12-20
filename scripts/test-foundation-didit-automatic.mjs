@@ -147,6 +147,17 @@ try {
   );
   assert.equal(recorded.status, "with_staff");
   assert.equal(queue(), 2);
+  // LIM-SQL-didit-decision-risk. Supply the two boundary scores in this
+  // disposable replay after testing with the real assessment function.
+  mode("automatic");
+  for (const score of [50, 51]) {
+    q(`create or replace function internal.assess_identity_upload(p_owner uuid,p_fingerprint text,
+      p_document_sha256 text,p_selfie_sha256 text) returns jsonb language sql stable
+      set search_path to 'pg_catalog' as $test$ select jsonb_build_object('risk_score',${score}) $test$;`);
+    const c = startWithSession(namedMember("boundary-" + score));
+    assert.equal(decide(c, "approved", fp()).status, score === 50 ? "approved" : "declined");
+  }
+  assert.equal(queue(), 2);
   console.log("PASS Didit-only decisions, eligibility, replay, limits and staff-assisted queue");
 } finally {
   database.stop();
