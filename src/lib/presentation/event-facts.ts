@@ -1,3 +1,4 @@
+import { eventEndIso } from "@/lib/forms/event-time";
 import { EVENT_AGE_RESTRICTIONS, EVENT_TYPES } from "@/lib/constants/categories";
 import { humanizeKey } from "@/lib/presentation/listing-facts";
 import { formatSaLongDate } from "@/lib/utils/format";
@@ -60,11 +61,14 @@ export function buildEventCalendarUrl(event: {
   venueName?: string | null;
   location: Array<string | null | undefined>;
 }): string | null {
-  const calendarStart = event.start_date ? toGoogleCalendarDate(event.start_date) : null;
+  if (!event.start_date) return null;
+  const calendarStart = toGoogleCalendarDate(event.start_date);
   if (!calendarStart) return null;
-  const calendarEnd = event.end_date ? toGoogleCalendarDate(event.end_date) : null;
+  const end = eventEndIso(event.start_date, event.end_date);
+  if (!end || Date.parse(end) <= Date.parse(event.start_date)) return null;
+  const calendarEnd = toGoogleCalendarDate(end);
   const location = [event.venueName, ...event.location].filter(Boolean).join(", ");
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&dates=${calendarStart}/${calendarEnd ?? calendarStart}&details=${encodeURIComponent(event.description?.slice(0, 500) ?? "")}&location=${encodeURIComponent(location)}`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&dates=${calendarStart}/${calendarEnd}&details=${encodeURIComponent(event.description?.slice(0, 500) ?? "")}&location=${encodeURIComponent(location)}`;
 }
 
 const SA_DAY_PARTS = new Intl.DateTimeFormat("en-ZA", {

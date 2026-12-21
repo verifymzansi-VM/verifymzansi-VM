@@ -1,3 +1,4 @@
+import { tourismProfile, visibleTourismDetails } from "@/lib/forms/tourism-profile";
 import { mapPinHref } from "@/lib/utils/map-pin";
 import { eventPrompts } from "@/lib/constants/categories";
 /**
@@ -493,7 +494,12 @@ export function presentBusinessSlide(
   const inTourismSection = isTourism || isTourismBusinessRecord(business);
   const kind = inTourismSection ? ("tourism" as const) : ("business" as const);
   const href = canonicalHref(kind, business.id);
-  const details = (business.category_details ?? {}) as Record<string, unknown>;
+  const rawDetails = (business.category_details ?? {}) as Record<string, unknown>;
+  const activity =
+    business.subcategory ||
+    (typeof rawDetails.subcategory === "string" ? rawDetails.subcategory : "");
+  const profile = tourismProfile(activity);
+  const details = isTourism ? visibleTourismDetails(activity, rawDetails) : rawDetails;
   const deliveryAvailable = hasBusinessDeliveryAvailable(
     business.delivery_options,
     business.business_details
@@ -519,7 +525,7 @@ export function presentBusinessSlide(
     typeof businessDetails.order_url === "string" ? businessDetails.order_url : null;
   const bookingUrl =
     typeof details.booking_url === "string" ? externalLink(details.booking_url) : null;
-  // Home businesses never publish a map pin to their home.
+  // A public pin is independent of street-address visibility.
   const mapUrl = mapPinHref(business.map_directions);
   const profileFacts = getBusinessProfileFacts(business, { includeLanguages: !isTourism });
   const verificationFacts = getBusinessVerificationFacts(business);
@@ -633,7 +639,7 @@ export function presentBusinessSlide(
     ? {
         type: "text",
         id: "about",
-        title: isTourism ? "About the stay" : "About",
+        title: isTourism ? profile.about : "About",
         body: business.description,
         clamp: true,
       }
@@ -643,7 +649,7 @@ export function presentBusinessSlide(
         {
           type: "facts",
           id: "glance",
-          title: "Stay details",
+          title: profile.details,
           facts: stay.facts.filter((fact) => fact !== stayPrice),
         },
         { type: "facts", id: "registration", title: "Registration", facts: verificationFacts },
@@ -681,8 +687,13 @@ export function presentBusinessSlide(
         { type: "contact", id: "contact" },
         hours ? { type: "hours", id: "hours", title: "Opening hours", hours } : null,
         { type: "rows", id: "location", title: "Location", rows: addressRows },
-        { type: "rows", id: "access", title: "Getting here", rows: accessRows },
-        { type: "rows", id: "policies", title: "Policies and house rules", rows: stay.rules },
+        { type: "rows", id: "access", title: profile.access, rows: accessRows },
+        {
+          type: "rows",
+          id: "policies",
+          title: profile.policies,
+          rows: stay.rules,
+        },
         ...stay.notes.map((note): FeedSection => ({
           type: "text",
           id: `note-${note.label}`,

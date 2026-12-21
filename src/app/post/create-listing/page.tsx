@@ -1717,7 +1717,7 @@ function CreateListingForm() {
 
                     <PostFormSection
                       title="Where is it?"
-                      description="Your street address stays private."
+                      description="Your street address stays private. Any location pin you add is public."
                     >
                       <LocationSelector
                         value={locationValue}

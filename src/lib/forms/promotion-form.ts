@@ -1,3 +1,5 @@
+import { eventEndIso, eventTimeToIso } from "./event-time";
+
 export interface PromotionFormValues {
   priceZar: string;
   startDate: string;
@@ -34,12 +36,25 @@ export function validatePromotionForm(values: PromotionFormValues): Record<strin
   }
 
   if (values.startDate && values.endDate) {
-    const start = new Date(values.startDate);
-    const end = new Date(values.endDate);
-    if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end < start) {
-      errors.end_date = "End date must be on or after the start date.";
+    const start = new Date(eventTimeToIso(values.startDate));
+    const end = new Date(eventEndIso(values.startDate, values.endDate));
+    if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end <= start) {
+      errors.end_date = values.endDate.includes("T")
+        ? "The event must end after it starts."
+        : "End date must be on or after the start date.";
     }
   }
 
   return errors;
+}
+
+export function ticketTierProblem(tiers: { name: string; price_cents: number | null }[]) {
+  if (tiers.some((t) => !t.name.trim() || t.name.trim().length > 80))
+    return "Give each ticket tier a name of up to 80 characters or remove it.";
+  if (
+    tiers.some(
+      (t) => t.price_cents != null && (!Number.isSafeInteger(t.price_cents) || t.price_cents < 0)
+    )
+  )
+    return "Enter a valid ticket tier price of R0 or more.";
 }
