@@ -2,8 +2,8 @@
 .app-launch {
   display: none;
 }
-@media (display-mode: standalone) and (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
-  .app-launch {
+@media (prefers-reduced-motion: no-preference) {
+  html[data-vm-launch] .app-launch {
     position: fixed;
     inset: 0;
     display: grid;
@@ -14,29 +14,31 @@
     color: #072f26;
     animation: vm-launch-out 0.23s ease-in 0.68s both;
   }
-  .app-launch > div {
+  html[data-vm-launch] .app-launch > div {
     display: grid;
     justify-items: center;
     gap: 16px;
   }
-  .app-launch > div > span {
+  html[data-vm-launch] .app-launch > div > span {
     width: clamp(86px, 24vw, 126px);
     aspect-ratio: 1;
     background: center/contain no-repeat url("/icons/icon-256.png?v=20260924");
+    --vm-launch-opacity: 1;
     animation: vm-launch-in 0.58s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
-  .app-launch strong {
+  html[data-vm-launch] .app-launch strong {
     font-size: 1.45rem;
+    line-height: 28px;
     letter-spacing: -0.045em;
     animation: vm-launch-in 0.45s ease-out 0.12s both;
   }
-  .app-launch strong span {
+  html[data-vm-launch] .app-launch strong span {
     color: #087653;
   }
 }
 @keyframes vm-launch-in {
   from {
-    opacity: 0;
+    opacity: var(--vm-launch-opacity, 0);
     transform: translateY(8px) scale(0.91);
   }
   70% {

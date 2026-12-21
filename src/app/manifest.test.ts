@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import manifest from "./manifest";
+import phoneScreens from "@/lib/phone-screens.json";
 
 function publicPath(src: string) {
   return join(process.cwd(), "public", src.split("?")[0]);
@@ -12,6 +13,20 @@ describe("web app manifest", () => {
 
   it("identifies the app and keeps it scoped to the whole site", () => {
     expect(m).toMatchObject({ id: "/", start_url: "/", scope: "/", display: "standalone" });
+  });
+
+  it("matches the launch canvas and provides exact iPhone pixel sizes in both orientations", async () => {
+    const sharp = (await import("sharp")).default;
+    expect(m.background_color).toBe("#ffffff");
+    for (const [w, h, dpr] of phoneScreens) {
+      for (const [width, height] of [
+        [w * dpr, h * dpr],
+        [h * dpr, w * dpr],
+      ]) {
+        const file = publicPath(`/icons/startup/${width}x${height}.png`);
+        expect(await sharp(file).metadata()).toMatchObject({ width, height, format: "png" });
+      }
+    }
   });
 
   it("ships installable icons that exist on disk", () => {
