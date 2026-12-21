@@ -1,3 +1,5 @@
+import { mapPinHref } from "@/lib/utils/map-pin";
+import { eventPrompts } from "@/lib/constants/categories";
 /**
  * Public slide builders for the desktop viewer. Pure: they take rows the server
  * already loaded and decide what each vertical shows, and where. Anything not
@@ -18,6 +20,10 @@ import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
 import { getListingConditionLabel } from "@/lib/constants/listing-condition";
 import { canonicalHref } from "@/lib/feed/refs";
 import {
+  followLink,
+  orderedActions,
+  AREA_ACTIONS,
+  mainActionAvailable,
   mainActionLabel,
   readMainAction,
   shownMainAction,
@@ -132,6 +138,21 @@ function externalLink(href: string | null | undefined): string | null {
  * (resolveMainAction), with the link it opens. Video mode always has one
  * when the post can be reached at all (shownMainAction).
  */
+function feedActions(
+  area: PostArea,
+  category: string | null | undefined,
+  chosen: unknown,
+  order: unknown,
+  channels: MainActionChannels
+) {
+  const mainAction = feedMainAction(area, category, chosen, channels);
+  const available = AREA_ACTIONS[area].filter((a) => mainActionAvailable(a, channels));
+  const otherActions = orderedActions(mainAction?.action ?? null, order, available)
+    .slice(1)
+    .map((a) => feedMainAction(area, category, a, channels))
+    .filter((a): a is FeedMainAction => !!a);
+  return { mainAction, otherActions };
+}
 function feedMainAction(
   area: PostArea,
   category: string | null | undefined,
@@ -141,6 +162,7 @@ function feedMainAction(
   const action = shownMainAction(area, category, chosen, channels);
   if (!action) return null;
   const links: Partial<Record<string, string | null | undefined>> = {
+    follow: channels.followUrl,
     website: channels.website,
     booking: channels.bookingUrl,
     order: channels.orderUrl,
@@ -265,7 +287,7 @@ export function presentListingSlide(
       showMessageButton: true,
       cta: null,
     },
-    mainAction: feedMainAction("market", listing.category, listing.primary_action, {
+    ...feedActions("market", listing.category, listing.primary_action, listing.action_order, {
       contactMethods: [
         ...(revealable.phone ? ["call"] : []),
         ...(revealable.whatsapp ? ["whatsapp"] : []),
@@ -275,8 +297,7 @@ export function presentListingSlide(
     }),
     engagement,
     website: externalLink(listing.website),
-    // The listing form has no map link, so there is no location button.
-    mapUrl: null,
+    mapUrl: mapPinHref(listing.map_directions),
     left: sections(
       {
         type: "facts",
@@ -297,6 +318,35 @@ export function presentListingSlide(
     ),
     right: sections(
       { type: "contact", id: "contact" },
+      {
+        type: "links",
+        id: "market-links",
+        title: "Links",
+        links: [
+          ...(externalLink(listing.website)
+            ? [
+                {
+                  label: "Visit website",
+                  icon: "web" as const,
+                  href: externalLink(listing.website)!,
+                },
+              ]
+            : []),
+          ...Object.entries(listing.social_links ?? {}).flatMap(([platform, url]) => {
+            const href = externalLink(url);
+            return href
+              ? [
+                  {
+                    platform,
+                    label: SOCIAL_LABELS[platform] ?? humanizeKey(platform),
+                    icon: "social" as const,
+                    href,
+                  },
+                ]
+              : [];
+          }),
+        ],
+      },
       // The street address is private (the form promises it); only the area shows.
       { type: "rows", id: "breakdown", title: "Full listing breakdown", rows: facts.slice(6) },
       { type: "safety", id: "safety" }
@@ -468,10 +518,9 @@ export function presentBusinessSlide(
   const savedOrderUrl =
     typeof businessDetails.order_url === "string" ? businessDetails.order_url : null;
   const bookingUrl =
-    isTourism && typeof details.booking_url === "string" ? externalLink(details.booking_url) : null;
+    typeof details.booking_url === "string" ? externalLink(details.booking_url) : null;
   // Home businesses never publish a map pin to their home.
-  const mapUrl =
-    business.business_type === "home_business" ? null : externalLink(business.map_directions);
+  const mapUrl = mapPinHref(business.map_directions);
   const profileFacts = getBusinessProfileFacts(business, { includeLanguages: !isTourism });
   const verificationFacts = getBusinessVerificationFacts(business);
   const starRating =
@@ -490,9 +539,15 @@ export function presentBusinessSlide(
       !shownPlace.includes(row.value.toLowerCase())
   );
   const deliversTo = typeDetails.lists.some((list) => list.label === "Delivers to");
-  const orderUrl = externalLink(typeDetails.orderUrl);
+  const orderUrl = externalLink(chosen.orderUrl ?? typeDetails.orderUrl);
   const links: FeedLink[] = (
     [
+      ...(chosen.appStoreUrl
+        ? [{ label: "App Store", icon: "web", href: chosen.appStoreUrl }]
+        : []),
+      ...(chosen.playStoreUrl
+        ? [{ label: "Google Play", icon: "web", href: chosen.playStoreUrl }]
+        : []),
       orderUrl && orderUrl !== website
         ? { label: "Order online", href: orderUrl, icon: "web" as const }
         : null,
@@ -731,10 +786,11 @@ export function presentBusinessSlide(
         ? { label: ctaConfig?.primaryCta ?? "Book now", href: bookingUrl, icon: "booking" }
         : null,
     },
-    mainAction: feedMainAction(
+    ...feedActions(
       isTourism ? "tourism" : "business",
       business.category,
       chosen.action,
+      details.action_order,
       {
         contactMethods: [
           ...(business.phone || business.contact_available?.phone ? ["call"] : []),
@@ -742,6 +798,7 @@ export function presentBusinessSlide(
           ...(acceptsInboxEnquiries(business.category_details) ? ["form"] : []),
         ],
         website,
+        followUrl: followLink(details, business.social_links),
         // Any business's booking page (salons and clinics book), as on its page.
         bookingUrl:
           typeof details.booking_url === "string" ? externalLink(details.booking_url) : null,
@@ -781,11 +838,15 @@ function ticketFigure(promotion: PromotionDetailRecord, tiers: TicketTier[]) {
     const lowest = Math.min(...prices);
     return { value: tiers.length > 1 ? `From ${formatZARShort(lowest)}` : formatZARShort(lowest) };
   }
-  if (tiers.length > 0) return { value: "Free entry" };
+  if (tiers.length > 0 || promotion.price_cents === 0) return { value: "Free entry" };
   if (promotion.price_cents != null && promotion.price_cents > 0) {
     return {
       value: formatZARShort(promotion.price_cents),
-      note: promotion.price_negotiable ? "Negotiable" : undefined,
+      note: promotion.price_negotiable
+        ? "Negotiable"
+        : promotion.event_details?.event_type
+          ? "per " + eventPrompts(promotion.event_details.event_type).unit
+          : undefined,
     };
   }
   return null;
@@ -963,7 +1024,7 @@ export function presentEventSlide(
       showMessageButton: methods.includes("form") || methods.includes("in_app"),
       cta: ticketsUrl ? { label: "Get tickets", href: ticketsUrl, icon: "tickets" } : null,
     },
-    mainAction: feedMainAction("events", null, details.primary_action, {
+    ...feedActions("events", null, details.primary_action, details.action_order, {
       contactMethods: [
         ...(revealable.phone ? ["call"] : []),
         ...(revealable.whatsapp ? ["whatsapp"] : []),
@@ -974,7 +1035,7 @@ export function presentEventSlide(
     }),
     engagement,
     website: externalLink(details.website),
-    mapUrl: externalLink(details.map_directions),
+    mapUrl: mapPinHref(details.map_directions),
     // When, where and the event type are already in the headline above.
     left: sections(
       {

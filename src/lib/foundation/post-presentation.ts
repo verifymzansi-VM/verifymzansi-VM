@@ -70,6 +70,7 @@ export function presentedFormFields(frontend: FrontendPostPresentation | undefin
     "website",
     "social_links",
     "primary_action",
+    "action_order",
     "services_offered",
     "service_areas",
     "business_details",

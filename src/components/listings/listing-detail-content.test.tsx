@@ -206,7 +206,8 @@ describe("ListingDetailContent", () => {
           location_province: "KwaZulu-Natal",
           location_city: "Richards Bay",
           location_suburb: null,
-          location_address: null,
+          location_address: "Private seller address",
+          map_directions: "https://maps.app.goo.gl/venue",
           contact_methods: ["call"],
           created_at: new Date().toISOString(),
         }}
@@ -225,6 +226,11 @@ describe("ListingDetailContent", () => {
     expect(container.querySelector('article[data-layout-mode="review"]')).toBeTruthy();
     expect(screen.queryByTestId("contact-actions")).toBeNull();
     expect(screen.getByText("Preview mode")).toBeTruthy();
+    expect(screen.queryByText("Private seller address")).toBeNull();
+    expect(screen.getByText("Open location pin").closest("a")).toHaveAttribute(
+      "href",
+      "https://maps.app.goo.gl/venue"
+    );
   });
 
   it("shows the brand logo as the seller avatar, through the media proxy", () => {

@@ -151,12 +151,16 @@ vi.mock("@/components/post/post-form-scaffold", () => ({
   ),
   PostFormScaffold: ({
     children,
+    fullPreview,
+    aside,
     footer,
     error,
     errorAction,
     notice,
   }: {
     children: React.ReactNode;
+    fullPreview?: React.ReactNode;
+    aside?: React.ReactNode;
     footer?: React.ReactNode;
     error?: string | null;
     errorAction?: React.ReactNode;
@@ -167,6 +171,8 @@ vi.mock("@/components/post/post-form-scaffold", () => ({
       {error ? <div>{error}</div> : null}
       {errorAction}
       {children}
+      {aside}
+      {fullPreview}
       {footer}
     </div>
   ),
@@ -616,10 +622,10 @@ describe("CreateTourismPage type switch behavior", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.change(screen.getByLabelText("Booking link (Optional)"), {
       target: { value: "https:// www.booking.co.za" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     fireEvent.click(screen.getByRole("switch", { name: "Call" }));
     fireEvent.click(screen.getByRole("switch", { name: "Contact form" }));
@@ -671,7 +677,7 @@ describe("CreateTourismPage type switch behavior", () => {
     expectFoundationPostFields(body);
   });
 
-  it("keeps the address private by default, fills the profile number and saves SA details for an attraction", async () => {
+  it("keeps the address private by default, accepts separate numbers and a public pin for an attraction", async () => {
     (fetchWithRetry as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -694,8 +700,9 @@ describe("CreateTourismPage type switch behavior", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText("TGCSA Grading"), { target: { value: "4_star" } });
-    fireEvent.change(screen.getByLabelText(/^Minimum stay/), { target: { value: "2" } });
+    expect(screen.queryByLabelText("TGCSA Grading")).toBeNull();
+    expect(screen.queryByLabelText(/^Minimum stay/)).toBeNull();
+    expect(screen.getByLabelText("Price is")).toHaveValue("entry");
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     // Call uses the verified account number (shown masked); nothing is typed.
@@ -713,10 +720,11 @@ describe("CreateTourismPage type switch behavior", () => {
     fireEvent.change(screen.getByLabelText("Street address"), {
       target: { value: "8115 Vilakazi Street" },
     });
-    // Without "Show my exact visitor address publicly" there is no map pin to add.
-    expect(
-      screen.queryByLabelText("Location pin (Google Maps link) (Optional)")
-    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Location pin (Google Maps link) (Optional)"), {
+      target: { value: "https://maps.app.goo.gl/museum" },
+    });
+    fireEvent.change(screen.getByLabelText("Call number"), { target: { value: "0111234567" } });
+    fireEvent.change(screen.getByLabelText("WhatsApp number"), { target: { value: "0831234567" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
@@ -732,13 +740,13 @@ describe("CreateTourismPage type switch behavior", () => {
     const businessCall = fetchMock.mock.calls.find(([input]) => input === "/api/businesses");
     const body = JSON.parse(String(businessCall?.[1]?.body));
     expect(body.category_details.customer_access.publishAddress).toBe(false);
-    expect(body.map_directions).toBeUndefined();
+    expect(body.map_directions).toBe("https://maps.app.goo.gl/museum");
+    expect(body.publicPin).toBe(true);
     expect(body).not.toHaveProperty("email");
-    expect(body.phone).toBe("0821234567");
-    expect(body.whatsapp).toBe("0821234567");
+    expect(body.postNumbers).toEqual({ phone: "0111234567", whatsapp: "0831234567" });
     expect(body.contact_methods).toEqual(["form", "call", "whatsapp"]);
-    expect(body.category_details.tgcsa_grading).toBe("4_star");
-    expect(body.category_details.minimum_stay_nights).toBe(2);
+    expect(body.category_details.tgcsa_grading).toBeUndefined();
+    expect(body.category_details.minimum_stay_nights).toBeUndefined();
   });
 
   it("allows event submit with video only", async () => {
@@ -1384,7 +1392,7 @@ describe("CreateTourismPage type switch behavior", () => {
     fireEvent.click(screen.getByRole("button", { name: /Submit for review/i }));
   }
 
-  it("folds optional stay details, asks for a From price and stay sizes, and saves them", async () => {
+  it("shows optional stay details, asks for a From price and stay sizes, and saves them", async () => {
     acceptEverySubmit();
     startTourismBusiness("guest_house_bnb");
     await termsLoaded();
@@ -1393,11 +1401,8 @@ describe("CreateTourismPage type switch behavior", () => {
     expect(screen.queryByLabelText(/Price range/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Official star grading/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("TGCSA Grading")).toBeInTheDocument();
-    // Optional inputs sit under a closed "More details (optional)".
-    const more = screen.getByText("More details (optional)").closest("details");
-    expect(more).not.toHaveAttribute("open");
-    expect(more).toContainElement(screen.getByLabelText("Booking link (Optional)"));
-    expect(more).not.toContainElement(screen.getByLabelText("Price (Optional)"));
+    expect(screen.getByText("More details (optional)").closest("details")).toBeNull();
+    expect(screen.queryByLabelText("Booking link (Optional)")).toBeNull();
     // At most one "Help me choose" per topic.
     const helps = screen.getAllByRole("button", { name: /^Help with/ });
     const topics = helps.map((button) => button.getAttribute("aria-label"));

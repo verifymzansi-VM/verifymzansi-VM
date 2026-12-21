@@ -309,7 +309,7 @@ describe("EditBusinessPage", () => {
     expect(businessLayoutRouterSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({ layoutMode: "review" })
     );
-    expect(screen.getByText("Nomsa Home Studio")).toBeInTheDocument();
+    expect(screen.getByTestId("layout-router")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
 
@@ -326,11 +326,10 @@ describe("EditBusinessPage", () => {
     expect(mockPush).toHaveBeenCalledWith(
       "/dashboard/listings?area=MZANSI_BUSINESS&updated=business&review=pending"
     );
-    // Home businesses do not publish their address, so the server would drop the pin anyway.
+    // A previously private pin needs an explicit opt-in.
     expect(payload.map_directions).toBeUndefined();
-    expect(
-      screen.getByText(/A location pin is only shown when you publish your address/)
-    ).toBeInTheDocument();
+    expect(payload.publicPin).toBe(false);
+    expect(screen.getByPlaceholderText(/maps.app.goo.gl/)).toHaveValue("");
     expect(payload.business_details).toMatchObject({
       type: "home_business",
       service_suburb: "Noordwyk",

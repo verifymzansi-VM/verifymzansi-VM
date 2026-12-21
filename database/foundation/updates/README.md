@@ -97,6 +97,15 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Listing buttons and contact choices, 20 December 2026
+
+After owner approval and the preceding pending updates, apply this update before
+the posting forms. It keeps custom numbers private until a visitor requests an
+enabled channel on an eligible post. Existing posts continue to use the verified
+number. A public map pin can be shared separately from a private street address
+only with the new explicit flag. Revert the website first if needed and use a
+forward fix for the database.
+
 ## Fully automatic Didit checks, 20 December 2026
 
 Website-first after owner approval. Deploy the reader for both evidence
@@ -10918,5 +10927,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   known schema grant difference).
 - `20261220150747_didit_automatic_routing.sql`: pending
 - `20261220161215_didit_decision_notices.sql`: pending
+- `20261220222500_listing_buttons_and_contacts.sql`: pending
 
 <!-- applied-register:end -->

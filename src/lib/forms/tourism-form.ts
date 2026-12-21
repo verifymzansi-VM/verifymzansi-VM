@@ -1,3 +1,4 @@
+import { mapPinHref, MAP_PIN_ERROR } from "@/lib/utils/map-pin";
 import { TOURISM_PRICE_MAX_RAND } from "./business-category-details";
 import type {
   TourismCategorySpecificFormFields,
@@ -175,9 +176,6 @@ function validateStep1Tourism(v: TourismFormValues, errors: Record<string, strin
   }
 
   // Booking URL (all groups)
-  if (v.bookingUrl.trim() && !isValidUserEnteredUrl(v.bookingUrl)) {
-    errors.bookingUrl = "Enter a valid booking URL.";
-  }
 
   // Tours & Safaris (Group C)
   if (group === "C") {
@@ -243,10 +241,6 @@ function validateStep1Event(v: TourismFormValues, errors: Record<string, string>
     }
   }
 
-  if (v.ticketsUrl.trim() && !isValidUserEnteredUrl(v.ticketsUrl)) {
-    errors.ticketsUrl = "Enter a valid ticketing URL.";
-  }
-
   if (v.doorsOpen && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.doorsOpen)) {
     errors.doorsOpen = "Choose a doors-open time.";
   }
@@ -271,9 +265,8 @@ function validateStep2(v: TourismFormValues, errors: Record<string, string>) {
   ) {
     const methods = v.joinMethods ?? [];
     if (methods.length === 0) errors.joinMethods = "Choose at least one way visitors join you.";
-    if (methods.includes("venue") && !v.locationAddress?.trim()) {
-      errors.locationAddress =
-        "Add the address where visitors find you, or deselect the venue option.";
+    if (methods.includes("venue") && !v.locationAddress?.trim() && !v.mapDirections?.trim()) {
+      errors.locationAddress = "Add a venue pin or address, or deselect the venue option.";
     }
     if (methods.includes("meeting_point") && !v.meetingPoint?.trim()) {
       errors.meetingPoint =
@@ -292,6 +285,21 @@ function validateStep2(v: TourismFormValues, errors: Record<string, string>) {
     errors.contactMethods = "Verify a number on your account to use Call or WhatsApp.";
   }
 
+  if (
+    v.listingType === "tourism_business" &&
+    v.bookingUrl.trim() &&
+    !isValidUserEnteredUrl(v.bookingUrl)
+  ) {
+    errors.bookingUrl = "Enter a valid booking URL.";
+  }
+  if (
+    v.listingType === "event" &&
+    Number(v.priceZar) > 0 &&
+    v.ticketsUrl.trim() &&
+    !isValidUserEnteredUrl(v.ticketsUrl)
+  ) {
+    errors.ticketsUrl = "Enter a valid ticketing URL.";
+  }
   validateOnlinePresence(v, errors);
 }
 
@@ -301,8 +309,8 @@ function validateOnlinePresence(v: TourismFormValues, errors: Record<string, str
     errors.website = "Enter a valid website URL.";
   }
 
-  if (v.mapDirections?.trim() && !isValidUserEnteredUrl(v.mapDirections)) {
-    errors.mapDirections = "Enter a valid map link, e.g. a Google Maps share link.";
+  if (v.mapDirections?.trim() && !mapPinHref(v.mapDirections)) {
+    errors.mapDirections = MAP_PIN_ERROR;
   }
 
   const socialFields: Array<[keyof TourismFormValues, string]> = [

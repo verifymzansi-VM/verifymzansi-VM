@@ -8,7 +8,9 @@ import {
 import type { z } from "zod";
 
 import { bookingUrlSchema, type businessSchema } from "@/lib/validations/business-unified";
-import { cleanMainActionDetails } from "@/lib/business/main-action";
+import { tourismFieldVisible, tourismRates } from "./business-category-details";
+import { TOURISM_SUBCATEGORY_FIELD_GROUPS } from "../constants/categories";
+import { cleanMainActionDetails, followLink } from "@/lib/business/main-action";
 
 type BusinessMutationInput = z.infer<typeof businessSchema>;
 
@@ -44,6 +46,19 @@ export function buildBusinessMutationPayload(
     data.category_details
   );
   const categoryDetails: Record<string, unknown> = { ...clientDetails };
+  if (data.category === "tourism_hospitality" && data.subcategory) {
+    const group = TOURISM_SUBCATEGORY_FIELD_GROUPS[data.subcategory] ?? "";
+    for (const key of Object.keys(categoryDetails))
+      if (!tourismFieldVisible(group, key)) delete categoryDetails[key];
+    if (
+      categoryDetails.price_unit &&
+      !tourismRates(group, data.subcategory).some(
+        (rate) => rate.value === categoryDetails.price_unit
+      )
+    )
+      delete categoryDetails.price_unit;
+    categoryDetails.subcategory = data.subcategory;
+  }
   if (data.contact_methods) categoryDetails.contact_methods = data.contact_methods;
   // Every business may link its booking page; only some categories list it as a detail field.
   const bookingUrl = bookingUrlSchema.safeParse(data.category_details?.booking_url);
@@ -64,6 +79,7 @@ export function buildBusinessMutationPayload(
       {
         contactMethods: data.contact_methods ?? [],
         website: data.website,
+        followUrl: followLink(data.category_details, data.social_links),
         bookingUrl:
           typeof categoryDetails.booking_url === "string" ? categoryDetails.booking_url : null,
       },

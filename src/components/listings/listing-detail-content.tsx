@@ -25,7 +25,7 @@ import { getListingConditionLabel } from "@/lib/constants/listing-condition";
 import { ErrorBoundary } from "@/components/shared/error-boundary";
 import { MainActionBar } from "@/components/listings/main-action-bar";
 import { listingContactConfig } from "@/components/listings/contact-action-configs";
-import { resolveMainAction } from "@/lib/business/main-action";
+import { shownMainAction } from "@/lib/business/main-action";
 import {
   buildListingFacts,
   describeListingPrice,
@@ -39,7 +39,7 @@ import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import type { AccountVerificationStatus } from "@/types/enums";
 import { placeLine } from "@/lib/utils/place-line";
 import { POST_MEDIA_FIRST_SCREEN_HEIGHT } from "@/components/listings/poster-caption";
-import { PostTopLinks } from "@/components/listings/post-links";
+import { DirectionsLink, PostTopLinks } from "@/components/listings/post-links";
 import {
   JOB_SAFETY_LINE,
   MEET_SAFELY_LINE,
@@ -75,6 +75,8 @@ export interface ListingDetailRecord {
   website?: string | null;
   social_links?: Record<string, string | null | undefined> | null;
   /** The seller's main button (presentation primary_action). */
+  map_directions?: string | null;
+  action_order?: unknown;
   primary_action?: string | null;
   media_width?: number | null;
   media_height?: number | null;
@@ -270,7 +272,7 @@ export function ListingDetailContent({
       : null;
   // The seller's main button, else WhatsApp (the Market default) when the
   // listing offers it. Contacts count only where visitors may use them.
-  const mainAction = resolveMainAction("market", listing.category, listing.primary_action, {
+  const mainAction = shownMainAction("market", listing.category, listing.primary_action, {
     contactMethods: showContactActions ? (listing.contact_methods ?? []) : [],
     website: listing.website,
   });
@@ -423,6 +425,7 @@ export function ListingDetailContent({
                 </span>
               </div>
 
+              <DirectionsLink url={listing.map_directions} />
               {/* The seller's links, under the title: on a phone's first screen. */}
               <PostTopLinks
                 className="flex justify-center lg:justify-start [&>ul]:justify-center lg:[&>ul]:justify-start"
@@ -474,10 +477,7 @@ export function ListingDetailContent({
               </p>
             ) : null}
 
-            {(listing.location_province ||
-              listing.location_city ||
-              listing.location_suburb ||
-              listing.location_address) && (
+            {(listing.location_province || listing.location_city || listing.location_suburb) && (
               <Card className="surface-card elev-sm">
                 <CardContent className="space-y-3 p-5">
                   <div className="flex items-center gap-2">
@@ -493,9 +493,6 @@ export function ListingDetailContent({
                       <p className="text-xs text-muted-foreground">Listed location</p>
                     </div>
                   </div>
-                  {listing.location_address ? (
-                    <p className="text-sm text-muted-foreground">{listing.location_address}</p>
-                  ) : null}
                 </CardContent>
               </Card>
             )}
@@ -522,12 +519,6 @@ export function ListingDetailContent({
                 {deliveryInQuickFacts ? null : meetSafely}
               </CardContent>
             </Card>
-          ) : null}
-
-          {similarListingsSlot !== undefined ? (
-            similarListingsSlot
-          ) : showSimilarListings ? (
-            <SimilarListingsSection similarItems={similarItems} similarSellers={similarSellers} />
           ) : null}
         </div>
 
@@ -671,18 +662,29 @@ export function ListingDetailContent({
             </CardContent>
           </Card>
         </div>
+        <div className="lg:col-span-full">
+          {" "}
+          {similarListingsSlot !== undefined ? (
+            similarListingsSlot
+          ) : showSimilarListings ? (
+            <SimilarListingsSection similarItems={similarItems} similarSellers={similarSellers} />
+          ) : null}
+        </div>
       </article>
 
       {showStickyBar ? (
         <MainActionBar
           action={mainAction}
+          actionOrder={listing.action_order}
           who="seller"
           phone={canCall ? sellerPhone : null}
           whatsapp={canWhatsapp ? sellerWhatsappUrl : null}
           revealable={revealable}
           contact={listingContactConfig(listing.id, listing.title)}
           enquiry={
-            showContactActions && listing.contact_methods?.includes("form")
+            showContactActions &&
+            (listing.contact_methods?.includes("form") ||
+              listing.contact_methods?.includes("in_app"))
               ? listingContactConfig(listing.id, listing.title)
               : null
           }

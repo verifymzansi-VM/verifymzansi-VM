@@ -18,7 +18,12 @@ import { contactPhone, whatsappLink } from "@/lib/utils/contact-links";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
 import { cn } from "@/lib/utils";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
-import type { MainAction } from "@/lib/business/main-action";
+import {
+  AREA_ACTIONS,
+  orderedActions,
+  followLink,
+  type MainAction,
+} from "@/lib/business/main-action";
 import { ReachSheet, useReachOwner } from "@/components/contact/reach-owner";
 
 interface StickyContactBarProps {
@@ -182,75 +187,45 @@ export function StickyContactBar({
         )}
       />
     ) : null;
-  /** Call and WhatsApp (or the reveal, or the enquiry form when there is no number). */
-  const contactButtons = (style: (kind: "call" | "whatsapp") => string): ReactNode[] => {
-    const both = [callButton(style("call")), whatsappButton(style("whatsapp"))];
-    return both.some(Boolean) ? both : [enquiryButton(style("call"))];
+  const follow = webHref(followLink(business.category_details, business.social_links));
+  const actions: Partial<Record<MainAction, (style: string) => ReactNode>> = {
+    booking: bookingButton,
+    call: callButton,
+    whatsapp: whatsappButton,
+    enquiry: enquiryButton,
+    website: (style) =>
+      websiteHref &&
+      link(websiteHref, <Globe className="h-4 w-4" aria-hidden />, "Visit website", style),
+    order: (style) =>
+      orderHref &&
+      link(
+        orderHref,
+        <ShoppingBag className="h-4 w-4" aria-hidden />,
+        "Order online",
+        style,
+        "order_click"
+      ),
+    app: (style) =>
+      appHref &&
+      link(
+        appHref,
+        <Smartphone className="h-4 w-4" aria-hidden />,
+        "Get the app",
+        style,
+        "app_click"
+      ),
+    follow: (style) =>
+      follow &&
+      link(follow, <Globe className="h-4 w-4" aria-hidden />, "Follow us", style, "social_click"),
   };
-
-  let buttons: ReactNode[] = [];
-  switch (mainAction) {
-    case "booking":
-    case "website":
-    case "order":
-    case "app": {
-      const main =
-        mainAction === "booking"
-          ? bookingButton(FILLED)
-          : mainAction === "order"
-            ? orderHref &&
-              link(
-                orderHref,
-                <ShoppingBag className="h-4 w-4" aria-hidden="true" />,
-                "Order online",
-                FILLED,
-                "order_click"
-              )
-            : mainAction === "website"
-              ? websiteHref &&
-                link(
-                  websiteHref,
-                  <Globe className="h-4 w-4" aria-hidden="true" />,
-                  "Visit website",
-                  FILLED
-                )
-              : appHref &&
-                link(
-                  appHref,
-                  <Smartphone className="h-4 w-4" aria-hidden="true" />,
-                  "Get the app",
-                  FILLED,
-                  "app_click"
-                );
-      if (main) buttons = [main, ...contactButtons(() => OUTLINED)];
-      break;
-    }
-    case "call": {
-      const main = callButton(FILLED);
-      if (main) buttons = [main, whatsappButton(OUTLINED)];
-      break;
-    }
-    case "whatsapp": {
-      const main = whatsappButton(WHATSAPP);
-      if (main) buttons = [main, callButton(OUTLINED)];
-      break;
-    }
-    case "enquiry": {
-      const main = enquiryButton(FILLED);
-      if (main) buttons = [main, callButton(OUTLINED), whatsappButton(OUTLINED)];
-      break;
-    }
-  }
-  if (!buttons.some(Boolean)) {
-    // No choice, or the chosen button cannot work: a booking page is the
-    // filled button, then the contact options.
-    const secondary = Boolean(bookingHref);
-    buttons = [
-      bookingButton(FILLED),
-      ...contactButtons((kind) => (secondary ? OUTLINED : kind === "whatsapp" ? WHATSAPP : FILLED)),
-    ];
-  }
-
+  const options =
+    mainAction && actions[mainAction]?.(OUTLINED)
+      ? AREA_ACTIONS[business.category === "tourism_hospitality" ? "tourism" : "business"]
+      : (Object.keys(actions) as MainAction[]);
+  const enabled = options.filter((k) => actions[k]?.(OUTLINED));
+  const buttons = orderedActions(mainAction, business.category_details?.action_order, enabled).map(
+    (a, i) => actions[a]?.(i ? OUTLINED : a === "whatsapp" ? WHATSAPP : FILLED)
+  );
   if (!buttons.some(Boolean)) return null;
   return (
     <>

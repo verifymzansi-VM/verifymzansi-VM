@@ -78,6 +78,7 @@ const ownedFields = {
     .max(100),
   frontend: frontendPostPresentationSchema,
   contacts: z.strictObject({
+    custom: z.array(z.enum(["call", "whatsapp"])).optional(),
     phone: z.string().nullable().optional(),
     whatsapp: z.string().nullable().optional(),
   }),
@@ -148,7 +149,10 @@ export function restoredOwnerPostRow(post: RestoredOwnerPost, owner: string) {
     title: post.content.title ?? "",
     business_name: post.content.title ?? "",
     description: post.content.description ?? "",
-    category: post.category,
+    category:
+      post.kind === "event" && typeof post.frontend.data.category_label === "string"
+        ? post.frontend.data.category_label
+        : post.category,
     category_key: post.kind === "event" ? null : post.category,
     subcategory: post.activity,
     business_type: post.business_type,
@@ -197,6 +201,11 @@ export function restoredOwnerPostRow(post: RestoredOwnerPost, owner: string) {
     focal_x: videos[0]?.focal_x ?? images[0]?.focal_x ?? 0.5,
     focal_y: videos[0]?.focal_y ?? images[0]?.focal_y ?? 0.5,
     contact_methods: post.contact_channels ?? businessChannels,
+    publicPin: post.frontend.data.public_pin === true,
+    postNumbers: {
+      phone: post.contacts.custom?.includes("call") ? post.contacts.phone : "",
+      whatsapp: post.contacts.custom?.includes("whatsapp") ? post.contacts.whatsapp : "",
+    },
     phone: post.contacts.phone ?? null,
     whatsapp: post.contacts.whatsapp ?? null,
     email: null,

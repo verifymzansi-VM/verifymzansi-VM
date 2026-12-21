@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  followLink,
   AREA_ACTIONS,
+  orderedActions,
   cleanMainActionDetails,
   defaultMainAction,
   isAreaAction,
@@ -148,6 +150,7 @@ describe("per-area choices", () => {
       "booking",
       "order",
       "app",
+      "follow",
     ]);
     expect(AREA_ACTIONS.tourism[0]).toBe("booking");
     expect(AREA_ACTIONS.events[0]).toBe("tickets");
@@ -228,4 +231,36 @@ describe("readMainAction", () => {
     });
     expect(readMainAction(null).action).toBeNull();
   });
+});
+
+it("keeps chosen positions and replaces disabled or duplicate actions", () => {
+  const options = ["whatsapp", "call", "booking", "website"] as const;
+  expect(orderedActions("website", ["whatsapp", "booking"], options)).toEqual([
+    "website",
+    "whatsapp",
+    "booking",
+  ]);
+  expect(orderedActions("whatsapp", ["booking", "call"], options)).toEqual([
+    "whatsapp",
+    "booking",
+    "call",
+  ]);
+  expect(orderedActions("call", ["call", "website"], options)).toEqual([
+    "call",
+    "whatsapp",
+    "website",
+  ]);
+  expect(orderedActions("website", ["booking", "call"], ["whatsapp", "call"])).toEqual([
+    "whatsapp",
+    "call",
+  ]);
+});
+
+it("uses the selected social network for Follow us", () => {
+  const page = { follow_network: "instagram" };
+  expect(followLink(page, { instagram: "www.instagram.com/studio" })).toBe(
+    "https://www.instagram.com/studio"
+  );
+  expect(followLink(page, { instagram: "https://www.example.org/studio" })).toBeNull();
+  expect(followLink(page, { facebook: "https://facebook.com/studio" })).toBeNull();
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import "@/styles/viewer.css";
+import { ClassicSuppressionProvider } from "./classic-suppression";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -82,6 +83,7 @@ function slideStyle(offset: number, reducedMotion: boolean) {
 /* ─────────────────────────── One post ─────────────────────────── */
 
 function PostSlide({
+  preview = false,
   slide,
   active,
   views,
@@ -97,6 +99,7 @@ function PostSlide({
   analytics: boolean;
   navigation: React.ReactNode;
   /** Light/dark and close, at the top of the column beside the video. */
+  preview?: boolean;
   controls: React.ReactNode;
 }) {
   const [mediaIndex, setMediaIndex] = useState(0);
@@ -111,7 +114,7 @@ function PostSlide({
 
   // Left and right move through photos when the visitor is not typing or in the player.
   useEffect(() => {
-    if (!active || slide.media.length === 0) return;
+    if (preview || !active || slide.media.length === 0) return;
     function onKey(event: KeyboardEvent) {
       if (event.defaultPrevented || isTypingTarget(event.target) || overlayOpen()) return;
       if (insidePanel(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -126,7 +129,7 @@ function PostSlide({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, slide.media.length]);
+  }, [preview, active, slide.media.length]);
 
   const overview = (
     <>
@@ -195,17 +198,17 @@ function PostSlide({
               active={active}
               mediaIndex={mediaIndex}
               onMediaIndexChange={changeMedia}
-              autoplay={autoplay}
+              autoplay={autoplay && !preview}
               analytics={analytics}
             />
           </div>
-          <div className="viewer-rail flex shrink-0 flex-col items-center gap-3">
+          <div inert={preview} className="viewer-rail flex shrink-0 flex-col items-center gap-3">
             {controls}
             {navigation}
             <ImmersiveActionRail
               slide={slide}
               views={views}
-              active={active}
+              active={active && !preview}
               analytics={analytics}
             />
           </div>
@@ -1019,5 +1022,57 @@ export function ImmersiveViewer(props: React.ComponentProps<typeof ViewerContent
     <ViewerAppearanceProvider>
       <ViewerContent {...props} />
     </ViewerAppearanceProvider>
+  );
+}
+
+/** One embedded post. No feed navigation, global shortcuts or engagement writes. */
+export function DraftSlide({ slide }: { slide: FeedSlide }) {
+  const host = useRef<HTMLDivElement>(null);
+  const tabsMode = useSyncExternalStore(subscribeLayout, layoutSnapshot, () => "tabs" as const);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const element = host.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) =>
+      setZoom(Math.min(1, entry.contentRect.width / Math.max(window.innerWidth, 1024)))
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={host}
+      className="min-w-0"
+      onClickCapture={(event) => {
+        const el = event.target as HTMLElement;
+        if (
+          el.closest(
+            "a,[data-contact-action],.viewer-rail,[data-feed-panel] button:not([aria-expanded])"
+          )
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      <div
+        data-viewer-theme="light"
+        style={{ zoom }}
+        className="draft-slide bg-[var(--viewer-background)] text-[var(--viewer-foreground)]"
+      >
+        <ClassicSuppressionProvider value={() => true}>
+          <PostSlide
+            slide={slide}
+            preview
+            active
+            views={0}
+            analytics={false}
+            tabsMode={tabsMode}
+            navigation={<ProfileNavigation go={() => {}} canPrevious canNext />}
+            controls={<ViewerQuickControls onClose={() => {}} />}
+          />
+        </ClassicSuppressionProvider>
+      </div>
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import "@/styles/app-launch.css";
 import type { Metadata, Viewport } from "next";
 import { AcquisitionCapture } from "@/components/analytics/acquisition-capture";
 import { cookies, headers } from "next/headers";
@@ -303,6 +304,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {csrfToken ? <meta name="csrf-token" content={csrfToken} /> : null}
       </head>
       <body className="min-h-screen antialiased">
+        <div className="app-launch" aria-hidden="true">
+          <div>
+            <span />
+            <strong>
+              Verify<span>Mzansi</span>
+            </strong>
+          </div>
+        </div>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: TURBOPACK_NAME_POLYFILL }} />
         {shouldResetAuthCache ? (
           <script nonce={nonce} dangerouslySetInnerHTML={{ __html: AUTH_SW_CACHE_RESET }} />

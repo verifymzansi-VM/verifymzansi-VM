@@ -209,7 +209,12 @@ test.describe("showroom to contact the seller", () => {
     const saved = enquiryCount(post.id);
 
     await openPostFromShowroom(page, post);
-    await page.getByRole("button", { name: "Send an enquiry" }).filter({ visible: true }).click();
+    // Mobile also offers the same action in the sticky bar. Exercise the contact card.
+    const contact = (page.viewportSize()?.width ?? 1280) < 768 ? page.locator("#contact") : page;
+    await contact
+      .getByRole("button", { name: "Send an enquiry" })
+      .filter({ visible: true })
+      .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "Send a Message" })).toBeVisible();
     // A new reply address per run keeps reruns inside the database's flood

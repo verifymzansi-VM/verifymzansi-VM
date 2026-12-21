@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { Fragment, type ReactNode, useState, useCallback, useEffect, useRef } from "react";
+import type { MainAction } from "@/lib/business/main-action";
 import { Phone, Share2, Flag, Loader2, CheckCircle, Check, type LucideIcon } from "lucide-react";
 import { WhatsAppBrandIcon } from "@/components/icons/social-brand-icons";
 
@@ -53,6 +54,8 @@ type ContentContactActionsProps = {
    * social links), so this card never says there are no contact details.
    */
   hasOtherContact?: boolean;
+  ranked?: MainAction[];
+  links?: Partial<Record<MainAction, ReactNode>>;
 };
 
 export function ContentContactActions(props: ContentContactActionsProps) {
@@ -74,6 +77,8 @@ function ContactActionsForTarget({
   showShare = true,
   revealable = null,
   hasOtherContact = false,
+  ranked,
+  links,
 }: ContentContactActionsProps) {
   // The quiet anti-spam check runs once the card is near the screen, so a tap
   // on WhatsApp or Call opens the chat or the dialer straight away.
@@ -208,11 +213,15 @@ function ContactActionsForTarget({
   const { rememberOpener: rememberReportOpener, onCloseAutoFocus: returnFocusFromReport } =
     useDialogReturnFocus();
 
-  return (
-    <>
-      <div ref={actionsRef} className="space-y-2">
+  const first = ranked?.[0];
+  const buttons: Partial<Record<MainAction, ReactNode>> = {
+    ...links,
+    whatsapp: (
+      <>
+        {" "}
         {canReveal && revealable?.whatsapp ? (
           <Button
+            variant={first ? (first === "whatsapp" ? "default" : "outline") : "default"}
             className="w-full gap-2"
             size="lg"
             onClick={() => reach.reach("whatsapp")}
@@ -228,9 +237,34 @@ function ContactActionsForTarget({
             WhatsApp
           </Button>
         ) : null}
+        {whatsappUrl && (
+          <Button
+            variant={first === "whatsapp" ? "default" : "outline"}
+            className="w-full gap-2"
+            size="lg"
+            asChild
+          >
+            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer nofollow ugc">
+              <WhatsAppBrandIcon className="h-4 w-4 shrink-0" />
+              WhatsApp{whatsappNumberShown && whatsapp ? ` ${whatsapp}` : ""}
+            </a>
+          </Button>
+        )}
+      </>
+    ),
+    call: (
+      <>
         {canReveal && revealable?.phone ? (
           <Button
-            variant={revealable.whatsapp ? "outline" : "default"}
+            variant={
+              first
+                ? first === "call"
+                  ? "default"
+                  : "outline"
+                : revealable.whatsapp
+                  ? "outline"
+                  : "default"
+            }
             className="w-full gap-2"
             size="lg"
             onClick={() => reach.reach("call")}
@@ -246,27 +280,45 @@ function ContactActionsForTarget({
             Call
           </Button>
         ) : null}
-        {reach.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {reach.error}
-          </p>
-        )}
-        {whatsappUrl && (
-          <Button variant="outline" className="w-full gap-2" size="lg" asChild>
-            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer nofollow ugc">
-              <WhatsAppBrandIcon className="h-4 w-4 shrink-0" />
-              WhatsApp{whatsappNumberShown && whatsapp ? ` ${whatsapp}` : ""}
-            </a>
-          </Button>
-        )}
-
         {showPhoneButton && phoneNumber && (
-          <Button variant="outline" className="w-full gap-2" size="lg" asChild>
+          <Button
+            variant={first === "call" ? "default" : "outline"}
+            className="w-full gap-2"
+            size="lg"
+            asChild
+          >
             <a href={`tel:${phoneNumber}`}>
               <Phone className="h-4 w-4" />{" "}
               {landline ? `Call (landline) ${landline}` : `Call ${phoneNumber}`}
             </a>
           </Button>
+        )}
+      </>
+    ),
+    enquiry: showMessageButton ? (
+      <ContentEnquiryAction
+        config={config}
+        primary={
+          first
+            ? first === "enquiry"
+            : !canReveal && !whatsappUrl && !(showPhoneButton && phoneNumber)
+        }
+      >
+        <MessageIcon className="h-4 w-4" />
+      </ContentEnquiryAction>
+    ) : null,
+  };
+  const order = [...new Set([...(ranked ?? []), ...(Object.keys(buttons) as MainAction[])])];
+  return (
+    <>
+      <div ref={actionsRef} className="space-y-2">
+        {order.map((key) => (
+          <Fragment key={key}>{buttons[key]}</Fragment>
+        ))}
+        {reach.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {reach.error}
+          </p>
         )}
 
         {!canReveal &&
@@ -279,15 +331,6 @@ function ContactActionsForTarget({
           <p className="text-sm text-muted-foreground">
             {showMessageButton ? "No number shared. Send an enquiry instead." : "No number shared."}
           </p>
-        ) : null}
-
-        {showMessageButton ? (
-          <ContentEnquiryAction
-            config={config}
-            primary={!canReveal && !whatsappUrl && !(showPhoneButton && phoneNumber)}
-          >
-            <MessageIcon className="h-4 w-4" />
-          </ContentEnquiryAction>
         ) : null}
       </div>
 

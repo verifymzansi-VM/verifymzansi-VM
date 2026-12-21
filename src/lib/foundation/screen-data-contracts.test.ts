@@ -221,6 +221,28 @@ describe("restored screen data contracts (canned backend data)", () => {
 
   it("owner post: the owner's posts keep their contract", () => {
     expectContract(OWNER_POST_CONTRACT, restoredOwnerPostRow(ownerPost, owner));
+    const edited = restoredOwnerPostRow(
+      {
+        ...ownerPost,
+        contacts: { phone: "+27111234567", whatsapp: "+27821234567", custom: ["call"] },
+        frontend: {
+          data: { primary_action: "call", action_order: ["whatsapp", "enquiry"], public_pin: true },
+          media: [],
+        },
+      },
+      owner
+    );
+    expectContract(OWNER_POST_CONTRACT, edited);
+    expect(edited).toMatchObject({
+      postNumbers: { phone: "+27111234567", whatsapp: "" },
+      publicPin: true,
+      primary_action: "call",
+      action_order: ["whatsapp", "enquiry"],
+    });
+    const visitor = restoredPublicRow(core);
+    expect(visitor).not.toHaveProperty("publicPin");
+    expect(visitor).not.toHaveProperty("postNumbers");
+    expect(visitor).toMatchObject({ phone: null, whatsapp: null });
   });
 
   it("account profile and dashboard profile keep their contracts", () => {

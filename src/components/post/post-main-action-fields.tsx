@@ -1,10 +1,11 @@
 "use client";
 
-import { MessageSquare, Phone } from "lucide-react";
-import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { Input } from "@/components/ui/input";
 import { PostLabel } from "@/components/post/post-label";
 import {
+  followLink,
+  orderedActions,
+  readOrder,
   AREA_ACTIONS,
   isAreaAction,
   mainActionAvailable,
@@ -32,10 +33,13 @@ const ACTION_HELP: Record<MainAction, string> = {
   booking: "Opens your booking page.",
   order: "Opens your online ordering page or menu.",
   app: "Opens your app in the App Store or Google Play, depending on the phone.",
+  follow: "Opens your selected social page.",
   tickets: "Opens the page where people buy tickets.",
 };
 
 export type MainActionValues = {
+  actionOrder?: (MainAction | null)[];
+  followNetwork?: string;
   primaryAction: MainAction | null;
   /** Business only: the extra links some main buttons use. */
   appStoreUrl: string;
@@ -53,11 +57,17 @@ export const EMPTY_MAIN_ACTION: MainActionValues = {
 type FieldKey = "primary_action" | "app_store_url" | "play_store_url" | "order_url";
 export type MainActionErrors = Partial<Record<FieldKey, string>>;
 /** What the post offers now, without the links this section edits. */
-export type FormChannels = Omit<MainActionChannels, "appStoreUrl" | "playStoreUrl" | "orderUrl">;
+export type FormChannels = { social?: Record<string, string> } & Omit<
+  MainActionChannels,
+  "appStoreUrl" | "playStoreUrl" | "orderUrl"
+>;
 
 function withOwnLinks(value: MainActionValues, channels: FormChannels): MainActionChannels {
   return {
     ...channels,
+    followUrl: channels.social
+      ? followLink({ follow_network: value.followNetwork }, channels.social)
+      : channels.followUrl,
     appStoreUrl: value.appStoreUrl,
     playStoreUrl: value.playStoreUrl,
     orderUrl: value.orderUrl,
@@ -95,17 +105,22 @@ export function MainActionFields({
       : null;
   const suggested = shownMainAction(area, category, null, withOwnLinks(value, channels));
   const business = area === "business";
+  const enabled = choices.filter((a) => mainActionAvailable(a, withOwnLinks(value, channels)));
+  const first = chosen ?? suggested;
+  const ordered = orderedActions(first, value.actionOrder, enabled);
+  const networks = Object.entries(channels.social ?? {}).filter(([network]) =>
+    followLink({ follow_network: network }, channels.social)
+  );
 
   return (
     <div className="space-y-4">
       <fieldset className="space-y-2" id="post-main-action">
         <legend className="text-sm font-medium text-foreground">
-          What should people do first? (choose one)
+          What should people do first?
         </legend>
         <p className="text-xs text-muted-foreground">
-          This becomes the big button at the bottom of your post on a phone and in video mode. Pick
-          the one thing you most want people to do. Your other contact options still show beside it
-          and on your post.
+          Choose your main button, then set the next two. Other contact options stay on your
+          profile.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className={CHOICE_CLASS}>
@@ -137,7 +152,13 @@ export function MainActionFields({
                 name="post-main-action"
                 value={action}
                 checked={chosen === action}
-                onChange={() => onChange({ ...value, primaryAction: action })}
+                onChange={() =>
+                  onChange({
+                    ...value,
+                    primaryAction: action,
+                    actionOrder: value.actionOrder?.map((a) => (a === action ? null : a)),
+                  })
+                }
                 aria-labelledby={`post-main-action-${action}`}
                 aria-describedby={`post-main-action-${action}-help`}
                 className="mt-0.5 h-4 w-4 shrink-0 accent-brand-green-600"
@@ -167,12 +188,70 @@ export function MainActionFields({
           </p>
         ) : null}
       </fieldset>
-      <MainActionPreview
-        area={area}
-        category={category}
-        chosen={chosen}
-        channels={withOwnLinks(value, channels)}
-      />
+      {business && networks.length > 0 && (
+        <label className="block text-sm font-medium">
+          Page for Follow us
+          <select
+            className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
+            value={value.followNetwork || ""}
+            onChange={(e) => onChange({ ...value, followNetwork: e.target.value })}
+          >
+            <option value="">Select a social page</option>
+            {networks.map(([k]) => (
+              <option key={k} value={k}>
+                {k === "twitter" ? "X" : k}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {["Second button", "Third button"].map((label, i) => {
+          const picked = value.actionOrder?.[i];
+          return (
+            <label key={label} className="block min-w-0 text-sm font-medium">
+              {label}
+              <select
+                className="mt-1 min-h-12 w-full rounded-xl border bg-background px-3"
+                value={picked && enabled.includes(picked) && picked !== first ? picked : ""}
+                onChange={(e) => {
+                  const next = [value.actionOrder?.[0] ?? null, value.actionOrder?.[1] ?? null];
+                  next[i] = isAreaAction(area, e.target.value) ? e.target.value : null;
+                  if (next[1 - i] === next[i]) next[1 - i] = null;
+                  onChange({ ...value, actionOrder: next });
+                }}
+              >
+                <option value="">Automatic</option>
+                {enabled
+                  .filter((a) => a !== first)
+                  .map((a) => (
+                    <option key={a} value={a}>
+                      {mainActionLabel(a, area)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          );
+        })}
+      </div>
+      <figure data-main-action-preview className="space-y-2">
+        <figcaption className="text-sm">Button order</figcaption>
+        <div className="flex flex-wrap gap-2">
+          {ordered.length
+            ? ordered.map((a, i) => (
+                <span
+                  key={a}
+                  className={cn(
+                    "rounded-full border px-3 py-2 text-sm",
+                    i === 0 && "bg-primary text-primary-foreground"
+                  )}
+                >
+                  {mainActionLabel(a, area)}
+                </span>
+              ))
+            : "Add a way to reach you"}
+        </div>
+      </figure>
       {business ? (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
@@ -208,68 +287,6 @@ export function MainActionFields({
         </div>
       ) : null}
     </div>
-  );
-}
-
-/**
- * A live preview of the bottom bar while the poster chooses: the main button
- * wide (their choice, else the usual one, else the first way to reach them,
- * as video mode shows it), then WhatsApp, Call and Enquire as round icons
- * when the post has them and they are not already the main button. It
- * updates as the form changes.
- */
-function MainActionPreview({
-  area,
-  category,
-  chosen,
-  channels,
-}: {
-  area: PostArea;
-  category?: string | null;
-  chosen: MainAction | null;
-  channels: MainActionChannels;
-}) {
-  const main = shownMainAction(area, category, chosen, channels);
-  const whatsapp = channels.contactMethods.includes("whatsapp") && main !== "whatsapp";
-  const call = channels.contactMethods.includes("call") && main !== "call";
-  const enquiry =
-    (channels.contactMethods.includes("form") || channels.contactMethods.includes("in_app")) &&
-    main !== "enquiry";
-  return (
-    <figure className="space-y-2" data-main-action-preview>
-      <figcaption className="text-xs font-medium text-muted-foreground">
-        Preview: the bottom of your post on a phone
-      </figcaption>
-      <div className="flex max-w-sm items-center gap-2 rounded-2xl border border-border bg-muted/40 p-2">
-        {main ? (
-          <span className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-full bg-brand-green-700 px-4 text-sm font-semibold text-white">
-            <span className="truncate">{mainActionLabel(main, area)}</span>
-          </span>
-        ) : (
-          <span className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-dashed border-border px-4 text-xs text-muted-foreground">
-            Add a way to reach you
-          </span>
-        )}
-        {whatsapp ? (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#25D366] shadow-sm ring-1 ring-black/10">
-            <WhatsAppIcon className="h-[22px] w-[22px]" aria-hidden="true" />
-            <span className="sr-only">WhatsApp</span>
-          </span>
-        ) : null}
-        {call ? (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-green-700 shadow-sm ring-1 ring-black/10">
-            <Phone className="h-4 w-4" aria-hidden="true" />
-            <span className="sr-only">Call</span>
-          </span>
-        ) : null}
-        {enquiry ? (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-green-700 shadow-sm ring-1 ring-black/10">
-            <MessageSquare className="h-4 w-4" aria-hidden="true" />
-            <span className="sr-only">Send an enquiry</span>
-          </span>
-        ) : null}
-      </div>
-    </figure>
   );
 }
 
@@ -330,6 +347,8 @@ export function mainActionErrors(
 export function readMainActionValues(details: Record<string, unknown>): MainActionValues {
   const text = (key: string) => (typeof details[key] === "string" ? (details[key] as string) : "");
   return {
+    actionOrder: readOrder(details.action_order),
+    followNetwork: text("follow_network"),
     primaryAction: isAreaActionAny(details.primary_action),
     appStoreUrl: text("app_store_url"),
     playStoreUrl: text("play_store_url"),
@@ -349,6 +368,8 @@ export function writeMainActionValues(
   next: MainActionValues
 ): Record<string, unknown> {
   const {
+    action_order: _orderActions,
+    follow_network: _network,
     primary_action: _action,
     app_store_url: _appStore,
     play_store_url: _playStore,
@@ -357,6 +378,8 @@ export function writeMainActionValues(
   } = details;
   return {
     ...rest,
+    ...(next.actionOrder?.some(Boolean) ? { action_order: next.actionOrder } : {}),
+    ...(next.followNetwork ? { follow_network: next.followNetwork } : {}),
     ...(next.primaryAction ? { primary_action: next.primaryAction } : {}),
     ...(next.appStoreUrl ? { app_store_url: next.appStoreUrl } : {}),
     ...(next.playStoreUrl ? { play_store_url: next.playStoreUrl } : {}),
