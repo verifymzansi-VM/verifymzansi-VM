@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 
-// Refresh installed launch artwork along with the matched white canvas.
-const ICON_VERSION = "v=20261221";
+const ICON_VERSION = "v=20260924";
+// Maskable icons were redrawn with a bigger shield on 2026-10-22.
+const MASKABLE_VERSION = "v=20261022";
 
 // The only web app manifest. Next links it as /manifest.webmanifest; do not add
 // metadata.manifest or a public/manifest.json, or browsers may pick the wrong one.
@@ -47,13 +48,13 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: `/icons/icon-maskable-192.png?${ICON_VERSION}`,
+        src: `/icons/icon-maskable-192.png?${MASKABLE_VERSION}`,
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
       },
       {
-        src: `/icons/icon-maskable-512.png?${ICON_VERSION}`,
+        src: `/icons/icon-maskable-512.png?${MASKABLE_VERSION}`,
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
