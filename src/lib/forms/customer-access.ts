@@ -46,7 +46,10 @@ export function readCustomerAccess(value: unknown): CustomerAccess {
             CUSTOMER_ACCESS_OPTIONS.some((option) => option.value === method)
           )
         : [],
-      publishAddress: partial.publishAddress === true,
+      publishAddress:
+        Array.isArray(partial.methods) &&
+        partial.methods.includes("visit") &&
+        partial.publishAddress === true,
     };
   }
   return { version: 2, methods: [], publishAddress: false };

@@ -16,3 +16,15 @@ export function eventTimeForInput(value: string): string {
   if (!value || !/Z$|[+-]\d\d:\d\d$/.test(value)) return value;
   return new Date(new Date(value).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 16);
 }
+
+/** A missing end means 23:59 SAST, or the next minute for a last-minute start. */
+export function eventEndIso(start: string, end?: string | null): string {
+  if (end && !/^\d{4}-\d{2}-\d{2}$/.test(end)) return eventTimeToIso(end, true);
+  const startIso = eventTimeToIso(start);
+  if (!startIso) return "";
+  const day = eventTimeForInput(startIso).slice(0, 10);
+  const cutoff = eventTimeToIso(end || day, true);
+  return (!end || end === day) && cutoff <= startIso
+    ? new Date(Date.parse(startIso) + 60_000).toISOString()
+    : cutoff;
+}

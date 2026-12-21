@@ -1,4 +1,5 @@
 "use client";
+import { tourismProfile, visibleTourismDetails } from "@/lib/forms/tourism-profile";
 import { getBusinessVenuePhotoUrls } from "@/lib/business/venue-photos";
 import { CustomerAccessSummary } from "@/components/business/customer-access-summary";
 import { DirectionsLink, PostTopLinks } from "@/components/listings/post-links";
@@ -518,7 +519,11 @@ export function UnifiedLayout({
     includeLanguages: family !== "tourism",
   });
   const verificationFacts = getBusinessVerificationFacts(business);
-  const tourismDetails = (business.category_details ?? {}) as Record<string, unknown>;
+  const tourismCopy = tourismProfile(business.subcategory);
+  const tourismDetails = visibleTourismDetails(
+    business.subcategory,
+    (business.category_details ?? {}) as Record<string, unknown>
+  );
   const venuePhotos = getBusinessVenuePhotoUrls(
     business.business_details,
     business.category_details
@@ -534,7 +539,7 @@ export function UnifiedLayout({
   ].filter((item): item is { href: string; label: string } => Boolean(item.href));
   const servicesHeading =
     family === "tourism"
-      ? "Stay & Experience"
+      ? tourismCopy.details
       : family === "professional"
         ? "Services & Expertise"
         : ctaConfig?.servicesHeading;
@@ -776,7 +781,7 @@ export function UnifiedLayout({
             />
           </div>
         }
-        title="About"
+        title={family === "tourism" ? tourismCopy.about : "About"}
         body={introBody}
       />
 
@@ -784,7 +789,7 @@ export function UnifiedLayout({
         <SectionCard
           title={
             family === "tourism"
-              ? "Visitor details"
+              ? "At a glance"
               : family === "professional"
                 ? "Working details"
                 : "Products and offers"
@@ -794,7 +799,10 @@ export function UnifiedLayout({
       ) : null}
 
       {family === "tourism" ? (
-        <TourismDetailsCard details={tourismDetails as TourismCategoryDetails} />
+        <TourismDetailsCard
+          title={tourismCopy.details}
+          details={tourismDetails as TourismCategoryDetails}
+        />
       ) : null}
       {/* Tourism details are already shown in full by TourismDetailsCard above. */}
       {family !== "tourism" &&
@@ -835,7 +843,7 @@ export function UnifiedLayout({
 
       <CustomerAccessSummary
         value={business.category_details?.customer_access}
-        meetingPoint={business.category_details?.meeting_point}
+        meetingPoint={tourismDetails.meeting_point}
       />
       {venuePhotos.length > 0 ? (
         <SectionCard

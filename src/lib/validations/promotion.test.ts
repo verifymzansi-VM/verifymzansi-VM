@@ -22,6 +22,20 @@ describe("promotionSchema", () => {
     vi.unstubAllEnvs();
   });
 
+  it.each([
+    ["2026-03-01T19:00:00.000Z", "2026-03-01T21:59:00.000Z"],
+    ["2026-03-01T21:59:00.000Z", "2026-03-01T22:00:00.000Z"],
+  ])("defaults an event starting at %s to a later end", (start_date, end) => {
+    const post = promotionSchema.parse({
+      ...VALID_INPUT,
+      form_version: 2,
+      start_date,
+      price_zar: 0,
+      event_details: { event_type: "festival_concert" },
+    });
+    expect(post.end_date).toBe(end);
+  });
+
   it("accepts valid input", () => {
     const result = promotionSchema.safeParse(VALID_INPUT);
     expect(result.success).toBe(true);

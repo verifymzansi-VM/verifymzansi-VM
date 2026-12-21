@@ -23,7 +23,8 @@ export function EventDateFields({
     <fieldset className="space-y-3">
       <legend className="font-medium">When is your event?</legend>
       <p className="text-sm text-muted-foreground">
-        All times are South African Standard Time (SAST).
+        All times are South African Standard Time (SAST). Without an end time, the event ends at
+        23:59, or one minute later if it starts at 23:59.
       </p>
       <FieldHelp label="event dates">
         Leave the end date blank for a single-day event. You can still give an end time on that day.

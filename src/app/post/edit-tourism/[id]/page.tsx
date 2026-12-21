@@ -6,11 +6,12 @@ import {
   EMPTY_MAIN_ACTION,
   MainActionFields,
   mainActionErrors,
+  withoutTickets,
   type MainActionValues,
 } from "@/components/post/post-main-action-fields";
 import { readOrder, isAreaAction } from "@/lib/business/main-action";
 import { EventDateFields } from "@/components/post/event-date-fields";
-import { eventTimeToIso, eventTimeForInput } from "@/lib/forms/event-time";
+import { eventEndIso, eventTimeToIso, eventTimeForInput } from "@/lib/forms/event-time";
 import { PostSelect } from "@/components/post/post-select";
 
 import { settleMediaUploads } from "@/app/post/_lib/settle-media-uploads";
@@ -58,7 +59,7 @@ import { type PromotionType } from "@/types/enums";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { usePlanEntitlements } from "@/components/billing/plan-gate";
 import { normalizeCreatePostRuntimeError } from "@/app/post/_lib/create-post-errors";
-import { validatePromotionForm } from "@/lib/forms/promotion-form";
+import { ticketTierProblem, validatePromotionForm } from "@/lib/forms/promotion-form";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { fetchWithRetry } from "@/lib/utils/fetch-retry";
 import { xhrFetch } from "@/lib/utils/xhr-upload";
@@ -126,6 +127,7 @@ export default function EditPromotionPage() {
   const [category, setCategory] = useState("");
   const categoryKey = "tourism_hospitality";
   const [priceZar, setPriceZar] = useState("");
+  const [freeEntry, setFreeEntry] = useState(false);
   const [negotiable, setNegotiable] = useState(false);
   const [province, setProvince] = useState("");
   const [city, setCity] = useState("");
@@ -229,6 +231,7 @@ export default function EditPromotionPage() {
         setCategory(p.category === "events" ? "" : p.category || "");
 
         // A stored 0 is free entry; a missing price stays blank so the owner chooses.
+        setFreeEntry(p.price_cents === 0);
         setPriceZar(p.price_cents != null ? (p.price_cents / 100).toString() : "");
         setNegotiable(p.price_negotiable || false);
         setProvince(p.location_province || "");
@@ -270,11 +273,12 @@ export default function EditPromotionPage() {
           setFoodDrinksAvailable(!!ed.food_drinks_available);
           setBringYourOwn(ed.bring_your_own || "");
           setWebsite(ed.website || "");
-          setMainAction({
+          const savedAction = {
             ...EMPTY_MAIN_ACTION,
             actionOrder: readOrder(ed.action_order),
             primaryAction: isAreaAction("events", ed.primary_action) ? ed.primary_action : null,
-          });
+          };
+          setMainAction(p.price_cents ? savedAction : withoutTickets(savedAction));
           setMapDirections(ed.map_directions || "");
           setSocialFacebook(ed.social_links?.facebook || "");
           setSocialInstagram(ed.social_links?.instagram || "");
@@ -369,6 +373,8 @@ export default function EditPromotionPage() {
         validationErrors.start_date = "Choose a start date and time (SAST).";
       if (!priceZar.trim())
         validationErrors.price_zar = "Choose free entry or enter a starting entry price.";
+      if (!freeEntry && Number(priceZar) === 0)
+        validationErrors.price_zar = "Enter a paid price above R0 or choose free entry.";
       if (!eventType) validationErrors.event_type = "Choose an event category.";
       if (!title.trim()) validationErrors.title = "Enter an event title.";
       else if (title.trim().length < 5)
@@ -389,6 +395,10 @@ export default function EditPromotionPage() {
         validationErrors.contact_methods = "Choose at least one contact method.";
       if (doorsOpen && !/^([01]\d|2[0-3]):[0-5]\d$/.test(doorsOpen))
         validationErrors.doors_open = "Choose a doors-open time.";
+      const tierError = isPaid && ticketTierProblem(ticketTiers);
+      if (tierError) validationErrors.ticketTiers = tierError;
+      if (venueCapacity && (!Number.isInteger(Number(venueCapacity)) || Number(venueCapacity) < 0))
+        validationErrors.venue_capacity = "Enter a whole number of attendees, zero or more.";
       if (isPaid && refundPolicy === "full_until_days") {
         const days = Number(refundDays);
         if (!refundDays.trim() || !Number.isInteger(days) || days < 1 || days > 365)
@@ -410,7 +420,8 @@ export default function EditPromotionPage() {
       const mainActionProblem = mainActionErrors("events", mainAction, {
         contactMethods: activeContactMethods,
         website,
-        ticketsUrl: Number(priceZar) > 0 ? ticketsUrl : "",
+        paidEntry: isPaid,
+        ticketsUrl: isPaid ? ticketsUrl : "",
       });
       if (mainActionProblem.primary_action)
         validationErrors.primary_action = mainActionProblem.primary_action;
@@ -603,7 +614,7 @@ export default function EditPromotionPage() {
         focal_x: focalPoint.x,
         focal_y: focalPoint.y,
         start_date: startDate ? eventTimeToIso(startDate) : undefined,
-        end_date: endDate ? eventTimeToIso(endDate, true) : undefined,
+        end_date: eventEndIso(startDate, endDate) || undefined,
         business_id: businessId || undefined,
         event_details: buildEventDetails(),
       };
@@ -683,7 +694,7 @@ export default function EditPromotionPage() {
     return {
       event_type: eventType || undefined,
       venue_name: venueName || undefined,
-      venue_capacity: venueCapacity ? parseInt(venueCapacity, 10) : undefined,
+      venue_capacity: venueCapacity ? Number(venueCapacity) : undefined,
       ticket_tiers: isPaid && ticketTiers.length > 0 ? ticketTiers : undefined,
       tickets_url: isPaid && ticketsUrl.trim() ? normalizeUserEnteredUrl(ticketsUrl) : undefined,
       age_restriction: ageRestriction || undefined,
@@ -706,8 +717,8 @@ export default function EditPromotionPage() {
       rain_policy: rainPolicy || undefined,
       action_order: mainAction.actionOrder,
       primary_action: mainAction.primaryAction ?? undefined,
-      early_bird_deadline: earlyBirdDeadline.trim() || undefined,
-      group_discount_available: groupDiscountAvailable || undefined,
+      early_bird_deadline: isPaid ? earlyBirdDeadline.trim() || undefined : undefined,
+      group_discount_available: (isPaid && groupDiscountAvailable) || undefined,
       website: website.trim() ? normalizeUserEnteredUrl(website) : undefined,
       map_directions: mapDirections.trim() ? normalizeUserEnteredUrl(mapDirections) : undefined,
       social_links: eventSocialLinks,
@@ -761,7 +772,7 @@ export default function EditPromotionPage() {
                 promotionType="event"
                 createdAt={new Date().toISOString()}
                 startDate={startDate ? eventTimeToIso(startDate) : null}
-                endDate={endDate ? eventTimeToIso(endDate, true) : null}
+                endDate={eventEndIso(startDate, endDate) || null}
                 focalX={focalPoint.x}
                 focalY={focalPoint.y}
               />
@@ -876,17 +887,23 @@ export default function EditPromotionPage() {
                         type="radio"
                         name="entry"
                         aria-label="Free entry"
-                        checked={priceZar === "0"}
+                        checked={freeEntry}
                         onChange={() => {
+                          setFreeEntry(true);
                           setPriceZar("0");
-                          setMainAction((current) => ({
-                            ...current,
-                            primaryAction:
-                              current.primaryAction === "tickets" ? null : current.primaryAction,
-                            actionOrder: current.actionOrder?.map((item) =>
-                              item === "tickets" ? null : item
-                            ),
-                          }));
+                          setFieldErrors((current) => {
+                            const next = { ...current };
+                            for (const field of [
+                              "primary_action",
+                              "tickets_url",
+                              "refund_days",
+                              "price_zar",
+                              "ticketTiers",
+                            ])
+                              delete next[field];
+                            return next;
+                          });
+                          setMainAction(withoutTickets);
                           setNegotiable(false);
                         }}
                       />
@@ -897,22 +914,23 @@ export default function EditPromotionPage() {
                         type="radio"
                         name="entry"
                         aria-label="Paid entry"
-                        checked={priceZar !== "0"}
+                        checked={!freeEntry}
                         onChange={() => {
+                          setFreeEntry(false);
                           setPriceZar("");
                           setNegotiable(false);
                         }}
                       />
                       Paid
                     </label>
-                    {priceZar !== "0" && (
+                    {!freeEntry && (
                       <span className="inline-flex items-center gap-2">
                         <span aria-hidden="true">from R</span>
                         <Input
                           id="price"
                           type="number"
                           inputMode="decimal"
-                          min="0"
+                          min="0.01"
                           step="0.01"
                           className="w-32"
                           aria-label="Entry price from (R)"
@@ -1039,9 +1057,10 @@ export default function EditPromotionPage() {
                     });
                   }}
                   channels={{
-                    contactMethods,
+                    contactMethods: activeContactMethods,
                     website,
-                    ticketsUrl: Number(priceZar) > 0 ? ticketsUrl : "",
+                    paidEntry: isPaid,
+                    ticketsUrl: isPaid ? ticketsUrl : "",
                   }}
                   errors={{ primary_action: fieldErrors.primary_action }}
                 />
@@ -1125,6 +1144,9 @@ export default function EditPromotionPage() {
                         onChange={(e) => setVenueCapacity(e.target.value)}
                         placeholder="e.g. 500"
                       />
+                      {fieldErrors.venue_capacity && (
+                        <p className="inline-form-error">{fieldErrors.venue_capacity}</p>
+                      )}
                     </div>
                   </div>
 
@@ -1151,9 +1173,13 @@ export default function EditPromotionPage() {
                         <p className="text-xs text-muted-foreground">
                           Add pricing tiers (e.g. General, VIP, Early Bird). Up to 10.
                         </p>
+                        {fieldErrors.ticketTiers && (
+                          <p className="inline-form-error">{fieldErrors.ticketTiers}</p>
+                        )}
                         {ticketTiers.map((tier, i) => (
                           <div key={i} className="flex items-center gap-2">
                             <Input
+                              aria-label={`Ticket tier ${i + 1} name`}
                               value={tier.name}
                               onChange={(e) => {
                                 const next = [...ticketTiers];
@@ -1167,7 +1193,7 @@ export default function EditPromotionPage() {
                             <Input
                               type="number"
                               min="0"
-                              step="1"
+                              step="0.01"
                               value={
                                 tier.price_cents != null ? (tier.price_cents / 100).toString() : ""
                               }
@@ -1181,6 +1207,7 @@ export default function EditPromotionPage() {
                                 };
                                 setTicketTiers(next);
                               }}
+                              aria-label={`Ticket tier ${i + 1} price (R)`}
                               placeholder="Price (ZAR)"
                               className="w-28"
                             />
@@ -1588,7 +1615,7 @@ export default function EditPromotionPage() {
                   location_address: locationAddress || null,
                   contact_methods: activeContactMethods,
                   start_date: startDate ? eventTimeToIso(startDate) : null,
-                  end_date: endDate ? eventTimeToIso(endDate, true) : null,
+                  end_date: eventEndIso(startDate, endDate) || null,
                   boost_until: null,
                   featured_until: null,
                   view_count: null,
