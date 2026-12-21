@@ -1,4 +1,5 @@
 import "@/styles/app-launch.css";
+import phoneScreens from "@/lib/phone-screens.json";
 import type { Metadata, Viewport } from "next";
 import { AcquisitionCapture } from "@/components/analytics/acquisition-capture";
 import { cookies, headers } from "next/headers";
@@ -55,6 +56,37 @@ const THEME_BOOTSTRAP = `
   root.classList.remove("light", "dark");
   root.classList.add(theme);
   root.style.colorScheme = theme;
+})();
+`;
+
+// Run once per document before paint. Record *every* installed entry, including
+// shortcuts, so returning home later can never turn into a launch. If storage
+// is unavailable, skip the optional intro instead of replaying it on every visit.
+const MOBILE_LAUNCH = `
+(function () {
+  try {
+    if (!navigator.standalone && !window.matchMedia("(display-mode: standalone)").matches) return;
+    var key = "vm-mobile-session";
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    if (location.pathname !== "/" || location.search || location.hash || /^https?:/i.test(document.referrer)) return;
+    if (!window.matchMedia("(max-width: 1023px) and (pointer: coarse) and (prefers-reduced-motion: no-preference)").matches) return;
+    var nav = performance.getEntriesByType("navigation")[0];
+    if (nav ? nav.type !== "navigate" : performance.navigation && performance.navigation.type !== 0) return;
+
+    var root = document.documentElement;
+    function finish(event) {
+      if (event.animationName && event.animationName !== "vm-launch-out") return;
+      root.removeAttribute("data-vm-launch");
+      document.removeEventListener("animationend", finish);
+      document.removeEventListener("visibilitychange", finish);
+      window.removeEventListener("pagehide", finish);
+    }
+    document.addEventListener("animationend", finish);
+    document.addEventListener("visibilitychange", finish);
+    window.addEventListener("pagehide", finish);
+    root.setAttribute("data-vm-launch", "");
+  } catch (_) {}
 })();
 `;
 
@@ -226,6 +258,15 @@ export const metadata: Metadata = {
     capable: true,
     title: "VerifyMzansi",
     statusBarStyle: "default",
+    startupImage: phoneScreens.flatMap(([width, height, scale]) =>
+      ["portrait", "landscape"].map((orientation) => {
+        const [w, h] = orientation === "portrait" ? [width, height] : [height, width];
+        return {
+          url: `/icons/startup/${w * scale}x${h * scale}.png`,
+          media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${scale}) and (orientation: ${orientation})`,
+        };
+      })
+    ),
   },
 };
 
@@ -285,7 +326,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           id="theme-bootstrap"
           nonce={nonce}
           data-cfasync="false"
-          dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }}
+          dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP + MOBILE_LAUNCH }}
         />
         <script
           id="install-prompt-capture"
@@ -304,14 +345,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {csrfToken ? <meta name="csrf-token" content={csrfToken} /> : null}
       </head>
       <body className="min-h-screen antialiased">
-        <div className="app-launch" aria-hidden="true">
-          <div>
-            <span />
-            <strong>
-              Verify<span>Mzansi</span>
-            </strong>
+        {currentPathname === "/" ? (
+          <div className="app-launch" aria-hidden="true">
+            <div>
+              <span />
+              <strong>
+                Verify<span>Mzansi</span>
+              </strong>
+            </div>
           </div>
-        </div>
+        ) : null}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: TURBOPACK_NAME_POLYFILL }} />
         {shouldResetAuthCache ? (
           <script nonce={nonce} dangerouslySetInnerHTML={{ __html: AUTH_SW_CACHE_RESET }} />
