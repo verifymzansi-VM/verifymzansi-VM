@@ -932,7 +932,9 @@ export default function EditListingPage() {
                       </div>
                     )}
 
-                    {/* ── Location: Province / City / Town / Address ───────── */}
+                    <p className="text-sm text-muted-foreground">
+                      Your street address stays private. Any location pin you add is public.
+                    </p>
                     <LocationSelector
                       value={{
                         province,

@@ -24,6 +24,17 @@ const preview = () =>
   document.querySelector<HTMLElement>("[data-main-action-preview]") as HTMLElement;
 
 describe("the bottom bar preview on the post form", () => {
+  it("reserves the selected third slot and removes duplicates when reordering", () => {
+    render(<Form contactMethods={["call", "whatsapp", "form"]} />);
+    fireEvent.change(screen.getByLabelText(/Third button/), { target: { value: "website" } });
+    fireEvent.change(screen.getByLabelText(/Second button/), { target: { value: "enquiry" } });
+    const order = () => Array.from(preview().querySelectorAll("span"), (item) => item.textContent);
+    expect(order()).toEqual(["WhatsApp", "Send an enquiry", "Visit website"]);
+    fireEvent.change(screen.getByLabelText(/Second button/), { target: { value: "website" } });
+    expect(order()).toEqual(["WhatsApp", "Visit website", "Call"]);
+    expect(screen.getByLabelText(/Third button/)).toHaveValue("");
+  });
+
   it("shows the default main button and the other contacts as icons, and follows the choice", () => {
     render(<Form contactMethods={["call", "whatsapp", "form"]} />);
     // Choose for me: WhatsApp is the Market default, so only the enquiry icon is beside it.

@@ -1,5 +1,5 @@
 import { AREA_ACTIONS, keptMainAction, type MainAction } from "@/lib/business/main-action";
-import { eventTimeToIso, eventTimeForInput } from "@/lib/forms/event-time";
+import { eventEndIso } from "@/lib/forms/event-time";
 import { z } from "zod";
 import {
   mapPinSchema,
@@ -107,7 +107,7 @@ export const promotionSchema = z
         ticket_tiers: z
           .array(
             z.object({
-              name: z.string().min(1).max(80),
+              name: z.string().trim().min(1).max(80),
               price_cents: z.number().int().min(0).nullable(),
             })
           )
@@ -227,11 +227,7 @@ export const promotionSchema = z
         delete details.primary_action;
     }
     if (data.form_version !== 2) return { ...data, event_details: details };
-    const endDate =
-      data.end_date ??
-      (data.start_date
-        ? eventTimeToIso(eventTimeForInput(data.start_date).slice(0, 10), true)
-        : undefined);
+    const endDate = data.end_date ?? (data.start_date ? eventEndIso(data.start_date) : undefined);
     if (data.price_zar === 0 && details) {
       delete details.ticket_tiers;
       delete details.tickets_url;

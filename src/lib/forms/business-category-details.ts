@@ -500,6 +500,7 @@ const CATEGORY_DETAIL_FIELDS: Partial<Record<BusinessCategory, BusinessDetailsFi
       label: "Minimum driver age",
       kind: "number",
       min: 16,
+      max: 99,
       step: "1",
       placeholder: "e.g. 21",
       description: "Minimum age to rent a vehicle.",

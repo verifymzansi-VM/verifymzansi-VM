@@ -192,6 +192,31 @@ describe("business contact defaults and overrides", () => {
       contacts: unknown;
     };
 
+  it.each([true, false])(
+    "only publishes a separately selected pin with hidden street (publicPin=%s)",
+    (publicPin) => {
+      const pin = "https://maps.app.goo.gl/example";
+      const command = buildRestoredPostInput(
+        "businesses",
+        shop({
+          publicPin,
+          map_directions: pin,
+          location_address: "Private street",
+          store_number: "12",
+          contact_methods: ["website"],
+          category_details: {
+            customer_access: { version: 2, methods: ["online"], publishAddress: false },
+          },
+        })
+      );
+      expect(command.presentation).toMatchObject({
+        location_address: null,
+        store_number: null,
+        map_directions: publicPin ? pin : null,
+      });
+    }
+  );
+
   it("stores the verified number for the channels switched on", () => {
     const command = build(
       { contact_methods: ["call", "website"], phone: "082 123 4567", whatsapp: "" },

@@ -432,7 +432,7 @@ describe("CreateTourismPage type switch behavior", () => {
 
       await waitFor(() => expect(screen.getAllByText(message).length).toBeGreaterThan(0));
       const invalidField = screen.getByLabelText(
-        titleLength > 100 ? "Name of your stay or activity (Required)" : "Description (Required)"
+        titleLength > 100 ? "Name of your stay (Required)" : "Description (Required)"
       );
       expect(invalidField).toHaveAttribute("aria-invalid", "true");
       expect(invalidField).toHaveAccessibleDescription(expect.stringContaining(message));
@@ -500,6 +500,7 @@ describe("CreateTourismPage type switch behavior", () => {
     });
     fireEvent.click(screen.getByLabelText("Free entry"));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.queryByRole("radio", { name: "Buy tickets" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Call" }));
     fireEvent.click(screen.getByRole("switch", { name: "Contact form" }));
     fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -1392,6 +1393,27 @@ describe("CreateTourismPage type switch behavior", () => {
     fireEvent.click(screen.getByRole("button", { name: /Submit for review/i }));
   }
 
+  it("saves vehicle hire rates and driver requirements without accommodation details", async () => {
+    acceptEverySubmit();
+    startTourismBusiness("car_rental_tourism");
+    await termsLoaded();
+    expect(screen.getByLabelText("Price is")).toHaveValue("vehicle_day");
+    expect(screen.queryByRole("option", { name: "per night" })).toBeNull();
+    expect(screen.queryByLabelText(/Sleeps/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Price (Optional)"), { target: { value: "450.50" } });
+    fireEvent.change(screen.getByLabelText(/Minimum Driver Age/), { target: { value: "23" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    finishTourismBusiness();
+    await waitFor(() => expect(screen.getByText("Submitted")).toBeInTheDocument());
+    const details = postedBody("/api/businesses").category_details;
+    expect(details).toMatchObject({
+      price_from_cents: 45050,
+      price_unit: "vehicle_day",
+      min_driver_age: 23,
+    });
+    expect(details).not.toHaveProperty("number_of_rooms");
+  });
+
   it("shows optional stay details, asks for a From price and stay sizes, and saves them", async () => {
     acceptEverySubmit();
     startTourismBusiness("guest_house_bnb");
@@ -1579,6 +1601,7 @@ describe("CreateTourismPage type switch behavior", () => {
       screen.getByText("Ends at midnight? Choose the next day and 00:00.")
     ).toBeInTheDocument();
     // Removed inputs.
+    expect(screen.queryByLabelText(/Early Bird Deadline/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Dress Code/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Recurring/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Group discounts/)).not.toBeInTheDocument();

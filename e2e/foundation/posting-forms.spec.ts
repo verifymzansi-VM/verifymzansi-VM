@@ -85,6 +85,40 @@ async function approve(postId: string) {
   );
 }
 
+/** Exercise the edit form against the approved record and verify a review copy is saved. */
+async function editProfile(page: Page, id: string, title: string, event = false) {
+  await approve(id);
+  await page.goto(`/post/${event ? "edit-tourism" : "edit-business"}/${id}`);
+  const name = page.locator(event ? "#title" : "#businessName");
+  await expect(name).toHaveValue(title, { timeout: 20_000 });
+  if (event) {
+    await expect(page.getByRole("radio", { name: "Buy tickets" })).toHaveCount(0);
+    await expect(page.locator("#end_time")).toHaveValue("23:59");
+  }
+  if (title.includes("Studio")) {
+    await expect(page.locator("#mapDirections")).toHaveValue("https://maps.app.goo.gl/example");
+    await expect(page.getByLabel("Show my exact visitor address publicly")).not.toBeChecked();
+  }
+  await checkPhoneWidth(page);
+  await name.fill(`${title} edited`);
+  await acceptTermsIfShown(page);
+  const update = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/api/${event ? "promotions" : "businesses"}/${id}` &&
+      response.request().method() === (event ? "PUT" : "PATCH"),
+    { timeout: 30_000 }
+  );
+  await page.getByRole("button", { name: /Save changes/i }).click();
+  expect((await update).status()).toBeLessThan(300);
+  await expect(page).toHaveURL(/\/dashboard\/listings/, { timeout: 30_000 });
+  expect(savedPost(title).status).toBe("live");
+  expect(
+    queryTestCopy(
+      `select count(*) from private.posts where edit_of = '${id}' and title = '${title} edited';`
+    )
+  ).toBe("1");
+}
+
 function uploaderFor(page: Page, label: RegExp) {
   return page
     .getByText(label)
@@ -92,6 +126,24 @@ function uploaderFor(page: Page, label: RegExp) {
     .locator("xpath=ancestor::*[.//input[@type='file']][1]")
     .locator("input[type='file']")
     .first();
+}
+
+/** Check narrow layouts without losing the current wizard step. */
+async function checkPhoneWidth(page: Page) {
+  const original = page.viewportSize();
+  if (!original) throw new Error("Expected a fixed viewport");
+  await page.setViewportSize({ width: 375, height: 812 });
+  try {
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        )
+      )
+      .toBeLessThanOrEqual(1);
+  } finally {
+    await page.setViewportSize(original);
+  }
 }
 
 /** Opens a create form and waits until it has loaded the posting terms it
@@ -208,6 +260,7 @@ test("a market listing is submitted through its form, then edited", async ({ pag
   await page.getByLabel(/^Province/i).selectOption("Gauteng");
   await page.getByLabel(/^City/i).selectOption("Johannesburg");
   await page.getByLabel(/^Town \/ Suburb/i).fill("Sandton");
+  await checkPhoneWidth(page);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await uploaderFor(page, /^Photos \(max/i).setInputFiles(IMAGE_FIXTURE);
   await acceptTermsIfShown(page);
@@ -237,6 +290,7 @@ test("a market listing is submitted through its form, then edited", async ({ pag
     const edited = `Foundation form phone edited ${ref}`;
     await page.goto(`/post/edit-listing/${saved.id}`);
     await expect(page.getByLabel(/^Title/)).toHaveValue(title, { timeout: 20_000 });
+    await checkPhoneWidth(page);
     await page.getByLabel(/^Title/).fill(edited);
     const update = page.waitForResponse(
       (response) =>
@@ -288,9 +342,12 @@ test("a business is submitted through its form", async ({ page }) => {
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("checkbox", { name: "Customers visit me", exact: true }).check();
   await page.getByLabel(/^Where do customers visit you/).selectOption("standalone_shop");
+  await expect(page.getByText(/any location pin you add are public/i)).toBeVisible();
   await page.getByLabel("Province", { exact: true }).selectOption("Gauteng");
   await page.getByLabel("City or town", { exact: true }).selectOption("Johannesburg");
   await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.locator("#mapDirections").fill("https://maps.app.goo.gl/example");
+  await checkPhoneWidth(page);
   // Email is no longer a business contact; enquiries arrive in the inbox.
   await page.getByRole("switch", { name: "VerifyMzansi inbox", exact: true }).check();
   await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -303,6 +360,7 @@ test("a business is submitted through its form", async ({ page }) => {
   expect(saved.id).toMatch(UUID);
   expect(saved.kind).toBe("business");
   expect(saved.status).not.toBe("live");
+  await editProfile(page, saved.id, name);
 });
 
 test("an event is submitted through its form", async ({ page }) => {
@@ -317,8 +375,13 @@ test("an event is submitted through its form", async ({ page }) => {
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByLabel(/^Start date/).fill(eventDateInput());
   await page.getByLabel(/^Start time/).fill("18:00");
+  await page.getByLabel("Paid entry").check();
+  await page.getByLabel("Entry price from (R)").fill("100");
   await page.getByLabel("Free entry").check();
   await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Buy tickets" })).toHaveCount(0);
+  await expect(page.locator("#ticketsUrl")).toHaveCount(0);
+  await checkPhoneWidth(page);
   await page.getByLabel(/^Province/i).selectOption("Gauteng");
   await page.getByLabel(/^City/i).selectOption("Johannesburg");
   await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -330,6 +393,7 @@ test("an event is submitted through its form", async ({ page }) => {
   const saved = savedPost(title);
   expect(saved.id).toMatch(UUID);
   expect(saved.kind).toBe("event");
+  await editProfile(page, saved.id, title, true);
 });
 
 // Typing on a phone keeps every letter: the draft waits for a pause in typing,
@@ -374,6 +438,7 @@ test("a tourism stay is submitted through its form", async ({ page }) => {
   await page.getByLabel("City or town", { exact: true }).selectOption("Johannesburg");
   await page.getByLabel("Town / Suburb").fill("Melville");
   await page.getByLabel("Detailed address").fill("12 Synthetic Street");
+  await checkPhoneWidth(page);
   // Contact through the website's form instead of a phone number.
   await page.getByRole("switch", { name: "Call", exact: true }).uncheck();
   await page.getByRole("switch", { name: "Contact form", exact: true }).check();
@@ -387,4 +452,5 @@ test("a tourism stay is submitted through its form", async ({ page }) => {
   expect(saved.id).toMatch(UUID);
   expect(saved).toMatchObject({ kind: "business", area: "tourism_events" });
   expect(saved.status).not.toBe("live");
+  await editProfile(page, saved.id, name);
 });
