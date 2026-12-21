@@ -308,8 +308,7 @@
   padding-bottom: 0;
 }
 @media (max-height: 820px) {
-  .viewer-rail .viewer-action-circle,
-  .viewer-profile-navigation button {
+  .viewer-rail .viewer-action-circle {
     width: 44px;
     height: 44px;
   }
