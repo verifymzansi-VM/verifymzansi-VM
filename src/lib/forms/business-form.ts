@@ -1,3 +1,4 @@
+import { mapPinHref, MAP_PIN_ERROR } from "@/lib/utils/map-pin";
 import {
   BUSINESS_DETAILS_SECTIONS,
   coerceBusinessDetails,
@@ -92,16 +93,8 @@ export function validateBusinessForm(values: BusinessFormValues): Record<string,
     errors.store_number = "Store number is required for mall stores.";
   }
 
-  if (
-    values.businessType &&
-    ["mall_store", "standalone_shop", "home_business", "market_stall"].includes(
-      values.businessType
-    ) &&
-    values.mapDirections.trim() &&
-    !isValidUserEnteredUrl(values.mapDirections)
-  ) {
-    errors.map_directions = "Enter a valid map directions URL.";
-  }
+  if (values.mapDirections.trim() && !mapPinHref(values.mapDirections))
+    errors.map_directions = MAP_PIN_ERROR;
 
   if (values.businessType) {
     const details = coerceBusinessDetails(values.businessType, values.businessDetails);

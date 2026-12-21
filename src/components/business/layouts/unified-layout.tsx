@@ -48,7 +48,7 @@ import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { ProfileVideoPlayer } from "@/components/ui/profile-video-player";
 import { leaveFullscreen } from "@/lib/utils/fullscreen";
 import { PromotionCard } from "@/components/listings/promotion-card";
-import { safeExternalHref } from "@/lib/utils/sanitize-html";
+
 import type { TourismCategoryDetails } from "@/types/tourism-details";
 import { getCategoryDetailFields } from "@/lib/forms/business-category-details";
 import type { BusinessProfileFamily } from "@/lib/presentation/profile-variants";
@@ -894,37 +894,19 @@ export function UnifiedLayout({
             position={business.owner_position_title ?? null}
             positionSource={business.owner_verified_role ?? null}
           />
-          {business.email || business.map_directions ? (
+          {business.email && (
             <Card className="surface-card elev-sm">
               <CardContent className="space-y-4 p-5">
                 <h2 className="font-display text-lg font-semibold">Contact</h2>
-
-                {business.email || business.map_directions ? (
-                  <div className="space-y-2 text-sm">
-                    {business.email ? (
-                      <a
-                        href={`mailto:${business.email}`}
-                        className="block break-all rounded-xl border px-3 py-2"
-                      >
-                        {business.email}
-                      </a>
-                    ) : null}
-                    {business.map_directions ? (
-                      <a
-                        href={safeExternalHref(business.map_directions)}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow ugc"
-                        className="flex items-center gap-2 rounded-xl border px-3 py-2"
-                      >
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-medium">Open location</span>
-                      </a>
-                    ) : null}
-                  </div>
-                ) : null}
+                <a
+                  href={`mailto:${business.email}`}
+                  className="block break-all rounded-xl border px-3 py-2 text-sm"
+                >
+                  {business.email}
+                </a>
               </CardContent>
             </Card>
-          ) : null}
+          )}
 
           {showPublicActions ? (
             <Card id="contact" className="scroll-mt-24">

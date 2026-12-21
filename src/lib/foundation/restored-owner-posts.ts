@@ -149,7 +149,10 @@ export function restoredOwnerPostRow(post: RestoredOwnerPost, owner: string) {
     title: post.content.title ?? "",
     business_name: post.content.title ?? "",
     description: post.content.description ?? "",
-    category: post.category,
+    category:
+      post.kind === "event" && typeof post.frontend.data.category_label === "string"
+        ? post.frontend.data.category_label
+        : post.category,
     category_key: post.kind === "event" ? null : post.category,
     subcategory: post.activity,
     business_type: post.business_type,

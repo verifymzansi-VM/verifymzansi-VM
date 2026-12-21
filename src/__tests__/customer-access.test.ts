@@ -33,7 +33,7 @@ describe("customer access", () => {
       location_province: "Gauteng",
       location_city: "Soweto",
       location_address: "Private home",
-      map_directions: "https://maps.example.com/private",
+      map_directions: "https://maps.app.goo.gl/private",
       category_details: { customer_access: access },
     });
     const saved = buildBusinessMutationPayload(data);

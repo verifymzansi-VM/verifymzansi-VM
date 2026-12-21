@@ -20,7 +20,7 @@ import {
 } from "../social-share";
 
 export const VERIFIED_NUMBER_ONLY_MESSAGE =
-  "Call and WhatsApp use your verified number. Verify it in your profile, then try again.";
+  "Verify your account phone before offering Call or WhatsApp.";
 /** The page was opened before the account's verified number changed. */
 export const VERIFIED_NUMBER_CHANGED_MESSAGE =
   "Your verified number changed. Refresh the page and try again.";
@@ -212,6 +212,9 @@ export function buildRestoredPostInput(
   { imported = false }: { imported?: boolean } = {}
 ) {
   const payload = buildPostPayload(collection, input, fallbackLocality, editing, verifiedPhone);
+  // Separate contact details never stand in for account verification.
+  if ("custom" in payload.contacts && !verifiedPhone)
+    throw new RestoredPostInputError(VERIFIED_NUMBER_ONLY_MESSAGE);
   const { socialShare } = envelope.parse(input);
   if (editing || imported) {
     if (socialShare)
@@ -365,8 +368,8 @@ function buildPostPayload(
         verifiedBusinessContacts(
           data.contact_methods,
           {
-            phone: transport.postNumbers?.phone ? null : phone,
-            whatsapp: transport.postNumbers?.whatsapp ? null : whatsapp,
+            phone: transport.postNumbers?.phone?.trim() ? null : phone,
+            whatsapp: transport.postNumbers?.whatsapp?.trim() ? null : whatsapp,
           },
           verifiedPhone
         )

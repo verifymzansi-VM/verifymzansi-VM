@@ -1,3 +1,4 @@
+import { mapPinHref } from "@/lib/utils/map-pin";
 import type { ComponentType, SVGProps } from "react";
 import { MapPin, CalendarCheck, Globe, ShoppingBag, Smartphone, Ticket } from "lucide-react";
 import {
@@ -187,8 +188,8 @@ export function PostTopLinks({ className, ...input }: TopLinkInput & { className
 }
 
 export function DirectionsLink({ url }: { url?: string | null }) {
-  const href = url ? safeExternalHref(url) : null;
-  if (!href || !/^https?:\/\//i.test(href)) return null;
+  const href = mapPinHref(url);
+  if (!href) return null;
   return (
     <a
       className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary/10 px-4 text-sm font-semibold text-link"
@@ -198,7 +199,7 @@ export function DirectionsLink({ url }: { url?: string | null }) {
       data-contact-action="directions_click"
     >
       <MapPin className="size-5" aria-hidden />
-      Open map
+      Open location pin
     </a>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { type ComponentType, type SVGProps, Fragment, useState, useEffect, useRef } from "react";
-import { isValidUserEnteredUrl, normalizeUserEnteredUrl } from "@/lib/utils/external-url";
+import { mapPinHref } from "@/lib/utils/map-pin";
 
 import { Globe, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -134,25 +134,30 @@ export function OnlinePresenceFields({
     if (!navigator.geolocation) return fail();
     setLocating(true);
     setNotice("");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (current !== revision.current) return;
-        setLocating(false);
-        onChange(
-          "mapDirections",
-          "https://www.google.com/maps/search/?api=1&query=" +
-            encodeURIComponent(coords.latitude.toFixed(6) + "," + coords.longitude.toFixed(6))
-        );
-        setNotice(
-          "Pin added. Estimated accuracy " +
-            Math.ceil(coords.accuracy) +
-            " m. Check it before posting."
-        );
-      },
-      fail,
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-    );
+    try {
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (current !== revision.current) return;
+          setLocating(false);
+          onChange(
+            "mapDirections",
+            "https://www.google.com/maps/search/?api=1&query=" +
+              encodeURIComponent(coords.latitude.toFixed(6) + "," + coords.longitude.toFixed(6))
+          );
+          setNotice(
+            "Pin added. Estimated accuracy " +
+              Math.ceil(coords.accuracy) +
+              " m. Check it before posting."
+          );
+        },
+        fail,
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+    } catch {
+      fail();
+    }
   }
+  const pin = mapPinHref(values.mapDirections);
   const mapPinUsable = showMapPin && !mapPinUnavailableReason;
   const fields = LINK_FIELDS.filter((config) => mapPinUsable || config.field !== "mapDirections");
 
@@ -206,10 +211,10 @@ export function OnlinePresenceFields({
                       >
                         Open Maps
                       </a>
-                      {values.mapDirections && isValidUserEnteredUrl(values.mapDirections) && (
+                      {pin && (
                         <a
                           className="inline-flex min-h-11 items-center text-link underline"
-                          href={normalizeUserEnteredUrl(values.mapDirections)}
+                          href={pin}
                           target="_blank"
                           rel="noopener noreferrer"
                         >

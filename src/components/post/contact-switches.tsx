@@ -11,7 +11,8 @@ export function usePostNumbers() {
   const [numbers, set] = useState<Numbers>({ phone: "", whatsapp: "" });
   const restore = useCallback((row: unknown) => {
     const value = (row as { postNumbers?: Partial<Numbers> })?.postNumbers;
-    set({ phone: value?.phone ?? "", whatsapp: value?.whatsapp ?? "" });
+    const restored = (input: unknown) => (typeof input === "string" ? input : "");
+    set({ phone: restored(value?.phone), whatsapp: restored(value?.whatsapp) });
   }, []);
   function error(methods: readonly string[]) {
     if (methods.includes("call") && numbers.phone.trim() && !businessNumber(numbers.phone))
@@ -31,7 +32,7 @@ export interface ContactSwitchOption {
   /** The form's own method id ("call", "whatsapp", "form", "in_app"). */
   id: string;
   label: string;
-  /** Call and WhatsApp use the account's verified number: nothing to type. */
+  /** Call and WhatsApp require account verification and allow a per-post number. */
   usesVerifiedNumber?: boolean;
   /** Always on (Market's private enquiry). */
   locked?: boolean;
@@ -41,7 +42,7 @@ export interface ContactSwitchOption {
 
 /**
  * The one contact block every posting form uses: clear on/off switches, and
- * Call and WhatsApp show the verified number masked ("08• ••• 4567").
+ * Call and WhatsApp default to the masked, verified number.
  */
 export function ContactSwitches({
   id,
@@ -143,13 +144,18 @@ export function ContactSwitches({
                   aria-describedby={detailId}
                   checked={on}
                   disabled={option.locked || needsPhone}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    if (!event.target.checked && editor && option.usesVerifiedNumber)
+                      editor.set({
+                        ...editor.numbers,
+                        [option.id === "call" ? "phone" : "whatsapp"]: "",
+                      });
                     onChange(
                       event.target.checked
                         ? [...selected.filter((value) => value !== option.id), option.id]
                         : selected.filter((value) => value !== option.id)
-                    )
-                  }
+                    );
+                  }}
                   // Covers the whole on/off control, so a tap anywhere on it works.
                   className="peer absolute inset-0 z-[1] m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed accent-brand-green-600"
                 />

@@ -3,6 +3,7 @@
 import { Input } from "@/components/ui/input";
 import { PostLabel } from "@/components/post/post-label";
 import {
+  followLink,
   orderedActions,
   readOrder,
   AREA_ACTIONS,
@@ -64,7 +65,9 @@ export type FormChannels = { social?: Record<string, string> } & Omit<
 function withOwnLinks(value: MainActionValues, channels: FormChannels): MainActionChannels {
   return {
     ...channels,
-    followUrl: channels.social?.[value.followNetwork ?? ""] ?? channels.followUrl,
+    followUrl: channels.social
+      ? followLink({ follow_network: value.followNetwork }, channels.social)
+      : channels.followUrl,
     appStoreUrl: value.appStoreUrl,
     playStoreUrl: value.playStoreUrl,
     orderUrl: value.orderUrl,
@@ -105,7 +108,9 @@ export function MainActionFields({
   const enabled = choices.filter((a) => mainActionAvailable(a, withOwnLinks(value, channels)));
   const first = chosen ?? suggested;
   const ordered = orderedActions(first, value.actionOrder, enabled);
-  const networks = Object.entries(channels.social ?? {}).filter(([, url]) => url.trim());
+  const networks = Object.entries(channels.social ?? {}).filter(([network]) =>
+    followLink({ follow_network: network }, channels.social)
+  );
 
   return (
     <div className="space-y-4">

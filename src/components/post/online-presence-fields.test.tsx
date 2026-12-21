@@ -63,3 +63,19 @@ it("discards GPS results when the location step has been left", () => {
   success();
   expect(onChange).not.toHaveBeenCalled();
 });
+
+it("offers the manual fallback when a device blocks access before requesting a position", () => {
+  vi.stubGlobal("navigator", {
+    geolocation: {
+      getCurrentPosition() {
+        throw new Error("Unavailable");
+      },
+    },
+  });
+  const onChange = vi.fn();
+  render(<OnlinePresenceFields values={values} onChange={onChange} />);
+  fireEvent.click(screen.getByRole("button", { name: "Use my location" }));
+  expect(onChange).not.toHaveBeenCalled();
+  expect(screen.getByText(/Location unavailable/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Use my location" })).toBeEnabled();
+});

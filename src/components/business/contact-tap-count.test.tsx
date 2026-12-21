@@ -112,7 +112,7 @@ async function marketSellerTapsToSentMessage() {
     "whatsapp_click"
   );
   const path = counter();
-  path.tap(screen.getByRole("button", { name: "Send an enquiry" }));
+  path.tap(stickyBar().getByRole("button", { name: "Send an enquiry" }));
   await sendEnquiry(path.tap, "Send");
   return path.taps;
 }
@@ -202,7 +202,11 @@ describe("taps from a card to a sent message on a phone", () => {
       // The chat starts with the business name and page, as on the contact card.
       expect.stringMatching(/^https:\/\/wa\.me\/27720000000\?text=.*Mzansi%20Motor%20Workshop/)
     );
-    expect(stickyBar().queryByRole("button", { name: "Send an enquiry" })).toBeNull();
+    expect(stickyBar().getByRole("link", { name: /Call/ })).toHaveAttribute(
+      "href",
+      "tel:+27720000000"
+    );
+    expect(stickyBar().getByRole("button", { name: "Send an enquiry" })).toBeEnabled();
   });
 
   it("a business that turned enquiries off and shows no number gets no bar", () => {

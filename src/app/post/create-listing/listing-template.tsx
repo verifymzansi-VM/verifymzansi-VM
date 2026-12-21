@@ -140,5 +140,9 @@ export function draftSnapshot(data: MarketDraftData) {
     data.address,
     data.contactMethods,
     data.links ?? null,
+    data.postNumbers?.phone ?? "",
+    data.postNumbers?.whatsapp ?? "",
+    data.primaryAction ?? null,
+    data.actionOrder ?? [],
   ]);
 }

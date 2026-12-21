@@ -264,6 +264,19 @@ export default function EditBusinessPage() {
     listingArea === "PROMOTIONS_EVENTS"
       ? (TOURISM_SUBCATEGORY_FIELD_GROUPS[subcategory] ?? "")
       : "";
+  const showWeeklyHours = tourismGroup !== "A" && tourismGroup !== "E";
+  const rates = tourismRates(tourismGroup, subcategory);
+  const activeRate =
+    rates.find((rate) => rate.value === categoryDetails.price_unit)?.value ?? rates[0]?.value;
+  const amount =
+    priceFromText === null ? categoryDetails.price_from_cents : priceFromCents(priceFromText);
+  const liveDetails: Record<string, unknown> = {
+    ...Object.fromEntries(
+      Object.entries(categoryDetails).filter(([field]) => tourismFieldVisible(tourismGroup, field))
+    ),
+    ...(priceFromText === null ? {} : { price_from_cents: amount }),
+    ...(tourismGroup ? { subcategory, price_unit: amount ? activeRate : undefined } : {}),
+  };
   const [joinMethods, setJoinMethods] = useState<string[]>([]);
   const meetingPoint =
     typeof categoryDetails.meeting_point === "string" ? categoryDetails.meeting_point : "";
@@ -604,7 +617,7 @@ export default function EditBusinessPage() {
         }
         if (access.publishAddress && !locationAddress.trim() && !mapDirections.trim())
           validationErrors.location_address =
-            "Enter the visitor address you want to publish, or turn off public address visibility.";
+            "Add a map pin or visitor address, or turn off public address visibility.";
         if (!description.trim())
           validationErrors.description = "Tell customers about your business.";
       }
@@ -616,7 +629,7 @@ export default function EditBusinessPage() {
             "Describe where visitors meet you, or deselect the meeting point option.";
         if (joinMethods.includes("venue") && !locationAddress.trim() && !mapDirections.trim())
           validationErrors.location_address =
-            "Add the address where visitors find you, or deselect the venue option.";
+            "Add a venue pin or address, or deselect the venue option.";
       }
       if (existingGalleryPhotos.length + newGalleryFiles.length > maxPhotos) {
         validationErrors.gallery_photos = `You can upload up to ${maxPhotos} profile photos on this plan.`;
@@ -753,7 +766,7 @@ export default function EditBusinessPage() {
           operatingHours.Sat = hasSat ? th : "Closed";
           operatingHours.Sun = hasSun ? th : "Closed";
         }
-      } else if (tourismGroup !== "A") {
+      } else if (showWeeklyHours) {
         // Stays give check-in and check-out times instead of weekly hours.
         operatingHours = businessHoursPayload(hours);
       }
@@ -773,10 +786,7 @@ export default function EditBusinessPage() {
       const mediaDimensions = primaryMediaFile ? await readMediaDimensions(primaryMediaFile) : null;
 
       // The API rebuilds business_profile from the extras fields below.
-      const { business_profile: _staleProfile, ...categoryDetailsWithoutProfile } =
-        priceFromText === null
-          ? categoryDetails
-          : { ...categoryDetails, price_from_cents: priceFromCents(priceFromText) };
+      const { business_profile: _staleProfile, ...categoryDetailsWithoutProfile } = liveDetails;
       const body = {
         contact_methods: contactMethods,
         business_name: businessName.trim(),
@@ -987,48 +997,55 @@ export default function EditBusinessPage() {
             <div className="surface-card">
               <div className="space-y-5 p-4 sm:p-6">
                 {/* Business Type (read-only display) */}
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">Business Type</p>
-                  <div className="flex items-center gap-2">
-                    {(() => {
-                      const opt = BUSINESS_TYPE_OPTIONS.find((o) => o.value === businessType);
-                      if (!opt) return <span className="text-sm">{businessType}</span>;
-                      const Icon = opt.icon;
-                      return (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-blue-200 bg-brand-blue-50 px-3 py-1 text-sm font-medium text-brand-blue-800 dark:border-brand-blue-800 dark:bg-brand-blue-950/60 dark:text-brand-blue-200">
-                          <Icon className="h-4 w-4" aria-hidden="true" />
-                          {opt.label}
-                        </span>
-                      );
-                    })()}
-                  </div>
-                </div>
+                {listingArea !== "PROMOTIONS_EVENTS" && (
+                  <>
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Business Type</p>
+                      <div className="flex items-center gap-2">
+                        {(() => {
+                          const opt = BUSINESS_TYPE_OPTIONS.find((o) => o.value === businessType);
+                          if (!opt) return <span className="text-sm">{businessType}</span>;
+                          const Icon = opt.icon;
+                          return (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-blue-200 bg-brand-blue-50 px-3 py-1 text-sm font-medium text-brand-blue-800 dark:border-brand-blue-800 dark:bg-brand-blue-950/60 dark:text-brand-blue-200">
+                              <Icon className="h-4 w-4" aria-hidden="true" />
+                              {opt.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    </div>
 
-                <div className="space-y-2">
-                  <BusinessCategoryPicker
-                    value={category}
-                    onChange={(value) => {
-                      categoryAnswers.current[category] = { subcategory, details: categoryDetails };
-                      setCategory(value);
-                      setSubcategory(categoryAnswers.current[value]?.subcategory ?? "");
-                      setCategoryDetails((current) => ({
-                        ...(categoryAnswers.current[value]?.details ??
-                          getDefaultCategoryDetails(value)),
-                        customer_access: current.customer_access,
-                        ...(current.contact_methods !== undefined
-                          ? { contact_methods: current.contact_methods }
-                          : {}),
-                        ...(current.booking_url !== undefined
-                          ? { booking_url: current.booking_url }
-                          : {}),
-                        ...keepMainActionDetails(current),
-                        ...(current.meeting_point !== undefined
-                          ? { meeting_point: current.meeting_point }
-                          : {}),
-                      }));
-                    }}
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <BusinessCategoryPicker
+                        value={category}
+                        onChange={(value) => {
+                          categoryAnswers.current[category] = {
+                            subcategory,
+                            details: categoryDetails,
+                          };
+                          setCategory(value);
+                          setSubcategory(categoryAnswers.current[value]?.subcategory ?? "");
+                          setCategoryDetails((current) => ({
+                            ...(categoryAnswers.current[value]?.details ??
+                              getDefaultCategoryDetails(value)),
+                            customer_access: current.customer_access,
+                            ...(current.contact_methods !== undefined
+                              ? { contact_methods: current.contact_methods }
+                              : {}),
+                            ...(current.booking_url !== undefined
+                              ? { booking_url: current.booking_url }
+                              : {}),
+                            ...keepMainActionDetails(current),
+                            ...(current.meeting_point !== undefined
+                              ? { meeting_point: current.meeting_point }
+                              : {}),
+                          }));
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
 
                 {/* Subcategory dropdown */}
                 {category &&
@@ -1054,7 +1071,7 @@ export default function EditBusinessPage() {
                           value={subcategory}
                           onChange={(e) => {
                             setSubcategory(e.target.value);
-                            if (tourismGroup) {
+                            if (listingArea === "PROMOTIONS_EVENTS") {
                               setPriceFromText("");
                               setCategoryDetails((prev) => ({
                                 ...prev,
@@ -1213,7 +1230,10 @@ export default function EditBusinessPage() {
                         </p>
                         {fields.map((field) => {
                           if (!tourismFieldVisible(tourismGroup, field.name)) return null;
-                          const val = categoryDetails[field.name];
+                          const val =
+                            field.name === "price_unit" && tourismGroup
+                              ? activeRate
+                              : categoryDetails[field.name];
                           // Fields the create form dropped stay only while they hold a value.
                           if (OLDER_POST_ONLY_FIELDS.has(field.name) && (val == null || val === ""))
                             return null;
@@ -1355,7 +1375,7 @@ export default function EditBusinessPage() {
                                 >
                                   <option value="">{field.placeholder ?? "Select…"}</option>
                                   {(field.name === "price_unit" && tourismGroup
-                                    ? tourismRates(tourismGroup, subcategory)
+                                    ? rates
                                     : field.options
                                   ).map((opt) => (
                                     <option key={opt.value} value={opt.value}>
@@ -1445,8 +1465,9 @@ export default function EditBusinessPage() {
                     (method) => method !== "online"
                   )}
                   addressRequired={
-                    readCustomerAccess(categoryDetails.customer_access).publishAddress ||
-                    (tourismGroup === "C" && joinMethods.includes("venue"))
+                    !mapDirections.trim() &&
+                    (readCustomerAccess(categoryDetails.customer_access).publishAddress ||
+                      (tourismGroup === "C" && joinMethods.includes("venue")))
                   }
                   errors={{
                     province: fieldErrors.location_province,
@@ -1635,7 +1656,9 @@ export default function EditBusinessPage() {
                       socialTiktok: setSocialTiktok,
                       socialYoutube: setSocialYoutube,
                     })[field](value);
-                    clearErrors(field === "mapDirections" ? "map_directions" : field);
+                    if (field === "mapDirections")
+                      clearErrors("map_directions", "location_address");
+                    else clearErrors(field);
                   }}
                   errors={fieldErrors}
                 />
@@ -1648,7 +1671,7 @@ export default function EditBusinessPage() {
                       Your operating hours are derived from the trading days and hours above.
                     </p>
                   </div>
-                ) : tourismGroup === "A" ? null : (
+                ) : !showWeeklyHours ? null : (
                   <div className="space-y-3">
                     <p className="text-sm font-medium">Opening hours</p>
                     <BusinessHoursFields value={hours} onChange={setHours} />
@@ -1991,7 +2014,7 @@ export default function EditBusinessPage() {
                     category: category || "general_other",
                     subcategory: subcategory || null,
                     category_details: {
-                      ...categoryDetails,
+                      ...liveDetails,
                       business_profile: Object.fromEntries(
                         Object.entries(businessProfileExtrasPayload(profileExtras)).filter(
                           ([, value]) => value !== undefined
@@ -2005,7 +2028,7 @@ export default function EditBusinessPage() {
                     video_thumbnail: previewVideoThumbnail,
                     gallery_photos: previewGalleryPhotos,
                     social_links: Object.keys(socialLinks).length > 0 ? socialLinks : null,
-                    operating_hours: businessHoursPayload(hours),
+                    operating_hours: showWeeklyHours ? businessHoursPayload(hours) : null,
                     services_offered: services,
                     payment_methods_accepted: paymentMethods,
                     delivery_options: deliveryOptions,

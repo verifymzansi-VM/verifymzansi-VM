@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  followLink,
   AREA_ACTIONS,
   orderedActions,
   cleanMainActionDetails,
@@ -253,4 +254,13 @@ it("keeps chosen positions and replaces disabled or duplicate actions", () => {
     "whatsapp",
     "call",
   ]);
+});
+
+it("uses the selected social network for Follow us", () => {
+  const page = { follow_network: "instagram" };
+  expect(followLink(page, { instagram: "www.instagram.com/studio" })).toBe(
+    "https://www.instagram.com/studio"
+  );
+  expect(followLink(page, { instagram: "https://www.example.org/studio" })).toBeNull();
+  expect(followLink(page, { facebook: "https://facebook.com/studio" })).toBeNull();
 });

@@ -436,13 +436,19 @@ describe("the social media sharing answer", () => {
 });
 
 it("keeps Market overrides private, omits disabled numbers and retains the pin and button order", () => {
-  const result = buildRestoredPostInput("listings", {
-    ...listing,
-    contactMethods: ["call", "in_app"],
-    postNumbers: { phone: "0111234567", whatsapp: "0831234567" },
-    map_directions: "https://maps.app.goo.gl/example",
-    action_order: ["call", "enquiry"],
-  });
+  const result = buildRestoredPostInput(
+    "listings",
+    {
+      ...listing,
+      contactMethods: ["call", "in_app"],
+      postNumbers: { phone: "0111234567", whatsapp: "0831234567" },
+      map_directions: "https://maps.app.goo.gl/example",
+      action_order: ["call", "enquiry"],
+    },
+    undefined,
+    false,
+    "+27821234567"
+  );
   expect(result.contacts).toEqual({ phone: "+27111234567", custom: ["call"] });
   expect(result.presentation).toMatchObject({
     map_directions: "https://maps.app.goo.gl/example",
@@ -456,4 +462,14 @@ it("keeps Market overrides private, omits disabled numbers and retains the pin a
       postNumbers: { whatsapp: "0111234567" },
     })
   ).toThrow(/mobile/);
+});
+
+it("requires a verified account for separate numbers and ignores disabled ones", () => {
+  const post = { ...listing, contactMethods: ["call"], postNumbers: { phone: "0111234567" } };
+  expect(() => buildRestoredPostInput("listings", post, undefined, false, null)).toThrow(
+    VERIFIED_NUMBER_ONLY_MESSAGE
+  );
+  expect(
+    buildRestoredPostInput("listings", { ...post, contactMethods: ["form"] }).contacts
+  ).toEqual({});
 });

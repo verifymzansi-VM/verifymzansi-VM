@@ -1,3 +1,4 @@
+import { mapPinHref } from "@/lib/utils/map-pin";
 import { eventPrompts } from "@/lib/constants/categories";
 /**
  * Public slide builders for the desktop viewer. Pure: they take rows the server
@@ -296,7 +297,7 @@ export function presentListingSlide(
     }),
     engagement,
     website: externalLink(listing.website),
-    mapUrl: externalLink(listing.map_directions),
+    mapUrl: mapPinHref(listing.map_directions),
     left: sections(
       {
         type: "facts",
@@ -519,7 +520,7 @@ export function presentBusinessSlide(
   const bookingUrl =
     typeof details.booking_url === "string" ? externalLink(details.booking_url) : null;
   // Home businesses never publish a map pin to their home.
-  const mapUrl = externalLink(business.map_directions);
+  const mapUrl = mapPinHref(business.map_directions);
   const profileFacts = getBusinessProfileFacts(business, { includeLanguages: !isTourism });
   const verificationFacts = getBusinessVerificationFacts(business);
   const starRating =
@@ -1034,7 +1035,7 @@ export function presentEventSlide(
     }),
     engagement,
     website: externalLink(details.website),
-    mapUrl: externalLink(details.map_directions),
+    mapUrl: mapPinHref(details.map_directions),
     // When, where and the event type are already in the headline above.
     left: sections(
       {

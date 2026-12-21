@@ -1,4 +1,4 @@
-import { normalizeUserEnteredUrl } from "@/lib/utils/external-url";
+import { isValidUserEnteredUrl, normalizeUserEnteredUrl } from "@/lib/utils/external-url";
 
 /**
  * The poster's main button: what people should do first when they see a post.
@@ -319,7 +319,14 @@ export function shownMainAction(
   );
 }
 
-const SOCIAL_NETWORKS = ["facebook", "instagram", "twitter", "youtube", "tiktok"];
+const SOCIAL_DOMAINS: Record<string, string[]> = {
+  facebook: ["facebook.com", "fb.com"],
+  instagram: ["instagram.com"],
+  twitter: ["twitter.com", "x.com"],
+  youtube: ["youtube.com", "youtu.be"],
+  tiktok: ["tiktok.com"],
+};
+const SOCIAL_NETWORKS = Object.keys(SOCIAL_DOMAINS);
 export function followLink(details: Record<string, unknown> | null | undefined, links: unknown) {
   const key = details?.follow_network;
   if (
@@ -330,7 +337,17 @@ export function followLink(details: Record<string, unknown> | null | undefined, 
   )
     return null;
   const link = (links as Record<string, unknown>)[key];
-  return typeof link === "string" && link.trim() ? normalizeUserEnteredUrl(link) : null;
+  if (typeof link !== "string" || !isValidUserEnteredUrl(link)) return null;
+  const url = new URL(normalizeUserEnteredUrl(link));
+  if (
+    url.port ||
+    !SOCIAL_DOMAINS[key].some(
+      (domain) => url.hostname === domain || url.hostname.endsWith("." + domain)
+    )
+  )
+    return null;
+  url.protocol = "https:";
+  return url.href;
 }
 export function readOrder(value: unknown): (MainAction | null)[] {
   return Array.isArray(value) ? value.slice(0, 2).map((x) => (isMainAction(x) ? x : null)) : [];

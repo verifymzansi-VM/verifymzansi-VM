@@ -1051,19 +1051,21 @@ function CreateTourismContent() {
         "openingHours",
         "numberOfRooms",
         "cancellationFreeDays",
-        "bookingUrl",
+
         "startDate",
         "endDate",
         "doorsOpen",
         "priceZar",
         "venueCapacity",
-        "ticketsUrl",
+
         "refundDays",
       ],
       [
         "province",
         "city",
         "contactMethods",
+        "bookingUrl",
+        "ticketsUrl",
         "website",
         "mapDirections",
         "socialFacebook",
@@ -1079,8 +1081,7 @@ function CreateTourismContent() {
     if (!targetId) return;
     requestAnimationFrame(() => {
       const el = document.getElementById(targetId);
-      // A field folded under "More details (optional)" is opened first.
-      el?.closest("details")?.setAttribute("open", "");
+
       el?.focus();
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
@@ -1809,6 +1810,9 @@ function CreateTourismContent() {
     setDescription("");
     resetTourismSpecificFields();
     setEventType("");
+    setEntryChoice("");
+    paidPriceRef.current = "";
+    setMainAction(EMPTY_MAIN_ACTION);
     setStartDate("");
     setEndDate("");
     setPriceZar("");
@@ -1857,6 +1861,7 @@ function CreateTourismContent() {
 
   function resetTourismSpecificFields() {
     setSubcategory("");
+    setPriceUnit("");
     setNumberOfRooms("");
     setAccommodationTypes([]);
     setCheckInTime("");
@@ -2539,6 +2544,25 @@ function CreateTourismContent() {
                             {fieldGroup === "E" && (
                               <div className="space-y-2">
                                 <Label htmlFor="openingHours">Opening hours</Label>
+                                <div className="flex flex-wrap gap-2">
+                                  {[
+                                    "Daily 08:00 to 17:00",
+                                    "Daily 09:00 to 18:00",
+                                    "Open 24 hours",
+                                  ].map((range) => (
+                                    <button
+                                      type="button"
+                                      className="min-h-11 rounded-xl border px-3 text-sm"
+                                      key={range}
+                                      onClick={() => {
+                                        setOpeningHours(range);
+                                        clearErrors("openingHours");
+                                      }}
+                                    >
+                                      {range}
+                                    </button>
+                                  ))}
+                                </div>
                                 <Input
                                   id="openingHours"
                                   value={openingHours}
@@ -3342,6 +3366,16 @@ function CreateTourismContent() {
                                   if (Number(priceZar) > 0) paidPriceRef.current = priceZar;
                                   setEntryChoice("free");
                                   setPriceZar("0");
+                                  setMainAction((current) => ({
+                                    ...current,
+                                    primaryAction:
+                                      current.primaryAction === "tickets"
+                                        ? null
+                                        : current.primaryAction,
+                                    actionOrder: current.actionOrder?.map((item) =>
+                                      item === "tickets" ? null : item
+                                    ),
+                                  }));
                                   setNegotiable(false);
                                   clearErrors("priceZar");
                                 }}
@@ -3704,6 +3738,7 @@ function CreateTourismContent() {
                       showTown
                       showAddress
                       addressRequired={
+                        !mapDirections.trim() &&
                         listingType === "tourism_business" &&
                         fieldGroup === "C" &&
                         joinMethods.includes("venue")
@@ -3914,7 +3949,9 @@ function CreateTourismContent() {
                           socialTiktok: setSocialTiktok,
                           socialYoutube: setSocialYoutube,
                         })[field](value);
-                        clearErrors(field);
+                        if (field === "mapDirections")
+                          clearErrors("mapDirections", "locationAddress");
+                        else clearErrors(field);
                       }}
                       errors={fieldErrors}
                       description={

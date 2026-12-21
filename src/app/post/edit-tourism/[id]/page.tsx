@@ -1,4 +1,5 @@
 "use client";
+import { mapPinHref, MAP_PIN_ERROR } from "@/lib/utils/map-pin";
 import { PromotionCard } from "@/components/listings/promotion-card";
 import { ProfilePreview, EditColumns } from "@/components/post/profile-preview";
 import {
@@ -225,7 +226,7 @@ export default function EditPromotionPage() {
         setPromotionType("event");
         setTitle(p.title || "");
         setDescription(p.description || "");
-        setCategory(p.category || "");
+        setCategory(p.category === "events" ? "" : p.category || "");
 
         // A stored 0 is free entry; a missing price stays blank so the owner chooses.
         setPriceZar(p.price_cents != null ? (p.price_cents / 100).toString() : "");
@@ -251,7 +252,7 @@ export default function EditPromotionPage() {
         // Load event details if present
         const ed = p.event_details;
         if (ed && typeof ed === "object") {
-          setEventType(ed.event_type || "");
+          setEventType(ed.event_type || p.subcategory || "");
           setVenueName(ed.venue_name || "");
           setVenueCapacity(ed.venue_capacity != null ? String(ed.venue_capacity) : "");
           setTicketTiers(Array.isArray(ed.ticket_tiers) ? ed.ticket_tiers : []);
@@ -407,18 +408,20 @@ export default function EditPromotionPage() {
         validationErrors.location_address = "Address must be 300 characters or fewer.";
       }
       const mainActionProblem = mainActionErrors("events", mainAction, {
-        contactMethods,
+        contactMethods: activeContactMethods,
         website,
         ticketsUrl: Number(priceZar) > 0 ? ticketsUrl : "",
       });
       if (mainActionProblem.primary_action)
         validationErrors.primary_action = mainActionProblem.primary_action;
-      if (ticketsUrl.trim() && !isValidUserEnteredUrl(ticketsUrl)) {
+      if (isPaid && ticketsUrl.trim() && !isValidUserEnteredUrl(ticketsUrl)) {
         validationErrors.tickets_url = "Enter a valid ticketing URL.";
       }
+      if (mapDirections.trim() && !mapPinHref(mapDirections))
+        validationErrors.map_directions = MAP_PIN_ERROR;
       for (const [key, value, message] of [
         ["website", website, "Enter a valid website URL."],
-        ["map_directions", mapDirections, "Enter a valid map link, e.g. a Google Maps share link."],
+
         ["socialFacebook", socialFacebook, "Enter a valid Facebook URL."],
         ["socialInstagram", socialInstagram, "Enter a valid Instagram URL."],
         ["socialTwitter", socialTwitter, "Enter a valid X / Twitter URL."],
@@ -876,6 +879,14 @@ export default function EditPromotionPage() {
                         checked={priceZar === "0"}
                         onChange={() => {
                           setPriceZar("0");
+                          setMainAction((current) => ({
+                            ...current,
+                            primaryAction:
+                              current.primaryAction === "tickets" ? null : current.primaryAction,
+                            actionOrder: current.actionOrder?.map((item) =>
+                              item === "tickets" ? null : item
+                            ),
+                          }));
                           setNegotiable(false);
                         }}
                       />

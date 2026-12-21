@@ -2,6 +2,7 @@ import { AREA_ACTIONS, keptMainAction, type MainAction } from "@/lib/business/ma
 import { eventTimeToIso, eventTimeForInput } from "@/lib/forms/event-time";
 import { z } from "zod";
 import {
+  mapPinSchema,
   platformMediaUrlArraySchema,
   platformMediaUrlSchema,
   postLocationFields,
@@ -120,7 +121,7 @@ export const promotionSchema = z
           .max(2)
           .optional(),
         primary_action: z.enum(AREA_ACTIONS.events as [MainAction, ...MainAction[]]).optional(),
-        map_directions: externalUrlOrEmptySchema("Enter a valid map link"),
+        map_directions: mapPinSchema,
         social_links: eventSocialLinksSchema,
         age_restriction: z.string().max(20).optional(),
         /** Older posts only: no longer asked on the form. */
@@ -234,6 +235,11 @@ export const promotionSchema = z
     if (data.price_zar === 0 && details) {
       delete details.ticket_tiers;
       delete details.tickets_url;
+      if (details.primary_action === "tickets") delete details.primary_action;
+      if (details.action_order)
+        details.action_order = details.action_order.map((choice) =>
+          choice === "tickets" ? null : choice
+        );
       delete details.early_bird_deadline;
       delete details.group_discount_available;
       delete details.refund_policy;

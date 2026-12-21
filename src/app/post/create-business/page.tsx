@@ -849,7 +849,7 @@ function CreateBusinessContent() {
           errors[`customer_access.${issue.path.join(".")}`] = issue.message;
       if (access.publishAddress && !locationAddress.trim() && !mapDirections.trim())
         errors.location_address =
-          "Enter the visitor address you want to publish, or turn off public address visibility.";
+          "Add a map pin or visitor address, or turn off public address visibility.";
       if (access.methods.some((m) => m !== "online")) {
         if (!province) errors.location_province = "Select a province.";
         if (!city) errors.location_city = "Select a city.";
@@ -2000,6 +2000,7 @@ function CreateBusinessContent() {
                       <LocationSelector
                         areaRequired={locationRequired}
                         addressRequired={
+                          !mapDirections.trim() &&
                           readCustomerAccess(categoryDetails.customer_access).publishAddress
                         }
                         value={locationValue}
@@ -2066,7 +2067,9 @@ function CreateBusinessContent() {
                           socialTiktok: setSocialTiktok,
                           socialYoutube: setSocialYoutube,
                         })[field](value);
-                        clearErrors(field === "mapDirections" ? "map_directions" : field);
+                        if (field === "mapDirections")
+                          clearErrors("map_directions", "location_address");
+                        else clearErrors(field);
                       }}
                       errors={fieldErrors}
                     />

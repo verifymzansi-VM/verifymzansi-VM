@@ -1,3 +1,4 @@
+import { mapPinHref, MAP_PIN_ERROR } from "@/lib/utils/map-pin";
 import { listingSocialLinkSchema, listingWebsiteSchema } from "@/lib/validations/listing";
 import type { OnlinePresenceValues } from "@/components/post/online-presence-fields";
 
@@ -54,8 +55,8 @@ export function marketLinksFromRow(row: Record<string, unknown>): OnlinePresence
 /** Link errors keyed as the links block shows them ("website", "socialFacebook"). */
 export function marketLinksErrors(values: OnlinePresenceValues): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!listingSocialLinkSchema.safeParse(values.mapDirections).success)
-    errors.mapDirections = "Enter a valid map link.";
+  if (values.mapDirections?.trim() && !mapPinHref(values.mapDirections))
+    errors.mapDirections = MAP_PIN_ERROR;
   const website = listingWebsiteSchema.safeParse(values.website);
   if (!website.success) errors.website = website.error.issues[0]!.message;
   for (const [field] of SOCIAL_KEYS) {

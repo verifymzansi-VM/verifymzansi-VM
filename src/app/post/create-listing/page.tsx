@@ -672,6 +672,7 @@ function CreateListingForm() {
     setAddress(fields.address);
     setContactMethods(fields.contactMethods);
     numberEditor.restore({});
+    setMainAction(EMPTY_MAIN_ACTION);
     setLinks(EMPTY_MARKET_LINKS);
     const userId = user?.id;
     const undo = draft
@@ -1253,6 +1254,7 @@ function CreateListingForm() {
     setAddress("");
     setContactMethods(DEFAULT_LISTING_CONTACT_METHODS);
     numberEditor.restore({});
+    setMainAction(EMPTY_MAIN_ACTION);
     setLinks(EMPTY_MARKET_LINKS);
     setLogoFile([]);
     setPhotoFiles([]);

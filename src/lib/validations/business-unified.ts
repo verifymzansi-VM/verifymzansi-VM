@@ -5,6 +5,7 @@ import { isTrustedPlatformMediaUrl } from "@/lib/utils/media-url";
 import { businessNumber, WHATSAPP_NEEDS_MOBILE } from "@/lib/utils/phone";
 import { BUSINESS_TEXT_LIMITS } from "./business-limits";
 import {
+  mapPinSchema,
   externalUrlOrEmptySchema,
   externalUrlSchema,
   hasSpoofingChars,
@@ -225,7 +226,7 @@ export const businessSchema = z
       .max(300, "Address must be 300 characters or fewer")
       .optional(),
     store_number: z.string().trim().max(20).optional(),
-    map_directions: externalUrlOrEmptySchema("Enter a valid map directions URL."),
+    map_directions: mapPinSchema,
 
     // Contact
     // Calls take a landline, a mobile or 087/0800/0860/0861, WhatsApp a mobile

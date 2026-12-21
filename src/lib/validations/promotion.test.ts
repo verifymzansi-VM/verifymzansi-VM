@@ -397,6 +397,21 @@ describe("promotionSchema", () => {
       expect(details).toEqual({ event_type: "festival_concert", doors_open: "09:00" });
     });
 
+    it("clears ticket buttons as well as the link when switching to free entry", () => {
+      const result = paidEvent(
+        {
+          tickets_url: "https://tickets.example.org/show",
+          primary_action: "tickets",
+          action_order: ["tickets", "enquiry"],
+        },
+        0
+      );
+      expect(result.success).toBe(true);
+      const details = result.success ? result.data.event_details : undefined;
+      expect(details).not.toHaveProperty("tickets_url");
+      expect(details).not.toHaveProperty("primary_action");
+      expect(details?.action_order).toEqual([null, "enquiry"]);
+    });
     it("still accepts the older keys the form no longer asks, so old posts load", () => {
       const result = paidEvent({
         dress_code: "Smart casual",

@@ -1,3 +1,4 @@
+import { mapPinHref, MAP_PIN_ERROR } from "@/lib/utils/map-pin";
 import { TOURISM_PRICE_MAX_RAND } from "./business-category-details";
 import type {
   TourismCategorySpecificFormFields,
@@ -265,8 +266,7 @@ function validateStep2(v: TourismFormValues, errors: Record<string, string>) {
     const methods = v.joinMethods ?? [];
     if (methods.length === 0) errors.joinMethods = "Choose at least one way visitors join you.";
     if (methods.includes("venue") && !v.locationAddress?.trim() && !v.mapDirections?.trim()) {
-      errors.locationAddress =
-        "Add the address where visitors find you, or deselect the venue option.";
+      errors.locationAddress = "Add a venue pin or address, or deselect the venue option.";
     }
     if (methods.includes("meeting_point") && !v.meetingPoint?.trim()) {
       errors.meetingPoint =
@@ -309,8 +309,8 @@ function validateOnlinePresence(v: TourismFormValues, errors: Record<string, str
     errors.website = "Enter a valid website URL.";
   }
 
-  if (v.mapDirections?.trim() && !isValidUserEnteredUrl(v.mapDirections)) {
-    errors.mapDirections = "Enter a valid map link, e.g. a Google Maps share link.";
+  if (v.mapDirections?.trim() && !mapPinHref(v.mapDirections)) {
+    errors.mapDirections = MAP_PIN_ERROR;
   }
 
   const socialFields: Array<[keyof TourismFormValues, string]> = [

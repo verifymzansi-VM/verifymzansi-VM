@@ -1102,30 +1102,6 @@ export function PromotionDetailContent({
                 </Card>
               );
             })()}
-
-          {/* ═══ EVENT MAP PIN (the website and social links show under the title) ═══ */}
-          {(() => {
-            const ed = promotion.event_details;
-            if (!ed?.map_directions) return null;
-            return (
-              <Card>
-                <CardContent className="space-y-3 p-4 text-sm">
-                  {ed.map_directions && (
-                    <Button asChild variant="outline" className="w-full gap-2 sm:w-auto">
-                      <a
-                        href={safeExternalHref(ed.map_directions)}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow ugc"
-                      >
-                        <MapPin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                        Open location pin
-                      </a>
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })()}
         </div>
 
         {/* ═══ LINKED BUSINESS + POSTED — mobile only ═══ */}
