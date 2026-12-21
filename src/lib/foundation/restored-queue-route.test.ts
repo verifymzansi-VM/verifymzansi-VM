@@ -184,3 +184,9 @@ it("claims one chosen post, and says so when it cannot", async () => {
     (await handleRestoredQueueAction(request({ action: "claim_post", itemId: id }))).status
   ).toBe(409);
 });
+it("says why Extend added no time", async () => {
+  rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409" } });
+  const response = await handleRestoredQueueAction(request({ action: "renew" }));
+  expect(response.status).toBe(409);
+  expect((await response.json()).error).toMatch(/extended 4 times/);
+});

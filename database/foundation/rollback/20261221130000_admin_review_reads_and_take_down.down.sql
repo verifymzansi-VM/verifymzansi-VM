@@ -273,4 +273,14 @@ drop function internal.get_frontend_staff_live_posts(text,text,integer);
 drop function api.take_down_frontend_post(uuid,integer,text);
 drop function internal.take_down_frontend_post(uuid,integer,text);
 
+update private.cost_allowances set free_quantity=524288000,
+    overage_note='Free plan database about 500 MB per project; larger needs a paid plan (check current Supabase pricing)'
+  where metric='database_bytes' and free_quantity=8589934592;
+update private.cost_allowances set free_quantity=50000,
+    overage_note='Free plan about 50,000 monthly active users (check current Supabase pricing)'
+  where metric='monthly_active_users' and free_quantity=100000;
+update private.cost_allowances set free_quantity=5368709120,
+    overage_note='Free plan about 5 GB per month; read from the Supabase usage page'
+  where metric='database_egress_month' and free_quantity=268435456000;
+
 commit;

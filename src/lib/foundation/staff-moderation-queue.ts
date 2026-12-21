@@ -115,7 +115,7 @@ export function parseStaffModerationQueue(input: unknown, accountId: string) {
       category: row.category,
       itemType: `${row.kind === "listing" ? "Listing" : row.kind === "event" ? "Event" : row.area === "tourism_events" ? "Tourism business" : "Business"}${row.edit_of ? " edit" : ""}`,
       isEditRequest: row.edit_of !== null,
-      ...(post ? { owner_name: row.owner_name } : {}),
+      ...(post ? { owner_name: row.owner_name, own_post: row.owner_id === accountId } : {}),
       ...(row.edit_of ? { targetId: row.edit_of } : {}),
       ...(post && row.claim?.mine
         ? {

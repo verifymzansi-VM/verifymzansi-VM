@@ -13,11 +13,15 @@
 -- as hiding a reported post; never the staff member's own post.
 -- private.frontend_staff_nonpayment_audit_events: also lists those take-downs.
 --
+-- private.cost_allowances: the three Supabase limits read as the Pro plan the
+-- project is on (they still showed the Free plan). A limit someone has changed
+-- since is left as it is.
+--
 -- Claiming one item needs nothing here: api.claim_queue_item already exists.
 --
 -- Expand only: one replaced function body (signature, owner and grants
--- unchanged), three new commands, one more branch in an internal view; no
--- table or stored row changes.
+-- unchanged), three new commands, one more branch in an internal view, and
+-- three reference rows; no table changes.
 -- ORDER: apply first, then merge. The live website reads the new cost figures
 -- as it is; the new website needs the new commands.
 -- It refuses with 55000 unless cost_usage has its reviewed body (or this
@@ -476,5 +480,16 @@ UNION ALL
           WHERE r.id = h.id));
 alter view private.frontend_staff_nonpayment_audit_events owner to postgres;
 revoke all on private.frontend_staff_nonpayment_audit_events from public,anon,authenticated,service_role;
+
+-- Shown on the admin home's cost card; they change no limit on members.
+update private.cost_allowances set free_quantity=8589934592,
+    overage_note='Pro plan includes 8 GB of disk per project; more is billed per GB (check current Supabase pricing)'
+  where metric='database_bytes' and free_quantity=524288000;
+update private.cost_allowances set free_quantity=100000,
+    overage_note='Pro plan includes 100,000 monthly active users; more are billed per user (check current Supabase pricing)'
+  where metric='monthly_active_users' and free_quantity=50000;
+update private.cost_allowances set free_quantity=268435456000,
+    overage_note='Pro plan includes 250 GB per month; more is billed per GB. Read from the Supabase usage page'
+  where metric='database_egress_month' and free_quantity=5368709120;
 
 commit;

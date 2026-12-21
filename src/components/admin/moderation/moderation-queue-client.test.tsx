@@ -270,6 +270,16 @@ describe("ModerationQueueClient", () => {
     });
   });
 
+  it("warns before publishing the reviewer's own post, and only then", () => {
+    renderQueue([{ ...items[0], own_post: true }, items[1]]);
+    const warning = /This is your own post/;
+    fireEvent.click(screen.getAllByRole("button", { name: /approve/i })[0]);
+    expect(screen.getByRole("alert")).toHaveTextContent(warning);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /approve/i })[1]);
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+  });
+
   it("submits edit review decisions to the content edit endpoint", async () => {
     renderQueue(items);
 

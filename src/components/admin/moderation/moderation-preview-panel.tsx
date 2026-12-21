@@ -129,6 +129,8 @@ export interface ModerationItem {
   copy_facts?: {
     copied_from: { id: string; title: string | null; status: string };
   };
+  /** The reviewer's own post (claimed posts only). */
+  own_post?: boolean;
   /** The seller's history and social sharing answer (claimed posts only). */
   seller_facts?: StaffSellerFacts;
 }

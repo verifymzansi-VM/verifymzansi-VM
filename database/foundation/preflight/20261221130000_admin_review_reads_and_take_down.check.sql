@@ -28,4 +28,11 @@ from state s
 union all
 select 'problem', 'internal.cost_usage() is neither the reviewed body nor the update''s (md5 '
     || coalesce(s.cost, 'missing') || '); do not apply the update'
-  from state s where s.cost is distinct from '724791e37c6dc91b5e0704f27377f77f' and s.cost is distinct from '8dc32f6700c1608c1e8bde27a7e37bd2';
+  from state s where s.cost is distinct from '724791e37c6dc91b5e0704f27377f77f' and s.cost is distinct from '8dc32f6700c1608c1e8bde27a7e37bd2'
+union all
+select 'problem', 'the ' || a.metric || ' limit is neither the Free plan''s nor the Pro plan''s (' || coalesce(a.free_quantity::text, 'none')
+    || '); the update leaves it as it is'
+  from private.cost_allowances a
+  join (values ('database_bytes', 524288000, 8589934592), ('monthly_active_users', 50000, 100000), ('database_egress_month', 5368709120, 268435456000)) l (metric, free, pro)
+    on l.metric = a.metric
+  where a.free_quantity is null or a.free_quantity not in (l.free, l.pro);

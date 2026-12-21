@@ -458,6 +458,11 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
               : `This will reject "${selectedItem.title || "this item"}". The account holder will be notified.`
             : ""
         }
+        warning={
+          selectedItem?.own_post && decision === "approve"
+            ? "This is your own post. Ask another staff member to review it if you can. If you publish it, the audit log records that you approved your own post."
+            : undefined
+        }
         confirmLabel={decision === "approve" ? "Publish" : "Reject"}
       />
     </>

@@ -109,7 +109,8 @@ preflight:
 ("update not applied" before, "already applied" after). Rollback: revert the
 website first, then
 `../rollback/20261221130000_admin_review_reads_and_take_down.down.sql`.
-Behaviour test: `scripts/test-foundation-admin-review-and-take-down.mjs`.
+Behaviour test: `scripts/test-foundation-admin-review-and-take-down.mjs`. It
+also moves the three Supabase limits on the cost card to the Pro plan.
 
 ## Listing buttons and contact choices, 20 December 2026
 

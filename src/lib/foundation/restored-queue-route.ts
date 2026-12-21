@@ -119,8 +119,18 @@ export function handleRestoredQueueAction(request: NextRequest) {
         return { claimed: 1 };
       }
       if (value.action === "renew" || (value.action === "release" && !value.itemId)) {
+        const answer = await api.rpc(
+          "control_my_frontend_staff_claims",
+          { p_action: value.action },
+          { get: false }
+        );
+        if (value.action === "renew" && answer.error?.code === "PT409")
+          throw new FoundationStaffCommandError(
+            409,
+            "No time was added. An item can be extended 4 times: decide it now, or claim it again when its time ends."
+          );
         const result = await settleStaffCommand(
-          api.rpc("control_my_frontend_staff_claims", { p_action: value.action }, { get: false }),
+          Promise.resolve(answer),
           z.union([
             z.strictObject({ renewed: z.number().int().nonnegative() }),
             z.strictObject({ released: z.number().int().nonnegative() }),

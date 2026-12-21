@@ -22,9 +22,8 @@ import {
 } from "./lib/foundation-staff-payment-world.mjs";
 
 const LABEL = "admin review reads and take down";
-const state = (text) => new RegExp(`^${LABEL}: ${text}; live posts: \\d+$`);
-const NOT_APPLIED = state("update not applied");
-const APPLIED = state("already applied");
+const NOT_APPLIED = /^admin review reads and take down: update not applied; live posts: \d+$/;
+const APPLIED = /^admin review reads and take down: already applied; live posts: \d+$/;
 const REASON = "This post breaks the prohibited items rule.";
 
 await runTwoAdminUpdateCheck(
@@ -84,6 +83,16 @@ await runTwoAdminUpdateCheck(
         `select api.take_down_frontend_post('${market}',1,'${REASON}');`,
       ])
         fails(member(seller, sql), "42501");
+    });
+
+    await check("the Supabase limits read as the Pro plan", () => {
+      const limits = () =>
+        q(`select string_agg(metric||'='||free_quantity,' ' order by metric) from private.cost_allowances
+           where metric in ('database_bytes','monthly_active_users','database_egress_month');`);
+      assert.equal(
+        limits(),
+        "database_bytes=8589934592 database_egress_month=268435456000 monthly_active_users=100000"
+      );
     });
 
     await check("today's views, likes and SMS codes are counted, 0 without a row", () => {
