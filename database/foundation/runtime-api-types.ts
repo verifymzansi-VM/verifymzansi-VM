@@ -773,6 +773,15 @@ export type FoundationRuntimeAuthenticatedDatabase = {
       };
       get_my_post_performance: { Args: Record<never, never>; Returns: Json };
       copy_my_post: { Args: { p_post: string; p_request: string }; Returns: Json };
+      get_frontend_staff_seller_facts: { Args: { p_posts: string[] }; Returns: Json };
+      get_frontend_staff_live_posts: {
+        Args: { p_area: string; p_query?: string; p_page?: number };
+        Returns: Json;
+      };
+      take_down_frontend_post: {
+        Args: { p_post: string; p_expected_revision: number; p_reason: string };
+        Returns: Json;
+      };
       get_frontend_staff_copy_facts: { Args: { p_posts: string[] }; Returns: Json };
       list_my_copy_drafts: { Args: Record<never, never>; Returns: Json };
       give_free_credit: {

@@ -345,11 +345,11 @@ describe("ModerationQueueClient", () => {
     const panel = within(screen.getByRole("dialog"));
     for (const name of [/^Approve$/, /^Reject$/, /wrong category/i])
       expect(panel.getByRole("button", { name, hidden: true })).toBeDisabled();
-    fireEvent.click(panel.getByRole("button", { name: "Claim next 10", hidden: true }));
+    fireEvent.click(panel.getByRole("button", { name: "Claim this post", hidden: true }));
     await waitFor(() =>
       expect(global.fetch).toHaveBeenCalledWith("/api/admin/queue", expect.anything())
     );
-    expect(sentBody(0)).toEqual({ action: "claim", queue: "content", limit: 10 });
+    expect(sentBody(0)).toEqual({ action: "claim_post", itemId: "listing-1" });
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
   });
 

@@ -21,6 +21,7 @@ const schema = z.discriminatedUnion("action", [
     queue: z.enum(["content", "reports", "kyc", "business_kyc"]),
     limit: z.number().int().min(1).max(25).default(10),
   }),
+  z.strictObject({ action: z.literal("claim_post"), itemId: item.itemId }),
   z.strictObject({ action: z.literal("renew") }),
   z
     .strictObject({
@@ -41,15 +42,16 @@ const lease = {
   claim_nonce: z.uuid(),
   claim_expires_at: z.iso.datetime({ offset: true }),
 };
+const claimedItem = z.object({
+  ...lease,
+  subject: z.enum(["post", "report"]),
+  id: z.uuid(),
+  renewals_left: z.number().int().min(0).max(4),
+  revision: z.number().int().positive().nullable(),
+  edit_of: z.uuid().nullable(),
+});
 const claimed = z.union([
-  z.object({
-    ...lease,
-    subject: z.enum(["post", "report"]),
-    id: z.uuid(),
-    renewals_left: z.number().int().min(0).max(4),
-    revision: z.number().int().positive().nullable(),
-    edit_of: z.uuid().nullable(),
-  }),
+  claimedItem,
   z.object({ ...lease, case_id: z.uuid(), version: z.number().int().positive() }),
 ]);
 export function handleRestoredQueueAction(request: NextRequest) {
@@ -96,6 +98,25 @@ export function handleRestoredQueueAction(request: NextRequest) {
             ? `You have ${result.items.length} new ${result.items.length === 1 ? "item" : "items"} for ${result.lease_minutes} minutes.`
             : "No independent waiting items are available to claim. Reload the queue to check your current items.",
         };
+      }
+      if (value.action === "claim_post") {
+        // One chosen post from its review panel. The database refuses it when
+        // someone else holds it, or it is no longer waiting.
+        const result = await api.rpc(
+          "claim_queue_item",
+          { p_subject: "post", p_id: value.itemId },
+          { get: false }
+        );
+        if (result.error?.code === "PT409")
+          throw new FoundationStaffCommandError(
+            409,
+            "Another reviewer has this post, or it is no longer waiting. Reload the queue."
+          );
+        await settleStaffCommand(
+          Promise.resolve(result),
+          claimedItem.extend({ subject: z.literal("post"), id: z.literal(value.itemId) })
+        );
+        return { claimed: 1 };
       }
       if (value.action === "renew" || (value.action === "release" && !value.itemId)) {
         const result = await settleStaffCommand(

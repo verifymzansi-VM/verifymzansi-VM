@@ -49,6 +49,11 @@ export function useQueueClaim(type: ClaimItemType, id: string) {
   return { claim, blocked, blockedReason, heldByOther };
 }
 
+/** Whether this viewer is senior staff (governor or admin). */
+export function useCanFreeClaims() {
+  return useContext(QueueClaimsContext).canFree;
+}
+
 /** Render-prop form of useQueueClaim for rows rendered inside a map. A row
  * says only who else holds it: the claim bar above the queue already says
  * to claim items, once (never repeat information on a screen). */

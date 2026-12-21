@@ -129,12 +129,11 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
     openDecision(item, decided, reason);
   }
 
-  async function claimFromPanel() {
+  async function claimFromPanel(item: ModerationItem) {
     setClaiming(true);
     setClaimMessage(null);
     try {
-      const data = await postQueue({ action: "claim", queue: "content", limit: 10 });
-      setClaimMessage(data.message ?? null);
+      await postQueue({ action: "claim_post", itemId: item.id });
       router.refresh();
     } catch (err) {
       setClaimMessage(err instanceof Error ? err.message : "That did not work. Try again.");
@@ -381,11 +380,15 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                       <p className="mr-auto text-muted-foreground">
                         {claim.heldByOther
                           ? claim.blockedReason
-                          : "Claim to see the media and decide. Claiming takes the 10 oldest waiting items."}
+                          : "Claim this post to see the media and decide. You have 15 minutes."}
                       </p>
                       {!claim.heldByOther && (
-                        <Button size="sm" onClick={claimFromPanel} disabled={claiming}>
-                          Claim next 10
+                        <Button
+                          size="sm"
+                          onClick={() => void claimFromPanel(previewItem)}
+                          disabled={claiming}
+                        >
+                          Claim this post
                         </Button>
                       )}
                       {claimMessage && (

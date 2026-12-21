@@ -9,6 +9,7 @@ import { getContentEditChanges } from "../content-edit-diff";
 import { FoundationStaffReadError } from "./staff-read";
 import { areaLabel, restoredArea, restoredContentType, type FoundationArea } from "./areas";
 import { readStaffCopyFacts } from "./staff-copy-facts";
+import { readStaffSellerFacts } from "./staff-seller-facts";
 import { videoLimitSeconds } from "../media/video-length";
 import { createLogger } from "../utils/logger";
 const log = createLogger("StaffModerationQueue");
@@ -196,19 +197,18 @@ export async function readStaffModerationQueue(
       result.error.code === "42501"
     );
   const queue = parseStaffModerationQueue(result.data, accountId);
-  const claimedListingIds = queue.allItems
-    .filter((i) => i.contentType === "listing" && queue.claims[`${claimTypeOf(i)}:${i.id}`]?.mine)
+  const claimedItems = queue.allItems.filter(
+    (i) => queue.claims[`${claimTypeOf(i)}:${i.id}`]?.mine
+  );
+  const claimedListingIds = claimedItems
+    .filter((i) => i.contentType === "listing")
     .map((i) => i.id);
   // The posts the reviewer holds that have a video (the queue shows review
   // data only for those).
-  const withVideo = queue.allItems
-    .filter(
-      (i) =>
-        queue.claims[`${claimTypeOf(i)}:${i.id}`]?.mine &&
-        ((i.videos?.length ?? 0) > 0 || Boolean(i.cover_video))
-    )
+  const withVideo = claimedItems
+    .filter((i) => (i.videos?.length ?? 0) > 0 || Boolean(i.cover_video))
     .map((i) => i.id);
-  const [facts, held, lengths] = await Promise.all([
+  const [facts, held, lengths, sellers] = await Promise.all([
     // Copy a post: where each listing the reviewer holds was
     // copied from. Only the reviewer's own current claims (at most 20) are asked for.
     readStaffCopyFacts(api, claimedListingIds),
@@ -218,10 +218,17 @@ export async function readStaffModerationQueue(
     readHeldVideos(api, withVideo),
     // Each video's stored length.
     readStaffVideoLengths(api, withVideo),
+    // The seller's history and social sharing answer.
+    readStaffSellerFacts(
+      api,
+      claimedItems.map((i) => i.id)
+    ),
   ]);
   for (const item of queue.allItems) {
     const found = facts.get(item.id);
     if (found) item.copy_facts = found;
+    const seller = sellers.get(item.id);
+    if (seller) item.seller_facts = seller;
   }
   queue.allItems = queue.allItems.map((item) => withHeldVideos(item, item.id, held.get(item.id)));
   for (const item of queue.allItems) {

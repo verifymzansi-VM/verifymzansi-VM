@@ -27,9 +27,9 @@ function accountState(account: StaffAccount): string {
   return "Open";
 }
 
-export function AccountSearch() {
+export function AccountSearch({ initialQuery = "" }: { initialQuery?: string }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ account: StaffAccount | null } | null>(null);
