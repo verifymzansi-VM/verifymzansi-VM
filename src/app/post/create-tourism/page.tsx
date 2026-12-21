@@ -2204,6 +2204,7 @@ function CreateTourismContent() {
                 ]}
                 badgeLabel="Tourism & Events"
                 area="tourism"
+                waitingForDraft={draftOffer !== null}
                 notice={
                   draftOffer ? (
                     <PostDraftResumePrompt

@@ -130,6 +130,30 @@ describe("PostFormScaffold", () => {
 });
 
 describe("PostDraftResumePrompt", () => {
+  it("keeps the form closed until the draft question is answered", () => {
+    const form = (waiting: boolean) => (
+      <PostFormScaffold
+        title="Post an item"
+        description="Required fields are marked."
+        breadcrumbs={[]}
+        badgeLabel="Mzansi Market"
+        steps={[{ label: "Details", description: "About it", icon: Check }]}
+        currentStep={0}
+        notice={<button type="button">Continue</button>}
+        waitingForDraft={waiting}
+      >
+        <input aria-label="Title" />
+      </PostFormScaffold>
+    );
+    const { rerender } = render(form(true));
+    const body = screen.getByTestId("post-form-body");
+    expect(body).toHaveAttribute("inert");
+    expect(body).toContainElement(screen.getByLabelText("Title"));
+    expect(body).not.toContainElement(screen.getByText("Continue"));
+    rerender(form(false));
+    expect(body).not.toHaveAttribute("inert");
+  });
+
   it("names the draft and its date, and offers Continue and Start fresh", () => {
     const onContinue = vi.fn();
     const onStartFresh = vi.fn();

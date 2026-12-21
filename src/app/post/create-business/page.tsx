@@ -1507,6 +1507,7 @@ function CreateBusinessContent() {
                 ]}
                 badgeLabel="Mzansi Business"
                 area="business"
+                waitingForDraft={draftOffer !== null}
                 notice={
                   draftOffer ? (
                     <PostDraftResumePrompt
