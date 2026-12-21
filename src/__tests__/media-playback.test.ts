@@ -33,6 +33,17 @@ describe("Media custom domain", () => {
     expect(res.body).toBeNull();
     expect(res.headers.get("cache-control")).toContain("no-store");
   });
+  it("supports OS video decoders only for playback ranges without browser metadata", async () => {
+    for (const agent of ["NSPlayer/12.00 WMFSDK/12.00", "AppleCoreMedia/1.0"]) {
+      const native = { "user-agent": agent, range: "bytes=0-" };
+      expect((await fetchVideo(native, 206)).status).toBe(206);
+      expect((await fetchVideo({ "user-agent": agent })).status).toBe(403);
+      expect((await fetchVideo({ ...native, "sec-fetch-site": "cross-site" }, 206)).status).toBe(
+        403
+      );
+      expect((await fetchVideo({ ...native, "sec-fetch-dest": "document" }, 206)).status).toBe(403);
+    }
+  });
   it("does not turn a download query into playback", async () => {
     const res = await worker.fetch(new Request(address + "?download=test", { headers: player }));
     expect(res.status).toBe(403);

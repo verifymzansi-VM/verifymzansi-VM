@@ -7,6 +7,19 @@ function isSitePlayback(headers: Headers): boolean {
   const site = headers.get("sec-fetch-site");
   const dest = headers.get("sec-fetch-dest");
   if (site && site !== "same-origin" && site !== "same-site") return false;
+  // Some embedded WebKit players delegate byte ranges to the OS. These
+  // requests have neither browser metadata nor a referrer. A browser
+  // navigation or a cross-site request must never take this fallback.
+  if (
+    !site &&
+    !dest &&
+    !headers.has("referer") &&
+    !headers.has("origin") &&
+    /^bytes=\d+-\d*$/.test(headers.get("range") ?? "") &&
+    /^(?:NSPlayer\/[^ ]+ WMFSDK\/|AppleCoreMedia\/)/i.test(headers.get("user-agent") ?? "")
+  ) {
+    return true;
+  }
   if (!site || !dest) {
     // Older WebKit media requests may have a referrer but no Fetch Metadata.
     if (!/^https:\/\/(?:www\.)?verifymzansi\.com\//i.test(headers.get("referer") ?? ""))
