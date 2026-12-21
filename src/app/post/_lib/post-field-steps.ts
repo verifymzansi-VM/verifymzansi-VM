@@ -97,6 +97,9 @@ export const TOURISM_FIELD_STEPS: FieldSteps = {
     "priceZar",
     "venueName",
     "venueCapacity",
+    "ticketTiers",
+    "minDriverAge",
+    "maxGroupSize",
 
     "priceFrom",
     "sleeps",

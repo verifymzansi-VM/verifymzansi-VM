@@ -274,6 +274,30 @@ describe("presentEventSlide", () => {
 });
 
 describe("presenters: tourism From price and event entry details", () => {
+  it("describes rentals with their own rate and driver information", () => {
+    const slide = presentBusinessSlide(
+      {
+        ...business,
+        description: "Rent a car",
+        category: "tourism_hospitality",
+        subcategory: "car_rental_tourism",
+        category_details: {
+          price_from_cents: 45000,
+          price_unit: "vehicle_day",
+          min_driver_age: 21,
+          sleeps: 4,
+        },
+      } as unknown as BusinessDetailRecord,
+      owner,
+      [],
+      engagement
+    );
+    expect(slide.headline.figure?.value).toBe("From R450 per vehicle per day");
+    expect(slide.left).toContainEqual(expect.objectContaining({ title: "About the rental" }));
+    expect(JSON.stringify(slide.left)).toContain("Minimum driver age");
+    expect(JSON.stringify(slide.left)).not.toContain("Sleeps");
+  });
+
   it("leads a stay with its From price instead of the price band", () => {
     const slide = presentBusinessSlide(
       {

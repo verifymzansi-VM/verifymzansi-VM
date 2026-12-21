@@ -64,6 +64,19 @@ describe("post-drafts storage", () => {
     expect(localStorage.getItem(key)).toBeNull();
   });
 
+  it.each([{ savedAt: null }, { step: -1 }, { data: null }, { data: [] }])(
+    "drops an unusable envelope %j",
+    (overrides) => {
+      const key = `vm-draft:tourism:${userId}`;
+      localStorage.setItem(
+        key,
+        JSON.stringify({ v: 2, step: 1, savedAt: Date.now(), data: {}, ...overrides })
+      );
+      expect(loadDraft("tourism", userId)).toBeNull();
+      expect(localStorage.getItem(key)).toBeNull();
+    }
+  );
+
   it("handles malformed draft payloads", () => {
     const key = `vm-draft:promotion:${userId}`;
     localStorage.setItem(key, "{bad-json");

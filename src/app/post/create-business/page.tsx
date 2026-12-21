@@ -121,6 +121,7 @@ import {
   EMPTY_BUSINESS_HOURS,
   PAYMENT_METHOD_OPTIONS,
   businessHoursPayload,
+  businessHoursProblem,
   readBusinessHours,
   readVisitDetails,
   validateBusinessForm,
@@ -847,15 +848,18 @@ function CreateBusinessContent() {
       if (!result.success)
         for (const issue of result.error.issues)
           errors[`customer_access.${issue.path.join(".")}`] = issue.message;
-      if (access.publishAddress && !locationAddress.trim() && !mapDirections.trim())
+      if (access.publishAddress && !locationAddress.trim())
         errors.location_address =
-          "Add a map pin or visitor address, or turn off public address visibility.";
+          "Enter your visitor address or turn off address visibility. You can add a public pin in the next step.";
       if (access.methods.some((m) => m !== "online")) {
         if (!province) errors.location_province = "Select a province.";
         if (!city) errors.location_city = "Select a city.";
       }
     }
     if (targetStep === 2) {
+      const problem = businessHoursProblem(hours);
+      if (problem && (businessType !== "market_stall" || categoryDetails.customer_access))
+        errors.operating_hours = problem;
       if (!contactMethods.length) errors.contact_methods = "Choose at least one contact method.";
       for (const [method, field] of [
         ["call", "phone"],
@@ -2002,7 +2006,6 @@ function CreateBusinessContent() {
                       <LocationSelector
                         areaRequired={locationRequired}
                         addressRequired={
-                          !mapDirections.trim() &&
                           readCustomerAccess(categoryDetails.customer_access).publishAddress
                         }
                         value={locationValue}
@@ -2045,7 +2048,18 @@ function CreateBusinessContent() {
                           We use the trading days and hours from the previous step.
                         </p>
                       ) : (
-                        <BusinessHoursFields value={hours} onChange={setHours} />
+                        <>
+                          <BusinessHoursFields
+                            value={hours}
+                            onChange={(next) => {
+                              setHours(next);
+                              clearErrors("operating_hours");
+                            }}
+                          />
+                          {fieldErrors.operating_hours && (
+                            <p className="inline-form-error">{fieldErrors.operating_hours}</p>
+                          )}
+                        </>
                       )}
                     </PostFormSection>
 

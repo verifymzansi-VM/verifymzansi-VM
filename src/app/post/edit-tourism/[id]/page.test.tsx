@@ -200,6 +200,12 @@ describe("EditPromotionPage", () => {
       expect(screen.getByDisplayValue("Night Market")).toBeInTheDocument();
     });
     expect(screen.getByLabelText("Free entry")).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "Buy tickets" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Paid entry"));
+    fireEvent.change(screen.getByLabelText("Entry price from (R)"), { target: { value: "25" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Buy tickets" }));
+    fireEvent.click(screen.getByLabelText("Free entry"));
+    expect(screen.queryByRole("radio", { name: "Buy tickets" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Entry price from/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
@@ -208,6 +214,7 @@ describe("EditPromotionPage", () => {
     });
     const payload = JSON.parse(fetchMock.mock.calls[2][1].body as string);
     expect(payload.price_zar).toBe(0);
+    expect(payload.event_details.primary_action).toBeUndefined();
     expectFoundationPostFields(payload, { expectedRevision: 11 });
   });
 

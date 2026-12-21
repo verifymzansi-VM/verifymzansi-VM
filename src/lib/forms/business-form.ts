@@ -246,3 +246,19 @@ export function businessHoursPayload(hours: BusinessHours): Record<string, strin
   if (hours.byAppointment) out.By_appointment = true;
   return out;
 }
+
+export function hoursProblem(days: { open: string; close: string; closed?: boolean }[]) {
+  if (
+    days.some(
+      (day) => !day.closed && day.open !== "appointment" && Boolean(day.open) !== Boolean(day.close)
+    )
+  )
+    return "Enter both opening and closing times or clear both.";
+  if (days.some((day) => !day.closed && day.open && day.open === day.close))
+    return "Choose different opening and closing times.";
+}
+export function businessHoursProblem(hours: BusinessHours) {
+  return hours.open24
+    ? undefined
+    : hoursProblem(BUSINESS_HOURS_GROUPS.map(({ key }) => hours[key]));
+}

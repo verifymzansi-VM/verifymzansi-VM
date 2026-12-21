@@ -3,6 +3,7 @@ import {
   EMPTY_BUSINESS_HOURS,
   PAYMENT_METHOD_OPTIONS,
   businessHoursPayload,
+  businessHoursProblem,
   isVisitOnlyDetails,
   parseDayHours,
   readBusinessHours,
@@ -165,6 +166,14 @@ describe("payment method options", () => {
 });
 
 describe("opening hours", () => {
+  it("rejects incomplete or equal times without blocking closed days or overnight shifts", () => {
+    const hours = (open: string, close: string, closed = false) =>
+      businessHoursProblem({ ...EMPTY_BUSINESS_HOURS, sat: { open, close, closed } });
+    expect(hours("09:00", "")).toMatch(/both/);
+    expect(hours("09:00", "09:00")).toMatch(/different/);
+    expect(hours("09:00", "", true)).toBeUndefined();
+    expect(hours("19:00", "02:00")).toBeUndefined();
+  });
   it("stores each group as text, plus public holidays and the two flags", () => {
     expect(
       businessHoursPayload({

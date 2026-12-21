@@ -1,4 +1,6 @@
 "use client";
+import { hoursProblem } from "@/lib/forms/business-form";
+import { tourismProfile } from "@/lib/forms/tourism-profile";
 import { BusinessCard } from "@/components/listings/business-card";
 import { ProfilePreview, CardPreview } from "@/components/post/profile-preview";
 import dynamic from "next/dynamic";
@@ -11,7 +13,8 @@ import {
 } from "@/lib/social-share";
 import { PostSelect } from "@/components/post/post-select";
 import { EventDateFields } from "@/components/post/event-date-fields";
-import { eventTimeToIso } from "@/lib/forms/event-time";
+import { ticketTierProblem } from "@/lib/forms/promotion-form";
+import { eventEndIso, eventTimeToIso } from "@/lib/forms/event-time";
 
 import { settleMediaUploads } from "@/app/post/_lib/settle-media-uploads";
 
@@ -155,6 +158,7 @@ import {
   MainActionFields,
   EMPTY_MAIN_ACTION,
   mainActionErrors,
+  withoutTickets,
   type MainActionValues,
 } from "@/components/post/post-main-action-fields";
 import {
@@ -202,6 +206,8 @@ const CONTACT_OPTIONS: ContactSwitchOption[] = [
 
 /** This form's draft: the shared tourism draft plus the newer answers. */
 type CreateTourismDraft = TourismDraftData & {
+  hoursDraft?: Record<string, { open: string; close: string }>;
+  entryChoice?: "free" | "paid" | "";
   postNumbers?: { phone: string; whatsapp: string };
   mainAction?: MainActionValues;
   socialYoutube?: string;
@@ -235,6 +241,10 @@ const FIELD_IDS: Record<string, string> = {
   subcategory: "subcategory",
   eventType: "eventType",
   numberOfRooms: "numberOfRooms",
+  minDriverAge: "minDriverAge",
+  maxGroupSize: "maxGroupSize",
+  ticketTiers: "ticket-tiers",
+  hours: "hours-weekday-open",
   priceFrom: "priceFrom",
   sleeps: "sleeps",
   bedrooms: "bedrooms",
@@ -314,6 +324,8 @@ const FIELD_KEY_ALIASES: Record<string, string> = {
   "event_details.social_links.tiktok": "socialTiktok",
   "event_details.social_links.youtube": "socialYoutube",
   "event_details.doors_open": "doorsOpen",
+  "event_details.tickets_url": "ticketsUrl",
+  "event_details.ticket_tiers": "ticketTiers",
   "event_details.refund_days": "refundDays",
   "category_details.price_from_cents": "priceFrom",
   "category_details.cancellation_free_days": "cancellationFreeDays",
@@ -351,6 +363,10 @@ const FIELD_LABELS: Record<string, string> = {
   priceZar: "Price",
   venueName: "Venue name",
   venueCapacity: "Venue capacity",
+  minDriverAge: "Minimum driver age",
+  maxGroupSize: "Maximum group size",
+  ticketTiers: "Ticket tiers",
+  hours: "Opening hours",
   ticketsUrl: "Tickets URL",
   bookingUrl: "Booking URL",
   primaryAction: "Main button",
@@ -687,6 +703,7 @@ function CreateTourismContent() {
     contactMethods: activeContactMethods,
     website,
     bookingUrl: listingType === "event" ? "" : bookingUrl,
+    paidEntry: Number(priceZar) > 0,
     ticketsUrl: listingType === "event" && Number(priceZar) > 0 ? ticketsUrl : "",
   };
 
@@ -716,7 +733,7 @@ function CreateTourismContent() {
       // A late restore fills only what is still empty: never text already typed.
       const keep = (saved: string) => (current: string) => current || saved;
       const apply = () => {
-        setStep(draft.step);
+        setStep(Math.max(0, Math.min(draft.step ?? 0, TOURISM_STEPS.length - 1)));
         if (d.listingType && !requestedListingType)
           setListingType(d.listingType as TourismListingType);
         if (d.title) setTitle(keep(d.title));
@@ -745,7 +762,14 @@ function CreateTourismContent() {
         if (d.languagesSpoken) setLanguagesSpoken(keep(d.languagesSpoken));
         if (d.cancellationPolicy) setCancellationPolicy(keep(d.cancellationPolicy));
         if (d.bookingUrl) setBookingUrl(keep(d.bookingUrl));
-        if (d.mainAction) setMainAction({ ...EMPTY_MAIN_ACTION, ...d.mainAction });
+        if (d.mainAction) {
+          const saved = { ...EMPTY_MAIN_ACTION, ...d.mainAction };
+          setMainAction(
+            (requestedListingType ?? d.listingType) === "event" && !(Number(d.priceZar) > 0)
+              ? withoutTickets(saved)
+              : saved
+          );
+        }
         if (d.petsAllowed) setPetsAllowed(d.petsAllowed);
         if (d.smokingAllowed) setSmokingAllowed(d.smokingAllowed);
         if (d.treatmentTypes?.length) setTreatmentTypes(d.treatmentTypes);
@@ -766,6 +790,8 @@ function CreateTourismContent() {
         if (d.minDriverAge) setMinDriverAge(keep(d.minDriverAge));
         if (d.insuranceIncluded) setInsuranceIncluded(d.insuranceIncluded);
         if (d.gpsAvailable) setGpsAvailable(d.gpsAvailable);
+        if (d.hoursDraft) setHoursDraft(d.hoursDraft);
+        if (d.entryChoice) setEntryChoice(d.entryChoice);
         if (d.hoursMonFri) setHoursMonFri(keep(d.hoursMonFri));
         if (d.hoursSat) setHoursSat(keep(d.hoursSat));
         if (d.hoursSun) setHoursSun(keep(d.hoursSun));
@@ -906,6 +932,8 @@ function CreateTourismContent() {
       whatsapp: "",
       postNumbers: numberEditor.numbers,
       website,
+      hoursDraft,
+      entryChoice,
       hoursMonFri,
       hoursSat,
       hoursSun,
@@ -1009,6 +1037,8 @@ function CreateTourismContent() {
     pickupAreas,
     contactMethods,
     website,
+    hoursDraft,
+    entryChoice,
     hoursMonFri,
     hoursSat,
     hoursSun,
@@ -1203,6 +1233,18 @@ function CreateTourismContent() {
         (isVideoPreparing(videoFiles[0]) || needsServerCover(videoFiles[0]) ? 1 : 0)
     );
 
+    if (
+      targetStep === 1 &&
+      listingType === "event" &&
+      entryChoice === "paid" &&
+      Number(priceZar) === 0
+    ) {
+      errors.priceZar = "Enter a paid price above R0 or choose free entry.";
+    }
+    if (targetStep === 1 && listingType === "event" && Number(priceZar) > 0) {
+      const problem = ticketTierProblem(ticketTiers);
+      if (problem) errors.ticketTiers = problem;
+    }
     // Plan-based media limits
     if (targetStep === 3) {
       if (photoFiles.length > maxPhotos) {
@@ -1218,6 +1260,11 @@ function CreateTourismContent() {
     }
 
     if (targetStep === 2) {
+      const hoursError =
+        listingType === "tourism_business" &&
+        weeklyHours &&
+        hoursProblem(Object.values(hoursDraft));
+      if (hoursError) errors.hours = hoursError;
       const numberError = numberEditor.error(activeContactMethods);
       if (numberError) errors.contactMethods = numberError;
       const found = mainActionErrors(mainActionArea, mainAction, mainActionChannels);
@@ -1225,6 +1272,50 @@ function CreateTourismContent() {
     }
 
     return errors;
+  }
+
+  /** Use the same normalized links and optional answers for the preview and submission. */
+  function buildEventDetails() {
+    const eventDetails: Record<string, unknown> = {};
+    if (eventType) eventDetails.event_type = eventType;
+    if (venueName) eventDetails.venue_name = venueName;
+    if (venueCapacity) eventDetails.venue_capacity = Number(venueCapacity);
+    if (Number(priceZar) > 0 && ticketTiers.length) eventDetails.ticket_tiers = ticketTiers;
+    if (Number(priceZar) > 0 && ticketsUrl.trim())
+      eventDetails.tickets_url = normalizeUserEnteredUrl(ticketsUrl);
+    if (ageRestriction) eventDetails.age_restriction = ageRestriction;
+    if (doorsOpen) eventDetails.doors_open = doorsOpen;
+    if (Number(priceZar) > 0) Object.assign(eventDetails, buildPaidEntryDetails());
+    if (lineup) eventDetails.lineup = lineup;
+    eventDetails.parking_available = parkingAvailable || undefined;
+    if (eventAccessibility.length) eventDetails.accessibility = eventAccessibility;
+    eventDetails.food_drinks_available = foodDrinksAvailable || undefined;
+    if (bringYourOwn) eventDetails.bring_your_own = bringYourOwn;
+
+    // SA event additions
+    if (mainAction.actionOrder) eventDetails.action_order = mainAction.actionOrder;
+    if (mainAction.primaryAction) eventDetails.primary_action = mainAction.primaryAction;
+    if (rainPolicy) eventDetails.rain_policy = rainPolicy;
+    if (Number(priceZar) > 0 && earlyBirdDeadline)
+      eventDetails.early_bird_deadline = earlyBirdDeadline;
+
+    // Links shown on the event page
+    if (website.trim()) eventDetails.website = normalizeUserEnteredUrl(website);
+    if (mapDirections.trim()) eventDetails.map_directions = normalizeUserEnteredUrl(mapDirections);
+    const eventSocialLinks = Object.fromEntries(
+      Object.entries({
+        facebook: socialFacebook,
+        instagram: socialInstagram,
+        twitter: socialTwitter,
+        tiktok: socialTiktok,
+        youtube: socialYoutube,
+      })
+        .map(([key, value]) => [key, normalizeUserEnteredUrl(value)] as const)
+        .filter(([, value]) => value.length > 0)
+    );
+    if (Object.keys(eventSocialLinks).length > 0) eventDetails.social_links = eventSocialLinks;
+
+    return eventDetails;
   }
 
   /** Paid events only: where tickets are sold, door payment and refunds. */
@@ -1245,6 +1336,8 @@ function CreateTourismContent() {
     const group = TOURISM_SUBCATEGORY_FIELD_GROUPS[subcategory] ?? "";
     const categoryDetails: Record<string, unknown> = {};
     if (subcategory) categoryDetails.subcategory = subcategory;
+    if (group === "C" && joinMethods.includes("meeting_point"))
+      categoryDetails.meeting_point = meetingPoint.trim();
 
     // Group A/B: Accommodation & Spa
     if (group === "A" || group === "B") {
@@ -1265,8 +1358,10 @@ function CreateTourismContent() {
       if (activityTypes.length) categoryDetails.activity_types = activityTypes;
       if (tourDuration) categoryDetails.tour_duration = tourDuration;
       if (maxGroupSize) categoryDetails.max_group_size = Number(maxGroupSize);
-      if (difficultyLevel) categoryDetails.difficulty_level = difficultyLevel;
-      categoryDetails.equipment_provided = equipmentProvided || undefined;
+      if (subcategory === "adventure_activities") {
+        if (difficultyLevel) categoryDetails.difficulty_level = difficultyLevel;
+        categoryDetails.equipment_provided = equipmentProvided || undefined;
+      }
       if (whatsIncluded) categoryDetails.whats_included = whatsIncluded;
       if (tourismAgeRestriction) categoryDetails.age_restriction = tourismAgeRestriction;
     }
@@ -1504,9 +1599,6 @@ function CreateTourismContent() {
             weeklyHours && Object.keys(operatingHours).length > 0 ? operatingHours : undefined,
           category_details: {
             ...categoryDetails,
-            ...(fieldGroup === "C" && joinMethods.includes("meeting_point")
-              ? { meeting_point: meetingPoint.trim() }
-              : {}),
             customer_access: buildTourismAccess(),
           },
           contact_methods: businessContactMethods,
@@ -1608,45 +1700,7 @@ function CreateTourismContent() {
         setSubmitProgress("Saving event...");
         setUploadStatuses((c) => ({ ...c, saving: "uploading" }));
 
-        const eventDetails: Record<string, unknown> = {};
-        if (eventType) eventDetails.event_type = eventType;
-        if (venueName) eventDetails.venue_name = venueName;
-        if (venueCapacity) eventDetails.venue_capacity = Number(venueCapacity);
-        if (Number(priceZar) > 0 && ticketTiers.length) eventDetails.ticket_tiers = ticketTiers;
-        if (Number(priceZar) > 0 && ticketsUrl.trim())
-          eventDetails.tickets_url = normalizeUserEnteredUrl(ticketsUrl);
-        if (ageRestriction) eventDetails.age_restriction = ageRestriction;
-        if (doorsOpen) eventDetails.doors_open = doorsOpen;
-        if (Number(priceZar) > 0) Object.assign(eventDetails, buildPaidEntryDetails());
-        if (lineup) eventDetails.lineup = lineup;
-        eventDetails.parking_available = parkingAvailable || undefined;
-        if (eventAccessibility.length) eventDetails.accessibility = eventAccessibility;
-        eventDetails.food_drinks_available = foodDrinksAvailable || undefined;
-        if (bringYourOwn) eventDetails.bring_your_own = bringYourOwn;
-
-        // SA event additions
-        if (mainAction.actionOrder) eventDetails.action_order = mainAction.actionOrder;
-        if (mainAction.primaryAction) eventDetails.primary_action = mainAction.primaryAction;
-        if (rainPolicy) eventDetails.rain_policy = rainPolicy;
-        if (earlyBirdDeadline) eventDetails.early_bird_deadline = earlyBirdDeadline;
-
-        // Links shown on the event page
-        if (website.trim()) eventDetails.website = normalizeUserEnteredUrl(website);
-        if (mapDirections.trim())
-          eventDetails.map_directions = normalizeUserEnteredUrl(mapDirections);
-        const eventSocialLinks = Object.fromEntries(
-          Object.entries({
-            facebook: socialFacebook,
-            instagram: socialInstagram,
-            twitter: socialTwitter,
-            tiktok: socialTiktok,
-            youtube: socialYoutube,
-          })
-            .map(([key, value]) => [key, normalizeUserEnteredUrl(value)] as const)
-            .filter(([, value]) => value.length > 0)
-        );
-        if (Object.keys(eventSocialLinks).length > 0) eventDetails.social_links = eventSocialLinks;
-
+        const eventDetails = buildEventDetails();
         const body = {
           title: title.trim(),
           description: description.trim(),
@@ -1669,7 +1723,7 @@ function CreateTourismContent() {
           focal_x: focalPoint.x,
           focal_y: focalPoint.y,
           start_date: startDate ? eventTimeToIso(startDate) : undefined,
-          end_date: endDate ? eventTimeToIso(endDate, true) : undefined,
+          end_date: eventEndIso(startDate, endDate) || undefined,
           business_id: businessId || undefined,
           event_details: Object.keys(eventDetails).length > 0 ? eventDetails : undefined,
           termsAccepted,
@@ -1903,7 +1957,9 @@ function CreateTourismContent() {
           twitter: socialTwitter,
           tiktok: socialTiktok,
           youtube: socialYoutube,
-        }).filter(([, v]) => v.trim().length > 0)
+        })
+          .map(([key, value]) => [key, normalizeUserEnteredUrl(value)] as const)
+          .filter(([, v]) => v.length > 0)
       );
       const operatingHours: Record<string, string> = {};
       if (hoursMonFri) operatingHours.Mon_Fri = hoursMonFri;
@@ -1946,9 +2002,9 @@ function CreateTourismContent() {
         location_address: publishAddress ? locationAddress || null : null,
         phone: phone || null,
         whatsapp: whatsapp || null,
-        website: website || null,
+        website: normalizeUserEnteredUrl(website) || null,
         store_number: null,
-        map_directions: mapDirections.trim() || null,
+        map_directions: normalizeUserEnteredUrl(mapDirections) || null,
         business_details: {
           type: "standalone_shop" as const,
           street_address: publishAddress ? locationAddress || "" : "",
@@ -1983,40 +2039,7 @@ function CreateTourismContent() {
     const priceCents =
       !Number.isNaN(numericPrice) && numericPrice >= 0 ? Math.round(numericPrice * 100) : null;
 
-    // Mirror the submit body so the preview shows event details exactly as
-    // the live listing will.
-    const previewEventDetails: Record<string, unknown> = {
-      primary_action: mainAction.primaryAction,
-      action_order: mainAction.actionOrder,
-    };
-    if (eventType) previewEventDetails.event_type = eventType;
-    if (venueName) previewEventDetails.venue_name = venueName;
-    if (venueCapacity) previewEventDetails.venue_capacity = Number(venueCapacity);
-    if (Number(priceZar) > 0 && ticketTiers.length) previewEventDetails.ticket_tiers = ticketTiers;
-    if (Number(priceZar) > 0 && ticketsUrl) previewEventDetails.tickets_url = ticketsUrl;
-    if (ageRestriction) previewEventDetails.age_restriction = ageRestriction;
-    if (doorsOpen) previewEventDetails.doors_open = doorsOpen;
-    if (Number(priceZar) > 0) Object.assign(previewEventDetails, buildPaidEntryDetails());
-    if (lineup) previewEventDetails.lineup = lineup;
-    previewEventDetails.parking_available = parkingAvailable;
-    if (eventAccessibility.length) previewEventDetails.accessibility = eventAccessibility;
-    previewEventDetails.food_drinks_available = foodDrinksAvailable;
-    if (bringYourOwn) previewEventDetails.bring_your_own = bringYourOwn;
-    if (rainPolicy) previewEventDetails.rain_policy = rainPolicy;
-    if (earlyBirdDeadline) previewEventDetails.early_bird_deadline = earlyBirdDeadline;
-    const previewSocialLinks = Object.fromEntries(
-      Object.entries({
-        facebook: socialFacebook,
-        instagram: socialInstagram,
-        twitter: socialTwitter,
-        tiktok: socialTiktok,
-        youtube: socialYoutube,
-      }).filter(([, v]) => v.trim().length > 0)
-    );
-    if (website.trim()) previewEventDetails.website = website.trim();
-    if (mapDirections.trim()) previewEventDetails.map_directions = mapDirections.trim();
-    if (Object.keys(previewSocialLinks).length > 0)
-      previewEventDetails.social_links = previewSocialLinks;
+    const previewEventDetails = buildEventDetails();
 
     const previewPromotion: PromotionDetailRecord = {
       id: "preview-event",
@@ -2039,7 +2062,7 @@ function CreateTourismContent() {
       location_address: locationAddress || null,
       contact_methods: activeContactMethods,
       start_date: startDate ? eventTimeToIso(startDate) : null,
-      end_date: endDate ? eventTimeToIso(endDate, true) : null,
+      end_date: eventEndIso(startDate, endDate) || null,
       boost_until: null,
       featured_until: null,
       view_count: null,
@@ -2085,6 +2108,7 @@ function CreateTourismContent() {
   const fieldGroup = TOURISM_SUBCATEGORY_FIELD_GROUPS[subcategory] ?? "";
   // Stays give check-in and check-out times and attractions one opening-hours
   // line: neither gets the weekly hours grid.
+  const profileCopy = tourismProfile(subcategory);
   const rates = tourismRates(fieldGroup, subcategory);
   const activeUnit = rates.find((o) => o.value === priceUnit)?.value ?? rates[0]?.value;
   const weeklyHours = fieldGroup !== "A" && fieldGroup !== "E";
@@ -2142,14 +2166,14 @@ function CreateTourismContent() {
                         promotionType="event"
                         createdAt={new Date().toISOString()}
                         startDate={startDate ? eventTimeToIso(startDate) : null}
-                        endDate={endDate ? eventTimeToIso(endDate, true) : null}
+                        endDate={eventEndIso(startDate, endDate) || null}
                         focalX={focalPoint.x}
                         focalY={focalPoint.y}
                       />
                     ) : (
                       <BusinessCard
                         id="preview-tourism"
-                        businessName={title || "Your stay or activity"}
+                        businessName={title || profileCopy.name}
                         businessType="standalone_shop"
                         category="tourism_hospitality"
                         subcategory={subcategory || null}
@@ -2167,7 +2191,9 @@ function CreateTourismContent() {
                 }
                 title={
                   listingType === "tourism_business"
-                    ? "List a stay or experience"
+                    ? subcategory
+                      ? "Create a tourism profile"
+                      : "List a stay or experience"
                     : "Create an event"
                 }
                 description="Required fields are marked."
@@ -2380,8 +2406,7 @@ function CreateTourismContent() {
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="title">
-                          {listingType === "event" ? "Event name" : "Name of your stay or activity"}{" "}
-                          *
+                          {listingType === "event" ? "Event name" : profileCopy.name} *
                         </Label>
                         <span className="text-xs text-muted-foreground" aria-hidden="true">
                           {title.length}/{maxTitleLength}
@@ -2401,7 +2426,7 @@ function CreateTourismContent() {
                         placeholder={
                           listingType === "event"
                             ? "e.g. Cape Town Jazz Festival 2026"
-                            : "e.g. Kruger Sunset Lodge"
+                            : `e.g. ${profileCopy.example}`
                         }
                         aria-invalid={!!fieldErrors.title}
                         aria-describedby={`title-length${fieldErrors.title ? " title-error" : ""}`}
@@ -2436,7 +2461,7 @@ function CreateTourismContent() {
                         placeholder={
                           listingType === "event"
                             ? "Tell people about the event — what to expect, who should attend, highlights..."
-                            : "Describe your accommodation, services, what makes it special..."
+                            : profileCopy.description
                         }
                         aria-invalid={!!fieldErrors.description}
                         aria-describedby={`description-length${fieldErrors.description ? " description-error" : ""}`}
@@ -2800,7 +2825,13 @@ function CreateTourismContent() {
                                       value={maxGroupSize}
                                       onChange={(e) => setMaxGroupSize(e.target.value)}
                                       placeholder="e.g. 12"
+                                      aria-invalid={!!fieldErrors.maxGroupSize}
                                     />
+                                    {fieldErrors.maxGroupSize && (
+                                      <p className="inline-form-error">
+                                        {fieldErrors.maxGroupSize}
+                                      </p>
+                                    )}
                                   </div>
 
                                   {/* Difficulty (adventure only) */}
@@ -3041,7 +3072,13 @@ function CreateTourismContent() {
                                       value={minDriverAge}
                                       onChange={(e) => setMinDriverAge(e.target.value)}
                                       placeholder="e.g. 21"
+                                      aria-invalid={!!fieldErrors.minDriverAge}
                                     />
+                                    {fieldErrors.minDriverAge && (
+                                      <p className="inline-form-error">
+                                        {fieldErrors.minDriverAge}
+                                      </p>
+                                    )}
                                   </div>
 
                                   {/* Toggles */}
@@ -3325,6 +3362,7 @@ function CreateTourismContent() {
                             </p>
                             <Input
                               id="venueName"
+                              maxLength={200}
                               value={venueName}
                               onChange={(e) => setVenueName(e.target.value)}
                               placeholder="e.g. Cape Town Stadium"
@@ -3366,18 +3404,15 @@ function CreateTourismContent() {
                                   if (Number(priceZar) > 0) paidPriceRef.current = priceZar;
                                   setEntryChoice("free");
                                   setPriceZar("0");
-                                  setMainAction((current) => ({
-                                    ...current,
-                                    primaryAction:
-                                      current.primaryAction === "tickets"
-                                        ? null
-                                        : current.primaryAction,
-                                    actionOrder: current.actionOrder?.map((item) =>
-                                      item === "tickets" ? null : item
-                                    ),
-                                  }));
+                                  setMainAction(withoutTickets);
                                   setNegotiable(false);
-                                  clearErrors("priceZar");
+                                  clearErrors(
+                                    "priceZar",
+                                    "primaryAction",
+                                    "ticketsUrl",
+                                    "refundDays",
+                                    "ticketTiers"
+                                  );
                                 }}
                               />
                               Free
@@ -3407,7 +3442,7 @@ function CreateTourismContent() {
                                   id="priceZar"
                                   type="number"
                                   inputMode="decimal"
-                                  min={0}
+                                  min={0.01}
                                   step="0.01"
                                   className="w-32"
                                   aria-label="Entry price from (R)"
@@ -3429,27 +3464,32 @@ function CreateTourismContent() {
                           (entryChoice === "" && Number(priceZar) > 0)) && (
                           <>
                             {/* Ticket tiers */}
-                            <fieldset className="space-y-3">
+                            <fieldset id="ticket-tiers" tabIndex={-1} className="space-y-3">
                               <legend className="text-sm font-medium">Ticket Tiers</legend>
                               <p className="text-xs text-muted-foreground">
                                 Add pricing tiers (e.g. General, VIP, Early Bird). Up to 10.
                               </p>
+                              {fieldErrors.ticketTiers && (
+                                <p className="inline-form-error">{fieldErrors.ticketTiers}</p>
+                              )}
                               {ticketTiers.map((tier, i) => (
                                 <div key={i} className="flex items-center gap-2">
                                   <Input
+                                    aria-label={`Ticket tier ${i + 1} name`}
                                     value={tier.name}
                                     onChange={(e) => {
                                       const next = [...ticketTiers];
                                       next[i] = { ...next[i], name: e.target.value };
                                       setTicketTiers(next);
                                     }}
+                                    maxLength={80}
                                     placeholder="Tier name (e.g. VIP)"
                                     className="flex-1"
                                   />
                                   <Input
                                     type="number"
                                     min={0}
-                                    step={1}
+                                    step="0.01"
                                     value={
                                       tier.price_cents !== null
                                         ? String(tier.price_cents / 100)
@@ -3464,6 +3504,7 @@ function CreateTourismContent() {
                                       };
                                       setTicketTiers(next);
                                     }}
+                                    aria-label={`Ticket tier ${i + 1} price (R)`}
                                     placeholder="Price (ZAR)"
                                     className="w-28"
                                   />
@@ -3707,16 +3748,18 @@ function CreateTourismContent() {
                             </div>
                           </div>
 
-                          <div className="space-y-1">
-                            <Label htmlFor="earlyBirdDeadline">Early Bird Deadline</Label>
-                            <Input
-                              id="earlyBirdDeadline"
-                              value={earlyBirdDeadline}
-                              onChange={(e) => setEarlyBirdDeadline(e.target.value)}
-                              placeholder="e.g. 15 April 2026"
-                              maxLength={30}
-                            />
-                          </div>
+                          {Number(priceZar) > 0 && (
+                            <div className="space-y-1">
+                              <Label htmlFor="earlyBirdDeadline">Early Bird Deadline</Label>
+                              <Input
+                                id="earlyBirdDeadline"
+                                value={earlyBirdDeadline}
+                                onChange={(e) => setEarlyBirdDeadline(e.target.value)}
+                                placeholder="e.g. 15 April 2026"
+                                maxLength={30}
+                              />
+                            </div>
+                          )}
                         </div>
                       </>
                     )}
@@ -3763,7 +3806,9 @@ function CreateTourismContent() {
                           Show my exact visitor address publicly
                         </label>
                         <p className="text-xs text-muted-foreground">
-                          If you leave this off, only your area is published.
+                          Leave this off to hide your street address. Your area, meeting point and
+                          any location pin you add are public. Remove the pin to hide the exact
+                          location.
                         </p>
                       </div>
                     )}
@@ -3981,6 +4026,9 @@ function CreateTourismContent() {
                     {listingType === "tourism_business" && weeklyHours && (
                       <div className="space-y-3">
                         <p className="text-sm font-medium">Opening hours</p>
+                        {fieldErrors.hours && (
+                          <p className="inline-form-error">{fieldErrors.hours}</p>
+                        )}
                         <div className="flex flex-wrap gap-2">
                           {["08:00 - 17:00", "09:00 - 18:00"].map((range) => (
                             <button
@@ -3988,6 +4036,7 @@ function CreateTourismContent() {
                               key={range}
                               className="rounded-xl min-h-11 border px-3 text-sm"
                               onClick={() => {
+                                clearErrors("hours");
                                 setHoursDraft({});
                                 setHoursMonFri(range);
                                 setHoursSat(range);
@@ -4033,6 +4082,7 @@ function CreateTourismContent() {
                               close={closeVal}
                               closed={parsed.closed}
                               onOpenChange={(v) => {
+                                clearErrors("hours");
                                 setHoursDraft((prev) => ({
                                   ...prev,
                                   [id]:
@@ -4043,6 +4093,7 @@ function CreateTourismContent() {
                                 setter(formatHoursValue(v, closeVal, false));
                               }}
                               onCloseChange={(v) => {
+                                clearErrors("hours");
                                 setHoursDraft((prev) => ({
                                   ...prev,
                                   [id]: { open: openVal, close: v },
@@ -4050,6 +4101,7 @@ function CreateTourismContent() {
                                 setter(formatHoursValue(openVal, v, false));
                               }}
                               onClosedChange={(v) => {
+                                clearErrors("hours");
                                 setHoursDraft((prev) => ({
                                   ...prev,
                                   [id]: { open: "", close: "" },
