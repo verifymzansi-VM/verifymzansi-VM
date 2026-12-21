@@ -97,6 +97,21 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Admin review reads and take-down, 21 December 2026
+
+Apply first, after the preceding updates and owner approval, then merge. Three
+new staff commands (seller facts for a claimed post, the live posts of an area,
+take down one live post) and three daily counters the cost overview could not
+show. A taken-down post gets the same hold, notice and appeal as a reported post
+that is hidden; the person who took it down cannot restore it. Read-only
+preflight:
+`../preflight/20261221130000_admin_review_reads_and_take_down.check.sql`
+("update not applied" before, "already applied" after). Rollback: revert the
+website first, then
+`../rollback/20261221130000_admin_review_reads_and_take_down.down.sql`.
+Behaviour test: `scripts/test-foundation-admin-review-and-take-down.mjs`. It
+also moves the three Supabase limits on the cost card to the Pro plan.
+
 ## Listing buttons and contact choices, 20 December 2026
 
 After owner approval and the preceding pending updates, apply this update before
@@ -10928,5 +10943,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
 - `20261220150747_didit_automatic_routing.sql`: pending
 - `20261220161215_didit_decision_notices.sql`: pending
 - `20261220222500_listing_buttons_and_contacts.sql`: pending
+- `20261221130000_admin_review_reads_and_take_down.sql`: pending
 
 <!-- applied-register:end -->

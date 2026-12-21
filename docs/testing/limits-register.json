@@ -5414,6 +5414,63 @@
       ]
     },
     {
+      "id": "LIM-SQL-seller-facts-posts",
+      "title": "Staff seller facts: at most 25 posts per read",
+      "value": "25",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_frontend_staff_seller_facts.sql",
+          "symbol": "internal.get_frontend_staff_seller_facts",
+          "contains": "if p_posts is null or cardinality(p_posts) > 25 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-admin-review-and-take-down.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-live-posts-page-size",
+      "title": "Staff live posts: 25 posts a page",
+      "value": "25",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_frontend_staff_live_posts.sql",
+          "symbol": "internal.get_frontend_staff_live_posts",
+          "contains": "page_size constant integer := 25; answer jsonb;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-admin-review-and-take-down.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-live-posts-search",
+      "title": "Staff live posts: page 1 to 10000 and a search of at most 100 characters",
+      "value": "page 1 to 10000; 100 characters",
+      "category": "range",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_frontend_staff_live_posts.sql",
+          "symbol": "internal.get_frontend_staff_live_posts",
+          "contains": "or p_page is null or p_page not between 1 and 10000 or length(query) > 100 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-admin-review-and-take-down.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-SQL-staff-video-lengths-posts",
       "title": "Staff video lengths: 1 to 50 posts per read",
       "value": "50",
