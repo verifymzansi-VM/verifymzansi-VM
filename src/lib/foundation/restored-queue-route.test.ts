@@ -167,3 +167,26 @@ it("fails closed when foreign lease secrets or the wrong queue kind appear in a 
     (await handleRestoredQueueAction(request({ action: "claim", queue: "content" }))).status
   ).toBe(503);
 });
+it("claims one chosen post, and says so when it cannot", async () => {
+  rpc.mockResolvedValueOnce({
+    data: { ...lease, subject: "post", id, renewals_left: 4, revision: 3, edit_of: null },
+    error: null,
+  });
+  const claim = request({ action: "claim_post", itemId: id });
+  expect((await handleRestoredQueueAction(claim)).status).toBe(200);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith(
+    "claim_queue_item",
+    { p_subject: "post", p_id: id },
+    { get: false }
+  );
+  rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409" } });
+  expect(
+    (await handleRestoredQueueAction(request({ action: "claim_post", itemId: id }))).status
+  ).toBe(409);
+});
+it("says why Extend added no time", async () => {
+  rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409" } });
+  const response = await handleRestoredQueueAction(request({ action: "renew" }));
+  expect(response.status).toBe(409);
+  expect((await response.json()).error).toMatch(/extended 4 times/);
+});

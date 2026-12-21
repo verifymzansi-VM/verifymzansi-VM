@@ -72,6 +72,7 @@ export const ROUTE_ACCESS: Record<string, Partial<Record<RouteMethod, RouteAcces
   "api/admin/governance/roles": { POST: "staff" },
   "api/admin/authority-requests": { POST: "staff" },
   "api/admin/authority-requests/selfie": { GET: "staff", POST: "staff" },
+  "api/admin/live-posts": { POST: "staff" },
   "api/admin/member-invitations": { POST: "staff" },
   "api/admin/organisations/registrations/[id]/letter": { GET: "staff" },
   "api/admin/payments/ozow-refunds": { POST: "staff" },

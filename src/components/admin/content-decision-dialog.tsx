@@ -24,6 +24,7 @@ export function ContentDecisionDialog({
   onConfirm,
   title,
   description,
+  warning,
   confirmLabel,
 }: {
   open: boolean;
@@ -36,6 +37,7 @@ export function ContentDecisionDialog({
   onConfirm: () => void;
   title: string;
   description: string;
+  warning?: string;
   confirmLabel: string;
 }) {
   return (
@@ -45,6 +47,15 @@ export function ContentDecisionDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+
+        {warning && (
+          <p
+            role="alert"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+          >
+            {warning}
+          </p>
+        )}
 
         {decision === "reject" && (
           <div>

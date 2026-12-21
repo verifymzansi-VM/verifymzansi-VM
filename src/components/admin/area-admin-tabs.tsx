@@ -9,17 +9,20 @@ import { FlaggingQueueTable } from "./flagging-queue-table";
 import { NoQueueMatch, QueueToolbar, useQueueFilter } from "./queue-toolbar";
 import { AreaOverviewStats } from "./area-overview-stats";
 import { ActivityFeed } from "./activity-feed";
+import { LivePostsBrowser } from "./live-posts-browser";
 import { VerificationAlertBanner } from "./verification-alert-banner";
-import { FileCheck, Flag, BarChart3, Clock, AlertCircle } from "lucide-react";
+import { FileCheck, Flag, BarChart3, Clock, AlertCircle, Newspaper } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 import type { PendingVerificationGroup } from "@/lib/utils/admin-queries";
 import type { ReportItem } from "@/lib/admin/report-item";
 import { actionTodayLabel } from "@/lib/admin/action-labels";
+import type { MarketplaceArea } from "@/types/enums";
 
 interface AreaAdminTabsProps {
   /** Governors and admins may hide content and apply emergency containment. */
   canEnforceDirectly?: boolean;
+  area: MarketplaceArea;
   areaLabel: string;
   pendingVerifications: PendingVerificationGroup[];
   pendingContent: ModerationItem[];
@@ -45,6 +48,7 @@ interface AreaAdminTabsProps {
 }
 
 export function AreaAdminTabs({
+  area,
   areaLabel,
   pendingVerifications,
   pendingContent,
@@ -91,6 +95,10 @@ export function AreaAdminTabs({
               {overviewStats.pendingFlagCount}
             </span>
           )}
+        </TabsTrigger>
+        <TabsTrigger value="live" className="gap-1.5">
+          <Newspaper className="h-4 w-4" />
+          Live posts
         </TabsTrigger>
       </TabsList>
 
@@ -196,6 +204,11 @@ export function AreaAdminTabs({
             canEnforceDirectly={canEnforceDirectly}
           />
         )}
+      </TabsContent>
+
+      {/* Live posts: read when the tab is opened */}
+      <TabsContent value="live">
+        <LivePostsBrowser area={area} canTakeDown={canEnforceDirectly} />
       </TabsContent>
     </Tabs>
   );
