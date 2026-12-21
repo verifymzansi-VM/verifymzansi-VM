@@ -94,6 +94,88 @@ describe("RootLayout", () => {
     }
   );
 
+  async function launchPage(path: string) {
+    vi.mocked(headers).mockResolvedValueOnce({
+      get: (name: string) => (name === "x-current-pathname" ? path : null),
+    } as unknown as Awaited<ReturnType<typeof headers>>);
+    const markup = renderToStaticMarkup(await RootLayout({ children: <div>Page</div> }));
+    return new DOMParser().parseFromString(markup, "text/html");
+  }
+
+  function installedWindow() {
+    const storage = new Map<string, string>();
+    return async (
+      path: string,
+      options: {
+        standalone?: boolean;
+        ios?: boolean;
+        phone?: boolean;
+        type?: string;
+        referrer?: string;
+        blocked?: boolean;
+        search?: string;
+      } = {}
+    ) => {
+      const page = await launchPage(path);
+      const root = page.documentElement;
+      Object.defineProperty(page, "referrer", { value: options.referrer ?? "" });
+      const window = Object.assign(new EventTarget(), {
+        matchMedia: (query: string) => ({
+          matches: query.includes("display-mode")
+            ? (options.standalone ?? true)
+            : query.includes("coarse") && (options.phone ?? true),
+        }),
+      });
+      runInNewContext(page.querySelector("#theme-bootstrap")!.textContent!, {
+        document: page,
+        window,
+        location: { pathname: path, search: options.search },
+        navigator: { standalone: options.ios },
+        performance: { getEntriesByType: () => [{ type: options.type ?? "navigate" }] },
+        sessionStorage: {
+          getItem: (key: string) => storage.get(key),
+          setItem: (key: string, value: string) => {
+            if (options.blocked) throw new Error("Storage unavailable");
+            storage.set(key, value);
+          },
+        },
+      });
+      return { page, window, active: () => root.hasAttribute("data-vm-launch") };
+    };
+  }
+
+  it("plays once per fresh installed phone window and clears before history restoration", async () => {
+    const open = installedWindow();
+    const first = await open("/");
+    expect(first.page.querySelector(".app-launch")).toBeTruthy();
+    expect(first.active()).toBe(true);
+    first.window.dispatchEvent(new Event("pagehide"));
+    expect(first.active()).toBe(false);
+    expect((await open("/mzansi-market")).page.querySelector(".app-launch")).toBeNull();
+    expect((await open("/")).active()).toBe(false);
+    expect((await installedWindow()("/", { standalone: false, ios: true })).active()).toBe(true);
+  });
+
+  it("does not play on a shortcut or a later return from it", async () => {
+    const open = installedWindow();
+    const shortcut = await open("/dashboard");
+    expect(shortcut.page.querySelector(".app-launch")).toBeNull();
+    expect(shortcut.active()).toBe(false);
+    expect((await open("/")).active()).toBe(false);
+  });
+
+  it.each([
+    { standalone: false },
+    { phone: false },
+    { type: "reload" },
+    { type: "back_forward" },
+    { referrer: "https://verifymzansi.com/login" },
+    { search: "?q=events" },
+    { blocked: true },
+  ])("skips other visits %j", async (options) => {
+    expect((await installedWindow()("/", options)).active()).toBe(false);
+  });
+
   it("renders the __name bootstrap script before the app shell", async () => {
     const markup = renderToStaticMarkup(
       await RootLayout({
