@@ -204,6 +204,7 @@ const ALLOWED: Record<string, Allow> = {
         "deploy-retention": CLOUDFLARE,
         "deploy-payment-cleanup": CLOUDFLARE,
         "deploy-ops-jobs": CLOUDFLARE,
+        "deploy-media-playback": CLOUDFLARE,
         "health-check": [
           ...CLOUDFLARE,
           ...SUPABASE,

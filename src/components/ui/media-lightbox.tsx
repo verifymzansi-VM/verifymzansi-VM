@@ -1,5 +1,6 @@
 "use client";
 
+import { PostVideo } from "@/components/ui/post-video";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
@@ -502,7 +503,7 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
             >
               {item.kind === "video" ? (
                 <>
-                  <video
+                  <PostVideo
                     ref={attachVideoRef}
                     key={`${activeVideoKey ?? "video"}:${videoRetryKey}`}
                     src={videoUrl}
@@ -532,7 +533,7 @@ export function MediaLightbox({ items, startIndex = 0, isOpen, onClose }: MediaL
                     aria-label="Video player"
                   >
                     <track kind="captions" />
-                  </video>
+                  </PostVideo>
 
                   {videoFailed ? (
                     <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-black/75 p-4 text-center">

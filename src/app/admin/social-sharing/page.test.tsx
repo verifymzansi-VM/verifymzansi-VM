@@ -75,8 +75,8 @@ const kit = {
       kind: "photo",
       position: 1,
       href: "/api/media/serve/media/00000001-0000-4000-8000-000000000000",
-      downloadHref:
-        "/api/media/serve/media/00000001-0000-4000-8000-000000000000?download=ridges-village-cabin-stay-photo-1",
+      objectKey: "media/00000001-0000-4000-8000-000000000000",
+      downloadHref: `/api/admin/social-sharing/download?post=${live}&file=media/00000001-0000-4000-8000-000000000000`,
       downloadName: "ridges-village-cabin-stay-photo-1",
       width: 1080,
       height: 1350,
@@ -87,8 +87,8 @@ const kit = {
       kind: "video",
       position: 1,
       href: "/api/media/serve/media/00000002-0000-4000-8000-000000000000",
-      downloadHref:
-        "/api/media/serve/media/00000002-0000-4000-8000-000000000000?download=ridges-village-cabin-stay-video-1",
+      objectKey: "media/00000002-0000-4000-8000-000000000000",
+      downloadHref: `/api/admin/social-sharing/download?post=${live}&file=media/00000002-0000-4000-8000-000000000000`,
       downloadName: "ridges-village-cabin-stay-video-1",
       width: null,
       height: null,

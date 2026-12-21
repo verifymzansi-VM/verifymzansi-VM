@@ -1,5 +1,6 @@
 "use client";
 
+import { PostVideo } from "@/components/ui/post-video";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Camera, RotateCcw } from "lucide-react";
@@ -280,7 +281,7 @@ function FrameScrubber({
       </p>
 
       {/* Hidden video element for seeking */}
-      <video
+      <PostVideo
         ref={videoRef}
         src={videoUrl}
         preload="metadata"

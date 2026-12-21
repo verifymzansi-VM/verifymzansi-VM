@@ -64,7 +64,12 @@ describe("VideoWithPoster", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play video" }));
 
     const video = screen.getByLabelText("Video player");
+    expect(video).toHaveAttribute("controlslist", "nodownload");
+    expect(fireEvent.contextMenu(video)).toBe(false);
     fireEvent.error(video);
+    fireEvent.click(screen.getByRole("button", { name: "Retry playing video" }));
+    fireEvent.error(screen.getByLabelText("Video player"));
+    expect(screen.queryByRole("link", { name: "Download video" })).toBeNull();
 
     expect(screen.getByText("Video failed to load")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry playing video" })).toBeTruthy();

@@ -221,9 +221,16 @@ describe("GET /api/media/serve/[...key]", () => {
         },
       });
 
-    const res = await GET(createRequest({ range: "bytes=0-99" }), {
-      params: Promise.resolve({ key: ["media", "listing", "abc", "clip.mp4"] }),
-    });
+    const res = await GET(
+      createRequest({
+        range: "bytes=0-99",
+        "sec-fetch-site": "same-origin",
+        "sec-fetch-dest": "video",
+      }),
+      {
+        params: Promise.resolve({ key: ["media", "listing", "abc", "clip.mp4"] }),
+      }
+    );
 
     expect(res.status).toBe(206);
     expect(res.headers.get("Content-Range")).toBe("bytes 0-99/1024");
@@ -416,66 +423,33 @@ describe("GET /api/media/serve/[...key]", () => {
     expect(res.headers.get("Retry-After")).toBe("60");
   });
 
-  describe("?download=<name> (staff social sharing downloads)", () => {
-    const photo = () =>
-      mockSend.mockResolvedValue({
-        ContentType: "image/jpeg",
-        ContentLength: 3,
-        ETag: '"etag-photo"',
-        Body: {
-          transformToWebStream: vi.fn().mockReturnValue(new ReadableStream()),
-        },
+  it.each(["?download=photo-1", "?download=clip", "?download", "?download=../x"])(
+    "refuses public attachment requests before storage or cache reads (%s)",
+    async (search) => {
+      const res = await GET(createRequest({ range: "bytes=0-99" }, search), {
+        params: Promise.resolve({ key: ["media", "11111111-1111-4111-8111-111111111111"] }),
       });
-    const key = { key: ["media", "11111111-1111-4111-8111-111111111111"] };
+      expect(res.status).toBe(403);
+      expect(res.headers.get("Cache-Control")).toContain("no-store");
+      expect(mockSend).not.toHaveBeenCalled();
+    }
+  );
 
-    it("sends a photo as an attachment named after the post, with its type's extension", async () => {
-      photo();
-      const res = await GET(createRequest({}, "?download=ridges-village-photo-1"), {
-        params: Promise.resolve(key),
-      });
-      expect(res.status).toBe(200);
-      expect(res.headers.get("Content-Disposition")).toBe(
-        'attachment; filename="ridges-village-photo-1.jpg"'
-      );
-      expect(res.headers.get("Content-Type")).toBe("image/jpeg");
-      expect(res.headers.get("Content-Security-Policy")).toContain("sandbox");
-    });
-
-    it("names part of a video the same way", async () => {
-      mockSend
-        .mockResolvedValueOnce({ ContentLength: 1024, ContentType: "video/mp4", ETag: '"v"' })
-        .mockResolvedValueOnce({
-          Body: { transformToWebStream: vi.fn().mockReturnValue(new ReadableStream()) },
-        });
-      const res = await GET(createRequest({ range: "bytes=0-99" }, "?download=jazz-video-1"), {
-        params: Promise.resolve({ key: ["media", "listing", "abc", "clip.mp4"] }),
-      });
-      expect(res.status).toBe(206);
-      expect(res.headers.get("Content-Disposition")).toBe(
-        'attachment; filename="jazz-video-1.mp4"'
-      );
-    });
-
-    it.each([
-      ["no name", ""],
-      ["an unsafe name", '?download=a"b'],
-      ["a path", "?download=../x"],
-      ["capitals", "?download=Photo-1"],
-      ["a name that is too long", `?download=${"a".repeat(81)}`],
-    ])("keeps the inline answer for %s", async (_name, search) => {
-      photo();
-      const res = await GET(createRequest({}, search), { params: Promise.resolve(key) });
-      expect(res.status).toBe(200);
-      expect(res.headers.get("Content-Disposition")).toMatch(/^inline; filename="/);
-    });
-
-    it("leaves a refusal alone", async () => {
-      const res = await GET(createRequest({}, "?download=photo-1"), {
-        params: Promise.resolve({ key: ["other", "x.jpg"] }),
-      });
-      expect(res.status).toBe(400);
-      expect(res.headers.get("Content-Disposition")).toBeNull();
-    });
+  it("checks cached videos before sending any bytes", async () => {
+    const cache = {
+      match: vi.fn(async () => new Response("clip", { headers: { "Content-Type": "video/mp4" } })),
+      put: vi.fn(),
+    };
+    vi.stubGlobal("caches", { default: cache });
+    const params = { params: Promise.resolve({ key: ["media", "clip.mp4"] }) };
+    expect((await GET(createRequest(), params)).status).toBe(403);
+    const allowed = await GET(
+      createRequest({ "sec-fetch-site": "same-origin", "sec-fetch-dest": "video" }),
+      params
+    );
+    expect(await allowed.text()).toBe("clip");
+    expect(allowed.headers.get("cache-control")).toContain("no-store");
+    expect(mockSend).not.toHaveBeenCalled();
   });
 
   describe("Cloudflare Workers edge cache (caches.default)", () => {
@@ -575,7 +549,7 @@ describe("GET /api/media/serve/[...key]", () => {
       const download = await GET(createRequest({}, "?download=post-photo-1"), {
         params: Promise.resolve({ key: ["media", "11111111-1111-4111-8111-111111111111"] }),
       });
-      expect(download.status).toBe(200);
+      expect(download.status).toBe(403);
       expect(cache.match).toHaveBeenCalledTimes(1); // Only the first request checked edge cache.
       expect(cache.put).not.toHaveBeenCalled();
     });

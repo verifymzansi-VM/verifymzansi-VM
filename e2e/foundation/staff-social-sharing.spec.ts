@@ -12,7 +12,7 @@ import {
 // foundation mode against the private test copy:
 // - an admin sees a shared post's card: the caption with its tagged link, a
 //   copy button per account, and photo downloads named after the post
-//   (`?download=`, sent as an attachment);
+//   (admin attachment);
 // - marking it as posted on Facebook records the admin's mark and shows
 //   "Posted on Facebook, ..., by you";
 // - once the poster changes their answer to no, the Take down list names
@@ -124,7 +124,7 @@ test.describe("staff social sharing", () => {
     const download = card.getByRole("link", { name: `Download photo 1 of ${post.title}` });
     const href = await download.getAttribute("href");
     expect(href).toMatch(
-      /^\/api\/media\/serve\/media\/[0-9a-f-]{36}\?download=[a-z0-9-]+-photo-1$/
+      /^\/api\/admin\/social-sharing\/download\?post=[0-9a-f-]{36}&file=media\/[0-9a-f-]{36}$/
     );
     const file = await page.request.get(href!);
     expect(file.status()).toBe(200);
@@ -153,6 +153,7 @@ test.describe("staff social sharing", () => {
 
     // The poster changes their answer to no: the share comes down.
     answer(false);
+    expect((await page.request.get(href!)).status()).toBe(403);
     await page.reload();
     const takeDown = page.getByRole("region", { name: "Take down" });
     const row = takeDown.getByRole("row").filter({ hasText: post.title });

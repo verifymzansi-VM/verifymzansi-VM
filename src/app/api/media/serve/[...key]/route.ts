@@ -12,7 +12,7 @@ import {
   type ByteRangeAnswer,
 } from "@/lib/media/byte-range";
 import { detectMimeFromMagicBytes } from "@/lib/utils/file-validation";
-import { downloadDisposition, requestedDownloadName } from "@/lib/media/download-name";
+import { playbackDenied, protectPlayback } from "@/lib/media/playback";
 
 const logger = createLogger("MediaServe");
 
@@ -736,11 +736,10 @@ function applyMediaSecurityHeaders(headers: Headers): void {
 export async function GET(request: NextRequest, context: { params: Promise<{ key: string[] }> }) {
   const segments = (await context.params).key;
   const key = Array.isArray(segments) ? segments.join("/") : "";
-  const downloadName = requestedDownloadName(downloadParam(request));
+  if (downloadParam(request) !== null) return playbackDenied();
   const canUseEdgeCache =
     !isPlaywrightFoundationCopy() &&
     !request.headers.has("range") &&
-    !downloadName &&
     Boolean(key) &&
     key.startsWith("media/") &&
     !key.includes("..") &&
@@ -772,10 +771,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
         const headers = new Headers(cached.headers);
         headers.set("X-Media-Edge-Cache", "HIT");
         applyMediaSecurityHeaders(headers);
-        return new NextResponse(cached.body, {
-          status: cached.status,
-          headers,
-        });
+        return protectPlayback(
+          request,
+          new NextResponse(cached.body, {
+            status: cached.status,
+            headers,
+          })
+        );
       }
     } catch {
       // Cache lookup failures fall through transparently to origin.
@@ -788,12 +790,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
     response.headers.set("Cache-Control", "private, no-store");
   }
   applyMediaSecurityHeaders(response.headers);
-  // Opt-in `?download=<name>` (the staff social sharing tool): a photo or video
-  // is sent as an attachment with that name and its type's extension.
-  if (downloadName && (response.status === 200 || response.status === 206)) {
-    const disposition = downloadDisposition(downloadName, response.headers.get("Content-Type"));
-    if (disposition) response.headers.set("Content-Disposition", disposition);
-  }
   if (
     edgeCache &&
     cacheKey &&
@@ -803,5 +799,5 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
     putInEdgeCache(edgeCache, cacheKey, response.clone());
     response.headers.set("X-Media-Edge-Cache", "MISS");
   }
-  return response;
+  return protectPlayback(request, response);
 }

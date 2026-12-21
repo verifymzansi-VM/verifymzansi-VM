@@ -128,10 +128,10 @@ const recorded = (workers = OLD, target = "production") =>
 const rollbacks = (h) => h.calls.filter((args) => args[0] === "rollback");
 
 describe("record", () => {
-  it("records the active version of all 7 production Workers with their deploy selectors", async () => {
+  it("records the active version of all 8 production Workers with their deploy selectors", async () => {
     const h = harness({ active: { ...OLD } });
     assert.equal(await record("production", h.io), 0);
-    assert.equal(names.length, 7);
+    assert.equal(names.length, 8);
     assert.deepEqual(JSON.parse(h.files.get("last-good.json")), {
       target: "production",
       workers: OLD,
@@ -187,7 +187,7 @@ describe("restore", () => {
     assert.deepEqual(h.sleeps, [30_000]);
     assert.equal(h.healthChecks, 1);
     const text = h.out.join("\n");
-    assert.match(text, /::error title=Release rolled back::7 Worker\(s\) are back/);
+    assert.match(text, /::error title=Release rolled back::8 Worker\(s\) are back/);
     assert.doesNotMatch(text, /Partial rollback/);
     const table = h.summary.join("\n");
     assert.match(
@@ -210,7 +210,10 @@ describe("restore", () => {
         .reverse()
         .map((name) => OLD[name])
     );
-    assert.equal(h.summary.filter((line) => line.endsWith("| unchanged |")).length, 4);
+    assert.equal(
+      h.summary.filter((line) => line.endsWith("| unchanged |")).length,
+      names.length - 3
+    );
   });
 
   it("goes on after one refusal and reports a partial rollback naming that Worker", async () => {
@@ -219,7 +222,7 @@ describe("restore", () => {
       { file: recorded() }
     );
     assert.equal(await restore("production", h.io), 1);
-    assert.equal(rollbacks(h).length, 7);
+    assert.equal(rollbacks(h).length, 8);
     const text = h.out.join("\n");
     assert.match(
       text,
@@ -261,7 +264,7 @@ describe("restore", () => {
     assert.equal(await restore("production", h.io), 1);
     const text = h.out.join("\n");
     assert.doesNotMatch(text, /Partial rollback/);
-    assert.match(text, /::error title=Release rolled back::7 Worker\(s\) are back/);
+    assert.match(text, /::error title=Release rolled back::8 Worker\(s\) are back/);
     assert.deepEqual(h.sleeps, [...Array(5).fill(CONFIRM_WAIT_MS), 30_000]);
     // Every rollback ran before any was confirmed (one read and one rollback per
     // Worker first), so a lagging list does not delay the website's rollback.
@@ -283,11 +286,11 @@ describe("restore", () => {
       { file: recorded() }
     );
     assert.equal(await restore("production", h.io), 1);
-    assert.equal(rollbacks(h).length, 7);
-    // Read again only after the 6 changed Workers were rolled back.
+    assert.equal(rollbacks(h).length, 8);
+    // Read again only after the 7 changed Workers were rolled back.
     assert.equal(rollbacks(h).at(-1)[1], OLD["verifymzansi-ops-jobs"]);
     assert.deepEqual(h.sleeps, [CONFIRM_WAIT_MS, 30_000]);
-    assert.match(h.out.join("\n"), /::error title=Release rolled back::7 Worker\(s\) are back/);
+    assert.match(h.out.join("\n"), /::error title=Release rolled back::8 Worker\(s\) are back/);
     assert.match(
       h.summary.join("\n"),
       /\| verifymzansi-ops-jobs \| 0+-0000-4000-8000-0+107 \| 0+-0000-4000-8000-0+7 \| rolled back \|/
@@ -325,7 +328,7 @@ describe("restore", () => {
     assert.equal(await restore("production", h.io), 1);
     assert.match(seen.summary, /\| verifymzansi \| .* \| rolled back \|/);
     assert.match(seen.summary, /Database updates are not undone/);
-    assert.match(seen.out, /::error title=Release rolled back::7 Worker\(s\) are back/);
+    assert.match(seen.out, /::error title=Release rolled back::8 Worker\(s\) are back/);
     assert.doesNotMatch(seen.summary, /Health after the rollback/);
     assert.match(h.summary.join("\n"), /Health after the rollback: \*\*still failing\*\*/);
     assert.match(h.out.join("\n"), /::error title=Still unhealthy after rollback::/);
@@ -345,10 +348,10 @@ describe("restore", () => {
     );
     assert.equal(await restore("production", h.io), 1);
     assert.equal(rollbacks(h).length, 0);
-    // The 6 unchanged Workers are read once more, after one wait, before they
+    // The 7 unchanged Workers are read once more, after one wait, before they
     // are trusted.
     assert.deepEqual(h.sleeps, [CONFIRM_WAIT_MS]);
-    assert.equal(h.calls.length, 7 + 6);
+    assert.equal(h.calls.length, 8 + 7);
     assert.equal(h.healthChecks, 1);
     assert.match(h.out.join("\n"), /::error title=Release failed::No Worker had changed/);
     assert.match(h.summary.join("\n"), /left in place: new in this release/);

@@ -1057,6 +1057,22 @@ custom domain `media-staging.verifymzansi.com` to `verifymzansi-public-staging`.
 - The Next.js `middleware` deprecation warning is still expected on this line,
   but it does not block OpenNext bundling.
 
+### Client video playback
+
+The media playback Worker sits on the existing R2 custom domain via a Workers
+Route. Before release, check that the deploy token can edit Workers Routes, that
+the production bucket has no other public domains or enabled r2.dev address, and
+that there are no overlapping routes. Keep the R2 custom domain connected. For
+the first deployment, if playback breaks before a previous Worker version
+exists, remove just the new Workers Route and verify playback again.
+
+After release, use a test post to check normal playback and seeking on desktop,
+Android and iOS. Opening the video URL in a new tab should return 403. Check
+that Admin → Social sharing downloads the full quality file, and that the same
+link fails in a signed-out browser and after permission is withdrawn. Playback
+headers discourage casual saving and embedding. They cannot prevent recording or
+a program imitating a player. Do not publish sensitive information.
+
 ### Rollback on Failure
 
 The Deploy workflow rolls **every** Worker back automatically
@@ -1065,10 +1081,10 @@ Worker, to a guessed version, left production half old and half new; so the
 release now records the exact versions first and restores all of them:
 
 1. **Record.** "Record live versions" runs just before the first production
-   change and writes the active version of all 7 Workers the release deploys
+   change and writes the active version of all 8 Workers the release deploys
    (site monitor, offload, website, rate limiter, retention clean-up, payment
-   clean-up, operations jobs). If any version cannot be read, the step fails and
-   nothing deploys.
+   clean-up, operations jobs and media playback). If any version cannot be read,
+   the step fails and nothing deploys.
 2. **Roll back.** When any later step fails or the run is cancelled (a Worker
    deploy, the health check), "Roll back every Worker" runs
    `wrangler rollback <recorded version>` for each Worker whose live version
@@ -1158,6 +1174,7 @@ commands in Git Bash, or use the PowerShell equivalents noted).
    | retention clean-up       | `pnpm exec wrangler deployments list --config wrangler.retention-cleanup.toml` | `pnpm exec wrangler rollback <version-id> --config wrangler.retention-cleanup.toml --message "Manual rollback to <sha>"` |
    | payment clean-up         | `pnpm exec wrangler deployments list --config wrangler.payment-cleanup.toml`   | `pnpm exec wrangler rollback <version-id> --config wrangler.payment-cleanup.toml --message "Manual rollback to <sha>"`   |
    | operations jobs          | `pnpm exec wrangler deployments list --config wrangler.ops-jobs.toml`          | `pnpm exec wrangler rollback <version-id> --config wrangler.ops-jobs.toml --message "Manual rollback to <sha>"`          |
+   | media playback           | `pnpm exec wrangler deployments list --config wrangler.media-playback.toml`    | `pnpm exec wrangler rollback <version-id> --config wrangler.media-playback.toml --message "Manual rollback to <sha>"`    |
    | offload                  | `pnpm exec wrangler deployments list --config wrangler.offload.toml --env=""`  | `pnpm exec wrangler rollback <version-id> --config wrangler.offload.toml --env="" --message "Manual rollback to <sha>"`  |
    | video copies             | `pnpm exec wrangler deployments list --config wrangler.video-copies.toml`      | `pnpm exec wrangler rollback <version-id> --config wrangler.video-copies.toml --message "Manual rollback to <sha>"`      |
 

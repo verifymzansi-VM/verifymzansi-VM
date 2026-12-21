@@ -1,7 +1,8 @@
 "use client";
 
+import { PostVideo } from "@/components/ui/post-video";
 import { useCallback, useEffect, useRef, useState, type VideoHTMLAttributes } from "react";
-import { Play, RotateCcw, AlertTriangle, Download } from "lucide-react";
+import { Play, RotateCcw, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
@@ -123,7 +124,6 @@ export function VideoWithPoster({
 
   /* ---- Error state: show poster with retry button ---- */
   if (hasError) {
-    const showDownload = retryCount >= 1;
     return (
       <div className={cn("relative select-none", wrapperClassName)}>
         {/* Cover image or gradient placeholder */}
@@ -145,7 +145,7 @@ export function VideoWithPoster({
           />
         )}
 
-        {/* Error overlay with retry + download */}
+        {/* Error overlay with retry */}
         <div
           className={cn(
             "absolute inset-0 flex flex-col items-center justify-center gap-2",
@@ -164,19 +164,8 @@ export function VideoWithPoster({
             >
               <RotateCcw className="h-4 w-4" />
             </button>
-            {showDownload && (
-              <a
-                href={src}
-                download
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm text-white shadow-lg transition-transform hover:scale-110"
-                aria-label="Download video"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Download className="h-4 w-4" />
-              </a>
-            )}
           </div>
-          {showDownload && (
+          {retryCount >= 1 && (
             <span className="text-[10px] text-white/60">
               Format may not be supported in-browser
             </span>
@@ -189,7 +178,7 @@ export function VideoWithPoster({
   /* ---- Activated: render actual <video> ---- */
   if (activated) {
     return (
-      <video
+      <PostVideo
         ref={mountVideo}
         autoPlay
         controls

@@ -152,7 +152,7 @@ export function postedLine(platform: SocialPlatform, mark: PostingMark) {
 }
 
 /** A download name for one of the post's files, without an extension (the
- * media route adds the file type's own, `?download=`):
+ * admin route adds the file type's own):
  * "ridges-village-cabin-stay-photo-1". */
 export function socialDownloadName(title: string, kind: "photo" | "video", position: number) {
   const slug =

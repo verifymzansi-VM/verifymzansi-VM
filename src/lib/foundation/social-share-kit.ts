@@ -20,8 +20,8 @@ export type SocialShareFile = {
   position: number;
   /** Same-origin address (the media route), for the preview. */
   href: string;
-  /** The same file sent as an attachment named after the post
-   * (`?download=<downloadName>`; the route adds the file type's extension). */
+  /** A fresh staff and consent check is required for each attachment. */
+  objectKey: string;
   downloadHref: string;
   downloadName: string;
   width: number | null;
@@ -87,7 +87,8 @@ export async function readSocialShareKit(
         kind,
         position: index + 1,
         href: `${MEDIA_ROUTE}${row.object_key}`,
-        downloadHref: `${MEDIA_ROUTE}${row.object_key}?download=${downloadName}`,
+        objectKey: row.object_key,
+        downloadHref: `/api/admin/social-sharing/download?post=${postId}&file=${row.object_key}`,
         downloadName,
         width: row.width,
         height: row.height,
