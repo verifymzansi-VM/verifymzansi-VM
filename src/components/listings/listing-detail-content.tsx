@@ -477,10 +477,7 @@ export function ListingDetailContent({
               </p>
             ) : null}
 
-            {(listing.location_province ||
-              listing.location_city ||
-              listing.location_suburb ||
-              listing.location_address) && (
+            {(listing.location_province || listing.location_city || listing.location_suburb) && (
               <Card className="surface-card elev-sm">
                 <CardContent className="space-y-3 p-5">
                   <div className="flex items-center gap-2">
@@ -496,9 +493,6 @@ export function ListingDetailContent({
                       <p className="text-xs text-muted-foreground">Listed location</p>
                     </div>
                   </div>
-                  {listing.location_address ? (
-                    <p className="text-sm text-muted-foreground">{listing.location_address}</p>
-                  ) : null}
                 </CardContent>
               </Card>
             )}

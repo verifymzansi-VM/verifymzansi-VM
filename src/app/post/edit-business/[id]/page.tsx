@@ -943,6 +943,9 @@ export default function EditBusinessPage() {
     previewBusinessDetails.type === "mall_store"
       ? { ...previewBusinessDetails, mall_photos: previewMallPhotos }
       : previewBusinessDetails;
+  const previewAccess = categoryDetails.customer_access
+    ? readCustomerAccess(categoryDetails.customer_access)
+    : null;
   const previewDetails =
     withVisitDetails(
       categoryDetails.customer_access
@@ -2039,14 +2042,18 @@ export default function EditBusinessPage() {
                     location_province: province || null,
                     location_town: locationTown || null,
                     location_address:
-                      !categoryDetails.customer_access ||
-                      readCustomerAccess(categoryDetails.customer_access).publishAddress
+                      !previewAccess || previewAccess.publishAddress
                         ? locationAddress || null
                         : null,
                     phone: publicContacts.phone || null,
                     whatsapp: publicContacts.whatsapp || null,
                     website: publicContacts.website || null,
-                    store_number: storeNumber || null,
+                    store_number:
+                      businessType === "mall_store" &&
+                      (!previewAccess ||
+                        (previewAccess.publishAddress && previewAccess.methods.includes("visit")))
+                        ? storeNumber || null
+                        : null,
                     map_directions: mapDirections.trim() || null,
                     business_details: previewDetails,
                     layout_template: layoutTemplate,

@@ -1348,9 +1348,8 @@ function CreateBusinessContent() {
         youtube: socialYoutube,
       }).filter(([, value]) => value.trim().length > 0)
     );
-    const deliveryAvailable = readCustomerAccess(categoryDetails.customer_access).methods.includes(
-      "delivery"
-    );
+    const previewAccess = readCustomerAccess(categoryDetails.customer_access);
+    const deliveryAvailable = previewAccess.methods.includes("delivery");
     const normalizedDeliveryOptions = getNormalizedDeliveryOptions(deliveryAvailable);
 
     // Mirror the API payload builder: profile extras are stored under
@@ -1392,13 +1391,16 @@ function CreateBusinessContent() {
       location_city: city || null,
       location_province: province || null,
       location_town: locationTown || null,
-      location_address: readCustomerAccess(categoryDetails.customer_access).publishAddress
-        ? locationAddress || null
-        : null,
+      location_address: previewAccess.publishAddress ? locationAddress || null : null,
       phone: publicContacts.phone || null,
       whatsapp: publicContacts.whatsapp || null,
       website: publicContacts.website || null,
-      store_number: storeNumber || null,
+      store_number:
+        businessType === "mall_store" &&
+        previewAccess.publishAddress &&
+        previewAccess.methods.includes("visit")
+          ? storeNumber || null
+          : null,
       map_directions: mapDirections.trim() || null,
       business_details: withVisitDetails(null, businessType || "standalone_shop", visit) ?? null,
       layout_template: layoutTemplate,

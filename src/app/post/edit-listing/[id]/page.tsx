@@ -1135,7 +1135,6 @@ export default function EditListingPage() {
                       location_province: province || null,
                       location_city: city || null,
                       location_suburb: town || null,
-                      location_address: locationAddress || null,
                       contact_methods: sentContactMethods(contactMethods, profile),
                       website: previewLinks.website,
                       map_directions: links.mapDirections,
