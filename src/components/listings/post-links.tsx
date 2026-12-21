@@ -1,5 +1,6 @@
+import { mapPinHref } from "@/lib/utils/map-pin";
 import type { ComponentType, SVGProps } from "react";
-import { CalendarCheck, Globe, ShoppingBag, Smartphone, Ticket } from "lucide-react";
+import { MapPin, CalendarCheck, Globe, ShoppingBag, Smartphone, Ticket } from "lucide-react";
 import {
   FacebookBrandIcon,
   InstagramBrandIcon,
@@ -49,7 +50,7 @@ export function PostLinks({
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       <ul className="flex flex-wrap gap-2">
         {items.map(({ key, label, icon: Icon, href }) => (
-          <li key={key}>
+          <li key={key} className={key === "website" ? "basis-full" : undefined}>
             <a
               href={href}
               target="_blank"
@@ -168,13 +169,13 @@ export function PostTopLinks({ className, ...input }: TopLinkInput & { className
     <nav aria-label="Links" className={className}>
       <ul className="flex flex-wrap gap-2">
         {items.map(({ key, label, icon: Icon, href, action }) => (
-          <li key={key}>
+          <li key={key} className={key === "website" ? "basis-full" : undefined}>
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer nofollow ugc"
               data-contact-action={action}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="max-w-[16rem] truncate">{label}</span>
@@ -183,5 +184,22 @@ export function PostTopLinks({ className, ...input }: TopLinkInput & { className
         ))}
       </ul>
     </nav>
+  );
+}
+
+export function DirectionsLink({ url }: { url?: string | null }) {
+  const href = mapPinHref(url);
+  if (!href) return null;
+  return (
+    <a
+      className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary/10 px-4 text-sm font-semibold text-link"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer nofollow ugc"
+      data-contact-action="directions_click"
+    >
+      <MapPin className="size-5" aria-hidden />
+      Open location pin
+    </a>
   );
 }

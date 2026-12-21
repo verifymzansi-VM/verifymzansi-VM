@@ -1,3 +1,4 @@
+import { mapPinHref, MAP_PIN_ERROR } from "@/lib/utils/map-pin";
 import { z } from "zod";
 import { validateSaIdFull } from "@/lib/utils/sa-id-validation";
 import { sanitizeSaPhoneInput } from "@/lib/utils/phone";
@@ -291,3 +292,18 @@ export function hasSpoofingChars(value: string): boolean {
 }
 
 export const NO_HIDDEN_CHARS_MESSAGE = "Remove hidden formatting characters from this text";
+
+export const mapPinSchema = z
+  .string()
+  .trim()
+  .max(2000)
+  .transform((value, ctx) => {
+    if (!value) return "";
+    const href = mapPinHref(value);
+    if (!href) {
+      ctx.addIssue({ code: "custom", message: MAP_PIN_ERROR });
+      return z.NEVER;
+    }
+    return href;
+  })
+  .optional();

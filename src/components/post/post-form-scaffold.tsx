@@ -113,6 +113,7 @@ interface PostFormScaffoldProps {
    * Optional side panel (live preview, tips). Rendered beside the form on wide
    * screens only, so mobile keeps a single focused column.
    */
+  fullPreview?: React.ReactNode;
   aside?: React.ReactNode;
   /** A note shown under the heading, above the steps (a copy of a post). */
   notice?: React.ReactNode;
@@ -137,6 +138,7 @@ export function PostFormScaffold({
   onFieldError,
   children,
   footer,
+  fullPreview,
   aside,
   notice,
 }: PostFormScaffoldProps) {
@@ -374,15 +376,25 @@ export function PostFormScaffold({
             </div>
           </div>
 
-          {footer}
+          {!fullPreview && footer}
         </div>
 
         {showAside ? (
-          <aside aria-label="Preview" className="sticky top-32 space-y-4">
+          <aside
+            aria-label="Preview"
+            className="sticky top-24 space-y-4 [&_div[inert]]:max-w-[min(280px,40dvh)]"
+          >
             {aside}
           </aside>
         ) : null}
       </div>
+      {fullPreview && !isWide && aside}
+      {fullPreview && (
+        <>
+          {fullPreview}
+          <div className="relative [&>.sticky]:static">{footer}</div>
+        </>
+      )}
     </div>
   );
 }

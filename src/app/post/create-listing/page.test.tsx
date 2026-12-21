@@ -2053,7 +2053,9 @@ describe("CreateListingPage", () => {
       await termsLoaded();
       stepOne();
       stepTwo();
-      expect(screen.queryByLabelText(/Location pin/)).toBeNull();
+      fireEvent.change(screen.getByLabelText(/Location pin/), {
+        target: { value: "https://maps.app.goo.gl/example" },
+      });
       fireEvent.change(screen.getByLabelText(/^Website \(Optional\)/), {
         target: { value: "https://shop.example.co.za" },
       });
@@ -2064,6 +2066,7 @@ describe("CreateListingPage", () => {
         target: { value: "https://tiktok.com/@shop" },
       });
       const payload = await submitAndReadPayload();
+      expect(payload.map_directions).toBe("https://maps.app.goo.gl/example");
       expect(payload.website).toBe("https://shop.example.co.za");
       expect(payload.social_links).toEqual({
         tiktok: "https://tiktok.com/@shop",

@@ -1,5 +1,5 @@
 "use client";
-
+import type { MainAction } from "@/lib/business/main-action";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -283,6 +283,37 @@ function ContactBlock({ slide }: { slide: FeedSlide }) {
       {slide.owner.name}
     </p>
   );
+  const ranked = slide.mainAction ? [slide.mainAction, ...(slide.otherActions ?? [])] : [];
+  const links: Partial<Record<MainAction, ReactNode>> = {};
+  const destinations = ranked.flatMap((item) => {
+    const href = item.href ?? item.stores?.appStore ?? item.stores?.playStore;
+    return href ? [{ action: item.action, label: item.label, href }] : [];
+  });
+  if (slide.contact.cta && !destinations.some((item) => item.href === slide.contact.cta?.href)) {
+    const { icon, href, label } = slide.contact.cta;
+    destinations.push({ action: icon === "tickets" ? "tickets" : "booking", href, label });
+  }
+  for (const { action, label, href } of destinations) {
+    const Icon = action === "tickets" ? Ticket : action === "booking" ? CalendarCheck : Globe;
+    const primary = ranked[0]?.action === action || !ranked.length;
+    links[action] = (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer nofollow ugc"
+        data-contact-action={action === "follow" ? "social_click" : action + "_click"}
+        className={
+          "flex min-h-12 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold " +
+          (primary
+            ? "bg-brand-gold-300 text-brand-gold-950 hover:bg-brand-gold-200"
+            : "border border-input hover:bg-muted")
+        }
+      >
+        <Icon className="size-4" aria-hidden />
+        {label}
+      </a>
+    );
+  }
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
@@ -312,26 +343,12 @@ function ContactBlock({ slide }: { slide: FeedSlide }) {
           ) : null}
         </div>
       </div>
-      {slide.contact.cta ? (
-        <a
-          href={slide.contact.cta.href}
-          data-contact-action={
-            slide.contact.cta.icon === "tickets" ? "ticket_click" : "booking_click"
-          }
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          className="flex h-12 items-center justify-center gap-2 rounded-full bg-brand-gold-300 px-5 text-sm font-semibold text-brand-gold-950 transition-colors hover:bg-brand-gold-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        >
-          {slide.contact.cta.icon === "tickets" ? (
-            <Ticket className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-          )}
-          {slide.contact.cta.label}
-        </a>
-      ) : null}
+
       <div className="space-y-1 rounded-2xl bg-card p-3 text-card-foreground">
         <ContentContactActions
+          ranked={ranked.map((item) => item.action)}
+          links={links}
+          hasOtherContact={destinations.length > 0}
           phone={slide.contact.phone}
           whatsapp={slide.contact.whatsapp}
           showPhoneButton={slide.contact.showPhoneButton}

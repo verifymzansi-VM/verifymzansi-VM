@@ -10,7 +10,9 @@ import { resetRevealStoreForTests, supplyToken } from "@/lib/contact/reveal-stor
 
 const base = buildFixtureSlides()[0]!;
 function slide(mainAction: FeedMainAction | null, extra: Partial<FeedSlide> = {}): FeedSlide {
-  return { ...base, mainAction, ...extra } as FeedSlide;
+  // Legacy slides have a single main action. Do not inherit the fixture's ranked
+  // contacts after replacing its main action and contact options.
+  return { ...base, otherActions: undefined, mainAction, ...extra } as FeedSlide;
 }
 
 describe("the video mode action bar", () => {
@@ -111,6 +113,46 @@ describe("the video mode action bar", () => {
     revealable: null,
   };
 
+  it("honours all three choices and leaves the remaining actions in the side column", () => {
+    const ranked = slide(
+      {
+        action: "website",
+        label: "Visit website",
+        href: "https://shop.example.co.za",
+        stores: null,
+      },
+      {
+        contact: reachable,
+        otherActions: [
+          { action: "call", label: "Call", href: null, stores: null },
+          { action: "whatsapp", label: "WhatsApp", href: null, stores: null },
+        ],
+      }
+    );
+    const view = render(<ActionBar slide={ranked} onDetails={() => {}} />);
+    expect(
+      screen.getAllByRole("link").map((a) => a.getAttribute("aria-label") ?? a.textContent)
+    ).toEqual(["Visit website", "Call", "WhatsApp", expect.stringMatching(/^Details/)]);
+    view.rerender(<ActionRail slide={ranked} views={10} analytics={false} />);
+    expect(screen.getByRole("button", { name: "Send a private enquiry" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^(Call|WhatsApp)/ })).toBeNull();
+  });
+  it("supports an explicitly selected enquiry before phone actions", () => {
+    render(
+      <ActionBar
+        slide={slide(
+          { action: "enquiry", label: "Send an enquiry", href: null, stores: null },
+          {
+            contact: reachable,
+            otherActions: [{ action: "call", label: "Call", href: null, stores: null }],
+          }
+        )}
+        onDetails={() => {}}
+      />
+    );
+    expect(screen.getByRole("button", { name: /Send.*enquiry/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Call" })).toHaveAttribute("href", "tel:+27821234567");
+  });
   it("keeps three buttons: a big main button, then a small Call and a small Details", () => {
     render(
       <ActionBar
@@ -152,7 +194,7 @@ describe("the video mode action bar", () => {
     expect(links[1]!.getAttribute("aria-label")).toMatch(/^Call/);
   });
 
-  it("never puts Enquire in the bar when the poster can be reached on WhatsApp or Call", () => {
+  it("keeps the phone fallback for a legacy slide without ranked actions", () => {
     render(
       <ActionBar
         slide={slide(

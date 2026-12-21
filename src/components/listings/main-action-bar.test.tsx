@@ -46,7 +46,14 @@ describe("MainActionBar", () => {
   });
 
   it("puts Visit website first, then the contacts", () => {
-    render(<MainActionBar {...base} action="website" website="https://shop.example.co.za" />);
+    render(
+      <MainActionBar
+        {...base}
+        action="website"
+        actionOrder={["call", "whatsapp"]}
+        website="https://shop.example.co.za"
+      />
+    );
     expect(labels()).toEqual(["Visit website", "Call seller", "WhatsApp"]);
     expect(screen.getByRole("link", { name: "Visit website" })).toHaveAttribute(
       "href",
@@ -63,7 +70,7 @@ describe("MainActionBar", () => {
         tickets="https://tickets.example.co.za"
       />
     );
-    expect(labels()).toEqual(["Buy tickets", "Call organiser", "WhatsApp"]);
+    expect(labels()).toEqual(["Buy tickets", "WhatsApp", "Call organiser"]);
   });
 
   it("opens the enquiry form first when chosen", () => {

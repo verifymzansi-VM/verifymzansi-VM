@@ -169,7 +169,7 @@ it("uses the confirmed locality only as an online business's administrative loca
     },
   });
 });
-describe("business Call and WhatsApp use the verified number only", () => {
+describe("business contact defaults and overrides", () => {
   const shop = (extra: Record<string, unknown>) => ({
     ...transport,
     business_name: "Example online shop",
@@ -200,7 +200,21 @@ describe("business Call and WhatsApp use the verified number only", () => {
     expect(command.contacts).toEqual({ phone: "+27821234567", whatsapp: null });
   });
 
-  it("refuses any other number, and any number without a verified one", () => {
+  it("separates explicitly chosen post numbers from account verification", () => {
+    const result = build(
+      {
+        contact_methods: ["call", "whatsapp"],
+        postNumbers: { phone: "011 123 4567", whatsapp: "083 123 4567" },
+      },
+      "+27821234567"
+    );
+    expect(result.contacts).toEqual({
+      custom: ["call", "whatsapp"],
+      phone: "+27111234567",
+      whatsapp: "+27831234567",
+    });
+  });
+  it("refuses stale verified defaults without overrides", () => {
     // A page opened before the verified number changed sends the old one.
     expect(() => build({ contact_methods: ["call"], phone: "0820000000" }, "+27821234567")).toThrow(
       VERIFIED_NUMBER_CHANGED_MESSAGE
@@ -419,4 +433,43 @@ describe("the social media sharing answer", () => {
       })
     ).not.toHaveProperty("social_share");
   });
+});
+
+it("keeps Market overrides private, omits disabled numbers and retains the pin and button order", () => {
+  const result = buildRestoredPostInput(
+    "listings",
+    {
+      ...listing,
+      contactMethods: ["call", "in_app"],
+      postNumbers: { phone: "0111234567", whatsapp: "0831234567" },
+      map_directions: "https://maps.app.goo.gl/example",
+      action_order: ["call", "enquiry"],
+    },
+    undefined,
+    false,
+    "+27821234567"
+  );
+  expect(result.contacts).toEqual({ phone: "+27111234567", custom: ["call"] });
+  expect(result.presentation).toMatchObject({
+    map_directions: "https://maps.app.goo.gl/example",
+    action_order: ["call", "enquiry"],
+  });
+  expect(JSON.stringify(result.presentation)).not.toContain("1234567");
+  expect(() =>
+    buildRestoredPostInput("listings", {
+      ...listing,
+      contactMethods: ["whatsapp"],
+      postNumbers: { whatsapp: "0111234567" },
+    })
+  ).toThrow(/mobile/);
+});
+
+it("requires a verified account for separate numbers and ignores disabled ones", () => {
+  const post = { ...listing, contactMethods: ["call"], postNumbers: { phone: "0111234567" } };
+  expect(() => buildRestoredPostInput("listings", post, undefined, false, null)).toThrow(
+    VERIFIED_NUMBER_ONLY_MESSAGE
+  );
+  expect(
+    buildRestoredPostInput("listings", { ...post, contactMethods: ["form"] }).contacts
+  ).toEqual({});
 });
