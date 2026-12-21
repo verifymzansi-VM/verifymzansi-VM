@@ -36,15 +36,16 @@
     "pendingApplication": [
       "20261220150747_didit_automatic_routing.sql",
       "20261220161215_didit_decision_notices.sql",
-      "20261220222500_listing_buttons_and_contacts.sql"
+      "20261220222500_listing_buttons_and_contacts.sql",
+      "20261221130000_admin_review_reads_and_take_down.sql"
     ]
   },
   "knownDifferences": [
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 177,
-  "lastUpdate": "20261220222500_listing_buttons_and_contacts.sql",
+  "updateCount": 178,
+  "lastUpdate": "20261221130000_admin_review_reads_and_take_down.sql",
   "categories": {
     "column_grants": {
       "items": 10,
@@ -63,16 +64,16 @@
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1349,
-      "fingerprint": "4328fc04c79d2a758d24607fd7dd57aa"
+      "items": 1355,
+      "fingerprint": "f03f88bcaf5a6dd2c0845eeee30d1d45"
     },
     "function_grants": {
-      "items": 968,
-      "fingerprint": "d8da3a1e3a768008e7847fcccc356ccb"
+      "items": 974,
+      "fingerprint": "88cac220b1b2d3b7026cd1062096d555"
     },
     "function_metadata": {
-      "items": 1349,
-      "fingerprint": "e991e13a98388823e5867f876d46ef92"
+      "items": 1355,
+      "fingerprint": "26ca720ba04ca546e741640d58ebd0e4"
     },
     "indexes": {
       "items": 669,

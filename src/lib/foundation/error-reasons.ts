@@ -126,6 +126,7 @@ export const FOUNDATION_ERROR_REASONS = {
   identity_check_with_person: ["PT409"],
   identity_review_consent_required: ["PT409"],
   inbox_page_invalid: ["22023"],
+  independent_reviewer_required: ["42501"],
   invite_email_mismatch: ["42501"],
   invite_invalid: ["22023", "PT409"],
   invite_limit: ["PT429"],
