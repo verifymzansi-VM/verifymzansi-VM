@@ -5,6 +5,7 @@ import {
   installFoundationPostFetch,
   SERVED_POSTING_TERMS,
 } from "@/test/foundation-post-transport";
+import { isUntouchedForm } from "@/lib/post-drafts/form-work";
 import CreateTourismPage from "./page";
 import { SOCIAL_SHARE_WORDING, socialShareOffered } from "@/lib/social-share";
 import { fetchWithRetry } from "@/lib/utils/fetch-retry";
@@ -12,8 +13,10 @@ import { prepareVideoUpload, VideoTranscodeError } from "@/lib/media/compress-be
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { readVideoLengthSeconds } from "@/lib/media/video-length-client";
 
-const { restoreDraftMock, draftHookRenders } = vi.hoisted(() => ({
+const { restoreDraftMock, saveWaitingMock, noteFormMock, draftHookRenders } = vi.hoisted(() => ({
   restoreDraftMock: vi.fn(),
+  saveWaitingMock: vi.fn(),
+  noteFormMock: vi.fn(),
   /** One per render of the page (the draft hook runs once a render). */
   draftHookRenders: { count: 0 },
 }));
@@ -64,6 +67,9 @@ vi.mock("@/hooks/use-post-draft-autosave", () => ({
     draftHookRenders.count++;
     return {
       save: vi.fn(),
+      saveWaiting: saveWaitingMock,
+      noteForm: noteFormMock,
+      mergeDraft: (saved: unknown) => saved,
       restore: restoreDraftMock,
       discard: vi.fn(),
       lastSavedAt: null,
@@ -151,12 +157,16 @@ vi.mock("@/components/post/post-form-scaffold", () => ({
   ),
   PostFormScaffold: ({
     children,
+    fullPreview,
+    aside,
     footer,
     error,
     errorAction,
     notice,
   }: {
     children: React.ReactNode;
+    fullPreview?: React.ReactNode;
+    aside?: React.ReactNode;
     footer?: React.ReactNode;
     error?: string | null;
     errorAction?: React.ReactNode;
@@ -167,6 +177,8 @@ vi.mock("@/components/post/post-form-scaffold", () => ({
       {error ? <div>{error}</div> : null}
       {errorAction}
       {children}
+      {aside}
+      {fullPreview}
       {footer}
     </div>
   ),
@@ -426,7 +438,7 @@ describe("CreateTourismPage type switch behavior", () => {
 
       await waitFor(() => expect(screen.getAllByText(message).length).toBeGreaterThan(0));
       const invalidField = screen.getByLabelText(
-        titleLength > 100 ? "Name of your stay or activity (Required)" : "Description (Required)"
+        titleLength > 100 ? "Name of your stay (Required)" : "Description (Required)"
       );
       expect(invalidField).toHaveAttribute("aria-invalid", "true");
       expect(invalidField).toHaveAccessibleDescription(expect.stringContaining(message));
@@ -461,6 +473,39 @@ describe("CreateTourismPage type switch behavior", () => {
     expect(name).toHaveValue("Typed Lodge");
   });
 
+  it("reports an opened form as untouched, with the profile's area filled in, until typing", async () => {
+    render(<CreateTourismPage />);
+    const untouched = () => {
+      const calls = noteFormMock.mock.calls;
+      const [data, autofilled] = calls.at(-1)!;
+      return isUntouchedForm({ blank: calls[0][0], data, autofilled });
+    };
+    await waitFor(() =>
+      expect(noteFormMock.mock.calls.at(-1)![0]).toMatchObject({
+        province: "Gauteng",
+        city: "Johannesburg",
+      })
+    );
+    expect(untouched()).toBe(true);
+    fireEvent.change(screen.getByLabelText("Name of your stay or activity (Required)"), {
+      target: { value: "Typed Lodge" },
+    });
+    expect(untouched()).toBe(false);
+  });
+
+  it("keeps early typing when the saved draft is of the other listing type", async () => {
+    restoreDraftMock.mockReturnValue({
+      step: 0,
+      data: { listingType: "event", title: "Saved concert" },
+    });
+    searchParamGetMock.mockImplementation((key: string) =>
+      key === "type" ? "tourism_business" : null
+    );
+    render(<CreateTourismPage />);
+    await waitFor(() => expect(saveWaitingMock).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  });
+
   it("honors the canonical event creation query param on first render", () => {
     searchParamGetMock.mockImplementation((key: string) => (key === "type" ? "event" : null));
 
@@ -473,7 +518,7 @@ describe("CreateTourismPage type switch behavior", () => {
   });
 
   /** Fills an event up to the media step (Step 4). */
-  function fillEventToMediaStep() {
+  async function fillEventToMediaStep() {
     searchParamGetMock.mockImplementation((key: string) => (key === "type" ? "event" : null));
     render(<CreateTourismPage />);
     fireEvent.change(screen.getByLabelText("Event name (Required)"), {
@@ -494,9 +539,10 @@ describe("CreateTourismPage type switch behavior", () => {
     });
     fireEvent.click(screen.getByLabelText("Free entry"));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.queryByRole("radio", { name: "Buy tickets" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Call" }));
     fireEvent.click(screen.getByRole("switch", { name: "Contact form" }));
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
   }
@@ -557,7 +603,7 @@ describe("CreateTourismPage type switch behavior", () => {
         : { ok: true, json: async () => ({ id: "ok" }) }
     );
 
-    if (kind === "event") fillEventToMediaStep();
+    if (kind === "event") await fillEventToMediaStep();
     else fillTourismBusinessToMediaStep();
     await termsLoaded();
     fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
@@ -581,7 +627,7 @@ describe("CreateTourismPage type switch behavior", () => {
       }),
     });
 
-    fillEventToMediaStep();
+    await fillEventToMediaStep();
     fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
     acceptPostingTerms();
     fireEvent.click(screen.getByRole("button", { name: /Submit for review/i }));
@@ -616,10 +662,10 @@ describe("CreateTourismPage type switch behavior", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.change(screen.getByLabelText("Booking link (Optional)"), {
       target: { value: "https:// www.booking.co.za" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     fireEvent.click(screen.getByRole("switch", { name: "Call" }));
     fireEvent.click(screen.getByRole("switch", { name: "Contact form" }));
@@ -671,7 +717,7 @@ describe("CreateTourismPage type switch behavior", () => {
     expectFoundationPostFields(body);
   });
 
-  it("keeps the address private by default, fills the profile number and saves SA details for an attraction", async () => {
+  it("keeps the address private by default, accepts separate numbers and a public pin for an attraction", async () => {
     (fetchWithRetry as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -694,28 +740,31 @@ describe("CreateTourismPage type switch behavior", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText("TGCSA Grading"), { target: { value: "4_star" } });
-    fireEvent.change(screen.getByLabelText(/^Minimum stay/), { target: { value: "2" } });
+    expect(screen.queryByLabelText("TGCSA Grading")).toBeNull();
+    expect(screen.queryByLabelText(/^Minimum stay/)).toBeNull();
+    expect(screen.getByLabelText("Price is")).toHaveValue("entry");
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     // Call uses the verified account number (shown masked); nothing is typed.
     expect(screen.queryByLabelText(/Phone number/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/WhatsApp Number/)).not.toBeInTheDocument();
-    // Every form starts with Call, WhatsApp and Message on.
-    expect(screen.getByRole("switch", { name: "Call" })).toBeChecked();
-    expect(screen.getByRole("switch", { name: "WhatsApp" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Call" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "WhatsApp" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Contact form" })).toBeChecked();
     expect(screen.getAllByText(/Your verified number 08/).length).toBe(2);
     expect(screen.queryByLabelText(/^Email/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Call" }));
+    fireEvent.click(screen.getByRole("switch", { name: "WhatsApp" }));
     // Attractions are fixed venues: no "How do visitors join" question.
     expect(screen.queryByText(/How do visitors join/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Street address"), {
       target: { value: "8115 Vilakazi Street" },
     });
-    // Without "Show my exact visitor address publicly" there is no map pin to add.
-    expect(
-      screen.queryByLabelText("Location pin (Google Maps link) (Optional)")
-    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Location pin (Google Maps link) (Optional)"), {
+      target: { value: "https://maps.app.goo.gl/museum" },
+    });
+    fireEvent.change(screen.getByLabelText("Call number"), { target: { value: "0111234567" } });
+    fireEvent.change(screen.getByLabelText("WhatsApp number"), { target: { value: "0831234567" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
@@ -731,13 +780,13 @@ describe("CreateTourismPage type switch behavior", () => {
     const businessCall = fetchMock.mock.calls.find(([input]) => input === "/api/businesses");
     const body = JSON.parse(String(businessCall?.[1]?.body));
     expect(body.category_details.customer_access.publishAddress).toBe(false);
-    expect(body.map_directions).toBeUndefined();
+    expect(body.map_directions).toBe("https://maps.app.goo.gl/museum");
+    expect(body.publicPin).toBe(true);
     expect(body).not.toHaveProperty("email");
-    expect(body.phone).toBe("0821234567");
-    expect(body.whatsapp).toBe("0821234567");
-    expect(body.contact_methods).toEqual(["call", "whatsapp", "form"]);
-    expect(body.category_details.tgcsa_grading).toBe("4_star");
-    expect(body.category_details.minimum_stay_nights).toBe(2);
+    expect(body.postNumbers).toEqual({ phone: "0111234567", whatsapp: "0831234567" });
+    expect(body.contact_methods).toEqual(["form", "call", "whatsapp"]);
+    expect(body.category_details.tgcsa_grading).toBeUndefined();
+    expect(body.category_details.minimum_stay_nights).toBeUndefined();
   });
 
   it("allows event submit with video only", async () => {
@@ -1383,7 +1432,28 @@ describe("CreateTourismPage type switch behavior", () => {
     fireEvent.click(screen.getByRole("button", { name: /Submit for review/i }));
   }
 
-  it("folds optional stay details, asks for a From price and stay sizes, and saves them", async () => {
+  it("saves vehicle hire rates and driver requirements without accommodation details", async () => {
+    acceptEverySubmit();
+    startTourismBusiness("car_rental_tourism");
+    await termsLoaded();
+    expect(screen.getByLabelText("Price is")).toHaveValue("vehicle_day");
+    expect(screen.queryByRole("option", { name: "per night" })).toBeNull();
+    expect(screen.queryByLabelText(/Sleeps/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Price (Optional)"), { target: { value: "450.50" } });
+    fireEvent.change(screen.getByLabelText(/Minimum Driver Age/), { target: { value: "23" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    finishTourismBusiness();
+    await waitFor(() => expect(screen.getByText("Submitted")).toBeInTheDocument());
+    const details = postedBody("/api/businesses").category_details;
+    expect(details).toMatchObject({
+      price_from_cents: 45050,
+      price_unit: "vehicle_day",
+      min_driver_age: 23,
+    });
+    expect(details).not.toHaveProperty("number_of_rooms");
+  });
+
+  it("shows optional stay details, asks for a From price and stay sizes, and saves them", async () => {
     acceptEverySubmit();
     startTourismBusiness("guest_house_bnb");
     await termsLoaded();
@@ -1392,11 +1462,8 @@ describe("CreateTourismPage type switch behavior", () => {
     expect(screen.queryByLabelText(/Price range/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Official star grading/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("TGCSA Grading")).toBeInTheDocument();
-    // Optional inputs sit under a closed "More details (optional)".
-    const more = screen.getByText("More details (optional)").closest("details");
-    expect(more).not.toHaveAttribute("open");
-    expect(more).toContainElement(screen.getByLabelText("Booking link (Optional)"));
-    expect(more).not.toContainElement(screen.getByLabelText("Price (Optional)"));
+    expect(screen.getByText("More details (optional)").closest("details")).toBeNull();
+    expect(screen.queryByLabelText("Booking link (Optional)")).toBeNull();
     // At most one "Help me choose" per topic.
     const helps = screen.getAllByRole("button", { name: /^Help with/ });
     const topics = helps.map((button) => button.getAttribute("aria-label"));
@@ -1533,7 +1600,7 @@ describe("CreateTourismPage type switch behavior", () => {
 
   it("shows the Submitted screen with the post In review instead of leaving the page", async () => {
     acceptEverySubmit();
-    fillEventToMediaStep();
+    await fillEventToMediaStep();
     await termsLoaded();
     fireEvent.click(screen.getByRole("button", { name: /Add media for Upload photos/i }));
     acceptPostingTerms();
@@ -1573,6 +1640,7 @@ describe("CreateTourismPage type switch behavior", () => {
       screen.getByText("Ends at midnight? Choose the next day and 00:00.")
     ).toBeInTheDocument();
     // Removed inputs.
+    expect(screen.queryByLabelText(/Early Bird Deadline/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Dress Code/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Recurring/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Group discounts/)).not.toBeInTheDocument();
@@ -1601,7 +1669,8 @@ describe("CreateTourismPage type switch behavior", () => {
     expect(screen.getByText("ID will be checked at the door")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    // Call, WhatsApp and Message start on; the inbox is switched off here.
+    fireEvent.click(screen.getByRole("switch", { name: "Call" }));
+    fireEvent.click(screen.getByRole("switch", { name: "WhatsApp" }));
     fireEvent.click(screen.getByRole("switch", { name: "Contact form" }));
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });

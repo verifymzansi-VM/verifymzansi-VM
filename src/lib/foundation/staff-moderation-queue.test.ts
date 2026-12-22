@@ -4,8 +4,10 @@ import type { FoundationAuthenticatedApi } from "./authenticated-api";
 import { parseStaffModerationQueue, readStaffModerationQueue } from "./staff-moderation-queue";
 import { FoundationStaffReadError } from "./staff-read";
 import { readStaffCopyFacts } from "./staff-copy-facts";
+import { readStaffSellerFacts, type StaffSellerFacts } from "./staff-seller-facts";
 
 vi.mock("./staff-copy-facts", () => ({ readStaffCopyFacts: vi.fn() }));
+vi.mock("./staff-seller-facts", () => ({ readStaffSellerFacts: vi.fn() }));
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const staff = uuid(1);
@@ -112,6 +114,7 @@ const queue = (items: unknown[], overrides: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(readStaffCopyFacts).mockResolvedValue(new Map());
+  vi.mocked(readStaffSellerFacts).mockResolvedValue(new Map());
 });
 
 describe("parseStaffModerationQueue", () => {
@@ -322,6 +325,31 @@ describe("readStaffModerationQueue", () => {
     expect(readStaffCopyFacts).toHaveBeenCalledExactlyOnceWith(api, [uuid(101)]);
     expect(read.allItems.find((i) => i.id === uuid(101))?.copy_facts).toEqual(facts);
     expect(read.allItems.find((i) => i.id === uuid(102))?.copy_facts).toBeUndefined();
+  });
+
+  it("asks for seller facts of every kind of post the reviewer holds, and attaches them", async () => {
+    const facts: StaffSellerFacts = {
+      joined_at: "2026-11-01T08:00:00+00:00",
+      id_check: "accepted",
+      live_posts: 2,
+      rejections: 0,
+      open_reports: 0,
+      upheld_reports: 0,
+      restrictions: 0,
+      social_share: true,
+    };
+    vi.mocked(readStaffSellerFacts).mockResolvedValueOnce(new Map([[uuid(104), facts]]));
+    rpc.mockResolvedValueOnce({
+      data: queue(
+        [claimed(1), summary(2, { claim: otherClaim }), claimed(4, "business", "business")],
+        { my_claims: 2 }
+      ),
+      error: null,
+    });
+    const read = await readStaffModerationQueue(api, staff);
+    expect(readStaffSellerFacts).toHaveBeenCalledExactlyOnceWith(api, [uuid(101), uuid(104)]);
+    expect(read.allItems.find((i) => i.id === uuid(104))?.seller_facts).toEqual(facts);
+    expect(read.allItems.find((i) => i.id === uuid(101))?.seller_facts).toBeUndefined();
   });
 
   describe("video lengths", () => {

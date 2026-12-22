@@ -97,6 +97,82 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Detail filters for tourism and events, 22 December 2026
+
+`20261222060000_tourism_event_detail_filters.sql` is applied (see the applied
+register). One replaced body, `internal.search_posts(jsonb)`; no command,
+argument, table, grant or result shape changes (expand only).
+
+Public search accepts one new optional request field, `details`: what a tourism
+business or an event says about itself in the posting form. It needs the
+category `events`, or `tourism_hospitality` with an activity, because each
+activity has its own questions.
+
+- **Tourism.** Highest "from" price and what it is per, guests and bedrooms (at
+  least), room types, meals, amenities, treatments, activities, services,
+  specialities and vehicle types (every option asked for), star grading, tour
+  and visit length, difficulty, and the yes answers pets, guided tours,
+  insurance, and delivery and collection.
+- **Events.** Free or paid entry, highest price (the cheapest entry or ticket
+  price, as the event page shows it), one South African calendar day, age
+  restriction, accessibility (every option asked for), parking, and food and
+  drinks.
+- **Spelling.** Options match in any case: the edit form lets an owner type
+  them.
+- **Blank answers.** An event without an age restriction is for all ages, as the
+  form says. Any other blank answer does not match a filter on it. The answers
+  are already stored (`private.post_presentations`), so nothing is filled in or
+  moved.
+- **Refusals (22023).** Unknown names, malformed values, and `details` without
+  the category it needs. The page offers the form's options; the database checks
+  names, types and sizes.
+- **Privacy.** Every answer is on the public post page already
+  (`internal.public_post_presentation_data`).
+
+**Order: apply-first.** Applying it changes nothing for the live website; the
+website release sends `details` only when a visitor uses a new filter, and such
+a search is refused until it is applied. Read-only preflight:
+`../preflight/20261222060000_tourism_event_detail_filters.check.sql` ("update
+not applied" before, "already applied" after). Rollback: revert the website
+first, then `../rollback/20261222060000_tourism_event_detail_filters.down.sql`.
+Behaviour test: `scripts/test-foundation-tourism-event-detail-filters.mjs`.
+
+## Admin review reads and take-down, 21 December 2026
+
+Applied before PR #585 merged (see the applied register). Three new staff
+commands (seller facts for a claimed post, the live posts of an area, take down
+one live post) and three daily counters the cost overview could not show. A
+taken-down post gets the same hold, notice and appeal as a reported post that is
+hidden; the person who took it down cannot restore it. Read-only preflight:
+`../preflight/20261221130000_admin_review_reads_and_take_down.check.sql`
+("update not applied" before, "already applied" after). Rollback: revert the
+website first, then
+`../rollback/20261221130000_admin_review_reads_and_take_down.down.sql`.
+Behaviour test: `scripts/test-foundation-admin-review-and-take-down.mjs`. It
+also moves the three Supabase limits on the cost card to the Pro plan.
+
+## Listing buttons and contact choices, 20 December 2026
+
+After owner approval and the preceding pending updates, apply this update before
+the posting forms. It keeps custom numbers private until a visitor requests an
+enabled channel on an eligible post. Existing posts continue to use the verified
+number. A public map pin can be shared separately from a private street address
+only with the new explicit flag. Revert the website first if needed and use a
+forward fix for the database.
+
+## Fully automatic Didit checks, 20 December 2026
+
+Website-first after owner approval. Deploy the reader for both evidence
+responses and selfie receipts, then apply the two 20 December updates together
+in order. Until the update is applied the previous routing remains in effect.
+Older readers reject the new response, so use a forward fix after activation.
+
+Fully automatic checks use a decision receipt and a one-way identity match code
+on approval. Only the approved selfie is stored privately for video checks.
+Admins receive a result notice without photos. Pauses and limits keep the manual
+camera closed in this mode. Existing completed checks are unchanged. Run
+`node scripts/test-foundation-didit-automatic.mjs` on the local replay.
+
 ## Internal helper permissions, 18 December 2026
 
 Apply first, after the preceding updates and owner approval. Run
@@ -195,7 +271,7 @@ the applied register for the production record.
 
 ## Every live post on Performance, email details and booking days, 16 December 2026
 
-`20261216180000_dashboard_reads_and_booking_days.sql` is pending (see the
+`20261216180000_dashboard_reads_and_booking_days.sql` is applied (see the
 applied register). Three replaced function bodies and one new internal function
 with no grant; no table, api command, argument or grant is added, removed or
 renamed (expand only).
@@ -10886,7 +10962,52 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   all three function bodies matched the update's, with owners and grants
   unchanged. The production fingerprint afterwards matched the full replay
   (except the known schema grant difference).
-- `20261216180000_dashboard_reads_and_booking_days.sql`: pending
-- `20261218161908_align_helper_permissions.sql`: pending
+- `20261216180000_dashboard_reads_and_booking_days.sql`: applied 2026-12-16
+  23:20 UTC; after PR #567 deployed (time from the production statement log);
+  verified on 20 December via read-only catalogue capture
+  (`internal.is_sa_public_holiday` present, `internal.get_my_post_performance`
+  returns up to 500 posts, and full production fingerprint matches the replay
+  through `20261219110927_pending_post_corrections.sql` except the known schema
+  grant difference).
+- `20261218161908_align_helper_permissions.sql`: applied 2026-12-19 02:49 UTC;
+  before PR #570 merged (time from the production statement log); verified on 20
+  December via read-only catalogue capture (all four internal helper functions
+  have no `authenticated` execute grant, and full production fingerprint matches
+  the replay through `20261219110927_pending_post_corrections.sql` except the
+  known schema grant difference).
+- `20261219110927_pending_post_corrections.sql`: applied 2026-12-19 14:19 UTC;
+  before PR #573 merged (time from the production statement log); verified on 20
+  December via read-only catalogue capture
+  (`internal.apply_frontend_post_command` and full production fingerprint match
+  the replay through `20261219110927_pending_post_corrections.sql` except the
+  known schema grant difference).
+- `20261220150747_didit_automatic_routing.sql`: applied 2026-12-20 21:24 UTC;
+  together with the other 20 December Didit update, after the website deployed
+  (website-first). The time comes from the production statement log. The
+  read-only production fingerprint on 22 December matched the full replay
+  (except the known schema grant difference).
+- `20261220161215_didit_decision_notices.sql`: applied 2026-12-20 21:24 UTC;
+  together with the other 20 December Didit update, after the website deployed
+  (website-first). The time comes from the production statement log. The
+  read-only production fingerprint on 22 December matched the full replay
+  (except the known schema grant difference).
+- `20261220222500_listing_buttons_and_contacts.sql`: applied 2026-12-21 09:13
+  UTC; before PR #581 merged. The time comes from the production statement log.
+  The read-only production fingerprint on 22 December matched the full replay
+  (except the known schema grant difference).
+- `20261221130000_admin_review_reads_and_take_down.sql`: applied 2026-12-21
+  23:07 UTC; to staging first, then to production through the Supabase SQL
+  editor, before PR #585 merged. The time comes from the production statement
+  log. On 22 December the read-only preflight read "already applied" with no
+  problem rows, and the production fingerprint matched the full replay (except
+  the known schema grant difference).
+- `20261222060000_tourism_event_detail_filters.sql`: applied 2026-12-22 07:41
+  UTC; apply-first, owner-approved, before PR #592 merged (07:59 UTC); whole
+  file run in one transaction through the Supabase connector (execute_sql), with
+  an extra md5 check of the stored body before commit; read-only preflight
+  before: `update not applied; live tourism and event posts: 7`; after:
+  internal.search_posts md5 189e27da5609c606b7b6c0eb9d968cbe and grants
+  unchanged; production fingerprint after it (fingerprint.sql, read-only)
+  matched the full replay (except the known schema grant difference)
 
 <!-- applied-register:end -->

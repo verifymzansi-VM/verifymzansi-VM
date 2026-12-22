@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -36,7 +36,7 @@ import {
   brandOutlineButtonClassName,
 } from "@/components/brand";
 import { Button } from "@/components/ui/button";
-import { SPONSOR_PROGRAMME_PRICES, formatPlanPrice } from "@/lib/constants/pricing";
+import { RETAIL_OFFERS, SPONSOR_PROGRAMME_PRICES, formatPlanPrice } from "@/lib/constants/pricing";
 import { PLAN_SALES_PAUSED_NOTE } from "@/lib/billing/plan-sales";
 import { BILLING_EMAIL } from "@/lib/billing/slot-checkout";
 import {
@@ -300,14 +300,42 @@ function PriceSheet({ caption, columns, rows, footnote }: PriceSheetData) {
   );
 }
 
+function buildIndividualPriceSheet(catalog: {
+  retail: ReadonlyArray<{ durationDays: number; priceCents: number }>;
+  onSale: boolean;
+}): PriceSheetData {
+  const retail = [...catalog.retail].sort((a, b) => a.durationDays - b.durationDays);
+  return {
+    caption: "Individual slots (price per slot)",
+    columns: ["Term", "Price"],
+    rows: [
+      ...retail.map((offer) => ({
+        label: `${offer.durationDays} days`,
+        cells: [formatPlanPrice(offer.priceCents)],
+      })),
+      { label: "Events", cells: ["Always free"] },
+    ],
+    footnote: `The same price in every section. Your first post is free once your ID is reviewed: 7 days.${
+      catalog.onSale ? "" : ` ${PLAN_SALES_PAUSED_NOTE}`
+    }`,
+  };
+}
+
+async function StreamedIndividualPriceSheet() {
+  const catalog = await getCommercialCatalog();
+  return <PriceSheet {...buildIndividualPriceSheet(catalog)} />;
+}
+
 function PackageSection({
   pkg,
   sheet,
+  sheetSlot,
   shaded,
   children,
 }: {
   pkg: PackageDetail;
   sheet: PriceSheetData;
+  sheetSlot?: ReactNode;
   shaded: boolean;
   children?: ReactNode;
 }) {
@@ -340,7 +368,7 @@ function PackageSection({
           <p className="mt-4 text-sm text-muted-foreground">{notIncluded}</p>
         </Reveal>
         <Reveal delay={120} className="min-w-0 space-y-4">
-          <PriceSheet {...sheet} />
+          {sheetSlot ?? <PriceSheet {...sheet} />}
           <div className="rounded-2xl border border-border/70 bg-background p-5">
             <h3 className="font-semibold text-foreground">Who can use it</h3>
             <ul className="mt-3 space-y-2.5 text-sm">
@@ -445,27 +473,16 @@ const FAQ = [
   },
 ] as const;
 
-export default async function AdvertisePage() {
-  const catalog = await getCommercialCatalog();
+export default function AdvertisePage() {
   const { officialSocialLinks } = getServerPublicRuntimeConfig();
-  const retail = [...catalog.retail].sort((a, b) => a.durationDays - b.durationDays);
+  const defaultIndividualSheet = buildIndividualPriceSheet({
+    retail: RETAIL_OFFERS,
+    onSale: false,
+  });
   const sponsorMax = SPONSOR_PROGRAMME_PRICES[SPONSOR_PROGRAMME_PRICES.length - 1]!;
 
   const sheets: Record<PackageDetail["id"], PriceSheetData> = {
-    individual: {
-      caption: "Individual slots (price per slot)",
-      columns: ["Term", "Price"],
-      rows: [
-        ...retail.map((offer) => ({
-          label: `${offer.durationDays} days`,
-          cells: [formatPlanPrice(offer.priceCents)],
-        })),
-        { label: "Events", cells: ["Always free"] },
-      ],
-      footnote: `The same price in every section. Your first post is free once your ID is reviewed: 7 days.${
-        catalog.onSale ? "" : ` ${PLAN_SALES_PAUSED_NOTE}`
-      }`,
-    },
+    individual: defaultIndividualSheet,
     "multi-listing": {
       caption: "Multi-listing price (total for the term)",
       columns: ["Live slots", ...PACKAGE_TERMS.map((days) => `${days} days`)],
@@ -675,7 +692,19 @@ export default async function AdvertisePage() {
 
         {/* 4 ── The three packages in full ──────────────────── */}
         {PACKAGES.map((pkg, index) => (
-          <PackageSection key={pkg.id} pkg={pkg} sheet={sheets[pkg.id]} shaded={index % 2 === 1} />
+          <PackageSection
+            key={pkg.id}
+            pkg={pkg}
+            sheet={sheets[pkg.id]}
+            sheetSlot={
+              pkg.id === "individual" ? (
+                <Suspense fallback={<PriceSheet {...defaultIndividualSheet} />}>
+                  <StreamedIndividualPriceSheet />
+                </Suspense>
+              ) : undefined
+            }
+            shaded={index % 2 === 1}
+          />
         ))}
 
         {/* 5 ── Where your post appears ─────────────────────── */}

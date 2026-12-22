@@ -1,6 +1,6 @@
+import { getRestoredFoundationBrowserClient } from "@/lib/foundation/restored-browser-client";
 import { privateRequest } from "@/lib/verification/private-request";
 import { staffVerifyHref } from "./staff-mfa-links";
-import { getRestoredFoundationBrowserClient as createClient } from "@/lib/foundation/restored-browser-client";
 
 /** Preserve API error bodies while giving reviewers a safe re-verification path. */
 export async function fetchStaffEvidence(
@@ -26,7 +26,7 @@ export async function handleStaffEvidenceResponse(
   if (sensitiveRead && response.ok) {
     const actor = response.headers.get("X-VerifyMzansi-Actor");
     if (!actor) throw new Error("Evidence authorization could not be confirmed. Reload the queue.");
-    const current = await createClient().auth.getUser();
+    const current = await getRestoredFoundationBrowserClient().auth.getUser();
     if (current.error || current.data.user?.id !== actor)
       throw new Error("Staff account changed. Reload this page before viewing evidence.");
   }

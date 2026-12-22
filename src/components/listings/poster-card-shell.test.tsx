@@ -58,52 +58,67 @@ vi.mock("@/components/ui/video-duration-badge", () => ({
 }));
 
 describe("PosterCardShell", () => {
-  it.each(["hero", "showcase"] as const)("records %s card video playback", async (cardVariant) => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: true,
-      json: async () => ({ recorded: true }),
-    } as Response);
-    videoCardPlayerMock.mockImplementationOnce(() => <video src="/clip.mp4" />);
-    try {
-      const id = crypto.randomUUID();
-      const { container, unmount } = render(
-        <PosterCardShell
-          href={`/listing/${id}`}
-          title="Video"
-          mediaUrl="/clip.mp4"
-          cardVariant={cardVariant}
-        />
-      );
-      expect(fetchSpy).not.toHaveBeenCalled();
-      const video = container.querySelector("video")!;
-      let now = Date.now();
-      const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
-      Object.defineProperty(video, "paused", { configurable: true, value: false });
-      Object.defineProperty(video, "duration", { configurable: true, value: 10 });
-      fireEvent.playing(video);
-      expect(fetchSpy).not.toHaveBeenCalled();
-      for (let i = 1; i <= 3; i++) {
-        now += 1000;
-        video.currentTime = i;
-        fireEvent.timeUpdate(video);
+  it.each(["hero", "showcase"] as const)(
+    "counts a %s card video after 2 seconds, then its engaged watch",
+    async (cardVariant) => {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+        ok: true,
+        json: async () => ({ ok: true, counted: [] }),
+      } as Response);
+      videoCardPlayerMock.mockImplementationOnce(() => <video src="/clip.mp4" />);
+      try {
+        const id = crypto.randomUUID();
+        const { container, unmount } = render(
+          <PosterCardShell
+            href={`/listing/${id}`}
+            title="Video"
+            mediaUrl="/clip.mp4"
+            cardVariant={cardVariant}
+          />
+        );
+        expect(fetchSpy).not.toHaveBeenCalled();
+        const video = container.querySelector("video")!;
+        let now = Date.now();
+        const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+        Object.defineProperty(video, "paused", { configurable: true, value: false });
+        Object.defineProperty(video, "duration", { configurable: true, value: 10 });
+        fireEvent.playing(video);
+        expect(fetchSpy).not.toHaveBeenCalled();
+        for (let i = 1; i <= 3; i++) {
+          now += 1000;
+          video.currentTime = i;
+          fireEvent.timeUpdate(video);
+        }
+        await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+        expect(JSON.parse(String(fetchSpy.mock.calls[0]![1]!.body)).events).toEqual([
+          expect.objectContaining({ type: "listing", id, source: "video" }),
+        ]);
+        expect(String(fetchSpy.mock.calls[0]![1]!.body)).not.toContain("engaged");
+        // Watching 90% of the 10-second clip records an engaged video view.
+        for (let i = 4; i <= 9; i++) {
+          now += 1000;
+          video.currentTime = i;
+          fireEvent.timeUpdate(video);
+        }
+        clock.mockRestore();
+        await vi.waitFor(
+          () =>
+            expect(fetchSpy).toHaveBeenCalledWith(
+              "/api/engagement/view",
+              expect.objectContaining({
+                body: expect.stringMatching(
+                  new RegExp(`"id":"${id}".*"engaged":true|"engaged":true.*"id":"${id}"`)
+                ),
+              })
+            ),
+          { timeout: 3000 }
+        );
+        unmount();
+      } finally {
+        fetchSpy.mockRestore();
       }
-      clock.mockRestore();
-      await vi.waitFor(
-        () =>
-          expect(fetchSpy).toHaveBeenCalledWith(
-            "/api/engagement/view",
-            expect.objectContaining({
-              body: expect.stringContaining(`"id":"${id}"`),
-            })
-          ),
-        // The view queue batches for one second before sending.
-        { timeout: 3000 }
-      );
-      unmount();
-    } finally {
-      fetchSpy.mockRestore();
     }
-  });
+  );
 
   it("fills homepage cards with media and fades details only during playback", () => {
     const { container } = render(

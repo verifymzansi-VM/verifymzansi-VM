@@ -92,7 +92,7 @@ export async function pauseAutomaticChecks(
   });
   if (!pause.newly_paused) return;
   const text = REASON_TEXT[reason];
-  const intro = `Automatic ID checks are paused because ${text.why}. Members take their photos with the camera on the page and staff review them meanwhile.`;
+  const intro = `Automatic ID checks are paused because ${text.why}. Fully automatic checks must wait. In staff-assisted mode, members can use the in-page camera.`;
   const sent = await send({
     to: [SUPPORT_CONTACT_EMAIL],
     idempotencyKey: `identity-check-paused/${pause.paused_until}`,
@@ -128,7 +128,7 @@ const START_REASONS: readonly FoundationErrorReason[] = [
   "legal_name_required",
 ];
 const UNAVAILABLE =
-  "The ID check isn't available right now. Take your photos on this page instead.";
+  "The ID check isn't available right now. Refresh this page to check availability.";
 const started = z.object({
   check_id: z.uuid(),
   session_id: z.uuid().nullable(),

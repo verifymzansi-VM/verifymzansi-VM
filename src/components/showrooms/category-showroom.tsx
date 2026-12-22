@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { feedSourceAttribute } from "@/lib/feed/session";
 import { loadShowroomItems } from "@/lib/showroom/feed";
 import { cn } from "@/lib/utils";
+import "@/styles/showroom.css";
 import {
   CATEGORY_LISTINGS_ID,
   CATEGORY_SHOWROOMS,

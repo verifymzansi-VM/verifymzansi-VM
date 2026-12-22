@@ -42,9 +42,9 @@ begin
   -- The trigger identity_check_consent_required refuses a missing or old
   -- consent version (PT409, detail identity_check_consent_required).
   insert into private.identity_checks(owner_id,case_id,created_at,expires_at,start_first_name,start_last_name,
-      consent_version,consented_at)
+      consent_version,consented_at,provider_only)
     select actor,(opened->>'case_id')::uuid,now_at,now_at+interval '24 hours',p.legal_first_name,p.legal_last_name,
-      p_consent_version,now_at
+      p_consent_version,now_at,(select mode='automatic' from private.identity_check_settings where id)
       from private.profiles p where p.account_id=actor returning * into strict k;
   perform internal.price_draft_actor();
   return jsonb_build_object('check_id',k.id,'session_id',null,'session_url',null,'created',true);

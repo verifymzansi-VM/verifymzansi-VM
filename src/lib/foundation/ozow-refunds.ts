@@ -487,14 +487,17 @@ async function refundsSince(
   client: OzowRefundClient,
   record: { request_id: string; transaction_id: string; sent_at: string | null }
 ): Promise<number | "unknown"> {
+  const from = record.sent_at ? Date.parse(record.sent_at) - 10 * 60 * 1000 : -Infinity;
   let facts: OzowRefundFact[];
   try {
-    facts = await client.transactionRefunds(record.transaction_id);
+    facts = await client.transactionRefunds(
+      record.transaction_id,
+      record.sent_at ? new Date(from) : null
+    );
   } catch (error) {
     if (!(error instanceof OzowRefundUnavailableError)) throw error;
     return "unknown";
   }
-  const from = record.sent_at ? Date.parse(record.sent_at) - 10 * 60 * 1000 : -Infinity;
   const couldBe = facts.filter(
     (fact) => fact.requestedAt === null || Date.parse(fact.requestedAt) >= from
   );

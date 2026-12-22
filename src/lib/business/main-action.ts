@@ -1,4 +1,4 @@
-import { normalizeUserEnteredUrl } from "@/lib/utils/external-url";
+import { isValidUserEnteredUrl, normalizeUserEnteredUrl } from "@/lib/utils/external-url";
 
 /**
  * The poster's main button: what people should do first when they see a post.
@@ -17,6 +17,7 @@ export const MAIN_ACTIONS = [
   "booking",
   "order",
   "app",
+  "follow",
   "tickets",
 ] as const;
 export type MainAction = (typeof MAIN_ACTIONS)[number];
@@ -26,7 +27,7 @@ export type PostArea = "market" | "business" | "tourism" | "events";
 /** The choices each area offers, in the order the form shows them. */
 export const AREA_ACTIONS: Record<PostArea, readonly MainAction[]> = {
   market: ["whatsapp", "call", "enquiry", "website"],
-  business: ["whatsapp", "call", "enquiry", "website", "booking", "order", "app"],
+  business: ["whatsapp", "call", "enquiry", "website", "booking", "order", "app", "follow"],
   tourism: ["booking", "whatsapp", "call", "enquiry", "website"],
   events: ["tickets", "whatsapp", "call", "enquiry", "website"],
 };
@@ -50,6 +51,8 @@ export function mainActionLabel(action: MainAction, area: PostArea): string {
       return "Get the app";
     case "tickets":
       return "Buy tickets";
+    case "follow":
+      return "Follow us";
   }
 }
 
@@ -72,6 +75,8 @@ export function mainActionNeeds(action: MainAction): string {
       return "Add an App Store or Google Play link.";
     case "tickets":
       return "Add your tickets link.";
+    case "follow":
+      return "Choose a social media page below.";
   }
 }
 
@@ -156,6 +161,7 @@ export const STORE_LINK_ERRORS: Record<StoreField, string> = {
 /** What a post offers, to check that its main button can work. */
 export type MainActionChannels = {
   contactMethods: readonly string[];
+  followUrl?: string | null;
   website?: string | null;
   bookingUrl?: string | null;
   orderUrl?: string | null;
@@ -179,6 +185,8 @@ export function mainActionAvailable(action: MainAction, channels: MainActionChan
       return channels.contactMethods.includes("form") || channels.contactMethods.includes("in_app");
     case "website":
       return filled(channels.website);
+    case "follow":
+      return filled(channels.followUrl);
     case "booking":
       return filled(channels.bookingUrl);
     case "order":
@@ -213,12 +221,16 @@ export function cleanMainActionDetails(
   channels: Omit<MainActionChannels, "appStoreUrl" | "playStoreUrl" | "orderUrl">,
   normaliseLink: (value: unknown) => string | null
 ): {
+  action_order?: (MainAction | null)[];
+  follow_network?: string;
   primary_action?: MainAction;
   app_store_url?: string;
   play_store_url?: string;
   order_url?: string;
 } {
   const out: {
+    action_order?: (MainAction | null)[];
+    follow_network?: string;
     primary_action?: MainAction;
     app_store_url?: string;
     play_store_url?: string;
@@ -239,6 +251,15 @@ export function cleanMainActionDetails(
     orderUrl: out.order_url,
   });
   if (action) out.primary_action = action;
+  if (
+    area === "business" &&
+    channels.followUrl &&
+    typeof details.follow_network === "string" &&
+    SOCIAL_NETWORKS.includes(details.follow_network)
+  )
+    out.follow_network = details.follow_network;
+  const order = readOrder(details.action_order);
+  if (order.some(Boolean)) out.action_order = order;
   return out;
 }
 
@@ -296,4 +317,55 @@ export function shownMainAction(
     FALLBACK_ACTIONS.find((fallback) => mainActionAvailable(fallback, channels)) ??
     null
   );
+}
+
+const SOCIAL_DOMAINS: Record<string, string[]> = {
+  facebook: ["facebook.com", "fb.com"],
+  instagram: ["instagram.com"],
+  twitter: ["twitter.com", "x.com"],
+  youtube: ["youtube.com", "youtu.be"],
+  tiktok: ["tiktok.com"],
+};
+const SOCIAL_NETWORKS = Object.keys(SOCIAL_DOMAINS);
+export function followLink(details: Record<string, unknown> | null | undefined, links: unknown) {
+  const key = details?.follow_network;
+  if (
+    typeof key !== "string" ||
+    !SOCIAL_NETWORKS.includes(key) ||
+    !links ||
+    typeof links !== "object"
+  )
+    return null;
+  const link = (links as Record<string, unknown>)[key];
+  if (typeof link !== "string" || !isValidUserEnteredUrl(link)) return null;
+  const url = new URL(normalizeUserEnteredUrl(link));
+  if (
+    url.port ||
+    !SOCIAL_DOMAINS[key].some(
+      (domain) => url.hostname === domain || url.hostname.endsWith("." + domain)
+    )
+  )
+    return null;
+  url.protocol = "https:";
+  return url.href;
+}
+export function readOrder(value: unknown): (MainAction | null)[] {
+  return Array.isArray(value) ? value.slice(0, 2).map((x) => (isMainAction(x) ? x : null)) : [];
+}
+/** Reserve explicitly chosen slots before filling the rest, never repeating a channel. */
+export function orderedActions(
+  main: MainAction | null,
+  order: unknown,
+  available: readonly MainAction[]
+) {
+  const saved = readOrder(order);
+  const slots: (MainAction | null)[] = [main, saved[0] ?? null, saved[1] ?? null];
+  const used = new Set<MainAction>();
+  const result = slots.map((x) => {
+    if (!x || !available.includes(x) || used.has(x)) return null;
+    used.add(x);
+    return x;
+  });
+  const rest = available.filter((a) => !used.has(a));
+  return result.map((a) => a ?? rest.shift()).filter((a): a is MainAction => !!a);
 }

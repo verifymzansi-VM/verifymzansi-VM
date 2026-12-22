@@ -1,6 +1,7 @@
 import { foundationServerPublicApi } from "@/lib/foundation/server-public";
 import { readRestoredCollection } from "@/lib/foundation/marketplace-read";
 import { Calendar } from "lucide-react";
+import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
 import { PageHeader } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -123,6 +124,10 @@ export default async function EventsPage() {
         {/* Upcoming Events — grouped by month */}
         {upcoming.length > 0 ? (
           <>
+            <AnalyticsImpressions
+              items={upcoming.map((event) => ({ table: "promotions" as const, id: event.id }))}
+              surface="events_list"
+            />
             {monthGroups.map((group) => (
               <section key={group.label} className="space-y-4">
                 <div className="flex items-center gap-2">

@@ -21,6 +21,15 @@ begin
   if exists(select 1 from private.decisions d where d.case_id=k.case_id and d.status='proposed'
       and d.action='approve_override' and d.payload ? 'identity_submission_id') then
     raise exception 'independent identity review is pending' using errcode='PT409'; end if;
+  -- A check started in fully automatic mode stays private across mode changes.
+  -- Also honour a switch to automatic before any evidence is reserved.
+  if k.provider_only or exists(select from private.identity_check_settings where id and mode='automatic') then
+    if not k.provider_only then
+      update private.identity_checks set provider_only=true where id=k.id;
+    end if;
+    return jsonb_build_object('provider_only',true,
+      'start',jsonb_build_object('first_name',k.start_first_name,'last_name',k.start_last_name));
+  end if;
   select a.* into id_art from private.evidence_artifacts a where a.id=k.id_artifact_id and a.state='intent'
     and a.created_at>clock_timestamp()-interval '30 minutes';
   select a.* into selfie_art from private.evidence_artifacts a where a.id=k.selfie_artifact_id and a.state='intent'

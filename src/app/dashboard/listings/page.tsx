@@ -154,7 +154,7 @@ export default async function ListingsPage({
         title: `${dashboardPostLabel(updated)} updated`,
         description:
           review === "pending"
-            ? "Your edit is awaiting staff review. The current approved post stays live until approval."
+            ? "Your changes are in review. If you already have a live version, it stays visible until approval."
             : "Your changes were saved. Rejected posts must be resubmitted using the Resubmit button.",
       }
     : created
@@ -667,7 +667,6 @@ function ListingList({
     <ul className="space-y-3">
       {listings.map((listing) => {
         const isLive = listing.status === "active" || listing.status === "live";
-        // A post in review cannot be edited until it has been reviewed.
         const inReview =
           listing.status === "pending_review" || listing.status === "pending_moderation";
         return (
@@ -711,26 +710,33 @@ function ListingList({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
-                  {!inReview && (
-                    <Button asChild variant="outline" size="sm" className="h-11 gap-1.5 px-4">
-                      <Link href={getEditHref(listing)} prefetch={false}>
-                        <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
-                        Edit
+                  <Button asChild variant="outline" size="sm" className="h-11 gap-1.5 px-4">
+                    <Link href={getEditHref(listing)} prefetch={false}>
+                      <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                      Edit
+                    </Link>
+                  </Button>
+                  {inReview ? (
+                    <Button asChild variant="ghost" size="sm" className="h-11 gap-1.5 px-3">
+                      <Link href={"/dashboard/listings/preview/" + listing.id} prefetch={false}>
+                        <Eye aria-hidden="true" className="h-4 w-4" />
+                        Preview
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button asChild variant="ghost" size="sm" className="h-11 gap-1.5 px-3">
+                      <Link
+                        href={getViewHref(listing)}
+                        prefetch={false}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                        View
+                        <span className="sr-only">(opens in a new tab)</span>
                       </Link>
                     </Button>
                   )}
-                  <Button asChild variant="ghost" size="sm" className="h-11 gap-1.5 px-3">
-                    <Link
-                      href={getViewHref(listing)}
-                      prefetch={false}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                      View
-                      <span className="sr-only">(opens in a new tab)</span>
-                    </Link>
-                  </Button>
                   <LifecycleActions item={listing} />
                   {(listing.source === "business" || (listing.source === "listing" && isLive)) && (
                     <Button asChild variant="ghost" size="sm" className="h-11 gap-1.5 px-3">

@@ -21,6 +21,8 @@ const log = createLogger("RestoredNotifications");
  * (20261117140533_member_notices_in_app.sql). */
 const MEMBER_EVENT_KINDS = [
   "identity_accepted",
+  "admin_identity_approved",
+  "admin_identity_declined",
   "verification_phone_confirmed",
   "payment_completed",
   "payment_reversed",
@@ -150,6 +152,18 @@ function presentedNotification(n: z.infer<typeof row>) {
       : "A badge";
   const organisation = n.organisation_name?.trim() || "your organisation";
   const content = {
+    admin_identity_approved: [
+      "Automatic ID check approved",
+      "An account passed the automatic ID check. No staff review is needed.",
+      "/admin/verification",
+      "success",
+    ],
+    admin_identity_declined: [
+      "Automatic ID check declined",
+      "An account did not pass the automatic ID check. No staff review is needed.",
+      "/admin/verification",
+      "warning",
+    ],
     identity_accepted: [
       "Your ID is reviewed",
       "Your account now shows the ID reviewed badge. Open verification to see your badges and any steps that remain.",

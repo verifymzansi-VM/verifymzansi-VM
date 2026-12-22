@@ -244,7 +244,7 @@ describe("BusinessDetailPage", () => {
     );
 
     expect(storefrontRead).toHaveBeenCalledWith("11111111-1111-4111-8111-111111111111");
-    expect(screen.getByRole("heading", { name: /All stock/ })).toHaveTextContent("18 cars");
+    expect(await screen.findByRole("heading", { name: /All stock/ })).toHaveTextContent("18 cars");
     expect(screen.getByRole("link", { name: /Demo bakkie 2.4 GD-6/ })).toHaveAttribute(
       "href",
       "/listing/22222222-2222-4222-8222-222222222222"

@@ -48,6 +48,7 @@ const ACTION_LABELS: Record<string, string> = {
   kyc_resubmission: "KYC needs resubmission",
   flag_warn: "Warning issued",
   flag_hide: "Content hidden",
+  post_taken_down: "Post taken down",
   flag_suspend: "Account suspended",
   flag_ban: "Account banned",
   flag_dismiss: "Report dismissed",

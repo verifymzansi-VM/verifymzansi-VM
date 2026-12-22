@@ -452,20 +452,28 @@ describe("Phase 3 performance regressions & benchmarks", () => {
     expect(res.headers.get("X-RateLimit-Remaining")).toBe("9");
   });
 
-  it("#13: viewer and video-mode CSS are split out of root globals.css while emblem CSS stays", () => {
+  it("#13: viewer, video-mode, showroom, home and emblem CSS are split out of root globals.css", () => {
     const globals = fs.readFileSync(path.join(process.cwd(), "src/styles/globals.css"), "utf8");
     const viewer = fs.readFileSync(path.join(process.cwd(), "src/styles/viewer.css"), "utf8");
     const videoMode = fs.readFileSync(
       path.join(process.cwd(), "src/styles/video-mode.css"),
       "utf8"
     );
+    const showroom = fs.readFileSync(path.join(process.cwd(), "src/styles/showroom.css"), "utf8");
+    const home = fs.readFileSync(path.join(process.cwd(), "src/styles/home.css"), "utf8");
+    const emblem = fs.readFileSync(path.join(process.cwd(), "src/styles/emblem.css"), "utf8");
 
     expect(globals).not.toContain("[data-viewer-theme]");
     expect(globals).not.toContain(".vm-stage");
-    expect(globals).toContain(".emblem-shield");
+    expect(globals).not.toContain(".showroom-viewport");
+    expect(globals).not.toContain(".home-rail-title");
+    expect(globals).not.toContain(".emblem-shield");
 
     expect(viewer).toContain("[data-viewer-theme]");
     expect(viewer).toContain(".viewer-rail-action");
     expect(videoMode).toContain(".vm-stage");
+    expect(showroom).toContain(".showroom-viewport");
+    expect(home).toContain(".home-rail-title");
+    expect(emblem).toContain(".emblem-shield");
   });
 });

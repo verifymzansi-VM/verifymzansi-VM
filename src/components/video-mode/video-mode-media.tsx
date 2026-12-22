@@ -181,7 +181,6 @@ export function VideoModeMedia({
   analytics,
   ignoreTap,
   controlsHidden = false,
-  onVideoViewRecorded,
   onPlayingChange,
   onUserPause,
   onSoundBlocked,
@@ -200,7 +199,6 @@ export function VideoModeMedia({
   ignoreTap: (fromPointer: boolean) => boolean;
   /** The controls are hidden: the first press of the video shows them. */
   controlsHidden?: boolean;
-  onVideoViewRecorded: () => void;
   /** The video on screen started or stopped (clean view hides the controls only while playing). */
   onPlayingChange: (playing: boolean) => void;
   /** The visitor paused to look: the post's details come back. */
@@ -241,7 +239,6 @@ export function VideoModeMedia({
           targetType={slide.targetType}
           surface={`video:${slide.vertical}`}
           enabled={analytics}
-          onRecorded={onVideoViewRecorded}
         >
           <ActiveVideo
             key={`${slide.key}:${index}`}
@@ -322,6 +319,8 @@ function ActiveVideo({
     if (!video.paused) {
       return;
     }
+    // Leaving the slide takes the file away (below); put it back if React keeps the element.
+    if (!video.hasAttribute("src")) video.src = src;
     let cancelled = false;
     const notAllowed = (error: unknown) =>
       error instanceof DOMException && error.name === "NotAllowedError";
@@ -350,11 +349,21 @@ function ActiveVideo({
     // A new file (the HD choice, or HD when the light copy is missing) plays on.
   }, [shouldPlay, attempt, src]);
 
+  const shouldPlayRef = useRef(shouldPlay);
+  useEffect(() => {
+    shouldPlayRef.current = shouldPlay;
+  }, [shouldPlay]);
+
   // Report playing and paused (whatever the cause) so the viewer knows when to keep things clean.
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const update = () => report.current.onPlayingChange(!video.paused);
+    const update = () => {
+      report.current.onPlayingChange(!video.paused);
+      // The phone stopped it (a call, headphones, saving power), not the visitor:
+      // show the play button, so one tap plays it again.
+      setBlocked(video.paused && !video.ended && shouldPlayRef.current);
+    };
     video.addEventListener("play", update);
     video.addEventListener("pause", update);
     return () => {

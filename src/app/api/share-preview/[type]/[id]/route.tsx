@@ -54,19 +54,23 @@ export async function GET(
     const origin = process.env.NEXT_PUBLIC_APP_URL || "https://verifymzansi.com";
     let poster: string | undefined;
     if (typeof photo === "string") {
-      const url = new URL(normalizeMediaUrl(photo), origin);
-      const publicHost = ["media.verifymzansi.com", "media-staging.verifymzansi.com"].includes(
-        url.hostname
-      );
-      const publicPath =
-        url.origin === new URL(origin).origin &&
-        /^\/(api\/media\/serve\/|images\/|e2e-media\/)/.test(url.pathname);
-      if (
-        ["https:", "http:"].includes(url.protocol) &&
-        (publicHost || publicPath) &&
-        !/\.(webp|avif)$/i.test(url.pathname)
-      )
-        poster = url.href;
+      try {
+        const url = new URL(normalizeMediaUrl(photo), origin);
+        const publicHost = ["media.verifymzansi.com", "media-staging.verifymzansi.com"].includes(
+          url.hostname
+        );
+        const publicPath =
+          url.origin === new URL(origin).origin &&
+          /^\/(api\/media\/serve\/|images\/|e2e-media\/)/.test(url.pathname);
+        if (
+          ["https:", "http:"].includes(url.protocol) &&
+          (publicHost || publicPath) &&
+          !/\.(webp|avif)$/i.test(url.pathname)
+        )
+          poster = url.href;
+      } catch {
+        // Ignore malformed media strings and render the share card without a poster.
+      }
     }
     const section = post.tourism ? "Tourism & Events" : source.label;
     const price =

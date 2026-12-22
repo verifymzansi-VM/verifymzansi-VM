@@ -1,7 +1,8 @@
 import { AREA_ACTIONS, keptMainAction, type MainAction } from "@/lib/business/main-action";
-import { eventTimeToIso, eventTimeForInput } from "@/lib/forms/event-time";
+import { eventEndIso } from "@/lib/forms/event-time";
 import { z } from "zod";
 import {
+  mapPinSchema,
   platformMediaUrlArraySchema,
   platformMediaUrlSchema,
   postLocationFields,
@@ -106,7 +107,7 @@ export const promotionSchema = z
         ticket_tiers: z
           .array(
             z.object({
-              name: z.string().min(1).max(80),
+              name: z.string().trim().min(1).max(80),
               price_cents: z.number().int().min(0).nullable(),
             })
           )
@@ -115,8 +116,12 @@ export const promotionSchema = z
         tickets_url: externalUrlOrEmptySchema("Enter a valid ticketing URL"),
         website: externalUrlOrEmptySchema("Enter a valid website URL"),
         /** The organiser's main button (see src/lib/business/main-action.ts). */
+        action_order: z
+          .array(z.enum(AREA_ACTIONS.events as [MainAction, ...MainAction[]]).nullable())
+          .max(2)
+          .optional(),
         primary_action: z.enum(AREA_ACTIONS.events as [MainAction, ...MainAction[]]).optional(),
-        map_directions: externalUrlOrEmptySchema("Enter a valid map link"),
+        map_directions: mapPinSchema,
         social_links: eventSocialLinksSchema,
         age_restriction: z.string().max(20).optional(),
         /** Older posts only: no longer asked on the form. */
@@ -222,14 +227,15 @@ export const promotionSchema = z
         delete details.primary_action;
     }
     if (data.form_version !== 2) return { ...data, event_details: details };
-    const endDate =
-      data.end_date ??
-      (data.start_date
-        ? eventTimeToIso(eventTimeForInput(data.start_date).slice(0, 10), true)
-        : undefined);
+    const endDate = data.end_date ?? (data.start_date ? eventEndIso(data.start_date) : undefined);
     if (data.price_zar === 0 && details) {
       delete details.ticket_tiers;
       delete details.tickets_url;
+      if (details.primary_action === "tickets") delete details.primary_action;
+      if (details.action_order)
+        details.action_order = details.action_order.map((choice) =>
+          choice === "tickets" ? null : choice
+        );
       delete details.early_bird_deadline;
       delete details.group_discount_available;
       delete details.refund_policy;

@@ -60,6 +60,10 @@ export const SOURCES = [
 
 export type Source = (typeof SOURCES)[number];
 
+export function isSearchable(query: string) {
+  return /[\p{L}\p{N}]/u.test(query);
+}
+
 /** Minimum shape every result row must have; everything else is optional. */
 export type Result = {
   id: string;
@@ -299,9 +303,12 @@ export const AREA_SHORTCUTS: Record<
   promotions: {
     links: [
       { label: "Events", href: "/tourism-events?tab=events" },
-      { label: "Guest houses & B&Bs", href: "/tourism-events?subcategory=guest_house_bnb" },
-      { label: "Tours", href: "/tourism-events?subcategory=tour_operator" },
-      { label: "Adventure", href: "/tourism-events?subcategory=adventure_activities" },
+      {
+        label: "Guest houses & B&Bs",
+        href: "/tourism-events?tab=tourism&subcategory=guest_house_bnb",
+      },
+      { label: "Tours", href: "/tourism-events?tab=tourism&subcategory=tour_operator" },
+      { label: "Adventure", href: "/tourism-events?tab=tourism&subcategory=adventure_activities" },
     ],
   },
 };

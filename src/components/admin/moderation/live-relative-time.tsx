@@ -10,5 +10,9 @@ export function LiveRelativeTime({ date, everyMs = 30_000 }: { date: string; eve
     const timer = window.setInterval(() => setTick((tick) => tick + 1), everyMs);
     return () => window.clearInterval(timer);
   }, [everyMs]);
-  return <time dateTime={date}>{formatRelativeTime(date)}</time>;
+  return (
+    <time dateTime={date} suppressHydrationWarning>
+      {formatRelativeTime(date)}
+    </time>
+  );
 }

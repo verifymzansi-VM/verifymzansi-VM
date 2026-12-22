@@ -178,6 +178,11 @@ describe("sending an approved refund", () => {
     await sendOzowRefund(service, client, REQUEST);
     expect(made).toHaveLength(1);
     expect(client.create).toHaveBeenCalledOnce();
+    // Read from ten minutes before the first send.
+    expect(client.transactionRefunds).toHaveBeenCalledWith(
+      claimed.transaction_id,
+      new Date(Date.parse(claimed.sent_at) - 10 * 60 * 1000)
+    );
     expect(calls("apply_ozow_refund_status")[0][1].p_event).toMatchObject({
       refund_id: made[0].refundId,
       source: "refund_check",

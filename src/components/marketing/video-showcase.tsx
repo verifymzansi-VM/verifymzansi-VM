@@ -153,7 +153,7 @@ export function VideoShowcase({ className }: { className?: string }) {
         </div>
       </div>
 
-      <p className="mt-3 text-center text-xs text-muted-foreground">
+      <p className="mt-3 min-h-[2rem] text-center text-xs leading-4 text-muted-foreground">
         Illustration of a video post, not a real listing.
       </p>
     </div>

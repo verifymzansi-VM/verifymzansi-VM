@@ -12,7 +12,7 @@ import reference from "../domains/taxonomy/reference.json";
 import { isTrustedPlatformMediaUrl } from "../utils/media-url";
 import { buildBusinessMutationPayload } from "@/lib/forms/business-mutation-payload";
 import { getBusinessVenuePhotoUrls } from "../business/venue-photos";
-import { normalizeSaPhone } from "../utils/phone";
+import { businessNumber, normalizeSaPhone } from "../utils/phone";
 import {
   SOCIAL_SHARE_WORDING,
   SOCIAL_SHARE_WORDING_VERSION,
@@ -20,17 +20,14 @@ import {
 } from "../social-share";
 
 export const VERIFIED_NUMBER_ONLY_MESSAGE =
-  "Call and WhatsApp use your verified number. Verify it in your profile, then try again.";
+  "Verify your account phone before offering Call or WhatsApp.";
 /** The page was opened before the account's verified number changed. */
 export const VERIFIED_NUMBER_CHANGED_MESSAGE =
   "Your verified number changed. Refresh the page and try again.";
 
 /**
- * A business's Call and WhatsApp numbers: always the account's verified
- * number, never a number typed in the browser. The browser only says which
- * channels are on (contact_methods); a number it sends must be the verified
- * one, or the post is refused. An older client without contact_methods turns
- * a channel on by sending a number.
+ * Resolve the verified defaults from the account. Older clients send these
+ * numbers directly. Only postContacts can set a separate number for a channel.
  */
 function verifiedBusinessContacts(
   methods: readonly string[] | undefined,
@@ -51,7 +48,34 @@ function verifiedBusinessContacts(
   };
 }
 
+function postContacts(
+  methods: readonly string[] | undefined,
+  numbers: { phone?: string; whatsapp?: string } | undefined,
+  defaults: { phone?: string | null; whatsapp?: string | null } = {}
+) {
+  const custom: string[] = [];
+  const result = { ...defaults, custom };
+  for (const channel of ["call", "whatsapp"] as const) {
+    const key = channel === "call" ? "phone" : "whatsapp";
+    const raw = numbers?.[key]?.trim();
+    if (!raw || !methods?.includes(channel)) continue;
+    const parsed = businessNumber(raw);
+    if (!parsed || (channel === "whatsapp" && parsed.kind !== "mobile"))
+      throw new RestoredPostInputError(
+        channel === "call"
+          ? "Enter a valid South African phone number."
+          : "Enter a South African mobile number for WhatsApp."
+      );
+    result[key] = parsed.number;
+    custom.push(channel);
+  }
+  return custom.length ? result : defaults;
+}
 const envelope = z.looseObject({
+  postNumbers: z
+    .strictObject({ phone: z.string().max(32).optional(), whatsapp: z.string().max(32).optional() })
+    .optional(),
+  publicPin: z.boolean().optional(),
   postRequestId: z.uuid().transform((value) => value.toLowerCase()),
   postingTerms: z.strictObject({
     version: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
@@ -183,11 +207,14 @@ export function buildRestoredPostInput(
   input: unknown,
   fallbackLocality?: { province: string; city: string },
   editing = false,
-  /** The account's verified phone (+27…), the only number a business may show. */
+  /** Account phone used when no separate number was chosen. */
   verifiedPhone?: string | null,
   { imported = false }: { imported?: boolean } = {}
 ) {
   const payload = buildPostPayload(collection, input, fallbackLocality, editing, verifiedPhone);
+  // Separate contact details never stand in for account verification.
+  if ("custom" in payload.contacts && !verifiedPhone)
+    throw new RestoredPostInputError(VERIFIED_NUMBER_ONLY_MESSAGE);
   const { socialShare } = envelope.parse(input);
   if (editing || imported) {
     if (socialShare)
@@ -245,6 +272,7 @@ function buildPostPayload(
         category: data.category,
         activity: null,
       },
+      contacts: postContacts(data.contactMethods, transport.postNumbers),
       detail: { contact_channels: postContactSelectionSchema.parse(data.contactMethods) },
       content: {
         title: data.title,
@@ -266,6 +294,8 @@ function buildPostPayload(
         data.focal_y
       ),
       presentation: {
+        ...(data.action_order?.some(Boolean) ? { action_order: data.action_order } : {}),
+        ...(data.map_directions ? { map_directions: data.map_directions } : {}),
         location_town: data.town || null,
         location_address: data.address || null,
         source_attributes: sourceAttrs,
@@ -332,7 +362,18 @@ function buildPostPayload(
       trial_days: data.trialDays,
       terms: transport.postingTerms,
       terms_accepted: !editing && data.termsAccepted,
-      contacts: verifiedBusinessContacts(data.contact_methods, { phone, whatsapp }, verifiedPhone),
+      contacts: postContacts(
+        data.contact_methods,
+        transport.postNumbers,
+        verifiedBusinessContacts(
+          data.contact_methods,
+          {
+            phone: transport.postNumbers?.phone?.trim() ? null : phone,
+            whatsapp: transport.postNumbers?.whatsapp?.trim() ? null : whatsapp,
+          },
+          verifiedPhone
+        )
+      ),
       ...media(
         [cover_photo, ...gallery_photos].filter((v): v is string => !!v),
         cover_video ? [cover_video] : [],
@@ -342,7 +383,10 @@ function buildPostPayload(
         data.focal_y,
         getBusinessVenuePhotoUrls(data.business_details, data.category_details)
       ),
-      presentation,
+      presentation:
+        transport.publicPin && data.map_directions
+          ? { ...presentation, map_directions: data.map_directions, public_pin: true }
+          : presentation,
     };
   }
   const data = promotionSchema.parse(input);
@@ -364,6 +408,7 @@ function buildPostPayload(
       category: "events",
       activity: activity("events", data.event_details?.event_type, true),
     },
+    contacts: postContacts(data.contact_methods, transport.postNumbers),
     detail: {
       contact_channels: postContactSelectionSchema.parse(data.contact_methods),
       starts_at: data.start_date,

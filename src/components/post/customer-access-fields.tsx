@@ -38,6 +38,7 @@ export function CustomerAccessFields({
             checked={value.methods.includes(option.value)}
             onChange={(e) =>
               update({
+                ...(option.value === "visit" && !e.target.checked ? { publishAddress: false } : {}),
                 methods: e.target.checked
                   ? [...value.methods, option.value]
                   : value.methods.filter((m) => m !== option.value),
@@ -103,8 +104,8 @@ export function CustomerAccessFields({
             </label>
           )}
           <p className="text-sm text-muted-foreground">
-            If you leave this off, only your area is published. Your street address and map
-            directions will not be saved to the public profile.
+            Leave this off to hide your street address and shop number. Your area, venue name and
+            any location pin you add are public. Remove the pin to hide the exact location.
           </p>
         </div>
       )}

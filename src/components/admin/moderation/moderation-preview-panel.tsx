@@ -1,5 +1,6 @@
 "use client";
 import type { NativeContentReview } from "@/lib/admin/native-content-review";
+import type { StaffSellerFacts } from "@/lib/foundation/staff-seller-facts";
 
 import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
 import { scoreListingQuality } from "@/lib/quality/score-listing";
@@ -35,6 +36,7 @@ import { getContentEditChanges, type ContentEditChange } from "@/lib/content-edi
 import { PAYMENT_METHOD_LABELS } from "@/lib/forms/business-form";
 import { SubmittedDetails, plainCategoryName } from "./submitted-details";
 import { LinkedText } from "./linked-text";
+import { SellerFacts } from "./seller-facts";
 import { LiveRelativeTime } from "./live-relative-time";
 import { getListingConditionLabel } from "@/lib/constants/listing-condition";
 import {
@@ -127,6 +129,10 @@ export interface ModerationItem {
   copy_facts?: {
     copied_from: { id: string; title: string | null; status: string };
   };
+  /** The reviewer's own post (claimed posts only). */
+  own_post?: boolean;
+  /** The seller's history and social sharing answer (claimed posts only). */
+  seller_facts?: StaffSellerFacts;
 }
 
 interface ModerationPreviewPanelProps {
@@ -942,6 +948,7 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
               />
             )}
           </div>
+          <SellerFacts item={item} />
         </div>
       </div>
     </ScrollArea>
@@ -1381,6 +1388,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
               </p>
             )}
           </div>
+          <SellerFacts item={item} />
         </div>
 
         {/* ── Submission Time ──────────────────────── */}

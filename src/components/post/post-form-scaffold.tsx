@@ -113,9 +113,13 @@ interface PostFormScaffoldProps {
    * Optional side panel (live preview, tips). Rendered beside the form on wide
    * screens only, so mobile keeps a single focused column.
    */
+  fullPreview?: React.ReactNode;
   aside?: React.ReactNode;
   /** A note shown under the heading, above the steps (a copy of a post). */
   notice?: React.ReactNode;
+  /** An earlier draft waits for an answer in `notice`: the form below cannot be
+   * filled in until then, so nothing typed is lost or left unsaved. */
+  waitingForDraft?: boolean;
 }
 
 export function PostFormScaffold({
@@ -137,8 +141,10 @@ export function PostFormScaffold({
   onFieldError,
   children,
   footer,
+  fullPreview,
   aside,
   notice,
+  waitingForDraft = false,
 }: PostFormScaffoldProps) {
   const errorRef = useRef<HTMLDivElement>(null);
   const headingId = useId();
@@ -264,8 +270,11 @@ export function PostFormScaffold({
         </nav>
       )}
       <div
+        inert={waitingForDraft}
+        data-testid="post-form-body"
         className={cn(
-          showAside && "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]"
+          showAside && "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]",
+          waitingForDraft && "opacity-50"
         )}
       >
         <div className="min-w-0 space-y-4">
@@ -374,15 +383,25 @@ export function PostFormScaffold({
             </div>
           </div>
 
-          {footer}
+          {!fullPreview && footer}
         </div>
 
         {showAside ? (
-          <aside aria-label="Preview" className="sticky top-32 space-y-4">
+          <aside
+            aria-label="Preview"
+            className="sticky top-24 space-y-4 [&_div[inert]]:max-w-[min(280px,40dvh)]"
+          >
             {aside}
           </aside>
         ) : null}
       </div>
+      {fullPreview && !isWide && aside}
+      {fullPreview && (
+        <>
+          {fullPreview}
+          <div className="relative [&>.sticky]:static">{footer}</div>
+        </>
+      )}
     </div>
   );
 }
@@ -525,7 +544,7 @@ export function PostDraftResumePrompt({
       </h2>
       <p className="mt-1 text-muted-foreground">
         {title ? `"${title}" is saved on this device.` : "A draft is saved on this device."} Start
-        fresh to remove it.
+        fresh to remove it. Choose one to fill in the form.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" onClick={onContinue}>

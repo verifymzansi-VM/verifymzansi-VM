@@ -169,6 +169,26 @@ export function ImmersiveActionRail({
         />
       ) : null}
 
+      {slide.mapUrl ? (
+        <a
+          href={slide.mapUrl}
+          data-contact-action="directions_click"
+          target="_blank"
+          rel="noopener noreferrer nofollow ugc"
+          className="viewer-rail-action group flex flex-col items-center gap-1.5 rounded-full focus-visible:outline-none"
+          aria-label={`Open ${slide.title} in maps`}
+          tabIndex={active ? 0 : -1}
+        >
+          <span
+            className={`${CIRCLE} group-hover:bg-[var(--viewer-hover)] group-focus-visible:ring-2 group-focus-visible:ring-[color:var(--viewer-accent)] group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[var(--viewer-background)]`}
+          >
+            <MapPin className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="viewer-action-label" aria-hidden="true">
+            Directions
+          </span>
+        </a>
+      ) : null}
       <button
         type="button"
         disabled={sharing}
@@ -199,27 +219,6 @@ export function ImmersiveActionRail({
           Share
         </span>
       </button>
-
-      {slide.mapUrl ? (
-        <a
-          href={slide.mapUrl}
-          data-contact-action="directions_click"
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          className="viewer-rail-action group flex flex-col items-center gap-1.5 rounded-full focus-visible:outline-none"
-          aria-label={`Open ${slide.title} in maps`}
-          tabIndex={active ? 0 : -1}
-        >
-          <span
-            className={`${CIRCLE} group-hover:bg-[var(--viewer-hover)] group-focus-visible:ring-2 group-focus-visible:ring-[color:var(--viewer-accent)] group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[var(--viewer-background)]`}
-          >
-            <MapPin className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="viewer-action-label" aria-hidden="true">
-            Directions
-          </span>
-        </a>
-      ) : null}
 
       <span
         className={

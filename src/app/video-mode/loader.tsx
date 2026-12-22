@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
-import { defaultBrowse, type FeedBrowse } from "@/lib/feed/browse";
-import { listHrefForBrowse, readRememberedVertical } from "@/lib/feed/video-mode";
+import { areaBrowse, type FeedBrowse } from "@/lib/feed/browse";
+import { listHrefForBrowse, readRememberedArea } from "@/lib/feed/video-mode";
 import { VIDEO_MODE_DESKTOP_QUERY } from "@/lib/feed/video-mode-keys";
 import type { VideoModeStart } from "@/components/video-mode/use-video-mode-feed";
 
@@ -75,7 +75,7 @@ function Viewer({
 }) {
   const router = useRouter();
   // Without a section in the address, open the one used last (Market at first).
-  const [initial] = useState(() => browse ?? defaultBrowse(readRememberedVertical()));
+  const [initial] = useState(() => browse ?? areaBrowse(readRememberedArea()));
   // Desktops keep the lists and the desktop post viewer: go there before loading anything.
   const [desktop] = useState(() => window.matchMedia(VIDEO_MODE_DESKTOP_QUERY).matches);
   useEffect(() => {

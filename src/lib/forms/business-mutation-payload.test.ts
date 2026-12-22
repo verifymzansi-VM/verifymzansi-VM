@@ -91,3 +91,36 @@ describe("buildBusinessMutationPayload: the main button and app links", () => {
     });
   });
 });
+
+it("retains the chosen Follow page and ranked contact actions", () => {
+  const saved = save({
+    social_links: { instagram: "https://instagram.com/studio" },
+    category_details: {
+      primary_action: "follow",
+      follow_network: "instagram",
+      action_order: ["booking", "call"],
+      booking_url: "https://book.example.com",
+    },
+  });
+  expect(saved.category_details).toMatchObject({
+    primary_action: "follow",
+    follow_network: "instagram",
+    action_order: ["booking", "call"],
+  });
+});
+it("keeps a car rental rate and drops stale stay details", () => {
+  const saved = save({
+    category: "tourism_hospitality",
+    subcategory: "car_rental_tourism",
+    category_details: {
+      price_from_cents: 48000,
+      price_unit: "vehicle_day",
+      check_in_time: "15:00",
+    },
+  });
+  expect(saved.category_details).toMatchObject({
+    price_from_cents: 48000,
+    price_unit: "vehicle_day",
+  });
+  expect(saved.category_details).not.toHaveProperty("check_in_time");
+});

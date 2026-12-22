@@ -11,6 +11,7 @@ type JsonRequestLike =
     };
 
 interface ParseValidatedJsonOptions {
+  maxBytes?: number;
   invalidJsonMessage?: string;
   validationErrorMessage?: string;
   validationStatus?: number;
@@ -102,7 +103,7 @@ export async function parseAndValidateJsonRequest<TSchema extends ZodTypeAny>(
       response: NextResponse;
     }
 > {
-  const body = await parseJsonRequest(request);
+  const body = await parseJsonRequest(request, { maxBytes: options.maxBytes });
 
   if (body === null) {
     return {

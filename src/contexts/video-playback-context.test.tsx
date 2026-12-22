@@ -420,4 +420,28 @@ describe("VideoPlaybackContext", () => {
     expect(play).toHaveBeenCalledTimes(2);
     useVideoMuteStore.setState({ isMuted: true });
   });
+
+  it("tries a blocked video again when it comes back into view", async () => {
+    const { result } = renderHook(() => useVideoPlaybackManager(), { wrapper });
+    const manager = result.current;
+    const video = makeVideo("blocked");
+    video.muted = true;
+    const play = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("Autoplay requires gesture", "NotAllowedError"))
+      .mockResolvedValue(undefined);
+    video.play = play;
+    const show = async (ratio: number) => {
+      act(() => manager.updateVisibility(video, ratio));
+      await act(async () => {
+        vi.advanceTimersByTime(100);
+        await Promise.resolve();
+      });
+    };
+    act(() => manager.register(video));
+    await show(0.9);
+    expect(play).toHaveBeenCalledTimes(1);
+    await show(1);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
 });

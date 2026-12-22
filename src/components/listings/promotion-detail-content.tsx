@@ -34,12 +34,12 @@ import { VerifiedPosition } from "@/components/trust/verified-position";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { MainActionBar } from "@/components/listings/main-action-bar";
 import { promotionContactConfig } from "@/components/listings/contact-action-configs";
-import { resolveMainAction } from "@/lib/business/main-action";
+import { shownMainAction } from "@/lib/business/main-action";
 import { formatRandAmount, formatSaLongDate, formatZARShort } from "@/lib/utils/format";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { cn } from "@/lib/utils";
 import { safeExternalHref } from "@/lib/utils/sanitize-html";
-import { PostTopLinks } from "@/components/listings/post-links";
+import { DirectionsLink, PostTopLinks } from "@/components/listings/post-links";
 import {
   EVENT_ID_CHECK_LINE,
   eventChecksId,
@@ -47,7 +47,7 @@ import {
 } from "@/lib/forms/event-entry-details";
 import { type BusinessCategory, type AccountVerificationStatus } from "@/types/enums";
 import { getPromotionCategoryDisplayLabel } from "@/lib/utils/promotion-category";
-import { EVENT_AGE_RESTRICTIONS, EVENT_TYPES } from "@/lib/constants/categories";
+import { EVENT_AGE_RESTRICTIONS, EVENT_TYPES, eventPrompts } from "@/lib/constants/categories";
 import { computeTrustLevel } from "@/lib/constants/trust-scale";
 import { readAccountVerificationStatus } from "@/lib/account/compat";
 import { ProfileVideoPlayer } from "@/components/ui/profile-video-player";
@@ -197,23 +197,26 @@ function EventCountdown({
   if (!timeLeft) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-blue/20 bg-gradient-to-r from-brand-blue/5 to-brand-blue/10 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-brand-blue">
+    <div
+      role="timer"
+      className="grid gap-3 rounded-3xl bg-gradient-to-br from-[#063b31] to-[#052520] p-4 text-white shadow-sm"
+    >
+      <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-amber-300">
         <Timer className="h-4 w-4" />
-        <span className="hidden sm:inline">{label}</span>
+        <span className="inline">{label}</span>
       </div>
-      <div className="flex flex-1 flex-wrap gap-2 text-center sm:justify-center">
+      <div className="grid grid-cols-4 gap-2 text-center">
         {[
-          { value: timeLeft.days, label: "D" },
-          { value: timeLeft.hours, label: "H" },
-          { value: timeLeft.minutes, label: "M" },
-          { value: timeLeft.seconds, label: "S" },
+          { value: timeLeft.days, label: "Days" },
+          { value: timeLeft.hours, label: "Hours" },
+          { value: timeLeft.minutes, label: "Min" },
+          { value: timeLeft.seconds, label: "Sec" },
         ].map((unit) => (
-          <div key={unit.label} className="min-w-[2.5rem]">
-            <div className="font-display text-lg font-bold tabular-nums sm:text-xl">
+          <div key={unit.label} className="rounded-xl bg-white/10 py-2 ring-1 ring-white/15">
+            <div className="text-2xl font-semibold tabular-nums sm:text-3xl">
               {String(unit.value).padStart(2, "0")}
             </div>
-            <div className="text-[13px] text-muted-foreground">{unit.label}</div>
+            <div className="text-xs text-white/80">{unit.label}</div>
           </div>
         ))}
       </div>
@@ -222,7 +225,7 @@ function EventCountdown({
           asChild
           variant="outline"
           size="sm"
-          className="w-full justify-center gap-1 text-xs sm:ml-auto sm:w-auto"
+          className="min-h-11 w-full justify-center gap-1 text-sm text-foreground"
         >
           <a
             href={calendarUrl}
@@ -231,8 +234,7 @@ function EventCountdown({
             aria-label="Add to Calendar"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Add to Calendar</span>
-            <span className="sm:hidden">Cal</span>
+            <span>Add to calendar</span>
           </a>
         </Button>
       )}
@@ -371,7 +373,7 @@ export function PromotionDetailContent({
       : null;
   // The organiser's main button, else Buy tickets (the Events default) when
   // there is a tickets link. Contacts count only where visitors may use them.
-  const mainAction = resolveMainAction("events", null, promotion.event_details?.primary_action, {
+  const mainAction = shownMainAction("events", null, promotion.event_details?.primary_action, {
     contactMethods: showContactActions ? contactMethods : [],
     website: promotion.event_details?.website,
     ticketsUrl: promotion.event_details?.tickets_url,
@@ -452,7 +454,7 @@ export function PromotionDetailContent({
   const ticketSummary =
     paidPrices.length > 0
       ? `From ${formatZARShort(Math.min(...paidPrices))}`
-      : tierPrices.length > 0
+      : tierPrices.length > 0 || promotion.price_cents === 0
         ? "Free entry"
         : promotion.event_details?.tickets_url
           ? "Tickets available"
@@ -522,7 +524,6 @@ export function PromotionDetailContent({
                     targetType="promotion"
                     surface="detail"
                     enabled={shouldTrackView}
-                    onRecorded={handleViewRecorded}
                   >
                     <ProfileVideoPlayer
                       ref={videoRef}
@@ -696,6 +697,11 @@ export function PromotionDetailContent({
           !activeMedia && (isReviewLayout ? "2xl:col-span-2" : "lg:col-span-2")
         )}
       >
+        <EventCountdown
+          targetDate={countdownTarget}
+          label={eventState === "upcoming" ? "Starts in" : "Ends in"}
+          calendarUrl={calendarUrl}
+        />
         {/* ═══ TITLE BAR — fallback when no media hero ═══ */}
         {!activeMedia && (
           <div>
@@ -791,10 +797,18 @@ export function PromotionDetailContent({
                 {ticketSummary ? (
                   <div className="rounded-2xl border border-slate-200/70 bg-slate-50/90 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">
                     <p className="text-xs font-semibold text-muted-foreground">Tickets</p>
-                    <p className="mt-1 text-sm font-medium">{ticketSummary}</p>
+                    <p className="mt-1 text-sm font-medium">
+                      {ticketSummary}
+                      {paidPrices.length > 0 &&
+                      tierPrices.length === 0 &&
+                      promotion.event_details?.event_type
+                        ? " per " + eventPrompts(promotion.event_details.event_type).unit
+                        : ""}
+                    </p>
                   </div>
                 ) : null}
               </div>
+              <DirectionsLink url={promotion.event_details?.map_directions} />
               {(promotion.location_city || promotion.location_province) && (
                 <div className="flex items-start gap-2 text-sm text-muted-foreground">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -814,13 +828,6 @@ export function PromotionDetailContent({
               )}
             </CardContent>
           </Card>
-
-          {/* ═══ EVENT COUNTDOWN (compact) ═══ */}
-          <EventCountdown
-            targetDate={countdownTarget}
-            label={eventState === "upcoming" ? "Starts in" : "Ends in"}
-            calendarUrl={calendarUrl}
-          />
 
           {/* ═══ CONTACT ACTIONS — mobile-first, above details ═══ */}
           {showContactActions && (
@@ -1095,30 +1102,6 @@ export function PromotionDetailContent({
                 </Card>
               );
             })()}
-
-          {/* ═══ EVENT MAP PIN (the website and social links show under the title) ═══ */}
-          {(() => {
-            const ed = promotion.event_details;
-            if (!ed?.map_directions) return null;
-            return (
-              <Card>
-                <CardContent className="space-y-3 p-4 text-sm">
-                  {ed.map_directions && (
-                    <Button asChild variant="outline" className="w-full gap-2 sm:w-auto">
-                      <a
-                        href={safeExternalHref(ed.map_directions)}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow ugc"
-                      >
-                        <MapPin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                        Open location pin
-                      </a>
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })()}
         </div>
 
         {/* ═══ LINKED BUSINESS + POSTED — mobile only ═══ */}
@@ -1271,7 +1254,6 @@ export function PromotionDetailContent({
         targetType="promotion"
         surface="lightbox"
         enabled={shouldTrackView}
-        onRecorded={handleViewRecorded}
       >
         <MediaLightbox
           items={mediaItems.map((m) => ({
@@ -1288,6 +1270,7 @@ export function PromotionDetailContent({
       {showStickyBar && (
         <MainActionBar
           action={mainAction}
+          actionOrder={promotion.event_details?.action_order}
           who="organiser"
           phone={canCall ? contactPhone(advertiserProfile?.phone) : null}
           whatsapp={

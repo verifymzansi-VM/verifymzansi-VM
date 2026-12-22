@@ -8,13 +8,34 @@ import { parsePostTemplateList, type PostTemplate } from "@/lib/post-templates";
 import type { DraftEnvelope, ListingDraftData } from "@/lib/post-drafts/storage";
 import type { OnlinePresenceValues } from "@/components/post/online-presence-fields";
 import type { MainAction } from "@/lib/business/main-action";
+import type { LinkedFields } from "@/lib/post-drafts/form-work";
+import { CATEGORIES } from "@/lib/constants/categories";
 
 /** The form's draft: the stored listing draft plus its links (absent on older drafts). */
 export type MarketDraftData = ListingDraftData & {
   links?: OnlinePresenceValues;
   /** The seller's main button (absent on older drafts). */
+  postNumbers?: { phone: string; whatsapp: string };
+  actionOrder?: (MainAction | null)[];
   primaryAction?: MainAction | null;
 };
+
+/** Answers that belong together when a draft is continued over early typing. */
+export const LINKED_DRAFT_FIELDS: LinkedFields<MarketDraftData> = [
+  ["category", "condition", "categoryAttributes"],
+  ["priceMode", "price", "negotiable"],
+  ["province", "city", "town", "address"],
+];
+
+/** The category picked on /post/create (?category=vehicles) and what it fills in. */
+export function categoryFromAddress() {
+  const requested = new URLSearchParams(window.location.search).get("category");
+  const category = CATEGORIES.find((c) => c.value === requested)?.value;
+  if (!category) return null;
+  const attributes: MarketDraftData["categoryAttributes"] =
+    category === "vehicles" ? { year: String(new Date().getFullYear()) } : {};
+  return { category, attributes };
+}
 
 /** How long the form waits for a template before it opens the saved draft instead. */
 const TEMPLATE_WAIT_MS = 5000;
@@ -138,5 +159,9 @@ export function draftSnapshot(data: MarketDraftData) {
     data.address,
     data.contactMethods,
     data.links ?? null,
+    data.postNumbers?.phone ?? "",
+    data.postNumbers?.whatsapp ?? "",
+    data.primaryAction ?? null,
+    data.actionOrder ?? [],
   ]);
 }

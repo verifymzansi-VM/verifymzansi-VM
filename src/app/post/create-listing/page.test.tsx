@@ -304,7 +304,7 @@ describe("CreateListingPage", () => {
     expect(screen.queryByText("Clear photos and honest details get more replies.")).toBeNull();
     expect(within(stepNav).getAllByText("What are you listing?").length).toBeGreaterThan(0);
     expect(within(stepNav).getAllByText("Price, location & contact").length).toBeGreaterThan(0);
-    expect(within(stepNav).getAllByText("Photos & review").length).toBeGreaterThan(0);
+    expect(within(stepNav).getAllByText("Media & review").length).toBeGreaterThan(0);
   });
 
   it("preselects the category chosen on the post chooser", async () => {
@@ -330,7 +330,7 @@ describe("CreateListingPage", () => {
     expect(mockToast).not.toHaveBeenCalled();
   });
 
-  it("shows the shared final action label on the last step", () => {
+  it("shows the shared final action label on the last step", async () => {
     render(<CreateListingPage />);
 
     fireEvent.click(screen.getByText("Select Electronics"));
@@ -345,7 +345,7 @@ describe("CreateListingPage", () => {
     fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -365,7 +365,7 @@ describe("CreateListingPage", () => {
     expect(screen.queryByLabelText("Condition")).not.toBeInTheDocument();
   });
 
-  it("renders saved category attributes inside the shared listing preview", () => {
+  it("renders saved category attributes inside the shared listing preview", async () => {
     render(<CreateListingPage />);
 
     fireEvent.click(screen.getByText("Select Electronics"));
@@ -380,12 +380,15 @@ describe("CreateListingPage", () => {
     fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    expect(screen.getByText(/Listing preview/i)).toBeInTheDocument();
-    expect(document.querySelector('[data-layout-mode="review"]')).not.toBeNull();
+    expect(await screen.findByText(/Listing preview/i)).toBeInTheDocument();
+    await waitFor(
+      () => expect(document.querySelector('[data-layout-mode="review"]')).not.toBeNull(),
+      { timeout: 5000 }
+    );
     expect(screen.getByText("Brand")).toBeInTheDocument();
     expect(screen.getByText("Apple")).toBeInTheDocument();
     expect(screen.getByText(/Electronics/i)).toBeInTheDocument();
@@ -429,7 +432,7 @@ describe("CreateListingPage", () => {
     fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -516,7 +519,7 @@ describe("CreateListingPage", () => {
     expect(screen.queryByLabelText(/^Asking price \(ZAR\)/i)).not.toBeInTheDocument();
     // "Negotiable" goes with an amount only.
     expect(screen.queryByRole("checkbox", { name: "Price negotiable" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -535,7 +538,7 @@ describe("CreateListingPage", () => {
     expect(payload).toMatchObject({ price_mode: "on_request", price_zar: 0, negotiable: false });
   });
 
-  it("asks for a price when Amount is chosen and left empty", () => {
+  it("asks for a price when Amount is chosen and left empty", async () => {
     render(<CreateListingPage />);
     fireEvent.click(screen.getByText("Select Electronics"));
     fireEvent.change(screen.getByLabelText("Title (Required)"), {
@@ -545,7 +548,7 @@ describe("CreateListingPage", () => {
       target: { value: "A clean listing description with enough detail to continue." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -594,7 +597,7 @@ describe("CreateListingPage", () => {
     fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
-    fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
+    fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -1334,6 +1337,59 @@ describe("CreateListingPage", () => {
       expect(localStorage.getItem(`vm-draft:listing:${DRAFT_USER_ID}`)).toBeNull();
     });
 
+    it("typing before the draft question: Continue keeps the typed title, the rest comes back", async () => {
+      seedDraft();
+      render(<CreateListingPage />);
+      fireEvent.change(screen.getByLabelText("Title (Required)"), {
+        target: { value: "Typed early" },
+      });
+      await continueDraft();
+      await waitFor(() =>
+        expect(screen.getByLabelText("Description (Required)")).toHaveValue(
+          "A draft description from last session."
+        )
+      );
+      expect(screen.getByLabelText("Title (Required)")).toHaveValue("Typed early");
+    });
+
+    it("typing before the draft question: Start fresh keeps and saves the typed title", async () => {
+      seedDraft();
+      render(<CreateListingPage />);
+      fireEvent.change(screen.getByLabelText("Title (Required)"), {
+        target: { value: "Typed early" },
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Start fresh" }));
+      const stored = () => localStorage.getItem(`vm-draft:listing:${DRAFT_USER_ID}`);
+      await waitFor(() => expect(stored()).toContain("Typed early"), { timeout: 3000 });
+      expect(stored()).not.toContain("A draft description from last session.");
+    });
+
+    it("saves early typing with no further change, and never an untouched form", async () => {
+      useAuthMock.mockReturnValue({
+        user: { id: DRAFT_USER_ID, email: "draft@test.com" },
+        profile: { location_province: "Gauteng", location_city: "Johannesburg" },
+        isLoading: false,
+      });
+      window.history.replaceState({}, "", "/post/create-listing?category=vehicles");
+      const stored = () => localStorage.getItem(`vm-draft:listing:${DRAFT_USER_ID}`);
+      try {
+        const untouched = render(<CreateListingPage />);
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        });
+        expect(stored()).toBeNull();
+        untouched.unmount();
+
+        render(<CreateListingPage />);
+        fireEvent.change(screen.getByLabelText("Title (Required)"), {
+          target: { value: "Typed early" },
+        });
+        await waitFor(() => expect(stored()).toContain("Typed early"), { timeout: 3000 });
+      } finally {
+        window.history.replaceState({}, "", "/");
+      }
+    });
+
     it("restores an old draft with price 0 and no price choice as Free", async () => {
       seedDraft({ price: "0", negotiable: false, step: 1 });
       render(<CreateListingPage />);
@@ -2013,21 +2069,20 @@ describe("CreateListingPage", () => {
       const call = screen.getByRole("switch", { name: "Phone call" });
       const whatsapp = screen.getByRole("switch", { name: "WhatsApp" });
       const enquiry = screen.getByRole("switch", { name: "Private enquiry" });
-      // Every form starts with Call, WhatsApp and Message on.
-      expect(call).toBeChecked();
-      expect(whatsapp).toBeChecked();
+      expect(call).not.toBeChecked();
+      expect(whatsapp).not.toBeChecked();
       expect(enquiry).toBeChecked();
       expect(enquiry).toBeDisabled();
       expect(screen.getAllByText(/Your verified number 08• ••• 4567/)).toHaveLength(2);
       // Nothing to type: no phone inputs.
       expect(screen.queryByRole("textbox", { name: /phone|whatsapp/i })).toBeNull();
 
-      fireEvent.click(call);
+      fireEvent.click(whatsapp);
       expect(whatsapp).toBeChecked();
       expect(call).not.toBeChecked();
       stepTwo();
       const payload = await submitAndReadPayload();
-      expect(payload.contactMethods).toEqual(["whatsapp", "in_app"]);
+      expect(payload.contactMethods).toEqual(["in_app", "whatsapp"]);
     });
 
     it("sends only the private enquiry when the account has no verified number", async () => {
@@ -2051,7 +2106,9 @@ describe("CreateListingPage", () => {
       await termsLoaded();
       stepOne();
       stepTwo();
-      expect(screen.queryByLabelText(/Location pin/)).toBeNull();
+      fireEvent.change(screen.getByLabelText(/Location pin/), {
+        target: { value: "https://maps.app.goo.gl/example" },
+      });
       fireEvent.change(screen.getByLabelText(/^Website \(Optional\)/), {
         target: { value: "https://shop.example.co.za" },
       });
@@ -2062,6 +2119,7 @@ describe("CreateListingPage", () => {
         target: { value: "https://tiktok.com/@shop" },
       });
       const payload = await submitAndReadPayload();
+      expect(payload.map_directions).toBe("https://maps.app.goo.gl/example");
       expect(payload.website).toBe("https://shop.example.co.za");
       expect(payload.social_links).toEqual({
         tiktok: "https://tiktok.com/@shop",

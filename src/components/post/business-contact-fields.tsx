@@ -1,9 +1,9 @@
 "use client";
 
 import { DEFAULT_CONTACT_METHODS } from "@/lib/forms/listing-form";
-import { ContactSwitches, type ContactSwitchOption } from "./contact-switches";
+import { type NumberEditor, ContactSwitches, type ContactSwitchOption } from "./contact-switches";
 
-/** Call and WhatsApp use the account's verified number; the inbox needs no number. */
+/** Call and WhatsApp default to the verified number; the inbox needs no number. */
 const BUSINESS_CONTACT_SWITCHES: readonly ContactSwitchOption[] = [
   { id: "call", label: "Call", usesVerifiedNumber: true },
   { id: "whatsapp", label: "WhatsApp", usesVerifiedNumber: true },
@@ -16,9 +16,8 @@ export type ContactValues = { phone: string; whatsapp: string; website: string }
 
 /**
  * The chosen contact methods. Call and WhatsApp count only with a number to
- * publish (the verified number), and the website counts whenever it is filled
- * in, from the links section. Without a stored choice, the posting forms'
- * default (Call and WhatsApp when there is a number, and the inbox).
+ * publish, and the website counts whenever it is filled
+ * in, from the links section. New profiles start with the inbox only.
  */
 export function readContactMethods(value: unknown, values: ContactValues): string[] {
   const chosen = Array.isArray(value)
@@ -47,11 +46,13 @@ export function selectedContacts(methods: string[], values: ContactValues) {
 /** The business contact block: on/off switches, with the verified number shown masked. */
 export function BusinessContactFields({
   methods,
+  editor,
   verifiedPhone,
   onMethods,
   errors,
 }: {
   methods: string[];
+  editor?: NumberEditor;
   verifiedPhone: string | null | undefined;
   onMethods: (value: string[]) => void;
   errors: Record<string, string>;
@@ -62,6 +63,7 @@ export function BusinessContactFields({
       options={BUSINESS_CONTACT_SWITCHES}
       selected={methods.filter((method) => method !== "website")}
       onChange={onMethods}
+      editor={editor}
       verifiedPhone={verifiedPhone}
       error={errors.contact_methods || errors.phone || errors.whatsapp}
     />

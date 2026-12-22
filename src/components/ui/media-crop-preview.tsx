@@ -3,7 +3,7 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Move } from "lucide-react";
-import { getFocalPositionClassName } from "@/lib/utils/media-position-classes";
+import { getFocalPositionStyle } from "@/lib/utils/media-position-classes";
 import { clampNormalizedPoint, nudgeNormalizedPoint } from "@/lib/utils/focal-point";
 
 export interface CropPosition {
@@ -46,7 +46,7 @@ export function MediaCropPreview({
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef<{ x: number; y: number; startVal: CropPosition } | null>(null);
-  const focalPositionClassName = getFocalPositionClassName(value.x, value.y);
+  const focalPositionStyle = getFocalPositionStyle(value.x, value.y);
 
   // Create object URL for the image
   // Derive image URL from file (useMemo avoids setState-in-effect)
@@ -110,7 +110,7 @@ export function MediaCropPreview({
         Drag to frame your cover
       </p>
 
-      <div className={cn("flex items-start gap-4", focalPositionClassName)}>
+      <div className="flex items-start gap-4" style={focalPositionStyle}>
         {/* Crop preview container */}
         <button
           type="button"

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ImmersiveActionRail } from "./immersive-action-rail";
 import { ImmersiveTopBar } from "./immersive-top-bar";
@@ -9,13 +9,14 @@ import {
   VIEWER_THEME_KEY,
   useViewerAppearance,
 } from "@/components/providers/viewer-appearance";
-import { defaultBrowse } from "@/lib/feed/browse";
+import { areaBrowse, defaultBrowse, type FeedBrowse } from "@/lib/feed/browse";
 import { VIEWER_CHECK_EVENT } from "@/lib/engagement";
 import type { FeedSlide } from "@/lib/feed/types";
 
 vi.mock("@/components/listings/content-like-button", () => ({ ContentLikeButton: () => null }));
 vi.mock("@/components/brand", () => ({ BrandMark: () => <span>VerifyMzansi</span> }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 // The viewer's list, set by each test.
 const feed = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("./use-feed-sequence", () => ({ useFeedSequence: () => feed.current }));
@@ -71,7 +72,7 @@ describe("desktop profile interactions", () => {
     render(
       <ImmersiveTopBar
         browse={defaultBrowse("market", null)}
-        activeVertical="market"
+        activeArea="market"
         sourceLabel=""
         busy={null}
         error={false}
@@ -84,6 +85,65 @@ describe("desktop profile interactions", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Close$/ }));
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     expect(screen.getByRole("searchbox")).toHaveValue("");
+  });
+
+  function renderTopBar(browse: FeedBrowse | null, activeArea: "tourism" | "events") {
+    const onBrowse = vi.fn();
+    render(
+      <ImmersiveTopBar
+        browse={browse}
+        activeArea={activeArea}
+        sourceLabel=""
+        busy={null}
+        error={false}
+        notice={null}
+        onBrowse={onBrowse}
+      />
+    );
+    return onBrowse;
+  }
+  const pressed = () =>
+    screen
+      .getAllByRole("button", { pressed: true })
+      .map((button) => button.getAttribute("aria-label"));
+
+  it("gives Tourism and Events a button each, showing only their own posts", () => {
+    const onBrowse = renderTopBar(areaBrowse("tourism", "Gauteng"), "tourism");
+    expect(pressed()).toEqual(["Tourism"]);
+    fireEvent.click(screen.getByRole("button", { name: "Events" }));
+    expect(onBrowse).toHaveBeenCalledWith(areaBrowse("events", "Gauteng"), "section");
+    fireEvent.click(screen.getByRole("button", { name: "Tourism" }));
+    expect(onBrowse).toHaveBeenLastCalledWith(areaBrowse("tourism", "Gauteng"), "section");
+  });
+
+  it("highlights the section of the post on screen when both are mixed or nothing is browsed", () => {
+    renderTopBar(defaultBrowse("tourism"), "events");
+    expect(pressed()).toEqual(["Events"]);
+    cleanup();
+    renderTopBar(null, "tourism");
+    expect(pressed()).toEqual(["Tourism"]);
+  });
+
+  it("offers only the section's own categories, and asks which one first when mixed", () => {
+    renderTopBar(areaBrowse("events"), "events");
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.getByLabelText("Event category")).toBeEnabled();
+    expect(screen.queryByLabelText("Tourism category")).toBeNull();
+    expect(screen.queryByText("What are you looking for?")).toBeNull();
+    cleanup();
+
+    const onBrowse = renderTopBar(defaultBrowse("tourism"), "events");
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.getByLabelText("Category")).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Tourism" }));
+    fireEvent.change(screen.getByLabelText("Tourism category"), {
+      target: { value: "hotel_resort" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Show posts" }));
+    expect(onBrowse).toHaveBeenCalledWith(
+      { ...areaBrowse("tourism"), category: "hotel_resort" },
+      "filters"
+    );
   });
 
   function AppearanceProbe() {
@@ -207,13 +267,21 @@ describe("the end of a browsed section", () => {
     await act(async () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Next profile" })[0]);
     });
-    // Market first; an empty area is skipped, then Tourism, then Business again from the top.
+    // Market first; an empty area is skipped, then Tourism, then Events, then Business again from the top.
     expect(browseTo.mock.calls.map(([browse]) => browse)).toEqual([
       defaultBrowse("market", "Gauteng"),
-      defaultBrowse("tourism", "Gauteng"),
+      areaBrowse("tourism", "Gauteng"),
+      areaBrowse("events", "Gauteng"),
       defaultBrowse("business", "Gauteng"),
     ]);
     expect(browseTo.mock.calls[0][1]).toEqual({ skipEmpty: true });
+  });
+
+  it("goes back to the Events list from an event opened by a shared link", () => {
+    feed.current = sequence([{ type: "end", terminal: "exhausted" }]);
+    render(<ImmersiveViewer initialSlide={{ ...opened, kind: "event" } as FeedSlide} />);
+    fireEvent.click(screen.getByRole("button", { name: "Close viewer" }));
+    expect(push).toHaveBeenCalledWith("/tourism-events?tab=events");
   });
 
   it("still ends a section that has posts with the end slide", () => {

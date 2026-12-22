@@ -1,4 +1,5 @@
 "use client";
+import { ProfilePreview } from "@/components/post/profile-preview";
 import {
   EMPTY_MAIN_ACTION,
   MainActionFields,
@@ -12,6 +13,7 @@ import { settleMediaUploads } from "@/app/post/_lib/settle-media-uploads";
 import { ListingQualityHint } from "@/components/post/listing-quality-hint";
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePostTransport } from "@/hooks/use-post-transport";
 import Link from "next/link";
@@ -45,7 +47,7 @@ import {
   type UploadSlotStatus,
 } from "@/components/ui/upload-progress-panel";
 import { PlanGate, usePlanEntitlements } from "@/components/billing/plan-gate";
-import { LocationSelector, type LocationValue } from "@/components/ui/location-selector";
+import type { LocationValue } from "@/components/ui/location-selector";
 import type { ListingCategory, ListingCondition } from "@/types/enums";
 import { mapListingCategory } from "@/lib/utils/enum-compat";
 import { cn } from "@/lib/utils";
@@ -95,11 +97,14 @@ import {
   validateListingAttributes,
   withListingEnquiry,
 } from "@/lib/forms/listing-form";
-import { CATEGORIES } from "@/lib/constants/categories";
 import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { loadDraft, type DraftEnvelope } from "@/lib/post-drafts/storage";
-import { ContactSwitches, type ContactSwitchOption } from "@/components/post/contact-switches";
+import {
+  usePostNumbers,
+  ContactSwitches,
+  type ContactSwitchOption,
+} from "@/components/post/contact-switches";
 import {
   OnlinePresenceFields,
   type OnlinePresenceValues,
@@ -118,14 +123,24 @@ import {
   marketLinksPayload,
 } from "@/lib/domains/listings/market-links";
 import { LISTING_CONDITIONS } from "@/lib/constants/listing-condition";
-import { ListingDetailContent } from "@/components/listings/listing-detail-content";
+
+const LocationSelector = dynamic(
+  () => import("@/components/ui/location-selector").then((m) => m.LocationSelector),
+  { ssr: false }
+);
+const ListingDetailContent = dynamic(
+  () => import("@/components/listings/listing-detail-content").then((m) => m.ListingDetailContent),
+  { ssr: false }
+);
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import { VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
 import {
   announceTemplate,
   announceTemplateFailed,
+  categoryFromAddress,
   draftSnapshot,
   dropTemplateFromAddress,
+  LINKED_DRAFT_FIELDS,
   loadListingStart,
   TemplateLoading,
   templateLoading,
@@ -156,7 +171,7 @@ const STEPS: PostFormStep[] = [
     icon: Tag,
     description: "Price, area and how buyers reach you",
   },
-  { label: "Photos & review", icon: Camera, description: "Photos, video and review" },
+  { label: "Media & review", icon: Camera, description: "Photos, video and review" },
 ];
 
 const FIELD_SELECT_CLASS =
@@ -331,9 +346,13 @@ function CreateListingForm() {
   const [town, setTown] = useState("");
   const [address, setAddress] = useState("");
   const [contactMethods, setContactMethods] = useState<string[]>(DEFAULT_LISTING_CONTACT_METHODS);
+  const numberEditor = usePostNumbers();
   const [links, setLinks] = useState<OnlinePresenceValues>(EMPTY_MARKET_LINKS);
   const [mainAction, setMainAction] = useState<MainActionValues>(EMPTY_MAIN_ACTION);
-  const mainActionChannels = { contactMethods, website: links.website };
+  const mainActionChannels = {
+    contactMethods: sentContactMethods(contactMethods, profile),
+    website: links.website,
+  };
   const [logoFile, setLogoFile] = useState<File[]>([]);
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [videoFile, setVideoFile] = useState<File[]>([]);
@@ -378,7 +397,9 @@ function CreateListingForm() {
   const { toast } = useToast();
   const {
     save: saveDraft,
+    noteForm,
     restore: restoreDraft,
+    mergeDraft,
     discard: discardDraft,
     lastSavedAt,
     setLastSavedAt,
@@ -519,15 +540,12 @@ function CreateListingForm() {
   useEffect(() => {
     // Preselect the category picked on /post/create (e.g. ?category=vehicles).
     // A restored draft still wins because it loads after this runs.
-    const requested = new URLSearchParams(window.location.search).get("category");
-    const match = CATEGORIES.find((c) => c.value === requested);
-    if (!match) return;
+    const preselected = categoryFromAddress();
+    if (!preselected) return;
 
     queueMicrotask(() => {
-      setCategory(match.value);
-      setCategoryAttributes(
-        match.value === "vehicles" ? { year: String(new Date().getFullYear()) } : {}
-      );
+      setCategory(preselected.category);
+      setCategoryAttributes(preselected.attributes);
     });
   }, []);
 
@@ -560,9 +578,11 @@ function CreateListingForm() {
         ? withListingEnquiry(restoredData.contactMethods)
         : DEFAULT_LISTING_CONTACT_METHODS
     );
+    numberEditor.restore(restoredData);
     setLinks({ ...EMPTY_MARKET_LINKS, ...restoredData.links });
     setMainAction({
       ...EMPTY_MAIN_ACTION,
+      actionOrder: restoredData.actionOrder,
       primaryAction: isAreaAction("market", restoredData.primaryAction)
         ? restoredData.primaryAction
         : null,
@@ -585,7 +605,8 @@ function CreateListingForm() {
         setDraftOffer({
           savedAt: draft.savedAt,
           title: draft.data.title,
-          apply: () => applyDraft(draft, false),
+          apply: () =>
+            applyDraft({ ...draft, data: mergeDraft(draft.data, LINKED_DRAFT_FIELDS) }, false),
         });
       return;
     }
@@ -606,6 +627,8 @@ function CreateListingForm() {
       address,
       contactMethods,
       links,
+      postNumbers: numberEditor.numbers,
+      actionOrder: mainAction.actionOrder,
       primaryAction: mainAction.primaryAction,
     };
     const files = { photoFiles, videoFile, videoCoverFile };
@@ -649,6 +672,8 @@ function CreateListingForm() {
     setTown(fields.town);
     setAddress(fields.address);
     setContactMethods(fields.contactMethods);
+    numberEditor.restore({});
+    setMainAction(EMPTY_MAIN_ACTION);
     setLinks(EMPTY_MARKET_LINKS);
     const userId = user?.id;
     const undo = draft
@@ -688,7 +713,6 @@ function CreateListingForm() {
   }, [copyId, user?.id, isLoading, submitSucceeded, restoreDraft, templateParam]);
 
   useEffect(() => {
-    if (copyId || !user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     const data: MarketDraftData = {
       category,
       condition,
@@ -704,8 +728,18 @@ function CreateListingForm() {
       address,
       contactMethods,
       links,
+      postNumbers: numberEditor.numbers,
+      actionOrder: mainAction.actionOrder,
       primaryAction: mainAction.primaryAction,
     };
+    const preselected = categoryFromAddress();
+    noteForm(data, {
+      province: [profile?.location_province],
+      city: [profile?.location_city],
+      category: [preselected?.category],
+      categoryAttributes: [preselected?.attributes],
+    });
+    if (copyId || !user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     const hold = templateHold.current;
     if (hold) {
       if (hold.pristine === draftSnapshot(data)) return;
@@ -722,6 +756,9 @@ function CreateListingForm() {
     submitSucceeded,
     draftOffer,
     saveDraft,
+    noteForm,
+    profile?.location_province,
+    profile?.location_city,
     step,
     category,
     condition,
@@ -737,6 +774,7 @@ function CreateListingForm() {
     address,
     contactMethods,
     links,
+    numberEditor.numbers,
     mainAction,
   ]);
 
@@ -827,6 +865,8 @@ function CreateListingForm() {
         errors.contactMethods = "Choose at least one contact method.";
       }
       Object.assign(errors, marketLinksErrors(links));
+      const numberError = numberEditor.error(contactMethods);
+      if (numberError) errors.contactMethods = numberError;
       const mainActionProblem = mainActionErrors("market", mainAction, mainActionChannels);
       if (mainActionProblem.primary_action) errors.primaryAction = mainActionProblem.primary_action;
     }
@@ -1032,6 +1072,7 @@ function CreateListingForm() {
       const priced = listingPriceSubmission(category, priceForm);
       if ("error" in priced) throw new Error(priced.error);
       const body = {
+        postNumbers: numberEditor.numbers,
         ...postFields(copyId !== null),
         title: title.trim(),
         description: description.trim(),
@@ -1056,6 +1097,7 @@ function CreateListingForm() {
         videoThumbnail: videoThumbnailUrl,
         contactMethods: sentContactMethods(contactMethods, profile),
         ...marketLinksPayload(links),
+        action_order: mainAction.actionOrder,
         ...(mainAction.primaryAction ? { primaryAction: mainAction.primaryAction } : {}),
         media_width: mediaDimensions?.width,
         media_height: mediaDimensions?.height,
@@ -1222,6 +1264,8 @@ function CreateListingForm() {
     setTown("");
     setAddress("");
     setContactMethods(DEFAULT_LISTING_CONTACT_METHODS);
+    numberEditor.restore({});
+    setMainAction(EMPTY_MAIN_ACTION);
     setLinks(EMPTY_MARKET_LINKS);
     setLogoFile([]);
     setPhotoFiles([]);
@@ -1290,7 +1334,7 @@ function CreateListingForm() {
     return (
       <section
         aria-labelledby="listing-preview-heading"
-        className="rounded-2xl border border-dashed border-border bg-muted/30 p-4"
+        className="rounded-2xl border border-dashed border-border bg-muted/30 p-2 sm:p-4"
       >
         <h3
           id="listing-preview-heading"
@@ -1301,46 +1345,48 @@ function CreateListingForm() {
         </h3>
         <p className="mb-4 text-sm text-muted-foreground">What buyers see once it's approved.</p>
 
-        <div className="mb-4 max-w-[264px]">{renderCardPreview()}</div>
-
-        <ListingDetailContent
-          listing={{
-            id: "preview-listing",
-            owner_id: "preview-owner",
-            title: title || "Your listing title",
-            description: description || "Your listing description will appear here.",
-            price_cents: previewPriceCents,
-            price_mode: previewPriceMode,
-            price_negotiable: negotiable,
-            category: category || null,
-            condition: condition || null,
-            attributes: normalizedAttributes,
-            photos: allPhotoPreviewUrls,
-            videos: videoPreviewUrl ? [videoPreviewUrl] : [],
-            video_thumbnail: videoCoverPreviewUrl,
-            logo_url: cardLogoUrl,
-            location_province: province || null,
-            location_city: city || null,
-            location_suburb: town || null,
-            location_address: address || null,
-            contact_methods: sentContactMethods(contactMethods, profile),
-            website: previewLinks.website,
-            social_links: previewLinks.social_links,
-            created_at: new Date().toISOString(),
-          }}
-          seller={{
-            display_name: "You",
-            location_province: province || null,
-            location_city: city || null,
-            // Only ID-verified members reach this form, so the preview shows their real badge.
-            account_verification_status: "verified",
-          }}
-          showContactActions={false}
-          showSimilarListings={false}
-          photoCount={allPhotoPreviewUrls.length}
-          trackView={false}
-          layoutMode="review"
-        />
+        <ProfilePreview>
+          <ListingDetailContent
+            listing={{
+              id: "preview-listing",
+              owner_id: "preview-owner",
+              title: title || "Your listing title",
+              description: description || "Your listing description will appear here.",
+              price_cents: previewPriceCents,
+              price_mode: previewPriceMode,
+              price_negotiable: negotiable,
+              category: category || null,
+              condition: condition || null,
+              attributes: normalizedAttributes,
+              photos: allPhotoPreviewUrls,
+              videos: videoPreviewUrl ? [videoPreviewUrl] : [],
+              video_thumbnail: videoCoverPreviewUrl,
+              logo_url: cardLogoUrl,
+              location_province: province || null,
+              location_city: city || null,
+              location_suburb: town || null,
+              contact_methods: sentContactMethods(contactMethods, profile),
+              website: previewLinks.website,
+              map_directions: links.mapDirections,
+              primary_action: mainAction.primaryAction,
+              action_order: mainAction.actionOrder,
+              social_links: previewLinks.social_links,
+              created_at: new Date().toISOString(),
+            }}
+            seller={{
+              display_name: "You",
+              location_province: province || null,
+              location_city: city || null,
+              // Only ID-verified members reach this form, so the preview shows their real badge.
+              account_verification_status: "verified",
+            }}
+            showContactActions={false}
+            showSimilarListings={false}
+            photoCount={allPhotoPreviewUrls.length}
+            trackView={false}
+            layoutMode="review"
+          />
+        </ProfilePreview>
       </section>
     );
   }
@@ -1391,6 +1437,7 @@ function CreateListingForm() {
           <PlanGate area="MZANSI_MARKET" onTrialSelected={setTrialDays}>
             <form noValidate onSubmit={handleSubmit}>
               <PostFormScaffold
+                fullPreview={step === 2 ? renderPreview() : null}
                 title="Post an item"
                 description="Required fields are marked."
                 breadcrumbs={[
@@ -1405,6 +1452,7 @@ function CreateListingForm() {
                 onFieldError={(key) => focusFirstError({ [key]: fieldErrors[key] })}
                 currentStep={step}
                 aside={renderPreviewAside()}
+                waitingForDraft={draftOffer !== null}
                 notice={
                   draftOffer ? (
                     <PostDraftResumePrompt
@@ -1681,7 +1729,7 @@ function CreateListingForm() {
 
                     <PostFormSection
                       title="Where is it?"
-                      description="Your street address stays private."
+                      description="Your street address stays private. Any location pin you add is public."
                     >
                       <LocationSelector
                         value={locationValue}
@@ -1710,6 +1758,7 @@ function CreateListingForm() {
                       options={CONTACT_OPTIONS}
                       selected={contactMethods}
                       onChange={changeContacts}
+                      editor={numberEditor}
                       verifiedPhone={profile?.phone}
                       error={fieldErrors.contactMethods}
                     />
@@ -1721,8 +1770,7 @@ function CreateListingForm() {
                         clearErrors(field);
                       }}
                       errors={fieldErrors}
-                      showMapPin={false}
-                      title="Website and social media"
+
                       description="Optional. Buyers can tap them on your post."
                     />
 
@@ -1746,8 +1794,8 @@ function CreateListingForm() {
                       title="Photos and video"
                       description={
                         category === "jobs_services"
-                          ? "Your first photo is the cover."
-                          : `${PHOTO_OR_VIDEO_RULE} Your first photo is the cover.`
+                          ? "Your first photo is the cover. For video only, choose a cover frame below."
+                          : `${PHOTO_OR_VIDEO_RULE} Your first photo is the cover. For video only, choose a cover frame below.`
                       }
                     >
                       <MediaLimitsLine />
@@ -1938,8 +1986,6 @@ function CreateListingForm() {
                         />
                       )}
                     </PostFormSection>
-
-                    {renderPreview()}
                   </div>
                 )}
               </PostFormScaffold>

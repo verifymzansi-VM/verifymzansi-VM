@@ -77,6 +77,30 @@ export function BusinessHoursFields({
           }
         />
       </div>
+      {!value.open24 && !value.byAppointment && (
+        <div className="flex flex-wrap gap-2">
+          {["08:00", "09:00"].map((open) => (
+            <button
+              key={open}
+              type="button"
+              className="min-h-11 rounded-xl border px-3 text-sm"
+              onClick={() =>
+                onChange({
+                  ...value,
+                  ...Object.fromEntries(
+                    BUSINESS_HOURS_GROUPS.map(({ key }) => [
+                      key,
+                      { open, close: "17:00", closed: false },
+                    ])
+                  ),
+                })
+              }
+            >
+              Every day {open} – 17:00
+            </button>
+          ))}
+        </div>
+      )}
       {value.open24 ? null : (
         <ul className="divide-y divide-border/70 rounded-2xl border border-border">
           {BUSINESS_HOURS_GROUPS.map(({ key, label }) => {

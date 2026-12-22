@@ -1,3 +1,4 @@
+import { mapPinHref, MAP_PIN_ERROR } from "@/lib/utils/map-pin";
 import {
   BUSINESS_DETAILS_SECTIONS,
   coerceBusinessDetails,
@@ -92,16 +93,8 @@ export function validateBusinessForm(values: BusinessFormValues): Record<string,
     errors.store_number = "Store number is required for mall stores.";
   }
 
-  if (
-    values.businessType &&
-    ["mall_store", "standalone_shop", "home_business", "market_stall"].includes(
-      values.businessType
-    ) &&
-    values.mapDirections.trim() &&
-    !isValidUserEnteredUrl(values.mapDirections)
-  ) {
-    errors.map_directions = "Enter a valid map directions URL.";
-  }
+  if (values.mapDirections.trim() && !mapPinHref(values.mapDirections))
+    errors.map_directions = MAP_PIN_ERROR;
 
   if (values.businessType) {
     const details = coerceBusinessDetails(values.businessType, values.businessDetails);
@@ -252,4 +245,20 @@ export function businessHoursPayload(hours: BusinessHours): Record<string, strin
     }
   if (hours.byAppointment) out.By_appointment = true;
   return out;
+}
+
+export function hoursProblem(days: { open: string; close: string; closed?: boolean }[]) {
+  if (
+    days.some(
+      (day) => !day.closed && day.open !== "appointment" && Boolean(day.open) !== Boolean(day.close)
+    )
+  )
+    return "Enter both opening and closing times or clear both.";
+  if (days.some((day) => !day.closed && day.open && day.open === day.close))
+    return "Choose different opening and closing times.";
+}
+export function businessHoursProblem(hours: BusinessHours) {
+  return hours.open24
+    ? undefined
+    : hoursProblem(BUSINESS_HOURS_GROUPS.map(({ key }) => hours[key]));
 }

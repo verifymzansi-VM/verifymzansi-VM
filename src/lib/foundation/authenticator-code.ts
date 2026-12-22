@@ -1,4 +1,12 @@
-import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+function isRetryableAuthFetchError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { name?: unknown }).name === "AuthRetryableFetchError"
+  );
+}
 
 /**
  * How long one authenticator step may take before the page gives up. A code
@@ -64,7 +72,7 @@ export async function verifyAuthenticatorCode(
     const status = (error as { status?: number }).status ?? 0;
     const reason = (error as { code?: string }).code;
     if (status === 429 || reason === "over_request_rate_limit") return "rate_limited";
-    if (isAuthRetryableFetchError(error) || status === 0 || status >= 500) throw error;
+    if (isRetryableAuthFetchError(error) || status === 0 || status >= 500) throw error;
     if (reason && CODE_REFUSALS.has(reason)) return "wrong_code";
     // A refusal Auth gave with no known reason (older servers): still an
     // answer about this code, so the member is asked for a fresh one.

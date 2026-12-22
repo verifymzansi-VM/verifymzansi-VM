@@ -248,7 +248,7 @@ describe("CreateBusinessPage", () => {
       target: { value: "Johannesburg" },
     });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
-    expect(screen.getByRole("switch", { name: "Call" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Call" })).not.toBeChecked();
   }
 
   async function completeLocationStep() {
@@ -325,7 +325,7 @@ describe("CreateBusinessPage", () => {
       target: { value: "Johannesburg" },
     });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
-    expect(screen.getByRole("switch", { name: "Call" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Call" })).not.toBeChecked();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
   }
 
@@ -892,7 +892,7 @@ describe("CreateBusinessPage", () => {
 
     expect(screen.getByText(/Step 3 of 4/i)).toBeInTheDocument();
     expect(screen.queryByText("Optional extras")).not.toBeInTheDocument();
-    expect(screen.getByText("Website, social media & location pin")).toBeVisible();
+    expect(screen.getByText("Location and website")).toBeVisible();
     for (const name of ["Website", "Facebook", "Instagram", "X (Twitter)", "TikTok", "YouTube"]) {
       const label = `${name} (Optional)`;
       expect(screen.getByLabelText(label)).toBeVisible();
@@ -1135,9 +1135,10 @@ describe("CreateBusinessPage", () => {
     await completeAccessStep();
     expect(screen.queryByLabelText(/Phone Number/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Your verified number 08/).length).toBe(2);
-    // Every form starts with Call, WhatsApp and Message on; WhatsApp is switched off.
+    // Only opt in to calls.
     expect(screen.getByRole("switch", { name: "VerifyMzansi inbox" })).toBeChecked();
-    fireEvent.click(screen.getByRole("switch", { name: "WhatsApp" }));
+    expect(screen.getByRole("switch", { name: "WhatsApp" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("switch", { name: "Call" }));
     expect(screen.getByText("Enquiries arrive in your account")).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
     acceptBusinessTerms();
@@ -1146,7 +1147,7 @@ describe("CreateBusinessPage", () => {
     });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
-    expect(payload.contact_methods).toEqual(["call", "form"]);
+    expect(payload.contact_methods).toEqual(["form", "call"]);
     expect(payload.phone).toBe("0821234567");
     expect(payload.whatsapp).toBeUndefined();
     expect(payload.slug).toMatch(/^nomsa-fashion-[a-z0-9]{4}$/);
@@ -1316,6 +1317,39 @@ describe("CreateBusinessPage", () => {
       await waitFor(() => {
         expect(screen.getByLabelText(/Business Name/)).toHaveValue("Saved Boutique");
       });
+    });
+
+    it("typing before the draft question: Continue keeps the typed name, the rest comes back", async () => {
+      seedDraft();
+      render(<CreateBusinessPage />);
+      fireEvent.change(screen.getByLabelText(/Business Name/), {
+        target: { value: "Typed early" },
+      });
+      await continueDraft();
+      await waitFor(() =>
+        expect(
+          screen.getByDisplayValue(
+            "A saved business description that is long enough to pass validation."
+          )
+        ).toBeInTheDocument()
+      );
+      expect(screen.getByLabelText(/Business Name/)).toHaveValue("Typed early");
+    });
+
+    it("saves early typing with no further change, and never an untouched form", async () => {
+      const stored = () => localStorage.getItem(`vm-draft:business:${DRAFT_USER_ID}`);
+      const untouched = render(<CreateBusinessPage />);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      });
+      expect(stored()).toBeNull();
+      untouched.unmount();
+
+      render(<CreateBusinessPage />);
+      fireEvent.change(screen.getByLabelText(/Business Name/), {
+        target: { value: "Typed early" },
+      });
+      await waitFor(() => expect(stored()).toContain("Typed early"), { timeout: 3000 });
     });
 
     it("restores service areas typed into an old draft's serviceAreasInput", async () => {

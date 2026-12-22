@@ -4,7 +4,8 @@ import { staffGuard } from "@/test/staff-guard";
 import { FoundationStaffReadError } from "@/lib/foundation/staff-read";
 import AdminModerationPage from "./page";
 
-const { readSession, readQueue, mockRedirect } = vi.hoisted(() => ({
+const { readSession, readQueue, readReadiness, mockRedirect } = vi.hoisted(() => ({
+  readReadiness: vi.fn(),
   readSession: vi.fn(),
   readQueue: vi.fn(),
   mockRedirect: vi.fn(() => {
@@ -19,6 +20,10 @@ vi.mock(
 vi.mock("@/lib/foundation/server-session", () => ({ readFoundationServerSession: readSession }));
 vi.mock("@/lib/foundation/staff-moderation-queue", () => ({
   readStaffModerationQueue: readQueue,
+}));
+vi.mock("@/lib/foundation/verification-readiness", async (original) => ({
+  ...(await original<object>()),
+  readFoundationVerificationReadiness: readReadiness,
 }));
 vi.mock("next/navigation", () => ({
   redirect: mockRedirect,
@@ -54,6 +59,46 @@ describe("AdminModerationPage", () => {
     vi.clearAllMocks();
     readSession.mockResolvedValue({ api, user: { id: "staff-1" } });
     readQueue.mockResolvedValue(queue());
+    readReadiness.mockResolvedValue({ verification_ready: true });
+  });
+
+  it("tells staff without an accepted ID check why the queue is empty", async () => {
+    readQueue.mockResolvedValue(queue({ allItems: [], totalWaiting: 0 }));
+    readReadiness.mockResolvedValue({ verification_ready: false });
+
+    render(await AdminModerationPage());
+
+    expect(
+      screen.getByRole("heading", { name: "Finish your own ID check to review posts" })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/hidden from you until then/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to my ID check" })).toHaveAttribute(
+      "href",
+      "/verification"
+    );
+    // Neither "0 pending", nor the empty queue, nor a claim button that finds nothing.
+    expect(screen.queryByText("0 pending")).toBeNull();
+    expect(screen.queryByText(/queue-size/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Claim next/ })).toBeNull();
+  });
+
+  it.each([
+    ["the ID check is accepted", () => Promise.resolve({ verification_ready: true })],
+    ["the ID check cannot be read", () => Promise.reject(new Error("offline"))],
+  ])("shows the usual empty queue when %s", async (_case, answer) => {
+    readQueue.mockResolvedValue(queue({ allItems: [], totalWaiting: 0 }));
+    readReadiness.mockImplementation(answer);
+
+    render(await AdminModerationPage());
+
+    expect(screen.getByText("0 pending")).toBeInTheDocument();
+    expect(screen.getByText("queue-size:0")).toBeInTheDocument();
+    expect(screen.queryByText(/your own ID check/)).toBeNull();
+  });
+
+  it("does not ask about the ID check while posts are shown", async () => {
+    render(await AdminModerationPage());
+    expect(readReadiness).not.toHaveBeenCalled();
   });
 
   it("shows the waiting items the database returns for this moderator", async () => {

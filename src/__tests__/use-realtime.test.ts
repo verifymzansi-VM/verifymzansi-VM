@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, act as _act } from "@testing-library/react";
+import { renderHook, act as _act, waitFor } from "@testing-library/react";
 
 const mockChannel = vi.fn();
 const mockOn = vi.fn();
@@ -35,7 +35,7 @@ describe("useRealtime", () => {
     mockChannel.mockReturnValue({ on: mockOn });
   });
 
-  it("should subscribe to a channel on mount", () => {
+  it("should subscribe to a channel on mount", async () => {
     const onEvent = vi.fn();
     renderHook(() =>
       useRealtime({
@@ -45,7 +45,9 @@ describe("useRealtime", () => {
       })
     );
 
-    expect(mockChannel).toHaveBeenCalledWith(expect.stringContaining("realtime:listings"));
+    await waitFor(() => {
+      expect(mockChannel).toHaveBeenCalledWith(expect.stringContaining("realtime:listings"));
+    });
     expect(mockOn).toHaveBeenCalledWith(
       "postgres_changes",
       expect.objectContaining({ table: "listings" }),
@@ -54,10 +56,13 @@ describe("useRealtime", () => {
     expect(mockSubscribe).toHaveBeenCalled();
   });
 
-  it("should clean up channel on unmount", () => {
+  it("should clean up channel on unmount", async () => {
     const onEvent = vi.fn();
     const { unmount } = renderHook(() => useRealtime({ table: "listings", onEvent }));
 
+    await waitFor(() => {
+      expect(mockSubscribe).toHaveBeenCalled();
+    });
     unmount();
     expect(mockRemoveChannel).toHaveBeenCalled();
   });
@@ -75,7 +80,7 @@ describe("useRealtime", () => {
     expect(mockChannel).not.toHaveBeenCalled();
   });
 
-  it("should include filter when filterColumn and filterValue are provided", () => {
+  it("should include filter when filterColumn and filterValue are provided", async () => {
     const onEvent = vi.fn();
     renderHook(() =>
       useRealtime({
@@ -87,7 +92,9 @@ describe("useRealtime", () => {
       })
     );
 
-    expect(mockChannel).toHaveBeenCalledWith(expect.stringContaining("realtime:listings"));
+    await waitFor(() => {
+      expect(mockChannel).toHaveBeenCalledWith(expect.stringContaining("realtime:listings"));
+    });
     expect(mockOn).toHaveBeenCalledWith(
       "postgres_changes",
       expect.objectContaining({

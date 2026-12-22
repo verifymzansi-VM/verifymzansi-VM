@@ -1,6 +1,7 @@
 import { AREA_ACTIONS, type MainAction } from "@/lib/business/main-action";
 import { z } from "zod";
 import {
+  mapPinSchema,
   externalUrlOrEmptySchema,
   hasSpoofingChars,
   NO_HIDDEN_CHARS_MESSAGE,
@@ -85,9 +86,14 @@ const listingBase = z.object({
     .optional()
     .default(7),
   termsAccepted: z.boolean().optional().default(false),
+  map_directions: mapPinSchema,
   website: listingWebsiteSchema.optional(),
   social_links: listingSocialLinksSchema.optional(),
   /** The seller's main button (see src/lib/business/main-action.ts). */
+  action_order: z
+    .array(z.enum(AREA_ACTIONS.market as [MainAction, ...MainAction[]]).nullable())
+    .max(2)
+    .optional(),
   primaryAction: z.enum(AREA_ACTIONS.market as [MainAction, ...MainAction[]]).optional(),
 });
 

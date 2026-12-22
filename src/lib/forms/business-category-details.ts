@@ -25,6 +25,15 @@ export const TOURISM_PRICE_UNITS = [
   { value: "person", label: "per person" },
   { value: "unit", label: "per unit" },
   { value: "entry", label: "entry fee" },
+  { value: "day", label: "per day" },
+  { value: "vehicle_day", label: "per vehicle per day" },
+  { value: "session", label: "per session" },
+  { value: "group", label: "per group" },
+  { value: "package", label: "per package" },
+  { value: "site", label: "per campsite per night" },
+  { value: "bed", label: "per bed per night" },
+  { value: "hour", label: "per hour" },
+  { value: "vehicle_week", label: "per vehicle per week" },
 ] as const;
 
 /** Backup power and water a tourism place has (category_details.backup_utilities). */
@@ -491,6 +500,7 @@ const CATEGORY_DETAIL_FIELDS: Partial<Record<BusinessCategory, BusinessDetailsFi
       label: "Minimum driver age",
       kind: "number",
       min: 16,
+      max: 99,
       step: "1",
       placeholder: "e.g. 21",
       description: "Minimum age to rent a vehicle.",
@@ -547,7 +557,8 @@ export function getDefaultCategoryDetails(
 const MAX_TEXT = 500;
 /** Shorter caps than MAX_TEXT for a few text fields. */
 const FIELD_MAX_TEXT: Record<string, number> = { opening_hours: 120 };
-const MAX_LIST_ITEMS = 30;
+/** The most answers a list keeps when it is saved. */
+export const MAX_LIST_ITEMS = 30;
 const MAX_LIST_ITEM = 120;
 
 /** Keys the app itself stores in category_details (not per-category fields). */
@@ -638,4 +649,61 @@ export function sanitizeCategoryDetails(
   // A unit without a price says nothing.
   if (out.price_from_cents === undefined) delete out.price_unit;
   return out;
+}
+
+export function tourismRates(group: string, category: string) {
+  const codes: Record<string, string[]> = {
+    A: ["night", "unit", "person"],
+    B: ["session", "person", "package", "night"],
+    C: ["person", "group", "hour", "day"],
+    D: ["package", "person", "group"],
+    E: ["entry", "person", "group"],
+    F: ["vehicle_day", "vehicle_week", "hour"],
+  };
+  const options = codes[group] ?? [];
+  if (category === "campground_caravan") options.unshift("site");
+  if (category === "backpackers_hostel") options.unshift("bed");
+  return options.map((key) => TOURISM_PRICE_UNITS.find((o) => o.value === key)!);
+}
+const tourismOnly: Record<string, string> = {
+  number_of_rooms: "AB",
+  check_in_time: "AB",
+  check_out_time: "AB",
+  accommodation_types: "AB",
+  meal_options: "AB",
+  pets_allowed: "AB",
+  smoking_allowed: "AB",
+  sleeps: "A",
+  bedrooms: "A",
+  beds: "A",
+  bathrooms: "A",
+  tgcsa_grading: "AB",
+  minimum_stay_nights: "AB",
+  child_policy: "AB",
+  seasonal_pricing: "AB",
+  nearby_attractions: "AB",
+  amenities: "ABCE",
+  opening_hours: "E",
+  treatment_types: "B",
+  activity_types: "C",
+  tour_duration: "C",
+  max_group_size: "C",
+  difficulty_level: "C",
+  equipment_provided: "C",
+  whats_included: "C",
+  age_restriction: "CE",
+  guided_tours: "E",
+  audio_guide: "E",
+  visit_duration: "E",
+  services_offered: "D",
+  specializations: "D",
+  vehicle_types: "F",
+  delivery_collection: "F",
+  min_driver_age: "F",
+  insurance_included: "F",
+  gps_available: "F",
+  meeting_point: "C",
+};
+export function tourismFieldVisible(group: string, key: string) {
+  return !group || !Object.hasOwn(tourismOnly, key) || tourismOnly[key]!.includes(group);
 }

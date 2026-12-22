@@ -1,4 +1,9 @@
 "use client";
+import { hoursProblem } from "@/lib/forms/business-form";
+import { tourismProfile } from "@/lib/forms/tourism-profile";
+import { BusinessCard } from "@/components/listings/business-card";
+import { ProfilePreview, CardPreview } from "@/components/post/profile-preview";
+import dynamic from "next/dynamic";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
 import { SocialShareQuestion } from "@/components/post/social-share-question";
 import {
@@ -7,8 +12,10 @@ import {
   socialShareOffered,
 } from "@/lib/social-share";
 import { PostSelect } from "@/components/post/post-select";
+import { TourismCategoryOptions } from "@/components/shared/tourism-category-options";
 import { EventDateFields } from "@/components/post/event-date-fields";
-import { eventTimeToIso } from "@/lib/forms/event-time";
+import { ticketTierProblem } from "@/lib/forms/promotion-form";
+import { eventEndIso, eventTimeToIso } from "@/lib/forms/event-time";
 
 import { settleMediaUploads } from "@/app/post/_lib/settle-media-uploads";
 
@@ -25,13 +32,17 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { MediaUpload } from "@/components/ui/media-upload";
 import { OnlinePresenceFields } from "@/components/post/online-presence-fields";
-import { ContactSwitches, type ContactSwitchOption } from "@/components/post/contact-switches";
+import {
+  usePostNumbers,
+  ContactSwitches,
+  type ContactSwitchOption,
+} from "@/components/post/contact-switches";
 import { MediaLimitsLine } from "@/components/post/media-limits-line";
 import { PostSubmittedScreen, createdPostId } from "@/components/post/post-submitted-screen";
 import {
   TOURISM_BACKUP_UTILITIES,
   TOURISM_CANCELLATION_CHOICES,
-  TOURISM_PRICE_UNITS,
+  tourismRates,
 } from "@/lib/forms/business-category-details";
 import {
   EVENT_GATE_PAYMENTS,
@@ -50,7 +61,7 @@ import { VideoFrameSelector } from "@/components/ui/video-frame-selector";
 import { PHOTO_OR_VIDEO_RULE, photosWithVideoCover } from "@/lib/forms/video-cover-photo";
 import { MediaCropPreview, type CropPosition } from "@/components/ui/media-crop-preview";
 import { PlanGate, usePlanEntitlements } from "@/components/billing/plan-gate";
-import { LocationSelector, type LocationValue } from "@/components/ui/location-selector";
+import type { LocationValue } from "@/components/ui/location-selector";
 import {
   TOURISM_SUBCATEGORIES,
   TOURISM_AMENITIES,
@@ -67,6 +78,7 @@ import {
   TOURISM_TRAVEL_SERVICES,
   TOURISM_TRAVEL_SPECIALIZATIONS,
   EVENT_TYPES,
+  eventPrompts,
   EVENT_AGE_RESTRICTIONS,
   EVENT_ACCESSIBILITY_OPTIONS,
 } from "@/lib/constants/categories";
@@ -119,19 +131,36 @@ import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import type { TourismDraftData } from "@/lib/post-drafts/storage";
-import { BusinessLayoutRouter } from "@/components/business/layouts/business-layout-router";
+import type { LinkedFields } from "@/lib/post-drafts/form-work";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
 import { PromotionCard } from "@/components/listings/promotion-card";
-import {
-  PromotionDetailContent,
-  type PromotionDetailRecord,
-  type PromotionAdvertiserRecord,
+import type {
+  PromotionDetailRecord,
+  PromotionAdvertiserRecord,
 } from "@/components/listings/promotion-detail-content";
+
+const LocationSelector = dynamic(
+  () => import("@/components/ui/location-selector").then((m) => m.LocationSelector),
+  { ssr: false }
+);
+const BusinessLayoutRouter = dynamic(
+  () =>
+    import("@/components/business/layouts/business-layout-router").then(
+      (m) => m.BusinessLayoutRouter
+    ),
+  { ssr: false }
+);
+const PromotionDetailContent = dynamic(
+  () =>
+    import("@/components/listings/promotion-detail-content").then((m) => m.PromotionDetailContent),
+  { ssr: false }
+);
 import { normalizeUserEnteredUrl } from "@/lib/utils/external-url";
 import {
   MainActionFields,
   EMPTY_MAIN_ACTION,
   mainActionErrors,
+  withoutTickets,
   type MainActionValues,
 } from "@/components/post/post-main-action-fields";
 import {
@@ -143,7 +172,7 @@ import {
 const SELECT_CLASS =
   "flex h-11 w-full rounded-md border border-input bg-muted px-3 py-2 text-base ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10 sm:text-sm text-foreground";
 
-const STEPS: PostFormStep[] = [
+const TOURISM_STEPS: PostFormStep[] = [
   {
     label: "About your listing",
     icon: TreePalm,
@@ -155,7 +184,17 @@ const STEPS: PostFormStep[] = [
     icon: MapPin,
     description: "Address, contact and hours",
   },
-  { label: "Photos & review", icon: Camera, description: "Photos, video and review" },
+  { label: "Media & review", icon: Camera, description: "Photos, video and review" },
+];
+const EVENT_STEPS: PostFormStep[] = [
+  { ...TOURISM_STEPS[0], label: "About your event", description: "Name and description" },
+  { ...TOURISM_STEPS[1], label: "When, where & entry", description: "Dates, venue and tickets" },
+  {
+    ...TOURISM_STEPS[2],
+    label: "Contact & visitor information",
+    description: "How visitors reach you",
+  },
+  TOURISM_STEPS[3],
 ];
 
 /** Call and WhatsApp use the account's verified number: nothing to type. */
@@ -166,15 +205,17 @@ const CONTACT_OPTIONS: ContactSwitchOption[] = [
 ];
 
 /** The usual "From R___" unit for each tourism field group. */
-function defaultPriceUnit(group: string): string {
-  if (group === "A") return "night";
-  if (group === "E") return "entry";
-  if (group === "F") return "unit";
-  return "person";
-}
+
+/** Answers that belong together when a draft is continued over early typing. */
+const LINKED_DRAFT_FIELDS: LinkedFields<CreateTourismDraft> = [
+  ["province", "city", "locationTown", "locationAddress"],
+];
 
 /** This form's draft: the shared tourism draft plus the newer answers. */
 type CreateTourismDraft = TourismDraftData & {
+  hoursDraft?: Record<string, { open: string; close: string }>;
+  entryChoice?: "free" | "paid" | "";
+  postNumbers?: { phone: string; whatsapp: string };
   mainAction?: MainActionValues;
   socialYoutube?: string;
   priceFrom?: string;
@@ -207,6 +248,10 @@ const FIELD_IDS: Record<string, string> = {
   subcategory: "subcategory",
   eventType: "eventType",
   numberOfRooms: "numberOfRooms",
+  minDriverAge: "minDriverAge",
+  maxGroupSize: "maxGroupSize",
+  ticketTiers: "ticket-tiers",
+  hours: "hours-weekday-open",
   priceFrom: "priceFrom",
   sleeps: "sleeps",
   bedrooms: "bedrooms",
@@ -260,7 +305,7 @@ const FIELD_KEY_ALIASES: Record<string, string> = {
   start_date: "startDate",
   end_date: "endDate",
   contact_methods: "contactMethods",
-  // Call and WhatsApp use the verified account number, set on the contact switches.
+
   phone: "contactMethods",
   whatsapp: "contactMethods",
   location_province: "province",
@@ -286,6 +331,8 @@ const FIELD_KEY_ALIASES: Record<string, string> = {
   "event_details.social_links.tiktok": "socialTiktok",
   "event_details.social_links.youtube": "socialYoutube",
   "event_details.doors_open": "doorsOpen",
+  "event_details.tickets_url": "ticketsUrl",
+  "event_details.ticket_tiers": "ticketTiers",
   "event_details.refund_days": "refundDays",
   "category_details.price_from_cents": "priceFrom",
   "category_details.cancellation_free_days": "cancellationFreeDays",
@@ -323,6 +370,10 @@ const FIELD_LABELS: Record<string, string> = {
   priceZar: "Price",
   venueName: "Venue name",
   venueCapacity: "Venue capacity",
+  minDriverAge: "Minimum driver age",
+  maxGroupSize: "Maximum group size",
+  ticketTiers: "Ticket tiers",
+  hours: "Opening hours",
   ticketsUrl: "Tickets URL",
   bookingUrl: "Booking URL",
   primaryAction: "Main button",
@@ -434,6 +485,7 @@ function CreateTourismContent() {
   const [listingType, setListingType] = useState<TourismListingType>(
     requestedListingType ?? "tourism_business"
   );
+  const steps = listingType === "event" ? EVENT_STEPS : TOURISM_STEPS;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const maxTitleLength = listingType === "event" ? 120 : BUSINESS_TEXT_LIMITS.name;
@@ -562,7 +614,10 @@ function CreateTourismContent() {
   /* ── Derived ─────────────────────────────────────────────── */
   const {
     save: saveDraft,
+    saveWaiting,
+    noteForm,
     restore: restoreDraft,
+    mergeDraft,
     discard: discardDraft,
     lastSavedAt,
   } = usePostDraftAutosave<CreateTourismDraft>("tourism", user?.id, !isLoading);
@@ -639,13 +694,18 @@ function CreateTourismContent() {
     });
   }, [profile, province, city]);
 
-  // Call and WhatsApp use the account's verified number; without one they stay off.
+  const numberEditor = usePostNumbers();
+  const restoreNumbers = numberEditor.restore;
   const verifiedPhone = profile?.phone?.trim() ?? "";
   const activeContactMethods = contactMethods.filter(
     (method) => verifiedPhone || (method !== "call" && method !== "whatsapp")
   );
-  const phone = activeContactMethods.includes("call") ? verifiedPhone : "";
-  const whatsapp = activeContactMethods.includes("whatsapp") ? verifiedPhone : "";
+  const phone = activeContactMethods.includes("call")
+    ? numberEditor.numbers.phone.trim() || verifiedPhone
+    : "";
+  const whatsapp = activeContactMethods.includes("whatsapp")
+    ? numberEditor.numbers.whatsapp.trim() || verifiedPhone
+    : "";
   // Stays and activities offer Book now first; events offer Buy tickets first
   // (a tickets link is kept only for a paid event).
   const mainActionArea = listingType === "event" ? "events" : "tourism";
@@ -653,6 +713,7 @@ function CreateTourismContent() {
     contactMethods: activeContactMethods,
     website,
     bookingUrl: listingType === "event" ? "" : bookingUrl,
+    paidEntry: Number(priceZar) > 0,
     ticketsUrl: listingType === "event" && Number(priceZar) > 0 ? ticketsUrl : "",
   };
 
@@ -666,23 +727,25 @@ function CreateTourismContent() {
     void Promise.resolve(restoreDraft()).then((draft) => {
       if (!draft || draftAppliedRef.current) return;
       draftAppliedRef.current = true;
-      const d = draft.data;
+      const savedType = draft.data.listingType;
       // An explicit route (for example ?type=event) never receives answers from a
       // draft of the other listing type.
-      if (requestedListingType && d.listingType && d.listingType !== requestedListingType) {
+      if (requestedListingType && savedType && savedType !== requestedListingType) {
         toast({
           title: "You have another unfinished draft",
           description:
-            d.listingType === "event"
+            savedType === "event"
               ? "Your unfinished event draft will be replaced as you fill in this form."
               : "Your unfinished stay, experience or attraction draft will be replaced as you fill in this form.",
         });
+        saveWaiting();
         return;
       }
       // A late restore fills only what is still empty: never text already typed.
       const keep = (saved: string) => (current: string) => current || saved;
       const apply = () => {
-        setStep(draft.step);
+        const d = mergeDraft(draft.data, LINKED_DRAFT_FIELDS);
+        setStep(Math.max(0, Math.min(draft.step ?? 0, TOURISM_STEPS.length - 1)));
         if (d.listingType && !requestedListingType)
           setListingType(d.listingType as TourismListingType);
         if (d.title) setTitle(keep(d.title));
@@ -711,7 +774,14 @@ function CreateTourismContent() {
         if (d.languagesSpoken) setLanguagesSpoken(keep(d.languagesSpoken));
         if (d.cancellationPolicy) setCancellationPolicy(keep(d.cancellationPolicy));
         if (d.bookingUrl) setBookingUrl(keep(d.bookingUrl));
-        if (d.mainAction) setMainAction({ ...EMPTY_MAIN_ACTION, ...d.mainAction });
+        if (d.mainAction) {
+          const saved = { ...EMPTY_MAIN_ACTION, ...d.mainAction };
+          setMainAction(
+            (requestedListingType ?? d.listingType) === "event" && !(Number(d.priceZar) > 0)
+              ? withoutTickets(saved)
+              : saved
+          );
+        }
         if (d.petsAllowed) setPetsAllowed(d.petsAllowed);
         if (d.smokingAllowed) setSmokingAllowed(d.smokingAllowed);
         if (d.treatmentTypes?.length) setTreatmentTypes(d.treatmentTypes);
@@ -732,6 +802,8 @@ function CreateTourismContent() {
         if (d.minDriverAge) setMinDriverAge(keep(d.minDriverAge));
         if (d.insuranceIncluded) setInsuranceIncluded(d.insuranceIncluded);
         if (d.gpsAvailable) setGpsAvailable(d.gpsAvailable);
+        if (d.hoursDraft) setHoursDraft(d.hoursDraft);
+        if (d.entryChoice) setEntryChoice(d.entryChoice);
         if (d.hoursMonFri) setHoursMonFri(keep(d.hoursMonFri));
         if (d.hoursSat) setHoursSat(keep(d.hoursSat));
         if (d.hoursSun) setHoursSun(keep(d.hoursSun));
@@ -767,6 +839,7 @@ function CreateTourismContent() {
         if (d.meetingPoint) setMeetingPoint(keep(d.meetingPoint));
         if (d.pickupAreas) setPickupAreas(keep(d.pickupAreas));
         if (d.contactMethods?.length) setContactMethods(d.contactMethods);
+        restoreNumbers(d);
         if (d.website) setWebsite(keep(d.website));
         if (d.socialFacebook) setSocialFacebook(keep(d.socialFacebook));
         if (d.socialInstagram) setSocialInstagram(keep(d.socialInstagram));
@@ -776,13 +849,23 @@ function CreateTourismContent() {
         if (d.mapDirections) setMapDirections(keep(d.mapDirections));
         if (d.businessId) setBusinessId(keep(d.businessId));
       };
-      queueMicrotask(() => setDraftOffer({ savedAt: draft.savedAt, title: d.title, apply }));
+      queueMicrotask(() =>
+        setDraftOffer({ savedAt: draft.savedAt, title: draft.data.title, apply })
+      );
     });
-  }, [user?.id, isLoading, restoreDraft, requestedListingType, toast]);
+  }, [
+    user?.id,
+    isLoading,
+    restoreDraft,
+    mergeDraft,
+    saveWaiting,
+    requestedListingType,
+    toast,
+    restoreNumbers,
+  ]);
 
   // Auto-save draft
   useEffect(() => {
-    if (!user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     const draftData: CreateTourismDraft = {
       listingType,
       title,
@@ -866,10 +949,13 @@ function CreateTourismContent() {
       meetingPoint,
       pickupAreas,
       contactMethods,
-      // Call and WhatsApp use the verified account number; nothing typed to keep.
+
       phone: "",
       whatsapp: "",
+      postNumbers: numberEditor.numbers,
       website,
+      hoursDraft,
+      entryChoice,
       hoursMonFri,
       hoursSat,
       hoursSun,
@@ -882,6 +968,11 @@ function CreateTourismContent() {
       businessId,
     };
 
+    noteForm(draftData, {
+      province: [profile?.location_province],
+      city: [profile?.location_city],
+    });
+    if (!user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     // The hook writes after a pause in typing and then shows "Saved", so a
     // key press redraws this form once.
     saveDraft(step, draftData);
@@ -892,6 +983,9 @@ function CreateTourismContent() {
     submitSucceeded,
     draftOffer,
     saveDraft,
+    noteForm,
+    profile?.location_province,
+    profile?.location_city,
     step,
     listingType,
     title,
@@ -973,6 +1067,8 @@ function CreateTourismContent() {
     pickupAreas,
     contactMethods,
     website,
+    hoursDraft,
+    entryChoice,
     hoursMonFri,
     hoursSat,
     hoursSun,
@@ -981,6 +1077,7 @@ function CreateTourismContent() {
     socialTwitter,
     socialTiktok,
     socialYoutube,
+    numberEditor.numbers,
     mapDirections,
     businessId,
   ]);
@@ -1014,19 +1111,21 @@ function CreateTourismContent() {
         "openingHours",
         "numberOfRooms",
         "cancellationFreeDays",
-        "bookingUrl",
+
         "startDate",
         "endDate",
         "doorsOpen",
         "priceZar",
         "venueCapacity",
-        "ticketsUrl",
+
         "refundDays",
       ],
       [
         "province",
         "city",
         "contactMethods",
+        "bookingUrl",
+        "ticketsUrl",
         "website",
         "mapDirections",
         "socialFacebook",
@@ -1042,8 +1141,7 @@ function CreateTourismContent() {
     if (!targetId) return;
     requestAnimationFrame(() => {
       const el = document.getElementById(targetId);
-      // A field folded under "More details (optional)" is opened first.
-      el?.closest("details")?.setAttribute("open", "");
+
       el?.focus();
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
@@ -1060,7 +1158,7 @@ function CreateTourismContent() {
     const hasAddress = Boolean(locationAddress.trim());
     const showAddress = hasAddress && publishAddress;
     if (fieldGroup === "D" || fieldGroup === "F") {
-      return hasAddress
+      return hasAddress || mapDirections.trim()
         ? {
             version: 2,
             methods: ["visit", "online"],
@@ -1165,6 +1263,18 @@ function CreateTourismContent() {
         (isVideoPreparing(videoFiles[0]) || needsServerCover(videoFiles[0]) ? 1 : 0)
     );
 
+    if (
+      targetStep === 1 &&
+      listingType === "event" &&
+      entryChoice === "paid" &&
+      Number(priceZar) === 0
+    ) {
+      errors.priceZar = "Enter a paid price above R0 or choose free entry.";
+    }
+    if (targetStep === 1 && listingType === "event" && Number(priceZar) > 0) {
+      const problem = ticketTierProblem(ticketTiers);
+      if (problem) errors.ticketTiers = problem;
+    }
     // Plan-based media limits
     if (targetStep === 3) {
       if (photoFiles.length > maxPhotos) {
@@ -1180,11 +1290,62 @@ function CreateTourismContent() {
     }
 
     if (targetStep === 2) {
+      const hoursError =
+        listingType === "tourism_business" &&
+        weeklyHours &&
+        hoursProblem(Object.values(hoursDraft));
+      if (hoursError) errors.hours = hoursError;
+      const numberError = numberEditor.error(activeContactMethods);
+      if (numberError) errors.contactMethods = numberError;
       const found = mainActionErrors(mainActionArea, mainAction, mainActionChannels);
       if (found.primary_action) errors.primaryAction = found.primary_action;
     }
 
     return errors;
+  }
+
+  /** Use the same normalized links and optional answers for the preview and submission. */
+  function buildEventDetails() {
+    const eventDetails: Record<string, unknown> = {};
+    if (eventType) eventDetails.event_type = eventType;
+    if (venueName) eventDetails.venue_name = venueName;
+    if (venueCapacity) eventDetails.venue_capacity = Number(venueCapacity);
+    if (Number(priceZar) > 0 && ticketTiers.length) eventDetails.ticket_tiers = ticketTiers;
+    if (Number(priceZar) > 0 && ticketsUrl.trim())
+      eventDetails.tickets_url = normalizeUserEnteredUrl(ticketsUrl);
+    if (ageRestriction) eventDetails.age_restriction = ageRestriction;
+    if (doorsOpen) eventDetails.doors_open = doorsOpen;
+    if (Number(priceZar) > 0) Object.assign(eventDetails, buildPaidEntryDetails());
+    if (lineup) eventDetails.lineup = lineup;
+    eventDetails.parking_available = parkingAvailable || undefined;
+    if (eventAccessibility.length) eventDetails.accessibility = eventAccessibility;
+    eventDetails.food_drinks_available = foodDrinksAvailable || undefined;
+    if (bringYourOwn) eventDetails.bring_your_own = bringYourOwn;
+
+    // SA event additions
+    if (mainAction.actionOrder) eventDetails.action_order = mainAction.actionOrder;
+    if (mainAction.primaryAction) eventDetails.primary_action = mainAction.primaryAction;
+    if (rainPolicy) eventDetails.rain_policy = rainPolicy;
+    if (Number(priceZar) > 0 && earlyBirdDeadline)
+      eventDetails.early_bird_deadline = earlyBirdDeadline;
+
+    // Links shown on the event page
+    if (website.trim()) eventDetails.website = normalizeUserEnteredUrl(website);
+    if (mapDirections.trim()) eventDetails.map_directions = normalizeUserEnteredUrl(mapDirections);
+    const eventSocialLinks = Object.fromEntries(
+      Object.entries({
+        facebook: socialFacebook,
+        instagram: socialInstagram,
+        twitter: socialTwitter,
+        tiktok: socialTiktok,
+        youtube: socialYoutube,
+      })
+        .map(([key, value]) => [key, normalizeUserEnteredUrl(value)] as const)
+        .filter(([, value]) => value.length > 0)
+    );
+    if (Object.keys(eventSocialLinks).length > 0) eventDetails.social_links = eventSocialLinks;
+
+    return eventDetails;
   }
 
   /** Paid events only: where tickets are sold, door payment and refunds. */
@@ -1205,6 +1366,8 @@ function CreateTourismContent() {
     const group = TOURISM_SUBCATEGORY_FIELD_GROUPS[subcategory] ?? "";
     const categoryDetails: Record<string, unknown> = {};
     if (subcategory) categoryDetails.subcategory = subcategory;
+    if (group === "C" && joinMethods.includes("meeting_point"))
+      categoryDetails.meeting_point = meetingPoint.trim();
 
     // Group A/B: Accommodation & Spa
     if (group === "A" || group === "B") {
@@ -1225,8 +1388,10 @@ function CreateTourismContent() {
       if (activityTypes.length) categoryDetails.activity_types = activityTypes;
       if (tourDuration) categoryDetails.tour_duration = tourDuration;
       if (maxGroupSize) categoryDetails.max_group_size = Number(maxGroupSize);
-      if (difficultyLevel) categoryDetails.difficulty_level = difficultyLevel;
-      categoryDetails.equipment_provided = equipmentProvided || undefined;
+      if (subcategory === "adventure_activities") {
+        if (difficultyLevel) categoryDetails.difficulty_level = difficultyLevel;
+        categoryDetails.equipment_provided = equipmentProvided || undefined;
+      }
       if (whatsIncluded) categoryDetails.whats_included = whatsIncluded;
       if (tourismAgeRestriction) categoryDetails.age_restriction = tourismAgeRestriction;
     }
@@ -1266,7 +1431,7 @@ function CreateTourismContent() {
     // Shared fields: "From R___ per night / person / unit / entry fee"
     if (Number(priceFrom) > 0) {
       categoryDetails.price_from_cents = Math.round(Number(priceFrom) * 100);
-      categoryDetails.price_unit = priceUnit || defaultPriceUnit(group);
+      categoryDetails.price_unit = activeUnit;
     }
     if (backupUtilities.length) categoryDetails.backup_utilities = backupUtilities;
     if (amenities.length && group !== "D" && group !== "F") {
@@ -1279,14 +1444,17 @@ function CreateTourismContent() {
     }
     if (bookingUrl) categoryDetails.booking_url = normalizeUserEnteredUrl(bookingUrl);
     // The server keeps the main button only when it can work (see main-action.ts).
+    if (mainAction.actionOrder) categoryDetails.action_order = mainAction.actionOrder;
     if (mainAction.primaryAction) categoryDetails.primary_action = mainAction.primaryAction;
 
     // SA tourism additions
-    if (tgcsaGrading) categoryDetails.tgcsa_grading = tgcsaGrading;
-    if (minimumStayNights) categoryDetails.minimum_stay_nights = Number(minimumStayNights);
-    if (childPolicy) categoryDetails.child_policy = childPolicy;
-    if (seasonalPricing) categoryDetails.seasonal_pricing = seasonalPricing;
-    if (nearbyAttractions) categoryDetails.nearby_attractions = nearbyAttractions;
+    if (group === "A" || group === "B") {
+      if (tgcsaGrading) categoryDetails.tgcsa_grading = tgcsaGrading;
+      if (minimumStayNights) categoryDetails.minimum_stay_nights = Number(minimumStayNights);
+      if (childPolicy) categoryDetails.child_policy = childPolicy;
+      if (seasonalPricing) categoryDetails.seasonal_pricing = seasonalPricing;
+      if (nearbyAttractions) categoryDetails.nearby_attractions = nearbyAttractions;
+    }
 
     return categoryDetails;
   }
@@ -1304,7 +1472,7 @@ function CreateTourismContent() {
       setFieldErrors(stepErrors[firstInvalidStep]);
       const count = Object.keys(stepErrors[firstInvalidStep]).length;
       setFormError(
-        `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${firstInvalidStep + 1} \u2014 ${STEPS[firstInvalidStep].label}.`
+        `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${firstInvalidStep + 1} \u2014 ${steps[firstInvalidStep].label}.`
       );
       focusFirstError(stepErrors[firstInvalidStep], firstInvalidStep);
       return;
@@ -1454,19 +1622,13 @@ function CreateTourismContent() {
           phone: phone || undefined,
           whatsapp: whatsapp || undefined,
           website: normalizedWebsite,
-          map_directions:
-            locationAddress.trim() && publishAddress && mapDirections.trim()
-              ? normalizeUserEnteredUrl(mapDirections)
-              : undefined,
+          map_directions: mapDirections.trim() ? normalizeUserEnteredUrl(mapDirections) : undefined,
           social_links: Object.keys(socialLinks).length > 0 ? socialLinks : undefined,
           // Stays and attractions have no weekly hours (see weeklyHours).
           operating_hours:
             weeklyHours && Object.keys(operatingHours).length > 0 ? operatingHours : undefined,
           category_details: {
             ...categoryDetails,
-            ...(fieldGroup === "C" && joinMethods.includes("meeting_point")
-              ? { meeting_point: meetingPoint.trim() }
-              : {}),
             customer_access: buildTourismAccess(),
           },
           contact_methods: businessContactMethods,
@@ -1479,7 +1641,12 @@ function CreateTourismContent() {
         const res = await fetch("/api/businesses", {
           method: "POST",
           headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ ...body, ...postFields() }),
+          body: JSON.stringify({
+            ...body,
+            publicPin: Boolean(mapDirections.trim()),
+            postNumbers: numberEditor.numbers,
+            ...postFields(),
+          }),
         });
         // The new post's id, for the Submitted screen's link (read from a copy of the answer).
         if (res.ok) setSubmittedId(await createdPostId(res));
@@ -1526,7 +1693,7 @@ function CreateTourismContent() {
               const errors = { images: message };
               setStep(3);
               setFieldErrors(errors);
-              setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+              setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
               focusFirstError(errors, 3);
               return;
             }
@@ -1534,7 +1701,7 @@ function CreateTourismContent() {
               const errors = { videos: message };
               setStep(3);
               setFieldErrors(errors);
-              setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+              setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
               focusFirstError(errors, 3);
               return;
             }
@@ -1550,7 +1717,7 @@ function CreateTourismContent() {
           setFieldErrors(normalizedFieldErrors);
           setFormError(
             count > 0
-              ? `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${targetStep + 1} \u2014 ${STEPS[targetStep].label}.`
+              ? `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${targetStep + 1} \u2014 ${steps[targetStep].label}.`
               : normalized.formError
           );
           if (count > 0) {
@@ -1563,44 +1730,7 @@ function CreateTourismContent() {
         setSubmitProgress("Saving event...");
         setUploadStatuses((c) => ({ ...c, saving: "uploading" }));
 
-        const eventDetails: Record<string, unknown> = {};
-        if (eventType) eventDetails.event_type = eventType;
-        if (venueName) eventDetails.venue_name = venueName;
-        if (venueCapacity) eventDetails.venue_capacity = Number(venueCapacity);
-        if (Number(priceZar) > 0 && ticketTiers.length) eventDetails.ticket_tiers = ticketTiers;
-        if (Number(priceZar) > 0 && ticketsUrl.trim())
-          eventDetails.tickets_url = normalizeUserEnteredUrl(ticketsUrl);
-        if (ageRestriction) eventDetails.age_restriction = ageRestriction;
-        if (doorsOpen) eventDetails.doors_open = doorsOpen;
-        if (Number(priceZar) > 0) Object.assign(eventDetails, buildPaidEntryDetails());
-        if (lineup) eventDetails.lineup = lineup;
-        eventDetails.parking_available = parkingAvailable || undefined;
-        if (eventAccessibility.length) eventDetails.accessibility = eventAccessibility;
-        eventDetails.food_drinks_available = foodDrinksAvailable || undefined;
-        if (bringYourOwn) eventDetails.bring_your_own = bringYourOwn;
-
-        // SA event additions
-        if (mainAction.primaryAction) eventDetails.primary_action = mainAction.primaryAction;
-        if (rainPolicy) eventDetails.rain_policy = rainPolicy;
-        if (earlyBirdDeadline) eventDetails.early_bird_deadline = earlyBirdDeadline;
-
-        // Links shown on the event page
-        if (website.trim()) eventDetails.website = normalizeUserEnteredUrl(website);
-        if (mapDirections.trim())
-          eventDetails.map_directions = normalizeUserEnteredUrl(mapDirections);
-        const eventSocialLinks = Object.fromEntries(
-          Object.entries({
-            facebook: socialFacebook,
-            instagram: socialInstagram,
-            twitter: socialTwitter,
-            tiktok: socialTiktok,
-            youtube: socialYoutube,
-          })
-            .map(([key, value]) => [key, normalizeUserEnteredUrl(value)] as const)
-            .filter(([, value]) => value.length > 0)
-        );
-        if (Object.keys(eventSocialLinks).length > 0) eventDetails.social_links = eventSocialLinks;
-
+        const eventDetails = buildEventDetails();
         const body = {
           title: title.trim(),
           description: description.trim(),
@@ -1623,7 +1753,7 @@ function CreateTourismContent() {
           focal_x: focalPoint.x,
           focal_y: focalPoint.y,
           start_date: startDate ? eventTimeToIso(startDate) : undefined,
-          end_date: endDate ? eventTimeToIso(endDate, true) : undefined,
+          end_date: eventEndIso(startDate, endDate) || undefined,
           business_id: businessId || undefined,
           event_details: Object.keys(eventDetails).length > 0 ? eventDetails : undefined,
           termsAccepted,
@@ -1635,7 +1765,12 @@ function CreateTourismContent() {
         const res = await fetch("/api/promotions", {
           method: "POST",
           headers: withCsrfHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ ...body, ...postFields() }),
+          body: JSON.stringify({
+            ...body,
+            publicPin: Boolean(mapDirections.trim()),
+            postNumbers: numberEditor.numbers,
+            ...postFields(),
+          }),
         });
         // The new post's id, for the Submitted screen's link (read from a copy of the answer).
         if (res.ok) setSubmittedId(await createdPostId(res));
@@ -1682,7 +1817,7 @@ function CreateTourismContent() {
               const errors = { images: message };
               setStep(3);
               setFieldErrors(errors);
-              setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+              setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
               focusFirstError(errors, 3);
               return;
             }
@@ -1690,7 +1825,7 @@ function CreateTourismContent() {
               const errors = { videos: message };
               setStep(3);
               setFieldErrors(errors);
-              setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+              setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
               focusFirstError(errors, 3);
               return;
             }
@@ -1706,7 +1841,7 @@ function CreateTourismContent() {
           setFieldErrors(normalizedFieldErrors);
           setFormError(
             count > 0
-              ? `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${targetStep + 1} \u2014 ${STEPS[targetStep].label}.`
+              ? `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${targetStep + 1} \u2014 ${steps[targetStep].label}.`
               : normalized.formError
           );
           if (count > 0) {
@@ -1726,7 +1861,7 @@ function CreateTourismContent() {
         const errors = { video_thumbnail: error.message };
         setStep(3);
         setFieldErrors((current) => ({ ...current, ...errors }));
-        setFormError(`Please fix 1 field on Step 4 — ${STEPS[3].label}.`);
+        setFormError(`Please fix 1 field on Step 4 — ${steps[3].label}.`);
         focusFirstError(errors, 3);
         return;
       }
@@ -1759,6 +1894,9 @@ function CreateTourismContent() {
     setDescription("");
     resetTourismSpecificFields();
     setEventType("");
+    setEntryChoice("");
+    paidPriceRef.current = "";
+    setMainAction(EMPTY_MAIN_ACTION);
     setStartDate("");
     setEndDate("");
     setPriceZar("");
@@ -1786,6 +1924,7 @@ function CreateTourismContent() {
     setLocationAddress("");
     setContactMethods(DEFAULT_CONTACT_METHODS);
     setPublishAddress(false);
+    restoreNumbers({});
     setWebsite("");
     setSocialFacebook("");
     setSocialInstagram("");
@@ -1806,6 +1945,7 @@ function CreateTourismContent() {
 
   function resetTourismSpecificFields() {
     setSubcategory("");
+    setPriceUnit("");
     setNumberOfRooms("");
     setAccommodationTypes([]);
     setCheckInTime("");
@@ -1840,14 +1980,6 @@ function CreateTourismContent() {
 
   function renderPreview() {
     if (listingType === "tourism_business") {
-      if (photoFiles.length === 0 && videoFiles.length === 0 && logoFiles.length === 0) {
-        return null;
-      }
-    } else if (photoFiles.length === 0 && videoFiles.length === 0) {
-      return null;
-    }
-
-    if (listingType === "tourism_business") {
       const socialLinks = Object.fromEntries(
         Object.entries({
           facebook: socialFacebook,
@@ -1855,7 +1987,9 @@ function CreateTourismContent() {
           twitter: socialTwitter,
           tiktok: socialTiktok,
           youtube: socialYoutube,
-        }).filter(([, v]) => v.trim().length > 0)
+        })
+          .map(([key, value]) => [key, normalizeUserEnteredUrl(value)] as const)
+          .filter(([, v]) => v.length > 0)
       );
       const operatingHours: Record<string, string> = {};
       if (hoursMonFri) operatingHours.Mon_Fri = hoursMonFri;
@@ -1864,7 +1998,11 @@ function CreateTourismContent() {
 
       // Mirror what the submit body stores so the preview shows the
       // category-specific details exactly as the live listing will.
-      const categoryDetails = buildTourismCategoryDetails();
+      const categoryDetails = {
+        ...buildTourismCategoryDetails(),
+        contact_methods: activeContactMethods,
+        customer_access: buildTourismAccess(),
+      };
 
       const previewBusiness: BusinessDetailRecord = {
         id: "preview-tourism",
@@ -1894,10 +2032,9 @@ function CreateTourismContent() {
         location_address: publishAddress ? locationAddress || null : null,
         phone: phone || null,
         whatsapp: whatsapp || null,
-        website: website || null,
+        website: normalizeUserEnteredUrl(website) || null,
         store_number: null,
-        map_directions:
-          locationAddress.trim() && publishAddress ? mapDirections.trim() || null : null,
+        map_directions: normalizeUserEnteredUrl(mapDirections) || null,
         business_details: {
           type: "standalone_shop" as const,
           street_address: publishAddress ? locationAddress || "" : "",
@@ -1912,15 +2049,17 @@ function CreateTourismContent() {
             <Eye className="h-4 w-4" />
             Listing preview
           </div>
-          <BusinessLayoutRouter
-            business={previewBusiness}
-            trustLevel={null}
-            ownerProfile={{ display_name: "You" }}
-            promotions={[]}
-            showPromotions={false}
-            showPublicActions={false}
-            layoutMode="review"
-          />
+          <ProfilePreview>
+            <BusinessLayoutRouter
+              business={previewBusiness}
+              trustLevel={null}
+              ownerProfile={{ display_name: "You" }}
+              promotions={[]}
+              showPromotions={false}
+              showPublicActions={false}
+              layoutMode="review"
+            />
+          </ProfilePreview>
         </div>
       );
     }
@@ -1928,41 +2067,9 @@ function CreateTourismContent() {
     // Event preview
     const numericPrice = priceZar ? parseFloat(priceZar) : NaN;
     const priceCents =
-      !Number.isNaN(numericPrice) && numericPrice > 0 ? Math.round(numericPrice * 100) : null;
-    const cardMediaUrl = previewVideoUrls[0] || photoPreviewUrls[0];
-    const cardPosterUrl = videoThumbnailUrl || photoPreviewUrls[0] || undefined;
+      !Number.isNaN(numericPrice) && numericPrice >= 0 ? Math.round(numericPrice * 100) : null;
 
-    // Mirror the submit body so the preview shows event details exactly as
-    // the live listing will.
-    const previewEventDetails: Record<string, unknown> = {};
-    if (eventType) previewEventDetails.event_type = eventType;
-    if (venueName) previewEventDetails.venue_name = venueName;
-    if (venueCapacity) previewEventDetails.venue_capacity = Number(venueCapacity);
-    if (Number(priceZar) > 0 && ticketTiers.length) previewEventDetails.ticket_tiers = ticketTiers;
-    if (Number(priceZar) > 0 && ticketsUrl) previewEventDetails.tickets_url = ticketsUrl;
-    if (ageRestriction) previewEventDetails.age_restriction = ageRestriction;
-    if (doorsOpen) previewEventDetails.doors_open = doorsOpen;
-    if (Number(priceZar) > 0) Object.assign(previewEventDetails, buildPaidEntryDetails());
-    if (lineup) previewEventDetails.lineup = lineup;
-    previewEventDetails.parking_available = parkingAvailable;
-    if (eventAccessibility.length) previewEventDetails.accessibility = eventAccessibility;
-    previewEventDetails.food_drinks_available = foodDrinksAvailable;
-    if (bringYourOwn) previewEventDetails.bring_your_own = bringYourOwn;
-    if (rainPolicy) previewEventDetails.rain_policy = rainPolicy;
-    if (earlyBirdDeadline) previewEventDetails.early_bird_deadline = earlyBirdDeadline;
-    const previewSocialLinks = Object.fromEntries(
-      Object.entries({
-        facebook: socialFacebook,
-        instagram: socialInstagram,
-        twitter: socialTwitter,
-        tiktok: socialTiktok,
-        youtube: socialYoutube,
-      }).filter(([, v]) => v.trim().length > 0)
-    );
-    if (website.trim()) previewEventDetails.website = website.trim();
-    if (mapDirections.trim()) previewEventDetails.map_directions = mapDirections.trim();
-    if (Object.keys(previewSocialLinks).length > 0)
-      previewEventDetails.social_links = previewSocialLinks;
+    const previewEventDetails = buildEventDetails();
 
     const previewPromotion: PromotionDetailRecord = {
       id: "preview-event",
@@ -1985,7 +2092,7 @@ function CreateTourismContent() {
       location_address: locationAddress || null,
       contact_methods: activeContactMethods,
       start_date: startDate ? eventTimeToIso(startDate) : null,
-      end_date: endDate ? eventTimeToIso(endDate, true) : null,
+      end_date: eventEndIso(startDate, endDate) || null,
       boost_until: null,
       featured_until: null,
       view_count: null,
@@ -2005,42 +2112,23 @@ function CreateTourismContent() {
     };
 
     return (
-      <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-4">
+      <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-2 sm:p-4">
         <h3 className="mb-3 flex items-center gap-2 text-base font-semibold text-foreground">
           <Eye className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Event preview
         </h3>
 
-        <div className="mb-4 max-w-[264px]">
-          <PromotionCard
-            id="preview-event"
-            title={title || "Your event title"}
-            price={priceCents}
-            negotiable={negotiable}
-            imageUrl={cardMediaUrl || undefined}
-            posterUrl={cardPosterUrl}
-            isVideo={previewVideoUrls.length > 0}
-            logoUrl={logoPreviewUrl || undefined}
-            province={province || "Province"}
-            city={city || "City"}
-            promotionType="event"
-            createdAt={new Date().toISOString()}
-            startDate={startDate || null}
-            endDate={endDate || null}
-            focalX={focalPoint.x}
-            focalY={focalPoint.y}
+        <ProfilePreview>
+          <PromotionDetailContent
+            promotion={previewPromotion}
+            advertiserProfile={previewAdvertiser}
+            linkedBusiness={null}
+            showContactActions={false}
+            showContactSummary={false}
+            trackView={false}
+            layoutMode="review"
           />
-        </div>
-
-        <PromotionDetailContent
-          promotion={previewPromotion}
-          advertiserProfile={previewAdvertiser}
-          linkedBusiness={null}
-          showContactActions={false}
-          showContactSummary={false}
-          trackView={false}
-          layoutMode="review"
-        />
+        </ProfilePreview>
       </div>
     );
   }
@@ -2050,6 +2138,9 @@ function CreateTourismContent() {
   const fieldGroup = TOURISM_SUBCATEGORY_FIELD_GROUPS[subcategory] ?? "";
   // Stays give check-in and check-out times and attractions one opening-hours
   // line: neither gets the weekly hours grid.
+  const profileCopy = tourismProfile(subcategory);
+  const rates = tourismRates(fieldGroup, subcategory);
+  const activeUnit = rates.find((o) => o.value === priceUnit)?.value ?? rates[0]?.value;
   const weeklyHours = fieldGroup !== "A" && fieldGroup !== "E";
 
   if (submitSucceeded) {
@@ -2087,9 +2178,52 @@ function CreateTourismContent() {
           >
             <form noValidate onSubmit={handleSubmit}>
               <PostFormScaffold
+                fullPreview={step === 3 ? renderPreview() : null}
+                aside={
+                  <CardPreview>
+                    {listingType === "event" ? (
+                      <PromotionCard
+                        id="preview-event"
+                        title={title || "Your event title"}
+                        price={priceZar ? Math.round(Number(priceZar) * 100) : null}
+                        negotiable={negotiable}
+                        imageUrl={previewVideoUrls[0] || photoPreviewUrls[0] || undefined}
+                        posterUrl={videoThumbnailUrl || photoPreviewUrls[0]}
+                        isVideo={previewVideoUrls.length > 0}
+                        logoUrl={logoPreviewUrl || undefined}
+                        province={province || "Province"}
+                        city={city || "City"}
+                        promotionType="event"
+                        createdAt={new Date().toISOString()}
+                        startDate={startDate ? eventTimeToIso(startDate) : null}
+                        endDate={eventEndIso(startDate, endDate) || null}
+                        focalX={focalPoint.x}
+                        focalY={focalPoint.y}
+                      />
+                    ) : (
+                      <BusinessCard
+                        id="preview-tourism"
+                        businessName={title || profileCopy.name}
+                        businessType="standalone_shop"
+                        category="tourism_hospitality"
+                        subcategory={subcategory || null}
+                        coverPhoto={photoPreviewUrls[0]}
+                        coverVideo={previewVideoUrls[0]}
+                        videoThumbnail={videoThumbnailUrl}
+                        logoUrl={logoPreviewUrl}
+                        province={province || "Province"}
+                        city={city || "City"}
+                        focalX={focalPoint.x}
+                        focalY={focalPoint.y}
+                      />
+                    )}
+                  </CardPreview>
+                }
                 title={
                   listingType === "tourism_business"
-                    ? "List a stay or experience"
+                    ? subcategory
+                      ? "Create a tourism profile"
+                      : "List a stay or experience"
                     : "Create an event"
                 }
                 description="Required fields are marked."
@@ -2100,6 +2234,7 @@ function CreateTourismContent() {
                 ]}
                 badgeLabel="Tourism & Events"
                 area="tourism"
+                waitingForDraft={draftOffer !== null}
                 notice={
                   draftOffer ? (
                     <PostDraftResumePrompt
@@ -2115,19 +2250,7 @@ function CreateTourismContent() {
                     />
                   ) : undefined
                 }
-                steps={STEPS.map((s, i) =>
-                  listingType === "event"
-                    ? {
-                        ...s,
-                        label: [
-                          "About your event",
-                          "When, where & entry",
-                          "Contact & visitor information",
-                          "Photos & review",
-                        ][i],
-                      }
-                    : s
-                )}
+                steps={steps}
                 onStepChange={setStep}
                 onFieldError={(key) => focusFirstError({ [key]: fieldErrors[key] })}
                 currentStep={step}
@@ -2135,9 +2258,9 @@ function CreateTourismContent() {
                 fieldErrors={fieldErrors}
                 fieldLabels={FIELD_LABELS}
                 errorStepLabel={
-                  formError ? `Step ${step + 1} \u2014 ${STEPS[step].label}` : undefined
+                  formError ? `Step ${step + 1} \u2014 ${steps[step].label}` : undefined
                 }
-                stepHasErrors={STEPS.map((_, i) =>
+                stepHasErrors={steps.map((_, i) =>
                   // Only flag steps after a validation attempt has surfaced
                   // errors — never show red on a pristine form.
                   Object.keys(fieldErrors).some((key) => getStepForFieldKey(key) === i)
@@ -2186,7 +2309,7 @@ function CreateTourismContent() {
 
                     <PostFormFooter
                       currentStep={step}
-                      totalSteps={STEPS.length}
+                      totalSteps={steps.length}
                       onBack={() => {
                         clearErrors();
                         setStep((s) => Math.max(s - 1, 0));
@@ -2206,14 +2329,14 @@ function CreateTourismContent() {
                             setFieldErrors((c) => ({ ...c, ...errors }));
                             const count = Object.keys(errors).length;
                             setFormError(
-                              `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${i + 1} \u2014 ${STEPS[i].label}.`
+                              `Please fix ${count} field${count > 1 ? "s" : ""} on Step ${i + 1} \u2014 ${steps[i].label}.`
                             );
                             focusFirstError(errors, i);
                             return;
                           }
                         }
                         clearErrors();
-                        setStep((s) => Math.min(s + 1, STEPS.length - 1));
+                        setStep((s) => Math.min(s + 1, steps.length - 1));
                         requestAnimationFrame(() => {
                           document
                             .getElementById("post-form-top")
@@ -2230,12 +2353,62 @@ function CreateTourismContent() {
                 {/* ── Step 0: Type & Basics ── */}
                 {step === 0 && (
                   <div className="space-y-6">
+                    {/* Subcategory (tourism business) */}
+                    {listingType === "tourism_business" && (
+                      <div className="space-y-2">
+                        <Label htmlFor="subcategory">Tourism category *</Label>
+                        <PostSelect
+                          id="subcategory"
+                          value={subcategory}
+                          onChange={(e) => {
+                            setSubcategory(e.target.value);
+                            setPriceUnit("");
+                            setPriceFrom("");
+                            clearErrors("subcategory");
+                          }}
+                          className={SELECT_CLASS}
+                          aria-label="Tourism category"
+                        >
+                          <option value="">Select a category...</option>
+                          <TourismCategoryOptions />
+                        </PostSelect>
+                        {fieldErrors.subcategory && (
+                          <p className="inline-form-error">{fieldErrors.subcategory}</p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Event type (event) */}
+                    {listingType === "event" && (
+                      <div className="space-y-2">
+                        <Label htmlFor="eventType">Event category *</Label>
+                        <PostSelect
+                          id="eventType"
+                          value={eventType}
+                          onChange={(e) => {
+                            setEventType(e.target.value);
+                            clearErrors("eventType");
+                          }}
+                          className={SELECT_CLASS}
+                          aria-label="Event category"
+                        >
+                          <option value="">Select an event type...</option>
+                          {EVENT_TYPES.map((t) => (
+                            <option key={t.value} value={t.value}>
+                              {t.label}
+                            </option>
+                          ))}
+                        </PostSelect>
+                        {fieldErrors.eventType && (
+                          <p className="inline-form-error">{fieldErrors.eventType}</p>
+                        )}
+                      </div>
+                    )}
                     {/* Title */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="title">
-                          {listingType === "event" ? "Event name" : "Name of your stay or activity"}{" "}
-                          *
+                          {listingType === "event" ? "Event name" : profileCopy.name} *
                         </Label>
                         <span className="text-xs text-muted-foreground" aria-hidden="true">
                           {title.length}/{maxTitleLength}
@@ -2255,7 +2428,7 @@ function CreateTourismContent() {
                         placeholder={
                           listingType === "event"
                             ? "e.g. Cape Town Jazz Festival 2026"
-                            : "e.g. Kruger Sunset Lodge"
+                            : `e.g. ${profileCopy.example}`
                         }
                         aria-invalid={!!fieldErrors.title}
                         aria-describedby={`title-length${fieldErrors.title ? " title-error" : ""}`}
@@ -2290,7 +2463,7 @@ function CreateTourismContent() {
                         placeholder={
                           listingType === "event"
                             ? "Tell people about the event — what to expect, who should attend, highlights..."
-                            : "Describe your accommodation, services, what makes it special..."
+                            : profileCopy.description
                         }
                         aria-invalid={!!fieldErrors.description}
                         aria-describedby={`description-length${fieldErrors.description ? " description-error" : ""}`}
@@ -2301,91 +2474,17 @@ function CreateTourismContent() {
                         </p>
                       )}
                     </div>
-
-                    {/* Subcategory (tourism business) */}
-                    {listingType === "tourism_business" && (
-                      <div className="space-y-2">
-                        <Label htmlFor="subcategory">Tourism category *</Label>
-                        <PostSelect
-                          id="subcategory"
-                          value={subcategory}
-                          onChange={(e) => {
-                            setSubcategory(e.target.value);
-                            clearErrors("subcategory");
-                          }}
-                          className={SELECT_CLASS}
-                          aria-label="Tourism category"
-                        >
-                          <option value="">Select a category...</option>
-                          {[
-                            [
-                              "Accommodation",
-                              [
-                                "hotel_resort",
-                                "guest_house_bnb",
-                                "lodge_game_lodge",
-                                "backpackers_hostel",
-                                "self_catering",
-                                "campground_caravan",
-                              ],
-                            ],
-                            [
-                              "Tours & Experiences",
-                              ["tour_operator", "safari_wildlife", "adventure_activities"],
-                            ],
-                            ["Attractions", ["cultural_heritage", "tourist_attraction"]],
-                            ["Travel Services", ["travel_agency", "car_rental_tourism"]],
-                            ["Wellness Retreats", ["spa_wellness_retreat"]],
-                          ].map(([label, values]) => (
-                            <optgroup key={label as string} label={label as string}>
-                              {TOURISM_SUBCATEGORIES.filter((s) =>
-                                (values as string[]).includes(s.value)
-                              ).map((s) => (
-                                <option key={s.value} value={s.value}>
-                                  {s.label}
-                                </option>
-                              ))}
-                            </optgroup>
-                          ))}
-                        </PostSelect>
-                        {fieldErrors.subcategory && (
-                          <p className="inline-form-error">{fieldErrors.subcategory}</p>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Event type (event) */}
-                    {listingType === "event" && (
-                      <div className="space-y-2">
-                        <Label htmlFor="eventType">Event category *</Label>
-                        <PostSelect
-                          id="eventType"
-                          value={eventType}
-                          onChange={(e) => {
-                            setEventType(e.target.value);
-                            clearErrors("eventType");
-                          }}
-                          className={SELECT_CLASS}
-                          aria-label="Event category"
-                        >
-                          <option value="">Select an event type...</option>
-                          {EVENT_TYPES.map((t) => (
-                            <option key={t.value} value={t.value}>
-                              {t.label}
-                            </option>
-                          ))}
-                        </PostSelect>
-                        {fieldErrors.eventType && (
-                          <p className="inline-form-error">{fieldErrors.eventType}</p>
-                        )}
-                      </div>
-                    )}
                   </div>
                 )}
 
                 {/* ── Step 1: Details ── */}
                 {step === 1 && (
                   <div className="space-y-6">
+                    <h3 className="text-lg font-semibold text-link">
+                      {listingType === "event"
+                        ? EVENT_TYPES.find((x) => x.value === eventType)?.label
+                        : TOURISM_SUBCATEGORIES.find((x) => x.value === subcategory)?.label}
+                    </h3>
                     {listingType === "tourism_business" ? (
                       <>
                         {!fieldGroup && (
@@ -2421,10 +2520,10 @@ function CreateTourismContent() {
                                   id="priceUnit"
                                   aria-label="Price is"
                                   className={`${SELECT_CLASS} w-auto`}
-                                  value={priceUnit || defaultPriceUnit(fieldGroup)}
+                                  value={activeUnit}
                                   onChange={(e) => setPriceUnit(e.target.value)}
                                 >
-                                  {TOURISM_PRICE_UNITS.map((unit) => (
+                                  {rates.map((unit) => (
                                     <option key={unit.value} value={unit.value}>
                                       {unit.label}
                                     </option>
@@ -2472,6 +2571,25 @@ function CreateTourismContent() {
                             {fieldGroup === "E" && (
                               <div className="space-y-2">
                                 <Label htmlFor="openingHours">Opening hours</Label>
+                                <div className="flex flex-wrap gap-2">
+                                  {[
+                                    "Daily 08:00 to 17:00",
+                                    "Daily 09:00 to 18:00",
+                                    "Open 24 hours",
+                                  ].map((range) => (
+                                    <button
+                                      type="button"
+                                      className="min-h-11 rounded-xl border px-3 text-sm"
+                                      key={range}
+                                      onClick={() => {
+                                        setOpeningHours(range);
+                                        clearErrors("openingHours");
+                                      }}
+                                    >
+                                      {range}
+                                    </button>
+                                  ))}
+                                </div>
                                 <Input
                                   id="openingHours"
                                   value={openingHours}
@@ -2492,10 +2610,8 @@ function CreateTourismContent() {
                         )}
 
                         {fieldGroup && (
-                          <details className="rounded-xl border border-border p-4">
-                            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">
-                              More details (optional)
-                            </summary>
+                          <section className="rounded-xl border border-border p-4">
+                            <h3 className="font-semibold">More details (optional)</h3>
                             <div className="mt-4 space-y-6">
                               {/* ── Group A / B: Accommodation & Spa ── */}
                               {(fieldGroup === "A" || fieldGroup === "B") && (
@@ -2711,7 +2827,13 @@ function CreateTourismContent() {
                                       value={maxGroupSize}
                                       onChange={(e) => setMaxGroupSize(e.target.value)}
                                       placeholder="e.g. 12"
+                                      aria-invalid={!!fieldErrors.maxGroupSize}
                                     />
+                                    {fieldErrors.maxGroupSize && (
+                                      <p className="inline-form-error">
+                                        {fieldErrors.maxGroupSize}
+                                      </p>
+                                    )}
                                   </div>
 
                                   {/* Difficulty (adventure only) */}
@@ -2952,7 +3074,13 @@ function CreateTourismContent() {
                                       value={minDriverAge}
                                       onChange={(e) => setMinDriverAge(e.target.value)}
                                       placeholder="e.g. 21"
+                                      aria-invalid={!!fieldErrors.minDriverAge}
                                     />
+                                    {fieldErrors.minDriverAge && (
+                                      <p className="inline-form-error">
+                                        {fieldErrors.minDriverAge}
+                                      </p>
+                                    )}
                                   </div>
 
                                   {/* Toggles */}
@@ -3106,109 +3234,93 @@ function CreateTourismContent() {
                                     </div>
                                   </fieldset>
 
-                                  {/* Booking URL */}
-                                  <div className="space-y-2">
-                                    <Label htmlFor="bookingUrl">Booking link</Label>
-                                    <p className="text-xs text-muted-foreground">
-                                      Direct link where customers can make bookings online.
-                                    </p>
-                                    <Input
-                                      id="bookingUrl"
-                                      type="url"
-                                      value={bookingUrl}
-                                      onChange={(e) => {
-                                        setBookingUrl(e.target.value);
-                                        clearErrors("bookingUrl");
-                                      }}
-                                      placeholder="https://www.booking.com/..."
-                                      aria-invalid={!!fieldErrors.bookingUrl}
-                                    />
-                                    {fieldErrors.bookingUrl && (
-                                      <p className="inline-form-error">{fieldErrors.bookingUrl}</p>
-                                    )}
-                                  </div>
-
                                   {/* SA Tourism additions */}
-                                  <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
-                                    <p className="text-sm font-medium">Place &amp; stay details</p>
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                  {(fieldGroup === "A" || fieldGroup === "B") && (
+                                    <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
+                                      <p className="text-sm font-medium">
+                                        Place &amp; stay details
+                                      </p>
+                                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <div className="space-y-1">
+                                          <Label htmlFor="tgcsaGrading">TGCSA Grading</Label>
+                                          <select
+                                            id="tgcsaGrading"
+                                            aria-label="TGCSA Grading"
+                                            className="w-full rounded-md border border-input px-3 py-2 text-sm text-foreground"
+                                            value={tgcsaGrading}
+                                            onChange={(e) => setTgcsaGrading(e.target.value)}
+                                          >
+                                            <option value="">Select…</option>
+                                            <option value="1_star">1 Star</option>
+                                            <option value="2_star">2 Stars</option>
+                                            <option value="3_star">3 Stars</option>
+                                            <option value="4_star">4 Stars</option>
+                                            <option value="5_star">5 Stars</option>
+                                          </select>
+                                          <p className="text-xs text-muted-foreground">
+                                            Tourism Grading Council SA rating.
+                                          </p>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                          <Label htmlFor="minimumStayNights">Minimum stay</Label>
+                                          <Input
+                                            id="minimumStayNights"
+                                            type="number"
+                                            min={1}
+                                            value={minimumStayNights}
+                                            onChange={(e) => setMinimumStayNights(e.target.value)}
+                                            placeholder="e.g. 2"
+                                          />
+                                          <p className="text-xs text-muted-foreground">Nights</p>
+                                        </div>
+                                      </div>
+
                                       <div className="space-y-1">
-                                        <Label htmlFor="tgcsaGrading">TGCSA Grading</Label>
+                                        <Label htmlFor="childPolicy">Child policy</Label>
                                         <select
-                                          id="tgcsaGrading"
-                                          aria-label="TGCSA Grading"
+                                          id="childPolicy"
+                                          aria-label="Child policy"
                                           className="w-full rounded-md border border-input px-3 py-2 text-sm text-foreground"
-                                          value={tgcsaGrading}
-                                          onChange={(e) => setTgcsaGrading(e.target.value)}
+                                          value={childPolicy}
+                                          onChange={(e) => setChildPolicy(e.target.value)}
                                         >
                                           <option value="">Select…</option>
-                                          <option value="1_star">1 Star</option>
-                                          <option value="2_star">2 Stars</option>
-                                          <option value="3_star">3 Stars</option>
-                                          <option value="4_star">4 Stars</option>
-                                          <option value="5_star">5 Stars</option>
+                                          <option value="children_welcome">Children Welcome</option>
+                                          <option value="children_over_6">Children Over 6</option>
+                                          <option value="children_over_12">Children Over 12</option>
+                                          <option value="adults_only">Adults Only</option>
                                         </select>
-                                        <p className="text-xs text-muted-foreground">
-                                          Tourism Grading Council SA rating.
-                                        </p>
                                       </div>
 
                                       <div className="space-y-1">
-                                        <Label htmlFor="minimumStayNights">Minimum stay</Label>
+                                        <Label htmlFor="nearbyAttractions">
+                                          Nearby attractions
+                                        </Label>
                                         <Input
-                                          id="minimumStayNights"
-                                          type="number"
-                                          min={1}
-                                          value={minimumStayNights}
-                                          onChange={(e) => setMinimumStayNights(e.target.value)}
-                                          placeholder="e.g. 2"
+                                          id="nearbyAttractions"
+                                          value={nearbyAttractions}
+                                          onChange={(e) => setNearbyAttractions(e.target.value)}
+                                          placeholder="e.g. Kruger National Park, Table Mountain"
+                                          maxLength={500}
                                         />
-                                        <p className="text-xs text-muted-foreground">Nights</p>
                                       </div>
-                                    </div>
 
-                                    <div className="space-y-1">
-                                      <Label htmlFor="childPolicy">Child policy</Label>
-                                      <select
-                                        id="childPolicy"
-                                        aria-label="Child policy"
-                                        className="w-full rounded-md border border-input px-3 py-2 text-sm text-foreground"
-                                        value={childPolicy}
-                                        onChange={(e) => setChildPolicy(e.target.value)}
-                                      >
-                                        <option value="">Select…</option>
-                                        <option value="children_welcome">Children Welcome</option>
-                                        <option value="children_over_6">Children Over 6</option>
-                                        <option value="children_over_12">Children Over 12</option>
-                                        <option value="adults_only">Adults Only</option>
-                                      </select>
+                                      <label className="flex items-center gap-2 text-sm">
+                                        <input
+                                          type="checkbox"
+                                          checked={seasonalPricing}
+                                          onChange={(e) => setSeasonalPricing(e.target.checked)}
+                                          className="rounded border-input accent-brand-green-600"
+                                        />
+                                        Has peak / off-peak seasonal pricing
+                                      </label>
                                     </div>
-
-                                    <div className="space-y-1">
-                                      <Label htmlFor="nearbyAttractions">Nearby attractions</Label>
-                                      <Input
-                                        id="nearbyAttractions"
-                                        value={nearbyAttractions}
-                                        onChange={(e) => setNearbyAttractions(e.target.value)}
-                                        placeholder="e.g. Kruger National Park, Table Mountain"
-                                        maxLength={500}
-                                      />
-                                    </div>
-
-                                    <label className="flex items-center gap-2 text-sm">
-                                      <input
-                                        type="checkbox"
-                                        checked={seasonalPricing}
-                                        onChange={(e) => setSeasonalPricing(e.target.checked)}
-                                        className="rounded border-input accent-brand-green-600"
-                                      />
-                                      Has peak / off-peak seasonal pricing
-                                    </label>
-                                  </div>
+                                  )}
                                 </>
                               )}
                             </div>
-                          </details>
+                          </section>
                         )}
                       </>
                     ) : (
@@ -3252,6 +3364,7 @@ function CreateTourismContent() {
                             </p>
                             <Input
                               id="venueName"
+                              maxLength={200}
                               value={venueName}
                               onChange={(e) => setVenueName(e.target.value)}
                               placeholder="e.g. Cape Town Stadium"
@@ -3277,7 +3390,9 @@ function CreateTourismContent() {
                         </div>
 
                         <fieldset className="space-y-2">
-                          <legend className="text-sm font-medium">Entry (Required)</legend>
+                          <legend className="text-sm font-medium">
+                            Entry (Required) · Paid price per {eventPrompts(eventType).unit}
+                          </legend>
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                             <label className="inline-flex min-h-11 items-center gap-2">
                               <input
@@ -3291,8 +3406,15 @@ function CreateTourismContent() {
                                   if (Number(priceZar) > 0) paidPriceRef.current = priceZar;
                                   setEntryChoice("free");
                                   setPriceZar("0");
+                                  setMainAction(withoutTickets);
                                   setNegotiable(false);
-                                  clearErrors("priceZar");
+                                  clearErrors(
+                                    "priceZar",
+                                    "primaryAction",
+                                    "ticketsUrl",
+                                    "refundDays",
+                                    "ticketTiers"
+                                  );
                                 }}
                               />
                               Free
@@ -3322,7 +3444,7 @@ function CreateTourismContent() {
                                   id="priceZar"
                                   type="number"
                                   inputMode="decimal"
-                                  min={0}
+                                  min={0.01}
                                   step="0.01"
                                   className="w-32"
                                   aria-label="Entry price from (R)"
@@ -3344,27 +3466,32 @@ function CreateTourismContent() {
                           (entryChoice === "" && Number(priceZar) > 0)) && (
                           <>
                             {/* Ticket tiers */}
-                            <fieldset className="space-y-3">
+                            <fieldset id="ticket-tiers" tabIndex={-1} className="space-y-3">
                               <legend className="text-sm font-medium">Ticket Tiers</legend>
                               <p className="text-xs text-muted-foreground">
                                 Add pricing tiers (e.g. General, VIP, Early Bird). Up to 10.
                               </p>
+                              {fieldErrors.ticketTiers && (
+                                <p className="inline-form-error">{fieldErrors.ticketTiers}</p>
+                              )}
                               {ticketTiers.map((tier, i) => (
                                 <div key={i} className="flex items-center gap-2">
                                   <Input
+                                    aria-label={`Ticket tier ${i + 1} name`}
                                     value={tier.name}
                                     onChange={(e) => {
                                       const next = [...ticketTiers];
                                       next[i] = { ...next[i], name: e.target.value };
                                       setTicketTiers(next);
                                     }}
+                                    maxLength={80}
                                     placeholder="Tier name (e.g. VIP)"
                                     className="flex-1"
                                   />
                                   <Input
                                     type="number"
                                     min={0}
-                                    step={1}
+                                    step="0.01"
                                     value={
                                       tier.price_cents !== null
                                         ? String(tier.price_cents / 100)
@@ -3379,6 +3506,7 @@ function CreateTourismContent() {
                                       };
                                       setTicketTiers(next);
                                     }}
+                                    aria-label={`Ticket tier ${i + 1} price (R)`}
                                     placeholder="Price (ZAR)"
                                     className="w-28"
                                   />
@@ -3408,28 +3536,6 @@ function CreateTourismContent() {
                                 </Button>
                               )}
                             </fieldset>
-
-                            {/* Tickets URL */}
-                            <div className="space-y-2">
-                              <Label htmlFor="ticketsUrl">Tickets URL</Label>
-                              <p className="text-xs text-muted-foreground">
-                                Link where attendees can purchase tickets online.
-                              </p>
-                              <Input
-                                id="ticketsUrl"
-                                type="url"
-                                value={ticketsUrl}
-                                onChange={(e) => {
-                                  setTicketsUrl(e.target.value);
-                                  clearErrors("ticketsUrl");
-                                }}
-                                placeholder="https://www.webtickets.co.za/..."
-                                aria-invalid={!!fieldErrors.ticketsUrl}
-                              />
-                              {fieldErrors.ticketsUrl && (
-                                <p className="inline-form-error">{fieldErrors.ticketsUrl}</p>
-                              )}
-                            </div>
 
                             {/* Where to buy tickets */}
                             <fieldset className="space-y-2">
@@ -3552,16 +3658,14 @@ function CreateTourismContent() {
 
                         {/* Lineup */}
                         <div className="space-y-2">
-                          <Label htmlFor="lineup">Lineup / Performers / Speakers</Label>
-                          <p className="text-xs text-muted-foreground">
-                            Key performers, speakers, or programme highlights.
-                          </p>
+                          <Label htmlFor="lineup">{eventPrompts(eventType).programme}</Label>
+
                           <Textarea
                             id="lineup"
                             value={lineup}
                             onChange={(e) => setLineup(e.target.value.slice(0, 2000))}
                             rows={3}
-                            placeholder="List performers, speakers, or programme highlights..."
+                            placeholder={eventPrompts(eventType).programme}
                           />
                         </div>
 
@@ -3646,16 +3750,18 @@ function CreateTourismContent() {
                             </div>
                           </div>
 
-                          <div className="space-y-1">
-                            <Label htmlFor="earlyBirdDeadline">Early Bird Deadline</Label>
-                            <Input
-                              id="earlyBirdDeadline"
-                              value={earlyBirdDeadline}
-                              onChange={(e) => setEarlyBirdDeadline(e.target.value)}
-                              placeholder="e.g. 15 April 2026"
-                              maxLength={30}
-                            />
-                          </div>
+                          {Number(priceZar) > 0 && (
+                            <div className="space-y-1">
+                              <Label htmlFor="earlyBirdDeadline">Early Bird Deadline</Label>
+                              <Input
+                                id="earlyBirdDeadline"
+                                value={earlyBirdDeadline}
+                                onChange={(e) => setEarlyBirdDeadline(e.target.value)}
+                                placeholder="e.g. 15 April 2026"
+                                maxLength={30}
+                              />
+                            </div>
+                          )}
                         </div>
                       </>
                     )}
@@ -3677,6 +3783,7 @@ function CreateTourismContent() {
                       showTown
                       showAddress
                       addressRequired={
+                        !mapDirections.trim() &&
                         listingType === "tourism_business" &&
                         fieldGroup === "C" &&
                         joinMethods.includes("venue")
@@ -3701,7 +3808,9 @@ function CreateTourismContent() {
                           Show my exact visitor address publicly
                         </label>
                         <p className="text-xs text-muted-foreground">
-                          If you leave this off, only your area is published.
+                          Leave this off to hide your street address. Your area, meeting point and
+                          any location pin you add are public. Remove the pin to hide the exact
+                          location.
                         </p>
                       </div>
                     )}
@@ -3729,7 +3838,7 @@ function CreateTourismContent() {
                             [
                               "venue",
                               "Visitors come to our venue",
-                              "Your address above is where visitors find you.",
+                              "Add a public pin or a visitor address.",
                             ],
                           ] as const
                         ).map(([value, label, hint]) => (
@@ -3811,6 +3920,49 @@ function CreateTourismContent() {
                       </fieldset>
                     )}
 
+                    {listingType === "tourism_business" ? (
+                      <div className="space-y-2">
+                        <Label htmlFor="bookingUrl">Booking link</Label>
+                        <p className="text-xs text-muted-foreground">
+                          Direct link where customers can make bookings online.
+                        </p>
+                        <Input
+                          id="bookingUrl"
+                          type="url"
+                          value={bookingUrl}
+                          onChange={(e) => {
+                            setBookingUrl(e.target.value);
+                            clearErrors("bookingUrl");
+                          }}
+                          placeholder="https://www.booking.com/..."
+                          aria-invalid={!!fieldErrors.bookingUrl}
+                        />
+                        {fieldErrors.bookingUrl && (
+                          <p className="inline-form-error">{fieldErrors.bookingUrl}</p>
+                        )}
+                      </div>
+                    ) : Number(priceZar) > 0 ? (
+                      <div className="space-y-2">
+                        <Label htmlFor="ticketsUrl">Tickets URL</Label>
+                        <p className="text-xs text-muted-foreground">
+                          Link where attendees can purchase tickets online.
+                        </p>
+                        <Input
+                          id="ticketsUrl"
+                          type="url"
+                          value={ticketsUrl}
+                          onChange={(e) => {
+                            setTicketsUrl(e.target.value);
+                            clearErrors("ticketsUrl");
+                          }}
+                          placeholder="https://www.webtickets.co.za/..."
+                          aria-invalid={!!fieldErrors.ticketsUrl}
+                        />
+                        {fieldErrors.ticketsUrl && (
+                          <p className="inline-form-error">{fieldErrors.ticketsUrl}</p>
+                        )}
+                      </div>
+                    ) : null}
                     <ContactSwitches
                       id="tourism-contact-methods"
                       options={CONTACT_OPTIONS}
@@ -3819,6 +3971,7 @@ function CreateTourismContent() {
                         setContactMethods(next);
                         clearErrors("contactMethods");
                       }}
+                      editor={numberEditor}
                       verifiedPhone={verifiedPhone}
                       error={fieldErrors.contactMethods}
                     />
@@ -3843,7 +3996,9 @@ function CreateTourismContent() {
                           socialTiktok: setSocialTiktok,
                           socialYoutube: setSocialYoutube,
                         })[field](value);
-                        clearErrors(field);
+                        if (field === "mapDirections")
+                          clearErrors("mapDirections", "locationAddress");
+                        else clearErrors(field);
                       }}
                       errors={fieldErrors}
                       description={
@@ -3854,12 +4009,6 @@ function CreateTourismContent() {
                       mapPinHint={
                         listingType === "event"
                           ? "Open Google Maps, drop a pin on the venue, tap Share and paste the link here."
-                          : undefined
-                      }
-                      mapPinUnavailableReason={
-                        listingType === "tourism_business" &&
-                        !(locationAddress.trim() && publishAddress)
-                          ? "Add your address above and choose to show it publicly to show a location pin. Otherwise only your area is published."
                           : undefined
                       }
                     />
@@ -3879,6 +4028,27 @@ function CreateTourismContent() {
                     {listingType === "tourism_business" && weeklyHours && (
                       <div className="space-y-3">
                         <p className="text-sm font-medium">Opening hours</p>
+                        {fieldErrors.hours && (
+                          <p className="inline-form-error">{fieldErrors.hours}</p>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          {["08:00 - 17:00", "09:00 - 18:00"].map((range) => (
+                            <button
+                              type="button"
+                              key={range}
+                              className="rounded-xl min-h-11 border px-3 text-sm"
+                              onClick={() => {
+                                clearErrors("hours");
+                                setHoursDraft({});
+                                setHoursMonFri(range);
+                                setHoursSat(range);
+                                setHoursSun(range);
+                              }}
+                            >
+                              Every day {range}
+                            </button>
+                          ))}
+                        </div>
                         {(
                           [
                             {
@@ -3914,6 +4084,7 @@ function CreateTourismContent() {
                               close={closeVal}
                               closed={parsed.closed}
                               onOpenChange={(v) => {
+                                clearErrors("hours");
                                 setHoursDraft((prev) => ({
                                   ...prev,
                                   [id]:
@@ -3924,6 +4095,7 @@ function CreateTourismContent() {
                                 setter(formatHoursValue(v, closeVal, false));
                               }}
                               onCloseChange={(v) => {
+                                clearErrors("hours");
                                 setHoursDraft((prev) => ({
                                   ...prev,
                                   [id]: { open: openVal, close: v },
@@ -3931,6 +4103,7 @@ function CreateTourismContent() {
                                 setter(formatHoursValue(openVal, v, false));
                               }}
                               onClosedChange={(v) => {
+                                clearErrors("hours");
                                 setHoursDraft((prev) => ({
                                   ...prev,
                                   [id]: { open: "", close: "" },
@@ -4066,47 +4239,6 @@ function CreateTourismContent() {
                           recommendedAspect="Recommended: square image, at least 96 x 96."
                         />
                       </div>
-
-                      {/* Visual placement preview */}
-                      {(photoPreviewUrls.length > 0 || logoPreviewUrl) && (
-                        <div className="space-y-2 rounded-2xl border border-dashed border-border bg-muted/30 p-4">
-                          <p className="text-xs font-medium text-muted-foreground">
-                            How they appear together
-                          </p>
-                          <div className="relative overflow-hidden rounded-xl border border-border bg-muted">
-                            <div className="flex aspect-[4/1] items-center justify-center bg-gradient-to-r from-teal-200/70 to-teal-50 dark:from-teal-900/60 dark:to-teal-950/40">
-                              {photoPreviewUrls[0] ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img
-                                  src={photoPreviewUrls[0]}
-                                  alt="Cover preview"
-                                  className="w-full h-full bg-muted object-contain"
-                                  width={600}
-                                  height={150}
-                                />
-                              ) : (
-                                <span className="text-xs text-muted-foreground">Cover</span>
-                              )}
-                            </div>
-                            <div className="absolute bottom-2 left-4 h-12 w-12 overflow-hidden rounded-xl border border-border bg-card p-1 shadow-md">
-                              {logoPreviewUrl ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img
-                                  src={logoPreviewUrl}
-                                  alt="Logo preview"
-                                  className="w-full h-full object-contain rounded-md"
-                                  width={48}
-                                  height={48}
-                                />
-                              ) : (
-                                <div className="w-full h-full rounded-md bg-muted flex items-center justify-center">
-                                  <TreePalm className="h-5 w-5 text-muted-foreground" />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      )}
                     </PostFormSection>
                     <PostFormSection title="Final check">
                       <PostingTermsConsent
@@ -4133,7 +4265,6 @@ function CreateTourismContent() {
                         />
                       )}
                     </PostFormSection>
-                    {renderPreview()}
                   </div>
                 )}
               </PostFormScaffold>

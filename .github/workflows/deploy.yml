@@ -35,12 +35,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Staging first (roadmap M0.15b): every release goes to the separate staging
-  # copy and is smoke-tested there before production (docs/RUNBOOK.md,
-  # "Staging copy"). This job decides whether staging runs:
-  # - any missing STAGING_* secret stops a normal release.
-  # - the admin-only Actions variable STAGING_BYPASS_UNTIL holds a valid time
-  #   at most 72 hours ahead: skipped on purpose, with a loud warning;
+  # Staging first (roadmap M0.15b): when enabled via the admin-only Actions
+  # variable STAGING_ENABLED=true (shared with Staging keep-alive), every
+  # release goes to the separate staging copy and is smoke-tested there before
+  # production (docs/RUNBOOK.md, "Staging copy"). This job decides whether
+  # staging runs:
+  # - STAGING_ENABLED != 'true' (and not a manual staging-only rehearsal):
+  #   skipped cleanly so production deploys directly while staging is off;
+  # - STAGING_ENABLED == 'true': any missing STAGING_* secret stops the release
+  #   unless the admin-only Actions variable STAGING_BYPASS_UNTIL holds a valid
+  #   time at most 72 hours ahead (skipped with a loud warning);
   # - otherwise the staging project must answer, and its secret key must belong
   #   to it, before anything deploys.
   # Staging secrets are all named STAGING_*, so a missing one can never fall
@@ -72,6 +76,7 @@ jobs:
       - name: Decide whether staging runs (secret names only)
         id: decide
         env:
+          STAGING_ENABLED: ${{ vars.STAGING_ENABLED }}
           STAGING_BYPASS_UNTIL: ${{ vars.STAGING_BYPASS_UNTIL }}
           STAGING_CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
           STAGING_FOUNDATION_SUPABASE_SECRET_KEY: ${{ secrets.STAGING_FOUNDATION_SUPABASE_SECRET_KEY }}
@@ -89,6 +94,15 @@ jobs:
           STAGING_R2_ACCESS_KEY_ID: ${{ secrets.STAGING_R2_ACCESS_KEY_ID }}
           STAGING_R2_SECRET_ACCESS_KEY: ${{ secrets.STAGING_R2_SECRET_ACCESS_KEY }}
         run: |
+          # Staging is opt-in via the admin-only Actions variable
+          # STAGING_ENABLED=true (shared with Staging keep-alive). Manual
+          # staging-only rehearsals always require full staging configuration.
+          if [ "$STAGING_ENABLED" != "true" ] && [ "$STAGING_ONLY" != "true" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Staging disabled::STAGING_ENABLED is not set to 'true'; deploying directly to production."
+            echo "**Staging skipped**: \`STAGING_ENABLED\` is not \`true\`. Set \`STAGING_ENABLED=true\` once all 15 staging secrets are configured to require staging before production." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # Owner bypass: a UTC time written exactly as YYYY-MM-DDTHH:MM[:SS]Z,
           # at most 72 hours ahead. Any other value ("tomorrow", "+48 hours",
           # expired or too distant) is reported and ignored.

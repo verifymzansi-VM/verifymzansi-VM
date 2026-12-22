@@ -16,6 +16,15 @@ const cursor = z
 const range = z
   .strictObject({ min: z.number().optional(), max: z.number().optional() })
   .refine((value) => value.min === undefined || value.max === undefined || value.min <= value.max);
+const cents = z.number().int().min(0).max(999999999999);
+// What a tourism business or an event says about itself in the posting form
+// (20261222060000_tourism_event_detail_filters.sql); the database knows which
+// names and values belong to which category.
+const detailText = z.string().min(1).max(80);
+const details = z.record(
+  key,
+  z.union([z.literal(true), cents, detailText, z.array(detailText).min(1).max(20)])
+);
 const request = z
   .strictObject({
     q: z.string().max(200).optional(),
@@ -27,8 +36,9 @@ const request = z
     city: key.optional(),
     condition: condition.optional(),
     price_mode: priceMode.optional(),
-    min_price_cents: z.number().int().min(0).max(999999999999).optional(),
-    max_price_cents: z.number().int().min(0).max(999999999999).optional(),
+    min_price_cents: cents.optional(),
+    max_price_cents: cents.optional(),
+    details: details.optional(),
     attributes: z
       .record(
         key,
@@ -78,6 +88,12 @@ const request = z
   .refine(
     (value) =>
       !value.attributes || Object.keys(value.attributes).length === 0 || Boolean(value.category)
+  )
+  .refine(
+    (value) =>
+      !value.details ||
+      value.category === "events" ||
+      (value.category === "tourism_hospitality" && Boolean(value.activity))
   )
   .refine(
     (value) =>

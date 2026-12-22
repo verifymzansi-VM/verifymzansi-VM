@@ -3,19 +3,11 @@ import tailwindcssAnimate from "tailwindcss-animate";
 import plugin from "tailwindcss/plugin";
 
 const mediaPositionUtilities = plugin(({ addUtilities }) => {
-  const utilities: Record<string, Record<string, string>> = {
+  addUtilities({
     ".focal-position-object": {
       objectPosition: "var(--focal-pos-x, 50%) var(--focal-pos-y, 50%)",
     },
-  };
-
-  for (let i = 0; i <= 100; i += 1) {
-    utilities[`.focal-pos-x-${i}`] = { "--focal-pos-x": `${i}%` };
-    utilities[`.focal-pos-y-${i}`] = { "--focal-pos-y": `${i}%` };
-    utilities[`.progress-w-${i}`] = { width: `${i}%` };
-  }
-
-  addUtilities(utilities);
+  });
 });
 
 // Raw media queries in theme.screens disable Tailwind 3's min/max variants.
@@ -375,9 +367,6 @@ const config: Config = {
     "shadow-trust-pending",
     "shadow-trust-verified",
     "shadow-trust-premium",
-    { pattern: /focal-pos-x-(\d|[1-9]\d|100)/ },
-    { pattern: /focal-pos-y-(\d|[1-9]\d|100)/ },
-    { pattern: /progress-w-(\d|[1-9]\d|100)/ },
   ],
 };
 

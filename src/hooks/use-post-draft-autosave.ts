@@ -11,6 +11,13 @@ import {
   type DraftFlow,
   type DraftEnvelope,
 } from "@/lib/post-drafts/storage";
+import {
+  isUntouchedForm,
+  withFormWork,
+  type AutofilledFields,
+  type FormSnapshot,
+  type LinkedFields,
+} from "@/lib/post-drafts/form-work";
 
 /* ------------------------------------------------------------------ */
 /*  Server sync helpers                                                */
@@ -96,8 +103,15 @@ async function deleteFromServer(flow: DraftFlow, owner: string): Promise<void> {
  * Pages call `save` on every change; the write waits for a pause in typing,
  * and only then does `lastSavedAt` (the "Saved" note) change, so a key press
  * never redraws the page a second time.
+ *
+ * Until the check for an earlier draft has finished nothing is written: the
+ * latest `save` waits, and is written once the check finds no draft. When it
+ * finds one the page asks first, and `mergeDraft` keeps what was typed.
+ *
+ * Pages report the form with `noteForm`; its first report is the form as it
+ * opened. A form nobody has filled in is never saved as a draft.
  */
-export function usePostDraftAutosave<T>(
+export function usePostDraftAutosave<T extends object>(
   flow: DraftFlow,
   userId: string | null | undefined,
   enabled: boolean = true
@@ -110,12 +124,24 @@ export function usePostDraftAutosave<T>(
     canSync: boolean;
   } | null>(null);
 
+  /** The form as last reported by the page. */
+  const formRef = useRef<FormSnapshot<T> | null>(null);
+  /** The latest save asked for while the draft check was still running. */
+  const waitingRef = useRef<{ key: string; step: number; data: T } | null>(null);
+  /** This visit has written a draft (since the last discard). */
+  const wroteRef = useRef(false);
+
+  const noteForm = useCallback((data: T, autofilled: AutofilledFields<T> = {}) => {
+    formRef.current = { blank: formRef.current?.blank ?? data, data, autofilled };
+  }, []);
+
   /* ---------- save (debounced 800ms to localStorage, 5s to server) ---------- */
 
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const save = useDebouncedCallback((step: number, data: T) => {
     if (!userId || !enabled || !restoreRef.current?.ready) return;
     saveDraft<T>(flow, userId, step, data);
+    wroteRef.current = true;
     setLastSavedAt(Date.now());
   }, 800);
 
@@ -148,12 +174,30 @@ export function usePostDraftAutosave<T>(
 
   const saveAll = useCallback(
     (step: number, data: T) => {
-      if (!restoreRef.current?.ready) return;
+      if (!userId || !enabled) return;
+      if (!wroteRef.current && formRef.current && isUntouchedForm(formRef.current)) {
+        // Nothing entered (or it was cleared again): no empty draft.
+        waitingRef.current = null;
+        save.cancel();
+        serverSync.cancel();
+        return;
+      }
+      if (!restoreRef.current?.ready) {
+        waitingRef.current = { key: `${flow}:${userId}`, step, data };
+        return;
+      }
       save(step, data);
       serverSync(step, data);
     },
-    [save, serverSync]
+    [save, serverSync, flow, userId, enabled]
   );
+
+  /** Saves what was entered while the draft check ran. */
+  const saveWaiting = useCallback(() => {
+    const waiting = waitingRef.current;
+    waitingRef.current = null;
+    if (waiting && waiting.key === `${flow}:${userId}`) saveAll(waiting.step, waiting.data);
+  }, [saveAll, flow, userId]);
 
   /* ---------- restore (once, after hydration) ---------- */
 
@@ -175,12 +219,20 @@ export function usePostDraftAutosave<T>(
       // If loading failed, retain local editing without overwriting an unknown
       // server draft. A subsequent mount can retry synchronization.
       entry.canSync = server !== undefined;
+      if (!server && !local) saveWaiting();
       if (!server || (local && local.savedAt >= server.savedAt)) return local;
       saveDraft<T>(flow, userId, server.step, server.data);
       return server;
     });
     return entry.promise;
-  }, [hydrated, userId, flow, enabled]);
+  }, [hydrated, userId, flow, enabled, saveWaiting]);
+
+  /** The saved draft with what the poster already entered kept on top. */
+  const mergeDraft = useCallback(
+    (saved: T, linked?: LinkedFields<T>): T =>
+      formRef.current ? withFormWork(saved, formRef.current, linked) : saved,
+    []
+  );
 
   /* ---------- discard ---------- */
 
@@ -188,7 +240,16 @@ export function usePostDraftAutosave<T>(
     if (!userId) return;
     save.cancel();
     serverSync.cancel();
-    restoreRef.current = null;
+    // The earlier draft is gone, so there is nothing left to check: what is
+    // entered from here on is a new draft.
+    restoreRef.current = {
+      key: `${flow}:${userId}`,
+      promise: Promise.resolve(null),
+      ready: true,
+      canSync: true,
+    };
+    waitingRef.current = null;
+    wroteRef.current = false;
     setLastSavedAt(null);
     clearDraft(flow, userId);
     const waiting = { flow, owner: userId };
@@ -210,5 +271,14 @@ export function usePostDraftAutosave<T>(
     [save, serverSync, userId, flow]
   );
 
-  return { save: saveAll, restore, discard, lastSavedAt, setLastSavedAt } as const;
+  return {
+    save: saveAll,
+    saveWaiting,
+    noteForm,
+    restore,
+    mergeDraft,
+    discard,
+    lastSavedAt,
+    setLastSavedAt,
+  } as const;
 }

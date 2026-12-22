@@ -174,7 +174,7 @@ describe("StickyContactBar", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Enquire about Test");
   });
 
-  it("keeps Call and WhatsApp, not the enquiry, when numbers exist", () => {
+  it("keeps enquiry available as a third action alongside both numbers", () => {
     render(
       <StickyContactBar
         sharePath="/mzansi-business/biz-1"
@@ -183,7 +183,7 @@ describe("StickyContactBar", () => {
       />
     );
     expect(screen.getByText("Call")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Send an enquiry" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send an enquiry" })).toBeInTheDocument();
   });
 
   it("offers the protected number's Call before the enquiry form", () => {
@@ -195,7 +195,10 @@ describe("StickyContactBar", () => {
       />
     );
     expect(screen.getByRole("button", { name: "Call" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Send an enquiry" })).toBeNull();
+    expect(screen.getAllByRole("button").map((el) => el.textContent)).toEqual([
+      "Call",
+      "Send an enquiry",
+    ]);
   });
 });
 
@@ -220,12 +223,16 @@ describe("StickyContactBar with the poster's main button", () => {
     render(
       <StickyContactBar
         sharePath={path}
-        business={makeBiz({ phone: "+27821234567", whatsapp: "+27821234567" })}
+        business={makeBiz({
+          phone: "+27821234567",
+          whatsapp: "+27821234567",
+          category_details: { action_order: ["whatsapp", "booking"] },
+        })}
         booking={{ url: "https://book.example.co.za", label: "Book online" }}
         mainAction="call"
       />
     );
-    expect(names()).toEqual(["Call", "WhatsApp"]);
+    expect(names()).toEqual(["Call", "WhatsApp", "Book online"]);
     expect(screen.getByRole("link", { name: "Call" }).className).toContain("bg-primary");
   });
 

@@ -14,6 +14,7 @@ const slides = buildFixtureSlides();
 const market = slides.filter((slide) => slide.vertical === "market");
 const business = slides.filter((slide) => slide.vertical === "business");
 const events = slides.filter((slide) => slide.kind === "event");
+const stays = slides.filter((slide) => slide.kind === "tourism");
 
 const sizes = [
   [360, 640],
@@ -133,16 +134,19 @@ test("swipes move between posts and media; the edge is left to the system", asyn
   await expect(heading(page)).toHaveText(market[0].title);
 });
 
-test("sections, Tourism choices and the roll-over into the next area", async ({ page }) => {
+test("sections, Tourism and Events apart, and the roll-over into the next area", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dev/video-mode");
   await page.getByRole("button", { name: "Business", exact: true }).click();
   await expect(heading(page)).toHaveText(business[0].title);
   await expect(page).toHaveURL(/v=business/);
 
-  await page.getByRole("button", { name: "Tourism and events", exact: true }).click();
-  await page.getByRole("button", { name: /Tourism and events: showing tourism/ }).click();
-  await page.getByRole("radio", { name: "Events" }).click();
+  await page.getByRole("button", { name: "Tourism", exact: true }).click();
+  await expect(page).toHaveURL(/kind=stays/);
+  await expect(heading(page)).toHaveText(stays[0].title);
+  await page.getByRole("button", { name: "Events", exact: true }).click();
   await expect(page).toHaveURL(/kind=events/);
   await expect(heading(page)).toHaveText(events[0].title);
 
@@ -258,22 +262,25 @@ test("Back closes a sheet before it leaves Video mode", async ({ page }) => {
   await expect(heading(page)).toHaveText(market[0].title);
 });
 
-test("enquiry opens as a bottom sheet from the side column and holds the video", async ({
+test("enquiry opens as a bottom sheet from the action bar and holds the video", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dev/video-mode");
   await expect(heading(page)).toHaveText(market[0].title);
-  // The side column offers every way to reach the poster except the action bar's main
-  // button; the More sheet does not repeat them.
+  // The third ranked action belongs to the bar only, never the rail or More sheet.
+  const enquiry = page
+    .locator("[data-vm-control]")
+    .getByRole("button", { name: "Send an enquiry", exact: true });
+  await expect(enquiry).toBeVisible();
   const actions = page.getByRole("group", { name: "Post actions" });
-  await expect(actions.getByRole("button", { name: "Send a private enquiry" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: /send .*enquiry/i })).toHaveCount(0);
   await page.getByRole("button", { name: "More options" }).click();
   await expect(
-    page.getByRole("dialog").getByRole("button", { name: "Send a private enquiry" })
+    page.getByRole("dialog").getByRole("button", { name: /send .*enquiry/i })
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await actions.getByRole("button", { name: "Send a private enquiry" }).click();
+  await enquiry.click();
   const dialog = page.getByRole("dialog").last();
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();

@@ -22,7 +22,6 @@ describe("ImmersiveStage arrows", () => {
         active
         mediaIndex={0}
         onMediaIndexChange={vi.fn()}
-        onVideoViewRecorded={vi.fn()}
         autoplay={false}
       />
     );
@@ -42,7 +41,6 @@ describe("ImmersiveStage arrows", () => {
         active
         mediaIndex={0}
         onMediaIndexChange={vi.fn()}
-        onVideoViewRecorded={vi.fn()}
         autoplay={false}
       />
     );
@@ -71,7 +69,6 @@ describe("ImmersiveStage full screen", () => {
         active
         mediaIndex={0}
         onMediaIndexChange={vi.fn()}
-        onVideoViewRecorded={vi.fn()}
         autoplay={false}
       />
     );
@@ -98,7 +95,6 @@ describe("ImmersiveStage full screen", () => {
         active
         mediaIndex={0}
         onMediaIndexChange={vi.fn()}
-        onVideoViewRecorded={vi.fn()}
         autoplay={false}
       />
     );
@@ -123,7 +119,6 @@ describe("ImmersiveStage full screen", () => {
         active
         mediaIndex={0}
         onMediaIndexChange={vi.fn()}
-        onVideoViewRecorded={vi.fn()}
         autoplay={false}
       />
     );
@@ -141,7 +136,6 @@ describe("ImmersiveStage full screen", () => {
         active
         mediaIndex={0}
         onMediaIndexChange={vi.fn()}
-        onVideoViewRecorded={vi.fn()}
         autoplay={false}
       />
     );
@@ -164,7 +158,6 @@ describe("ImmersiveStage photo step", () => {
         active
         mediaIndex={0}
         onMediaIndexChange={onMediaIndexChange}
-        onVideoViewRecorded={vi.fn()}
         autoplay
       />
     );
@@ -201,7 +194,6 @@ describe("ImmersiveStage photo step", () => {
         active
         mediaIndex={0}
         onMediaIndexChange={change}
-        onVideoViewRecorded={vi.fn()}
         autoplay
         analytics={false}
       />

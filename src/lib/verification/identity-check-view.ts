@@ -1,36 +1,67 @@
-import { z } from "zod";
-
 /**
  * What the ID step of Get verified shows (Didit plan, section 3), worked out
  * from GET /api/verification/identity-check. Safe in client components.
  *
  * The staff setting decides the route. On "manual" (the starting value) the
  * database answers route "manual" with reason "mode" and the step stays the
- * camera route members see today. A pause or the spending limit also answers
+ * camera route members see today. In staff-assisted mode a pause or the spending limit also answers
  * "manual" (reason "paused" or "limit"): the camera route, with one line
  * saying the automatic check isn't available right now (picture 08).
  */
-const check = z
-  .object({
-    id: z.string(),
-    status: z.string(),
-    session_url: z.string().nullable().optional(),
-    ask_person_until: z.string().nullable().optional(),
-    decline_reason: z.string().nullable().optional(),
-    can_ask_person: z.boolean().optional(),
-    asked_at: z.string().nullable().optional(),
-    with_person: z.boolean().optional(),
-  })
-  .passthrough();
+export interface IdentityCheckRecord {
+  id: string;
+  status: string;
+  session_url?: string | null;
+  ask_person_until?: string | null;
+  decline_reason?: string | null;
+  can_ask_person?: boolean;
+  asked_at?: string | null;
+  with_person?: boolean;
+  [key: string]: unknown;
+}
 
-export const identityCheckAvailabilitySchema = z
-  .object({
-    route: z.enum(["manual", "automatic"]),
-    reason: z.string().nullable().optional(),
-    check: check.nullable().optional(),
-  })
-  .passthrough();
-export type IdentityCheckAvailability = z.infer<typeof identityCheckAvailabilitySchema>;
+export interface IdentityCheckAvailability {
+  route: "manual" | "automatic";
+  reason?: string | null;
+  check?: IdentityCheckRecord | null;
+  [key: string]: unknown;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isOptionalNullableString(value: unknown): value is string | null | undefined {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+function isOptionalBoolean(value: unknown): value is boolean | undefined {
+  return value === undefined || typeof value === "boolean";
+}
+
+function isIdentityCheckRecord(value: unknown): value is IdentityCheckRecord {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === "string" &&
+    typeof value.status === "string" &&
+    isOptionalNullableString(value.session_url) &&
+    isOptionalNullableString(value.ask_person_until) &&
+    isOptionalNullableString(value.decline_reason) &&
+    isOptionalBoolean(value.can_ask_person) &&
+    isOptionalNullableString(value.asked_at) &&
+    isOptionalBoolean(value.with_person)
+  );
+}
+
+export function parseIdentityCheckAvailability(value: unknown): IdentityCheckAvailability | null {
+  if (!isRecord(value)) return null;
+  if (value.route !== "manual" && value.route !== "automatic") return null;
+  if (!isOptionalNullableString(value.reason)) return null;
+  if (value.check !== undefined && value.check !== null && !isIdentityCheckRecord(value.check)) {
+    return null;
+  }
+  return value as IdentityCheckAvailability;
+}
 
 /** Why an automatic check declined, in the member's words (the database
  * never names a ban, a duplicate or a risk score: identity_blocked covers a
@@ -48,6 +79,7 @@ export type IdentityCheckView =
   | { kind: "manual"; fallback: boolean }
   /** Picture 02: what the check asks, the consent tick, Start ID check. */
   | { kind: "start" }
+  | { kind: "unavailable" }
   /** Picture 02b: the check inside the page. */
   | { kind: "frame"; url: string }
   /** Picture 03: the photos are in, the result is on its way. */
@@ -100,6 +132,8 @@ export function identityCheckView(
 ): IdentityCheckView {
   if (!availability) return { kind: "manual", fallback: false };
   const automatic = availability.route === "automatic";
+  const unavailable =
+    automatic && (availability.reason === "paused" || availability.reason === "limit");
   const latest = availability.check ?? null;
   if (latest?.status === "started" && latest.session_url)
     return finished ? { kind: "checking" } : { kind: "frame", url: latest.session_url };
@@ -125,11 +159,12 @@ export function identityCheckView(
         reason,
         // Another attempt with a banned or already verified ID number is
         // declined again (and paid for): the member contacts support instead.
-        canRetry: automatic && reason !== "identity_blocked",
+        canRetry: automatic && !unavailable && reason !== "identity_blocked",
         canAsk,
         askBy: canAsk ? (latest.ask_person_until ?? null) : null,
       };
   }
+  if (unavailable) return { kind: "unavailable" };
   if (automatic) return { kind: "start" };
   return {
     kind: "manual",

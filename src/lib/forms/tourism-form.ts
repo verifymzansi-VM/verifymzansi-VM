@@ -1,10 +1,11 @@
+import { mapPinHref, MAP_PIN_ERROR } from "@/lib/utils/map-pin";
 import { TOURISM_PRICE_MAX_RAND } from "./business-category-details";
 import type {
   TourismCategorySpecificFormFields,
   TourismListingType,
 } from "@/types/tourism-details";
 import { TOURISM_SUBCATEGORY_FIELD_GROUPS } from "@/lib/constants/categories";
-import { eventTimeToIso } from "./event-time";
+import { eventEndIso, eventTimeToIso } from "./event-time";
 import { PHOTO_OR_VIDEO_RULE, VIDEO_COVER_NEEDED } from "./video-cover-photo";
 import { isValidUserEnteredUrl } from "@/lib/utils/external-url";
 import { BUSINESS_TEXT_LIMITS } from "@/lib/validations/business-limits";
@@ -132,7 +133,7 @@ function validateStep1Tourism(v: TourismFormValues, errors: Record<string, strin
     }
     if (v.numberOfRooms) {
       const n = Number(v.numberOfRooms);
-      if (!Number.isFinite(n) || n < 0) {
+      if (!Number.isInteger(n) || n < 0) {
         errors.numberOfRooms = "Number of rooms must be 0 or more.";
       }
     }
@@ -175,20 +176,17 @@ function validateStep1Tourism(v: TourismFormValues, errors: Record<string, strin
   }
 
   // Booking URL (all groups)
-  if (v.bookingUrl.trim() && !isValidUserEnteredUrl(v.bookingUrl)) {
-    errors.bookingUrl = "Enter a valid booking URL.";
-  }
 
   // Tours & Safaris (Group C)
   if (group === "C") {
     if (v.maxGroupSize) {
       const n = Number(v.maxGroupSize);
-      if (!Number.isFinite(n) || n < 1) {
+      if (!Number.isInteger(n) || n < 1) {
         errors.maxGroupSize = "Group size must be at least 1.";
       }
     }
-    if (v.whatsIncluded && v.whatsIncluded.length > 2000) {
-      errors.whatsIncluded = "What's included cannot exceed 2 000 characters.";
+    if (v.whatsIncluded && v.whatsIncluded.length > 500) {
+      errors.whatsIncluded = "What's included cannot exceed 500 characters.";
     }
   }
 
@@ -196,8 +194,8 @@ function validateStep1Tourism(v: TourismFormValues, errors: Record<string, strin
   if (group === "F") {
     if (v.minDriverAge) {
       const n = Number(v.minDriverAge);
-      if (!Number.isFinite(n) || n < 16 || n > 99) {
-        errors.minDriverAge = "Minimum driver age must be between 16 and 99.";
+      if (!Number.isInteger(n) || n < 16 || n > 99) {
+        errors.minDriverAge = "Enter a whole number between 16 and 99 for minimum driver age.";
       }
     }
   }
@@ -216,11 +214,8 @@ function validateStep1Event(v: TourismFormValues, errors: Record<string, string>
       errors.endDate = "Enter a valid end date.";
     } else if (v.startDate) {
       const start = new Date(eventTimeToIso(v.startDate));
-      const end = new Date(eventTimeToIso(v.endDate, true));
-      if (
-        !Number.isNaN(start.getTime()) &&
-        (end < start || (v.endDate.includes("T") && end.getTime() === start.getTime()))
-      ) {
+      const end = new Date(eventEndIso(v.startDate, v.endDate));
+      if (!Number.isNaN(start.getTime()) && end <= start) {
         errors.endDate = "The event must end after it starts.";
       }
     }
@@ -238,13 +233,9 @@ function validateStep1Event(v: TourismFormValues, errors: Record<string, string>
 
   if (v.venueCapacity) {
     const n = Number(v.venueCapacity);
-    if (!Number.isFinite(n) || n < 0) {
-      errors.venueCapacity = "Venue capacity must be 0 or more.";
+    if (!Number.isInteger(n) || n < 0) {
+      errors.venueCapacity = "Venue capacity must be a whole number of 0 or more.";
     }
-  }
-
-  if (v.ticketsUrl.trim() && !isValidUserEnteredUrl(v.ticketsUrl)) {
-    errors.ticketsUrl = "Enter a valid ticketing URL.";
   }
 
   if (v.doorsOpen && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.doorsOpen)) {
@@ -271,9 +262,8 @@ function validateStep2(v: TourismFormValues, errors: Record<string, string>) {
   ) {
     const methods = v.joinMethods ?? [];
     if (methods.length === 0) errors.joinMethods = "Choose at least one way visitors join you.";
-    if (methods.includes("venue") && !v.locationAddress?.trim()) {
-      errors.locationAddress =
-        "Add the address where visitors find you, or deselect the venue option.";
+    if (methods.includes("venue") && !v.locationAddress?.trim() && !v.mapDirections?.trim()) {
+      errors.locationAddress = "Add a venue pin or address, or deselect the venue option.";
     }
     if (methods.includes("meeting_point") && !v.meetingPoint?.trim()) {
       errors.meetingPoint =
@@ -284,7 +274,7 @@ function validateStep2(v: TourismFormValues, errors: Record<string, string>) {
     }
   }
 
-  // Call and WhatsApp use the account's verified number: nothing is typed.
+  // Number overrides still require a verified account phone.
   const usesNumber = v.contactMethods.some((method) => method === "call" || method === "whatsapp");
   if (v.contactMethods.length === 0) {
     errors.contactMethods = "Choose at least one contact method.";
@@ -292,6 +282,21 @@ function validateStep2(v: TourismFormValues, errors: Record<string, string>) {
     errors.contactMethods = "Verify a number on your account to use Call or WhatsApp.";
   }
 
+  if (
+    v.listingType === "tourism_business" &&
+    v.bookingUrl.trim() &&
+    !isValidUserEnteredUrl(v.bookingUrl)
+  ) {
+    errors.bookingUrl = "Enter a valid booking URL.";
+  }
+  if (
+    v.listingType === "event" &&
+    Number(v.priceZar) > 0 &&
+    v.ticketsUrl.trim() &&
+    !isValidUserEnteredUrl(v.ticketsUrl)
+  ) {
+    errors.ticketsUrl = "Enter a valid ticketing URL.";
+  }
   validateOnlinePresence(v, errors);
 }
 
@@ -301,8 +306,8 @@ function validateOnlinePresence(v: TourismFormValues, errors: Record<string, str
     errors.website = "Enter a valid website URL.";
   }
 
-  if (v.mapDirections?.trim() && !isValidUserEnteredUrl(v.mapDirections)) {
-    errors.mapDirections = "Enter a valid map link, e.g. a Google Maps share link.";
+  if (v.mapDirections?.trim() && !mapPinHref(v.mapDirections)) {
+    errors.mapDirections = MAP_PIN_ERROR;
   }
 
   const socialFields: Array<[keyof TourismFormValues, string]> = [

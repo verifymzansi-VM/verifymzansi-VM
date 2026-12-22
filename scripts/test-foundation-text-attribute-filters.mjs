@@ -14,39 +14,24 @@
 //
 // Needs a local Docker daemon; it takes no connection settings at all.
 import assert from "node:assert/strict";
-import { executeGrants, sqlJsonb } from "./lib/foundation-sql-checks.mjs";
-import { applySteps } from "./lib/foundation-sql-lint.mjs";
-import {
-  applyAndProveRollback,
-  checkPreflightBeforeApply,
-  functionBodyMd5,
-  runTwoAdminUpdateCheck,
-} from "./lib/foundation-staff-payment-world.mjs";
+import { runSearchUpdateCheck } from "./lib/foundation-search-update-checks.mjs";
+import { sqlJsonb } from "./lib/foundation-sql-checks.mjs";
 
-const UPDATE = "20261210033357_text_attribute_filters.sql";
-const SIGNATURE = "internal.search_posts(jsonb)";
-const REVIEWED = "779c539f9db447f6828fa270fe286442";
-const UPDATED = "186de04f6683692caf6c95014414383a";
-const LABEL = "text attribute filters";
-const NOT_APPLIED = /^text attribute filters: update not applied; text fields: \d+$/;
-const APPLIED = /^text attribute filters: already applied; text fields: \d+$/;
-
-await runTwoAdminUpdateCheck(
-  { update: UPDATE, label: "taf", title: "Text attribute filters" },
-  async ({ database, check, kit, world }) => {
-    const { q, json, fails, asRole, steps, index } = kit;
-    const anon = (sql) => asRole("anon", sql);
-
-    await check("before the update: the reviewed search body", () => {
-      assert.equal(functionBodyMd5(kit, SIGNATURE), REVIEWED);
-    });
-
-    await checkPreflightBeforeApply(kit, database, check, {
-      label: LABEL,
-      signatures: [SIGNATURE],
-      notApplied: NOT_APPLIED,
-      rows: 2,
-    });
+await runSearchUpdateCheck(
+  {
+    update: "20261210033357_text_attribute_filters.sql",
+    label: "taf",
+    title: "Text attribute filters",
+    reviewed: "779c539f9db447f6828fa270fe286442",
+    updated: "186de04f6683692caf6c95014414383a",
+    preflight: {
+      label: "text attribute filters",
+      notApplied: /^text attribute filters: update not applied; text fields: \d+$/,
+      applied: /^text attribute filters: already applied; text fields: \d+$/,
+    },
+  },
+  async ({ check, kit, world, anon, search, refused, applyUpdate }) => {
+    const { q, fails } = kit;
 
     // Three live vehicle listings, created before the update.
     const owner = world.user("taf-owner");
@@ -91,8 +76,6 @@ await runTwoAdminUpdateCheck(
       hilux: listing("Hilux bakkie", { make: "TOYOTA", model: "Hilux", year: 2015 }),
     };
     const names = new Map(Object.entries(ids).map(([name, id]) => [id, name]));
-    const search = (request) =>
-      json(anon(`select api.search_posts(${sqlJsonb({ limit: 10, ...request })});`));
     const found = (attributes) =>
       search({ category: "vehicles", attributes })
         .items.map((item) => names.get(item.id))
@@ -105,34 +88,12 @@ await runTwoAdminUpdateCheck(
       { category: "vehicles", attributes: { extras: "sunroof" } },
       { q: "Toyota" },
     ];
-    // A relevance score includes how long ago the post was published, so it
-    // moves between two calls; compare everything else, order included.
-    const withoutScores = (answers) =>
-      JSON.parse(JSON.stringify(answers), (key, value) => (key === "score" ? undefined : value));
-    const answersBefore = withoutScores(unchanged.map(search));
-    await check("before the update: a text field filter is refused", () => {
-      fails(
-        anon(
-          `select api.search_posts(${sqlJsonb({ category: "vehicles", attributes: { make: "Toyota" } })});`
-        ),
-        "22023",
-        /unknown attribute filter/
-      );
-    });
-
-    await applyAndProveRollback(kit, database, check, {
-      label: LABEL,
-      applied: APPLIED,
-      notApplied: NOT_APPLIED,
-    });
-
-    await check("the update's body, and visitor grants unchanged", () => {
-      assert.equal(functionBodyMd5(kit, SIGNATURE), UPDATED);
-      assert.deepEqual(executeGrants(json, [SIGNATURE])[SIGNATURE], {
-        anon: true,
-        authenticated: true,
-        service_role: false,
-      });
+    await applyUpdate({
+      unchanged,
+      refused: [
+        { category: "vehicles", attributes: { make: "Toyota" } },
+        /unknown attribute filter/,
+      ],
     });
 
     await check("text fields match part of the value, ignoring case, with other filters", () => {
@@ -155,8 +116,6 @@ await runTwoAdminUpdateCheck(
     });
 
     await check("refusals: blank or non-text values, unknown fields, no category", () => {
-      const refused = (request, pattern) =>
-        fails(anon(`select api.search_posts(${sqlJsonb(request)});`), "22023", pattern);
       refused({ category: "vehicles", attributes: { make: "   " } }, /text filter expected/);
       refused({ category: "vehicles", attributes: { make: true } }, /text filter expected/);
       refused(
@@ -189,17 +148,5 @@ await runTwoAdminUpdateCheck(
         /unknown attribute choice/
       );
     });
-
-    await check("every other search answers as before", () => {
-      assert.deepEqual(withoutScores(unchanged.map(search)), answersBefore);
-    });
-
-    await check("preflight after the update: applied", () => {
-      const [summary, ...problems] = kit.preflight();
-      assert.deepEqual(problems, []);
-      assert.match(summary[1], APPLIED);
-    });
-
-    applySteps(database, steps.slice(index + 1));
   }
 );

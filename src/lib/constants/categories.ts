@@ -1770,6 +1770,28 @@ export const TOURISM_SUBCATEGORIES: BusinessSubcategoryOption[] = [
   { value: "tourist_attraction", label: "Tourist Attraction / Theme Park" },
 ];
 
+/** The groups the tourism categories are listed under, on the posting form and in every filter. */
+export const TOURISM_CATEGORY_GROUPS: { label: string; values: string[] }[] = [
+  {
+    label: "Accommodation",
+    values: [
+      "hotel_resort",
+      "guest_house_bnb",
+      "lodge_game_lodge",
+      "backpackers_hostel",
+      "self_catering",
+      "campground_caravan",
+    ],
+  },
+  {
+    label: "Tours & Experiences",
+    values: ["tour_operator", "safari_wildlife", "adventure_activities"],
+  },
+  { label: "Attractions", values: ["cultural_heritage", "tourist_attraction"] },
+  { label: "Travel Services", values: ["travel_agency", "car_rental_tourism"] },
+  { label: "Wellness Retreats", values: ["spa_wellness_retreat"] },
+];
+
 export const TOURISM_AMENITIES = [
   "Swimming pool",
   "Free Wi-Fi",
@@ -2038,3 +2060,23 @@ export const BUSINESS_TYPE_OPTIONS: BusinessTypeOption[] = [
     description: "A stall at a flea market, farmers market, or community market.",
   },
 ];
+
+const EVENT_PROMPTS: Record<string, [string, string]> = {
+  festival_concert: ["Performers and set times", "ticket"],
+  conference_seminar: ["Speakers and agenda", "delegate"],
+  market_expo: ["Stalls and exhibitors", "visitor"],
+  sports_event: ["Teams, races and start times", "entry"],
+  cultural_heritage: ["Performances and programme", "ticket"],
+  food_wine: ["Menu and tastings", "guest"],
+  outdoor_adventure: ["Route and activities", "participant"],
+  workshop_masterclass: ["Facilitators and skills covered", "seat"],
+  charity_fundraiser: ["Cause and fundraising activities", "ticket"],
+  community_gathering: ["Activities and programme", "guest"],
+  comedy_theatre: ["Cast and show times", "ticket"],
+  kids_family: ["Family activities", "ticket"],
+  nightlife_party: ["DJs and set times", "ticket"],
+};
+export function eventPrompts(key: string) {
+  const [programme, unit] = EVENT_PROMPTS[key] ?? ["Programme highlights", "ticket"];
+  return { programme, unit };
+}

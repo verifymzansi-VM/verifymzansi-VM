@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BadgeCheck, ChevronDown, Loader2, MapPin, Search, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useFilterOrganisations } from "@/hooks/use-filter-organisations";
+import {
+  seedFilterOrganisations,
+  useFilterOrganisations,
+  type FilterOrganisation,
+} from "@/hooks/use-filter-organisations";
 import { getCitiesForProvince, getProvinceNames } from "@/lib/constants/sa-provinces";
 import { cn } from "@/lib/utils";
-import { POPULAR_SEARCHES } from "./search-sources";
+import { isSearchable, POPULAR_SEARCHES } from "./search-sources";
+export { isSearchable };
 
 export interface SearchFilters {
   province?: string;
@@ -36,10 +42,6 @@ export function withSearchFilters(href: string, filters: SearchFilters, includeO
   if (includeOrg && filters.org) params.set("org", filters.org);
   const search = params.toString();
   return search ? `${path}?${search}` : path;
-}
-
-export function isSearchable(query: string) {
-  return /[\p{L}\p{N}]/u.test(query);
 }
 
 function humanizeSlug(slug: string) {
@@ -146,16 +148,26 @@ export function SearchBar({
   filters,
   onFiltersChange,
   showPopular = false,
+  initialOrganisations,
 }: {
   query: string;
   filters: SearchFilters;
   onFiltersChange: (filters: SearchFilters) => void;
   showPopular?: boolean;
+  initialOrganisations?: FilterOrganisation[];
 }) {
+  const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
-  const organisations = useFilterOrganisations(true);
+  const fetchedOrganisations = useFilterOrganisations(initialOrganisations === undefined);
+  const organisations = initialOrganisations ?? fetchedOrganisations;
+
+  useEffect(() => {
+    if (initialOrganisations !== undefined) {
+      seedFilterOrganisations(initialOrganisations);
+    }
+  }, [initialOrganisations]);
   const selectedProvince = filters.province ?? "";
   const selectedCity = filters.city ?? "";
   const selectedOrg = filters.org ?? "";
@@ -196,6 +208,31 @@ export function SearchBar({
     }
   }
 
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const nextQuery = String(formData.get("q") ?? "").trim();
+    if (!nextQuery) return;
+    const nextProvince = String(formData.get("province") ?? "").trim() || undefined;
+    const nextCity = String(formData.get("city") ?? "").trim() || undefined;
+    const nextOrg = String(formData.get("org") ?? "").trim() || undefined;
+    const nextHref = searchHref({
+      q: nextQuery,
+      province: nextProvince,
+      city: nextCity,
+      org: nextOrg,
+    });
+    const currentHref = searchHref({
+      q: query,
+      province: selectedProvince || undefined,
+      city: selectedCity || undefined,
+      org: selectedOrg || undefined,
+    });
+    if (nextHref === currentHref) return;
+    setSubmitting(true);
+    router.push(nextHref);
+  }
+
   return (
     <>
       <form
@@ -204,7 +241,7 @@ export function SearchBar({
         role="search"
         aria-label="Search VerifyMzansi"
         className="mt-3 max-w-5xl sm:mt-5"
-        onSubmit={() => setSubmitting(true)}
+        onSubmit={handleSubmit}
       >
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-0 lg:rounded-full lg:border lg:border-border lg:bg-card lg:p-1.5 lg:shadow-lg lg:shadow-black/10 lg:focus-within:ring-4 lg:focus-within:ring-brand-gold-300/30">
           <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1.5 shadow-lg shadow-black/10 focus-within:ring-4 focus-within:ring-brand-gold-300/30 lg:contents">

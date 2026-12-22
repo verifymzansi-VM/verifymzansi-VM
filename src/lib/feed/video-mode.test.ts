@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultBrowse } from "./browse";
 import {
   browseFromListUrl,
   listHrefForBrowse,
   positionSearch,
+  readRememberedArea,
+  rememberArea,
   readPosition,
   videoModeHref,
 } from "./video-mode";
@@ -47,7 +49,18 @@ describe("Video mode entry from a list", () => {
     });
     expect(browseFromListUrl("/tourism-events", params("subcategory=hotel_resort"))).toEqual({
       ...defaultBrowse("tourism"),
+      kind: "stays",
       category: "hotel_resort",
+    });
+    // An unknown category still opens the Tourism tab's posts, as the list does.
+    expect(browseFromListUrl("/tourism-events", params("subcategory=old_value"))).toEqual({
+      ...defaultBrowse("tourism"),
+      kind: "stays",
+    });
+    expect(browseFromListUrl("/tourism-events", params("event_type=food_wine"))).toEqual({
+      ...defaultBrowse("tourism"),
+      kind: "events",
+      eventType: "food_wine",
     });
     expect(browseFromListUrl("/promotions/events", params(""))?.kind).toBe("events");
   });
@@ -93,6 +106,25 @@ describe("Video mode back to a list (desktop visits, close)", () => {
     const browse = browseFromListUrl("/mzansi-market", params(search))!;
     const back = new URL(listHrefForBrowse(browse), "https://example.test");
     expect(browseFromListUrl(back.pathname, back.searchParams)).toEqual(browse);
+  });
+});
+
+describe("Video mode's remembered section", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reopens the last section, Events included, and falls back to Market", () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => stored.set(key, value),
+      },
+    });
+    expect(readRememberedArea()).toBe("market");
+    rememberArea("events");
+    expect(readRememberedArea()).toBe("events");
+    stored.forEach((_, key) => stored.set(key, "somewhere"));
+    expect(readRememberedArea()).toBe("market");
   });
 });
 

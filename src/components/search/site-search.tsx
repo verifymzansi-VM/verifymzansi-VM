@@ -2,6 +2,7 @@
 
 import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { FilterOrganisation } from "@/hooks/use-filter-organisations";
 import Link from "next/link";
 import { ArrowRight, FileText, RotateCw, SearchX, SlidersHorizontal } from "lucide-react";
 import { BrandSurface } from "@/components/brand";
@@ -37,6 +38,12 @@ const PREVIEW_SIZE = 4;
 const PREVIEW_ITEM_CLASS = ["", "", "", "max-sm:hidden lg:max-xl:hidden"];
 
 export type SearchAreaKey = Source["key"] | "pages";
+export type InitialSearchAreaResult = {
+  rows: Result[];
+  total: number;
+  limit: number;
+  error: boolean;
+};
 type SearchTab = SearchAreaKey | "all";
 
 /** null while loading, "error" when the source failed, otherwise the total. */
@@ -96,6 +103,7 @@ function SearchResults({
   city,
   org,
   view,
+  initialData,
   onSummary,
   onSeeAll,
 }: {
@@ -105,19 +113,31 @@ function SearchResults({
   city?: string;
   org?: string;
   view: ResultsView;
+  initialData?: InitialSearchAreaResult;
   onSummary?: (key: Source["key"], summary: SourceSummary) => void;
   onSeeAll: () => void;
 }) {
   const sectionRef = useRef<HTMLElement>(null);
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(view === "full" ? PAGE_SIZE : PREVIEW_SIZE);
+  const [limit, setLimit] = useState(
+    initialData?.limit ?? (view === "full" ? PAGE_SIZE : PREVIEW_SIZE)
+  );
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     rows: Result[];
     total: number;
     loading: boolean;
     error: boolean;
-  }>({ rows: [], total: 0, loading: true, error: false });
+  }>(() =>
+    initialData
+      ? {
+          rows: initialData.rows,
+          total: initialData.total,
+          loading: false,
+          error: initialData.error,
+        }
+      : { rows: [], total: 0, loading: true, error: false }
+  );
 
   // Back on "All", the preview starts from the first page again.
   // Moving into an area's own tab upgrades from the 4-item preview to a full page when more matches exist.
@@ -140,7 +160,12 @@ function SearchResults({
     }
   }
 
+  const initialSatisfied = Boolean(
+    initialData && page === 1 && attempt === 0 && limit === initialData.limit
+  );
+
   useEffect(() => {
+    if (initialSatisfied) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
       controller.abort();
@@ -178,7 +203,7 @@ function SearchResults({
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [source.key, query, province, city, org, page, limit, attempt]);
+  }, [source.key, query, province, city, org, page, limit, attempt, initialSatisfied]);
 
   const summary: SourceSummary = state.loading ? null : state.error ? "error" : state.total;
   useEffect(() => {
@@ -437,6 +462,8 @@ export function SiteSearch({
   city = "",
   org = "",
   area,
+  initialOrganisations,
+  initialResults,
 }: {
   query: string;
   province?: string;
@@ -444,13 +471,23 @@ export function SiteSearch({
   org?: string;
   /** Opens one area's tab instead of "All". */
   area?: SearchAreaKey;
+  initialOrganisations?: FilterOrganisation[];
+  initialResults?: Partial<Record<Source["key"], InitialSearchAreaResult>>;
 }) {
   const resultsRef = useRef<HTMLDivElement>(null);
   const tabListRef = useRef<HTMLUListElement>(null);
   const [tab, setTab] = useState<SearchTab>(area ?? "all");
   // What the bar shows. Results use the applied filters from the URL (props).
   const [filters, setFilters] = useState<SearchFilters>({ province, city, org });
-  const [summaries, setSummaries] = useState<Partial<Record<Source["key"], SourceSummary>>>({});
+  const [summaries, setSummaries] = useState<Partial<Record<Source["key"], SourceSummary>>>(() => {
+    if (!initialResults) return {};
+    const seeded: Partial<Record<Source["key"], SourceSummary>> = {};
+    for (const source of SOURCES) {
+      const data = initialResults[source.key];
+      if (data) seeded[source.key] = data.error ? "error" : data.total;
+    }
+    return seeded;
+  });
   const handleSummary = useCallback((key: Source["key"], summary: SourceSummary) => {
     setSummaries((current) =>
       current[key] === summary ? current : { ...current, [key]: summary }
@@ -482,8 +519,6 @@ export function SiteSearch({
       : "error";
   const activeTab: SearchTab = tabs.some((item) => item.key === tab) ? tab : "all";
   const nothingFound = activeTab === "all" && counts.every((count) => count === 0);
-  // "All" shows one placeholder until every area has answered, then every
-  // section at once, so the page does not jump as each one arrives.
   const allWaiting =
     activeTab === "all" && sources.some((source) => (summaries[source.key] ?? null) === null);
 
@@ -552,6 +587,7 @@ export function SiteSearch({
             filters={filters}
             onFiltersChange={setFilters}
             showPopular={!isSearching}
+            initialOrganisations={initialOrganisations}
           />
 
           {isSearching ? (
@@ -644,6 +680,7 @@ export function SiteSearch({
                   city={city || undefined}
                   org={org || undefined}
                   view={viewFor(source.key)}
+                  initialData={initialResults?.[source.key]}
                   onSummary={handleSummary}
                   onSeeAll={() => selectTab(source.key)}
                 />

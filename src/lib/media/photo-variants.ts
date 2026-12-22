@@ -39,14 +39,24 @@ export function photoVariantsEnabled(environment: Record<string, string | undefi
   return environment.MEDIA_PHOTO_VARIANTS?.trim().toLowerCase() !== "off";
 }
 
-/** The copy widths worth making: narrower than the original, never enlarged. */
-export function variantWidthsFor(originalWidth: number): number[] {
-  return MADE_VARIANT_WIDTHS.filter((width) => width < originalWidth);
+/** The copy widths worth making: downscale wider photos, and also convert
+ * portrait/narrower JPEG or PNG photos (<= 800 px wide) to WebP at their
+ * native width (never enlarged) so mobile visitors avoid heavy JPEG fallbacks. */
+export function variantWidthsFor(originalWidth: number, originalMime?: string): number[] {
+  if (originalWidth <= 0) return [];
+  const convertsToWebp = Boolean(originalMime && originalMime !== "image/webp");
+  return MADE_VARIANT_WIDTHS.filter((width) => width < originalWidth || convertsToWebp);
 }
 
 /** The keys of the copies a photo of this width gets. */
-export function variantKeysFor(objectKey: string, originalWidth: number): string[] {
-  return variantWidthsFor(originalWidth).map((width) => variantKeyFor(objectKey, width));
+export function variantKeysFor(
+  objectKey: string,
+  originalWidth: number,
+  originalMime?: string
+): string[] {
+  return variantWidthsFor(originalWidth, originalMime).map((width) =>
+    variantKeyFor(objectKey, width)
+  );
 }
 
 /**
@@ -57,14 +67,17 @@ export function variantKeysFor(objectKey: string, originalWidth: number): string
 export async function createPhotoVariants(
   objectKey: string,
   original: Uint8Array,
-  originalWidth: number
+  originalWidth: number,
+  originalMime?: string
 ): Promise<PhotoVariant[]> {
   const made = await Promise.allSettled(
-    variantWidthsFor(originalWidth).map(async (width) => {
+    variantWidthsFor(originalWidth, originalMime).map(async (width) => {
+      const expectedWidth = Math.min(width, originalWidth);
       const bytes = await resizeImageToWebp(original, width);
       const size = getImageDimensions(bytes);
-      if (!size || Math.abs(size.width - width) > 1 || bytes.length >= original.length) return null;
-      return { key: variantKeyFor(objectKey, width), width, bytes };
+      if (!size || Math.abs(size.width - expectedWidth) > 1 || bytes.length >= original.length)
+        return null;
+      return { key: variantKeyFor(objectKey, width), width: expectedWidth, bytes };
     })
   );
   return made.flatMap((result) =>

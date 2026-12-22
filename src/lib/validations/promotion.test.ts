@@ -22,6 +22,20 @@ describe("promotionSchema", () => {
     vi.unstubAllEnvs();
   });
 
+  it.each([
+    ["2026-03-01T19:00:00.000Z", "2026-03-01T21:59:00.000Z"],
+    ["2026-03-01T21:59:00.000Z", "2026-03-01T22:00:00.000Z"],
+  ])("defaults an event starting at %s to a later end", (start_date, end) => {
+    const post = promotionSchema.parse({
+      ...VALID_INPUT,
+      form_version: 2,
+      start_date,
+      price_zar: 0,
+      event_details: { event_type: "festival_concert" },
+    });
+    expect(post.end_date).toBe(end);
+  });
+
   it("accepts valid input", () => {
     const result = promotionSchema.safeParse(VALID_INPUT);
     expect(result.success).toBe(true);
@@ -397,6 +411,21 @@ describe("promotionSchema", () => {
       expect(details).toEqual({ event_type: "festival_concert", doors_open: "09:00" });
     });
 
+    it("clears ticket buttons as well as the link when switching to free entry", () => {
+      const result = paidEvent(
+        {
+          tickets_url: "https://tickets.example.org/show",
+          primary_action: "tickets",
+          action_order: ["tickets", "enquiry"],
+        },
+        0
+      );
+      expect(result.success).toBe(true);
+      const details = result.success ? result.data.event_details : undefined;
+      expect(details).not.toHaveProperty("tickets_url");
+      expect(details).not.toHaveProperty("primary_action");
+      expect(details?.action_order).toEqual([null, "enquiry"]);
+    });
     it("still accepts the older keys the form no longer asks, so old posts load", () => {
       const result = paidEvent({
         dress_code: "Smart casual",

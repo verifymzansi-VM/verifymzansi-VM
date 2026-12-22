@@ -8,7 +8,6 @@ import {
  * GET /api/promotions/[id]
  *
  * Get a single promotion by ID. Public for live promotions.
- * Increments view_count.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   return handleRestoredPostRead(request, "promotions", (await params).id);

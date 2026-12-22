@@ -101,8 +101,10 @@ export function IdentityCheckSettingsCard({
           <div className="space-y-2">
             <p>
               <strong>Paused: {IDENTITY_CHECK_PAUSE_TEXT[settings.pauseReason!].why}</strong> (until{" "}
-              {formatSastTime(settings.pausedUntil!)}). Members take their photos with the in-page
-              camera and staff check them, whatever the setting.{" "}
+              {formatSastTime(settings.pausedUntil!)}).{" "}
+              {settings.mode === "automatic"
+                ? "New ID checks must wait for Didit."
+                : "Members take their photos with the in-page camera and staff check them."}{" "}
               {IDENTITY_CHECK_PAUSE_TEXT[settings.pauseReason!].next}
             </p>
             {canChange && settings.mode !== "manual" && (
@@ -196,7 +198,8 @@ export function IdentityCheckSettingsCard({
       <p className="text-xs leading-5 text-muted-foreground">
         Only admins can change this, after entering an authenticator code in the last 15 minutes.
         Each change needs a reason and is logged. While Didit is paused or over the spending limit,
-        new checks use the in-page camera and staff decide; a check already open can be finished.
+        fully automatic checks must wait. In staff-assisted mode, new checks use the in-page camera
+        and staff decide. Members can finish checks already open.
       </p>
 
       {settings.recentChanges.length > 0 && (

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import "@/styles/emblem.css";
 import { BRAND_SHIELD_LARGE_SRC } from "./brand-mark";
 import { WaterSurface } from "./water-surface";
 

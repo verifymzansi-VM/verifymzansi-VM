@@ -9,13 +9,6 @@ import { ChevronUp, MoreHorizontal, RotateCcw, X } from "lucide-react";
 import { ContactActionTracker } from "@/components/analytics/contact-action-tracker";
 import { FilterSheet } from "@/components/immersive/immersive-top-bar";
 import { BrandShield } from "@/components/shared/brand-shield";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import {
   ActionRail,
@@ -42,21 +35,31 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDwellView } from "@/components/immersive/use-dwell-view";
 import {
   activeFilterCount,
-  defaultBrowse,
+  AREA_LABELS,
+  areaBrowse,
+  areaOfBrowse,
+  areaOfSlide,
+  browseAreaLabel,
+  clearedBrowse,
   describeBrowse,
-  VERTICAL_LABELS,
+  type FeedArea,
   type FeedBrowse,
-  type TourismKind,
 } from "@/lib/feed/browse";
-import type { FeedSlide, FeedVertical } from "@/lib/feed/types";
+import type { FeedSlide } from "@/lib/feed/types";
 import {
   listHrefForBrowse,
   positionSearch,
   readPosition,
-  rememberVertical,
+  rememberArea,
 } from "@/lib/feed/video-mode";
 import { VIDEO_MODE_FROM_KEY } from "@/lib/feed/video-mode-keys";
-import { AREA_ORDER, nextArea, rolloverBrowse, rolloverCue } from "@/lib/feed/rollover";
+import {
+  AREA_ORDER,
+  nextArea,
+  rolloverBrowse,
+  rolloverCue,
+  rolloverStart,
+} from "@/lib/feed/rollover";
 import { useVideoMuteStore } from "@/stores/video-mute-store";
 import { cn } from "@/lib/utils";
 import { VideoQualityButton } from "@/components/ui/video-quality-button";
@@ -252,9 +255,9 @@ function EndCard({
   busy: boolean;
   onBrowse: (browse: FeedBrowse) => void;
 }) {
-  const cleared = defaultBrowse(browse.vertical, browse.province);
+  const cleared = clearedBrowse(browse);
   const filtered = describeBrowse(browse) !== describeBrowse(cleared);
-  const others = AREA_ORDER.filter((vertical) => vertical !== browse.vertical);
+  const others = AREA_ORDER.filter((area) => area !== areaOfBrowse(browse));
   return (
     <PatternSurface>
       <div
@@ -294,80 +297,27 @@ function EndCard({
             </button>
           ) : null}
         </div>
-        <div className="flex gap-2" data-vm-control>
-          {others.map((vertical) => {
-            const Icon = SECTION_ICONS[vertical];
+        <div className="flex w-full flex-wrap justify-center gap-2" data-vm-control>
+          {others.map((area) => {
+            const Icon = SECTION_ICONS[area];
             return (
               <button
-                key={vertical}
+                key={area}
                 type="button"
                 disabled={busy}
-                onClick={() => onBrowse(defaultBrowse(vertical, browse.province))}
-                className="flex w-[104px] flex-col items-center gap-1.5 rounded-2xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300 disabled:opacity-60"
+                onClick={() => onBrowse(areaBrowse(area, browse.province))}
+                className="flex w-24 flex-col items-center gap-1.5 rounded-2xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300 disabled:opacity-60"
               >
                 <span className={VM_CIRCLE}>
                   <Icon className={VM_GLYPH} aria-hidden="true" />
                 </span>
-                <span className="text-xs font-semibold text-white">
-                  {VERTICAL_LABELS[vertical]}
-                </span>
+                <span className="text-xs font-semibold text-white">{AREA_LABELS[area]}</span>
               </button>
             );
           })}
         </div>
       </div>
     </PatternSurface>
-  );
-}
-
-function TourismSheet({
-  open,
-  onOpenChange,
-  kind,
-  onChoose,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  kind: TourismKind;
-  onChoose: (kind: TourismKind) => void;
-}) {
-  const options: [TourismKind, string][] = [
-    ["all", "Everything"],
-    ["stays", "Stays and places"],
-    ["events", "Events"],
-  ];
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="bottom"
-        className="rounded-t-3xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5"
-      >
-        <SheetHeader className="px-2 pb-2 text-left">
-          <SheetTitle>Tourism &amp; Events</SheetTitle>
-          <SheetDescription>Choose what to show.</SheetDescription>
-        </SheetHeader>
-        <div className="space-y-1" role="radiogroup" aria-label="Show">
-          {options.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={kind === value}
-              onClick={() => onChoose(value)}
-              className={cn(
-                "flex min-h-12 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                kind === value ? "bg-muted" : "hover:bg-muted"
-              )}
-            >
-              {label}
-              {kind === value ? (
-                <span className="h-2.5 w-2.5 rounded-full bg-brand-green-600" aria-hidden="true" />
-              ) : null}
-            </button>
-          ))}
-        </div>
-      </SheetContent>
-    </Sheet>
   );
 }
 
@@ -422,7 +372,6 @@ export function VideoModeViewer({
   const setMuted = useVideoMuteStore((state) => state.setMuted);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [tourismOpen, setTourismOpen] = useState(false);
   const [viewCounts, setViewCounts] = useState<Record<string, number>>({});
 
   const feed = useVideoModeFeed({
@@ -502,7 +451,7 @@ export function VideoModeViewer({
       document.title =
         activeSlide && !ended
           ? `${activeSlide.title} | Video mode | VerifyMzansi`
-          : `${VERTICAL_LABELS[feed.browse.vertical]} | Video mode | VerifyMzansi`;
+          : `${browseAreaLabel(feed.browse)} | Video mode | VerifyMzansi`;
     }, 200);
     return () => window.clearTimeout(timer);
   }, [
@@ -549,21 +498,20 @@ export function VideoModeViewer({
   }, [showHint, dismissHint]);
 
   /* ── Roll-over: past an area's last post the next area carries on (and back) ── */
-  const [busy, setBusy] = useState<FeedVertical | "filters" | null>(null);
+  const [busy, setBusy] = useState<FeedArea | "filters" | null>(null);
   const [browseError, setBrowseError] = useState(false);
-  const [cue, setCue] = useState<{ vertical: FeedVertical; text: string; key: number } | null>(
-    null
-  );
+  const [cue, setCue] = useState<{ area: FeedArea; text: string; key: number } | null>(null);
   // Each area's filters from earlier in this visit come back when the visitor returns to it.
-  const areaMemory = useRef<Partial<Record<FeedVertical, FeedBrowse>>>({});
+  const areaMemory = useRef<Partial<Record<FeedArea, FeedBrowse>>>({});
   const { show: showControls } = autoHide;
   const rollOver = useCallback(
     async (direction: 1 | -1) => {
       if (busy) return;
       const from = feed.browse;
-      areaMemory.current[from.vertical] = from;
-      let target = from.vertical;
-      // The other two areas, then this one again from the top: a loop that never ends.
+      const fromArea = areaOfBrowse(from);
+      if (fromArea) areaMemory.current[fromArea] = from;
+      let target = rolloverStart(from, direction);
+      // The other areas, then this one again from the top: a loop that never ends.
       for (let step = 0; step < AREA_ORDER.length; step += 1) {
         target = nextArea(target, direction);
         const next = rolloverBrowse(from, target, areaMemory.current[target]);
@@ -576,21 +524,20 @@ export function VideoModeViewer({
           return;
         }
         if (ids.length === 0) continue;
-        if (!preview) rememberVertical(next.vertical);
         setOnEnd(false);
         setActive(
           direction === 1
             ? { id: ids[0], index: 0 }
             : { id: ids[ids.length - 1], index: ids.length - 1 }
         );
-        if (next.vertical !== from.vertical) {
-          setCue({ vertical: next.vertical, text: rolloverCue(next), key: Date.now() });
+        if (target !== fromArea) {
+          setCue({ area: target, text: rolloverCue(target, next.province), key: Date.now() });
         }
         showControls();
         return;
       }
     },
-    [busy, feed, preview, showControls]
+    [busy, feed, showControls]
   );
   useEffect(() => {
     if (!cue) return;
@@ -652,7 +599,7 @@ export function VideoModeViewer({
 
   /* ── Sections, province and filters ── */
   const browse = useCallback(
-    async (next: FeedBrowse, cause: FeedVertical | "filters") => {
+    async (next: FeedBrowse, cause: FeedArea | "filters") => {
       setBusy(cause);
       setBrowseError(false);
       const ids = await feed.browseTo(next);
@@ -661,23 +608,23 @@ export function VideoModeViewer({
         setBrowseError(true);
         return;
       }
-      rememberVertical(next.vertical);
       setOnEnd(false);
       setActive({ id: null, index: 0 });
     },
     [feed]
   );
 
+  // Tourism and events mixed: the section is the one of the post on screen.
+  const shownArea =
+    areaOfBrowse(feed.browse) ?? (activeSlide ? areaOfSlide(activeSlide) : "tourism");
   useEffect(() => {
-    if (!preview) rememberVertical(feed.browse.vertical);
-  }, [feed.browse.vertical, preview]);
+    if (!preview) rememberArea(shownArea);
+  }, [shownArea, preview]);
 
-  function selectSection(vertical: FeedVertical) {
-    if (vertical === feed.browse.vertical) {
-      if (vertical === "tourism") setTourismOpen(true);
-      return;
+  function selectSection(area: FeedArea) {
+    if (area !== areaOfBrowse(feed.browse)) {
+      void browse(areaBrowse(area, feed.browse.province), area);
     }
-    void browse(defaultBrowse(vertical, feed.browse.province), vertical);
   }
 
   /* ── Leaving ── */
@@ -1133,15 +1080,6 @@ export function VideoModeViewer({
                     onPlayingChange={isActive ? setVideoPlaying : noop}
                     onUserPause={showControls}
                     onSoundBlocked={() => setMuted(true)}
-                    onVideoViewRecorded={() =>
-                      setViewCounts((counts) =>
-                        setBoundedRecord(
-                          counts,
-                          post.slide!.key,
-                          (counts[post.slide!.key] ?? 0) + 1
-                        )
-                      )
-                    }
                   />
                 ) : (
                   <LoadingPost failed={post.failed} onRetry={() => feed.retrySlide(post.id)} />
@@ -1163,12 +1101,10 @@ export function VideoModeViewer({
                 browse={browseValue}
                 empty={posts.length === 0}
                 busy={busy !== null}
-                onBrowse={(next) =>
-                  void browse(
-                    next,
-                    next.vertical !== browseValue.vertical ? next.vertical : "filters"
-                  )
-                }
+                onBrowse={(next) => {
+                  const area = areaOfBrowse(next);
+                  void browse(next, area && area !== areaOfBrowse(browseValue) ? area : "filters");
+                }}
               />
             </div>
           ) : null}
@@ -1268,7 +1204,7 @@ export function VideoModeViewer({
         >
           <span className="flex items-center gap-2 rounded-full bg-brand-green-950/90 px-4 py-2 text-sm font-semibold text-white ring-2 ring-brand-gold-300">
             {(() => {
-              const Icon = SECTION_ICONS[cue.vertical];
+              const Icon = SECTION_ICONS[cue.area];
               return <Icon className="h-4 w-4" aria-hidden="true" />;
             })()}
             {cue.text}
@@ -1293,8 +1229,7 @@ export function VideoModeViewer({
           className="vm-sections vm-chrome absolute left-[max(4px,env(safe-area-inset-left))] top-[calc(env(safe-area-inset-top)+68px)] z-20"
         >
           <SectionRail
-            vertical={browseValue.vertical}
-            tourismKind={browseValue.kind}
+            area={shownArea}
             busy={busy === "filters" ? null : busy}
             onSelect={selectSection}
             filter={
@@ -1397,25 +1332,6 @@ export function VideoModeViewer({
           }}
         />
       ) : null}
-      <TourismSheet
-        open={tourismOpen}
-        onOpenChange={setTourismOpen}
-        kind={browseValue.kind}
-        onChoose={(kind) => {
-          setTourismOpen(false);
-          if (kind !== browseValue.kind) {
-            void browse(
-              {
-                ...browseValue,
-                kind,
-                category: kind === "events" ? null : browseValue.category,
-                eventType: kind === "stays" ? null : browseValue.eventType,
-              },
-              "tourism"
-            );
-          }
-        }}
-      />
     </div>
   );
 }

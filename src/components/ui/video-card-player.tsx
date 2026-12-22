@@ -10,20 +10,19 @@ import {
   type ReactNode,
 } from "react";
 import Image from "next/image";
-import { Play, Pause, AlertTriangle } from "lucide-react";
+import { Play, Pause, AlertTriangle, Loader2 } from "lucide-react";
 import { VideoSoundButton } from "@/components/ui/video-sound-button";
 import { cn } from "@/lib/utils";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source";
 import { isLightCopyUrl } from "@/lib/media/video-copies";
-import {
-  getFocalPositionClassName,
-  getProgressWidthClassName,
-} from "@/lib/utils/media-position-classes";
+import { getFocalPositionStyle, getProgressWidthStyle } from "@/lib/utils/media-position-classes";
 import { useHoverCapability } from "@/hooks/use-hover-capability";
 import { useVideoVisibility } from "@/hooks/use-video-visibility";
 import { useVideoHover } from "@/hooks/use-video-hover";
 import { useVideoFeed } from "@/hooks/use-video-feed";
+import { useVideoPlaying } from "@/hooks/use-video-playing";
+import { attachVideoResilience } from "@/lib/media/video-element";
 import { useGlobalMute } from "@/hooks/use-global-mute";
 import { useVideoAutoplayStore } from "@/stores/video-autoplay-store";
 import { prefersNoVideoAutoplay } from "@/hooks/use-data-saver";
@@ -108,15 +107,7 @@ function getAnimatedMediaClassName(
   );
 }
 
-function SmartFitBackdrop({
-  src,
-  sizes,
-  priority,
-}: {
-  src?: string;
-  sizes: string;
-  priority: boolean;
-}) {
+function SmartFitBackdrop({ src }: { src?: string }) {
   const useUnoptimized = src ? src.startsWith("blob:") || src.startsWith("data:") : false;
 
   if (!src) {
@@ -133,13 +124,10 @@ function SmartFitBackdrop({
   return (
     <>
       {/*
-        The blurred duplicate behind smart-fit media is one of the most
-        expensive GPU operations a browser can do (large-radius Gaussian blur
-        over a full-card layer, per card, repainted while scrolling). On
-        mobile-sized viewports this caused severe GPU load and jank, so the
-        blur + saturation filters are desktop-only (md:). Small screens get a
-        plain dimmed backdrop image + overlay, which composites cheaply.
-        Reduced-motion users also skip the blur entirely.
+        The blurred duplicate behind smart-fit media is purely decorative, so it
+        must never compete with the foreground LCP image or preload at full size.
+        On mobile-sized viewports blur is skipped so small screens composite
+        cheaply. Reduced-motion users also skip the blur entirely.
       */}
       <Image
         src={src}
@@ -147,10 +135,9 @@ function SmartFitBackdrop({
         aria-hidden="true"
         fill
         className="absolute inset-0 scale-110 object-cover blur-none saturate-100 brightness-95 md:blur-2xl md:brightness-90 md:saturate-150 md:dark:brightness-110 md:motion-reduce:blur-none md:motion-reduce:saturate-100"
-        sizes={sizes}
-        priority={priority}
-        fetchPriority={priority ? "high" : undefined}
-        {...(priority ? {} : { loading: "lazy" as const })}
+        sizes="128px"
+        loading="lazy"
+        fetchPriority="low"
         unoptimized={useUnoptimized ? true : undefined}
       />
       <div className="absolute inset-0 bg-black/10" />
@@ -203,6 +190,51 @@ function SmartFitStaticBackdrop() {
       className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800"
       aria-hidden="true"
     />
+  );
+}
+
+/**
+ * True when the file that failed is a light copy: it switches to HD by itself
+ * (useVideoSource). Read from the element, because the player may already have
+ * rendered with the HD address when this error arrives.
+ */
+function isMissingLightCopy(el: HTMLVideoElement) {
+  return isLightCopyUrl(el.currentSrc || el.src);
+}
+
+/** Runs `onEnded`; a card that stays in place plays its video again. */
+function handleVideoEnd(el: HTMLVideoElement, onEnded?: () => boolean | void) {
+  if (onEnded?.() !== false) return;
+  el.currentTime = 0;
+  void el.play().catch(() => {
+    // The browser refused: the play button is showing again.
+  });
+}
+
+/** True while a playing video waits for data (after a short delay), so a slow
+ * connection never looks like a dead play button. Also nudges a stalled video. */
+function useVideoBuffering(
+  videoRef: React.RefObject<HTMLVideoElement | null>,
+  videoSrc: string | undefined
+) {
+  const [buffering, setBuffering] = useState(false);
+  const hasVideo = Boolean(videoSrc);
+  useEffect(() => {
+    const el = videoRef.current;
+    return el ? attachVideoResilience(el, setBuffering) : undefined;
+  }, [videoRef, hasVideo]);
+  return buffering;
+}
+
+function BufferingSpinner() {
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 z-[11] flex items-center justify-center"
+      data-testid="video-buffering"
+      aria-hidden="true"
+    >
+      <Loader2 className="h-9 w-9 animate-spin text-white drop-shadow-md" />
+    </div>
   );
 }
 
@@ -274,8 +306,11 @@ export interface VideoCardPlayerProps {
    * the preference is "play" the card starts playback automatically when focused.
    */
   stickyAutoplay?: boolean;
-  /** Called when the video reaches the end (only fires when loop is disabled). */
-  onEnded?: () => void;
+  /**
+   * Called when the video reaches the end; without it the video loops. Return
+   * false when the card stays in place, and the video plays again from the start.
+   */
+  onEnded?: () => boolean | void;
   /** Horizontal focal point (0–1, left to right). */
   focalX?: number | null;
   /** Vertical focal point (0–1, top to bottom). */
@@ -547,10 +582,10 @@ function ImageCardPlayer({
           ? getForegroundMediaClassName(mediaFitClassName, true, mediaClassName)
           : cn(
               getAnimatedMediaClassName(mediaFitClassName, false, hoverScale, mediaClassName),
-              "focal-position-object",
-              getFocalPositionClassName(focalX, focalY)
+              "focal-position-object"
             )
       }
+      style={usesSmartFit ? undefined : getFocalPositionStyle(focalX, focalY)}
       sizes={sizes}
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : undefined}
@@ -573,11 +608,7 @@ function ImageCardPlayer({
   return (
     <div className={cn("relative h-full w-full", className)} data-media-fit="smart">
       {canHover ? (
-        <SmartFitBackdrop
-          src={normalizedPoster || normalizedSrc}
-          sizes={sizes}
-          priority={priority}
-        />
+        <SmartFitBackdrop src={normalizedPoster || normalizedSrc} />
       ) : (
         <SmartFitStaticBackdrop />
       )}
@@ -626,7 +657,7 @@ interface VideoCardPlayerInnerProps {
   deferVideoLoadUntilPlay: boolean;
   onPlaybackStateChange?: (isPlaying: boolean) => void;
   stickyAutoplay: boolean;
-  onEnded?: () => void;
+  onEnded?: () => boolean | void;
   focalX?: number | null;
   focalY?: number | null;
   disableNativeDrag: boolean;
@@ -748,7 +779,8 @@ function VideoCardPlayerInner({
   }, [linkStickyAutoplay, videoRef]);
   const [videoReady, setVideoReady] = useState(false);
   const [hasVideoFrame, setHasVideoFrame] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const isPlaying = useVideoPlaying(videoRef, normalizedSrc);
+  const buffering = useVideoBuffering(videoRef, normalizedSrc);
   const [hasError, setHasError] = useState(false);
   const [posterError, setPosterError] = useState(false);
   const aspectRatioKey = `${normalizedSrc ?? ""}|${normalizedPoster ?? ""}|${mediaWidth ?? ""}|${mediaHeight ?? ""}`;
@@ -763,9 +795,7 @@ function VideoCardPlayerInner({
 
   const usesSmartFit = shouldUseSmartFit(fitStrategy, mediaAspectRatio, containerAspectRatio);
   const showSmartFitBackdrop = usesSmartFit && canHover;
-  const focalPositionClassName = !usesSmartFit
-    ? getFocalPositionClassName(focalX, focalY)
-    : undefined;
+  const focalPositionStyle = !usesSmartFit ? getFocalPositionStyle(focalX, focalY) : undefined;
   const backgroundMediaSrc = normalizedPoster || normalizedSrc;
   const animatedMediaClassName = getAnimatedMediaClassName(
     mediaFitClassName,
@@ -796,12 +826,9 @@ function VideoCardPlayerInner({
     const onPlaying = () => {
       setVideoReady(true);
       setHasVideoFrame(true);
+      setHasError(false);
     };
-    const onPlay = () => {
-      setHasActivatedPlayback(true);
-      setIsPlaying(true);
-    };
-    const onPause = () => setIsPlaying(false);
+    const onPlay = () => setHasActivatedPlayback(true);
     const onLoadedMetadata = () => {
       if (el.videoWidth > 0 && el.videoHeight > 0) {
         setMeasuredMediaAspectRatio({
@@ -817,11 +844,10 @@ function VideoCardPlayerInner({
         setHasVideoFrame(false);
       }
     };
-    const onEndedNative = () => onEnded?.();
+    const onEndedNative = () => handleVideoEnd(el, onEnded);
 
     el.addEventListener("playing", onPlaying);
     el.addEventListener("play", onPlay);
-    el.addEventListener("pause", onPause);
     el.addEventListener("loadedmetadata", onLoadedMetadata);
     el.addEventListener("loadeddata", onLoadedData);
     el.addEventListener("emptied", onEmptied);
@@ -829,7 +855,6 @@ function VideoCardPlayerInner({
     return () => {
       el.removeEventListener("playing", onPlaying);
       el.removeEventListener("play", onPlay);
-      el.removeEventListener("pause", onPause);
       el.removeEventListener("loadedmetadata", onLoadedMetadata);
       el.removeEventListener("loadeddata", onLoadedData);
       el.removeEventListener("emptied", onEmptied);
@@ -917,7 +942,13 @@ function VideoCardPlayerInner({
         }
         // play() already waits for buffering. A separate canplay listener could
         // restart the video after the user pauses or another card takes over.
-        el.play().catch(() => setIsPlaybackPaused(true));
+        el.play().catch((error: unknown) => {
+          // Stopped by a newer load or pause, or a missing light copy (HD follows
+          // by itself): the press still stands. Otherwise the button shows again.
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          if (isLightCopyUrl(normalizedSrc)) return;
+          setIsPlaybackPaused(true);
+        });
         setIsPlaybackPaused(false);
         setHasActivatedPlayback(true);
         // Sticky intent (mute-button style): keep auto-playing the next cards.
@@ -934,10 +965,9 @@ function VideoCardPlayerInner({
     [normalizedSrc, onPlaybackStateChange, videoRef, linkStickyAutoplay, setStickyAutoplayEnabled]
   );
 
-  const handleError = useCallback(() => {
-    // A light copy that fails switches to HD by itself (useVideoSource).
-    if (!isLightCopyUrl(normalizedSrc)) setHasError(true);
-  }, [normalizedSrc]);
+  const handleError = useCallback((event: React.SyntheticEvent<HTMLVideoElement>) => {
+    if (!isMissingLightCopy(event.currentTarget)) setHasError(true);
+  }, []);
 
   const handleRetry = useCallback(
     (e: React.SyntheticEvent) => {
@@ -949,17 +979,13 @@ function VideoCardPlayerInner({
 
       const el = videoRef.current;
       if (el && normalizedSrc) {
-        el.src = "";
+        // Assigning the address loads it again; play() inside the press waits for data.
         el.src = normalizedSrc;
-        el.addEventListener(
-          "canplay",
-          () => {
-            el.play().catch(() => {
-              /* autoplay policy */
-            });
-          },
-          { once: true }
-        );
+        setIsPlaybackPaused(false);
+        setHasActivatedPlayback(true);
+        el.play().catch(() => {
+          // A second failure shows the message again (handleError).
+        });
       }
     },
     [videoRef, normalizedSrc]
@@ -977,7 +1003,7 @@ function VideoCardPlayerInner({
           data-media-fit={usesSmartFit ? "smart" : "cover"}
         >
           {showSmartFitBackdrop ? (
-            <SmartFitBackdrop src={backgroundMediaSrc} sizes={sizes} priority={priority} />
+            <SmartFitBackdrop src={backgroundMediaSrc} />
           ) : (
             <SmartFitStaticBackdrop />
           )}
@@ -1005,7 +1031,8 @@ function VideoCardPlayerInner({
           src={normalizedSrc}
           alt={alt}
           fill
-          className={cn(animatedMediaClassName, "focal-position-object", focalPositionClassName)}
+          className={cn(animatedMediaClassName, "focal-position-object")}
+          style={focalPositionStyle}
           sizes={sizes}
           priority={priority}
           onLoad={handleImageLoad}
@@ -1025,9 +1052,7 @@ function VideoCardPlayerInner({
         className={cn("relative h-full w-full", className)}
         data-media-fit={usesSmartFit ? "smart" : "cover"}
       >
-        {showSmartFitBackdrop ? (
-          <SmartFitBackdrop src={backgroundMediaSrc} sizes={sizes} priority={priority} />
-        ) : null}
+        {showSmartFitBackdrop ? <SmartFitBackdrop src={backgroundMediaSrc} /> : null}
 
         {hasUsablePoster ? (
           <RetryOnceImage
@@ -1038,11 +1063,11 @@ function VideoCardPlayerInner({
               "absolute inset-0 z-[2] transition-opacity duration-300",
               foregroundMediaClassName,
               "focal-position-object",
-              focalPositionClassName,
               videoReady && !hasError && canDisplayVideo && !isPlaybackPaused
                 ? "opacity-0"
                 : "opacity-100"
             )}
+            style={focalPositionStyle}
             sizes={sizes}
             priority={priority}
             onLoad={handleImageLoad}
@@ -1068,7 +1093,6 @@ function VideoCardPlayerInner({
             "absolute inset-0 z-[3] h-full w-full transition-opacity duration-300",
             foregroundMediaClassName,
             "focal-position-object",
-            focalPositionClassName,
             hasError ||
               (hasUsablePoster
                 ? !videoReady || !canDisplayVideo || isPlaybackPaused
@@ -1076,6 +1100,7 @@ function VideoCardPlayerInner({
               ? "opacity-0"
               : "opacity-100"
           )}
+          style={focalPositionStyle}
           data-media-fit={usesSmartFit ? "smart" : "cover"}
           draggable={disableNativeDrag ? false : undefined}
           onDragStart={disableNativeDrag ? handleNativeDragStart : undefined}
@@ -1112,14 +1137,6 @@ function VideoCardPlayerInner({
                 togglePlayback(e);
                 setTapIndicator({ key: Date.now(), action: nextAction });
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  const nextAction = !isPlaying ? "play" : "pause";
-                  togglePlayback(e);
-                  setTapIndicator({ key: Date.now(), action: nextAction });
-                }
-              }}
               aria-label={!isPlaying ? "Play video" : "Pause video"}
             >
               {!isPlaying ? (
@@ -1128,7 +1145,8 @@ function VideoCardPlayerInner({
                 <Pause className="relative h-4 w-4 fill-white" aria-hidden="true" />
               )}
             </button>
-            {tapIndicator ? (
+            {buffering ? <BufferingSpinner /> : null}
+            {tapIndicator && !(buffering && tapIndicator.action === "play") ? (
               <FeedTapIndicator key={tapIndicator.key} action={tapIndicator.action} />
             ) : null}
           </>
@@ -1142,9 +1160,7 @@ function VideoCardPlayerInner({
       className={cn("relative h-full w-full group/video", className)}
       data-media-fit={usesSmartFit ? "smart" : "cover"}
     >
-      {showSmartFitBackdrop ? (
-        <SmartFitBackdrop src={backgroundMediaSrc} sizes={sizes} priority={priority} />
-      ) : null}
+      {showSmartFitBackdrop ? <SmartFitBackdrop src={backgroundMediaSrc} /> : null}
 
       {hasUsablePoster ? (
         <RetryOnceImage
@@ -1155,9 +1171,9 @@ function VideoCardPlayerInner({
             "absolute inset-0 z-[2] transition-opacity duration-300",
             foregroundMediaClassName,
             "focal-position-object",
-            focalPositionClassName,
             videoReady && !hasError ? "opacity-0" : "opacity-100"
           )}
+          style={focalPositionStyle}
           sizes={sizes}
           priority={priority}
           {...(priority ? {} : { loading: "lazy" as const })}
@@ -1184,11 +1200,11 @@ function VideoCardPlayerInner({
           "absolute inset-0 z-[3] h-full w-full transition-opacity duration-300",
           foregroundMediaClassName,
           "focal-position-object",
-          focalPositionClassName,
           hasError || (hasUsablePoster ? !videoReady : !videoHasPreviewFrame)
             ? "opacity-0"
             : "opacity-100"
         )}
+        style={focalPositionStyle}
         data-media-fit={usesSmartFit ? "smart" : "cover"}
         draggable={disableNativeDrag ? false : undefined}
         onDragStart={disableNativeDrag ? handleNativeDragStart : undefined}
@@ -1308,9 +1324,7 @@ function HoverVideoPlayer({
   const [hoverProgress, setHoverProgress] = useState(0);
 
   const usesSmartFit = shouldUseSmartFit(fitStrategy, mediaAspectRatio, containerAspectRatio);
-  const focalPositionClassName = !usesSmartFit
-    ? getFocalPositionClassName(focalX, focalY)
-    : undefined;
+  const focalPositionStyle = !usesSmartFit ? getFocalPositionStyle(focalX, focalY) : undefined;
   const backgroundMediaSrc = normalizedPoster || normalizedSrc;
   const animatedMediaClassName = getAnimatedMediaClassName(
     mediaFitClassName,
@@ -1338,6 +1352,7 @@ function HoverVideoPlayer({
     const onPlaying = () => {
       setVideoReady(true);
       setHasVideoFrame(true);
+      setHasError(false);
     };
     const onLoadedMetadata = () => {
       if (el.videoWidth > 0 && el.videoHeight > 0) {
@@ -1382,10 +1397,9 @@ function HoverVideoPlayer({
     return () => el.removeEventListener("timeupdate", onTimeUpdate);
   }, [videoRef, isHovering]);
 
-  const handleError = useCallback(() => {
-    // A light copy that fails switches to HD by itself (useVideoSource).
-    if (!isLightCopyUrl(normalizedSrc)) setHasError(true);
-  }, [normalizedSrc]);
+  const handleError = useCallback((event: React.SyntheticEvent<HTMLVideoElement>) => {
+    if (!isMissingLightCopy(event.currentTarget)) setHasError(true);
+  }, []);
 
   const handlePosterError = useCallback(() => {
     setPosterError(true);
@@ -1424,7 +1438,7 @@ function HoverVideoPlayer({
           className={cn("relative h-full w-full", className)}
           data-media-fit={usesSmartFit ? "smart" : "cover"}
         >
-          <SmartFitBackdrop src={backgroundMediaSrc} sizes={sizes} priority={priority} />
+          <SmartFitBackdrop src={backgroundMediaSrc} />
           <RetryOnceImage
             src={normalizedPoster}
             alt={alt}
@@ -1448,7 +1462,8 @@ function HoverVideoPlayer({
         src={normalizedPoster}
         alt={alt}
         fill
-        className={cn(animatedMediaClassName, "focal-position-object", focalPositionClassName)}
+        className={cn(animatedMediaClassName, "focal-position-object")}
+        style={focalPositionStyle}
         sizes={sizes}
         priority={priority}
         onLoad={handleImageLoad}
@@ -1467,9 +1482,7 @@ function HoverVideoPlayer({
       className={cn("relative h-full w-full", className)}
       data-media-fit={usesSmartFit ? "smart" : "cover"}
     >
-      {usesSmartFit ? (
-        <SmartFitBackdrop src={backgroundMediaSrc} sizes={sizes} priority={priority} />
-      ) : null}
+      {usesSmartFit ? <SmartFitBackdrop src={backgroundMediaSrc} /> : null}
 
       {hasUsablePoster ? (
         <RetryOnceImage
@@ -1480,9 +1493,9 @@ function HoverVideoPlayer({
             "absolute inset-0 z-[2] transition-opacity duration-300",
             foregroundMediaClassName,
             "focal-position-object",
-            focalPositionClassName,
             videoReady && !hasError ? "opacity-0" : "opacity-100"
           )}
+          style={focalPositionStyle}
           sizes={sizes}
           priority={priority}
           onLoad={handleImageLoad}
@@ -1508,11 +1521,11 @@ function HoverVideoPlayer({
           "absolute inset-0 z-[3] h-full w-full transition-opacity duration-300",
           usesSmartFit ? foregroundMediaClassName : animatedMediaClassName,
           "focal-position-object",
-          focalPositionClassName,
           hasError || (hasUsablePoster ? !videoReady : !videoHasPreviewFrame)
             ? "opacity-0"
             : "opacity-100"
         )}
+        style={focalPositionStyle}
         data-media-fit={usesSmartFit ? "smart" : "cover"}
         draggable={disableNativeDrag ? false : undefined}
         onDragStart={disableNativeDrag ? handleNativeDragStart : undefined}
@@ -1545,10 +1558,8 @@ function HoverVideoPlayer({
       {isHovering && videoReady && !hasError && !reducedMotion ? (
         <div className="absolute bottom-0 left-0 z-[9] h-0.5 w-full bg-white/25">
           <div
-            className={cn(
-              "h-full bg-white/75 transition-[width] duration-200 ease-linear",
-              getProgressWidthClassName(hoverProgress)
-            )}
+            className="h-full bg-white/75 transition-[width] duration-200 ease-linear"
+            style={getProgressWidthStyle(hoverProgress)}
           />
         </div>
       ) : null}
@@ -1607,7 +1618,7 @@ interface FeedVideoPlayerProps {
   muteControlVisibility: MuteControlVisibility;
   focalX?: number | null;
   focalY?: number | null;
-  onEnded?: () => void;
+  onEnded?: () => boolean | void;
   feedPlaybackActive: boolean;
   disableNativeDrag: boolean;
   fallback?: ReactNode;
@@ -1642,6 +1653,7 @@ function FeedVideoPlayer({
     normalizedSrc,
     feedPlaybackActive
   );
+  const buffering = useVideoBuffering(videoRef, normalizedSrc);
   const [videoReady, setVideoReady] = useState(false);
   const [hasVideoFrame, setHasVideoFrame] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -1662,9 +1674,7 @@ function FeedVideoPlayer({
   const tapKeyRef = useRef(0);
 
   const usesSmartFit = shouldUseSmartFit(fitStrategy, mediaAspectRatio, containerAspectRatio);
-  const focalPositionClassName = !usesSmartFit
-    ? getFocalPositionClassName(focalX, focalY)
-    : undefined;
+  const focalPositionStyle = !usesSmartFit ? getFocalPositionStyle(focalX, focalY) : undefined;
   const foregroundMediaClassName = getForegroundMediaClassName(
     mediaFitClassName,
     usesSmartFit,
@@ -1688,6 +1698,7 @@ function FeedVideoPlayer({
     const onPlaying = () => {
       setVideoReady(true);
       setHasVideoFrame(true);
+      setHasError(false);
     };
     const onLoadedMetadata = () => {
       if (el.videoWidth > 0 && el.videoHeight > 0) {
@@ -1705,7 +1716,7 @@ function FeedVideoPlayer({
       }
     };
 
-    const onEndedNative = () => onEnded?.();
+    const onEndedNative = () => handleVideoEnd(el, onEnded);
 
     el.addEventListener("playing", onPlaying);
     el.addEventListener("loadedmetadata", onLoadedMetadata);
@@ -1721,10 +1732,9 @@ function FeedVideoPlayer({
     };
   }, [aspectRatioKey, videoRef, onEnded]);
 
-  const handleError = useCallback(() => {
-    // A light copy that fails switches to HD by itself (useVideoSource).
-    if (!isLightCopyUrl(normalizedSrc)) setHasError(true);
-  }, [normalizedSrc]);
+  const handleError = useCallback((event: React.SyntheticEvent<HTMLVideoElement>) => {
+    if (!isMissingLightCopy(event.currentTarget)) setHasError(true);
+  }, []);
 
   const handlePosterError = useCallback(() => {
     setPosterError(true);
@@ -1782,9 +1792,9 @@ function FeedVideoPlayer({
         fill
         className={cn(
           getForegroundMediaClassName(mediaFitClassName, usesSmartFit, mediaClassName),
-          "focal-position-object",
-          focalPositionClassName
+          "focal-position-object"
         )}
+        style={focalPositionStyle}
         sizes={sizes}
         priority={priority}
         onLoad={handleImageLoad}
@@ -1814,9 +1824,9 @@ function FeedVideoPlayer({
             "absolute inset-0 z-[2] transition-opacity duration-300",
             foregroundMediaClassName,
             "focal-position-object",
-            focalPositionClassName,
             showPoster ? "opacity-100" : "opacity-0"
           )}
+          style={focalPositionStyle}
           sizes={sizes}
           priority={priority}
           onLoad={handleImageLoad}
@@ -1843,11 +1853,11 @@ function FeedVideoPlayer({
           "absolute inset-0 z-[3] h-full w-full transition-opacity duration-300",
           foregroundMediaClassName,
           "focal-position-object",
-          focalPositionClassName,
           hasError || (hasUsablePoster ? !videoReady : !videoHasPreviewFrame)
             ? "opacity-0"
             : "opacity-100"
         )}
+        style={focalPositionStyle}
         data-media-fit={usesSmartFit ? "smart" : "cover"}
         draggable={disableNativeDrag ? false : undefined}
         onDragStart={disableNativeDrag ? handleNativeDragStart : undefined}
@@ -1884,8 +1894,10 @@ function FeedVideoPlayer({
         </button>
       ) : null}
 
+      {buffering && !hasError ? <BufferingSpinner /> : null}
+
       {/* Tap indicator — YouTube-style fade-out circle */}
-      {tapIndicator ? (
+      {tapIndicator && !(buffering && tapIndicator.action === "play") ? (
         <FeedTapIndicator key={tapIndicator.key} action={tapIndicator.action} />
       ) : null}
 

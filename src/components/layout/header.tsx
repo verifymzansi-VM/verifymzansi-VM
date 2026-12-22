@@ -198,12 +198,13 @@ function HeaderInner({
   );
 
   // Same shield and words as the phone tab bar's Get verified.
+  // Plain <a> ensures a full document load so /verification receives its verification CSP/Permissions-Policy directly.
   const renderVerifyLink = (className?: string) => (
     <Button asChild variant="ghost" size="sm" className={cn("header-action gap-1.5", className)}>
-      <Link href="/verification" prefetch={false}>
+      <a href="/verification">
         <BrandShield className="h-4 w-4" aria-hidden="true" />
         Get verified
-      </Link>
+      </a>
     </Button>
   );
 
@@ -377,13 +378,12 @@ function HeaderInner({
             <>
               <NotificationBell userId={auth.user?.id} />
               {idReviewed ? (
-                <Link
+                <a
                   href="/verification"
-                  prefetch={false}
                   className="inline-flex h-9 items-center rounded-full px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <TrustPatch kind="id" interactive={false} label="ID reviewed: your badges" />
-                </Link>
+                </a>
               ) : (
                 renderVerifyLink()
               )}
@@ -512,15 +512,14 @@ function HeaderInner({
                   <LayoutDashboard className="h-4 w-4" />
                   Dashboard
                 </Link>
-                <Link
+                <a
                   href="/verification"
-                  prefetch={false}
                   className="flex min-h-11 items-center gap-2 py-2 text-sm font-medium"
                   onClick={() => setMobileOpen(false)}
                 >
                   <BrandShield className="h-4 w-4" />
                   Verification
-                </Link>
+                </a>
                 <Link
                   href="/dashboard/settings"
                   prefetch={false}

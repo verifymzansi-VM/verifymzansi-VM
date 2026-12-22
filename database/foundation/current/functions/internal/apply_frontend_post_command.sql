@@ -38,6 +38,9 @@ begin
     original_status:=post.status; if post.status='live' then
       created:=internal.create_post_edit(post.id,post.revision);target:=(created->>'id')::uuid;wants_edit:=true;
     elsif post.status in('expired','sold') then update private.posts set status='paused',revision=revision+1 where id=post.id returning * into post;
+     elsif post.status='pending_moderation' and p_submit then
+       update private.posts set status='draft', revision=revision+1
+         where id=post.id returning * into post;
      elsif post.status not in('draft','rejected','paused') then
       raise exception 'post cannot be edited now' using errcode='PT409'; end if;
   else
@@ -72,7 +75,8 @@ begin
   -- images have separate bounded slots and do not consume gallery places.
   perform internal.save_frontend_post_presentation(post.id,input->'presentation',coalesce(input->'contacts','{}'::jsonb),input->'presentation_media');
   changed:=internal.set_post_media(post.id,rev,input->'media');rev:=(changed->>'revision')::integer;
-  if input->>'target_id' is not null and not wants_edit then
+  if input->>'target_id' is not null and not wants_edit
+       and original_status <> 'pending_moderation' then
        if original_status in('expired','sold') then update private.posts set status=original_status,revision=revision+1 where id=post.id returning revision into rev;end if;
        answer:=jsonb_build_object('id',post.id,'status',original_status,'revision',rev);
      elsif not p_submit then

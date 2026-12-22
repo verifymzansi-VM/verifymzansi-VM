@@ -172,10 +172,21 @@ export function loadDraft<T>(flow: DraftFlow, userId: string): DraftEnvelope<T> 
 
     const envelope: DraftEnvelope<T> = JSON.parse(raw);
 
+    if (
+      !Number.isFinite(envelope.savedAt) ||
+      !Number.isInteger(envelope.step) ||
+      envelope.step < 0 ||
+      !envelope.data ||
+      typeof envelope.data !== "object" ||
+      Array.isArray(envelope.data)
+    ) {
+      clearDraft(flow, userId);
+      return null;
+    }
     if (envelope.v === 1) {
       if (flow === "business" && envelope.step === 2) envelope.step = 3;
       if (flow === "listing") {
-        const data = envelope.data as ListingDraftData;
+        const data = envelope.data as Partial<ListingDraftData>;
         const knownParents: Record<string, string> = {
           clothing: "clothing_accessories",
           sports_outdoor: "sports_hobbies",

@@ -41,6 +41,8 @@ const FORM_FIELDS = [
   "location_address",
   "store_number",
   "map_directions",
+  "primary_action",
+  "action_order",
   "email",
   "website",
   "social_links",
@@ -139,6 +141,8 @@ export const PUBLIC_DETAIL_CONTRACT: ScreenContract = {
 export const OWNER_POST_CONTRACT: ScreenContract = {
   name: "owner post",
   required: [
+    "postNumbers",
+    "publicPin",
     "id",
     "owner_id",
     "user_id",

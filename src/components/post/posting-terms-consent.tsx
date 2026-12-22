@@ -49,7 +49,7 @@ export function PostingTermsConsent({
         aria-describedby={error ? `${id}-error` : undefined}
       />
       <span>
-        I accept the VerifyMzansi posting terms, including the free-post visibility period and my
+        I accept the VerifyMzansi posting terms, including how long posts stay visible and my
         responsibility for the accuracy and legality of{" "}
         {subject === "posts" ? "these posts" : `this ${subject}`}.{" "}
         <a

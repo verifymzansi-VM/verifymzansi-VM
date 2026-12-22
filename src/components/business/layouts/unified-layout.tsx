@@ -1,7 +1,8 @@
 "use client";
+import { tourismProfile, visibleTourismDetails } from "@/lib/forms/tourism-profile";
 import { getBusinessVenuePhotoUrls } from "@/lib/business/venue-photos";
 import { CustomerAccessSummary } from "@/components/business/customer-access-summary";
-import { PostTopLinks } from "@/components/listings/post-links";
+import { DirectionsLink, PostTopLinks } from "@/components/listings/post-links";
 import { isVisitOnlyDetails } from "@/lib/presentation/business-details-display";
 
 import { VideoViewTracker } from "@/components/ui/video-view-tracker";
@@ -21,7 +22,7 @@ import {
 import { ContentContactActions } from "@/components/listings/content-contact-actions";
 import { businessContactConfig } from "@/components/listings/contact-action-configs";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+
 import { Card, CardContent } from "@/components/ui/card";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { CATEGORY_CTA_CONFIG } from "@/lib/business/category-layout-map";
@@ -41,14 +42,14 @@ import {
   type BusinessPromotionRecord,
 } from "@/components/business/business-detail-content";
 import { StickyContactBar } from "@/components/business/shared/sticky-contact-bar";
-import { readMainAction, resolveMainAction } from "@/lib/business/main-action";
+import { followLink, readMainAction, shownMainAction } from "@/lib/business/main-action";
 import { ManagedByCard } from "@/components/business/shared/business-sidebar-cards";
 import { BusinessDetailsAccordion } from "@/components/business/shared/business-details-accordion";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { ProfileVideoPlayer } from "@/components/ui/profile-video-player";
 import { leaveFullscreen } from "@/lib/utils/fullscreen";
 import { PromotionCard } from "@/components/listings/promotion-card";
-import { safeExternalHref } from "@/lib/utils/sanitize-html";
+
 import type { TourismCategoryDetails } from "@/types/tourism-details";
 import { getCategoryDetailFields } from "@/lib/forms/business-category-details";
 import type { BusinessProfileFamily } from "@/lib/presentation/profile-variants";
@@ -125,13 +126,11 @@ function MediaColumn({
   business,
   galleryPhotos,
   layoutMode,
-  onViewRecorded,
 }: {
   family: BusinessProfileFamily;
   business: BusinessDetailRecord;
   galleryPhotos: string[];
   layoutMode: "public" | "review";
-  onViewRecorded: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   // Full screen shows this whole frame, arrows included, not the video alone.
@@ -274,7 +273,6 @@ function MediaColumn({
                   targetType="business"
                   surface="detail"
                   enabled={layoutMode === "public" && business.status === "live"}
-                  onRecorded={onViewRecorded}
                 >
                   <ProfileVideoPlayer
                     ref={videoRef}
@@ -457,13 +455,12 @@ function MediaColumn({
         </div>
       )}
 
-      {/* Full-screen plays count as views too. */}
+      {/* Full-screen video plays count toward engaged watch time. */}
       <VideoViewTracker
         targetId={business.id}
         targetType="business"
         surface="lightbox"
         enabled={layoutMode === "public" && business.status === "live"}
-        onRecorded={onViewRecorded}
       >
         <MediaLightbox
           items={lightboxItems}
@@ -522,7 +519,11 @@ export function UnifiedLayout({
     includeLanguages: family !== "tourism",
   });
   const verificationFacts = getBusinessVerificationFacts(business);
-  const tourismDetails = (business.category_details ?? {}) as Record<string, unknown>;
+  const tourismCopy = tourismProfile(business.subcategory);
+  const tourismDetails = visibleTourismDetails(
+    business.subcategory,
+    (business.category_details ?? {}) as Record<string, unknown>
+  );
   const venuePhotos = getBusinessVenuePhotoUrls(
     business.business_details,
     business.category_details
@@ -538,7 +539,7 @@ export function UnifiedLayout({
   ].filter((item): item is { href: string; label: string } => Boolean(item.href));
   const servicesHeading =
     family === "tourism"
-      ? "Stay & Experience"
+      ? tourismCopy.details
       : family === "professional"
         ? "Services & Expertise"
         : ctaConfig?.servicesHeading;
@@ -558,7 +559,7 @@ export function UnifiedLayout({
   // The poster's main button, else the category's usual one (food orders,
   // beauty and health book, shops send people to their website, trades get a
   // WhatsApp, stays book), when the post has what it needs.
-  const resolvedMainAction = resolveMainAction(
+  const resolvedMainAction = shownMainAction(
     family === "tourism" ? "tourism" : "business",
     business.category,
     mainAction.action,
@@ -571,6 +572,7 @@ export function UnifiedLayout({
         ...(acceptsEnquiries ? ["form"] : []),
       ],
       website: business.website,
+      followUrl: followLink(tourismDetails, business.social_links),
       bookingUrl,
       orderUrl,
       appStoreUrl: mainAction.appStoreUrl,
@@ -648,16 +650,11 @@ export function UnifiedLayout({
         <p className="text-sm text-muted-foreground">{business.location_address}</p>
       ) : null}
 
+      <DirectionsLink url={business.map_directions} />
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Eye className="h-4 w-4 text-brand-blue" />
         <span>{viewCountLabel}</span>
       </div>
-
-      {business.description ? (
-        <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-          {business.description}
-        </p>
-      ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {[...quickFacts, ...verificationFacts, ...profileFacts].map((fact) => (
@@ -670,22 +667,11 @@ export function UnifiedLayout({
           </div>
         ))}
       </div>
-
-      <div className="flex flex-wrap gap-2">
-        {/* The website, booking, order, app and social links show under the name. */}
-        {business.map_directions ? (
-          <Button asChild variant="outline" className="gap-2">
-            <a
-              href={safeExternalHref(business.map_directions)}
-              target="_blank"
-              rel="noopener noreferrer nofollow ugc"
-            >
-              <MapPin className="h-4 w-4" />
-              Open map
-            </a>
-          </Button>
-        ) : null}
-      </div>
+      {business.description ? (
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+          {business.description}
+        </p>
+      ) : null}
     </div>
   );
 
@@ -724,11 +710,17 @@ export function UnifiedLayout({
     ) : (
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl bg-muted/40 p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Photos</p>
+          <p className="text-xs font-semibold text-muted-foreground">
+            {business.cover_video && !galleryPhotos.length ? "Video" : "Photos"}
+          </p>
           <p className="mt-1 text-sm font-medium">
             {galleryPhotos.length > 0
               ? `${galleryPhotos.length} ${galleryPhotos.length === 1 ? "photo" : "photos"}`
-              : "Main photo shown"}
+              : business.cover_video
+                ? "Video cover shown"
+                : business.cover_photo
+                  ? "Main photo shown"
+                  : "No photos added"}
           </p>
         </div>
         {hideLiveOffers ? null : (
@@ -789,7 +781,7 @@ export function UnifiedLayout({
             />
           </div>
         }
-        title="About"
+        title={family === "tourism" ? tourismCopy.about : "About"}
         body={introBody}
       />
 
@@ -797,7 +789,7 @@ export function UnifiedLayout({
         <SectionCard
           title={
             family === "tourism"
-              ? "Stay details"
+              ? "At a glance"
               : family === "professional"
                 ? "Working details"
                 : "Products and offers"
@@ -807,7 +799,10 @@ export function UnifiedLayout({
       ) : null}
 
       {family === "tourism" ? (
-        <TourismDetailsCard details={tourismDetails as TourismCategoryDetails} />
+        <TourismDetailsCard
+          title={tourismCopy.details}
+          details={tourismDetails as TourismCategoryDetails}
+        />
       ) : null}
       {/* Tourism details are already shown in full by TourismDetailsCard above. */}
       {family !== "tourism" &&
@@ -848,7 +843,7 @@ export function UnifiedLayout({
 
       <CustomerAccessSummary
         value={business.category_details?.customer_access}
-        meetingPoint={business.category_details?.meeting_point}
+        meetingPoint={tourismDetails.meeting_point}
       />
       {venuePhotos.length > 0 ? (
         <SectionCard
@@ -886,43 +881,6 @@ export function UnifiedLayout({
         deliveryAvailable={deliveryAvailable}
         operatingHours={business.operating_hours}
       />
-
-      {showPromotions && promotions.length > 0 ? (
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground">Active posts</p>
-            <h2 className="font-display text-xl font-semibold">Tourism &amp; Events posts</h2>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {promotions.map((promo) => (
-              <PromotionCard
-                key={promo.id}
-                id={promo.id}
-                title={promo.title}
-                price={promo.price_cents}
-                negotiable={promo.price_negotiable}
-                imageUrl={promo.videos?.[0] || promo.photos?.[0]}
-                posterUrl={promo.video_thumbnail || promo.photos?.[0] || undefined}
-                isVideo={Boolean(promo.videos?.[0])}
-                categoryLabel={getPromotionCategoryDisplayLabel(promo.category_key, promo.category)}
-                province={promo.location_province}
-                city={promo.location_city}
-                promotionType={promo.promotion_type as PromotionType}
-                createdAt={promo.created_at}
-                viewCount={promo.view_count ?? undefined}
-                boosted={isActiveUntil(promo.boost_until)}
-                featured={isActiveUntil(promo.featured_until)}
-                endDate={promo.end_date}
-                logoUrl={business.logo_url}
-                focalX={promo.focal_x}
-                focalY={promo.focal_y}
-                mediaWidth={promo.media_width}
-                mediaHeight={promo.media_height}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 
@@ -934,7 +892,6 @@ export function UnifiedLayout({
           business={business}
           galleryPhotos={galleryPhotos}
           layoutMode={layoutMode}
-          onViewRecorded={handleViewRecorded}
         />
 
         <div className="space-y-5">{infoColumn}</div>
@@ -945,37 +902,19 @@ export function UnifiedLayout({
             position={business.owner_position_title ?? null}
             positionSource={business.owner_verified_role ?? null}
           />
-          {business.email || business.map_directions ? (
+          {business.email && (
             <Card className="surface-card elev-sm">
               <CardContent className="space-y-4 p-5">
                 <h2 className="font-display text-lg font-semibold">Contact</h2>
-
-                {business.email || business.map_directions ? (
-                  <div className="space-y-2 text-sm">
-                    {business.email ? (
-                      <a
-                        href={`mailto:${business.email}`}
-                        className="block break-all rounded-xl border px-3 py-2"
-                      >
-                        {business.email}
-                      </a>
-                    ) : null}
-                    {business.map_directions ? (
-                      <a
-                        href={safeExternalHref(business.map_directions)}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow ugc"
-                        className="flex items-center gap-2 rounded-xl border px-3 py-2"
-                      >
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-medium">Open location</span>
-                      </a>
-                    ) : null}
-                  </div>
-                ) : null}
+                <a
+                  href={`mailto:${business.email}`}
+                  className="block break-all rounded-xl border px-3 py-2 text-sm"
+                >
+                  {business.email}
+                </a>
               </CardContent>
             </Card>
-          ) : null}
+          )}
 
           {showPublicActions ? (
             <Card id="contact" className="scroll-mt-24">
@@ -1001,6 +940,45 @@ export function UnifiedLayout({
             </Card>
           ) : null}
         </div>
+        {showPromotions && promotions.length > 0 ? (
+          <div className="col-span-full space-y-3">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-muted-foreground">Active posts</p>
+              <h2 className="font-display text-xl font-semibold">Tourism &amp; Events posts</h2>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {promotions.map((promo) => (
+                <PromotionCard
+                  key={promo.id}
+                  id={promo.id}
+                  title={promo.title}
+                  price={promo.price_cents}
+                  negotiable={promo.price_negotiable}
+                  imageUrl={promo.videos?.[0] || promo.photos?.[0]}
+                  posterUrl={promo.video_thumbnail || promo.photos?.[0] || undefined}
+                  isVideo={Boolean(promo.videos?.[0])}
+                  categoryLabel={getPromotionCategoryDisplayLabel(
+                    promo.category_key,
+                    promo.category
+                  )}
+                  province={promo.location_province}
+                  city={promo.location_city}
+                  promotionType={promo.promotion_type as PromotionType}
+                  createdAt={promo.created_at}
+                  viewCount={promo.view_count ?? undefined}
+                  boosted={isActiveUntil(promo.boost_until)}
+                  featured={isActiveUntil(promo.featured_until)}
+                  endDate={promo.end_date}
+                  logoUrl={business.logo_url}
+                  focalX={promo.focal_x}
+                  focalY={promo.focal_y}
+                  mediaWidth={promo.media_width}
+                  mediaHeight={promo.media_height}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {showStickyContactBar ? (

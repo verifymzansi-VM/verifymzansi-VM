@@ -407,6 +407,10 @@ made through the API.
 2. Then merge the pull request that sets the switch to `"true"`; the deploy
    turns refunds on. Without step 1 refund notices are refused (503).
 
+Refunds use only Ozow's `/v1/refunds` addresses. Ozow refuses the refund key
+(403, "scope does not match") on `/v1/transactions/{id}/refunds`, which needs a
+transactions scope (confirmed by Ozow, 17 December 2026).
+
 Before each refund, remember the rules:
 
 - Refunds are paid from a self-funded Ozow float: it must hold the refund
@@ -943,8 +947,12 @@ runs `e2e/foundation/fixture-smoke.spec.ts` against it
 staging deploy or smoke test stops the release. The job `staging-config` decides
 first:
 
-- A missing staging secret stops the release, even if all 15 are absent. The
-  time-limited owner override below is the only way to skip staging.
+- While `STAGING_ENABLED` is not set to `true` (the same admin-only repository
+  Actions variable used by `Staging keep-alive`), normal releases skip staging
+  cleanly and deploy directly to production. Manual staging-only rehearsals
+  still require all 15 staging secrets.
+- Once `STAGING_ENABLED` is set to `true`, any missing staging secret stops the
+  release unless the time-limited owner override below is active.
 - The staging project does not answer (paused or unreachable), or
   `STAGING_FOUNDATION_SUPABASE_SECRET_KEY` is not a key of the staging project:
   the release fails before anything deploys.

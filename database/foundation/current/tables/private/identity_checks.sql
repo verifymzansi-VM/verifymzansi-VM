@@ -26,6 +26,7 @@ create table private.identity_checks (
   device_kind text,
   consent_version text,
   consented_at timestamp with time zone,
+  provider_only boolean default false not null,
   constraint identity_checks_ask_reason_check CHECK (char_length(ask_reason) >= 20 AND char_length(ask_reason) <= 2000),
   constraint identity_checks_asked_check CHECK ((asked_at IS NOT NULL OR ask_reason IS NULL) AND (asked_at IS NULL OR status = 'declined'::text)),
   constraint identity_checks_case_fkey FOREIGN KEY (case_id, owner_id) REFERENCES private.evidence_cases(id, subject_id) ON DELETE CASCADE,
@@ -44,7 +45,7 @@ create table private.identity_checks (
   constraint identity_checks_start_context_check CHECK ((network_hash IS NULL) = (device_kind IS NULL) AND (network_hash IS NULL OR session_id IS NOT NULL) AND (network_hash IS NULL OR network_hash ~ '^[a-f0-9]{64}$'::text) AND (device_kind IS NULL OR (device_kind = ANY (ARRAY['phone'::text, 'computer'::text])))),
   constraint identity_checks_start_names_check CHECK ((start_first_name IS NULL) = (start_last_name IS NULL) AND (status = 'started'::text) = (start_first_name IS NOT NULL) AND (start_first_name IS NULL OR internal.person_name_valid(start_first_name) AND internal.person_name_valid(start_last_name))),
   constraint identity_checks_status_check CHECK (status = ANY (ARRAY['started'::text, 'unavailable'::text, 'not_finished'::text, 'approved'::text, 'with_staff'::text, 'declined'::text])),
-  constraint identity_checks_submission_check CHECK ((submission_id IS NOT NULL) = (status = ANY (ARRAY['approved'::text, 'with_staff'::text, 'declined'::text]))),
+  constraint identity_checks_submission_check CHECK ((submission_id IS NOT NULL) = ((status = ANY (ARRAY['approved'::text, 'with_staff'::text])) OR status = 'declined'::text AND NOT provider_only) AND (NOT provider_only OR status <> 'with_staff'::text AND asked_at IS NULL)),
   constraint identity_checks_submission_fkey FOREIGN KEY (submission_id, owner_id) REFERENCES private.verification_identity_submissions(id, owner_id) ON DELETE CASCADE,
   constraint identity_checks_submission_id_key UNIQUE (submission_id)
 );
@@ -58,6 +59,7 @@ CREATE UNIQUE INDEX identity_checks_one_started_idx ON private.identity_checks U
 CREATE INDEX identity_checks_owner_idx ON private.identity_checks USING btree (owner_id, created_at DESC, id DESC);
 CREATE INDEX identity_checks_selfie_artifact_idx ON private.identity_checks USING btree (selfie_artifact_id) WHERE (selfie_artifact_id IS NOT NULL);
 CREATE INDEX identity_checks_submission_owner_idx ON private.identity_checks USING btree (submission_id, owner_id) WHERE (submission_id IS NOT NULL);
+CREATE TRIGGER identity_check_admin_notice AFTER UPDATE OF status ON private.identity_checks FOR EACH ROW WHEN (old.status = 'started'::text AND (new.status = ANY (ARRAY['approved'::text, 'declined'::text]))) EXECUTE FUNCTION internal.notify_identity_check_admins();
 CREATE TRIGGER identity_check_clear_start BEFORE UPDATE ON private.identity_checks FOR EACH ROW WHEN (new.status <> 'started'::text) EXECUTE FUNCTION internal.identity_check_clear_start();
 CREATE TRIGGER identity_check_consent_fixed BEFORE UPDATE OF consent_version, consented_at ON private.identity_checks FOR EACH ROW EXECUTE FUNCTION internal.identity_check_consent_required();
 CREATE TRIGGER identity_check_consent_required BEFORE INSERT ON private.identity_checks FOR EACH ROW EXECUTE FUNCTION internal.identity_check_consent_required();
