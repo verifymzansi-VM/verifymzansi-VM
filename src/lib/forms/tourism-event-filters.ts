@@ -37,8 +37,6 @@ export interface DetailFilterField {
   /** `select`: one option; `checklist`: every ticked option; `yes`: a tick box. */
   control: "select" | "checklist" | "yes" | "rand" | "date";
   options?: readonly { value: string; label: string }[];
-  /** The stored answer is a list, or a number that must be at least the option. */
-  match?: "list" | "least";
   /** Shown before the option in a chip that would not explain itself. */
   chipPrefix?: string;
 }
@@ -68,63 +66,54 @@ function tourismFields(category: string): DetailFilterField[] {
       key: "activity_types",
       label: "Activity",
       control: "select",
-      match: "list",
       options: asOptions(TOURISM_ACTIVITY_TYPES[category] ?? []),
     },
     {
       key: "treatment_types",
       label: "Treatment",
       control: "select",
-      match: "list",
       options: asOptions(TOURISM_TREATMENT_TYPES),
     },
     {
       key: "vehicle_types",
       label: "Vehicle type",
       control: "select",
-      match: "list",
       options: asOptions(TOURISM_VEHICLE_TYPES),
     },
     {
       key: "services_offered",
       label: "Service",
       control: "select",
-      match: "list",
       options: asOptions(TOURISM_TRAVEL_SERVICES),
     },
     {
       key: "specializations",
       label: "Speciality",
       control: "select",
-      match: "list",
       options: asOptions(TOURISM_TRAVEL_SPECIALIZATIONS),
     },
     {
       key: "accommodation_types",
       label: "Room type",
       control: "select",
-      match: "list",
       options: asOptions(TOURISM_ACCOMMODATION_TYPES),
     },
     {
       key: "sleeps",
       label: "Number of guests",
       control: "select",
-      match: "least",
       options: atLeast([1, 2, 3, 4, 5, 6, 8, 10, 15, 20], (n) => `Sleeps ${n} or more`),
     },
     {
       key: "bedrooms",
       label: "Bedrooms",
       control: "select",
-      match: "least",
       options: atLeast([1, 2, 3, 4, 5, 6], (n) => `${n} bedroom${n === 1 ? "" : "s"} or more`),
     },
     {
       key: "meal_options",
       label: "Meals",
       control: "select",
-      match: "list",
       options: asOptions(TOURISM_MEAL_OPTIONS),
     },
     {
@@ -274,32 +263,6 @@ export function detailAddressValues(params: URLSearchParams): DetailFilterValues
 /** Writes the values to an address as `attr_<key>`. */
 export function setDetailAddress(params: URLSearchParams, values: DetailFilterValues) {
   for (const [key, value] of Object.entries(values)) params.set(`${ADDRESS_PREFIX}${key}`, value);
-}
-
-/**
- * The database's `details` for an address's filters: undefined without any,
- * null when one does not belong to this section and category or is malformed.
- */
-export function detailSearchRequest(
-  section: DetailSection,
-  category: string | undefined,
-  params: URLSearchParams
-): Record<string, unknown> | null | undefined {
-  const values = detailAddressValues(params);
-  if (Object.keys(values).length === 0) return undefined;
-  const fields = detailFilterFields(section, category, values.entry);
-  const details: Record<string, unknown> = {};
-  for (const [key, raw] of Object.entries(values)) {
-    const field = fields.find((item) => item.key === key);
-    const value = field && cleanDetailValue(field, raw);
-    if (!field || !value) return null;
-    if (field.control === "rand") details.max_price_cents = Number(value) * 100;
-    else if (field.control === "yes") details[key] = true;
-    else if (field.control === "checklist") details[key] = value.split(",");
-    else if (field.match === "list") details[key] = [value];
-    else details[key] = field.match === "least" ? Number(value) : value;
-  }
-  return details;
 }
 
 export interface DetailFilterChip {

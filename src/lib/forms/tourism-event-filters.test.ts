@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { TOURISM_SUBCATEGORIES } from "@/lib/constants/categories";
+import { detailSearchRequest } from "@/lib/foundation/detail-search";
 import { buildFoundationPostSearch } from "@/lib/foundation/post-search";
 import {
   cleanDetailValue,
   detailFilterChips,
   detailFilterFields,
   detailFilterValues,
-  detailSearchRequest,
   type DetailFilterField,
 } from "./tourism-event-filters";
 
@@ -97,7 +97,7 @@ describe("tourism and event detail filters", () => {
             field.key === "entry" ? "paid" : sample(field, last),
           ])
         );
-        const details = detailSearchRequest(section, category, params);
+        const details = detailSearchRequest(params);
         expect(Object.keys(details!)).toHaveLength(fields.length);
         const search = section === "events" ? "events" : "tourism_hospitality";
         expect(() =>

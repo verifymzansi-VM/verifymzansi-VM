@@ -671,15 +671,15 @@ describe("restored marketplace reads", () => {
       expect(await sent("businesses", STAY)).not.toHaveProperty("details");
     });
 
-    it("refuses details of another category or section before contacting the backend", async () => {
+    it("refuses malformed details before contacting the backend", async () => {
       for (const [collection, address] of [
         ["businesses", "category=tourism_hospitality&attr_sleeps=4"],
-        ["businesses", `${STAY}&attr_vehicle_types=SUV`],
         ["businesses", `${STAY}&attr_sleeps=lots`],
-        ["businesses", `${STAY}&attr_amenities=Parking,Helipad`],
-        ["promotions", "attr_sleeps=4"],
-        ["promotions", "attr_max_price=200"],
-        ["promotions", "attr_event_date=2026-02-30"],
+        ["businesses", `${STAY}&attr_pets_allowed=maybe`],
+        ["businesses", `${STAY}&attr_amenities=Parking,`],
+        ["businesses", `${STAY}&attr_booking_url=x`],
+        ["promotions", "attr_max_price=lots"],
+        ["promotions", "attr_event_date="],
       ] as const)
         await expect(sent(collection, address), address).rejects.toThrow(MarketplaceQueryError);
     });

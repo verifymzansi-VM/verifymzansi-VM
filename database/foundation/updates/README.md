@@ -124,8 +124,8 @@ activity has its own questions.
   are already stored (`private.post_presentations`), so nothing is filled in or
   moved.
 - **Refusals (22023).** Unknown names, malformed values, and `details` without
-  the category it needs. The website checks the option lists; the database
-  checks names, types and sizes.
+  the category it needs. The page offers the form's options; the database checks
+  names, types and sizes.
 - **Privacy.** Every answer is on the public post page already
   (`internal.public_post_presentation_data`).
 

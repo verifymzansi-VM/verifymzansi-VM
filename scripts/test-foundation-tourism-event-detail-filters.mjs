@@ -15,7 +15,8 @@
 // Needs a local Docker daemon; it takes no connection settings at all.
 import assert from "node:assert/strict";
 import { TOURISM_SUBCATEGORIES } from "../src/lib/constants/categories.ts";
-import { detailFilterFields, detailSearchRequest } from "../src/lib/forms/tourism-event-filters.ts";
+import { detailFilterFields } from "../src/lib/forms/tourism-event-filters.ts";
+import { detailSearchRequest } from "../src/lib/foundation/detail-search.ts";
 import { runSearchUpdateCheck } from "./lib/foundation-search-update-checks.mjs";
 import { sqlJsonb } from "./lib/foundation-sql-checks.mjs";
 
@@ -316,7 +317,7 @@ await runSearchUpdateCheck(
             `attr_${field.key}`,
             { yes: "true", rand: "500", date: day(1) }[field.control] ?? field.options.at(-1).value
           );
-        return detailSearchRequest(section, category, params);
+        return detailSearchRequest(params);
       };
       assert.equal(search({ category: "events", details: page("events") }).total, 0);
       for (const { value: activity } of TOURISM_SUBCATEGORIES)

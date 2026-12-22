@@ -15,7 +15,7 @@ import {
 } from "./public-post";
 import type { FoundationPublicPostCore } from "./public-post-contract";
 import reference from "../domains/taxonomy/reference.json";
-import { detailSearchRequest } from "../forms/tourism-event-filters";
+import { detailSearchRequest } from "./detail-search";
 import { buildFoundationPostSearch } from "./post-search";
 import { SEARCH_MAX_OFFSET, searchLastPage } from "./search-depth";
 import {
@@ -371,11 +371,7 @@ export function restoredCollectionSearch(
   if (activity) input.activity = activity;
   // The Tourism & Events page's detail filters (attr_<key>).
   if (collection === "promotions" || tourism) {
-    const details = detailSearchRequest(
-      collection === "promotions" ? "events" : "tourism",
-      activity || undefined,
-      params
-    );
+    const details = detailSearchRequest(params);
     if (details === null) throw new MarketplaceQueryError("Invalid detail filter");
     if (details) input.details = details;
   }
