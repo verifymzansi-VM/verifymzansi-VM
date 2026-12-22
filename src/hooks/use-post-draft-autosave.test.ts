@@ -81,6 +81,88 @@ describe("usePostDraftAutosave", () => {
     expect(result.current.lastSavedAt).toBeNull();
   });
 
+  describe("typing before the check for an earlier draft has finished", () => {
+    const blank = { title: "", province: "" };
+    /** The hook with its draft check still running; `answer` ends the check. */
+    async function openForm(local: unknown = null) {
+      mockLoadDraft.mockReturnValue(local);
+      let answer: (draft: unknown) => Promise<void> = async () => {};
+      mockFetch.mockImplementation((_url: string, init?: RequestInit) =>
+        init?.method
+          ? Promise.resolve({ ok: true, json: async () => ({}) })
+          : new Promise((resolve) => {
+              answer = async (draft) => {
+                await act(async () => resolve({ ok: true, json: async () => ({ draft }) }));
+              };
+            })
+      );
+      const { result } = renderHook(() =>
+        usePostDraftAutosave<typeof blank>("listing", "user-1", true)
+      );
+      const restored = result.current.restore();
+      const edit = (data: typeof blank) =>
+        act(() => {
+          result.current.noteForm(data, { province: ["Gauteng"] });
+          result.current.save(0, data);
+        });
+      edit(blank);
+      return { result, restored, edit, answer: (draft: unknown) => answer(draft) };
+    }
+
+    it("saves the typed text once the check finds no draft", async () => {
+      const { edit, answer } = await openForm();
+      edit({ title: "Bak", province: "" });
+      edit({ title: "Bakkie", province: "" });
+      expect(mockSaveDraft).not.toHaveBeenCalled();
+      await answer(null);
+      expect(mockSaveDraft.mock.calls).toEqual([
+        ["listing", "user-1", 0, { title: "Bakkie", province: "" }],
+      ]);
+      expect(mockFetch).toHaveBeenLastCalledWith(
+        "/api/drafts",
+        expect.objectContaining({ method: "PUT" })
+      );
+    });
+
+    it("saves nothing for an empty form, one the profile filled in, or one cleared again", async () => {
+      const { edit, answer } = await openForm();
+      edit({ title: "", province: "Gauteng" });
+      edit({ title: "B", province: "Gauteng" });
+      edit({ title: "", province: "Gauteng" });
+      await answer(null);
+      edit({ title: "", province: "Gauteng" });
+      expect(mockSaveDraft).not.toHaveBeenCalled();
+    });
+
+    it("never writes over an earlier draft, and keeps the typed text on Continue", async () => {
+      const saved = { title: "Saved", province: "Limpopo" };
+      const { result, restored, edit, answer } = await openForm({
+        v: 2,
+        savedAt: Date.now(),
+        step: 1,
+        data: saved,
+      });
+      edit({ title: "Typed", province: "Gauteng" });
+      await answer(null);
+      await expect(restored).resolves.toMatchObject({ data: saved });
+      expect(mockSaveDraft).not.toHaveBeenCalled();
+      expect(result.current.mergeDraft(saved)).toEqual({ title: "Typed", province: "Limpopo" });
+      // The page replaces a draft of another listing type instead of asking.
+      act(() => result.current.saveWaiting());
+      expect(mockSaveDraft).toHaveBeenCalledTimes(1);
+    });
+
+    it("saves again after the earlier draft is discarded, but not the empty form", async () => {
+      const { result, edit, answer } = await openForm();
+      await answer(null);
+      await act(async () => result.current.discard());
+      edit(blank);
+      expect(mockSaveDraft).not.toHaveBeenCalled();
+      edit({ title: "Fresh", province: "" });
+      expect(mockSaveDraft).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("does not save when userId is null", () => {
     const { result } = renderHook(() => usePostDraftAutosave("listing", null, true));
 

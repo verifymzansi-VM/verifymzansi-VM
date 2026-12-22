@@ -2,6 +2,12 @@ import { requireStaff } from "@/lib/auth/require-staff";
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import { readStaffModerationQueue } from "@/lib/foundation/staff-moderation-queue";
 import { FoundationStaffReadError } from "@/lib/foundation/staff-read";
+import {
+  FoundationVerificationReadinessError,
+  readFoundationVerificationReadiness,
+} from "@/lib/foundation/verification-readiness";
+import { createLogger } from "@/lib/utils/logger";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { roleHasCapability } from "@/lib/auth/admin-access";
 import { QueueClaimBar, QueueClaimsProvider } from "@/components/admin/queue-claims";
@@ -15,6 +21,27 @@ export const metadata = {
 };
 
 const SHOWN_PER_TYPE = 50;
+const log = createLogger("AdminModerationPage");
+
+/**
+ * The database hides every post from staff without an accepted ID check of
+ * their own, so their queue is empty while posts wait. An empty queue asks
+ * whether that is why. This only explains the empty page; a failed read leaves
+ * the usual empty message.
+ */
+async function needsOwnIdCheck(
+  api: Parameters<typeof readFoundationVerificationReadiness>[0]
+): Promise<boolean> {
+  try {
+    return !(await readFoundationVerificationReadiness(api)).verification_ready;
+  } catch (error) {
+    log.warn("Own ID check status unavailable", {
+      reason:
+        error instanceof FoundationVerificationReadinessError ? error.reason : "request_failed",
+    });
+    return false;
+  }
+}
 
 export default async function AdminModerationPage() {
   const { user, role } = await requireStaff("queue:view");
@@ -22,14 +49,18 @@ export default async function AdminModerationPage() {
     const current = await readFoundationServerSession();
     if (current.user.id !== user.id) throw new FoundationStaffReadError(503);
     try {
-      return await readStaffModerationQueue(current.api, user.id);
+      const queue = await readStaffModerationQueue(current.api, user.id);
+      return {
+        ...queue,
+        ownIdCheckNeeded: queue.totalWaiting === 0 && (await needsOwnIdCheck(current.api)),
+      };
     } catch (error) {
       if (error instanceof FoundationStaffReadError && error.status === 403)
         redirect("/staff/two-step");
       throw error;
     }
   })();
-  const { allItems, totalWaiting, claims, myClaims, failedAreas } = result;
+  const { allItems, totalWaiting, claims, myClaims, failedAreas, ownIdCheckNeeded } = result;
   const shownCount = allItems.length;
 
   return (
@@ -39,9 +70,11 @@ export default async function AdminModerationPage() {
         description="Review and approve pending content."
         breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Moderation" }]}
       >
-        <Badge variant="outline" className="gap-1">
-          {totalWaiting} pending
-        </Badge>
+        {!ownIdCheckNeeded && (
+          <Badge variant="outline" className="gap-1">
+            {totalWaiting} pending
+          </Badge>
+        )}
       </PageHeader>
 
       {failedAreas.length > 0 && (
@@ -64,15 +97,37 @@ export default async function AdminModerationPage() {
       <QueueClaimBar
         queue="content"
         myClaims={myClaims}
-        canClaim={roleHasCapability(role, "queue:claim")}
+        canClaim={!ownIdCheckNeeded && roleHasCapability(role, "queue:claim")}
       />
+
+      {ownIdCheckNeeded && (
+        <section
+          aria-labelledby="own-id-check-heading"
+          className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <h2 id="own-id-check-heading" className="font-semibold">
+            Finish your own ID check to review posts
+          </h2>
+          <p>
+            Only staff whose own ID check has been accepted can review posts. Any posts waiting for
+            review are hidden from you until then.
+          </p>
+          <Link
+            href="/verification"
+            prefetch={false}
+            className="inline-block font-medium underline"
+          >
+            Go to my ID check
+          </Link>
+        </section>
+      )}
 
       <QueueClaimsProvider
         claims={claims}
         mustClaim={role === "moderator"}
         canFree={roleHasCapability(role, "decision:approve")}
       >
-        <ModerationQueueClient items={allItems} />
+        {!ownIdCheckNeeded && <ModerationQueueClient items={allItems} />}
       </QueueClaimsProvider>
     </div>
   );

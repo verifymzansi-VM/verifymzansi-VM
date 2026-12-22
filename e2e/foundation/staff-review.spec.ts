@@ -462,7 +462,12 @@ test.describe("staff review with an authenticator", () => {
       await sensitive.page.waitForURL((url) => url.pathname === TWO_STEP_PATH);
       // The same admin session still opens a page whose reads are not sensitive.
       await sensitive.page.goto("/admin/moderation");
-      await expect(sensitive.page.getByRole("button", { name: "Claim next 10" })).toBeVisible();
+      // The fixture admin has no accepted ID review, so the page says why it
+      // lists no posts instead of offering a claim.
+      await expect(
+        sensitive.page.getByRole("heading", { name: "Finish your own ID check to review posts" })
+      ).toBeVisible();
+      await expect(sensitive.page.getByRole("button", { name: "Claim next 10" })).toHaveCount(0);
       expect(new URL(sensitive.page.url()).pathname).toBe("/admin/moderation");
       for (const other of [stale, sensitive]) {
         expect(other.failures).toEqual([]);

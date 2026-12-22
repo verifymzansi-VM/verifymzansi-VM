@@ -99,12 +99,11 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Admin review reads and take-down, 21 December 2026
 
-Apply first, after the preceding updates and owner approval, then merge. Three
-new staff commands (seller facts for a claimed post, the live posts of an area,
-take down one live post) and three daily counters the cost overview could not
-show. A taken-down post gets the same hold, notice and appeal as a reported post
-that is hidden; the person who took it down cannot restore it. Read-only
-preflight:
+Applied before PR #585 merged (see the applied register). Three new staff
+commands (seller facts for a claimed post, the live posts of an area, take down
+one live post) and three daily counters the cost overview could not show. A
+taken-down post gets the same hold, notice and appeal as a reported post that is
+hidden; the person who took it down cannot restore it. Read-only preflight:
 `../preflight/20261221130000_admin_review_reads_and_take_down.check.sql`
 ("update not applied" before, "already applied" after). Rollback: revert the
 website first, then
@@ -10923,26 +10922,44 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   all three function bodies matched the update's, with owners and grants
   unchanged. The production fingerprint afterwards matched the full replay
   (except the known schema grant difference).
-- `20261216180000_dashboard_reads_and_booking_days.sql`: applied 2026-12-20
-  01:25 UTC; verified applied in production via read-only catalogue capture
+- `20261216180000_dashboard_reads_and_booking_days.sql`: applied 2026-12-16
+  23:20 UTC; after PR #567 deployed (time from the production statement log);
+  verified on 20 December via read-only catalogue capture
   (`internal.is_sa_public_holiday` present, `internal.get_my_post_performance`
   returns up to 500 posts, and full production fingerprint matches the replay
   through `20261219110927_pending_post_corrections.sql` except the known schema
   grant difference).
-- `20261218161908_align_helper_permissions.sql`: applied 2026-12-20 01:25 UTC;
-  verified applied in production via read-only catalogue capture (all four
-  internal helper functions have no `authenticated` execute grant, and full
-  production fingerprint matches the replay through
-  `20261219110927_pending_post_corrections.sql` except the known schema grant
-  difference).
-- `20261219110927_pending_post_corrections.sql`: applied 2026-12-20 01:25 UTC;
-  verified applied in production via read-only catalogue capture
+- `20261218161908_align_helper_permissions.sql`: applied 2026-12-19 02:49 UTC;
+  before PR #570 merged (time from the production statement log); verified on 20
+  December via read-only catalogue capture (all four internal helper functions
+  have no `authenticated` execute grant, and full production fingerprint matches
+  the replay through `20261219110927_pending_post_corrections.sql` except the
+  known schema grant difference).
+- `20261219110927_pending_post_corrections.sql`: applied 2026-12-19 14:19 UTC;
+  before PR #573 merged (time from the production statement log); verified on 20
+  December via read-only catalogue capture
   (`internal.apply_frontend_post_command` and full production fingerprint match
   the replay through `20261219110927_pending_post_corrections.sql` except the
   known schema grant difference).
-- `20261220150747_didit_automatic_routing.sql`: pending
-- `20261220161215_didit_decision_notices.sql`: pending
-- `20261220222500_listing_buttons_and_contacts.sql`: pending
-- `20261221130000_admin_review_reads_and_take_down.sql`: pending
+- `20261220150747_didit_automatic_routing.sql`: applied 2026-12-20 21:24 UTC;
+  together with the other 20 December Didit update, after the website deployed
+  (website-first). The time comes from the production statement log. The
+  read-only production fingerprint on 22 December matched the full replay
+  (except the known schema grant difference).
+- `20261220161215_didit_decision_notices.sql`: applied 2026-12-20 21:24 UTC;
+  together with the other 20 December Didit update, after the website deployed
+  (website-first). The time comes from the production statement log. The
+  read-only production fingerprint on 22 December matched the full replay
+  (except the known schema grant difference).
+- `20261220222500_listing_buttons_and_contacts.sql`: applied 2026-12-21 09:13
+  UTC; before PR #581 merged. The time comes from the production statement log.
+  The read-only production fingerprint on 22 December matched the full replay
+  (except the known schema grant difference).
+- `20261221130000_admin_review_reads_and_take_down.sql`: applied 2026-12-21
+  23:07 UTC; to staging first, then to production through the Supabase SQL
+  editor, before PR #585 merged. The time comes from the production statement
+  log. On 22 December the read-only preflight read "already applied" with no
+  problem rows, and the production fingerprint matched the full replay (except
+  the known schema grant difference).
 
 <!-- applied-register:end -->
