@@ -75,6 +75,8 @@ import {
 import { CustomerAccessFields } from "@/components/post/customer-access-fields";
 import { BusinessCategoryPicker } from "@/components/post/business-category-picker";
 import { CommaListInput } from "@/components/post/comma-list-input";
+import { TickBoxList } from "@/components/post/tick-box-list";
+import { tourismChoices } from "@/lib/forms/tourism-choices";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
 import {
   legacyAccessFromRecord,
@@ -1326,6 +1328,25 @@ export default function EditBusinessPage() {
                           }
                           if (field.kind === "list") {
                             const listVal = Array.isArray(val) ? (val as string[]) : [];
+                            const choices =
+                              category === "tourism_hospitality"
+                                ? tourismChoices(field.name, subcategory)
+                                : null;
+                            if (choices) {
+                              return (
+                                <TickBoxList
+                                  key={field.name}
+                                  id={`cat-${field.name}`}
+                                  label={field.label}
+                                  hint={choices.hint}
+                                  options={choices.options}
+                                  value={listVal}
+                                  onChange={(items) =>
+                                    setCategoryDetails((prev) => ({ ...prev, [field.name]: items }))
+                                  }
+                                />
+                              );
+                            }
                             return (
                               <div key={field.name} className="space-y-1">
                                 <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>

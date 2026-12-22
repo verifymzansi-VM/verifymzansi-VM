@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
   expectFoundationPostFields,
@@ -11,6 +11,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { HELD_VIDEO_MESSAGES } from "@/lib/media/video-copies";
 import { foundationMediaUrl } from "@/lib/foundation/public-media-url";
+import { TOURISM_AMENITIES } from "@/lib/constants/categories";
 
 // The member accepted the current posting terms before (the edit form shows
 // no tick), unless a test serves them as not accepted yet.
@@ -544,6 +545,69 @@ describe("EditBusinessPage", () => {
       methods: ["visit", "travel"],
       serviceAreas: "Sandton",
     });
+  });
+
+  it("shows a stay's saved lists as the posting form's tick boxes and keeps typed answers", async () => {
+    serveSavedBusiness({
+      area: "PROMOTIONS_EVENTS",
+      category: "tourism_hospitality",
+      subcategory: "guest_house_bnb",
+      category_details: {
+        amenities: ["free wi-fi", "PARKING", "Free wifi"],
+        meal_options: ["Half-board"],
+      },
+    });
+    render(<EditBusinessPage />);
+    await termsLoaded();
+    const amenities = within(await screen.findByRole("group", { name: "Amenities" }));
+    expect(amenities.getAllByRole("checkbox")).toHaveLength(TOURISM_AMENITIES.length + 1);
+    expect(amenities.getByLabelText("Free Wi-Fi")).toBeChecked();
+    expect(amenities.getByLabelText("Parking")).toBeChecked();
+    expect(amenities.getByLabelText("Free wifi")).toBeChecked();
+    expect(amenities.getByLabelText("Garden")).not.toBeChecked();
+    expect(screen.getByLabelText("Half-board")).toBeChecked();
+    expect(screen.getByRole("group", { name: "Accommodation types" })).toBeInTheDocument();
+    // Another tourism category's questions stay hidden.
+    expect(screen.queryByRole("group", { name: "Vehicle types" })).toBeNull();
+
+    fireEvent.click(amenities.getByLabelText("Garden"));
+    fireEvent.click(amenities.getByLabelText("Parking"));
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const payload = JSON.parse(fetchMock.mock.calls[1][1].body as string);
+    expect(payload.category_details.amenities).toEqual(["free wi-fi", "Free wifi", "Garden"]);
+    expect(payload.category_details.meal_options).toEqual(["Half-board"]);
+  });
+
+  it("offers the activities of the chosen tour category and keeps the earlier ones", async () => {
+    serveSavedBusiness({
+      area: "PROMOTIONS_EVENTS",
+      category: "tourism_hospitality",
+      subcategory: "tour_operator",
+      category_details: { activity_types: ["City Tours"] },
+    });
+    render(<EditBusinessPage />);
+    await termsLoaded();
+    const activities = () => within(screen.getByRole("group", { name: "Activity types" }));
+    await screen.findByRole("group", { name: "Activity types" });
+    expect(activities().getByLabelText("City Tours")).toBeChecked();
+    expect(activities().queryByLabelText("Big 5 Safari")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Subcategory"), {
+      target: { value: "safari_wildlife" },
+    });
+    expect(activities().getByLabelText("Big 5 Safari")).not.toBeChecked();
+    expect(activities().queryByLabelText("Wine Tours")).toBeNull();
+    expect(activities().getByLabelText("City Tours")).toBeChecked();
+  });
+
+  it("keeps the typed lists of other business categories", async () => {
+    serveSavedBusiness({
+      category: "food_dining",
+      category_details: { dietary_options: ["Halal", "Vegan"] },
+    });
+    render(<EditBusinessPage />);
+    await termsLoaded();
+    expect(await screen.findByLabelText(/^Dietary options/)).toHaveValue("Halal, Vegan");
   });
 
   it("keeps a business that is not tourism on its own questions", async () => {
