@@ -131,7 +131,7 @@ describe("sending a refund", () => {
   };
 
   it("posts once with the record's Idempotency-Key and the refunds scope", async () => {
-    const fetcher = fakeFetch(json(refundBody(), 201));
+    const fetcher = fakeFetch(json([refundBody()]));
     const { createOzowRefundClient } = await load();
     const result = await createOzowRefundClient({ environment }).create(send);
     expect(result).toMatchObject({
@@ -139,14 +139,18 @@ describe("sending a refund", () => {
       fact: { refundId: REFUND, amountCents: 6900 },
     });
     const [url, init] = sent(fetcher)[0] as [URL, RequestInit];
-    expect(String(url)).toBe(`https://stagingone.ozow.com/v1/transactions/${TX}/refunds`);
+    expect(String(url)).toBe("https://stagingone.ozow.com/v1/refunds");
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe(KEY);
-    expect(JSON.parse(String(init.body))).toEqual({
-      amount: { currency: "ZAR", value: 69 },
-      reason: "VerifyMzansi refund: duplicate",
-      realTimePayment: false,
-    });
+    // Ozow's "Request refunds" takes a list: always exactly one refund.
+    expect(JSON.parse(String(init.body))).toEqual([
+      {
+        transactionId: TX,
+        amount: { currency: "ZAR", value: 69 },
+        reason: "VerifyMzansi refund: duplicate",
+        realTimePayment: false,
+      },
+    ]);
     const tokenCall = fetcher.mock.calls.find(([input]) => String(input).endsWith("/v1/token"));
     const form = new URLSearchParams(String((tokenCall?.[1] as RequestInit).body));
     expect(form.get("scope")).toBe("refunds");
@@ -308,6 +312,24 @@ describe("sending a refund", () => {
     });
   });
 
+  it("accepts a list of one or the refund itself, and no other number of refunds", async () => {
+    fakeFetch(json(refundBody(), 201));
+    let mod = await load();
+    expect(await mod.createOzowRefundClient({ environment }).create(send)).toMatchObject({
+      outcome: "accepted",
+    });
+    const other = refundBody({ id: "c2fa5055-19c5-41ab-86dd-15272d103455" });
+    for (const answer of [[], [refundBody(), other], [refundBody({ transactionId: REFUND })]]) {
+      fakeFetch(json(answer));
+      mod = await load();
+      // Ozow said yes, so a refund may exist: unknown, never refused.
+      expect(await mod.createOzowRefundClient({ environment }).create(send)).toEqual({
+        outcome: "unknown",
+        status: 200,
+      });
+    }
+  });
+
   it("refuses to run with mock Ozow or without the refund key, before any request", async () => {
     const fetcher = fakeFetch();
     process.env.ENABLE_MOCK_OZOW = "true";
@@ -343,29 +365,63 @@ describe("reading refunds back", () => {
     );
   });
 
-  it("reads a transaction's refunds and refuses another transaction's", async () => {
-    fakeFetch(json({ results: [refundBody()] }));
-    let mod = await load();
-    expect(await mod.createOzowRefundClient({ environment }).transactionRefunds(TX)).toHaveLength(
-      1
-    );
-    fakeFetch(json([refundBody({ transactionId: "c2fa5055-19c5-41ab-86dd-15272d103455" })]));
-    mod = await load();
-    await expect(
-      mod.createOzowRefundClient({ environment }).transactionRefunds(TX)
-    ).rejects.toThrow(/list item/);
-    // A further page means the list is not complete: never "no such refund".
-    fakeFetch(json({ results: [], links: { next: "https://stagingone.ozow.com/v1/x?offset=50" } }));
-    mod = await load();
-    await expect(
-      mod.createOzowRefundClient({ environment }).transactionRefunds(TX)
-    ).rejects.toThrow(/not complete/);
-    // A total larger than what came back: not complete either.
-    fakeFetch(json({ results: [refundBody()], total: 3 }));
-    mod = await load();
-    await expect(
-      mod.createOzowRefundClient({ environment }).transactionRefunds(TX)
-    ).rejects.toThrow(/not complete/);
+  it("reads a transaction's refunds from the full list by date, never by transaction", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // 23:30 on 13 November in UTC is already 14 November in South Africa.
+      vi.setSystemTime(new Date("2026-11-13T23:30:00Z"));
+      const other = refundBody({
+        id: "c2fa5055-19c5-41ab-86dd-15272d103455",
+        transactionId: "d3fa5055-19c5-41ab-86dd-15272d103455",
+      });
+      const fetcher = fakeFetch(json({ results: [other, refundBody()], meta: { totalItems: 2 } }));
+      let mod = await load();
+      const facts = await mod
+        .createOzowRefundClient({ environment })
+        .transactionRefunds(TX, new Date("2026-11-13T00:05:00Z"));
+      expect(facts.map((fact) => fact.refundId)).toEqual([REFUND]);
+      const url = new URL(String(sent(fetcher)[0][0]));
+      expect(url.pathname).toBe("/v1/refunds");
+      expect(url.searchParams.get("fromDate")).toBe("2026-11-13T00:00:00.000Z");
+      expect(url.searchParams.get("toDate")).toBe("2026-11-14T23:59:59.999Z");
+      // No site filter: a filter could hide this transaction's refund.
+      expect(url.searchParams.has("siteCode")).toBe(false);
+      // No send time: the last 30 days, longer than Ozow's refund window.
+      const wide = fakeFetch(json({ results: [], meta: { totalItems: 0 } }));
+      mod = await load();
+      expect(
+        await mod.createOzowRefundClient({ environment }).transactionRefunds(TX, null)
+      ).toEqual([]);
+      expect(new URL(String(sent(wide)[0][0])).searchParams.get("fromDate")).toBe(
+        "2026-10-14T00:00:00.000Z"
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never says 'no such refund' from a list that is refused, cut short or unreadable", async () => {
+    const answers: Array<[Response | Error, RegExp]> = [
+      [new Error("network"), /list failed/],
+      [json({ title: "Forbidden" }, 403), /list failed/],
+      [
+        json({ results: [], links: { next: "https://stagingone.ozow.com/v1/x?offset=50" } }),
+        /not complete/,
+      ],
+      [json({ results: [refundBody()], meta: { totalItems: 3 } }), /shorter than its total/],
+      [
+        json({ results: [refundBody({ status: "Refunded" })], meta: { totalItems: 1 } }),
+        /list item/,
+      ],
+      [json({}), /Invalid Ozow refund list/],
+    ];
+    for (const [answer, message] of answers) {
+      fakeFetch(answer);
+      const mod = await load();
+      await expect(
+        mod.createOzowRefundClient({ environment }).transactionRefunds(TX, new Date())
+      ).rejects.toThrow(message);
+    }
   });
 
   it("lists by date, page by page by offset, until Ozow's total", async () => {
