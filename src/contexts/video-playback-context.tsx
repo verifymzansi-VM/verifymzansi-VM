@@ -120,14 +120,20 @@ export function VideoPlaybackProvider({ children }: { children: React.ReactNode 
             target.muted = true;
             useVideoMuteStore.getState().setMuted(true);
             return target.play().catch(() => {
-              /* still blocked by browser policy */
+              // Still blocked by browser policy: not playing, so a later
+              // visibility change may try this video again.
+              if (activeRef.current === target && target.paused) activeRef.current = null;
             });
+          }
+          if (isNotAllowed(error)) {
+            if (activeRef.current === target && target.paused) activeRef.current = null;
+            return;
           }
           // Video src may have just been assigned (deferred load) and the
           // browser hasn't buffered enough data yet. Retry once on canplay,
           // but only if this element is still the active winner when the
           // event fires (another arbitration may have elected a new winner).
-          if (!isNotAllowed(error) && target.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+          if (target.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
             target.addEventListener(
               "canplay",
               () => {

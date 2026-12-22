@@ -16,12 +16,25 @@ vi.mock("@/hooks/use-reduced-motion", () => ({
 const { trackCommercialEvents } = vi.hoisted(() => ({ trackCommercialEvents: vi.fn() }));
 vi.mock("@/lib/analytics/commercial-events", () => ({ trackCommercialEvents }));
 
+// Ends the front card's video, as the player does; its answer says whether the showroom moved on.
+const { front } = vi.hoisted(() => ({ front: { endVideo: (): boolean | void => undefined } }));
 vi.mock("@/components/listings/poster-card-shell", () => ({
-  PosterCardShell: ({ href, title }: { href: string; title: string }) => (
-    <a href={href} aria-label={`Open ${title}`}>
-      {title}
-    </a>
-  ),
+  PosterCardShell: ({
+    href,
+    title,
+    onVideoEnded,
+  }: {
+    href: string;
+    title: string;
+    onVideoEnded?: () => boolean | void;
+  }) => {
+    if (onVideoEnded) front.endVideo = onVideoEnded;
+    return (
+      <a href={href} aria-label={`Open ${title}`}>
+        {title}
+      </a>
+    );
+  },
 }));
 
 const items: CarouselItem[] = [1, 2, 3].map((n) => ({
@@ -74,6 +87,35 @@ describe("showroom appearances", () => {
       )
     );
     expect(sent.map((event) => event.id).sort()).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("when the front video ends", () => {
+  const endVideo = () => {
+    let moved: boolean | void = undefined;
+    act(() => {
+      moved = front.endVideo();
+    });
+    return moved;
+  };
+
+  it("moves on to the next post while the showroom rotates", () => {
+    render(<ShowroomCardCarousel items={items} />);
+    expect(endVideo()).toBe(true);
+    expect(liveRegion()).toHaveTextContent("Slide 2 of 3");
+  });
+
+  it("asks the player to replay on phones and with a single post", () => {
+    const { unmount } = render(
+      <AutoplayPolicyProvider disableAutoplay>
+        <ShowroomCardCarousel items={items} />
+      </AutoplayPolicyProvider>
+    );
+    expect(endVideo()).toBe(false);
+    expect(liveRegion()).toHaveTextContent("Slide 1 of 3");
+    unmount();
+    render(<ShowroomCardCarousel items={items.slice(0, 1)} />);
+    expect(endVideo()).toBe(false);
   });
 });
 

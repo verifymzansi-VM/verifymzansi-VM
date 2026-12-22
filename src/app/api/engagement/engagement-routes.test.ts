@@ -288,11 +288,18 @@ describe("engaged video views through the view route", () => {
     });
   });
 
-  it("a plain video play is never a view or an engaged view", async () => {
+  it("a video played on a card is one view, shared with the post's page view", async () => {
     const cookie = await minutesAgo(30);
-    const response = await view(cookie, [{ type: "business", id: POST_ID, source: "video" }]);
-    expect(await response.json()).toEqual({ ok: true, counted: [] });
-    expect(db.rpc).not.toHaveBeenCalled();
+    const cardPlay = { type: "business", id: POST_ID, source: "video" };
+    expect(await (await view(cookie, [cardPlay])).json()).toEqual({ ok: true, counted: [POST_ID] });
+    expect(await (await view(cookie, [cardPlay, pageView()])).json()).toEqual({
+      ok: true,
+      counted: [],
+    });
+    expect(db.state.engaged.size).toBe(0);
+    // Watching on is an engaged watch of that view.
+    await view(cookie, [engagedVideo()]);
+    expect(db.state.engaged.size).toBe(1);
   });
 
   it("an engaged signal without a signed identifier asks for the check", async () => {

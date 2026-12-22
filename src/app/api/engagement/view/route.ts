@@ -38,20 +38,22 @@ const viewBatch = z.object({
     .max(20),
 });
 
-/** Page views one request may count: a browser sends a post's view once it
- * has been on screen for 2 seconds, so a real batch holds one or two. */
-const MAX_PAGE_VIEWS = 3;
+/** Views one request may count: a browser sends a post's view after 2 seconds,
+ * and plays one video at a time, so a real batch holds one or two. */
+const MAX_VIEWS = 3;
 
 const notCounted = () => NextResponse.json({ ok: true, counted: [] as string[] });
 
 /**
  * POST /api/engagement/view
  *
- * Views from the pages that show a post. A view counts only when a browser
- * had the post's own page (or the full-screen viewer on it) visible for 2
- * seconds (src/hooks/use-track-content-view.ts, use-dwell-view.ts): events
- * with source "page", at most three per request. Video plays on cards are not
- * views. Never counted: a crawler or headless browser, a prefetch, a browser
+ * Views from the pages that show a post, at most three per request. A view
+ * counts when a browser either had the post's own page (or the full-screen
+ * viewer on it) visible for 2 seconds (source "page";
+ * src/hooks/use-track-content-view.ts, use-dwell-view.ts), or played the post's
+ * video on a showroom, home or list card for 2 seconds in a row with at least
+ * half of it on screen (source "video"; src/components/ui/video-view-tracker.tsx).
+ * Never counted: a crawler or headless browser, a prefetch, a browser
  * without an identifier this website signed (it is told `needs_challenge` and
  * gets one from /api/engagement/viewer after a Turnstile check), or views over
  * the per-source limits (`engagement:view` per address, `engagement:view:post`
@@ -65,17 +67,19 @@ export async function POST(request: NextRequest) {
   if (!isCountableRequest(request)) return notCounted();
   const parsed = viewBatch.safeParse(await parseJsonRequest(request, { maxBytes: 8192 }));
   if (!parsed.success) return NextResponse.json({ error: "Invalid view payload" }, { status: 400 });
-  const pageViews = [
-    ...new Set(parsed.data.events.filter((e) => e.source === "page").map((e) => e.id)),
-  ].slice(0, MAX_PAGE_VIEWS);
+  const views = [
+    ...new Set(
+      parsed.data.events.filter((e) => e.source === "page" || !e.engaged).map((e) => e.id)
+    ),
+  ].slice(0, MAX_VIEWS);
   // Engaged video views (30 seconds, or 90% of a shorter video): counted for
   // the owner's Performance page only, once the post's view was counted.
   const engaged = [
     ...new Set(
       parsed.data.events.filter((e) => e.source === "video" && e.engaged).map((e) => e.id)
     ),
-  ].slice(0, MAX_PAGE_VIEWS);
-  if (pageViews.length === 0 && engaged.length === 0) return notCounted();
+  ].slice(0, MAX_VIEWS);
+  if (views.length === 0 && engaged.length === 0) return notCounted();
 
   const viewer = await readViewerId(request);
   if (!viewer)
@@ -90,7 +94,7 @@ export async function POST(request: NextRequest) {
   if (limit.limited) return notCounted();
   // Each post: at most a few counted views per address and day (checked
   // locally alongside the shared address limit above to avoid N remote DO calls).
-  const allowed = pageViews.filter(
+  const allowed = views.filter(
     (id) =>
       !checkLocalRateLimit(
         `${client}|${id}`,

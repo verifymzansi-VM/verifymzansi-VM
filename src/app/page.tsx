@@ -140,7 +140,7 @@ export default async function HomePage() {
             <HomeIdentityLine />
           </div>
 
-          {/* ═══ Latest posts from each area ═══ */}
+          {/* ═══ Posts from each area, taking equal turns ═══ */}
           <div id="latest-posts" className="scroll-mt-24" />
           <Suspense fallback={<MarketplacePreviewsSkeleton />}>
             <HomePromotionsShowcase />

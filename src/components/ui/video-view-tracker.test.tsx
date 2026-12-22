@@ -62,7 +62,44 @@ describe("VideoViewTracker", () => {
     vi.restoreAllMocks();
   });
 
-  it("does not send a plain 2-second card preview and never blocks a later page view", async () => {
+  const cardPlay = { type: "listing", id, source: "video", surface: "showroom:home" };
+
+  it("counts a card play after 2 seconds in a row, once", async () => {
+    const { video } = renderVideo({ countPlays: true });
+    play(video, 1);
+    await flushQueue();
+    expect(fetchMock).not.toHaveBeenCalled();
+    play(video, 3);
+    await flushQueue();
+    expect(sentEvents()).toEqual([cardPlay]);
+    play(video, 5);
+    await flushQueue();
+    expect(sentEvents()).toHaveLength(1);
+  });
+
+  it.each(["pause", "waiting", "seeking"] as const)(
+    "starts the 2 seconds again after a %s",
+    async (interruption) => {
+      const { video } = renderVideo({ countPlays: true });
+      play(video, 1);
+      fireEvent[interruption](video);
+      play(video, 1);
+      await flushQueue();
+      expect(fetchMock).not.toHaveBeenCalled();
+      play(video, 2);
+      await flushQueue();
+      expect(sentEvents()).toEqual([cardPlay]);
+    }
+  );
+
+  it("counts a video shorter than 2 seconds once it has played through", async () => {
+    const { video } = renderVideo({ countPlays: true });
+    play(video, 1, 1);
+    await flushQueue();
+    expect(sentEvents()).toContainEqual(cardPlay);
+  });
+
+  it("without countPlays (post pages) sends no plain play and never blocks a later page view", async () => {
     const { video } = renderVideo();
     play(video, 3, 60);
     await flushQueue();

@@ -56,13 +56,13 @@ const COUNTING_RULES = [
     icon: Eye,
     name: "A page view",
     description:
-      "Someone opened your post's own page. Opening the page and watching its video within 30 minutes counts once.",
+      "Someone opened your post's own page or full-screen view for at least 2 seconds. Watching its video and opening the page on the same day counts once.",
   },
   {
     icon: UserX,
     name: "What does not count",
     description:
-      "Your own views, VerifyMzansi staff, search engine robots, and the same person again within 30 minutes. Very high numbers from one network are capped, so nobody can inflate a count.",
+      "Your own views, VerifyMzansi staff, search engine robots, and the same person again within 24 hours. Very high numbers from one network are capped, so nobody can inflate a count.",
   },
 ];
 
@@ -129,9 +129,11 @@ export default function ShowroomHelpPage() {
               ))}
             </ul>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              Your dashboard also shows <strong>engaged views</strong>: people who watched for 30
-              seconds, or 90% of a shorter video. A showroom appearance counts when your post sat at
-              the front of the showroom for a full second while the showroom was on screen.
+              On the home page, the rows under the showroom give each area&apos;s 48 newest posts
+              equal turns, in a new order on every visit. Your dashboard also shows{" "}
+              <strong>engaged views</strong>: people who watched for 30 seconds, or 90% of a shorter
+              video. A showroom appearance counts when your post sat at the front of the showroom
+              for a full second while the showroom was on screen.
             </p>
           </section>
         </div>

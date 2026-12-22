@@ -6,6 +6,10 @@ import { trackContentView, VIEW_WINDOW_MS } from "@/lib/views/content-views";
 
 /** At least half the player must be visible on screen for watched time to count. */
 const VIEW_MIN_VISIBLE_RATIO = 0.5;
+/** A card play is a view after 2 seconds in a row (MRC/IAB video standard). */
+const VIEW_CONTINUOUS_SECONDS = 2;
+/** A video shorter than that counts once 97% of it has played. */
+const SHORT_VIDEO_SHARE = 0.97;
 /** Engaged view: 30 seconds, or 90% of a shorter video. */
 const ENGAGED_SECONDS = 30;
 const ENGAGED_SHARE = 0.9;
@@ -81,20 +85,24 @@ interface PlaybackState {
   /** Wall-clock and media time of the last sample. */
   wall: number;
   time: number;
+  /** Seconds of uninterrupted playback on screen. */
+  continuous: number;
   /** Seconds watched in total on this element while visible on screen. */
   watched: number;
+  viewSent: boolean;
   engagedSent: boolean;
-  /** When this element's engaged signal was sent; resets after VIEW_WINDOW_MS. */
+  /** When this element's first signal was sent; resets after VIEW_WINDOW_MS. */
   sentAt: number;
 }
 
 /**
  * Tracks engaged video views (30 s watched, or 90% of a shorter video) for
- * the owner's Performance page. Plain video plays are not counted as views
- * (post pages and full-screen viewers count views after a 2-second dwell via
- * useTrackContentView / useDwellView). Pass `targetType` whenever the link is
- * ambiguous: /tourism-events/<id> opens tourism businesses as well as events,
- * so it cannot be inferred from the link alone.
+ * the owner's Performance page. With `countPlays` (video cards), 2 seconds in a
+ * row with half the video on screen also counts as a view. Post pages and
+ * full-screen viewers leave it off: they already count a view after a 2-second
+ * dwell (useTrackContentView / useDwellView). Pass `targetType` whenever the
+ * link is ambiguous: /tourism-events/<id> opens tourism businesses as well as
+ * events, so it cannot be inferred from the link alone.
  */
 export function VideoViewTracker({
   children,
@@ -103,6 +111,7 @@ export function VideoViewTracker({
   targetType,
   surface,
   enabled = true,
+  countPlays = false,
 }: {
   children: ReactNode;
   href?: string;
@@ -110,6 +119,7 @@ export function VideoViewTracker({
   targetType?: ContentTargetType;
   surface?: string;
   enabled?: boolean;
+  countPlays?: boolean;
 }) {
   const inferred = targetFromHref(href);
   const id = targetId ?? inferred?.targetId;
@@ -133,14 +143,14 @@ export function VideoViewTracker({
     return ratio === undefined || ratio >= VIEW_MIN_VISIBLE_RATIO;
   };
 
-  const reportEngaged = () => {
+  const report = (engaged: boolean) => {
     if (!id || !type) return;
     void trackContentView({
       type,
       id,
       source: "video",
       surface: surface ?? surfaceFromPath(window.location.pathname),
-      engaged: true,
+      ...(engaged ? { engaged: true } : {}),
     });
   };
 
@@ -151,12 +161,16 @@ export function VideoViewTracker({
     const state: PlaybackState = previous ?? {
       wall: now,
       time: video.currentTime,
+      continuous: 0,
       watched: 0,
+      viewSent: false,
       engagedSent: false,
       sentAt: 0,
     };
-    if (state.engagedSent && now - state.sentAt >= VIEW_WINDOW_MS) {
+    if ((state.viewSent || state.engagedSent) && now - state.sentAt >= VIEW_WINDOW_MS) {
+      state.viewSent = false;
       state.engagedSent = false;
+      state.continuous = 0;
       state.watched = 0;
     }
     const elapsed = previous ? (now - previous.wall) / 1000 : 0;
@@ -176,24 +190,42 @@ export function VideoViewTracker({
       progress > 0 &&
       progress <= elapsed + 0.5;
 
-    if (!counts) return;
+    if (!counts) {
+      // Off screen, a hidden tab or a jump: the 2 seconds in a row start again.
+      if (accumulate) state.continuous = 0;
+      return;
+    }
 
-    state.watched += Math.min(elapsed, progress);
+    const credited = Math.min(elapsed, progress);
+    state.continuous += credited;
+    state.watched += credited;
 
     const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null;
     const engagedThreshold =
       duration !== null ? Math.min(ENGAGED_SECONDS, duration * ENGAGED_SHARE) : ENGAGED_SECONDS;
 
+    const viewThreshold =
+      duration !== null && duration < VIEW_CONTINUOUS_SECONDS
+        ? duration * SHORT_VIDEO_SHARE
+        : VIEW_CONTINUOUS_SECONDS;
+
+    if (countPlays && !state.viewSent && state.continuous >= viewThreshold) {
+      state.viewSent = true;
+      state.sentAt = now;
+      report(false);
+    }
     if (!state.engagedSent && state.watched >= engagedThreshold) {
       state.engagedSent = true;
       state.sentAt = now;
-      reportEngaged();
+      report(true);
     }
   };
 
   const resetSampleCursor = (video: HTMLVideoElement) => {
     const state = states.current.get(video);
     if (!state) return;
+    // A pause, stall, seek or replay starts the 2 seconds in a row again.
+    state.continuous = 0;
     state.wall = Date.now();
     state.time = video.currentTime;
   };
