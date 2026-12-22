@@ -42,10 +42,8 @@ async function expectFocusReturnsAfterEscape(page: Page, opener: Locator) {
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  // Let the 200 ms opening animation finish first. Escape pressed while it
-  // still ran sometimes left the closed dialog on screen in Linux WebKit (its
-  // closing animation never reported an end), failing only on the advisory
-  // WebKit runs; a person cannot press Escape inside that first frame anyway.
+  // Let the 200 ms opening animation finish first, so Escape always closes a
+  // fully open dialog.
   await dialog.evaluate((element) =>
     Promise.all(
       element
@@ -58,6 +56,23 @@ async function expectFocusReturnsAfterEscape(page: Page, opener: Locator) {
   await expect(opener).toBeFocused();
   // The ring shows: focus came back as keyboard focus, not a silent programmatic one.
   expect(await opener.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+}
+
+/**
+ * Turns off the blur behind dialogs. The test browsers paint without a graphics
+ * card, and Linux WebKit then freezes for seconds on each full-screen blurred
+ * frame: the 200 ms closing animation started and ended normally, but so late
+ * that the dialog was still there after the 5 s limit. Only the look changes;
+ * the closing animation, its events and the focus return stay as they are.
+ */
+async function withoutBackdropBlur(page: Page) {
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "* { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }"
+    );
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  });
 }
 
 /** Empty answers from both Tourism & Events feeds, whatever the copy holds. */
@@ -82,24 +97,31 @@ async function expectNoSeriousAxeFindings(page: Page, include?: string) {
 
 export function registerKeyboardA11yChecks() {
   test.describe("keyboard, contrast and moving content (M10.1)", () => {
-    test("contact dialogs give keyboard focus back to the button that opened them", async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1366, height: 768 });
-      await page.goto("/dev/immersive");
-      const enquiry = page.getByRole("button", { name: "Send an enquiry", exact: true });
-      await expect(enquiry).toBeVisible();
-      await expectFocusReturnsAfterEscape(page, enquiry);
-      await expectFocusReturnsAfterEscape(
+    test.describe("in a desktop window", () => {
+      // The phone projects draw up to 3 pixels per point. At this window size that is
+      // a 4098 x 2304 picture, which no phone has and which WebKit paints too slowly.
+      test.use({ deviceScaleFactor: 1 });
+
+      test("contact dialogs give keyboard focus back to the button that opened them", async ({
         page,
-        page.getByRole("button", { name: "Report", exact: true })
-      );
-      await expectFocusReturnsAfterEscape(
-        page,
-        page.getByRole("group", { name: "Post actions" }).getByRole("button", {
-          name: "Send a private enquiry",
-        })
-      );
+      }) => {
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await page.goto("/dev/immersive");
+        await withoutBackdropBlur(page);
+        const enquiry = page.getByRole("button", { name: "Send an enquiry", exact: true });
+        await expect(enquiry).toBeVisible();
+        await expectFocusReturnsAfterEscape(page, enquiry);
+        await expectFocusReturnsAfterEscape(
+          page,
+          page.getByRole("button", { name: "Report", exact: true })
+        );
+        await expectFocusReturnsAfterEscape(
+          page,
+          page.getByRole("group", { name: "Post actions" }).getByRole("button", {
+            name: "Send a private enquiry",
+          })
+        );
+      });
     });
 
     for (const scheme of ["light", "dark"] as const) {
