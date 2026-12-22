@@ -121,6 +121,7 @@ export async function AreaAdminPage({ area, areaLabel, description }: AreaAdminP
         <AreaAdminTabs
           key={user.id}
           canEnforceDirectly={roleHasCapability(role, "enforcement:execute")}
+          area={area}
           areaLabel={areaLabel}
           pendingVerifications={pendingVerifications}
           pendingContent={pendingContent}

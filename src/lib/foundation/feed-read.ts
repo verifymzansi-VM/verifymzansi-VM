@@ -138,7 +138,8 @@ export async function foundationDirectSequence(ref: FeedRef) {
     province: null,
     category: null,
     condition: null,
-    kind: "all",
+    // What follows is more of the same: tourism after a stay or place, events after an event.
+    kind: post.area !== "tourism_events" ? "all" : post.kind === "event" ? "events" : "stays",
     eventType: null,
     sort: "recommended",
     query: null,

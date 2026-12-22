@@ -1,7 +1,7 @@
 {
   "description": "Fingerprint of the production (foundation) schema rebuilt from this repository: platform-prelude.sql, candidate.sql, baseline-supplement.sql and updates/*.sql in filename order. Produced by `pnpm db:foundation:replay -- --write` with database/foundation/fingerprint.sql. CI fails when the replay differs.",
   "productionCheck": {
-    "capturedOn": "2026-12-20",
+    "capturedOn": "2026-12-22",
     "method": "Read-only catalogue capture of production, same query formats. table_grants returns no row in production or in the replay (no table privileges for the API roles), so it is listed as matching without a fingerprint.",
     "matching": [
       "function_bodies",
@@ -19,32 +19,28 @@
     ],
     "notYetCompared": [],
     "howToCompare": "In the Supabase SQL editor (read-only), run `set search_path to \"$user\", public;` first, so pg_get_indexdef prints `extensions.gin_trgm_ops` as the replay does, then run database/foundation/fingerprint.sql unchanged and compare each row with categories below.",
-    "matchedThroughUpdate": "20261219110927_pending_post_corrections.sql",
+    "matchedThroughUpdate": "20261222060000_tourism_event_detail_filters.sql",
     "matchedFingerprints": {
       "column_grants": "5e5623672e80b927048d8553487d5442",
-      "columns": "7f52ce026e911b06886cf3236643590d",
-      "constraints": "19bcbd8e26b8639356a432f7a0f85338",
+      "columns": "2e17ebb25ebf0505c900e5c1fd5a793b",
+      "constraints": "54b9a2b063862fd38246da73f98e748f",
       "event_triggers": "821f7d069c595c075754fad9309136ac",
-      "function_bodies": "3a10dcc8c332e87bab7e172dc7947872",
-      "function_grants": "d8da3a1e3a768008e7847fcccc356ccb",
-      "function_metadata": "8ec4eb355c4234c4c59501c3cd718050",
+      "function_bodies": "634f04ede051b6f4352f1916ade3b908",
+      "function_grants": "88cac220b1b2d3b7026cd1062096d555",
+      "function_metadata": "26ca720ba04ca546e741640d58ebd0e4",
       "indexes": "0c0d07e200e3a18804f0528d9eac5c6c",
       "policies": "085a305fbc41d38d34eb40c3748c0793",
       "row_level_security": "aa4ffb70e3cd7607aeadf7d216a45d58",
-      "triggers": "06640305fe8ba69869a4a384d5aca54c"
+      "triggers": "c67e1bb52578ba2ff189eb216b8589cd"
     },
-    "pendingApplication": [
-      "20261220150747_didit_automatic_routing.sql",
-      "20261220161215_didit_decision_notices.sql",
-      "20261220222500_listing_buttons_and_contacts.sql"
-    ]
+    "pendingApplication": []
   },
   "knownDifferences": [
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 177,
-  "lastUpdate": "20261220222500_listing_buttons_and_contacts.sql",
+  "updateCount": 179,
+  "lastUpdate": "20261222060000_tourism_event_detail_filters.sql",
   "categories": {
     "column_grants": {
       "items": 10,
@@ -63,16 +59,16 @@
       "fingerprint": "821f7d069c595c075754fad9309136ac"
     },
     "function_bodies": {
-      "items": 1349,
-      "fingerprint": "4328fc04c79d2a758d24607fd7dd57aa"
+      "items": 1355,
+      "fingerprint": "634f04ede051b6f4352f1916ade3b908"
     },
     "function_grants": {
-      "items": 968,
-      "fingerprint": "d8da3a1e3a768008e7847fcccc356ccb"
+      "items": 974,
+      "fingerprint": "88cac220b1b2d3b7026cd1062096d555"
     },
     "function_metadata": {
-      "items": 1349,
-      "fingerprint": "e991e13a98388823e5867f876d46ef92"
+      "items": 1355,
+      "fingerprint": "26ca720ba04ca546e741640d58ebd0e4"
     },
     "indexes": {
       "items": 669,

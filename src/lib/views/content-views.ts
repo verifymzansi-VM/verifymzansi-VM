@@ -1,11 +1,13 @@
 /**
  * Client side of the content view counter.
  *
- * Page views (a post's own page, the desktop viewer, or Video mode visible in
- * the foreground for 2 seconds: source "page") and engaged video watches (30 s,
- * or 90% of a shorter video: source "video", engaged: true) report through this
- * queue. Plain video plays on cards or players are not views and are dropped
- * here so they never send dead requests or block a later page view.
+ * Three signals report through this queue:
+ * - a page view: a post's own page, the desktop viewer, or Video mode visible in
+ *   the foreground for 2 seconds (source "page");
+ * - a card play: a video on a showroom, home or list card played for 2 seconds
+ *   in a row with at least half of it on screen (source "video");
+ * - an engaged watch: 30 s, or 90% of a shorter video (source "video", engaged).
+ * A card play is never held back by, and never blocks, a later page view.
  *
  * The server counts one view per browser and post per 24 hours
  * (database update 20261119172135_post_views_and_likes.sql) and is the source
@@ -35,7 +37,7 @@ export interface ContentViewEvent {
 export const VIEW_WINDOW_MS = 30 * 60 * 1000;
 
 const ENDPOINT = "/api/engagement/view";
-/** Matches MAX_PAGE_VIEWS on /api/engagement/view so a batch is never truncated. */
+/** Matches MAX_VIEWS on /api/engagement/view so a batch is never truncated. */
 const MAX_BATCH = 3;
 const FLUSH_DELAY_MS = 250;
 
@@ -50,6 +52,8 @@ interface SentMarker {
   at: number;
   /** A page view (source "page") was sent in this window. */
   page: boolean;
+  /** A card play (source "video") was sent in this window. */
+  video: boolean;
   /** An engaged video signal (source "video", engaged: true) was sent. */
   engaged: boolean;
 }
@@ -58,6 +62,11 @@ let queue: Pending[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let listening = false;
 const memoryMarkers = new Map<string, SentMarker>();
+
+/** A plain video play on a card: a view, but not (yet) an engaged watch. */
+function isCardPlay(event: ContentViewEvent) {
+  return event.source === "video" && !event.engaged;
+}
 
 function markerKey(event: ContentViewEvent) {
   return `vmz:view:${event.type}:${event.id}`;
@@ -71,9 +80,10 @@ function normalizeMarker(raw: unknown): SentMarker | null {
   // uncounted card video plays; treat absent `page` as false so poisoned entries
   // heal immediately (the server still dedupes per browser per 24 hours).
   const page = typeof record.page === "boolean" ? record.page : false;
+  const video = record.video === true;
   const engaged = Boolean(record.engaged);
-  if (!page && !engaged) return null;
-  return { at: record.at, page, engaged };
+  if (!page && !video && !engaged) return null;
+  return { at: record.at, page, video, engaged };
 }
 
 function readMarker(key: string, now: number): SentMarker | null {
@@ -136,6 +146,7 @@ function holdUntilChallengeRetry(batch: Pending[]) {
     memoryMarkers.set(key, {
       at,
       page: Boolean(pending.previous?.page || pending.event.source === "page"),
+      video: Boolean(pending.previous?.video || isCardPlay(pending.event)),
       engaged: Boolean(pending.previous?.engaged || pending.event.engaged),
     });
   }
@@ -206,25 +217,28 @@ function flush(useBeacon = false) {
 }
 
 /**
- * Queue a page view or engaged video signal. Resolves true when the server
- * counted it as a new view, so a page can bump the number it shows. Plain
- * non-engaged video plays and duplicates inside the 30-minute window are
+ * Queue a page view, card play or engaged watch. Resolves true when the server
+ * counted it as a new view, so a page can bump the number it shows. Duplicates
+ * inside the 30-minute window, and a card play after that post's page view, are
  * dropped here and resolve false.
  */
 export function trackContentView(event: ContentViewEvent): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false);
-  // Plain video plays are not counted as views on the server; never send them
-  // or write a marker that would suppress a real page view.
-  if (event.source === "video" && !event.engaged) return Promise.resolve(false);
-
   const key = markerKey(event);
   const now = Date.now();
   const previous = readMarker(key, now);
   const isPage = event.source === "page";
-  if (isPage ? previous?.page : previous?.engaged) return Promise.resolve(false);
+  const cardPlay = isCardPlay(event);
+  const alreadySent = isPage
+    ? previous?.page
+    : cardPlay
+      ? previous?.page || previous?.video
+      : previous?.engaged;
+  if (alreadySent) return Promise.resolve(false);
   writeMarker(key, {
     at: isPage ? now : (previous?.at ?? now),
     page: Boolean(isPage || previous?.page),
+    video: Boolean(cardPlay || previous?.video),
     engaged: Boolean(event.engaged || previous?.engaged),
   });
 

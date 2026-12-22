@@ -211,6 +211,18 @@ UNION ALL
             WHEN l.account_id IS NULL THEN 'No account found'::text
             ELSE NULL::text
         END AS reason
-   FROM private.staff_account_lookups l;
+   FROM private.staff_account_lookups l
+UNION ALL
+ SELECT 'post_take_down:'::text || h.id::text AS id,
+    h.applied_at AS occurred_at,
+    h.actor_id,
+    h.post_id AS target_id,
+    'post'::text AS target_type,
+    'post:taken_down'::text AS action,
+    h.reason
+   FROM private.frontend_content_holds h
+  WHERE NOT (EXISTS ( SELECT 1
+           FROM private.frontend_report_action_receipts r
+          WHERE r.id = h.id));
 alter view private.frontend_staff_nonpayment_audit_events owner to postgres;
 revoke all on private.frontend_staff_nonpayment_audit_events from public;

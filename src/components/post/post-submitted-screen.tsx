@@ -54,8 +54,8 @@ export function PostSubmittedScreen({
           Submitted
         </h1>
         <p className="text-base text-muted-foreground">
-          Our team reviews every post before it goes live. It shows as In review in My posts until
-          then, and we notify you as soon as it is live.
+          Our team reviews every post before it goes live. This usually takes 1–2 working days. It
+          shows as In review in My posts until then, and we notify you as soon as it is live.
         </p>
       </div>
       <Link

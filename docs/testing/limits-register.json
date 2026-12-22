@@ -5414,6 +5414,63 @@
       ]
     },
     {
+      "id": "LIM-SQL-seller-facts-posts",
+      "title": "Staff seller facts: at most 25 posts per read",
+      "value": "25",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_frontend_staff_seller_facts.sql",
+          "symbol": "internal.get_frontend_staff_seller_facts",
+          "contains": "if p_posts is null or cardinality(p_posts) > 25 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-admin-review-and-take-down.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-live-posts-page-size",
+      "title": "Staff live posts: 25 posts a page",
+      "value": "25",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_frontend_staff_live_posts.sql",
+          "symbol": "internal.get_frontend_staff_live_posts",
+          "contains": "page_size constant integer := 25; answer jsonb;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-admin-review-and-take-down.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-live-posts-search",
+      "title": "Staff live posts: page 1 to 10000 and a search of at most 100 characters",
+      "value": "page 1 to 10000; 100 characters",
+      "category": "range",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_frontend_staff_live_posts.sql",
+          "symbol": "internal.get_frontend_staff_live_posts",
+          "contains": "or p_page is null or p_page not between 1 and 10000 or length(query) > 100 then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-admin-review-and-take-down.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-SQL-staff-video-lengths-posts",
       "title": "Staff video lengths: 1 to 50 posts per read",
       "value": "50",
@@ -11606,6 +11663,68 @@
       ]
     },
     {
+      "id": "LIM-SQL-search-detail-choice-length",
+      "title": "Public search: a tourism or event detail option 1 to 80 characters",
+      "value": "1 to 80",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "if jsonb_typeof(attr.value) <> 'string' or length(attr.value #>> '{}') not between 1 and 80 then"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "where jsonb_typeof(o) <> 'string' or length(o #>> '{}') not between 1 and 80) then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-tourism-event-detail-filters.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-search-detail-options",
+      "title": "Public search: 1 to 20 options in one tourism or event detail filter",
+      "value": "1 to 20",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "if jsonb_array_length(attr.value) not between 1 and 20 or exists (select 1 from jsonb_array_elements(attr.value) o"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-tourism-event-detail-filters.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-search-detail-minimum",
+      "title": "Public search: guests or bedrooms asked for, 1 to 999",
+      "value": "1 to 999",
+      "category": "range",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "if jsonb_typeof(attr.value) <> 'number' or (attr.value #>> '{}') !~ '^[1-9][0-9]{0,2}$' then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-tourism-event-detail-filters.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-SQL-search-request-size",
       "title": "Public search: request at most 4 KB",
       "value": 4096,
@@ -16920,6 +17039,11 @@
       "file": "src/lib/media/isolate-upload-budget.ts",
       "contains": "const MAX_ISOLATE_VIDEO_UPLOAD_BYTES = 75 * 1024 * 1024;",
       "reason": "per-isolate in-flight memory shedding threshold inside Cloudflare Workers' 128 MB RAM limit; sheds excess concurrent uploads with 503 Retry-After so the client retries on a free isolate instead of OOM-crashing"
+    },
+    {
+      "file": "src/lib/foundation/marketplace-server.ts",
+      "contains": "const HOME_POOL_SIZE = 48;",
+      "reason": "how many of an area's newest live posts take equal turns in its home page row (one page of the public search); a display choice, not a limit on members: every post stays listed on its area page"
     },
     {
       "file": "src/lib/foundation/public-rpc-cache.ts",

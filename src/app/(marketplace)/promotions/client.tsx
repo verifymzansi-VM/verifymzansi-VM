@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { CATEGORY_LISTINGS_ID } from "@/components/showrooms/category-showroom-content";
 import { feedSourceAttribute } from "@/lib/feed/session";
 import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
@@ -20,6 +29,12 @@ import { Button } from "@/components/ui/button";
 import { GridStateMessage } from "@/components/listings/grid-state-message";
 import { ListingGridSkeleton } from "@/components/listings/listing-skeleton";
 import { getCitiesForProvince } from "@/lib/constants/sa-provinces";
+import {
+  detailAddressValues,
+  detailFilterValues,
+  setDetailAddress,
+  type DetailFilterValues,
+} from "@/lib/forms/tourism-event-filters";
 import { parsePromotionFilterType, type PromotionFilterType } from "@/lib/promotions/type-taxonomy";
 import {
   type BusinessCategory,
@@ -139,17 +154,33 @@ export function PromotionsExplorer() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const searchParamKey = searchParams.toString();
+  // A choice counts at once, before the address has changed, so it shows
+  // straight away and the next choice builds on it instead of undoing it.
+  const [searchParamKey, setSearchParamKey] = useOptimistic(searchParams.toString());
   const currentSearchParams = useMemo(() => new URLSearchParams(searchParamKey), [searchParamKey]);
+  const replaceParams = useCallback(
+    (params: URLSearchParams) => {
+      const key = params.toString();
+      startTransition(() => {
+        setSearchParamKey(key);
+        router.replace(key ? `${pathname}?${key}` : pathname, { scroll: false });
+      });
+    },
+    [pathname, router, setSearchParamKey]
+  );
 
   /* ── Active tab ── */
   // No tab in the URL is the landing view: tourism and events mixed together.
+  // A category belongs to one of them, so a link with only a category opens its tab.
+  const tabParam = currentSearchParams.get("tab");
   const activeTab: ActiveTab =
-    currentSearchParams.get("tab") === "events" || currentSearchParams.get("type") === "event"
+    tabParam === "events" || currentSearchParams.get("type") === "event"
       ? "events"
-      : currentSearchParams.get("tab") === "tourism"
+      : tabParam === "tourism" || normalizeValue(currentSearchParams.get("subcategory"))
         ? "tourism"
-        : "all";
+        : normalizeValue(currentSearchParams.get("event_type"))
+          ? "events"
+          : "all";
   const createHref =
     activeTab === "events" ? "/post/create-tourism?type=event" : "/post/create-tourism";
   const createLabel = activeTab === "events" ? "List an event" : "List a stay or place";
@@ -191,15 +222,26 @@ export function PromotionsExplorer() {
         PromotionEventState | undefined,
       subcategory: normalizeValue(currentSearchParams.get("subcategory")),
       eventType: normalizeValue(currentSearchParams.get("event_type")),
+      details:
+        activeTab === "all"
+          ? {}
+          : detailFilterValues(
+              activeTab,
+              normalizeValue(currentSearchParams.get("subcategory")),
+              detailAddressValues(currentSearchParams)
+            ),
       page: Number.isInteger(pageNumber)
         ? Math.min(searchLastPage(24), Math.max(1, pageNumber))
         : 1,
     }),
-    [currentSearchParams, pageNumber]
+    [activeTab, currentSearchParams, pageNumber]
   );
 
   const updateFilters = useCallback(
-    (updates: Record<string, string | undefined>, options?: { preservePage?: boolean }) => {
+    (
+      updates: Record<string, string | undefined>,
+      options?: { preservePage?: boolean; details?: DetailFilterValues }
+    ) => {
       const next = new URLSearchParams();
       const nextFilters = {
         tab: activeTab === "all" ? undefined : activeTab,
@@ -223,15 +265,15 @@ export function PromotionsExplorer() {
         }
         next.set(key, value);
       }
+      setDetailAddress(next, options?.details ?? filters.details);
 
       if (!options?.preservePage) {
         next.delete("page");
       }
 
-      const nextKey = next.toString();
-      router.replace(nextKey ? `${pathname}?${nextKey}` : pathname, { scroll: false });
+      replaceParams(next);
     },
-    [activeTab, filters, pathname, router]
+    [activeTab, filters, replaceParams]
   );
 
   // `type=event` only names the Events tab, so it is not a filter of its own.
@@ -246,7 +288,8 @@ export function PromotionsExplorer() {
     filters.organisation ||
     filters.eventState ||
     filters.subcategory ||
-    filters.eventType
+    filters.eventType ||
+    Object.keys(filters.details).length > 0
   );
 
   const cities = filters.province ? getCitiesForProvince(filters.province) : [];
@@ -258,8 +301,7 @@ export function PromotionsExplorer() {
     const params = new URLSearchParams();
     if (activeTab !== "all") params.set("tab", activeTab);
     if (activeTab === "events") params.set("type", "event");
-    const nextKey = params.toString();
-    router.replace(nextKey ? `${pathname}?${nextKey}` : pathname, { scroll: false });
+    replaceParams(params);
   };
 
   const handleTypeChange = useCallback(
@@ -294,9 +336,23 @@ export function PromotionsExplorer() {
 
   const handleSubcategoryChange = useCallback(
     (value: string | undefined) => {
-      updateFilters({ subcategory: value });
+      // The new category keeps the details it asks for too.
+      updateFilters(
+        { subcategory: value },
+        { details: detailFilterValues("tourism", value, filters.details) }
+      );
     },
-    [updateFilters]
+    [filters.details, updateFilters]
+  );
+
+  const handleDetailChange = useCallback(
+    (key: string, value: string | undefined) => {
+      if (activeTab === "all") return;
+      const { [key]: _replaced, ...details } = filters.details;
+      if (value) details[key] = value;
+      updateFilters({}, { details: detailFilterValues(activeTab, filters.subcategory, details) });
+    },
+    [activeTab, filters.details, filters.subcategory, updateFilters]
   );
 
   const handleEventTypeChange = useCallback(
@@ -308,16 +364,17 @@ export function PromotionsExplorer() {
 
   const switchTab = useCallback(
     (tab: ActiveTab) => {
-      // Reset filters when switching tabs, but keep location filters
+      // A category belongs to one tab, so it resets; the search, sponsor and place carry over.
       const next = new URLSearchParams();
       if (tab !== "all") next.set("tab", tab);
       if (tab === "events") next.set("type", "event");
+      if (filters.query) next.set("q", filters.query);
+      if (filters.organisation) next.set("org", filters.organisation);
       if (filters.province) next.set("province", filters.province);
       if (filters.city) next.set("city", filters.city);
-      const nextKey = next.toString();
-      router.replace(nextKey ? `${pathname}?${nextKey}` : pathname, { scroll: false });
+      replaceParams(next);
     },
-    [filters.province, filters.city, pathname, router]
+    [filters.query, filters.organisation, filters.province, filters.city, replaceParams]
   );
 
   /* ── Tabs keyboard support (roving tabindex, arrow keys) ── */
@@ -365,6 +422,7 @@ export function PromotionsExplorer() {
         tourismParams.set("category", "tourism_hospitality");
         if (activeTab === "tourism" && filters.subcategory) {
           tourismParams.set("subcategory", filters.subcategory);
+          setDetailAddress(tourismParams, filters.details);
         }
 
         const eventParams = new URLSearchParams(params);
@@ -372,6 +430,7 @@ export function PromotionsExplorer() {
         if (activeTab === "events") {
           if (filters.eventType) eventParams.set("event_type", filters.eventType);
           if (filters.eventState) eventParams.set("event_state", filters.eventState);
+          setDetailAddress(eventParams, filters.details);
         }
 
         // A non-JSON error page (e.g. a 502) must not surface as a parser error.
@@ -429,7 +488,8 @@ export function PromotionsExplorer() {
           setError("Failed to load events.");
         }
 
-        // The post viewer continues through one feed, so the mixed view has no source.
+        // The desktop viewer continues through one feed: from the mixed view, a post
+        // is followed by more of its own kind.
         if (activeTab === "tourism" && tourismResult?.ok) {
           setFeedSource(
             sourceFor(
@@ -522,6 +582,7 @@ export function PromotionsExplorer() {
     activeTab,
     cities,
     businessMap,
+    onSectionChange: switchTab,
     onTypeChange: handleTypeChange,
     onCategoryChange: (value: string | undefined) => updateFilters({ category: value }),
     onSubcategoryChange: handleSubcategoryChange,
@@ -533,7 +594,10 @@ export function PromotionsExplorer() {
     onClearAll: clearAllFilters,
     onBusinessClear: () => updateFilters({ business_id: undefined }),
     onOrganisationChange: (value: string | undefined) => updateFilters({ org: value }),
+    onDetailChange: handleDetailChange,
   };
+  // With the detail filters the panel can be taller than the screen.
+  const longPanel = activeTab === "events" || Boolean(filters.subcategory);
 
   // The grid is rendered only when it has results, so aria-controls must never
   // point at a panel that is not in the DOM.
@@ -549,12 +613,11 @@ export function PromotionsExplorer() {
   const inactiveTabClasses = "border-transparent text-muted-foreground hover:bg-muted/60";
   const eventTabActiveClasses =
     "border-amber-500 bg-amber-500 text-amber-950 shadow-sm shadow-amber-500/30 hover:bg-amber-600 dark:border-amber-400 dark:bg-amber-400 dark:text-amber-950";
-  const eventTabInactiveClasses =
-    "border-amber-300 bg-amber-50 text-amber-800 shadow-sm shadow-amber-200/70 hover:border-amber-400 hover:bg-amber-100 hover:text-amber-900 dark:border-amber-500/70 dark:bg-amber-500/15 dark:text-amber-200 dark:shadow-none dark:hover:bg-amber-500/25";
-  const tabClasses = (tab: ActiveTab, selected: boolean) => {
-    if (tab === "events") return selected ? eventTabActiveClasses : eventTabInactiveClasses;
-    if (!selected) return inactiveTabClasses;
-    return tab === "all" ? allTabActiveClasses : tourismTabActiveClasses;
+  // Only the chosen tab is coloured, so no other tab can look chosen.
+  const activeTabClasses: Record<ActiveTab, string> = {
+    all: allTabActiveClasses,
+    tourism: tourismTabActiveClasses,
+    events: eventTabActiveClasses,
   };
   const tabIcons = { all: LayoutGrid, tourism: TreePalm, events: CalendarDays } as const;
   const tabLabels = { all: "All", tourism: "Tourism", events: "Events" } as const;
@@ -621,7 +684,7 @@ export function PromotionsExplorer() {
               }}
               id={`tab-${tab}`}
               aria-controls={selected && activePanelRendered ? panelId : undefined}
-              className={cn(tabBaseClasses, tabClasses(tab, selected))}
+              className={cn(tabBaseClasses, selected ? activeTabClasses[tab] : inactiveTabClasses)}
               onClick={() => switchTab(tab)}
             >
               <Icon className="h-4 w-4" />
@@ -636,7 +699,12 @@ export function PromotionsExplorer() {
 
       <div className="lg:flex lg:gap-8">
         <aside className="hidden w-72 shrink-0 lg:block">
-          <div className="sticky top-24 space-y-4">
+          <div
+            className={cn(
+              "sticky top-24 space-y-4",
+              longPanel && "max-h-[calc(100vh-7rem)] overflow-y-auto pr-1 scrollbar-thin"
+            )}
+          >
             <PromotionFilterPanel {...filterPanelProps} />
           </div>
         </aside>
@@ -686,7 +754,7 @@ export function PromotionsExplorer() {
               title={emptyTitle}
               body={
                 hasActiveFilters
-                  ? "Try broadening the filters or clearing a location filter."
+                  ? "Try broadening the filters or clearing a location or detail filter."
                   : "Be the first ID-reviewed host to list on Tourism & Events."
               }
               icon={<EmptyIcon className="h-7 w-7 text-teal-600 dark:text-teal-300" />}

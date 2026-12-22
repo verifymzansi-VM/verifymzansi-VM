@@ -188,6 +188,73 @@ it("remembers a live post's public detail for 30 s, never a missing post or a fa
   }
 });
 
+describe("home rows", () => {
+  const ids = Array.from(
+    { length: 20 },
+    (_, n) => `aaaaaaaa-aaaa-4aaa-8aaa-0000000001${String(n).padStart(2, "0")}`
+  );
+  const mockLivePosts = () =>
+    rpc.mockResolvedValue({
+      data: {
+        presentation_contract: "restored-public-v1",
+        items: ids.map((id) => ({
+          id,
+          kind: "listing",
+          area: "market",
+          category: "electronics",
+          activity: null,
+          title: `Post ${id}`,
+          summary: "",
+          price_mode: "amount",
+          price_cents: "1000",
+          price_negotiable: false,
+          province: "gp",
+          city: "gp_johannesburg",
+          locality: "Soweto",
+          condition: "good",
+          score: null,
+          published_at: "2026-12-01T10:00:00+00:00",
+          preview: { image_key: null, video_key: null },
+          presentation: { business_type: null, event_window: null },
+        })),
+        next_cursor: null,
+        total: ids.length,
+        facets: { categories: {} },
+        sort: "newest",
+      },
+      error: null,
+    });
+
+  it("gives every live post equal turns from one database read a minute", async () => {
+    mockLivePosts();
+    const visits = 2000;
+    const shown = new Map<string, number>();
+    const first = new Map<string, number>();
+    for (let n = 0; n < visits; n++) {
+      const { data } = await restoredHomeCollection("listings");
+      const row = data!.map((post) => String(post.id));
+      expect(new Set(row).size).toBe(8);
+      first.set(row[0]!, (first.get(row[0]!) ?? 0) + 1);
+      for (const id of row) shown.set(id, (shown.get(id) ?? 0) + 1);
+    }
+    expect(rpc).toHaveBeenCalledTimes(1);
+    // 8 of 20 places: each post is on about 40% of visits, and first on about 5%.
+    for (const id of ids) {
+      expect(shown.get(id)! / visits).toBeGreaterThan(0.33);
+      expect(shown.get(id)! / visits).toBeLessThan(0.47);
+      expect(first.get(id)! / visits).toBeGreaterThan(0.02);
+      expect(first.get(id)! / visits).toBeLessThan(0.09);
+    }
+  });
+
+  it("does not remember a failed read", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "Synthetic outage" } });
+    expect((await restoredHomeCollection("listings")).data).toBeNull();
+    mockLivePosts();
+    expect((await restoredHomeCollection("listings")).data).toHaveLength(8);
+  });
+});
+
 it("isolates unavailable home previews and optional programme feeds from the page shell", async () => {
   rpc.mockResolvedValue({ data: null, error: { message: "Synthetic provider outage" } });
   await expect(restoredHomeCollection("listings")).resolves.toEqual({

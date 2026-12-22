@@ -10,6 +10,7 @@ import {
   PromotionFilterPanel,
   type PromotionFilterState,
 } from "@/components/listings/promotion-filter-panel";
+import { detailFilterChips } from "@/lib/forms/tourism-event-filters";
 import { getPromotionFilterTypeLabel } from "@/lib/promotions/type-taxonomy";
 import { EVENT_TYPES, TOURISM_SUBCATEGORIES } from "@/lib/constants/categories";
 import { PROMOTION_EVENT_STATE_LABELS } from "@/types/enums";
@@ -23,10 +24,10 @@ interface PromotionFilterDrawerProps extends PromotionFilterCallbacks {
   businessMap: Map<string, string>;
 }
 
-function countActivePromotionFilters(filters: PromotionFilterState): number {
+function countActivePromotionFilters(filters: PromotionFilterState, showType: boolean): number {
   let count = 0;
   if (filters.query) count++;
-  if (filters.type) count++;
+  if (showType) count++;
   if (filters.category) count++;
   if (filters.eventType) count++;
   if (filters.subcategory) count++;
@@ -42,6 +43,7 @@ export function PromotionFilterDrawer({
   activeTab,
   cities,
   businessMap,
+  onSectionChange,
   onTypeChange,
   onCategoryChange,
   onEventTypeChange,
@@ -52,16 +54,23 @@ export function PromotionFilterDrawer({
   onClearQuery,
   onClearAll,
   onOrganisationChange,
+  onDetailChange,
 }: PromotionFilterDrawerProps) {
   const [open, setOpen] = useState(false);
-  const activeFilterCount = countActivePromotionFilters(filters);
+  // The Events tab always carries type=event: the tab says so, not a filter.
+  const showType = Boolean(filters.type) && activeTab !== "events";
+  const detailChips =
+    activeTab === "all"
+      ? []
+      : detailFilterChips(activeTab, filters.subcategory, filters.details ?? {});
+  const activeFilterCount = countActivePromotionFilters(filters, showType) + detailChips.length;
 
   /* ── Build active-filter chips for the strip ───────── */
   const activeChips: FilterChip[] = [];
   if (filters.query) {
     activeChips.push({ key: "query", label: filters.query, onRemove: onClearQuery });
   }
-  if (filters.type) {
+  if (showType && filters.type) {
     activeChips.push({
       key: "type",
       label: getPromotionFilterTypeLabel(filters.type),
@@ -105,10 +114,7 @@ export function PromotionFilterDrawer({
     activeChips.push({
       key: "location",
       label: locLabel,
-      onRemove: () => {
-        onProvinceChange(undefined);
-        onCityChange(undefined);
-      },
+      onRemove: () => onProvinceChange(undefined),
     });
   }
   if (filters.eventState) {
@@ -116,6 +122,13 @@ export function PromotionFilterDrawer({
       key: "eventState",
       label: PROMOTION_EVENT_STATE_LABELS[filters.eventState],
       onRemove: () => onEventStateChange(undefined),
+    });
+  }
+  for (const chip of detailChips) {
+    activeChips.push({
+      key: chip.key,
+      label: chip.label,
+      onRemove: () => onDetailChange(chip.field, chip.next),
     });
   }
 
@@ -179,6 +192,7 @@ export function PromotionFilterDrawer({
           activeTab={activeTab}
           cities={cities}
           businessMap={businessMap}
+          onSectionChange={onSectionChange}
           onTypeChange={onTypeChange}
           onCategoryChange={onCategoryChange}
           onEventTypeChange={onEventTypeChange}
@@ -189,6 +203,7 @@ export function PromotionFilterDrawer({
           onClearQuery={onClearQuery}
           onClearAll={onClearAll}
           onOrganisationChange={onOrganisationChange}
+          onDetailChange={onDetailChange}
           mode="mobile"
           className="border-0 p-0 shadow-none"
         />

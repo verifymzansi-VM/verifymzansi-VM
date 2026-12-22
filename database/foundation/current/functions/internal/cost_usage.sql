@@ -30,7 +30,18 @@ AS $function$
   select 'notifications_month', (select count(*) from private.outbox_events o
     where o.created_at >= date_trunc('month', statement_timestamp() at time zone 'UTC') at time zone 'UTC')::numeric
   union all
-  select 'payments_month', (select count(*) from private.payments p where p.completed_at >= date_trunc('month', statement_timestamp() at time zone 'UTC') at time zone 'UTC')::numeric;
+  select 'payments_month', (select count(*) from private.payments p where p.completed_at >= date_trunc('month', statement_timestamp() at time zone 'UTC') at time zone 'UTC')::numeric
+  union all
+  -- Daily counters (South African day): the ones the safety limits use. A day
+  -- without a row counted nothing.
+  select 'post_views_counted', coalesce((select s.views from private.post_view_salts s
+    where s.day = (statement_timestamp() at time zone 'Africa/Johannesburg')::date), 0)::numeric
+  union all
+  select 'post_likes_new', coalesce((select s.likes from private.post_view_salts s
+    where s.day = (statement_timestamp() at time zone 'Africa/Johannesburg')::date), 0)::numeric
+  union all
+  select 'sms_codes_day', coalesce((select d.sent from private.sms_code_days d
+    where d.day = (statement_timestamp() at time zone 'Africa/Johannesburg')::date), 0)::numeric;
 $function$;
 alter function internal.cost_usage() owner to postgres;
 revoke all on function internal.cost_usage() from public;

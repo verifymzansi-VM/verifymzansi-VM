@@ -1319,6 +1319,39 @@ describe("CreateBusinessPage", () => {
       });
     });
 
+    it("typing before the draft question: Continue keeps the typed name, the rest comes back", async () => {
+      seedDraft();
+      render(<CreateBusinessPage />);
+      fireEvent.change(screen.getByLabelText(/Business Name/), {
+        target: { value: "Typed early" },
+      });
+      await continueDraft();
+      await waitFor(() =>
+        expect(
+          screen.getByDisplayValue(
+            "A saved business description that is long enough to pass validation."
+          )
+        ).toBeInTheDocument()
+      );
+      expect(screen.getByLabelText(/Business Name/)).toHaveValue("Typed early");
+    });
+
+    it("saves early typing with no further change, and never an untouched form", async () => {
+      const stored = () => localStorage.getItem(`vm-draft:business:${DRAFT_USER_ID}`);
+      const untouched = render(<CreateBusinessPage />);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      });
+      expect(stored()).toBeNull();
+      untouched.unmount();
+
+      render(<CreateBusinessPage />);
+      fireEvent.change(screen.getByLabelText(/Business Name/), {
+        target: { value: "Typed early" },
+      });
+      await waitFor(() => expect(stored()).toContain("Typed early"), { timeout: 3000 });
+    });
+
     it("restores service areas typed into an old draft's serviceAreasInput", async () => {
       seedDraft({ businessType: "mobile_service", serviceAreasInput: "Soweto, Sandton" });
       render(<CreateBusinessPage />);

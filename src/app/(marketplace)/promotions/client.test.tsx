@@ -3,7 +3,7 @@
  */
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PromotionsExplorer } from "./client";
 
 const {
@@ -77,7 +77,20 @@ vi.mock("@/components/layout", () => ({
 }));
 
 vi.mock("@/components/listings/promotion-filter-panel", () => ({
-  PromotionFilterPanel: () => <div data-testid="promotion-filter-panel" />,
+  PromotionFilterPanel: ({
+    onProvinceChange,
+    onSubcategoryChange,
+    onDetailChange,
+  }: Record<string, (...values: unknown[]) => void>) => (
+    <>
+      <button data-testid="promotion-filter-panel" onClick={() => onProvinceChange("Limpopo")}>
+        Limpopo
+      </button>
+      <button onClick={() => onSubcategoryChange("car_rental_tourism")}>Car rental</button>
+      <button onClick={() => onDetailChange("sleeps", "4")}>Sleeps 4</button>
+      <button onClick={() => onDetailChange("entry", undefined)}>Any entry</button>
+    </>
+  ),
 }));
 
 vi.mock("@/components/listings/promotion-filter-drawer", () => ({
@@ -254,18 +267,87 @@ describe("PromotionsExplorer", () => {
     expect(replaceMock).toHaveBeenCalledWith("/tourism-events", expect.anything());
   });
 
-  it("highlights the Events tab as a visible discovery option when it is not selected", async () => {
+  it.each([
+    ["", "All"],
+    ["tab=tourism", "Tourism"],
+    ["tab=events&type=event", "Events"],
+  ])("colours only the chosen tab (%s)", async (query, chosen) => {
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams(query) as ReturnType<typeof useSearchParamsMock>
+    );
     render(<PromotionsExplorer />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalled();
+    for (const tab of screen.getAllByRole("tab")) {
+      if (tab.textContent?.trim() === chosen) expect(tab).not.toHaveClass("border-transparent");
+      else expect(tab).toHaveClass("border-transparent", "text-muted-foreground");
+    }
+  });
+
+  it.each([
+    ["subcategory=guest_house_bnb", "Tourism", "subcategory=guest_house_bnb"],
+    ["event_type=food_wine", "Events", "event_type=food_wine"],
+  ])("opens the category's own tab for a link without one (%s)", async (query, tab, sent) => {
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams(query) as ReturnType<typeof useSearchParamsMock>
+    );
+    render(<PromotionsExplorer />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    expect(fetchMock.mock.calls[0][0]).toContain(sent);
+    expect(screen.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps the search, sponsor and place but not the category when the tab changes", async () => {
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams(
+        "tab=tourism&subcategory=hotel_resort&q=braai&org=seda&province=Gauteng&city=Pretoria"
+      ) as ReturnType<typeof useSearchParamsMock>
+    );
+    render(<PromotionsExplorer />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    expect(replaceMock).toHaveBeenCalledWith(
+      "/tourism-events?tab=events&type=event&q=braai&org=seda&province=Gauteng&city=Pretoria",
+      expect.anything()
+    );
+  });
+
+  it("shows a choice at once and builds the next one on it while the address is still changing", async () => {
+    // Like Next's router: the new address suspends the transition until it is ready.
+    let arrive = () => {};
+    let setAddress: (next: Promise<URLSearchParams>) => void = () => {};
+    useSearchParamsMock.mockImplementation(() => {
+      const [address, set] = React.useState<URLSearchParams | Promise<URLSearchParams>>(
+        () => new URLSearchParams()
+      );
+      setAddress = set;
+      return address instanceof Promise ? React.use(address) : address;
     });
+    replaceMock.mockImplementation((href: string) => {
+      const next = new URL(href, "https://example.test").searchParams;
+      setAddress(
+        new Promise((resolve) => {
+          arrive = () => resolve(next);
+        })
+      );
+    });
+    render(<PromotionsExplorer />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
-    const eventsTab = screen.getByRole("tab", { name: /Events/i });
+    fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    expect(screen.getByRole("tab", { name: "Events" })).toHaveAttribute("aria-selected", "true");
 
-    expect(eventsTab).toHaveClass("border-amber-300");
-    expect(eventsTab).toHaveClass("bg-amber-50");
-    expect(eventsTab).toHaveClass("text-amber-800");
+    fireEvent.click(screen.getByTestId("promotion-filter-panel"));
+    expect(replaceMock).toHaveBeenLastCalledWith(
+      "/tourism-events?tab=events&type=event&province=Limpopo",
+      expect.anything()
+    );
+
+    await act(async () => arrive());
+    expect(screen.getByRole("tab", { name: "Events" })).toHaveAttribute("aria-selected", "true");
+    expect(fetchMock.mock.lastCall?.[0]).toContain("province=Limpopo");
   });
 
   it("gives the selected Events tab dark text on its amber fill (contrast at least 4.5:1)", async () => {
@@ -479,5 +561,67 @@ describe("PromotionsExplorer", () => {
       { table: "businesses", id: "11111111-1111-4111-8111-111111111111" },
       { table: "promotions", id: "22222222-2222-4222-8222-222222222222" },
     ]);
+  });
+
+  describe("detail filters", () => {
+    const open = async (address: string) => {
+      useSearchParamsMock.mockReturnValue(new URLSearchParams(address));
+      render(<PromotionsExplorer />);
+      await waitFor(() => expect(screen.queryByTestId("promotions-grid-loading")).toBeNull());
+      return new URL(String(fetchMock.mock.calls[0][0]), "https://example.test").searchParams;
+    };
+    const address = () =>
+      new URL(String(replaceMock.mock.lastCall?.[0]), "https://example.test").searchParams;
+
+    it("sends only the details of the chosen category", async () => {
+      const sent = await open(
+        "tab=tourism&subcategory=hotel_resort&attr_sleeps=4&attr_amenities=Parking,Garden&attr_vehicle_types=SUV&attr_entry=free"
+      );
+      expect(sent.get("attr_sleeps")).toBe("4");
+      expect(sent.get("attr_amenities")).toBe("Parking,Garden");
+      expect(sent.has("attr_vehicle_types")).toBe(false);
+      expect(sent.has("attr_entry")).toBe(false);
+      expect(screen.getByText("No stays or places match your filters")).toBeInTheDocument();
+    });
+
+    it("sends event details, and none from the mixed view", async () => {
+      const sent = await open("tab=events&type=event&attr_entry=paid&attr_max_price=200");
+      expect(sent.get("attr_entry")).toBe("paid");
+      expect(sent.get("attr_max_price")).toBe("200");
+      cleanup();
+      fetchMock.mockClear();
+      await open("attr_entry=paid");
+      for (const [url] of fetchMock.mock.calls) expect(String(url)).not.toContain("attr_");
+    });
+
+    it("adds a detail to the address, keeps it with the place and drops the page", async () => {
+      await open("tab=tourism&subcategory=hotel_resort&attr_pets_allowed=true&page=2");
+      fireEvent.click(screen.getByRole("button", { name: "Sleeps 4" }));
+      expect(address().get("attr_sleeps")).toBe("4");
+      expect(address().get("attr_pets_allowed")).toBe("true");
+      expect(address().has("page")).toBe(false);
+      fireEvent.click(screen.getByTestId("promotion-filter-panel"));
+      expect(address().get("attr_pets_allowed")).toBe("true");
+      expect(address().get("province")).toBe("Limpopo");
+    });
+
+    it("keeps only the details the new category asks for", async () => {
+      await open("tab=tourism&subcategory=hotel_resort&attr_sleeps=4&attr_max_price=900");
+      fireEvent.click(screen.getByRole("button", { name: "Car rental" }));
+      expect(address().get("subcategory")).toBe("car_rental_tourism");
+      expect(address().get("attr_max_price")).toBe("900");
+      expect(address().has("attr_sleeps")).toBe(false);
+    });
+
+    it("clears the highest price with paid entry, and every detail with the tab", async () => {
+      await open(
+        "tab=events&type=event&attr_entry=paid&attr_max_price=200&attr_event_date=2026-12-24"
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Any entry" }));
+      expect(address().has("attr_max_price")).toBe(false);
+      expect(address().get("attr_event_date")).toBe("2026-12-24");
+      fireEvent.click(screen.getByRole("tab", { name: /tourism/i }));
+      expect(address().toString()).toBe("tab=tourism");
+    });
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { BedDouble, Globe, MapPin, Star } from "lucide-react";
+import { Info, Globe, MapPin, Star } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -386,7 +386,13 @@ function lookupLabel(
   return list.find((i) => i.value === value)?.label ?? value.replace(/_/g, " ");
 }
 
-export function TourismDetailsCard({ details }: { details: TourismCategoryDetails }) {
+export function TourismDetailsCard({
+  details,
+  title = "Tourism & Hospitality Details",
+}: {
+  details: TourismCategoryDetails;
+  title?: string;
+}) {
   const hasContent =
     details.star_rating ||
     details.number_of_rooms ||
@@ -425,8 +431,8 @@ export function TourismDetailsCard({ details }: { details: TourismCategoryDetail
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <BedDouble className="h-4 w-4 text-muted-foreground" />
-          Tourism &amp; Hospitality Details
+          <Info className="h-4 w-4 text-muted-foreground" />
+          {title}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">

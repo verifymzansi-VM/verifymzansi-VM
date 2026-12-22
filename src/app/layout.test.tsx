@@ -51,7 +51,7 @@ vi.mock("@/lib/prelaunch-banner", () => ({
   },
 }));
 
-import RootLayout from "./layout";
+import RootLayout, { metadata } from "./layout";
 import { headers } from "next/headers";
 
 describe("RootLayout", () => {
@@ -93,6 +93,15 @@ describe("RootLayout", () => {
       expect(root.style.colorScheme).toBe(expected);
     }
   );
+
+  it("opens Home without a custom launch screen", async () => {
+    vi.mocked(headers).mockResolvedValueOnce({
+      get: (name: string) => (name === "x-current-pathname" ? "/" : null),
+    } as unknown as Awaited<ReturnType<typeof headers>>);
+    const markup = renderToStaticMarkup(await RootLayout({ children: <div>Home</div> }));
+    expect(markup).not.toMatch(/app-launch|vm-mobile-session|data-vm-launch/);
+    expect(metadata.appleWebApp).not.toHaveProperty("startupImage");
+  });
 
   it("renders the __name bootstrap script before the app shell", async () => {
     const markup = renderToStaticMarkup(

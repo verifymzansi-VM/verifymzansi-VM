@@ -47,6 +47,16 @@ export type MainActionValues = {
   orderUrl: string;
 };
 
+export function withoutTickets(value: MainActionValues): MainActionValues {
+  return {
+    ...value,
+    primaryAction: value.primaryAction === "tickets" ? null : value.primaryAction,
+    actionOrder: readOrder(value.actionOrder).map((action) =>
+      action === "tickets" ? null : action
+    ),
+  };
+}
+
 export const EMPTY_MAIN_ACTION: MainActionValues = {
   primaryAction: null,
   appStoreUrl: "",
@@ -57,7 +67,7 @@ export const EMPTY_MAIN_ACTION: MainActionValues = {
 type FieldKey = "primary_action" | "app_store_url" | "play_store_url" | "order_url";
 export type MainActionErrors = Partial<Record<FieldKey, string>>;
 /** What the post offers now, without the links this section edits. */
-export type FormChannels = { social?: Record<string, string> } & Omit<
+export type FormChannels = { social?: Record<string, string>; paidEntry?: boolean } & Omit<
   MainActionChannels,
   "appStoreUrl" | "playStoreUrl" | "orderUrl"
 >;
@@ -97,7 +107,9 @@ export function MainActionFields({
   channels: FormChannels;
   errors?: MainActionErrors;
 }) {
-  const choices = AREA_ACTIONS[area];
+  const choices = AREA_ACTIONS[area].filter(
+    (action) => action !== "tickets" || channels.paidEntry !== false
+  );
   const chosen = isAreaAction(area, value.primaryAction) ? value.primaryAction : null;
   const missing =
     chosen && !mainActionAvailable(chosen, withOwnLinks(value, channels))

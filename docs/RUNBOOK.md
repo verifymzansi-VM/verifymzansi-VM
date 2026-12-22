@@ -407,6 +407,10 @@ made through the API.
 2. Then merge the pull request that sets the switch to `"true"`; the deploy
    turns refunds on. Without step 1 refund notices are refused (503).
 
+Refunds use only Ozow's `/v1/refunds` addresses. Ozow refuses the refund key
+(403, "scope does not match") on `/v1/transactions/{id}/refunds`, which needs a
+transactions scope (confirmed by Ozow, 17 December 2026).
+
 Before each refund, remember the rules:
 
 - Refunds are paid from a self-funded Ozow float: it must hold the refund

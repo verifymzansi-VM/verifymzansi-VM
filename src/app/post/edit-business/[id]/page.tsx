@@ -1,4 +1,5 @@
 "use client";
+import { tourismProfile } from "@/lib/forms/tourism-profile";
 import { BusinessCard } from "@/components/listings/business-card";
 import { ProfilePreview, EditColumns } from "@/components/post/profile-preview";
 import { usePostNumbers } from "@/components/post/contact-switches";
@@ -8,6 +9,7 @@ import {
   selectedContacts,
 } from "@/components/post/business-contact-fields";
 import { PostSelect } from "@/components/post/post-select";
+import { TourismCategoryOptions } from "@/components/shared/tourism-category-options";
 import { BusinessHoursFields } from "@/components/post/business-hours-fields";
 import { BusinessVisitFields } from "@/components/post/business-visit-fields";
 import { MediaLimitsLine } from "@/components/post/media-limits-line";
@@ -73,6 +75,8 @@ import {
 import { CustomerAccessFields } from "@/components/post/customer-access-fields";
 import { BusinessCategoryPicker } from "@/components/post/business-category-picker";
 import { CommaListInput } from "@/components/post/comma-list-input";
+import { TickBoxList } from "@/components/post/tick-box-list";
+import { tourismChoices } from "@/lib/forms/tourism-choices";
 import { PostingTermsConsent } from "@/components/post/posting-terms-consent";
 import {
   legacyAccessFromRecord,
@@ -86,6 +90,7 @@ import {
   EMPTY_BUSINESS_HOURS,
   PAYMENT_METHOD_OPTIONS,
   businessHoursPayload,
+  businessHoursProblem,
   readBusinessHours,
   readVisitDetails,
   validateBusinessForm,
@@ -508,6 +513,7 @@ export default function EditBusinessPage() {
         ...(next.includes("meeting_point") ? { meeting_point: savedPoint ?? "" } : {}),
         customer_access: {
           ...access,
+          publishAddress: methods.includes("visit") && access.publishAddress,
           methods: methods.length ? methods : ["online"],
           ...(methods.includes("visit") ? { premises: "standalone_shop" } : {}),
         },
@@ -583,6 +589,9 @@ export default function EditBusinessPage() {
         socialTiktok: socialTiktok.trim(),
         socialYoutube: socialYoutube.trim(),
       });
+      const hoursError = showWeeklyHours && businessHoursProblem(hours);
+      if (hoursError && (businessType !== "market_stall" || categoryDetails.customer_access))
+        validationErrors.operating_hours = hoursError;
       const priceProblem = priceFromProblem(priceFromText);
       if (priceProblem) validationErrors["category_details.price_from_cents"] = priceProblem;
       if (!bookingUrlSchema.safeParse(bookingUrl).success)
@@ -615,9 +624,9 @@ export default function EditBusinessPage() {
           if (!province) validationErrors.location_province = "Select a province.";
           if (!city) validationErrors.location_city = "Select a city or town.";
         }
-        if (access.publishAddress && !locationAddress.trim() && !mapDirections.trim())
+        if (access.publishAddress && !locationAddress.trim())
           validationErrors.location_address =
-            "Add a map pin or visitor address, or turn off public address visibility.";
+            "Enter your visitor address or turn off address visibility. The location pin is separate.";
         if (!description.trim())
           validationErrors.description = "Tell customers about your business.";
       }
@@ -1085,11 +1094,15 @@ export default function EditBusinessPage() {
                           }}
                         >
                           <option value="">Select a category</option>
-                          {subcats.map((sub) => (
-                            <option key={sub.value} value={sub.value}>
-                              {sub.label}
-                            </option>
-                          ))}
+                          {category === "tourism_hospitality" ? (
+                            <TourismCategoryOptions />
+                          ) : (
+                            subcats.map((sub) => (
+                              <option key={sub.value} value={sub.value}>
+                                {sub.label}
+                              </option>
+                            ))
+                          )}
                         </PostSelect>
                       </div>
                     );
@@ -1098,7 +1111,7 @@ export default function EditBusinessPage() {
                 <div className="space-y-2">
                   <Label htmlFor="businessName">
                     {listingArea === "PROMOTIONS_EVENTS"
-                      ? "Name of your stay or activity"
+                      ? tourismProfile(subcategory).name
                       : "Business Name"}{" "}
                     *
                   </Label>
@@ -1131,6 +1144,7 @@ export default function EditBusinessPage() {
                   </Label>
                   <Textarea
                     id="description"
+                    placeholder={tourismGroup ? tourismProfile(subcategory).description : undefined}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     rows={5}
@@ -1314,6 +1328,25 @@ export default function EditBusinessPage() {
                           }
                           if (field.kind === "list") {
                             const listVal = Array.isArray(val) ? (val as string[]) : [];
+                            const choices =
+                              category === "tourism_hospitality"
+                                ? tourismChoices(field.name, subcategory)
+                                : null;
+                            if (choices) {
+                              return (
+                                <TickBoxList
+                                  key={field.name}
+                                  id={`cat-${field.name}`}
+                                  label={field.label}
+                                  hint={choices.hint}
+                                  options={choices.options}
+                                  value={listVal}
+                                  onChange={(items) =>
+                                    setCategoryDetails((prev) => ({ ...prev, [field.name]: items }))
+                                  }
+                                />
+                              );
+                            }
                             return (
                               <div key={field.name} className="space-y-1">
                                 <Label htmlFor={`cat-${field.name}`}>{field.label}</Label>
@@ -1468,9 +1501,8 @@ export default function EditBusinessPage() {
                     (method) => method !== "online"
                   )}
                   addressRequired={
-                    !mapDirections.trim() &&
-                    (readCustomerAccess(categoryDetails.customer_access).publishAddress ||
-                      (tourismGroup === "C" && joinMethods.includes("venue")))
+                    readCustomerAccess(categoryDetails.customer_access).publishAddress ||
+                    (!mapDirections.trim() && tourismGroup === "C" && joinMethods.includes("venue"))
                   }
                   errors={{
                     province: fieldErrors.location_province,
@@ -1502,7 +1534,7 @@ export default function EditBusinessPage() {
                         [
                           "venue",
                           "Visitors come to our venue",
-                          "Your address above is where visitors find you.",
+                          "Add a public pin or a visitor address. A saved pin is public even when the street address is hidden.",
                         ],
                       ] as const
                     ).map(([value, label, hint]) => (
@@ -1677,7 +1709,18 @@ export default function EditBusinessPage() {
                 ) : !showWeeklyHours ? null : (
                   <div className="space-y-3">
                     <p className="text-sm font-medium">Opening hours</p>
-                    <BusinessHoursFields value={hours} onChange={setHours} />
+                    <>
+                      <BusinessHoursFields
+                        value={hours}
+                        onChange={(next) => {
+                          setHours(next);
+                          clearErrors("operating_hours");
+                        }}
+                      />
+                      {fieldErrors.operating_hours && (
+                        <p className="inline-form-error">{fieldErrors.operating_hours}</p>
+                      )}
+                    </>
                   </div>
                 )}
 

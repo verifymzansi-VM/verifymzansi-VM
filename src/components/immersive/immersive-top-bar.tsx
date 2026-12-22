@@ -2,7 +2,15 @@
 
 import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Building2, Loader2, MapPin, ShoppingBag, SlidersHorizontal, TreePalm } from "lucide-react";
+import {
+  Building2,
+  CalendarDays,
+  Loader2,
+  MapPin,
+  ShoppingBag,
+  SlidersHorizontal,
+  TreePalm,
+} from "lucide-react";
 import { BrandShield } from "@/components/shared/brand-shield";
 import {
   Sheet,
@@ -15,23 +23,29 @@ import {
 import { getProvinceNames } from "@/lib/constants/sa-provinces";
 import {
   activeFilterCount,
+  AREA_LABELS,
+  areaBrowse,
+  areaOfBrowse,
+  browseAreaLabel,
   browseOptions,
   cleanBrowseQuery,
-  defaultBrowse,
+  clearedBrowse,
   EVENT_TYPE_OPTIONS,
-  VERTICAL_LABELS,
   type BrowseSort,
+  type FeedArea,
   type FeedBrowse,
   type TourismKind,
 } from "@/lib/feed/browse";
-import type { FeedVertical } from "@/lib/feed/types";
+import { AREA_SHORT_LABELS } from "@/lib/feed/rollover";
+import { TourismCategoryOptions } from "@/components/shared/tourism-category-options";
 import { SHOWROOM_PROVINCE_ALL } from "@/lib/showroom/province-cookie";
 import { cn } from "@/lib/utils";
 
-const SECTIONS: { vertical: FeedVertical; short: string; icon: typeof ShoppingBag }[] = [
-  { vertical: "market", short: "Market", icon: ShoppingBag },
-  { vertical: "business", short: "Business", icon: Building2 },
-  { vertical: "tourism", short: "Tourism & Events", icon: TreePalm },
+const SECTIONS: { area: FeedArea; icon: typeof ShoppingBag }[] = [
+  { area: "market", icon: ShoppingBag },
+  { area: "business", icon: Building2 },
+  { area: "tourism", icon: TreePalm },
+  { area: "events", icon: CalendarDays },
 ];
 const CONTROL =
   "viewer-tool flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[color:var(--viewer-border)] bg-[var(--viewer-surface)] text-[color:var(--viewer-foreground)] transition-colors hover:bg-[var(--viewer-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--viewer-accent)] disabled:opacity-60";
@@ -75,6 +89,9 @@ export function FilterSheet({
     sort: useId(),
   };
   const options = browseOptions(draft.vertical);
+  // Tourism and events mixed: ask which one first, then offer its own categories.
+  const mixed = areaOfBrowse(browse) === null;
+  const draftArea = areaOfBrowse(draft);
   const set = (patch: Partial<FeedBrowse>) => setDraft((current) => ({ ...current, ...patch }));
 
   return (
@@ -93,7 +110,7 @@ export function FilterSheet({
         )}
       >
         <SheetHeader className="border-b px-6 py-5">
-          <SheetTitle>Filter {VERTICAL_LABELS[draft.vertical]}</SheetTitle>
+          <SheetTitle>Filter {browseAreaLabel(draft)}</SheetTitle>
           <SheetDescription>
             {withProvince
               ? "Choose where and what to show."
@@ -150,22 +167,23 @@ export function FilterSheet({
             </div>
           ) : null}
 
-          {draft.vertical === "tourism" ? (
+          {mixed ? (
             <fieldset className="space-y-1.5">
-              <legend className="text-sm font-medium">Show</legend>
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+              <legend className="text-sm font-medium">What are you looking for?</legend>
+              <div className="grid grid-cols-2 gap-2">
                 {(
                   [
-                    ["all", "Everything"],
-                    ["stays", "Stays and places"],
+                    ["stays", "Tourism"],
                     ["events", "Events"],
                   ] as [TourismKind, string][]
                 ).map(([value, label]) => (
                   <label
                     key={value}
                     className={cn(
-                      "flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-ring",
-                      draft.kind === value ? "bg-background shadow-sm" : "text-muted-foreground"
+                      "flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-ring",
+                      draft.kind === value
+                        ? "border-primary/40 bg-primary/10 text-link"
+                        : "border-input hover:bg-muted"
                     )}
                   >
                     <input
@@ -173,13 +191,7 @@ export function FilterSheet({
                       name="kind"
                       value={value}
                       checked={draft.kind === value}
-                      onChange={() =>
-                        set({
-                          kind: value,
-                          category: value === "events" ? null : draft.category,
-                          eventType: value === "stays" ? null : draft.eventType,
-                        })
-                      }
+                      onChange={() => set({ kind: value, category: null, eventType: null })}
                       className="sr-only"
                     />
                     {label}
@@ -189,51 +201,18 @@ export function FilterSheet({
             </fieldset>
           ) : null}
 
-          {draft.vertical !== "tourism" || draft.kind !== "events" ? (
-            <div className="space-y-1.5">
-              <label htmlFor={ids.category} className="text-sm font-medium">
-                {draft.vertical === "tourism" ? "Type of stay or place" : "Category"}
-              </label>
-              <select
-                id={ids.category}
-                className={FIELD}
-                value={draft.category ?? ""}
-                onChange={(event) =>
-                  set({
-                    category: event.target.value || null,
-                    ...(draft.vertical === "tourism" && event.target.value
-                      ? { kind: "stays" as const, eventType: null }
-                      : {}),
-                  })
-                }
-              >
-                <option value="">All</option>
-                {options.categories.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : null}
-
-          {draft.vertical === "tourism" && draft.kind !== "stays" ? (
+          {draftArea === "events" ? (
             <div className="space-y-1.5">
               <label htmlFor={ids.event} className="text-sm font-medium">
-                Type of event
+                Event category
               </label>
               <select
                 id={ids.event}
                 className={FIELD}
                 value={draft.eventType ?? ""}
-                onChange={(event) =>
-                  set({
-                    eventType: event.target.value || null,
-                    ...(event.target.value ? { kind: "events" as const, category: null } : {}),
-                  })
-                }
+                onChange={(event) => set({ eventType: event.target.value || null, kind: "events" })}
               >
-                <option value="">All events</option>
+                <option value="">All categories</option>
                 {EVENT_TYPE_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -241,7 +220,38 @@ export function FilterSheet({
                 ))}
               </select>
             </div>
-          ) : null}
+          ) : (
+            <div className="space-y-1.5">
+              <label htmlFor={ids.category} className="text-sm font-medium">
+                {draftArea === "tourism" ? "Tourism category" : "Category"}
+              </label>
+              <select
+                id={ids.category}
+                className={cn(FIELD, "disabled:cursor-not-allowed disabled:opacity-60")}
+                value={draft.category ?? ""}
+                disabled={!draftArea}
+                onChange={(event) =>
+                  set({
+                    category: event.target.value || null,
+                    ...(draftArea === "tourism" ? { kind: "stays" as const } : {}),
+                  })
+                }
+              >
+                <option value="">
+                  {draftArea ? "All categories" : "Choose Tourism or Events first"}
+                </option>
+                {draftArea === "tourism" ? (
+                  <TourismCategoryOptions />
+                ) : (
+                  options.categories.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+          )}
 
           {options.conditions.length > 0 ? (
             <div className="space-y-1.5">
@@ -287,7 +297,7 @@ export function FilterSheet({
           <button
             type="button"
             className="h-11 flex-1 rounded-full border px-4 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => onApply(defaultBrowse(draft.vertical, draft.province))}
+            onClick={() => onApply({ ...clearedBrowse(browse), province: draft.province })}
           >
             Clear filters
           </button>
@@ -305,13 +315,13 @@ export function FilterSheet({
 }
 
 /**
- * The viewer's compact side toolbar: the three sections, one province or the whole
+ * The viewer's compact side toolbar: the four sections, one province or the whole
  * country, and the section's filters. Every choice reloads the posts here,
  * in the viewer; nothing navigates away.
  */
 export function ImmersiveTopBar({
   browse,
-  activeVertical,
+  activeArea,
   sourceLabel,
   busy,
   error,
@@ -320,8 +330,8 @@ export function ImmersiveTopBar({
 }: {
   /** The current browse, or null while following a list from another page. */
   browse: FeedBrowse | null;
-  /** Section of the post on screen (used when not browsing). */
-  activeVertical: FeedVertical;
+  /** Section of the post on screen (used when not browsing one section). */
+  activeArea: FeedArea;
   sourceLabel: string;
   busy: "section" | "province" | "filters" | null;
   error: boolean;
@@ -330,7 +340,8 @@ export function ImmersiveTopBar({
 }) {
   const provinceId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const current = browse ?? defaultBrowse(activeVertical, null);
+  const current = browse ?? areaBrowse(activeArea);
+  const currentArea = areaOfBrowse(current) ?? activeArea;
   const filterCount = browse ? activeFilterCount(browse) : 0;
   const provinces = getProvinceNames();
 
@@ -358,16 +369,16 @@ export function ImmersiveTopBar({
           aria-label="Sections"
           className="flex flex-col items-center gap-2 rounded-full border border-[color:var(--viewer-border)] bg-[var(--viewer-surface)] py-1"
         >
-          {SECTIONS.map(({ vertical, short, icon: Icon }) => {
-            const selected = current.vertical === vertical;
+          {SECTIONS.map(({ area, icon: Icon }) => {
+            const selected = currentArea === area;
             return (
-              <ToolSlot key={vertical}>
+              <ToolSlot key={area}>
                 <button
                   type="button"
-                  aria-label={short}
+                  aria-label={AREA_SHORT_LABELS[area]}
                   aria-pressed={selected}
                   disabled={busy !== null}
-                  onClick={() => onBrowse(defaultBrowse(vertical, current.province), "section")}
+                  onClick={() => onBrowse(areaBrowse(area, current.province), "section")}
                   className={cn(
                     CONTROL,
                     "border-transparent",
@@ -382,7 +393,7 @@ export function ImmersiveTopBar({
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     )}
                   </span>
-                  <ToolLabel>{VERTICAL_LABELS[vertical]}</ToolLabel>
+                  <ToolLabel>{AREA_LABELS[area]}</ToolLabel>
                 </button>
               </ToolSlot>
             );

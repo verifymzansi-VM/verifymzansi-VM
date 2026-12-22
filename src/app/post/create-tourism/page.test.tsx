@@ -5,6 +5,7 @@ import {
   installFoundationPostFetch,
   SERVED_POSTING_TERMS,
 } from "@/test/foundation-post-transport";
+import { isUntouchedForm } from "@/lib/post-drafts/form-work";
 import CreateTourismPage from "./page";
 import { SOCIAL_SHARE_WORDING, socialShareOffered } from "@/lib/social-share";
 import { fetchWithRetry } from "@/lib/utils/fetch-retry";
@@ -12,8 +13,10 @@ import { prepareVideoUpload, VideoTranscodeError } from "@/lib/media/compress-be
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { readVideoLengthSeconds } from "@/lib/media/video-length-client";
 
-const { restoreDraftMock, draftHookRenders } = vi.hoisted(() => ({
+const { restoreDraftMock, saveWaitingMock, noteFormMock, draftHookRenders } = vi.hoisted(() => ({
   restoreDraftMock: vi.fn(),
+  saveWaitingMock: vi.fn(),
+  noteFormMock: vi.fn(),
   /** One per render of the page (the draft hook runs once a render). */
   draftHookRenders: { count: 0 },
 }));
@@ -64,6 +67,9 @@ vi.mock("@/hooks/use-post-draft-autosave", () => ({
     draftHookRenders.count++;
     return {
       save: vi.fn(),
+      saveWaiting: saveWaitingMock,
+      noteForm: noteFormMock,
+      mergeDraft: (saved: unknown) => saved,
       restore: restoreDraftMock,
       discard: vi.fn(),
       lastSavedAt: null,
@@ -432,7 +438,7 @@ describe("CreateTourismPage type switch behavior", () => {
 
       await waitFor(() => expect(screen.getAllByText(message).length).toBeGreaterThan(0));
       const invalidField = screen.getByLabelText(
-        titleLength > 100 ? "Name of your stay or activity (Required)" : "Description (Required)"
+        titleLength > 100 ? "Name of your stay (Required)" : "Description (Required)"
       );
       expect(invalidField).toHaveAttribute("aria-invalid", "true");
       expect(invalidField).toHaveAccessibleDescription(expect.stringContaining(message));
@@ -465,6 +471,39 @@ describe("CreateTourismPage type switch behavior", () => {
       )
     );
     expect(name).toHaveValue("Typed Lodge");
+  });
+
+  it("reports an opened form as untouched, with the profile's area filled in, until typing", async () => {
+    render(<CreateTourismPage />);
+    const untouched = () => {
+      const calls = noteFormMock.mock.calls;
+      const [data, autofilled] = calls.at(-1)!;
+      return isUntouchedForm({ blank: calls[0][0], data, autofilled });
+    };
+    await waitFor(() =>
+      expect(noteFormMock.mock.calls.at(-1)![0]).toMatchObject({
+        province: "Gauteng",
+        city: "Johannesburg",
+      })
+    );
+    expect(untouched()).toBe(true);
+    fireEvent.change(screen.getByLabelText("Name of your stay or activity (Required)"), {
+      target: { value: "Typed Lodge" },
+    });
+    expect(untouched()).toBe(false);
+  });
+
+  it("keeps early typing when the saved draft is of the other listing type", async () => {
+    restoreDraftMock.mockReturnValue({
+      step: 0,
+      data: { listingType: "event", title: "Saved concert" },
+    });
+    searchParamGetMock.mockImplementation((key: string) =>
+      key === "type" ? "tourism_business" : null
+    );
+    render(<CreateTourismPage />);
+    await waitFor(() => expect(saveWaitingMock).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
   });
 
   it("honors the canonical event creation query param on first render", () => {
@@ -500,6 +539,7 @@ describe("CreateTourismPage type switch behavior", () => {
     });
     fireEvent.click(screen.getByLabelText("Free entry"));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.queryByRole("radio", { name: "Buy tickets" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Call" }));
     fireEvent.click(screen.getByRole("switch", { name: "Contact form" }));
     fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -1392,6 +1432,27 @@ describe("CreateTourismPage type switch behavior", () => {
     fireEvent.click(screen.getByRole("button", { name: /Submit for review/i }));
   }
 
+  it("saves vehicle hire rates and driver requirements without accommodation details", async () => {
+    acceptEverySubmit();
+    startTourismBusiness("car_rental_tourism");
+    await termsLoaded();
+    expect(screen.getByLabelText("Price is")).toHaveValue("vehicle_day");
+    expect(screen.queryByRole("option", { name: "per night" })).toBeNull();
+    expect(screen.queryByLabelText(/Sleeps/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Price (Optional)"), { target: { value: "450.50" } });
+    fireEvent.change(screen.getByLabelText(/Minimum Driver Age/), { target: { value: "23" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    finishTourismBusiness();
+    await waitFor(() => expect(screen.getByText("Submitted")).toBeInTheDocument());
+    const details = postedBody("/api/businesses").category_details;
+    expect(details).toMatchObject({
+      price_from_cents: 45050,
+      price_unit: "vehicle_day",
+      min_driver_age: 23,
+    });
+    expect(details).not.toHaveProperty("number_of_rooms");
+  });
+
   it("shows optional stay details, asks for a From price and stay sizes, and saves them", async () => {
     acceptEverySubmit();
     startTourismBusiness("guest_house_bnb");
@@ -1579,6 +1640,7 @@ describe("CreateTourismPage type switch behavior", () => {
       screen.getByText("Ends at midnight? Choose the next day and 00:00.")
     ).toBeInTheDocument();
     // Removed inputs.
+    expect(screen.queryByLabelText(/Early Bird Deadline/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Dress Code/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Recurring/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Group discounts/)).not.toBeInTheDocument();

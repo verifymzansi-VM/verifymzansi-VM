@@ -7899,6 +7899,83 @@
         "service_role": false
       },
       "authority": "Staff with social:share: up to p_limit (1 to 2000) posts and accounts currently marked as posted, newest first: post id, account, when, whether the caller marked it and the marking staff member's short public name, the post's kind, area, title and public path (null once the post is gone) and whether it may still be shared. No owner, contact or account data of the poster."
+    },
+    {
+      "name": "get_frontend_staff_seller_facts",
+      "updates": ["updates/20261221130000_admin_review_reads_and_take_down.sql"],
+      "arguments": [
+        {
+          "name": "p_posts",
+          "sqlType": "uuid[]",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with queue:view, for up to 25 posts they currently hold a claim on: the account's join date, ID check state, counts of live posts, rejections, open and upheld reports and active restrictions, and the poster's latest social sharing answer. No name, contact, document or report text; posts not claimed by the caller are left out."
+    },
+    {
+      "name": "get_frontend_staff_live_posts",
+      "updates": ["updates/20261221130000_admin_review_reads_and_take_down.sql"],
+      "arguments": [
+        {
+          "name": "p_area",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_query",
+          "sqlType": "text",
+          "optional": true
+        },
+        {
+          "name": "p_page",
+          "sqlType": "integer",
+          "optional": true
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with queue:view: the publicly shown posts of one area, 25 a page, newest first, searched by title, the seller's short public name or the exact post number: kind, category, title, public name, whether it is the caller's own, when published, revision and open report count. No account id or contact data."
+    },
+    {
+      "name": "take_down_frontend_post",
+      "updates": ["updates/20261221130000_admin_review_reads_and_take_down.sql"],
+      "arguments": [
+        {
+          "name": "p_post",
+          "sqlType": "uuid",
+          "optional": false
+        },
+        {
+          "name": "p_expected_revision",
+          "sqlType": "integer",
+          "optional": false
+        },
+        {
+          "name": "p_reason",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Staff with content:hide, never for their own post or one they reported: hides one live post at the revision shown, with a reason. Makes the same hold, member notice and appeal as hiding a reported post; only another staff member may restore it."
     }
   ]
 }

@@ -197,7 +197,7 @@ test("toolbar icons expand on hover and keyboard focus without moving the media"
   for (const theme of ["dark", "light"]) {
     if (theme === "light") await page.getByRole("button", { name: "Switch to light mode" }).click();
     const toolbar = page.getByRole("complementary", { name: "Profile browsing tools" });
-    for (const name of ["Market", "Business", "Tourism & Events", "Filters"]) {
+    for (const name of ["Market", "Business", "Tourism", "Events", "Filters"]) {
       const control = toolbar.getByRole("button", { name, exact: true });
       await control.hover();
       await expect(control.locator(".viewer-tool-label")).toBeVisible();

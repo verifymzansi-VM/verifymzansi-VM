@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { ArrowRight, BadgeCheck, MapPin, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { VideoCardPlayer } from "@/components/ui/video-card-player";
 import { cn } from "@/lib/utils";
+import { useHoverCapability } from "@/hooks/use-hover-capability";
 import { useVideoMuteStore } from "@/stores/video-mute-store";
 import type { CarouselItem } from "./showroom-card-carousel";
 
@@ -108,7 +109,8 @@ function frontVideo(frame: HTMLElement | null) {
  * player's own buttons would sit under the card's text). Sound follows the
  * site-wide setting the player already applies to its video. A paused video
  * stays paused even if the player tries to start it again (scrolled back
- * into view).
+ * into view). On touch screens the player waits for a press and shows its own
+ * play and pause button, so only sound is here.
  */
 function VideoControls({
   frameRef,
@@ -121,6 +123,7 @@ function VideoControls({
 }) {
   const muted = useVideoMuteStore((state) => state.isMuted);
   const toggleMute = useVideoMuteStore((state) => state.toggleMute);
+  const canHover = useHoverCapability();
 
   useEffect(() => {
     const el = frontVideo(frameRef.current);
@@ -135,25 +138,27 @@ function VideoControls({
     "inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold-300";
   return (
     <div className="mt-2 flex justify-end gap-2">
-      <button
-        type="button"
-        className={button}
-        aria-label={paused ? "Play video" : "Pause video"}
-        onClick={() => {
-          onPausedChange(!paused);
-          // Start inside the press: browsers may refuse play() outside a gesture.
-          if (paused)
-            void frontVideo(frameRef.current)
-              ?.play()
-              .catch(() => {});
-        }}
-      >
-        {paused ? (
-          <Play aria-hidden="true" className="h-4 w-4 fill-white" />
-        ) : (
-          <Pause aria-hidden="true" className="h-4 w-4 fill-white" />
-        )}
-      </button>
+      {canHover ? (
+        <button
+          type="button"
+          className={button}
+          aria-label={paused ? "Play video" : "Pause video"}
+          onClick={() => {
+            onPausedChange(!paused);
+            // Start inside the press: browsers may refuse play() outside a gesture.
+            if (paused)
+              void frontVideo(frameRef.current)
+                ?.play()
+                .catch(() => {});
+          }}
+        >
+          {paused ? (
+            <Play aria-hidden="true" className="h-4 w-4 fill-white" />
+          ) : (
+            <Pause aria-hidden="true" className="h-4 w-4 fill-white" />
+          )}
+        </button>
+      ) : null}
       <button
         type="button"
         className={button}

@@ -320,6 +320,8 @@ function ActiveVideo({
     if (!video.paused) {
       return;
     }
+    // Leaving the slide takes the file away (below); put it back if React keeps the element.
+    if (!video.hasAttribute("src")) video.src = src;
     let cancelled = false;
     const notAllowed = (error: unknown) =>
       error instanceof DOMException && error.name === "NotAllowedError";
@@ -348,11 +350,21 @@ function ActiveVideo({
     // A new file (the HD choice, or HD when the light copy is missing) plays on.
   }, [shouldPlay, attempt, src]);
 
+  const shouldPlayRef = useRef(shouldPlay);
+  useEffect(() => {
+    shouldPlayRef.current = shouldPlay;
+  }, [shouldPlay]);
+
   // Report playing and paused (whatever the cause) so the viewer knows when to keep things clean.
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const update = () => report.current.onPlayingChange(!video.paused);
+    const update = () => {
+      report.current.onPlayingChange(!video.paused);
+      // The phone stopped it (a call, headphones, saving power), not the visitor:
+      // show the play button, so one tap plays it again.
+      setBlocked(video.paused && !video.ended && shouldPlayRef.current);
+    };
     video.addEventListener("play", update);
     video.addEventListener("pause", update);
     return () => {

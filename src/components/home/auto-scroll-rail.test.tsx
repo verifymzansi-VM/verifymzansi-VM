@@ -378,6 +378,42 @@ describe("AutoScrollRail", () => {
     expect(rail.scrollTo).toHaveBeenCalledWith({ left: 240, behavior: "smooth" });
   });
 
+  it("keeps a pressed card focused while the rail slides to it, until the visitor moves the rail", () => {
+    render(
+      <AutoScrollRail ariaLabel="Press rail">
+        <RailItemProbe label="one" />
+        <div>
+          <RailItemProbe label="two" />
+          <button type="button" aria-label="Play video: two">
+            Play
+          </button>
+        </div>
+        <RailItemProbe label="three" />
+      </AutoScrollRail>
+    );
+    const rail = screen.getByLabelText("Press rail") as HTMLDivElement;
+    mockRailLayout(rail, 0);
+    const scrollTo = (left: number) =>
+      act(() => {
+        rail.scrollLeft = left;
+        fireEvent.scroll(rail);
+        vi.advanceTimersByTime(50);
+      });
+
+    fireEvent.click(screen.getByRole("button", { name: "Play video: two" }));
+    // Barely moved: by position alone the first card is still the focused one.
+    scrollTo(30);
+    expect(screen.getByTestId("rail-item-two")).toHaveAttribute("data-active", "true");
+    scrollTo(240);
+    expect(screen.getByTestId("rail-item-two")).toHaveAttribute("data-active", "true");
+
+    scrollTo(0);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(screen.getByTestId("rail-item-one")).toHaveAttribute("data-active", "true");
+  });
+
   it("marks the rail as dragging while desktop pointer dragging is active", () => {
     render(
       <AutoScrollRail ariaLabel="Dragging rail">

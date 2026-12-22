@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 const DEFAULT_INTERVAL_MS = 4500;
 const DEFAULT_PAUSE_MS = 7000;
 const DRAG_CLICK_THRESHOLD_PX = 5;
+/** Longest wait for a pressed card to slide into place. */
+const PRESSED_SETTLE_MS = 1000;
 const POINTER_DRAG_BLOCKER_SELECTOR =
   'button, input, select, textarea, summary, [role="button"], [contenteditable="true"], [data-carousel-control="true"]';
 
@@ -136,6 +138,9 @@ export function AutoScrollRail({
   // A finger is on the rail. It only counts as a swipe once the rail scrolls, so a
   // plain tap on a playing card still opens the post instead of stopping the video.
   const touchActiveRef = useRef(false);
+  // The card whose play button was pressed stays the focused card while the rail
+  // slides it into place, and after that until the visitor moves the rail.
+  const pressedCardRef = useRef<{ left: number; until: number } | null>(null);
   const settleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRafRef = useRef<number | null>(null);
   const dragResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -161,7 +166,7 @@ export function AutoScrollRail({
 
   const updateActiveIndex = useCallback(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || pressedCardRef.current) return;
     setActiveIndex(getCenteredIndex(container, items.length));
   }, [items.length]);
 
@@ -229,6 +234,12 @@ export function AutoScrollRail({
     };
 
     const handleScroll = () => {
+      const pressed = pressedCardRef.current;
+      if (pressed) {
+        const movedByVisitor = touchActiveRef.current || isDragging.current;
+        if (Math.abs(container.scrollLeft - pressed.left) <= 2) pressed.until = 0;
+        else if (movedByVisitor || performance.now() > pressed.until) pressedCardRef.current = null;
+      }
       if (touchActiveRef.current) setDragging(true);
       scheduleUpdate();
       scheduleSettle();
@@ -511,8 +522,11 @@ export function AutoScrollRail({
     const index = Number(item.dataset.railItemIndex);
     if (!Number.isInteger(index) || index === activeIndex) return;
     pauseAndResume();
+    const left = getItemScrollLeft(container, index);
+    const inPlace = Math.abs(container.scrollLeft - left) <= 2;
+    pressedCardRef.current = { left, until: inPlace ? 0 : performance.now() + PRESSED_SETTLE_MS };
     setActiveIndex(index);
-    container.scrollTo({ left: getItemScrollLeft(container, index), behavior: "smooth" });
+    container.scrollTo({ left, behavior: "smooth" });
   };
 
   const railContextValue = useMemo(

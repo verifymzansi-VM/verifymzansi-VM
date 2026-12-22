@@ -826,12 +826,20 @@ export function ShowroomCardCarousel({
 
   const videoEndedRef = useRef(false);
 
+  /** Moves on after a video; false when the front card stays, so it plays again. */
   const handleVideoEnded = useCallback(() => {
-    if (pausedRef.current || holdRef.current || activeInputModeRef.current || disableAutoplay)
-      return;
+    if (
+      count <= 1 ||
+      pausedRef.current ||
+      holdRef.current ||
+      activeInputModeRef.current ||
+      disableAutoplay
+    )
+      return false;
     videoEndedRef.current = true;
     nextRef.current();
-  }, [disableAutoplay]);
+    return true;
+  }, [count, disableAutoplay]);
 
   const displayIndex = normalizedActiveIndex;
   const activeIsVideo = isVideoItem(carouselItems[displayIndex]);

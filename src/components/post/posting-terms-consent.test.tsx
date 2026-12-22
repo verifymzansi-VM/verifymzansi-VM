@@ -16,7 +16,7 @@ describe("PostingTermsConsent", () => {
       />
     );
     const tick = screen.getByRole("checkbox", {
-      name: /I accept the VerifyMzansi posting terms, including the free-post visibility period and my responsibility for the accuracy and legality of this business post\. View terms\./,
+      name: /I accept the VerifyMzansi posting terms, including how long posts stay visible and my responsibility for the accuracy and legality of this business post\. View terms\./,
     });
     expect(tick).toHaveAttribute("id", "business-terms-checkbox");
     expect(tick).toHaveClass("accent-brand-blue-600");

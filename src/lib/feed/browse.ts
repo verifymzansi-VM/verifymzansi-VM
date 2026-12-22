@@ -6,7 +6,7 @@ import {
 } from "@/lib/constants/categories";
 import { LISTING_CONDITIONS } from "@/lib/constants/listing-condition";
 import { getProvinceNames } from "@/lib/constants/sa-provinces";
-import type { FeedVertical } from "@/lib/feed/types";
+import type { FeedSlide, FeedVertical } from "@/lib/feed/types";
 
 /**
  * What the viewer's top bar can browse without leaving the page: a section,
@@ -15,6 +15,8 @@ import type { FeedVertical } from "@/lib/feed/types";
  */
 export type BrowseSort = "recommended" | "newest" | "price_asc" | "price_desc";
 export type TourismKind = "all" | "stays" | "events";
+/** The viewers' section buttons: Tourism and Events are two sections of one marketplace area. */
+export type FeedArea = FeedVertical | "events";
 
 export interface FeedBrowse {
   vertical: FeedVertical;
@@ -75,10 +77,11 @@ export const EVENT_TYPE_OPTIONS: BrowseOption[] = EVENT_TYPES.map(({ value, labe
   label,
 }));
 
-export const VERTICAL_LABELS: Record<FeedVertical, string> = {
+export const AREA_LABELS: Record<FeedArea, string> = {
   market: "Mzansi Market",
   business: "Mzansi Business",
-  tourism: "Tourism & Events",
+  tourism: "Tourism",
+  events: "Events",
 };
 
 export function defaultBrowse(vertical: FeedVertical, province: string | null = null): FeedBrowse {
@@ -92,6 +95,40 @@ export function defaultBrowse(vertical: FeedVertical, province: string | null = 
     sort: "recommended",
     query: null,
   };
+}
+
+/**
+ * The section a browse belongs to. Null for tourism and events mixed together,
+ * which only Video mode started from the list's "All" tab opens.
+ */
+export function areaOfBrowse(browse: FeedBrowse): FeedArea | null {
+  if (browse.vertical !== "tourism") return browse.vertical;
+  if (browse.kind === "events" || browse.eventType) return "events";
+  return browse.kind === "stays" || browse.category ? "tourism" : null;
+}
+
+/** The section a post belongs to. */
+export function areaOfSlide(slide: Pick<FeedSlide, "vertical" | "kind">): FeedArea {
+  return slide.kind === "event" ? "events" : slide.vertical;
+}
+
+/** A whole section, with no filters beyond the province. */
+export function areaBrowse(area: FeedArea, province: string | null = null): FeedBrowse {
+  if (area === "events") return { ...defaultBrowse("tourism", province), kind: "events" };
+  if (area === "tourism") return { ...defaultBrowse("tourism", province), kind: "stays" };
+  return defaultBrowse(area, province);
+}
+
+/** The same section without its filters; a mixed browse stays mixed. */
+export function clearedBrowse(browse: FeedBrowse): FeedBrowse {
+  const area = areaOfBrowse(browse);
+  return area ? areaBrowse(area, browse.province) : defaultBrowse(browse.vertical, browse.province);
+}
+
+/** The section's full name: "Mzansi Market", "Tourism", "Events". */
+export function browseAreaLabel(browse: FeedBrowse): string {
+  const area = areaOfBrowse(browse);
+  return area ? AREA_LABELS[area] : "Tourism & Events";
 }
 
 /** Letters, numbers and spaces only (the same rule as the list pages' search), at most 60. */
@@ -108,7 +145,6 @@ export function activeFilterCount(browse: FeedBrowse) {
   return [
     browse.category,
     browse.condition,
-    browse.vertical === "tourism" && browse.kind !== "all" ? browse.kind : null,
     browse.eventType,
     browse.sort !== "recommended" ? browse.sort : null,
     browse.query,
@@ -166,11 +202,8 @@ export function describeBrowse(browse: FeedBrowse): string {
   const options = browseOptions(browse.vertical);
   const what =
     options.categories.find((option) => option.value === browse.category)?.label ??
-    (browse.vertical === "tourism" && browse.kind === "events"
-      ? (EVENT_TYPE_OPTIONS.find((option) => option.value === browse.eventType)?.label ?? "Events")
-      : browse.vertical === "tourism" && browse.kind === "stays"
-        ? "Stays and places"
-        : VERTICAL_LABELS[browse.vertical]);
+    EVENT_TYPE_OPTIONS.find((option) => option.value === browse.eventType)?.label ??
+    browseAreaLabel(browse);
   const where = browse.province ?? "all of South Africa";
   return browse.query ? `“${browse.query}” in ${what}, ${where}` : `${what} in ${where}`;
 }

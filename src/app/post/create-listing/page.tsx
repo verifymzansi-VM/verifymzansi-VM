@@ -97,7 +97,6 @@ import {
   validateListingAttributes,
   withListingEnquiry,
 } from "@/lib/forms/listing-form";
-import { CATEGORIES } from "@/lib/constants/categories";
 import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { loadDraft, type DraftEnvelope } from "@/lib/post-drafts/storage";
@@ -138,8 +137,10 @@ import { VIDEO_SOUND_OFF_TIP } from "@/lib/media/video-length";
 import {
   announceTemplate,
   announceTemplateFailed,
+  categoryFromAddress,
   draftSnapshot,
   dropTemplateFromAddress,
+  LINKED_DRAFT_FIELDS,
   loadListingStart,
   TemplateLoading,
   templateLoading,
@@ -396,7 +397,9 @@ function CreateListingForm() {
   const { toast } = useToast();
   const {
     save: saveDraft,
+    noteForm,
     restore: restoreDraft,
+    mergeDraft,
     discard: discardDraft,
     lastSavedAt,
     setLastSavedAt,
@@ -537,15 +540,12 @@ function CreateListingForm() {
   useEffect(() => {
     // Preselect the category picked on /post/create (e.g. ?category=vehicles).
     // A restored draft still wins because it loads after this runs.
-    const requested = new URLSearchParams(window.location.search).get("category");
-    const match = CATEGORIES.find((c) => c.value === requested);
-    if (!match) return;
+    const preselected = categoryFromAddress();
+    if (!preselected) return;
 
     queueMicrotask(() => {
-      setCategory(match.value);
-      setCategoryAttributes(
-        match.value === "vehicles" ? { year: String(new Date().getFullYear()) } : {}
-      );
+      setCategory(preselected.category);
+      setCategoryAttributes(preselected.attributes);
     });
   }, []);
 
@@ -605,7 +605,8 @@ function CreateListingForm() {
         setDraftOffer({
           savedAt: draft.savedAt,
           title: draft.data.title,
-          apply: () => applyDraft(draft, false),
+          apply: () =>
+            applyDraft({ ...draft, data: mergeDraft(draft.data, LINKED_DRAFT_FIELDS) }, false),
         });
       return;
     }
@@ -712,7 +713,6 @@ function CreateListingForm() {
   }, [copyId, user?.id, isLoading, submitSucceeded, restoreDraft, templateParam]);
 
   useEffect(() => {
-    if (copyId || !user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     const data: MarketDraftData = {
       category,
       condition,
@@ -732,6 +732,14 @@ function CreateListingForm() {
       actionOrder: mainAction.actionOrder,
       primaryAction: mainAction.primaryAction,
     };
+    const preselected = categoryFromAddress();
+    noteForm(data, {
+      province: [profile?.location_province],
+      city: [profile?.location_city],
+      category: [preselected?.category],
+      categoryAttributes: [preselected?.attributes],
+    });
+    if (copyId || !user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     const hold = templateHold.current;
     if (hold) {
       if (hold.pristine === draftSnapshot(data)) return;
@@ -748,6 +756,9 @@ function CreateListingForm() {
     submitSucceeded,
     draftOffer,
     saveDraft,
+    noteForm,
+    profile?.location_province,
+    profile?.location_city,
     step,
     category,
     condition,
@@ -1441,6 +1452,7 @@ function CreateListingForm() {
                 onFieldError={(key) => focusFirstError({ [key]: fieldErrors[key] })}
                 currentStep={step}
                 aside={renderPreviewAside()}
+                waitingForDraft={draftOffer !== null}
                 notice={
                   draftOffer ? (
                     <PostDraftResumePrompt
@@ -1717,7 +1729,7 @@ function CreateListingForm() {
 
                     <PostFormSection
                       title="Where is it?"
-                      description="Your street address stays private."
+                      description="Your street address stays private. Any location pin you add is public."
                     >
                       <LocationSelector
                         value={locationValue}

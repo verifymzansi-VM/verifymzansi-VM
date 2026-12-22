@@ -111,7 +111,7 @@ export const ListingCardList = memo(function ListingCardList({
             <div className="relative w-36 shrink-0 overflow-hidden rounded-xl bg-slate-900 sm:w-40">
               {normalizedImageUrl ? (
                 isVideo ? (
-                  <VideoViewTracker targetId={id} targetType="listing">
+                  <VideoViewTracker targetId={id} targetType="listing" countPlays>
                     <VideoCardPlayer
                       src={normalizedImageUrl}
                       isVideo

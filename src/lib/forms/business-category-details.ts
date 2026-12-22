@@ -500,6 +500,7 @@ const CATEGORY_DETAIL_FIELDS: Partial<Record<BusinessCategory, BusinessDetailsFi
       label: "Minimum driver age",
       kind: "number",
       min: 16,
+      max: 99,
       step: "1",
       placeholder: "e.g. 21",
       description: "Minimum age to rent a vehicle.",
@@ -556,7 +557,8 @@ export function getDefaultCategoryDetails(
 const MAX_TEXT = 500;
 /** Shorter caps than MAX_TEXT for a few text fields. */
 const FIELD_MAX_TEXT: Record<string, number> = { opening_hours: 120 };
-const MAX_LIST_ITEMS = 30;
+/** The most answers a list keeps when it is saved. */
+export const MAX_LIST_ITEMS = 30;
 const MAX_LIST_ITEM = 120;
 
 /** Keys the app itself stores in category_details (not per-category fields). */

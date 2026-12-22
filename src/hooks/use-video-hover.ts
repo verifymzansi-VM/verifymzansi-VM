@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "./use-reduced-motion";
+import { useVideoPlaying } from "./use-video-playing";
 import { useDataSaver } from "./use-data-saver";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { offscreenVideoReleaseMs, releaseVideoElement } from "@/lib/media/video-element";
@@ -25,7 +26,9 @@ export function useVideoHover(videoSrc?: string) {
   const dataSaver = useDataSaver();
   const autoplayBlocked = reducedMotion || dataSaver;
   const [isHovering, setIsHovering] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
+  // The `<video>` only exists once there is a file to play.
+  const hasVideo = Boolean(videoSrc);
+  const isPlaying = useVideoPlaying(videoRef, videoSrc);
   const manager = useVideoPlaybackManager();
   const manualPlaybackRef = useRef<"play" | "pause" | null>(null);
   const inViewportRef = useRef(false);
@@ -44,20 +47,7 @@ export function useVideoHover(videoSrc?: string) {
       clearReleaseTimer();
       releaseVideoElement(el);
     };
-  }, [clearReleaseTimer]);
-
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el) return;
-    const onPlay = () => setIsPlaying(true);
-    const onPause = () => setIsPlaying(false);
-    el.addEventListener("play", onPlay);
-    el.addEventListener("pause", onPause);
-    return () => {
-      el.removeEventListener("play", onPlay);
-      el.removeEventListener("pause", onPause);
-    };
-  }, []);
+  }, [hasVideo, clearReleaseTimer]);
 
   const togglePlayback = useCallback(() => {
     const el = videoRef.current;
