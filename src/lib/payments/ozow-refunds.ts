@@ -11,11 +11,13 @@ import {
 } from "./ozow";
 
 /**
- * Ozow refunds through One API (hub.ozow.com, "Refund a payment"):
- * POST /v1/transactions/{id}/refunds, GET /v1/refunds/{id} and GET /v1/refunds
- * by date. Tokens need the "refunds" scope; this module uses its own Ozow API
- * key (OZOW_REFUND_CLIENT_ID / OZOW_REFUND_CLIENT_SECRET, Worker secrets), so
- * the payment key never holds refund rights.
+ * Ozow refunds through One API (hub.ozow.com, "Request refunds"):
+ * POST /v1/refunds, GET /v1/refunds/{id} and GET /v1/refunds by date. Tokens
+ * need the "refunds" scope; this module uses its own Ozow API key
+ * (OZOW_REFUND_CLIENT_ID / OZOW_REFUND_CLIENT_SECRET, Worker secrets), so the
+ * payment key never holds refund rights. Ozow refuses that key (403) on every
+ * /v1/transactions/{id}/refunds address, which needs a transactions scope
+ * (Ozow, 17 December 2026): never call those here.
  *
  * Nothing here decides whether a refund may be made: the database approves it
  * (src/lib/foundation/ozow-refunds.ts) and hands the sender one Idempotency-Key
@@ -32,6 +34,11 @@ const REQUEST_TIMEOUT_MS = 15_000;
 /** Ozow lists at most 50 refunds a page; the daily check reads 40 pages at most. */
 const PAGE_SIZE = 50;
 const LIST_PAGE_LIMIT = 40;
+/** How far back a transaction's refunds are read when no send time is known:
+ * longer than Ozow's 14-day refund window. */
+const TRANSACTION_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
+/** South Africa is two hours ahead of UTC all year. */
+const SAST_OFFSET_MS = 2 * 60 * 60 * 1000;
 
 type Environment = Record<string, string | undefined>;
 
@@ -242,8 +249,9 @@ export type OzowRefundClient = {
   create: (input: OzowRefundSend) => Promise<OzowRefundSendResult>;
   /** One refund; OzowRefundNotFoundError when Ozow has no such refund. */
   get: (refundId: string) => Promise<OzowRefundFact>;
-  /** The refunds raised against one transaction. */
-  transactionRefunds: (transactionId: string) => Promise<OzowRefundFact[]>;
+  /** The refunds raised against one transaction since a time (null: the last
+   * 30 days), only from a list read in full. */
+  transactionRefunds: (transactionId: string, since: Date | null) => Promise<OzowRefundFact[]>;
   /** Refunds requested in a period; entries it cannot read are counted. */
   list: (from: Date, to: Date) => Promise<{ facts: OzowRefundFact[]; unreadable: number }>;
 };
@@ -275,6 +283,15 @@ function listTotal(data: Record<string, unknown>): number | null | undefined {
   const value = meta?.totalItems;
   if (value === undefined || value === null) return null;
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+/**
+ * Ozow's answer to one requested refund: a list of one (200) or the refund
+ * itself (201). Any other number of refunds is not an answer to this request.
+ */
+function onlyRefund(data: unknown): OzowRefundFact | null {
+  if (!Array.isArray(data)) return readOzowRefund(data);
+  return data.length === 1 ? readOzowRefund(data[0]) : null;
 }
 
 /**
@@ -340,6 +357,73 @@ export function createOzowRefundClient({
     return url;
   }
 
+  /** Every refund Ozow lists for these filters, or an error: never a part. */
+  async function readRefundList(
+    operation: "list" | "transaction_refunds",
+    filters: { fromDate: string; toDate: string; siteCode?: string }
+  ): Promise<{ facts: OzowRefundFact[]; unreadable: number }> {
+    const { baseUrl } = ready();
+    const query = new URLSearchParams({ ...filters, limit: String(PAGE_SIZE), offset: "0" });
+    const facts = new Map<string, OzowRefundFact>();
+    let unreadable = 0;
+    let total: number | null = null;
+    // Ozow's pages by offset (limit 50), until the total Ozow gives
+    // (meta.totalItems). Without a total, only a page shorter than the limit
+    // ends the list; a full page without one could hide more refunds.
+    for (let page = 0; page < LIST_PAGE_LIMIT; page++) {
+      const offset = page * PAGE_SIZE;
+      query.set("offset", String(offset));
+      const correlationId = crypto.randomUUID();
+      let response: Response;
+      try {
+        response = await send(
+          apiUrl(baseUrl, `/v1/refunds?${query}`),
+          { method: "GET" },
+          correlationId
+        );
+      } catch {
+        throw new OzowRefundUnavailableError("Ozow refund list failed");
+      }
+      if (!response.ok) {
+        await logRefusal(operation, response, correlationId);
+        throw new OzowRefundUnavailableError("Ozow refund list failed", response.status);
+      }
+      const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!data || !Array.isArray(data.results) || data.results.length > PAGE_SIZE)
+        throw new OzowRefundUnavailableError("Invalid Ozow refund list");
+      const reported = listTotal(data);
+      if (reported === undefined) throw new OzowRefundUnavailableError("Invalid Ozow refund list");
+      // The list changed while it was read: offsets no longer line up.
+      if (total !== null && reported !== total)
+        throw new OzowRefundUnavailableError("Ozow refund list changed while it was read");
+      total = reported;
+      for (const item of data.results) {
+        // One entry this site cannot read (a new status, another currency)
+        // must not stop the check of the others: it is counted and logged.
+        const fact = readOzowRefund(item);
+        if (fact) facts.set(fact.refundId, fact);
+        else unreadable++;
+      }
+      const seen = offset + data.results.length;
+      if (total === null) {
+        if ((data.links as { next?: unknown } | null | undefined)?.next)
+          throw new OzowRefundUnavailableError("Ozow refund list is not complete");
+        if (data.results.length < PAGE_SIZE) return { facts: [...facts.values()], unreadable };
+        throw new OzowRefundUnavailableError("Ozow refund list gives no total for a full page");
+      }
+      if (seen >= total) {
+        // Every entry Ozow counted, once: a page repeated (an offset Ozow
+        // ignored) is not the whole list.
+        if (facts.size + unreadable < total)
+          throw new OzowRefundUnavailableError("Ozow refund list repeated entries");
+        return { facts: [...facts.values()], unreadable };
+      }
+      if (data.results.length < PAGE_SIZE)
+        throw new OzowRefundUnavailableError("Ozow refund list is shorter than its total");
+    }
+    throw new OzowRefundUnavailableError("Ozow refund list is longer than one check reads");
+  }
+
   return {
     async prepare() {
       ready();
@@ -354,15 +438,17 @@ export function createOzowRefundClient({
       const { baseUrl } = ready();
       if (!uuid.safeParse(input.transactionId).success || !Number.isSafeInteger(input.amountCents))
         throw new OzowRefundUnavailableError("Invalid refund request");
-      const url = apiUrl(
-        baseUrl,
-        `/v1/transactions/${encodeURIComponent(input.transactionId)}/refunds`
-      );
-      const body = JSON.stringify({
-        amount: { currency: "ZAR", value: input.amountCents / 100 },
-        reason: input.reason,
-        realTimePayment: false,
-      });
+      const url = apiUrl(baseUrl, "/v1/refunds");
+      // Ozow takes a list here; one refund per request, so the answer and the
+      // Idempotency-Key always belong to exactly one record.
+      const body = JSON.stringify([
+        {
+          transactionId: input.transactionId,
+          amount: { currency: "ZAR", value: input.amountCents / 100 },
+          reason: input.reason,
+          realTimePayment: false,
+        },
+      ]);
       // One POST per claim. A lost answer, a conflict (409: the same key still
       // being handled), 429 or a server error leaves the outcome unknown; the
       // database then decides whether the record is sent again with the same
@@ -380,7 +466,7 @@ export function createOzowRefundClient({
         return { outcome: "unknown", status: null };
       }
       if (response.ok) {
-        const fact = readOzowRefund(await response.json().catch(() => null));
+        const fact = onlyRefund(await response.json().catch(() => null));
         if (
           fact &&
           fact.transactionId === input.transactionId.toLowerCase() &&
@@ -400,63 +486,25 @@ export function createOzowRefundClient({
       return { outcome: "unknown", status: response.status };
     },
 
-    async transactionRefunds(transactionId) {
-      const { baseUrl } = ready();
+    async transactionRefunds(transactionId, since) {
+      ready();
       const tx = uuid.safeParse(transactionId);
       if (!tx.success) throw new OzowRefundUnavailableError("Invalid Ozow transaction id");
-      const correlationId = crypto.randomUUID();
-      let response: Response;
-      try {
-        response = await send(
-          apiUrl(
-            baseUrl,
-            `/v1/transactions/${encodeURIComponent(tx.data)}/refunds?limit=${PAGE_SIZE}&offset=0`
-          ),
-          { method: "GET" },
-          correlationId
-        );
-      } catch {
-        throw new OzowRefundUnavailableError("Ozow refund lookup failed");
-      }
-      if (!response.ok) {
-        await logRefusal("transaction_refunds", response, correlationId);
-        throw new OzowRefundUnavailableError("Ozow refund lookup failed", response.status);
-      }
-      const data: unknown = await response.json().catch(() => null);
-      const items = Array.isArray(data)
-        ? data
-        : data && typeof data === "object" && Array.isArray((data as { results?: unknown }).results)
-          ? (data as { results: unknown[] }).results
-          : null;
-      if (!items || items.length > 200)
-        throw new OzowRefundUnavailableError("Invalid Ozow refund list");
-      // Only a complete list may say "no such refund": a further page, a full
-      // page or a total larger than what came back means it is not known.
-      const page =
-        data && typeof data === "object" && !Array.isArray(data)
-          ? (data as Record<string, unknown> & {
-              links?: { next?: unknown };
-              meta?: Record<string, unknown>;
-            })
-          : undefined;
-      const totals = [
-        page?.meta?.totalItems,
-        page?.meta?.total,
-        page?.meta?.count,
-        page?.totalItems,
-        page?.total,
-        page?.count,
-      ].filter((value) => value !== undefined);
-      if (
-        (typeof page?.links?.next === "string" && page.links.next) ||
-        items.length >= PAGE_SIZE ||
-        totals.some((value) => typeof value !== "number" || value > items.length)
-      )
-        throw new OzowRefundUnavailableError("Ozow refund list is not complete");
-      const facts = items.map(readOzowRefund);
-      if (facts.some((fact) => !fact || fact.transactionId !== tx.data))
-        throw new OzowRefundUnavailableError("Invalid Ozow refund list item");
-      return facts as OzowRefundFact[];
+      // Ozow has no filter by transaction, so its list by date is read in full
+      // and filtered here. Ozow counts whole days without naming the time zone:
+      // from the start of the UTC day to the end of the South African day holds
+      // both readings. No site filter, so nothing can be left out by it.
+      const now = Date.now();
+      const from = new Date(since ? since.getTime() : now - TRANSACTION_LOOKBACK_MS);
+      const day = (time: number) => new Date(time).toISOString().slice(0, 10);
+      const { facts, unreadable } = await readRefundList("transaction_refunds", {
+        fromDate: `${day(from.getTime())}T00:00:00.000Z`,
+        toDate: `${day(now + SAST_OFFSET_MS)}T23:59:59.999Z`,
+      });
+      // An entry this site cannot read could be this transaction's refund: only
+      // a list read in full may say "no such refund".
+      if (unreadable > 0) throw new OzowRefundUnavailableError("Invalid Ozow refund list item");
+      return facts.filter((fact) => fact.transactionId === tx.data);
     },
 
     async get(refundId) {
@@ -491,72 +539,12 @@ export function createOzowRefundClient({
     },
 
     async list(from, to) {
-      const { baseUrl } = ready();
-      const query = new URLSearchParams({
+      const siteCode = environment.OZOW_SITE_CODE?.trim();
+      return readRefundList("list", {
         fromDate: from.toISOString(),
         toDate: to.toISOString(),
-        limit: String(PAGE_SIZE),
-        offset: "0",
+        ...(siteCode ? { siteCode } : {}),
       });
-      const siteCode = environment.OZOW_SITE_CODE?.trim();
-      if (siteCode) query.set("siteCode", siteCode);
-      const facts = new Map<string, OzowRefundFact>();
-      let unreadable = 0;
-      let total: number | null = null;
-      // Ozow's pages by offset (limit 50), until the total Ozow gives
-      // (meta.totalItems). Without a total, only a page shorter than the limit
-      // ends the list; a full page without one could hide more refunds.
-      for (let page = 0; page < LIST_PAGE_LIMIT; page++) {
-        const offset = page * PAGE_SIZE;
-        query.set("offset", String(offset));
-        const correlationId = crypto.randomUUID();
-        let response: Response;
-        try {
-          response = await send(
-            apiUrl(baseUrl, `/v1/refunds?${query}`),
-            { method: "GET" },
-            correlationId
-          );
-        } catch {
-          throw new OzowRefundUnavailableError("Ozow refund list failed");
-        }
-        if (!response.ok) {
-          await logRefusal("list", response, correlationId);
-          throw new OzowRefundUnavailableError("Ozow refund list failed", response.status);
-        }
-        const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-        if (!data || !Array.isArray(data.results) || data.results.length > PAGE_SIZE)
-          throw new OzowRefundUnavailableError("Invalid Ozow refund list");
-        const reported = listTotal(data);
-        if (reported === undefined)
-          throw new OzowRefundUnavailableError("Invalid Ozow refund list");
-        // The list changed while it was read: offsets no longer line up.
-        if (total !== null && reported !== total)
-          throw new OzowRefundUnavailableError("Ozow refund list changed while it was read");
-        total = reported;
-        for (const item of data.results) {
-          // One entry this site cannot read (a new status, another currency)
-          // must not stop the check of the others: it is counted and logged.
-          const fact = readOzowRefund(item);
-          if (fact) facts.set(fact.refundId, fact);
-          else unreadable++;
-        }
-        const seen = offset + data.results.length;
-        if (total === null) {
-          if (data.results.length < PAGE_SIZE) return { facts: [...facts.values()], unreadable };
-          throw new OzowRefundUnavailableError("Ozow refund list gives no total for a full page");
-        }
-        if (seen >= total) {
-          // Every entry Ozow counted, once: a page repeated (an offset Ozow
-          // ignored) is not the whole list.
-          if (facts.size + unreadable < total)
-            throw new OzowRefundUnavailableError("Ozow refund list repeated entries");
-          return { facts: [...facts.values()], unreadable };
-        }
-        if (data.results.length < PAGE_SIZE)
-          throw new OzowRefundUnavailableError("Ozow refund list is shorter than its total");
-      }
-      throw new OzowRefundUnavailableError("Ozow refund list is longer than one check reads");
     },
   };
 }
