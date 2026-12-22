@@ -1,5 +1,6 @@
 "use client";
 
+import { PostVideo } from "@/components/ui/post-video";
 import {
   forwardRef,
   useCallback,
@@ -369,7 +370,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
                 <div className="absolute inset-0 bg-black/35" aria-hidden="true" />
               </>
             ) : null}
-            <video
+            <PostVideo
               key={retryKey}
               ref={localVideoRef}
               src={
@@ -403,7 +404,7 @@ export const ProfileVideoPlayer = forwardRef<HTMLVideoElement, ProfileVideoPlaye
               aria-label={`${title} video`}
             >
               <track kind="captions" />
-            </video>
+            </PostVideo>
           </>
         )}
 

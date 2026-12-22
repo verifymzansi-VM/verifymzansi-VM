@@ -329,7 +329,12 @@ function Files({ title, kit }: { title: string; kit: SocialShareKit }) {
     <div className="space-y-2">
       <h4 className="text-sm font-medium">Photos and videos</h4>
       <p className="text-sm text-muted-foreground">{CHECK_NOTE}</p>
-      {kit.videos.length > 0 && <p className="text-sm text-muted-foreground">{VIDEO_NOTE}</p>}
+      {kit.videos.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Video downloads use the best quality stored for this post. Check that the post is still
+          approved here before publishing. <span>{VIDEO_NOTE}</span>
+        </p>
+      )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {[...kit.photos, ...kit.videos].map((file) => (
           <li key={`${file.kind}-${file.position}`} className="space-y-2">

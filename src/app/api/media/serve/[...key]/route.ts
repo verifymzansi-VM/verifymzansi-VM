@@ -12,7 +12,6 @@ import {
   type ByteRangeAnswer,
 } from "@/lib/media/byte-range";
 import { detectMimeFromMagicBytes } from "@/lib/utils/file-validation";
-import { downloadDisposition, requestedDownloadName } from "@/lib/media/download-name";
 
 const logger = createLogger("MediaServe");
 
@@ -736,11 +735,17 @@ function applyMediaSecurityHeaders(headers: Headers): void {
 export async function GET(request: NextRequest, context: { params: Promise<{ key: string[] }> }) {
   const segments = (await context.params).key;
   const key = Array.isArray(segments) ? segments.join("/") : "";
-  const downloadName = requestedDownloadName(downloadParam(request));
+  // Clean downloads only go through the staff social sharing route, which checks
+  // the client's permission each time.
+  if (downloadParam(request) !== null) {
+    return new NextResponse(null, {
+      status: 403,
+      headers: { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store" },
+    });
+  }
   const canUseEdgeCache =
     !isPlaywrightFoundationCopy() &&
     !request.headers.has("range") &&
-    !downloadName &&
     Boolean(key) &&
     key.startsWith("media/") &&
     !key.includes("..") &&
@@ -788,12 +793,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
     response.headers.set("Cache-Control", "private, no-store");
   }
   applyMediaSecurityHeaders(response.headers);
-  // Opt-in `?download=<name>` (the staff social sharing tool): a photo or video
-  // is sent as an attachment with that name and its type's extension.
-  if (downloadName && (response.status === 200 || response.status === 206)) {
-    const disposition = downloadDisposition(downloadName, response.headers.get("Content-Type"));
-    if (disposition) response.headers.set("Content-Disposition", disposition);
-  }
   if (
     edgeCache &&
     cacheKey &&

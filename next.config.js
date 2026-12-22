@@ -102,6 +102,11 @@ const nextConfig = {
         new webpack.NormalModuleReplacementPlugin(
           /[\\/]src[\\/]lib[\\/]offload[\\/]local\.ts$/,
           require.resolve("./src/lib/offload/local.worker.ts")
+        ),
+        // The design previews under /dev answer 404 on the hosted site.
+        new webpack.NormalModuleReplacementPlugin(
+          /[\\/]src[\\/]app[\\/]dev[\\/][^\\/]+[\\/]page\.tsx$/,
+          require.resolve("./src/lib/dev-page.worker.ts")
         )
       );
     }

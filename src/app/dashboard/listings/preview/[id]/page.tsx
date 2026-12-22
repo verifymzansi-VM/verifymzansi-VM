@@ -1,3 +1,4 @@
+import { PostVideo } from "@/components/ui/post-video";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
@@ -63,16 +64,17 @@ export default async function PostPreview({ params }: { params: Promise<{ id: st
       {priceLabel && <p className="font-semibold">{priceLabel}</p>}
       {item.video_status && <p role="status">{HELD_VIDEO_MESSAGES[item.video_status]}</p>}
       {item.videos.map((url, index) => (
-        <video
-          key={url}
-          controls
-          playsInline
-          preload="metadata"
-          aria-label={`${item.title} video ${index + 1}`}
-          poster={index === 0 ? item.photos[0] : undefined}
-          className="max-h-[60vh] w-full rounded-xl bg-black"
-          src={url}
-        />
+        <div key={url} className="relative">
+          <PostVideo
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={`${item.title} video ${index + 1}`}
+            poster={index === 0 ? item.photos[0] : undefined}
+            className="max-h-[60vh] w-full rounded-xl bg-black object-contain"
+            src={url}
+          />
+        </div>
       ))}
       {item.photos.length > 0 && (
         <div className="flex flex-wrap gap-3">

@@ -1,5 +1,6 @@
 "use client";
 
+import { PostVideo } from "@/components/ui/post-video";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Loader2, Play, RotateCcw } from "lucide-react";
@@ -430,8 +431,8 @@ function ActiveVideo({
     : normalizedPoster;
 
   return (
-    <div className="absolute inset-0">
-      <video
+    <div className="absolute inset-0" data-video-mode-player="">
+      <PostVideo
         key={attempt}
         ref={videoRef}
         src={src}

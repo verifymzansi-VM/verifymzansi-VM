@@ -1,5 +1,6 @@
 "use client";
 
+import { PostVideo } from "@/components/ui/post-video";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Film, ImagePlus, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -601,7 +602,7 @@ export function MediaUpload({
       const previewSrc = baseUrl.includes("#") ? baseUrl : `${baseUrl}#t=0.001`;
       return (
         <div className="relative h-full w-full bg-black">
-          <video
+          <PostVideo
             src={previewSrc}
             className={cn("h-full w-full", fitClass)}
             muted

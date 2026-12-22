@@ -1,3 +1,4 @@
+import { detectMimeFromMagicBytes } from "@/lib/utils/file-validation";
 import { createHash } from "node:crypto";
 import {
   S3Client,
@@ -881,7 +882,11 @@ export async function getR2ObjectStream(
     try {
       const bytes = new Uint8Array(await fs.readFile(fixture));
       const part = range ? bytes.slice(range.offset, range.offset + range.length) : bytes;
-      return { body: new Blob([part]).stream(), size: bytes.byteLength };
+      return {
+        body: new Blob([part]).stream(),
+        size: bytes.byteLength,
+        contentType: detectMimeFromMagicBytes(bytes) ?? undefined,
+      };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;

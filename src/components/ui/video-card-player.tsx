@@ -1,5 +1,6 @@
 "use client";
 
+import { PostVideo } from "@/components/ui/post-video";
 import {
   useState,
   useEffect,
@@ -1081,7 +1082,7 @@ function VideoCardPlayerInner({
           <MediaFallback fallback={fallback} />
         ) : null}
 
-        <video
+        <PostVideo
           ref={videoRef}
           preload={hasUsablePoster ? "none" : "metadata"}
           loop={!onEnded}
@@ -1188,7 +1189,7 @@ function VideoCardPlayerInner({
         <MediaFallback fallback={fallback} />
       ) : null}
 
-      <video
+      <PostVideo
         ref={videoRef}
         preload={hasUsablePoster ? "none" : "metadata"}
         loop
@@ -1509,7 +1510,7 @@ function HoverVideoPlayer({
         <MediaFallback fallback={fallback} />
       ) : null}
 
-      <video
+      <PostVideo
         ref={videoRef}
         preload={hasUsablePoster ? "none" : "metadata"}
         loop
@@ -1841,7 +1842,7 @@ function FeedVideoPlayer({
       ) : null}
 
       {/* Video element */}
-      <video
+      <PostVideo
         ref={videoRef}
         preload={hasUsablePoster ? "none" : "metadata"}
         loop={!onEnded}

@@ -1,9 +1,4 @@
-/**
- * The media route's opt-in download name (`/api/media/serve/<key>?download=<name>`,
- * used by the staff social sharing tool): the file is sent as an attachment
- * named `<name>.<extension of its real type>`. Without a valid name the route
- * answers exactly as before.
- */
+/** Safe attachment names for the admin social sharing route. */
 const DOWNLOAD_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DOWNLOAD_NAME_MAX = 80;
 
