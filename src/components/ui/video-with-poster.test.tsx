@@ -65,6 +65,8 @@ describe("VideoWithPoster", () => {
 
     const video = screen.getByLabelText("Video player");
     expect(video).toHaveAttribute("controlslist", "nodownload");
+    // Nothing is drawn over the picture (owner, 22 December 2026).
+    expect(video.nextElementSibling).toBeNull();
     expect(fireEvent.contextMenu(video)).toBe(false);
     fireEvent.error(video);
     fireEvent.click(screen.getByRole("button", { name: "Retry playing video" }));
@@ -91,19 +93,5 @@ describe("VideoWithPoster", () => {
     const video = screen.getByLabelText("Video player") as HTMLVideoElement;
     expect(video).toHaveAttribute("playsinline");
     expect(video.getAttribute("src")).toBe(`https://media.verifymzansi.com/media/${id}`);
-  });
-
-  it("fits the watermark to a video whose details loaded before the page was ready", async () => {
-    const { PostVideo } = await import("@/components/ui/post-video");
-    const width = vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(576);
-    const height = vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(1024);
-    try {
-      const { container } = render(<PostVideo src="https://example.com/video.mp4" />);
-      const mark = container.querySelector<HTMLElement>("[data-video-watermark]");
-      expect(mark?.style.getPropertyValue("--video-ratio")).toBe("0.5625");
-    } finally {
-      width.mockRestore();
-      height.mockRestore();
-    }
   });
 });
