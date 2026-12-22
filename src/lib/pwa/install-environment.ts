@@ -29,6 +29,11 @@ export function isAndroid(nav: Pick<Navigator, "userAgent">): boolean {
   return /Android/i.test(nav.userAgent);
 }
 
+/** Chrome, Firefox, Edge or Opera on iPhone/iPad, whose Share button is not where Safari's is. */
+export function isOtherIOSBrowser(nav: Pick<Navigator, "userAgent">): boolean {
+  return /CriOS|FxiOS|EdgiOS|OPiOS|OPT\//.test(nav.userAgent);
+}
+
 export function detectInstallEnvironment(nav: NavigatorLike, isStandalone: boolean) {
   if (isStandalone || nav.standalone === true) return "installed" satisfies InstallEnvironment;
   if (IN_APP_BROWSER_PATTERN.test(nav.userAgent)) return "in-app" satisfies InstallEnvironment;

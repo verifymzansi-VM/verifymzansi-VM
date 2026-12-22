@@ -21,6 +21,39 @@ export const EARLY_PROMPT_GLOBAL = "__vmInstallPrompt";
 /** Inline <head> script: hold the event until the app's JS is ready. */
 export const EARLY_INSTALL_PROMPT_CAPTURE = `window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.${EARLY_PROMPT_GLOBAL}=e;});window.addEventListener("appinstalled",function(){window.${EARLY_PROMPT_GLOBAL}=null;});`;
 
+/** Remembers an install, so a later visit in the browser is not asked again. */
+export const INSTALLED_STORAGE_KEY = "pwa-installed";
+
+function readInstalled(): boolean {
+  try {
+    return window.localStorage.getItem(INSTALLED_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeInstalled(installed: boolean) {
+  try {
+    if (installed) window.localStorage.setItem(INSTALLED_STORAGE_KEY, "1");
+    else window.localStorage.removeItem(INSTALLED_STORAGE_KEY);
+  } catch {
+    // Private browsing or full storage: the browser's own checks still apply.
+  }
+}
+
+/** Android Chrome can say whether this site's own app is installed (manifest related_applications). */
+async function checkInstalledApp() {
+  const nav = navigator as Navigator & {
+    getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>>;
+  };
+  try {
+    const apps = await nav.getInstalledRelatedApps?.();
+    if (apps?.some((app) => app.platform === "webapp")) setState({ installed: true });
+  } catch {
+    // Not supported here.
+  }
+}
+
 type State = { prompt: BeforeInstallPromptEvent | null; installed: boolean };
 
 let state: State = { prompt: null, installed: false };
@@ -37,14 +70,24 @@ function start() {
   started = true;
 
   const early = (window as unknown as Record<string, unknown>)[EARLY_PROMPT_GLOBAL];
-  if (early instanceof Event) state = { ...state, prompt: early as BeforeInstallPromptEvent };
+  if (early instanceof Event) {
+    // Browsers only offer the prompt while the app is not installed, so this
+    // also clears a remembered install that has since been removed.
+    writeInstalled(false);
+    state = { ...state, prompt: early as BeforeInstallPromptEvent };
+  } else if (readInstalled()) {
+    state = { ...state, installed: true };
+  }
+  void checkInstalledApp();
 
   window.addEventListener("beforeinstallprompt", (event) => {
     // Keep Chrome's own mini-infobar away; our banner and /install offer the button.
     event.preventDefault();
-    setState({ prompt: event as BeforeInstallPromptEvent });
+    writeInstalled(false);
+    setState({ prompt: event as BeforeInstallPromptEvent, installed: false });
   });
   window.addEventListener("appinstalled", () => {
+    writeInstalled(true);
     setState({ prompt: null, installed: true });
   });
 }

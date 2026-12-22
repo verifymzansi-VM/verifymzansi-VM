@@ -609,7 +609,7 @@ function HeaderInner({
             <Link
               href="/install"
               prefetch={false}
-              className="flex min-h-11 items-center gap-2 text-sm font-medium [@media(display-mode:standalone)]:hidden"
+              className="mt-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-green-100 px-5 text-base font-semibold text-link dark:bg-muted [@media(display-mode:standalone)]:hidden"
               onClick={() => setMobileOpen(false)}
             >
               <Smartphone className="h-4 w-4" />

@@ -29,7 +29,7 @@ export function InstallPanel() {
     current = <div className="h-40 animate-pulse rounded-3xl bg-muted/50" aria-hidden="true" />;
   } else if (environment === "installed") {
     current = (
-      <Card title="You're using the app">
+      <Card title="You have the app">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <CircleCheck className="h-5 w-5 text-meaning-ok" aria-hidden="true" />
           VerifyMzansi is on your home screen.
