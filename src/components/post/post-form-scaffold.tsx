@@ -117,6 +117,9 @@ interface PostFormScaffoldProps {
   aside?: React.ReactNode;
   /** A note shown under the heading, above the steps (a copy of a post). */
   notice?: React.ReactNode;
+  /** An earlier draft waits for an answer in `notice`: the form below cannot be
+   * filled in until then, so nothing typed is lost or left unsaved. */
+  waitingForDraft?: boolean;
 }
 
 export function PostFormScaffold({
@@ -141,6 +144,7 @@ export function PostFormScaffold({
   fullPreview,
   aside,
   notice,
+  waitingForDraft = false,
 }: PostFormScaffoldProps) {
   const errorRef = useRef<HTMLDivElement>(null);
   const headingId = useId();
@@ -266,8 +270,11 @@ export function PostFormScaffold({
         </nav>
       )}
       <div
+        inert={waitingForDraft}
+        data-testid="post-form-body"
         className={cn(
-          showAside && "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]"
+          showAside && "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]",
+          waitingForDraft && "opacity-50"
         )}
       >
         <div className="min-w-0 space-y-4">
@@ -537,7 +544,7 @@ export function PostDraftResumePrompt({
       </h2>
       <p className="mt-1 text-muted-foreground">
         {title ? `"${title}" is saved on this device.` : "A draft is saved on this device."} Start
-        fresh to remove it.
+        fresh to remove it. Choose one to fill in the form.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" onClick={onContinue}>

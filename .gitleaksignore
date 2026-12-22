@@ -39,3 +39,14 @@ a315bdc9a9fd6966b7f3277dfa7718a3da2de73f:src/lib/foundation/video-copy-jobs.test
 9500a43d20fc4a59a17051421722e34b7b7412f2:src/app/post/edit-listing/[id]/page.test.tsx:generic-api-key:303
 9500a43d20fc4a59a17051421722e34b7b7412f2:src/app/post/edit-business/[id]/page.test.tsx:generic-api-key:417
 1b9f897f22581e92ae8a1fbfac8087bcf7d6b0ba:src/__tests__/video-copies-worker.test.ts:generic-api-key:6
+
+# Publishable (public browser) keys of retired staging databases, not secrets:
+# each value starts sb_publishable_. Exact fingerprints only.
+160baed341884e5177f4fc0bdd9c60991b5b8585:wrangler.toml:generic-api-key:359
+160baed341884e5177f4fc0bdd9c60991b5b8585:wrangler.toml:generic-api-key:362
+3873f29568bf8e5463facfa882c4b071a8eca07b:.github/workflows/deploy.yml:generic-api-key:61
+3873f29568bf8e5463facfa882c4b071a8eca07b:.github/workflows/staging-keepalive.yml:generic-api-key:27
+c1aa26bd083d8f7e20e3a7356678b5ae6182ca23:.github/workflows/deploy.yml:generic-api-key:70
+c1aa26bd083d8f7e20e3a7356678b5ae6182ca23:.github/workflows/staging-keepalive.yml:generic-api-key:30
+c1aa26bd083d8f7e20e3a7356678b5ae6182ca23:wrangler.toml:generic-api-key:428
+c1aa26bd083d8f7e20e3a7356678b5ae6182ca23:wrangler.toml:generic-api-key:431

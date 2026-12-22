@@ -8,7 +8,7 @@ describe("PostSubmittedScreen", () => {
     expect(screen.getByRole("heading", { name: "Submitted" })).toHaveFocus();
     expect(
       screen.getByText(
-        "Our team reviews every post before it goes live. It shows as In review in My posts until then, and we notify you as soon as it is live."
+        "Our team reviews every post before it goes live. This usually takes 1–2 working days. It shows as In review in My posts until then, and we notify you as soon as it is live."
       )
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Red jacket\s*In review/ })).toHaveAttribute(
