@@ -71,11 +71,12 @@ export function GetAppCard({ className }: { className?: string }) {
           </p>
         </div>
       </div>
+      {/* Tinted, not filled: the page keeps its one main button (ledger group 66). */}
       <Button
         size="lg"
-        variant="trust-gold"
+        variant="tinted"
         onClick={install}
-        className="mt-4 h-12 w-full rounded-full bg-brand-gold-300 text-base font-semibold text-brand-gold-950 hover:bg-brand-gold-200 dark:bg-brand-gold-300 dark:text-brand-gold-950 dark:hover:bg-brand-gold-200"
+        className="mt-4 h-12 w-full rounded-full text-base font-semibold text-brand-green-800 dark:bg-brand-green-100 dark:text-brand-green-800 dark:hover:bg-brand-green-200"
       >
         <Download className="h-5 w-5" aria-hidden="true" />
         Install app

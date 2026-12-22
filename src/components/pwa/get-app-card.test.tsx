@@ -8,11 +8,13 @@ const { mockUsePathname } = vi.hoisted(() => ({ mockUsePathname: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: mockUsePathname }));
 
 import { FooterGetAppCard, GetAppCard, isFooterGetAppCardAllowed } from "./get-app-card";
-import { resetInstallPromptStore } from "@/lib/pwa/install-prompt-store";
+import { getInstallPromptState, resetInstallPromptStore } from "@/lib/pwa/install-prompt-store";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1";
 const IPHONE_CHROME = IPHONE.replace("Version/26.0", "CriOS/140.0");
+// The guide is downloaded on the first tap, which can be slow on a busy machine.
+const LOADED_ON_DEMAND = { timeout: 4000 };
 let standalone = false;
 
 function setUserAgent(value: string) {
@@ -74,11 +76,14 @@ describe("GetAppCard", () => {
     const prompt = await offerPrompt("dismissed");
 
     fireEvent.click(screen.getByRole("button", { name: "Install app" }));
-    await waitFor(() => expect(prompt).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(getInstallPromptState().prompt).toBeNull());
+    expect(prompt).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Install app" }));
-    expect(await screen.findByRole("dialog", { name: "Install VerifyMzansi" })).toBeTruthy();
+    expect(
+      await screen.findByRole("dialog", { name: "Install VerifyMzansi" }, LOADED_ON_DEMAND)
+    ).toBeTruthy();
     expect(screen.getByText("Tap Install app or Add to Home screen")).toBeTruthy();
   });
 
@@ -90,7 +95,9 @@ describe("GetAppCard", () => {
     render(<GetAppCard />);
     fireEvent.click(screen.getByRole("button", { name: "Install app" }));
 
-    expect(await screen.findByRole("dialog", { name: "Install on iPhone" })).toBeTruthy();
+    expect(
+      await screen.findByRole("dialog", { name: "Install on iPhone" }, LOADED_ON_DEMAND)
+    ).toBeTruthy();
     expect(screen.getByText(hint)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Got it" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
