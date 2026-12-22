@@ -38,7 +38,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   );
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-hidden bg-slate-50 dark:bg-slate-950">
+    // overflow-x-clip, not hidden: hidden would make these wrappers scroll
+    // containers, and the header and menu would stop sticking to the window.
+    <div
+      data-admin-shell
+      className="flex min-h-screen flex-col overflow-x-clip bg-slate-50 dark:bg-slate-950"
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-[60] focus:rounded-md focus:bg-background focus:px-3 focus:py-2"
@@ -73,7 +78,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminRealtimeRefresh userId={staff.user.id} />
       <StaffTwoStepReturn />
 
-      <div className="flex w-full min-w-0 flex-1 overflow-x-hidden">
+      <div className="flex w-full min-w-0 flex-1 overflow-x-clip">
         <AdminSidebar sections={sections} counts={counts} />
         <main id="main-content" className="w-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           <div className="w-full min-w-0 max-w-full px-4 py-4 sm:py-6 lg:px-6">{children}</div>
