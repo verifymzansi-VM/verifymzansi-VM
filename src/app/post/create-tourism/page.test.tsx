@@ -5,6 +5,7 @@ import {
   installFoundationPostFetch,
   SERVED_POSTING_TERMS,
 } from "@/test/foundation-post-transport";
+import { isUntouchedForm } from "@/lib/post-drafts/form-work";
 import CreateTourismPage from "./page";
 import { SOCIAL_SHARE_WORDING, socialShareOffered } from "@/lib/social-share";
 import { fetchWithRetry } from "@/lib/utils/fetch-retry";
@@ -12,8 +13,10 @@ import { prepareVideoUpload, VideoTranscodeError } from "@/lib/media/compress-be
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { readVideoLengthSeconds } from "@/lib/media/video-length-client";
 
-const { restoreDraftMock, draftHookRenders } = vi.hoisted(() => ({
+const { restoreDraftMock, saveWaitingMock, noteFormMock, draftHookRenders } = vi.hoisted(() => ({
   restoreDraftMock: vi.fn(),
+  saveWaitingMock: vi.fn(),
+  noteFormMock: vi.fn(),
   /** One per render of the page (the draft hook runs once a render). */
   draftHookRenders: { count: 0 },
 }));
@@ -64,6 +67,9 @@ vi.mock("@/hooks/use-post-draft-autosave", () => ({
     draftHookRenders.count++;
     return {
       save: vi.fn(),
+      saveWaiting: saveWaitingMock,
+      noteForm: noteFormMock,
+      mergeDraft: (saved: unknown) => saved,
       restore: restoreDraftMock,
       discard: vi.fn(),
       lastSavedAt: null,
@@ -465,6 +471,39 @@ describe("CreateTourismPage type switch behavior", () => {
       )
     );
     expect(name).toHaveValue("Typed Lodge");
+  });
+
+  it("reports an opened form as untouched, with the profile's area filled in, until typing", async () => {
+    render(<CreateTourismPage />);
+    const untouched = () => {
+      const calls = noteFormMock.mock.calls;
+      const [data, autofilled] = calls.at(-1)!;
+      return isUntouchedForm({ blank: calls[0][0], data, autofilled });
+    };
+    await waitFor(() =>
+      expect(noteFormMock.mock.calls.at(-1)![0]).toMatchObject({
+        province: "Gauteng",
+        city: "Johannesburg",
+      })
+    );
+    expect(untouched()).toBe(true);
+    fireEvent.change(screen.getByLabelText("Name of your stay or activity (Required)"), {
+      target: { value: "Typed Lodge" },
+    });
+    expect(untouched()).toBe(false);
+  });
+
+  it("keeps early typing when the saved draft is of the other listing type", async () => {
+    restoreDraftMock.mockReturnValue({
+      step: 0,
+      data: { listingType: "event", title: "Saved concert" },
+    });
+    searchParamGetMock.mockImplementation((key: string) =>
+      key === "type" ? "tourism_business" : null
+    );
+    render(<CreateTourismPage />);
+    await waitFor(() => expect(saveWaitingMock).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
   });
 
   it("honors the canonical event creation query param on first render", () => {

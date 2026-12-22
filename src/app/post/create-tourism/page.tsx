@@ -130,6 +130,7 @@ import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
 import type { TourismDraftData } from "@/lib/post-drafts/storage";
+import type { LinkedFields } from "@/lib/post-drafts/form-work";
 import type { BusinessDetailRecord } from "@/components/business/business-detail-content";
 import { PromotionCard } from "@/components/listings/promotion-card";
 import type {
@@ -203,6 +204,11 @@ const CONTACT_OPTIONS: ContactSwitchOption[] = [
 ];
 
 /** The usual "From R___" unit for each tourism field group. */
+
+/** Answers that belong together when a draft is continued over early typing. */
+const LINKED_DRAFT_FIELDS: LinkedFields<CreateTourismDraft> = [
+  ["province", "city", "locationTown", "locationAddress"],
+];
 
 /** This form's draft: the shared tourism draft plus the newer answers. */
 type CreateTourismDraft = TourismDraftData & {
@@ -607,7 +613,10 @@ function CreateTourismContent() {
   /* ── Derived ─────────────────────────────────────────────── */
   const {
     save: saveDraft,
+    saveWaiting,
+    noteForm,
     restore: restoreDraft,
+    mergeDraft,
     discard: discardDraft,
     lastSavedAt,
   } = usePostDraftAutosave<CreateTourismDraft>("tourism", user?.id, !isLoading);
@@ -717,22 +726,24 @@ function CreateTourismContent() {
     void Promise.resolve(restoreDraft()).then((draft) => {
       if (!draft || draftAppliedRef.current) return;
       draftAppliedRef.current = true;
-      const d = draft.data;
+      const savedType = draft.data.listingType;
       // An explicit route (for example ?type=event) never receives answers from a
       // draft of the other listing type.
-      if (requestedListingType && d.listingType && d.listingType !== requestedListingType) {
+      if (requestedListingType && savedType && savedType !== requestedListingType) {
         toast({
           title: "You have another unfinished draft",
           description:
-            d.listingType === "event"
+            savedType === "event"
               ? "Your unfinished event draft will be replaced as you fill in this form."
               : "Your unfinished stay, experience or attraction draft will be replaced as you fill in this form.",
         });
+        saveWaiting();
         return;
       }
       // A late restore fills only what is still empty: never text already typed.
       const keep = (saved: string) => (current: string) => current || saved;
       const apply = () => {
+        const d = mergeDraft(draft.data, LINKED_DRAFT_FIELDS);
         setStep(Math.max(0, Math.min(draft.step ?? 0, TOURISM_STEPS.length - 1)));
         if (d.listingType && !requestedListingType)
           setListingType(d.listingType as TourismListingType);
@@ -837,13 +848,23 @@ function CreateTourismContent() {
         if (d.mapDirections) setMapDirections(keep(d.mapDirections));
         if (d.businessId) setBusinessId(keep(d.businessId));
       };
-      queueMicrotask(() => setDraftOffer({ savedAt: draft.savedAt, title: d.title, apply }));
+      queueMicrotask(() =>
+        setDraftOffer({ savedAt: draft.savedAt, title: draft.data.title, apply })
+      );
     });
-  }, [user?.id, isLoading, restoreDraft, requestedListingType, toast, restoreNumbers]);
+  }, [
+    user?.id,
+    isLoading,
+    restoreDraft,
+    mergeDraft,
+    saveWaiting,
+    requestedListingType,
+    toast,
+    restoreNumbers,
+  ]);
 
   // Auto-save draft
   useEffect(() => {
-    if (!user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     const draftData: CreateTourismDraft = {
       listingType,
       title,
@@ -946,6 +967,11 @@ function CreateTourismContent() {
       businessId,
     };
 
+    noteForm(draftData, {
+      province: [profile?.location_province],
+      city: [profile?.location_city],
+    });
+    if (!user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     // The hook writes after a pause in typing and then shows "Saved", so a
     // key press redraws this form once.
     saveDraft(step, draftData);
@@ -956,6 +982,9 @@ function CreateTourismContent() {
     submitSucceeded,
     draftOffer,
     saveDraft,
+    noteForm,
+    profile?.location_province,
+    profile?.location_city,
     step,
     listingType,
     title,

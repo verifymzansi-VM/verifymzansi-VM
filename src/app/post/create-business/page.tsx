@@ -159,6 +159,7 @@ const BusinessLayoutRouter = dynamic(
 );
 import type { LayoutTemplate } from "@/lib/business/layout-templates";
 import type { BusinessDraftData } from "@/lib/post-drafts/storage";
+import type { LinkedFields } from "@/lib/post-drafts/form-work";
 import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { checkUploadServiceReachable } from "@/lib/utils/upload-preflight";
 import { readMediaDimensions } from "@/lib/utils/media-metadata";
@@ -179,6 +180,13 @@ const STEPS: PostFormStep[] = [
   },
   { label: "Contact & opening hours", icon: Phone, description: "How customers get in touch" },
   { label: "Media & review", icon: Camera, description: "Check what customers will see" },
+];
+
+/** Answers that belong together when a draft is continued over early typing. */
+const LINKED_DRAFT_FIELDS: LinkedFields<BusinessDraftData> = [
+  ["businessType", "businessDetails"],
+  ["category", "subcategory", "categoryDetails"],
+  ["province", "city", "locationTown", "locationAddress"],
 ];
 
 /** Draft fields added after BusinessDraftData; older drafts lack them. */
@@ -470,7 +478,9 @@ function CreateBusinessContent() {
   const { toast } = useToast();
   const {
     save: saveDraft,
+    noteForm,
     restore: restoreDraft,
+    mergeDraft,
     discard: discardDraft,
     lastSavedAt,
     setLastSavedAt,
@@ -574,11 +584,14 @@ function CreateBusinessContent() {
     void Promise.resolve(restoreDraft()).then((restored) => {
       if (!restored) return;
 
-      const restoredData = restored.data as typeof restored.data & Partial<BusinessDraftExtras>;
-      const restoredType = (restoredData.businessType as BusinessType) || "";
       // A late restore never replaces text already typed (only empty fields are filled).
       const keep = (saved: string) => (current: string) => current || saved;
       const apply = () => {
+        const restoredData: BusinessDraftData & Partial<BusinessDraftExtras> = mergeDraft(
+          restored.data,
+          LINKED_DRAFT_FIELDS
+        );
+        const restoredType = (restoredData.businessType as BusinessType) || "";
         setStep(Math.min(Math.max(restored.step ?? 0, 0), STEPS.length - 1));
         setBusinessType(restoredType);
         if (restoredType) {
@@ -657,14 +670,20 @@ function CreateBusinessContent() {
         setLastSavedAt(restored.savedAt ?? null);
       };
       queueMicrotask(() =>
-        setDraftOffer({ savedAt: restored.savedAt, title: restoredData.businessName, apply })
+        setDraftOffer({ savedAt: restored.savedAt, title: restored.data.businessName, apply })
       );
     });
-  }, [user?.id, isLoading, submitSucceeded, restoreDraft, setLastSavedAt, restoreNumbers]);
+  }, [
+    user?.id,
+    isLoading,
+    submitSucceeded,
+    restoreDraft,
+    mergeDraft,
+    setLastSavedAt,
+    restoreNumbers,
+  ]);
 
   useEffect(() => {
-    if (!user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
-
     const draft: BusinessDraftData & BusinessDraftExtras = {
       businessType,
       businessName,
@@ -706,6 +725,11 @@ function CreateBusinessContent() {
       loadSheddingReady,
       numberOfEmployees,
     };
+    noteForm(draft, {
+      province: [profile?.location_province],
+      city: [profile?.location_city],
+    });
+    if (!user?.id || isLoading || isSubmitting || submitSucceeded || draftOffer) return;
     // The hook writes after a pause in typing and then shows "Saved".
     saveDraft(step, draft);
   }, [
@@ -715,6 +739,9 @@ function CreateBusinessContent() {
     submitSucceeded,
     draftOffer,
     saveDraft,
+    noteForm,
+    profile?.location_province,
+    profile?.location_city,
     step,
     businessType,
     businessName,
