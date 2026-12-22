@@ -51,11 +51,24 @@ describe("AdminSidebar", () => {
 });
 
 describe("AdminMobileNav", () => {
+  beforeEach(() => {
+    pathname.current = "/admin";
+  });
+
   it("says how much is waiting and opens the same menu", () => {
     render(<AdminMobileNav sections={navFor("moderator")} counts={{ reports: 2, content: 1 }} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Open admin menu, 3 items waiting" }));
 
     expect(screen.getByRole("link", { name: "Reports, 2 waiting" })).toBeInTheDocument();
+  });
+
+  it("closes after a choice, even of the page already open", () => {
+    render(<AdminMobileNav sections={navFor("moderator")} counts={{}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open admin menu" }));
+
+    fireEvent.click(screen.getByRole("link", { name: "My shift" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

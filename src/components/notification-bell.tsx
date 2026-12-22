@@ -17,6 +17,7 @@ import {
   sharedInboxRead,
   subscribeSharedPoll,
 } from "@/lib/notifications/shared-inbox-reads";
+import { useOpenUntilNavigation } from "@/hooks/use-open-until-navigation";
 import { useRealtime } from "@/hooks/use-realtime";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime, formatSaLongDate } from "@/lib/utils/format";
@@ -82,6 +83,7 @@ export function NotificationBell({ userId }: { userId?: string }) {
     removeNotification,
     clearAll,
   } = useNotificationStore();
+  const [open, setOpen] = useOpenUntilNavigation();
   const mountedRef = useRef(true);
   const currentUserRef = useRef<string | undefined>(userId);
   const accountGenerationRef = useRef(0);
@@ -231,7 +233,7 @@ export function NotificationBell({ userId }: { userId?: string }) {
     [removeNotification, recoverMutation]
   );
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"

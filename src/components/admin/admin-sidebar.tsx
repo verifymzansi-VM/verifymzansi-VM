@@ -34,6 +34,7 @@ import {
 import { BrandShield } from "@/components/shared/brand-shield";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useOpenUntilNavigation } from "@/hooks/use-open-until-navigation";
 import { cn } from "@/lib/utils";
 import { navItemForPath, type NavIcon, type NavSectionView } from "@/lib/admin/nav";
 import type { StaffNavCounts } from "@/lib/services/staff-dashboard";
@@ -179,7 +180,7 @@ export function AdminSidebar({ sections, counts }: AdminNavProps) {
 
 /** Menu button for the header on small screens; opens the same menu in a sheet. */
 export function AdminMobileNav({ sections, counts }: AdminNavProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpenUntilNavigation();
   const total = Object.values(counts).reduce<number>((sum, n) => sum + (n ?? 0), 0);
 
   return (

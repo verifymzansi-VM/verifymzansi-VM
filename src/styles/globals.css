@@ -207,6 +207,21 @@
     scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
   }
 
+  /* Admin pages: the header stays at the top of the window. A new page then
+     opens at its own start (Next.js reads this padding when it scrolls), and a
+     field or link reached with the keyboard is never hidden behind the header.
+     The header is 3.5rem tall; the page starts about 5rem down. */
+  html:has([data-admin-shell]) {
+    scroll-padding-top: 5.5rem;
+  }
+
+  /* The header's own links and buttons sit inside that room and are always in
+     view. Without this, focusing one (closing the bell or the phone menu gives
+     its button focus back) would scroll the page up to make room for it. */
+  [data-admin-shell] > header :is(a, button) {
+    scroll-margin-top: -5.5rem;
+  }
+
   /* The page colour lives on <html> so the pattern layer can sit between it and the content. */
   html {
     @apply bg-background;
