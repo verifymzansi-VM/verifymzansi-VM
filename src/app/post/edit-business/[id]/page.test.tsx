@@ -598,6 +598,13 @@ describe("EditBusinessPage", () => {
     expect(activities().getByLabelText("Big 5 Safari")).not.toBeChecked();
     expect(activities().queryByLabelText("Wine Tours")).toBeNull();
     expect(activities().getByLabelText("City Tours")).toBeChecked();
+    fireEvent.click(activities().getByLabelText("Big 5 Safari"));
+    fireEvent.click(screen.getByLabelText("At a meeting point"));
+    fireEvent.change(screen.getByLabelText(/^Meeting point/), { target: { value: "Gate 2" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const payload = JSON.parse(fetchMock.mock.calls[1][1].body as string);
+    expect(payload.category_details.activity_types).toEqual(["City Tours", "Big 5 Safari"]);
   });
 
   it("keeps the typed lists of other business categories", async () => {

@@ -7,10 +7,13 @@ import { TickBoxList } from "./tick-box-list";
 const onChange = vi.fn();
 
 function Harness({
-  saved,
+  saved = [],
   options = ["Parking", "Free Wi-Fi"],
-}: Partial<Record<"saved" | "options", string[]>>) {
-  const [value, setValue] = useState(saved ?? []);
+}: {
+  saved?: string[];
+  options?: string[];
+}) {
+  const [value, setValue] = useState(saved);
   return (
     <TickBoxList
       id="amenities"
@@ -61,6 +64,18 @@ describe("TickBoxList", () => {
     expect(onChange).toHaveBeenLastCalledWith(["Parking", "Free Wi-Fi"]);
     fireEvent.click(box("Free wifi"));
     expect(onChange).toHaveBeenLastCalledWith(["Parking", "Free Wi-Fi", "Free wifi"]);
+  });
+
+  it("keeps the box of an answer that left the list when the options changed", () => {
+    const { rerender } = render(<Harness options={["Wine Tours"]} />);
+    fireEvent.click(box("Wine Tours"));
+    rerender(<Harness options={["Bush Walks"]} />);
+    expect(box("Wine Tours")).toBeChecked();
+    fireEvent.click(box("Wine Tours"));
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    expect(box("Wine Tours")).not.toBeChecked();
+    fireEvent.click(box("Wine Tours"));
+    expect(onChange).toHaveBeenLastCalledWith(["Wine Tours"]);
   });
 
   it("stops at the number of answers a save keeps", () => {

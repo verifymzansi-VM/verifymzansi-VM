@@ -20,16 +20,24 @@ interface TickBoxListProps {
  * box, until the owner unticks them; an unticked one can still be ticked again.
  */
 export function TickBoxList({ id, label, hint, options, value, onChange }: TickBoxListProps) {
-  const [savedAnswers] = useState(value);
+  // The saved answers and any own answer unticked since: their boxes stay.
+  const [earlierAnswers, setEarlierAnswers] = useState(value);
   const ticked = new Set(value.map(keyOf));
   const listed = new Set(options.map(keyOf));
   const ownAnswers = new Map<string, string>();
-  for (const answer of [...savedAnswers, ...value]) {
+  for (const answer of [...earlierAnswers, ...value]) {
     const key = keyOf(answer);
     if (key && !listed.has(key) && !ownAnswers.has(key)) ownAnswers.set(key, answer.trim());
   }
   // Saving keeps this many answers, so a further tick would be lost.
   const full = value.length >= MAX_LIST_ITEMS;
+
+  function toggle(name: string) {
+    const key = keyOf(name);
+    if (!ticked.has(key)) return onChange([...value, name]);
+    if (!listed.has(key)) setEarlierAnswers((earlier) => [...earlier, name]);
+    onChange(value.filter((answer) => keyOf(answer) !== key));
+  }
 
   function boxes(names: Iterable<string>) {
     return (
@@ -43,11 +51,7 @@ export function TickBoxList({ id, label, hint, options, value, onChange }: TickB
                 type="checkbox"
                 checked={isTicked}
                 disabled={full && !isTicked}
-                onChange={() =>
-                  onChange(
-                    isTicked ? value.filter((answer) => keyOf(answer) !== key) : [...value, name]
-                  )
-                }
+                onChange={() => toggle(name)}
                 className="shrink-0 rounded border-input accent-brand-green-600"
               />
               <span className="min-w-0 break-words">{name}</span>
