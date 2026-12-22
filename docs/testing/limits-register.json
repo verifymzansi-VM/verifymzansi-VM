@@ -11663,6 +11663,68 @@
       ]
     },
     {
+      "id": "LIM-SQL-search-detail-choice-length",
+      "title": "Public search: a tourism or event detail option 1 to 80 characters",
+      "value": "1 to 80",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "if jsonb_typeof(attr.value) <> 'string' or length(attr.value #>> '{}') not between 1 and 80 then"
+        },
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "where jsonb_typeof(o) <> 'string' or length(o #>> '{}') not between 1 and 80) then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-tourism-event-detail-filters.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-search-detail-options",
+      "title": "Public search: 1 to 20 options in one tourism or event detail filter",
+      "value": "1 to 20",
+      "category": "batch",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "if jsonb_array_length(attr.value) not between 1 and 20 or exists (select 1 from jsonb_array_elements(attr.value) o"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-tourism-event-detail-filters.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-SQL-search-detail-minimum",
+      "title": "Public search: guests or bedrooms asked for, 1 to 999",
+      "value": "1 to 999",
+      "category": "range",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/search_posts.sql",
+          "symbol": "internal.search_posts",
+          "contains": "if jsonb_typeof(attr.value) <> 'number' or (attr.value #>> '{}') !~ '^[1-9][0-9]{0,2}$' then"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-tourism-event-detail-filters.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-SQL-search-request-size",
       "title": "Public search: request at most 4 KB",
       "value": 4096,
