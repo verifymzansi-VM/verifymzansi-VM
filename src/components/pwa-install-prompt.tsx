@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { X, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isPlaywrightTestMode } from "@/lib/supabase/playwright-mode";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
-import { InAppInstallSteps, IOSInstallSteps } from "@/components/pwa/install-steps";
+import { InstallHelpDialog } from "@/components/pwa/install-help-dialog";
 import { isDismissalActive, PROMPT_DISMISSED_STORAGE_KEY } from "@/lib/pwa/install-environment";
 import { isPwaInstallPromptRouteAllowed } from "@/components/layout/mobile-nav-paths";
 
@@ -50,7 +50,6 @@ export function PwaInstallPrompt() {
 
   const [revealed, setRevealed] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const helpDialogRef = useRef<HTMLDivElement>(null);
 
   const closeHelp = useCallback(() => setShowHelp(false), []);
 
@@ -78,20 +77,6 @@ export function PwaInstallPrompt() {
     return () => window.removeEventListener("scroll", revealAfterHero);
   }, [eligible, pathname]);
 
-  // Focus the dialog when it opens and handle Escape key
-  useEffect(() => {
-    if (!showHelp) return;
-    helpDialogRef.current?.focus();
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        closeHelp();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [showHelp, closeHelp]);
-
   const handleInstallClick = async () => {
     if (needsHelp) {
       setShowHelp(true);
@@ -112,12 +97,11 @@ export function PwaInstallPrompt() {
   }
 
   const inApp = environment === "in-app";
-  const helpTitle = inApp ? "Open in your browser" : "Install on iPhone";
 
   return (
     // Steps aside while the lead-alert prompt (same spot) or a full-screen pop-up
-    // such as "Launching soon" is on screen.
-    <div className="fixed bottom-24 left-4 right-4 z-50 md:hidden animate-in slide-in-from-bottom flex justify-center pb-safe [body:has([data-lead-alert-prompt])_&]:hidden [body:has([data-full-screen-popup])_&]:hidden">
+    // such as "Launching soon" is on screen, and while the "Get the app" card is in view.
+    <div className="fixed bottom-24 left-4 right-4 z-50 md:hidden animate-in slide-in-from-bottom flex justify-center pb-safe [body:has([data-lead-alert-prompt])_&]:hidden [body:has([data-full-screen-popup])_&]:hidden [body:has([data-get-app-card=in-view])_&]:hidden">
       <div className="glass-panel elev-lg relative flex w-full max-w-sm items-center justify-between gap-4 overflow-hidden rounded-2xl p-4">
         {/* Decorative background element for premium feel */}
         <div className="absolute inset-0 bg-gradient-to-r from-brand-green/10 to-transparent pointer-events-none" />
@@ -152,46 +136,7 @@ export function PwaInstallPrompt() {
         </div>
       </div>
 
-      {showHelp && (
-        <div
-          className="fixed inset-0 z-[120] bg-black/70 px-4 py-6 flex items-end md:items-center justify-center"
-          role="presentation"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeHelp();
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={helpTitle}
-            ref={helpDialogRef}
-            tabIndex={-1}
-            className="w-full max-w-md rounded-3xl border border-border/60 bg-background p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] elev-xl"
-          >
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <h3 className="text-base font-semibold">{helpTitle}</h3>
-              <button
-                type="button"
-                onClick={closeHelp}
-                className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label="Close install instructions"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {inApp ? (
-              <InAppInstallSteps pageUrl={new URL("/install", window.location.origin).toString()} />
-            ) : (
-              <IOSInstallSteps />
-            )}
-            <div className="mt-5 flex justify-end">
-              <Button size="sm" onClick={closeHelp} className="rounded-full">
-                Got it
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {showHelp ? <InstallHelpDialog open environment={environment} onClose={closeHelp} /> : null}
     </div>
   );
 }

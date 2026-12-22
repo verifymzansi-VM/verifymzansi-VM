@@ -5,6 +5,7 @@ import { SaFlagStripe } from "@/components/brand/sa-flag-stripe";
 import { BrandShield } from "@/components/shared/brand-shield";
 import { getServerPublicRuntimeConfig } from "@/lib/public-runtime-config";
 import { OfficialSocialLinks } from "@/components/shared/official-social-links";
+import { FooterGetAppCard } from "@/components/pwa/get-app-card";
 import { PaymentAndIdPartners } from "./payment-and-id-partners";
 
 const footerSections = [
@@ -89,6 +90,8 @@ export function Footer({ showPostBand = true }: FooterProps = {}) {
         aria-hidden="true"
         className="pointer-events-none absolute -top-40 right-[-10%] h-80 w-80 rounded-full bg-brand-green-500/20 blur-3xl"
       />
+
+      <FooterGetAppCard />
 
       {/* Call-to-action band */}
       {showPostBand ? (

@@ -155,7 +155,7 @@ describe("PwaInstallPrompt", () => {
     expect(screen.queryByRole("link")).toBeNull();
 
     // Close via the X button
-    fireEvent.click(screen.getByRole("button", { name: "Close install instructions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Install on iPhone" })).toBeNull();
     });
@@ -469,9 +469,10 @@ describe("PwaInstallPrompt", () => {
     const dialog = await screen.findByRole("dialog", { name: "Install on iPhone" });
     expect(dialog).toBeTruthy();
 
-    // Click on the backdrop (presentation wrapper behind the dialog)
-    const backdrop = dialog.parentElement!;
-    fireEvent.click(backdrop);
+    // Radix starts listening for outside presses on the next tick.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
 
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Install on iPhone" })).toBeNull();
