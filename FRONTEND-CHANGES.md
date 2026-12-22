@@ -6834,7 +6834,7 @@ Decision pending owner review.
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `src/app/about/page.tsx` | wording-behaviour | Group 1019: replaces the missing /about 404 with a warm South African About page showing company details, checks, and direct contact links. | New public `/about` page linked from the footer and homepage. | keep | approved by owner 2026-12-14 | 2026-12-14 | 17525061e254 |
-| `src/components/listings/promotion-filter-panel.test.tsx` | test | Group 1019: updates filter panel unit tests for plain-English Category and When labels. Group 1046: tests for the question, the category lists and removing the place. Group 1047: tests for the detail filters. | Nothing (test). Group 1046: Nothing (test). | keep | awaiting owner | 2026-12-22 | b2679ef4bc3a |
+| `src/components/listings/promotion-filter-panel.test.tsx` | test | Group 1019: updates filter panel unit tests for plain-English Category and When labels. Group 1046: tests for the question, the category lists and removing the place. Group 1047: tests for the detail filters. | Nothing (test). Group 1046: Nothing (test). | keep | awaiting owner | 2026-12-22 | 45fbcb3e51fb |
 
 ### 1020. Stage 2 Batch 3 (part 1): no layout shift from the brand water, steadier sign-in forms, lighter service worker and Sentry
 
@@ -7020,7 +7020,7 @@ The group 1046 changes to existing files are recorded in their rows.
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `src/components/listings/tourism-event-detail-filters.tsx` | visual | Group 1047: new: the details of the chosen tourism category, or of events, as filters; the options are the posting form's own. | Tourism & Events filters: a details box under the other filters, on desktop and phone. | keep | awaiting owner | 2026-12-22 | 3c0b75fffee4 |
+| `src/components/listings/tourism-event-detail-filters.tsx` | visual | Group 1047: new: the details of the chosen tourism category, or of events, as filters; the options are the posting form's own. | Tourism & Events filters: a details section under the other filters (a box on phones). | keep | awaiting owner | 2026-12-22 | 5b38b875ea25 |
 
 The group 1047 changes to existing files are recorded in their rows.
 

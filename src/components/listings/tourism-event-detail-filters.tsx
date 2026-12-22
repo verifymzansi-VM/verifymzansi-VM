@@ -22,6 +22,10 @@ interface DetailFieldProps {
   className: string;
 }
 
+/** Finished events are not public, so earlier days have nothing to show. */
+const todayInSouthAfrica = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg" }).format(new Date());
+
 /** A price or a day keeps what is being typed until it is complete. */
 function TypedField({ id, field, value = "", onChange }: DetailFieldProps) {
   const [draft, setDraft] = useState(value);
@@ -40,6 +44,7 @@ function TypedField({ id, field, value = "", onChange }: DetailFieldProps) {
       <Input
         id={id}
         type="date"
+        min={todayInSouthAfrica()}
         value={draft}
         onChange={(event) => {
           setDraft(event.target.value);

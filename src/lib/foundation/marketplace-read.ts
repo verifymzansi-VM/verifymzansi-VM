@@ -464,9 +464,7 @@ export function restoredCollectionSearch(
   if (sort === "newest") input.sort = "newest";
   if (sort === "price_asc" || sort === "price_desc") input.sort = sort;
   if (collection === "promotions") {
-    // A chosen day shows everything on that day, over or not.
-    const day = (input.details as { event_date?: string } | undefined)?.event_date;
-    input.event_state = params.get("event_state") || (day ? "all" : "active");
+    input.event_state = params.get("event_state") || "active";
     if (params.get("event_order")) input.event_order = params.get("event_order");
   }
   input.offset = (page - 1) * limit;

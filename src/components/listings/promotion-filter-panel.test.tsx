@@ -187,6 +187,7 @@ describe("PromotionFilterPanel", () => {
 
     handlers.onDetailChange.mockClear();
     const day = screen.getByLabelText("Event date");
+    expect(day).toHaveAttribute("min", expect.stringMatching(/^20\d{2}-\d{2}-\d{2}$/));
     // The year is still being typed.
     fireEvent.change(day, { target: { value: "0002-12-24" } });
     expect(handlers.onDetailChange).not.toHaveBeenCalled();

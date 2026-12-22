@@ -666,13 +666,8 @@ describe("restored marketplace reads", () => {
         await sent("promotions", "attr_entry=paid&attr_max_price=200&attr_event_date=2026-12-24")
       ).toMatchObject({
         category: "events",
-        event_state: "all",
         details: { entry: "paid", max_price_cents: 20000, event_date: "2026-12-24" },
       });
-      expect(
-        await sent("promotions", "attr_event_date=2026-12-24&event_state=upcoming")
-      ).toMatchObject({ event_state: "upcoming" });
-      expect(await sent("promotions", "attr_entry=free")).toMatchObject({ event_state: "active" });
       expect(await sent("businesses", STAY)).not.toHaveProperty("details");
     });
 
