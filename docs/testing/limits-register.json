@@ -17041,6 +17041,11 @@
       "reason": "per-isolate in-flight memory shedding threshold inside Cloudflare Workers' 128 MB RAM limit; sheds excess concurrent uploads with 503 Retry-After so the client retries on a free isolate instead of OOM-crashing"
     },
     {
+      "file": "src/lib/foundation/marketplace-server.ts",
+      "contains": "const HOME_POOL_SIZE = 48;",
+      "reason": "how many of an area's newest live posts take equal turns in its home page row (one page of the public search); a display choice, not a limit on members: every post stays listed on its area page"
+    },
+    {
       "file": "src/lib/foundation/public-rpc-cache.ts",
       "contains": "const MAX_CACHEABLE_REQUEST_BODY_BYTES = 8 * 1024;",
       "reason": "internal cache eligibility threshold deciding whether an anonymous public RPC request body is hashed for caches.default; oversized requests bypass the cache and execute normally"
