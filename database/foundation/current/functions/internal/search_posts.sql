@@ -11,7 +11,7 @@ declare
   req jsonb := coalesce(p_request, '{}');
   allowed text[] := array['q', 'sort', 'area', 'category', 'activity', 'province', 'city', 'price_mode',
     'min_price_cents', 'max_price_cents', 'condition', 'attributes', 'cursor', 'limit', 'offset', 'post_id', 'business_type', 'event_state', 'event_order', 'storefront', 'make',
-    'organisation', 'programme', 'sponsored', 'kind', 'ids_only'];
+    'organisation', 'programme', 'sponsored', 'kind', 'ids_only', 'details'];
   v_ids boolean := false;
   v_kind text;
   v_org_filter boolean := false;
@@ -47,6 +47,16 @@ declare
   v_ranges jsonb := '[]';
   v_texts jsonb := '[]'::jsonb;
   v_any jsonb := '[]'::jsonb;
+  v_details jsonb := '{}'::jsonb;
+  v_detail_kind text;
+  v_detail_contains jsonb := '{}'::jsonb;
+  v_detail_max bigint;
+  v_entry text;
+  v_all_ages boolean := false;
+  v_sleeps integer;
+  v_bedrooms integer;
+  v_day_start timestamptz;
+  v_day_end timestamptz;
   v_signature text;
   v_cursor jsonb;
   v_after_at timestamptz;
@@ -64,7 +74,7 @@ begin
   if exists (select 1 from jsonb_object_keys(req) k where k <> all (allowed)) then
     raise exception 'unknown search filter' using errcode = '22023';
   end if;
-  if exists (select 1 from jsonb_each(req) e where e.key not in ('attributes', 'limit', 'offset', 'min_price_cents', 'max_price_cents', 'sponsored', 'ids_only')
+  if exists (select 1 from jsonb_each(req) e where e.key not in ('attributes', 'details', 'limit', 'offset', 'min_price_cents', 'max_price_cents', 'sponsored', 'ids_only')
       and jsonb_typeof(e.value) <> 'string') then
     raise exception 'search filters must be strings' using errcode = '22023';
   end if;
@@ -274,6 +284,86 @@ begin
     end loop;
   end if;
 
+  -- What a tourism business or an event says about itself: the answers its
+  -- public page shows (internal.public_post_presentation_data). A tourism
+  -- business answers the questions of its own activity, so that is required.
+  if req ? 'details' then
+    v_details := req->'details';
+    if jsonb_typeof(v_details) <> 'object' then raise exception 'details must be an object' using errcode = '22023'; end if;
+    if v_details <> '{}' and not coalesce(v_category = 'events'
+        or (v_category = 'tourism_hospitality' and v_activity is not null), false) then
+      raise exception 'detail filters require events or a tourism activity' using errcode = '22023';
+    end if;
+    for attr in select e.key, e.value from jsonb_each(v_details) e loop
+      v_detail_kind := case
+        when attr.key = 'max_price_cents' then 'price'
+        when v_category = 'events' then case
+          when attr.key = 'age_restriction' then 'choice'
+          when attr.key = 'accessibility' then 'list'
+          when attr.key in ('parking_available', 'food_drinks_available') then 'yes'
+          when attr.key in ('entry', 'event_date') then attr.key end
+        else case
+          when attr.key in ('price_unit', 'tgcsa_grading', 'tour_duration', 'difficulty_level', 'visit_duration') then 'choice'
+          when attr.key in ('accommodation_types', 'meal_options', 'amenities', 'treatment_types', 'activity_types',
+            'services_offered', 'specializations', 'vehicle_types') then 'list'
+          when attr.key in ('pets_allowed', 'guided_tours', 'insurance_included', 'delivery_collection') then 'yes'
+          when attr.key in ('sleeps', 'bedrooms') then 'least' end
+        end;
+      if v_detail_kind is null then
+        raise exception 'unknown detail filter' using errcode = '22023';
+      elsif v_detail_kind = 'choice' then
+        if jsonb_typeof(attr.value) <> 'string' or length(attr.value #>> '{}') not between 1 and 80 then
+          raise exception 'detail choice expected' using errcode = '22023';
+        end if;
+        -- The form's blank age answer reads "No restriction", so it is all ages too.
+        if attr.key = 'age_restriction' and attr.value #>> '{}' = 'all_ages' then v_all_ages := true;
+        else v_detail_contains := v_detail_contains || jsonb_build_object(attr.key, attr.value); end if;
+      elsif v_detail_kind = 'list' then
+        -- Every option asked for must be offered.
+        if jsonb_typeof(attr.value) <> 'array' then raise exception 'detail list expected' using errcode = '22023'; end if;
+        if jsonb_array_length(attr.value) not between 1 and 20 or exists (select 1 from jsonb_array_elements(attr.value) o
+            where jsonb_typeof(o) <> 'string' or length(o #>> '{}') not between 1 and 80) then
+          raise exception 'detail list expected' using errcode = '22023';
+        end if;
+        v_detail_contains := v_detail_contains || jsonb_build_object(attr.key, attr.value);
+      elsif v_detail_kind = 'yes' then
+        if attr.value <> 'true' then raise exception 'detail filter must be true' using errcode = '22023'; end if;
+        v_detail_contains := v_detail_contains || jsonb_build_object(attr.key, true);
+      elsif v_detail_kind = 'least' then
+        if jsonb_typeof(attr.value) <> 'number' or (attr.value #>> '{}') !~ '^[1-9][0-9]{0,2}$' then
+          raise exception 'detail minimum must be 1 to 999' using errcode = '22023';
+        end if;
+        if attr.key = 'sleeps' then v_sleeps := (attr.value #>> '{}')::integer;
+        else v_bedrooms := (attr.value #>> '{}')::integer; end if;
+      elsif v_detail_kind = 'price' then
+        if jsonb_typeof(attr.value) <> 'number' or (attr.value #>> '{}') !~ '^[0-9]{1,12}$' then
+          raise exception 'price bounds must be whole cents' using errcode = '22023';
+        end if;
+        v_detail_max := (attr.value #>> '{}')::bigint;
+      elsif v_detail_kind = 'entry' then
+        if attr.value not in ('"free"', '"paid"') then raise exception 'entry must be free or paid' using errcode = '22023'; end if;
+        v_entry := attr.value #>> '{}';
+      else
+        -- One South African calendar day.
+        if jsonb_typeof(attr.value) <> 'string' or (attr.value #>> '{}') !~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$' then
+          raise exception 'invalid event date' using errcode = '22023';
+        end if;
+        begin
+          v_day_start := (attr.value #>> '{}')::date::timestamp at time zone 'Africa/Johannesburg';
+        exception when others then
+          raise exception 'invalid event date' using errcode = '22023';
+        end;
+        v_day_end := v_day_start + interval '24 hours';
+      end if;
+    end loop;
+    if v_detail_contains <> '{}' then
+      v_detail_contains := jsonb_build_object(
+        case when v_category = 'events' then 'event_details' else 'category_details' end, v_detail_contains);
+      -- An owner can type an option on the edit form, in any case.
+      v_detail_contains := lower(v_detail_contains::text)::jsonb;
+    end if;
+  end if;
+
   -- The cursor is bound to every filter so a page can never continue a different query.
   v_signature := md5((req - 'cursor' - 'limit')::text);
   if req ? 'cursor' then
@@ -352,6 +442,33 @@ begin
       and (v_texts = '[]' or exists(select 1 from private.listing_details ld
         where ld.post_id=d.post_id and not exists(select 1 from jsonb_array_elements(v_texts) t
           where strpos(lower(coalesce(ld.attributes->>(t->>'key'), '')), t->>'value') = 0)))
+      -- A post that left an answer blank does not match a filter on it.
+      and (v_details = '{}' or (d.category_key = v_category and exists (
+        select 1 from (select coalesce((select stored.data from private.post_presentations stored
+          where stored.post_id = d.post_id), '{}') as data) pp
+        cross join lateral (select
+          -- The price the page shows: a tourism "from" price, or an event's
+          -- cheapest entry or ticket price above zero, else its free entry.
+          case when v_category = 'events' then (select coalesce(min(p.cents) filter (where p.cents > 0), min(p.cents))
+              from (select case when jsonb_typeof(o.value) = 'number' then (o.value #>> '{}')::numeric end as cents
+                from (select pp.data->'ticket_price_cents' as value
+                  union all select t.value->'price_cents' from jsonb_array_elements(
+                    case when jsonb_typeof(pp.data #> '{event_details,ticket_tiers}') = 'array'
+                      then pp.data #> '{event_details,ticket_tiers}' else '[]' end) t) o) p)
+            when jsonb_typeof(pp.data #> '{category_details,price_from_cents}') = 'number'
+            then (pp.data #>> '{category_details,price_from_cents}')::numeric end as price,
+          case when jsonb_typeof(pp.data #> '{category_details,sleeps}') = 'number'
+            then (pp.data #>> '{category_details,sleeps}')::numeric end as sleeps,
+          case when jsonb_typeof(pp.data #> '{category_details,bedrooms}') = 'number'
+            then (pp.data #>> '{category_details,bedrooms}')::numeric end as bedrooms) answer
+        where (v_detail_contains = '{}' or lower(jsonb_build_object('category_details', pp.data->'category_details',
+            'event_details', pp.data->'event_details')::text)::jsonb @> v_detail_contains)
+          and (not v_all_ages or coalesce(pp.data #>> '{event_details,age_restriction}', '') in ('', 'all_ages'))
+          and (v_detail_max is null or answer.price <= v_detail_max)
+          and (v_entry is null or (v_entry = 'free' and answer.price = 0) or (v_entry = 'paid' and answer.price > 0))
+          and (v_sleeps is null or answer.sleeps >= v_sleeps)
+          and (v_bedrooms is null or answer.bedrooms >= v_bedrooms))
+        and (v_day_start is null or (e.starts_at < v_day_end and e.ends_at > v_day_start))))
       and not exists (
         select 1 from jsonb_array_elements(v_ranges) r
         where not (jsonb_typeof(d.facets->(r->>'key')) = 'number'

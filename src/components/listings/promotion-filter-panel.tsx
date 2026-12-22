@@ -2,12 +2,14 @@
 
 import { Building2, Calendar, CalendarDays, TreePalm, X } from "lucide-react";
 import { SponsorFilterSelect } from "@/components/listings/sponsor-filter-select";
+import { TourismEventDetailFilters } from "@/components/listings/tourism-event-detail-filters";
 import { TourismCategoryOptions } from "@/components/shared/tourism-category-options";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { EVENT_TYPES, TOURISM_SUBCATEGORIES } from "@/lib/constants/categories";
 import { getProvinceNames } from "@/lib/constants/sa-provinces";
+import { detailFilterChips, type DetailFilterValues } from "@/lib/forms/tourism-event-filters";
 import {
   getPromotionFilterTypeLabel,
   type PromotionFilterType,
@@ -31,6 +33,8 @@ export interface PromotionFilterState {
   eventState?: PromotionEventState;
   /** Business Sponsor: an organisation's tagged posts (`org`). */
   organisation?: string;
+  /** What posts say about themselves in the posting form, for the chosen category. */
+  details?: DetailFilterValues;
 }
 
 export interface PromotionFilterCallbacks {
@@ -50,6 +54,7 @@ export interface PromotionFilterCallbacks {
   onBusinessClear?: () => void;
   /** The Business Sponsor filter; shown only when provided. */
   onOrganisationChange?: (value: string | undefined) => void;
+  onDetailChange: (key: string, value: string | undefined) => void;
 }
 
 interface PromotionFilterPanelProps extends PromotionFilterCallbacks {
@@ -72,8 +77,8 @@ const SECTIONS = [
 
 const INTRO = {
   all: "Choose Tourism or Events first, then a category and a place.",
-  tourism: "Filter by category and location.",
-  events: "Filter by category, location and event timing.",
+  tourism: "Choose a category to see more filters, such as price.",
+  events: "Filter by category, location, timing and event details.",
 } as const;
 
 const selectClassName =
@@ -96,6 +101,7 @@ export function PromotionFilterPanel({
   onClearAll,
   onBusinessClear,
   onOrganisationChange,
+  onDetailChange,
   className,
   mode = "desktop",
 }: PromotionFilterPanelProps) {
@@ -104,7 +110,11 @@ export function PromotionFilterPanel({
   // The Events tab always carries type=event, so that type is implied by the
   // tab rather than being a removable filter of its own.
   const showTypeChip = Boolean(filters.type) && activeTab !== "events";
+  const details = filters.details ?? {};
+  const detailChips =
+    activeTab === "all" ? [] : detailFilterChips(activeTab, filters.subcategory, details);
   const hasActiveFilters = Boolean(
+    detailChips.length > 0 ||
     filters.query ||
     showTypeChip ||
     filters.category ||
@@ -127,7 +137,11 @@ export function PromotionFilterPanel({
     >
       <div className="space-y-1">
         <p className="text-sm font-semibold tracking-tight">Refine what you see</p>
-        <p className="text-xs leading-5 text-muted-foreground">{INTRO[activeTab]}</p>
+        <p className="text-xs leading-5 text-muted-foreground">
+          {activeTab === "tourism" && filters.subcategory
+            ? "Filter by category, location and details."
+            : INTRO[activeTab]}
+        </p>
       </div>
 
       <div className="space-y-4">
@@ -266,6 +280,17 @@ export function PromotionFilterPanel({
             </select>
           </div>
         )}
+
+        {activeTab !== "all" && (
+          <TourismEventDetailFilters
+            section={activeTab}
+            category={filters.subcategory}
+            values={details}
+            onChange={onDetailChange}
+            idPrefix={idPrefix}
+            className={selectClassName}
+          />
+        )}
       </div>
 
       {hasActiveFilters && (
@@ -373,6 +398,20 @@ export function PromotionFilterPanel({
               </button>
             </Badge>
           )}
+
+          {detailChips.map((chip) => (
+            <Badge key={chip.key} variant="secondary" className="gap-1">
+              {chip.label}
+              <button
+                type="button"
+                className={chipRemoveClassName}
+                aria-label={`Remove ${chip.label} filter`}
+                onClick={() => onDetailChange(chip.field, chip.next)}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
 
           <Button variant="ghost" size="sm" className="h-9 px-2 text-xs" onClick={onClearAll}>
             Clear all
