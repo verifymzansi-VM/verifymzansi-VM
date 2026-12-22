@@ -99,7 +99,7 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Detail filters for tourism and events, 22 December 2026
 
-`20261222060000_tourism_event_detail_filters.sql` is pending (see the applied
+`20261222060000_tourism_event_detail_filters.sql` is applied (see the applied
 register). One replaced body, `internal.search_posts(jsonb)`; no command,
 argument, table, grant or result shape changes (expand only).
 
@@ -11001,7 +11001,13 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   log. On 22 December the read-only preflight read "already applied" with no
   problem rows, and the production fingerprint matched the full replay (except
   the known schema grant difference).
-- `20261222060000_tourism_event_detail_filters.sql`: pending; apply-first after
-  owner approval
+- `20261222060000_tourism_event_detail_filters.sql`: applied 2026-12-22 07:41
+  UTC; apply-first, owner-approved, before PR #592 merged (07:59 UTC); whole
+  file run in one transaction through the Supabase connector (execute_sql), with
+  an extra md5 check of the stored body before commit; read-only preflight
+  before: `update not applied; live tourism and event posts: 7`; after:
+  internal.search_posts md5 189e27da5609c606b7b6c0eb9d968cbe and grants
+  unchanged; production fingerprint after it (fingerprint.sql, read-only)
+  matched the full replay (except the known schema grant difference)
 
 <!-- applied-register:end -->
