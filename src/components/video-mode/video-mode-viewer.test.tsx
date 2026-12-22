@@ -183,8 +183,28 @@ describe("Video mode auto-hide", () => {
     const names = Array.from(nav.querySelectorAll("button")).map((button) =>
       button.getAttribute("aria-label")
     );
-    expect(names[0]).toMatch(/^Tourism and events/);
-    expect(names.slice(1)).toEqual(["Business", "Market", "Province and filters"]);
+    expect(names).toEqual(["Tourism", "Events", "Business", "Market", "Province and filters"]);
+  });
+
+  it("follows the post on screen when tourism and events are mixed, and remembers it", async () => {
+    const event = buildFixtureSlides().find((slide) => slide.kind === "event")!;
+    window.history.replaceState(null, "", "/video-mode");
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(() => {}));
+    render(
+      <VideoModeViewer
+        initialBrowse={defaultBrowse("tourism")}
+        start={{ refs: [encodeRef(slideRef(event))], terminal: "exhausted", slide: event }}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(screen.getByRole("button", { name: "Events" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Tourism" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(window.localStorage.getItem("vm:video:vertical")).toBe("events");
   });
 });
 

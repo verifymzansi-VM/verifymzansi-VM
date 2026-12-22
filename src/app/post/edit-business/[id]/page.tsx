@@ -9,6 +9,7 @@ import {
   selectedContacts,
 } from "@/components/post/business-contact-fields";
 import { PostSelect } from "@/components/post/post-select";
+import { TourismCategoryOptions } from "@/components/shared/tourism-category-options";
 import { BusinessHoursFields } from "@/components/post/business-hours-fields";
 import { BusinessVisitFields } from "@/components/post/business-visit-fields";
 import { MediaLimitsLine } from "@/components/post/media-limits-line";
@@ -1091,11 +1092,15 @@ export default function EditBusinessPage() {
                           }}
                         >
                           <option value="">Select a category</option>
-                          {subcats.map((sub) => (
-                            <option key={sub.value} value={sub.value}>
-                              {sub.label}
-                            </option>
-                          ))}
+                          {category === "tourism_hospitality" ? (
+                            <TourismCategoryOptions />
+                          ) : (
+                            subcats.map((sub) => (
+                              <option key={sub.value} value={sub.value}>
+                                {sub.label}
+                              </option>
+                            ))
+                          )}
                         </PostSelect>
                       </div>
                     );

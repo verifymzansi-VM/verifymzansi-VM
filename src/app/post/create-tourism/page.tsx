@@ -12,6 +12,7 @@ import {
   socialShareOffered,
 } from "@/lib/social-share";
 import { PostSelect } from "@/components/post/post-select";
+import { TourismCategoryOptions } from "@/components/shared/tourism-category-options";
 import { EventDateFields } from "@/components/post/event-date-fields";
 import { ticketTierProblem } from "@/lib/forms/promotion-form";
 import { eventEndIso, eventTimeToIso } from "@/lib/forms/event-time";
@@ -2369,36 +2370,7 @@ function CreateTourismContent() {
                           aria-label="Tourism category"
                         >
                           <option value="">Select a category...</option>
-                          {[
-                            [
-                              "Accommodation",
-                              [
-                                "hotel_resort",
-                                "guest_house_bnb",
-                                "lodge_game_lodge",
-                                "backpackers_hostel",
-                                "self_catering",
-                                "campground_caravan",
-                              ],
-                            ],
-                            [
-                              "Tours & Experiences",
-                              ["tour_operator", "safari_wildlife", "adventure_activities"],
-                            ],
-                            ["Attractions", ["cultural_heritage", "tourist_attraction"]],
-                            ["Travel Services", ["travel_agency", "car_rental_tourism"]],
-                            ["Wellness Retreats", ["spa_wellness_retreat"]],
-                          ].map(([label, values]) => (
-                            <optgroup key={label as string} label={label as string}>
-                              {TOURISM_SUBCATEGORIES.filter((s) =>
-                                (values as string[]).includes(s.value)
-                              ).map((s) => (
-                                <option key={s.value} value={s.value}>
-                                  {s.label}
-                                </option>
-                              ))}
-                            </optgroup>
-                          ))}
+                          <TourismCategoryOptions />
                         </PostSelect>
                         {fieldErrors.subcategory && (
                           <p className="inline-form-error">{fieldErrors.subcategory}</p>

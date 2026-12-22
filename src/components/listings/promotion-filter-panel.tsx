@@ -1,7 +1,8 @@
 "use client";
 
-import { Building2, Calendar, X } from "lucide-react";
+import { Building2, Calendar, CalendarDays, TreePalm, X } from "lucide-react";
 import { SponsorFilterSelect } from "@/components/listings/sponsor-filter-select";
+import { TourismCategoryOptions } from "@/components/shared/tourism-category-options";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -33,10 +34,13 @@ export interface PromotionFilterState {
 }
 
 export interface PromotionFilterCallbacks {
+  /** The first question: tourism or events. It opens that tab, which unlocks its categories. */
+  onSectionChange: (value: "tourism" | "events") => void;
   onTypeChange: (value: PromotionFilterType | undefined) => void;
   onCategoryChange: (value: BusinessCategory | undefined) => void;
   onEventTypeChange: (value: string | undefined) => void;
   onSubcategoryChange: (value: string | undefined) => void;
+  /** Also clears the city, which belongs to the province. */
   onProvinceChange: (value: string | undefined) => void;
   onCityChange: (value: string | undefined) => void;
   onEventStateChange: (value: PromotionEventState | undefined) => void;
@@ -61,6 +65,17 @@ interface PromotionFilterPanelProps extends PromotionFilterCallbacks {
 const chipRemoveClassName =
   "-my-1 -mr-1.5 inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+const SECTIONS = [
+  { value: "tourism", label: "Tourism", icon: TreePalm },
+  { value: "events", label: "Events", icon: CalendarDays },
+] as const;
+
+const INTRO = {
+  all: "Choose Tourism or Events first, then a category and a place.",
+  tourism: "Filter by category and location.",
+  events: "Filter by category, location and event timing.",
+} as const;
+
 const selectClassName =
   "flex h-10 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-foreground";
 
@@ -69,6 +84,7 @@ export function PromotionFilterPanel({
   activeTab,
   cities,
   businessMap,
+  onSectionChange,
   onTypeChange,
   onCategoryChange: _onCategoryChange,
   onEventTypeChange,
@@ -111,15 +127,41 @@ export function PromotionFilterPanel({
     >
       <div className="space-y-1">
         <p className="text-sm font-semibold tracking-tight">Refine what you see</p>
-        <p className="text-xs leading-5 text-muted-foreground">
-          Filter by category, location, and event timing.
-        </p>
+        <p className="text-xs leading-5 text-muted-foreground">{INTRO[activeTab]}</p>
       </div>
 
       <div className="space-y-4">
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-medium leading-none">What are you looking for?</legend>
+          <div className="grid grid-cols-2 gap-2 pt-1.5">
+            {SECTIONS.map(({ value, label, icon: Icon }) => (
+              <label
+                key={value}
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
+                  activeTab === value
+                    ? "border-primary/40 bg-primary/10 text-link dark:border-primary/60 dark:bg-muted"
+                    : "border-input text-foreground hover:bg-muted/60"
+                )}
+              >
+                <input
+                  type="radio"
+                  name={`promotion-filters-${mode}-section`}
+                  value={value}
+                  checked={activeTab === value}
+                  onChange={() => onSectionChange(value)}
+                  className="sr-only"
+                />
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         {activeTab === "tourism" ? (
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId("subcategory")}>Category</Label>
+            <Label htmlFor={fieldId("subcategory")}>Tourism category</Label>
             <select
               id={fieldId("subcategory")}
               className={selectClassName}
@@ -127,23 +169,19 @@ export function PromotionFilterPanel({
               onChange={(event) => onSubcategoryChange(event.target.value || undefined)}
             >
               <option value="">All categories</option>
-              {TOURISM_SUBCATEGORIES.map((sub) => (
-                <option key={sub.value} value={sub.value}>
-                  {sub.label}
-                </option>
-              ))}
+              <TourismCategoryOptions />
             </select>
           </div>
         ) : activeTab === "events" ? (
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId("event-type")}>Event type</Label>
+            <Label htmlFor={fieldId("event-type")}>Event category</Label>
             <select
               id={fieldId("event-type")}
               className={selectClassName}
               value={filters.eventType || ""}
               onChange={(event) => onEventTypeChange(event.target.value || undefined)}
             >
-              <option value="">All event types</option>
+              <option value="">All categories</option>
               {EVENT_TYPES.map((et) => (
                 <option key={et.value} value={et.value}>
                   {et.label}
@@ -151,7 +189,14 @@ export function PromotionFilterPanel({
               ))}
             </select>
           </div>
-        ) : null}
+        ) : (
+          <div className="space-y-1.5">
+            <Label htmlFor={fieldId("category")}>Category</Label>
+            <select id={fieldId("category")} className={selectClassName} disabled>
+              <option>Choose Tourism or Events first</option>
+            </select>
+          </div>
+        )}
 
         <div className={cn("gap-3", mode === "mobile" ? "grid grid-cols-2" : "space-y-4")}>
           <div className="space-y-1.5">
@@ -290,10 +335,7 @@ export function PromotionFilterPanel({
                 type="button"
                 className={chipRemoveClassName}
                 aria-label="Remove promotion location filter"
-                onClick={() => {
-                  onProvinceChange(undefined);
-                  onCityChange(undefined);
-                }}
+                onClick={() => onProvinceChange(undefined)}
               >
                 <X className="h-3 w-3" />
               </button>

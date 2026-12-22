@@ -11,8 +11,24 @@ import { ImmersiveActionRail } from "@/components/immersive/immersive-action-rai
 import { SlideHeadline, SlideSections } from "@/components/immersive/immersive-panels";
 import { ImmersiveStage, type MediaChangeCause } from "@/components/immersive/immersive-stage";
 import { ImmersiveTopBar } from "@/components/immersive/immersive-top-bar";
-import { defaultBrowse, describeBrowse, type FeedBrowse } from "@/lib/feed/browse";
-import { AREA_ORDER, nextArea, rolloverBrowse, rolloverCue } from "@/lib/feed/rollover";
+import {
+  AREA_LABELS,
+  areaBrowse,
+  areaOfBrowse,
+  areaOfSlide,
+  clearedBrowse,
+  describeBrowse,
+  type FeedArea,
+  type FeedBrowse,
+} from "@/lib/feed/browse";
+import { listHrefForBrowse } from "@/lib/feed/video-mode";
+import {
+  AREA_ORDER,
+  nextArea,
+  rolloverBrowse,
+  rolloverCue,
+  rolloverStart,
+} from "@/lib/feed/rollover";
 import { useFeedSequence, type FeedItem } from "@/components/immersive/use-feed-sequence";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDataSaver } from "@/hooks/use-data-saver";
@@ -20,7 +36,7 @@ import { useVideoSource, useVideoSourceHydrated } from "@/hooks/use-video-source
 import { prefetchVideoStart } from "@/lib/media/video-prefetch";
 import { setBoundedRecord } from "@/lib/feed/slides-client";
 import { useDwellView } from "@/components/immersive/use-dwell-view";
-import type { FeedSlide, FeedVertical } from "@/lib/feed/types";
+import type { FeedSlide } from "@/lib/feed/types";
 import { cn } from "@/lib/utils";
 import { VIEWER_CHECK_EVENT } from "@/lib/engagement";
 import { leaveFullscreen } from "@/lib/utils/fullscreen";
@@ -44,12 +60,6 @@ function subscribeLayout(update: () => void) {
 function layoutSnapshot() {
   return window.matchMedia(SPLIT_QUERY).matches ? ("split" as const) : ("tabs" as const);
 }
-
-const VERTICAL_HOME: Record<FeedVertical, { href: string; label: string }> = {
-  market: { href: "/mzansi-market", label: "Mzansi Market" },
-  business: { href: "/mzansi-business", label: "Mzansi Business" },
-  tourism: { href: "/tourism-events", label: "Tourism & Events" },
-};
 
 // Dialogs that are closing keep their node for the exit animation; only open ones block.
 const BLOCKING_LAYER =
@@ -397,7 +407,7 @@ function EmptyBrowse({
   busy: boolean;
   onBrowse: (browse: FeedBrowse) => void;
 }) {
-  const cleared = defaultBrowse(browse.vertical, browse.province);
+  const cleared = clearedBrowse(browse);
   const filtered = describeBrowse(browse) !== describeBrowse(cleared);
   return (
     <div className="absolute bottom-0 left-[72px] right-0 top-0 z-[2] flex items-center justify-center px-6">
@@ -492,9 +502,9 @@ function ViewerContent({
   const position = onEnd ? postItems.length : activeIndex;
   const activeItem = postItems[activeIndex];
   const activeSlide = activeItem?.slide;
-  const home = VERTICAL_HOME[(activeSlide ?? initialSlide).vertical];
-  const backHref = feed.returnUrl ?? home.href;
-  const backLabel = feed.returnUrl ? feed.sourceLabel || "the list" : home.label;
+  const shownArea = areaOfSlide(activeSlide ?? initialSlide);
+  const backHref = feed.returnUrl ?? listHrefForBrowse(areaBrowse(shownArea));
+  const backLabel = feed.returnUrl ? feed.sourceLabel || "the list" : AREA_LABELS[shownArea];
   const announcement =
     emptyBrowse && feed.browse
       ? `Nothing here yet. No posts match ${describeBrowse(feed.browse)}.`
@@ -564,7 +574,7 @@ function ViewerContent({
   const [browseError, setBrowseError] = useState(false);
   const [cue, setCue] = useState<{ text: string; key: number } | null>(null);
   // Each area's filters from earlier in this visit come back when the visitor returns to it.
-  const areaMemory = useRef<Partial<Record<FeedVertical, FeedBrowse>>>({});
+  const areaMemory = useRef<Partial<Record<FeedArea, FeedBrowse>>>({});
   const rolling = useRef(false);
   // The design preview has no feed to move into, so it keeps its end slide.
   const canRoll = !preview && postItems.length > 0;
@@ -572,11 +582,12 @@ function ViewerContent({
     async (direction: 1 | -1) => {
       if (rolling.current) return;
       rolling.current = true;
-      const from = feed.browse ?? defaultBrowse((activeSlide ?? initialSlide).vertical);
-      areaMemory.current[from.vertical] = from;
-      let target = from.vertical;
+      const from = feed.browse ?? areaBrowse(shownArea);
+      const fromArea = areaOfBrowse(from);
+      if (fromArea) areaMemory.current[fromArea] = from;
+      let target = rolloverStart(from, direction);
       try {
-        // The other two areas, then this one again from the top: a loop.
+        // The other areas, then this one again from the top: a loop.
         for (let step = 0; step < AREA_ORDER.length; step += 1) {
           target = nextArea(target, direction);
           const next = rolloverBrowse(from, target, areaMemory.current[target]);
@@ -595,14 +606,16 @@ function ViewerContent({
               ? { id: result.firstId, index: 0 }
               : { id: result.lastId, index: Math.max(0, result.count - 1) }
           );
-          if (next.vertical !== from.vertical) setCue({ text: rolloverCue(next), key: Date.now() });
+          if (target !== fromArea) {
+            setCue({ text: rolloverCue(target, next.province), key: Date.now() });
+          }
           return;
         }
       } finally {
         rolling.current = false;
       }
     },
-    [activeSlide, feed, initialSlide]
+    [feed, shownArea]
   );
   useEffect(() => {
     if (!cue) return;
@@ -650,7 +663,7 @@ function ViewerContent({
       ) {
         window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
       }
-      document.title = `${activeSlide.title} | ${VERTICAL_HOME[activeSlide.vertical].label} | VerifyMzansi`;
+      document.title = `${activeSlide.title} | ${AREA_LABELS[areaOfSlide(activeSlide)]} | VerifyMzansi`;
       onActiveHrefChange?.(activeSlide.href);
     }, 250);
     return () => window.clearTimeout(timer);
@@ -684,7 +697,6 @@ function ViewerContent({
 
   /* ── Leaving ── */
   const close = useCallback(() => {
-    const target = feed.returnUrl ?? home.href;
     let cameFromSource = false;
     try {
       const referrer = document.referrer ? new URL(document.referrer) : null;
@@ -696,8 +708,8 @@ function ViewerContent({
       cameFromSource = false;
     }
     if (cameFromSource && window.history.length > 1) router.back();
-    else router.push(target);
-  }, [feed.returnUrl, home.href, router]);
+    else router.push(backHref);
+  }, [backHref, feed.returnUrl, router]);
 
   /* ── A "not a robot" check that needs a click sits outside the viewer: leave
      full screen so it shows and Tab can reach it ── */
@@ -831,7 +843,7 @@ function ViewerContent({
       />
       <ImmersiveTopBar
         browse={feed.browse}
-        activeVertical={(activeSlide ?? initialSlide).vertical}
+        activeArea={shownArea}
         sourceLabel={feed.sourceLabel}
         busy={browseBusy}
         error={browseError}

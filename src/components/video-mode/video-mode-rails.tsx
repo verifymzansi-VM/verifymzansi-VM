@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Building2,
   CalendarCheck,
+  CalendarDays,
   Check,
   ChevronRight,
   Eye,
@@ -41,9 +42,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import type { TourismKind } from "@/lib/feed/browse";
+import type { FeedArea } from "@/lib/feed/browse";
 import { AREA_ORDER, AREA_SHORT_LABELS } from "@/lib/feed/rollover";
-import type { FeedMainAction, FeedSlide, FeedVertical } from "@/lib/feed/types";
+import type { FeedMainAction, FeedSlide } from "@/lib/feed/types";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { primaryContact } from "@/lib/feed/primary-contact";
@@ -68,30 +69,22 @@ const VM_DIALOG_SHEET =
 
 /* ─────────────────────────── Left: sections and filter ─────────────────────────── */
 
-export const SECTION_ICONS: Record<FeedVertical, typeof ShoppingBag> = {
+export const SECTION_ICONS: Record<FeedArea, typeof ShoppingBag> = {
   market: ShoppingBag,
   business: Building2,
   tourism: TreePalm,
-};
-
-const TOURISM_LABELS: Record<TourismKind, string> = {
-  all: "Tourism",
-  stays: "Stays",
-  events: "Events",
+  events: CalendarDays,
 };
 
 export function SectionRail({
-  vertical,
-  tourismKind,
+  area,
   busy,
   onSelect,
   filter,
 }: {
-  vertical: FeedVertical;
-  tourismKind: TourismKind;
-  busy: FeedVertical | null;
-  /** Choosing the section already shown opens its options (Tourism: all, stays, events). */
-  onSelect: (vertical: FeedVertical) => void;
+  area: FeedArea;
+  busy: FeedArea | null;
+  onSelect: (area: FeedArea) => void;
   /** The province and filters button, under the sections. */
   filter?: ReactNode;
 }) {
@@ -101,8 +94,7 @@ export function SectionRail({
       {AREA_ORDER.map((value) => {
         const Icon = SECTION_ICONS[value];
         const label = AREA_SHORT_LABELS[value];
-        const selected = value === vertical;
-        const shown = value === "tourism" && selected ? TOURISM_LABELS[tourismKind] : label;
+        const selected = value === area;
         return (
           <button
             key={value}
@@ -110,13 +102,7 @@ export function SectionRail({
             onClick={() => onSelect(value)}
             disabled={busy !== null}
             aria-pressed={selected}
-            aria-label={
-              value === "tourism"
-                ? selected
-                  ? `Tourism and events: showing ${TOURISM_LABELS[tourismKind].toLowerCase()}. Choose what to show`
-                  : "Tourism and events"
-                : label
-            }
+            aria-label={label}
             className={cn(
               "flex min-h-11 w-11 flex-col items-center justify-center gap-1 rounded-2xl py-1.5",
               FOCUS
@@ -136,7 +122,7 @@ export function SectionRail({
             </span>
             {selected ? (
               <span className={RAIL_TEXT} aria-hidden="true">
-                {shown}
+                {label}
               </span>
             ) : null}
           </button>
