@@ -431,7 +431,7 @@ function ActiveVideo({
     : normalizedPoster;
 
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-0" data-video-mode-player="">
       <PostVideo
         key={attempt}
         ref={videoRef}
