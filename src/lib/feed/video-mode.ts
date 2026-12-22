@@ -1,4 +1,10 @@
-import { defaultBrowse, parseBrowse, serializeBrowse, type FeedBrowse } from "@/lib/feed/browse";
+import {
+  defaultBrowse,
+  parseBrowse,
+  serializeBrowse,
+  type FeedArea,
+  type FeedBrowse,
+} from "@/lib/feed/browse";
 import type { FeedVertical } from "@/lib/feed/types";
 
 /**
@@ -8,7 +14,7 @@ import type { FeedVertical } from "@/lib/feed/types";
  */
 const VIDEO_MODE_PATH = "/video-mode";
 
-const REMEMBERED_VERTICAL_KEY = "vm:video:vertical";
+const REMEMBERED_AREA_KEY = "vm:video:vertical";
 
 const LIST_PATHS: Record<FeedVertical, string> = {
   market: "/mzansi-market",
@@ -49,12 +55,17 @@ export function browseFromListUrl(pathname: string, search: URLSearchParams): Fe
     const events =
       pathname.startsWith("/promotions/events") ||
       search.get("tab") === "events" ||
-      search.get("type") === "event";
+      search.get("type") === "event" ||
+      // A link with only an event category opens the list's Events tab too.
+      (Boolean(search.get("event_type")) &&
+        search.get("tab") !== "tourism" &&
+        !search.get("subcategory"));
     if (events) {
       candidates.push(["kind", "events"], ["eventType", search.get("event_type")]);
     } else {
-      if (search.get("tab") === "tourism") candidates.push(["kind", "stays"]);
-      candidates.push(["category", search.get("subcategory")]);
+      const subcategory = search.get("subcategory");
+      if (search.get("tab") === "tourism" || subcategory) candidates.push(["kind", "stays"]);
+      candidates.push(["category", subcategory]);
     }
   }
 
@@ -96,22 +107,22 @@ export function listHrefForBrowse(browse: FeedBrowse) {
   return query ? `${LIST_PATHS[browse.vertical]}?${query}` : LIST_PATHS[browse.vertical];
 }
 
-function isVertical(value: unknown): value is FeedVertical {
-  return value === "market" || value === "business" || value === "tourism";
+function isArea(value: unknown): value is FeedArea {
+  return value === "market" || value === "business" || value === "tourism" || value === "events";
 }
 
-export function readRememberedVertical(): FeedVertical {
+export function readRememberedArea(): FeedArea {
   try {
-    const value = window.localStorage.getItem(REMEMBERED_VERTICAL_KEY);
-    return isVertical(value) ? value : "market";
+    const value = window.localStorage.getItem(REMEMBERED_AREA_KEY);
+    return isArea(value) ? value : "market";
   } catch {
     return "market";
   }
 }
 
-export function rememberVertical(vertical: FeedVertical) {
+export function rememberArea(area: FeedArea) {
   try {
-    window.localStorage.setItem(REMEMBERED_VERTICAL_KEY, vertical);
+    window.localStorage.setItem(REMEMBERED_AREA_KEY, area);
   } catch {
     // Private mode or blocked storage: Market stays the default.
   }

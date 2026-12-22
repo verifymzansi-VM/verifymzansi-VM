@@ -3,7 +3,7 @@
  */
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PromotionsExplorer } from "./client";
 
 const {
@@ -77,7 +77,15 @@ vi.mock("@/components/layout", () => ({
 }));
 
 vi.mock("@/components/listings/promotion-filter-panel", () => ({
-  PromotionFilterPanel: () => <div data-testid="promotion-filter-panel" />,
+  PromotionFilterPanel: ({
+    onProvinceChange,
+  }: {
+    onProvinceChange: (value: string | undefined) => void;
+  }) => (
+    <button data-testid="promotion-filter-panel" onClick={() => onProvinceChange("Limpopo")}>
+      Limpopo
+    </button>
+  ),
 }));
 
 vi.mock("@/components/listings/promotion-filter-drawer", () => ({
@@ -254,18 +262,87 @@ describe("PromotionsExplorer", () => {
     expect(replaceMock).toHaveBeenCalledWith("/tourism-events", expect.anything());
   });
 
-  it("highlights the Events tab as a visible discovery option when it is not selected", async () => {
+  it.each([
+    ["", "All"],
+    ["tab=tourism", "Tourism"],
+    ["tab=events&type=event", "Events"],
+  ])("colours only the chosen tab (%s)", async (query, chosen) => {
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams(query) as ReturnType<typeof useSearchParamsMock>
+    );
     render(<PromotionsExplorer />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalled();
+    for (const tab of screen.getAllByRole("tab")) {
+      if (tab.textContent?.trim() === chosen) expect(tab).not.toHaveClass("border-transparent");
+      else expect(tab).toHaveClass("border-transparent", "text-muted-foreground");
+    }
+  });
+
+  it.each([
+    ["subcategory=guest_house_bnb", "Tourism", "subcategory=guest_house_bnb"],
+    ["event_type=food_wine", "Events", "event_type=food_wine"],
+  ])("opens the category's own tab for a link without one (%s)", async (query, tab, sent) => {
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams(query) as ReturnType<typeof useSearchParamsMock>
+    );
+    render(<PromotionsExplorer />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    expect(fetchMock.mock.calls[0][0]).toContain(sent);
+    expect(screen.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps the search, sponsor and place but not the category when the tab changes", async () => {
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams(
+        "tab=tourism&subcategory=hotel_resort&q=braai&org=seda&province=Gauteng&city=Pretoria"
+      ) as ReturnType<typeof useSearchParamsMock>
+    );
+    render(<PromotionsExplorer />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    expect(replaceMock).toHaveBeenCalledWith(
+      "/tourism-events?tab=events&type=event&q=braai&org=seda&province=Gauteng&city=Pretoria",
+      expect.anything()
+    );
+  });
+
+  it("shows a choice at once and builds the next one on it while the address is still changing", async () => {
+    // Like Next's router: the new address suspends the transition until it is ready.
+    let arrive = () => {};
+    let setAddress: (next: Promise<URLSearchParams>) => void = () => {};
+    useSearchParamsMock.mockImplementation(() => {
+      const [address, set] = React.useState<URLSearchParams | Promise<URLSearchParams>>(
+        () => new URLSearchParams()
+      );
+      setAddress = set;
+      return address instanceof Promise ? React.use(address) : address;
     });
+    replaceMock.mockImplementation((href: string) => {
+      const next = new URL(href, "https://example.test").searchParams;
+      setAddress(
+        new Promise((resolve) => {
+          arrive = () => resolve(next);
+        })
+      );
+    });
+    render(<PromotionsExplorer />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
-    const eventsTab = screen.getByRole("tab", { name: /Events/i });
+    fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    expect(screen.getByRole("tab", { name: "Events" })).toHaveAttribute("aria-selected", "true");
 
-    expect(eventsTab).toHaveClass("border-amber-300");
-    expect(eventsTab).toHaveClass("bg-amber-50");
-    expect(eventsTab).toHaveClass("text-amber-800");
+    fireEvent.click(screen.getByTestId("promotion-filter-panel"));
+    expect(replaceMock).toHaveBeenLastCalledWith(
+      "/tourism-events?tab=events&type=event&province=Limpopo",
+      expect.anything()
+    );
+
+    await act(async () => arrive());
+    expect(screen.getByRole("tab", { name: "Events" })).toHaveAttribute("aria-selected", "true");
+    expect(fetchMock.mock.lastCall?.[0]).toContain("province=Limpopo");
   });
 
   it("gives the selected Events tab dark text on its amber fill (contrast at least 4.5:1)", async () => {

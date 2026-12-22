@@ -325,14 +325,17 @@ describe("foundationDirectSequence", () => {
   });
 
   it.each([
-    [{ kind: "listing", area: "market" }, "l", ["market"]],
-    [{ kind: "business", area: "business" }, "b", ["business"]],
-    [{ kind: "event", area: "tourism_events" }, "t", ["tourism_events", "tourism_events"]],
-  ] as const)("continues a %o in its own section", async (post, kind, areas) => {
+    [{ kind: "listing", area: "market" }, "l", ["market"], undefined],
+    [{ kind: "business", area: "business" }, "b", ["business"], undefined],
+    [{ kind: "event", area: "tourism_events" }, "t", ["tourism_events"], "events"],
+    [{ kind: "business", area: "tourism_events" }, "t", ["tourism_events"], "tourism_hospitality"],
+  ] as const)("continues a %o in its own section", async (post, kind, areas, category) => {
     vi.mocked(readFoundationPublicPost).mockResolvedValueOnce(detail(post) as never);
     vi.mocked(searchFoundationPostIds).mockResolvedValue({ ids: [], total: 0 });
     await foundationDirectSequence({ kind, id: uuid(8) });
     expect(requests().map((request) => request.area)).toEqual(areas);
+    // An event is followed by events only, a stay or place by tourism only.
+    expect(requests()[0]!.category).toBe(category);
     // Recommended is the database's own order (no sort sent).
     expect(requests()[0]!.sort).toBeUndefined();
   });

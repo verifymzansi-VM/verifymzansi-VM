@@ -1,12 +1,14 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { TOURISM_CATEGORY_GROUPS, TOURISM_SUBCATEGORIES } from "@/lib/constants/categories";
 import { PromotionFilterPanel, type PromotionFilterState } from "./promotion-filter-panel";
 
 function renderPanel(
   filters: PromotionFilterState = {},
-  activeTab: "tourism" | "events" = "tourism"
+  activeTab: "all" | "tourism" | "events" = "tourism"
 ) {
   const handlers = {
+    onSectionChange: vi.fn(),
     onTypeChange: vi.fn(),
     onCategoryChange: vi.fn(),
     onSubcategoryChange: vi.fn(),
@@ -65,11 +67,21 @@ describe("PromotionFilterPanel", () => {
 
     expect(screen.getByText("sale")).toBeInTheDocument();
     // type=event is implied by the Events tab, so it is not a removable chip there.
-    expect(screen.queryByText("Events")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /remove promotion type filter/i })
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/fix fast/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /clear all/i }));
     expect(handlers.onClearAll).toHaveBeenCalled();
+  });
+
+  it("removes the whole location in one change, so the province cannot come back", () => {
+    const handlers = renderPanel({ province: "Gauteng", city: "Pretoria" });
+
+    fireEvent.click(screen.getByRole("button", { name: /remove promotion location filter/i }));
+    expect(handlers.onProvinceChange).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(handlers.onCityChange).not.toHaveBeenCalled();
   });
 
   it("does not show filters as active on a fresh Events tab", () => {
@@ -88,14 +100,44 @@ describe("PromotionFilterPanel", () => {
   it("shows subcategory dropdown on tourism tab", () => {
     renderPanel({}, "tourism");
 
-    expect(screen.getByLabelText("Category")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Event type")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Tourism category")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Event category")).not.toBeInTheDocument();
   });
 
   it("shows event type dropdown on events tab", () => {
     renderPanel({}, "events");
 
-    expect(screen.getByLabelText("Event type")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Category")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Event category")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Tourism category")).not.toBeInTheDocument();
+  });
+
+  it("asks for tourism or events before offering a category on the All tab", () => {
+    const handlers = renderPanel({}, "all");
+    const question = screen.getByRole("group", { name: "What are you looking for?" });
+
+    expect(screen.getByLabelText("Category")).toBeDisabled();
+    expect(screen.getByLabelText("Category")).toHaveDisplayValue("Choose Tourism or Events first");
+    for (const radio of within(question).getAllByRole("radio")) expect(radio).not.toBeChecked();
+
+    fireEvent.click(within(question).getByRole("radio", { name: "Events" }));
+    expect(handlers.onSectionChange).toHaveBeenCalledWith("events");
+  });
+
+  it("keeps the question answered and offers every tourism category in the form's groups", () => {
+    renderPanel({}, "tourism");
+
+    expect(screen.getByRole("radio", { name: "Tourism" })).toBeChecked();
+    const select = screen.getByLabelText("Tourism category");
+    expect(Array.from(select.querySelectorAll("optgroup")).map((group) => group.label)).toEqual(
+      TOURISM_CATEGORY_GROUPS.map((group) => group.label)
+    );
+    // A category left out of the groups would vanish from the form and the filters.
+    expect(
+      within(select)
+        .getAllByRole<HTMLOptionElement>("option")
+        .map((option) => option.value)
+        .filter(Boolean)
+        .sort()
+    ).toEqual(TOURISM_SUBCATEGORIES.map((option) => option.value).sort());
   });
 });

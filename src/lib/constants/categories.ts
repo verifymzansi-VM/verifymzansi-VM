@@ -1770,6 +1770,28 @@ export const TOURISM_SUBCATEGORIES: BusinessSubcategoryOption[] = [
   { value: "tourist_attraction", label: "Tourist Attraction / Theme Park" },
 ];
 
+/** The groups the tourism categories are listed under, on the posting form and in every filter. */
+export const TOURISM_CATEGORY_GROUPS: { label: string; values: string[] }[] = [
+  {
+    label: "Accommodation",
+    values: [
+      "hotel_resort",
+      "guest_house_bnb",
+      "lodge_game_lodge",
+      "backpackers_hostel",
+      "self_catering",
+      "campground_caravan",
+    ],
+  },
+  {
+    label: "Tours & Experiences",
+    values: ["tour_operator", "safari_wildlife", "adventure_activities"],
+  },
+  { label: "Attractions", values: ["cultural_heritage", "tourist_attraction"] },
+  { label: "Travel Services", values: ["travel_agency", "car_rental_tourism"] },
+  { label: "Wellness Retreats", values: ["spa_wellness_retreat"] },
+];
+
 export const TOURISM_AMENITIES = [
   "Swimming pool",
   "Free Wi-Fi",
