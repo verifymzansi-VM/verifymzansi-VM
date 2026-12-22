@@ -50,7 +50,6 @@ export const WORKERS = {
     { name: "verifymzansi-retention-cleanup", config: "wrangler.retention-cleanup.toml" },
     { name: "verifymzansi-payment-cleanup", config: "wrangler.payment-cleanup.toml" },
     { name: "verifymzansi-ops-jobs", config: "wrangler.ops-jobs.toml" },
-    { name: "verifymzansi-media-playback", config: "wrangler.media-playback.toml" },
   ],
   staging: [
     { name: "verifymzansi-offload-staging", config: "wrangler.offload.toml", env: "staging" },

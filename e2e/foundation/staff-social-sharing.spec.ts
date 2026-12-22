@@ -124,7 +124,7 @@ test.describe("staff social sharing", () => {
     const download = card.getByRole("link", { name: `Download photo 1 of ${post.title}` });
     const href = await download.getAttribute("href");
     expect(href).toMatch(
-      /^\/api\/admin\/social-sharing\/download\?post=[0-9a-f-]{36}&file=media\/[0-9a-f-]{36}$/
+      /^\/api\/admin\/social-sharing\?post=[0-9a-f-]{36}&file=media\/[0-9a-f-]{36}$/
     );
     const file = await page.request.get(href!);
     expect(file.status()).toBe(200);

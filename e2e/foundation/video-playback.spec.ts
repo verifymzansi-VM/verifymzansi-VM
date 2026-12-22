@@ -246,33 +246,23 @@ test.describe("Video posts", () => {
       const videoPath = `/api/media/serve/${event.video.key}`;
 
       await test.step("the media route answers byte ranges for the video", async () => {
-        // A pasted URL or an unmarked range request is not player playback.
-        expect((await request.get(videoPath)).status()).toBe(403);
-        expect(
-          (await request.get(videoPath, { headers: { Range: "bytes=0-1023" } })).status()
-        ).toBe(403);
-        const player = { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "video" };
-        const part = await request.get(videoPath, {
-          headers: { ...player, Range: "bytes=0-1023" },
-        });
+        const part = await request.get(videoPath, { headers: { Range: "bytes=0-1023" } });
         expect(part.status()).toBe(206);
         expect(part.headers()["content-range"]).toBe(`bytes 0-1023/${size}`);
         expect(part.headers()["accept-ranges"]).toBe("bytes");
         expect(part.headers()["content-type"]).toBe("video/webm");
         expect((await part.body()).length).toBe(1024);
 
-        const tail = await request.get(videoPath, { headers: { ...player, Range: "bytes=-500" } });
+        const tail = await request.get(videoPath, { headers: { Range: "bytes=-500" } });
         expect(tail.status()).toBe(206);
         expect(tail.headers()["content-range"]).toBe(`bytes ${size - 500}-${size - 1}/${size}`);
 
-        const refused = await request.get(videoPath, {
-          headers: { ...player, Range: `bytes=${size}-` },
-        });
+        const refused = await request.get(videoPath, { headers: { Range: `bytes=${size}-` } });
         expect(refused.status()).toBe(416);
         expect(refused.headers()["content-range"]).toBe(`bytes */${size}`);
         expect(refused.headers()["cache-control"]).toBe("private, no-store");
 
-        const whole = await request.get(videoPath, { headers: player });
+        const whole = await request.get(videoPath);
         expect(whole.status()).toBe(200);
         expect(whole.headers()["accept-ranges"]).toBe("bytes");
         expect((await whole.body()).length).toBe(size);

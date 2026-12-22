@@ -12,7 +12,6 @@ import {
   type ByteRangeAnswer,
 } from "@/lib/media/byte-range";
 import { detectMimeFromMagicBytes } from "@/lib/utils/file-validation";
-import { playbackDenied, protectPlayback } from "@/lib/media/playback";
 
 const logger = createLogger("MediaServe");
 
@@ -736,7 +735,14 @@ function applyMediaSecurityHeaders(headers: Headers): void {
 export async function GET(request: NextRequest, context: { params: Promise<{ key: string[] }> }) {
   const segments = (await context.params).key;
   const key = Array.isArray(segments) ? segments.join("/") : "";
-  if (downloadParam(request) !== null) return playbackDenied();
+  // Clean downloads only go through the staff social sharing route, which checks
+  // the client's permission each time.
+  if (downloadParam(request) !== null) {
+    return new NextResponse(null, {
+      status: 403,
+      headers: { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store" },
+    });
+  }
   const canUseEdgeCache =
     !isPlaywrightFoundationCopy() &&
     !request.headers.has("range") &&
@@ -771,13 +777,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
         const headers = new Headers(cached.headers);
         headers.set("X-Media-Edge-Cache", "HIT");
         applyMediaSecurityHeaders(headers);
-        return protectPlayback(
-          request,
-          new NextResponse(cached.body, {
-            status: cached.status,
-            headers,
-          })
-        );
+        return new NextResponse(cached.body, {
+          status: cached.status,
+          headers,
+        });
       }
     } catch {
       // Cache lookup failures fall through transparently to origin.
@@ -799,5 +802,5 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
     putInEdgeCache(edgeCache, cacheKey, response.clone());
     response.headers.set("X-Media-Edge-Cache", "MISS");
   }
-  return protectPlayback(request, response);
+  return response;
 }

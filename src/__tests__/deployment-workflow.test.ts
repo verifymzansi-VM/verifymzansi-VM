@@ -175,7 +175,7 @@ describe("production deployment wiring", () => {
       expect(step["continue-on-error"], step.name).toBeUndefined();
     // Adding a Worker without rollback cover (or dropping one) fails here.
     expect(deployedWorkers(steps.slice(0, health))).toEqual(listed("production"));
-    expect(WORKERS.production).toHaveLength(8);
+    expect(WORKERS.production).toHaveLength(7);
   });
 
   it("gives staging the same cover, and the one rehearsal fails only a manual staging run", () => {

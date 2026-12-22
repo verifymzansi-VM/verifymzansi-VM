@@ -39,7 +39,7 @@ const approved = {
 function download(file = key, headers: Record<string, string> = {}) {
   return GET(
     new NextRequest(
-      "https://verifymzansi.com/api/admin/social-sharing/download?post=" + post + "&file=" + file,
+      "https://verifymzansi.com/api/admin/social-sharing?post=" + post + "&file=" + file,
       { headers }
     )
   );

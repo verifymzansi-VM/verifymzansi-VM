@@ -221,16 +221,9 @@ describe("GET /api/media/serve/[...key]", () => {
         },
       });
 
-    const res = await GET(
-      createRequest({
-        range: "bytes=0-99",
-        "sec-fetch-site": "same-origin",
-        "sec-fetch-dest": "video",
-      }),
-      {
-        params: Promise.resolve({ key: ["media", "listing", "abc", "clip.mp4"] }),
-      }
-    );
+    const res = await GET(createRequest({ range: "bytes=0-99" }), {
+      params: Promise.resolve({ key: ["media", "listing", "abc", "clip.mp4"] }),
+    });
 
     expect(res.status).toBe(206);
     expect(res.headers.get("Content-Range")).toBe("bytes 0-99/1024");
@@ -434,23 +427,6 @@ describe("GET /api/media/serve/[...key]", () => {
       expect(mockSend).not.toHaveBeenCalled();
     }
   );
-
-  it("checks cached videos before sending any bytes", async () => {
-    const cache = {
-      match: vi.fn(async () => new Response("clip", { headers: { "Content-Type": "video/mp4" } })),
-      put: vi.fn(),
-    };
-    vi.stubGlobal("caches", { default: cache });
-    const params = { params: Promise.resolve({ key: ["media", "clip.mp4"] }) };
-    expect((await GET(createRequest(), params)).status).toBe(403);
-    const allowed = await GET(
-      createRequest({ "sec-fetch-site": "same-origin", "sec-fetch-dest": "video" }),
-      params
-    );
-    expect(await allowed.text()).toBe("clip");
-    expect(allowed.headers.get("cache-control")).toContain("no-store");
-    expect(mockSend).not.toHaveBeenCalled();
-  });
 
   describe("Cloudflare Workers edge cache (caches.default)", () => {
     it("caches public 200 photo responses on miss and serves subsequent reads from edge cache without hitting S3", async () => {

@@ -673,13 +673,6 @@ jobs:
             "$RUNNER_TEMP/cloudflare-ops-secrets.json" \
             "$RUNNER_TEMP/cloudflare-monitor-secrets.json"
 
-      - name: Deploy media playback rules
-        id: deploy-media-playback
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec wrangler deploy --config wrangler.media-playback.toml --tag "$DEPLOY_TARGET_SHA"
-
       - name: Post-deploy health check
         id: health-check
         # The live checks through just-deployed Workers retry for a cold start:
@@ -719,8 +712,8 @@ jobs:
         id: rollback
         if: (failure() || cancelled()) && steps.deploy-monitor.outcome != 'skipped'
         # Per Worker a read, the rollback and up to 6 confirming reads 5 s
-        # apart (under 2 min each at 10 s per wrangler call, 8 Workers), 30 s,
-        # then the readiness check again (about 5.3 min): about 20 min. That
+        # apart (under 2 min each at 10 s per wrangler call, 7 Workers), 30 s,
+        # then the readiness check again (about 5.3 min): about 18 min. That
         # assumes typical wrangler calls; each may take up to 120 s, so this is
         # no hard bound. A timeout here may leave Workers half rolled back.
         timeout-minutes: 25

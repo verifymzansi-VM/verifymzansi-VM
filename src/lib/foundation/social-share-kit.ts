@@ -88,7 +88,7 @@ export async function readSocialShareKit(
         position: index + 1,
         href: `${MEDIA_ROUTE}${row.object_key}`,
         objectKey: row.object_key,
-        downloadHref: `/api/admin/social-sharing/download?post=${postId}&file=${row.object_key}`,
+        downloadHref: `/api/admin/social-sharing?post=${postId}&file=${row.object_key}`,
         downloadName,
         width: row.width,
         height: row.height,
