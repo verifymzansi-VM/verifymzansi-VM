@@ -97,6 +97,46 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Detail filters for tourism and events, 22 December 2026
+
+`20261222060000_tourism_event_detail_filters.sql` is pending (see the applied
+register). One replaced body, `internal.search_posts(jsonb)`; no command,
+argument, table, grant or result shape changes (expand only).
+
+Public search accepts one new optional request field, `details`: what a tourism
+business or an event says about itself in the posting form. It needs the
+category `events`, or `tourism_hospitality` with an activity, because each
+activity has its own questions.
+
+- **Tourism.** Highest "from" price and what it is per, guests and bedrooms (at
+  least), room types, meals, amenities, treatments, activities, services,
+  specialities and vehicle types (every option asked for), star grading, tour
+  and visit length, difficulty, and the yes answers pets, guided tours,
+  insurance, and delivery and collection.
+- **Events.** Free or paid entry, highest price (the cheapest entry or ticket
+  price, as the event page shows it), one South African calendar day, age
+  restriction, accessibility (every option asked for), parking, and food and
+  drinks.
+- **Spelling.** Options match in any case: the edit form lets an owner type
+  them.
+- **Blank answers.** An event without an age restriction is for all ages, as the
+  form says. Any other blank answer does not match a filter on it. The answers
+  are already stored (`private.post_presentations`), so nothing is filled in or
+  moved.
+- **Refusals (22023).** Unknown names, malformed values, and `details` without
+  the category it needs. The website checks the option lists; the database
+  checks names, types and sizes.
+- **Privacy.** Every answer is on the public post page already
+  (`internal.public_post_presentation_data`).
+
+**Order: apply-first.** Applying it changes nothing for the live website; the
+website release sends `details` only when a visitor uses a new filter, and such
+a search is refused until it is applied. Read-only preflight:
+`../preflight/20261222060000_tourism_event_detail_filters.check.sql` ("update
+not applied" before, "already applied" after). Rollback: revert the website
+first, then `../rollback/20261222060000_tourism_event_detail_filters.down.sql`.
+Behaviour test: `scripts/test-foundation-tourism-event-detail-filters.mjs`.
+
 ## Admin review reads and take-down, 21 December 2026
 
 Applied before PR #585 merged (see the applied register). Three new staff
@@ -10961,5 +11001,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   log. On 22 December the read-only preflight read "already applied" with no
   problem rows, and the production fingerprint matched the full replay (except
   the known schema grant difference).
+- `20261222060000_tourism_event_detail_filters.sql`: pending; apply-first after
+  owner approval
 
 <!-- applied-register:end -->

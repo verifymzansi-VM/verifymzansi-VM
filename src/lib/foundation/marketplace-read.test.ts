@@ -635,4 +635,58 @@ describe("restored marketplace reads", () => {
       expect(requests.some((request) => "kind" in request)).toBe(false);
     });
   });
+
+  describe("tourism and event detail filters", () => {
+    const sent = async (collection: "businesses" | "promotions", address: string) => {
+      const rpc = vi.fn().mockResolvedValue({ data: page([]), error: null });
+      await readRestoredCollection(apiWith(rpc), collection, new URLSearchParams(address));
+      return rpc.mock.calls[0]![1].p_request;
+    };
+    const STAY = "category=tourism_hospitality&subcategory=hotel_resort";
+
+    it("translates the page's filters into the database's details", async () => {
+      expect(
+        await sent(
+          "businesses",
+          `${STAY}&attr_max_price=1500&attr_price_unit=night&attr_accommodation_types=Suite&attr_sleeps=4&attr_amenities=Parking,Garden&attr_pets_allowed=true`
+        )
+      ).toMatchObject({
+        category: "tourism_hospitality",
+        activity: "hotel_resort",
+        details: {
+          max_price_cents: 150000,
+          price_unit: "night",
+          accommodation_types: ["Suite"],
+          sleeps: 4,
+          amenities: ["Parking", "Garden"],
+          pets_allowed: true,
+        },
+      });
+      expect(
+        await sent("promotions", "attr_entry=paid&attr_max_price=200&attr_event_date=2026-12-24")
+      ).toMatchObject({
+        category: "events",
+        event_state: "all",
+        details: { entry: "paid", max_price_cents: 20000, event_date: "2026-12-24" },
+      });
+      expect(
+        await sent("promotions", "attr_event_date=2026-12-24&event_state=upcoming")
+      ).toMatchObject({ event_state: "upcoming" });
+      expect(await sent("promotions", "attr_entry=free")).toMatchObject({ event_state: "active" });
+      expect(await sent("businesses", STAY)).not.toHaveProperty("details");
+    });
+
+    it("refuses details of another category or section before contacting the backend", async () => {
+      for (const [collection, address] of [
+        ["businesses", "category=tourism_hospitality&attr_sleeps=4"],
+        ["businesses", `${STAY}&attr_vehicle_types=SUV`],
+        ["businesses", `${STAY}&attr_sleeps=lots`],
+        ["businesses", `${STAY}&attr_amenities=Parking,Helipad`],
+        ["promotions", "attr_sleeps=4"],
+        ["promotions", "attr_max_price=200"],
+        ["promotions", "attr_event_date=2026-02-30"],
+      ] as const)
+        await expect(sent(collection, address), address).rejects.toThrow(MarketplaceQueryError);
+    });
+  });
 });

@@ -16,6 +16,42 @@ const cursor = z
 const range = z
   .strictObject({ min: z.number().optional(), max: z.number().optional() })
   .refine((value) => value.min === undefined || value.max === undefined || value.min <= value.max);
+const cents = z.number().int().min(0).max(999999999999);
+const detailChoice = z.string().min(1).max(80);
+const detailOptions = z.array(detailChoice).min(1).max(20);
+const detailMinimum = z.number().int().min(1).max(999);
+const yes = z.literal(true);
+// What a tourism business or an event says about itself in the posting form
+// (20261222060000_tourism_event_detail_filters.sql). The website offers the
+// form's options (src/lib/forms/tourism-event-filters.ts).
+const details = z.strictObject({
+  max_price_cents: cents.optional(),
+  price_unit: detailChoice.optional(),
+  sleeps: detailMinimum.optional(),
+  bedrooms: detailMinimum.optional(),
+  accommodation_types: detailOptions.optional(),
+  meal_options: detailOptions.optional(),
+  amenities: detailOptions.optional(),
+  treatment_types: detailOptions.optional(),
+  activity_types: detailOptions.optional(),
+  services_offered: detailOptions.optional(),
+  specializations: detailOptions.optional(),
+  vehicle_types: detailOptions.optional(),
+  tgcsa_grading: detailChoice.optional(),
+  tour_duration: detailChoice.optional(),
+  difficulty_level: detailChoice.optional(),
+  visit_duration: detailChoice.optional(),
+  pets_allowed: yes.optional(),
+  guided_tours: yes.optional(),
+  insurance_included: yes.optional(),
+  delivery_collection: yes.optional(),
+  entry: z.enum(["free", "paid"]).optional(),
+  event_date: z.iso.date().optional(),
+  age_restriction: detailChoice.optional(),
+  accessibility: detailOptions.optional(),
+  parking_available: yes.optional(),
+  food_drinks_available: yes.optional(),
+});
 const request = z
   .strictObject({
     q: z.string().max(200).optional(),
@@ -27,8 +63,9 @@ const request = z
     city: key.optional(),
     condition: condition.optional(),
     price_mode: priceMode.optional(),
-    min_price_cents: z.number().int().min(0).max(999999999999).optional(),
-    max_price_cents: z.number().int().min(0).max(999999999999).optional(),
+    min_price_cents: cents.optional(),
+    max_price_cents: cents.optional(),
+    details: details.optional(),
     attributes: z
       .record(
         key,
@@ -78,6 +115,12 @@ const request = z
   .refine(
     (value) =>
       !value.attributes || Object.keys(value.attributes).length === 0 || Boolean(value.category)
+  )
+  .refine(
+    (value) =>
+      !value.details ||
+      value.category === "events" ||
+      (value.category === "tourism_hospitality" && Boolean(value.activity))
   )
   .refine(
     (value) =>

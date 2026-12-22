@@ -15,6 +15,7 @@ import {
 } from "./public-post";
 import type { FoundationPublicPostCore } from "./public-post-contract";
 import reference from "../domains/taxonomy/reference.json";
+import { detailSearchRequest } from "../forms/tourism-event-filters";
 import { buildFoundationPostSearch } from "./post-search";
 import { SEARCH_MAX_OFFSET, searchLastPage } from "./search-depth";
 import {
@@ -368,6 +369,16 @@ export function restoredCollectionSearch(
   }
   const activity = params.get("subcategory") || params.get("event_type");
   if (activity) input.activity = activity;
+  // The Tourism & Events page's detail filters (attr_<key>).
+  if (collection === "promotions" || tourism) {
+    const details = detailSearchRequest(
+      collection === "promotions" ? "events" : "tourism",
+      activity || undefined,
+      params
+    );
+    if (details === null) throw new MarketplaceQueryError("Invalid detail filter");
+    if (details) input.details = details;
+  }
   if (collection === "listings") {
     if (params.get("condition")) input.condition = params.get("condition");
     for (const [from, to] of [
@@ -453,7 +464,9 @@ export function restoredCollectionSearch(
   if (sort === "newest") input.sort = "newest";
   if (sort === "price_asc" || sort === "price_desc") input.sort = sort;
   if (collection === "promotions") {
-    input.event_state = params.get("event_state") || "active";
+    // A chosen day shows everything on that day, over or not.
+    const day = (input.details as { event_date?: string } | undefined)?.event_date;
+    input.event_state = params.get("event_state") || (day ? "all" : "active");
     if (params.get("event_order")) input.event_order = params.get("event_order");
   }
   input.offset = (page - 1) * limit;
