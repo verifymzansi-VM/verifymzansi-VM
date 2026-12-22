@@ -19,7 +19,7 @@ function Harness({
       id="amenities"
       label="Amenities"
       hint="Select all."
-      options={options}
+      options={options.map((name) => ({ value: name, label: name }))}
       value={value}
       onChange={(answers) => {
         onChange(answers);
@@ -76,6 +76,28 @@ describe("TickBoxList", () => {
     expect(box("Wine Tours")).not.toBeChecked();
     fireEvent.click(box("Wine Tours"));
     expect(onChange).toHaveBeenLastCalledWith(["Wine Tours"]);
+  });
+
+  it("shows an option's name and saves its value", () => {
+    const save = vi.fn();
+    render(
+      <TickBoxList
+        id="backup"
+        label="Backup"
+        options={[
+          { value: "water_tanks", label: "Water tanks" },
+          { value: "generator", label: "Generator" },
+        ]}
+        value={["water_tanks"]}
+        onChange={save}
+      />
+    );
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(box("Water tanks")).toBeChecked();
+    fireEvent.click(box("Generator"));
+    expect(save).toHaveBeenLastCalledWith(["water_tanks", "generator"]);
+    fireEvent.click(box("Water tanks"));
+    expect(save).toHaveBeenLastCalledWith([]);
   });
 
   it("stops at the number of answers a save keeps", () => {

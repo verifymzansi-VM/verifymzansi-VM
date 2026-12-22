@@ -8,53 +8,63 @@ import {
   TOURISM_TREATMENT_TYPES,
   TOURISM_VEHICLE_TYPES,
 } from "@/lib/constants/categories";
+import { TOURISM_BACKUP_UTILITIES } from "./business-category-details";
 
 export interface TourismChoices {
-  hint: string;
-  options: readonly string[];
+  hint?: string;
+  options: readonly { value: string; label: string }[];
 }
+
+const asOptions = (names: readonly string[]) => names.map((name) => ({ value: name, label: name }));
 
 const CHOICES = new Map<string, TourismChoices>([
   [
     "accommodation_types",
     {
       hint: "Select all accommodation styles you offer.",
-      options: TOURISM_ACCOMMODATION_TYPES,
+      options: asOptions(TOURISM_ACCOMMODATION_TYPES),
     },
   ],
   [
     "meal_options",
     {
       hint: "Tick all meal plans or dining options available to guests.",
-      options: TOURISM_MEAL_OPTIONS,
+      options: asOptions(TOURISM_MEAL_OPTIONS),
     },
   ],
   [
     "treatment_types",
-    { hint: "Select the treatments your spa offers.", options: TOURISM_TREATMENT_TYPES },
+    { hint: "Select the treatments your spa offers.", options: asOptions(TOURISM_TREATMENT_TYPES) },
   ],
   [
     "services_offered",
     {
       hint: "Select all travel services your agency provides.",
-      options: TOURISM_TRAVEL_SERVICES,
+      options: asOptions(TOURISM_TRAVEL_SERVICES),
     },
   ],
   [
     "specializations",
-    { hint: "Select your areas of travel expertise.", options: TOURISM_TRAVEL_SPECIALIZATIONS },
+    {
+      hint: "Select your areas of travel expertise.",
+      options: asOptions(TOURISM_TRAVEL_SPECIALIZATIONS),
+    },
   ],
   [
     "vehicle_types",
-    { hint: "Select all vehicle categories available for hire.", options: TOURISM_VEHICLE_TYPES },
+    {
+      hint: "Select all vehicle categories available for hire.",
+      options: asOptions(TOURISM_VEHICLE_TYPES),
+    },
   ],
   [
     "amenities",
     {
       hint: "Select all facilities and amenities available on site.",
-      options: TOURISM_AMENITIES,
+      options: asOptions(TOURISM_AMENITIES),
     },
   ],
+  ["backup_utilities", { options: TOURISM_BACKUP_UTILITIES }],
 ]);
 
 /**
@@ -66,7 +76,9 @@ export function tourismChoices(field: string, subcategory: string): TourismChoic
   if (field === "activity_types") {
     return {
       hint: "Select the activities included in your offering.",
-      options: TOURISM_ACTIVITY_TYPES[subcategory] ?? Object.values(TOURISM_ACTIVITY_TYPES).flat(),
+      options: asOptions(
+        TOURISM_ACTIVITY_TYPES[subcategory] ?? Object.values(TOURISM_ACTIVITY_TYPES).flat()
+      ),
     };
   }
   return CHOICES.get(field) ?? null;

@@ -555,6 +555,7 @@ describe("EditBusinessPage", () => {
       category_details: {
         amenities: ["free wi-fi", "PARKING", "Free wifi"],
         meal_options: ["Half-board"],
+        backup_utilities: ["inverter_solar"],
       },
     });
     render(<EditBusinessPage />);
@@ -570,6 +571,11 @@ describe("EditBusinessPage", () => {
     // Another tourism category's questions stay hidden.
     expect(screen.queryByRole("group", { name: "Vehicle types" })).toBeNull();
 
+    const backup = within(screen.getByRole("group", { name: "Backup power and water" }));
+    expect(backup.getAllByRole("checkbox")).toHaveLength(4);
+    expect(backup.getByLabelText("Inverter or solar")).toBeChecked();
+    fireEvent.click(backup.getByLabelText("Borehole"));
+
     fireEvent.click(amenities.getByLabelText("Garden"));
     fireEvent.click(amenities.getByLabelText("Parking"));
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
@@ -577,6 +583,7 @@ describe("EditBusinessPage", () => {
     const payload = JSON.parse(fetchMock.mock.calls[1][1].body as string);
     expect(payload.category_details.amenities).toEqual(["free wi-fi", "Free wifi", "Garden"]);
     expect(payload.category_details.meal_options).toEqual(["Half-board"]);
+    expect(payload.category_details.backup_utilities).toEqual(["inverter_solar", "borehole"]);
   });
 
   it("offers the activities of the chosen tour category and keeps the earlier ones", async () => {
