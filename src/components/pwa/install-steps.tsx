@@ -13,15 +13,29 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { chromeIntentUrl, isAndroid } from "@/lib/pwa/install-environment";
+import { chromeIntentUrl, isAndroid, isOtherIOSBrowser } from "@/lib/pwa/install-environment";
 
-type Step = { icon: LucideIcon; text: string };
+type Step = { icon: LucideIcon; text: string; hint?: string };
 
-const IOS_STEPS: Step[] = [
-  { icon: Share, text: "Tap Share" },
-  { icon: SquarePlus, text: "Tap Add to Home Screen" },
-  { icon: Check, text: "Tap Add" },
-];
+// Since iOS 26 Safari keeps Share behind the ••• button; older versions show it
+// in the bar. Chrome and the other iPhone browsers have their own Share button.
+function iosSteps(safari: boolean): Step[] {
+  return [
+    {
+      icon: Share,
+      text: "Tap Share",
+      hint: safari
+        ? "In the bar at the bottom. Can't see it? Tap ••• next to the address first."
+        : "Next to the address, or in your browser's menu.",
+    },
+    {
+      icon: SquarePlus,
+      text: "Tap Add to Home Screen",
+      hint: "Scroll down the list to find it.",
+    },
+    { icon: Check, text: "Tap Add", hint: "Leave Open as Web App on if you see it." },
+  ];
+}
 
 const ANDROID_STEPS: Step[] = [
   { icon: EllipsisVertical, text: "Tap the menu (⋮)" },
@@ -48,14 +62,15 @@ function inAppSteps(android: boolean): Step[] {
 function InstallStepList({ steps }: { steps: Step[] }) {
   return (
     <ol className="space-y-2.5">
-      {steps.map(({ icon: Icon, text }, index) => (
+      {steps.map(({ icon: Icon, text, hint }, index) => (
         <li key={text} className="flex items-center gap-3 text-sm">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-green/10 text-brand-green dark:bg-muted dark:text-link">
             <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
           <span>
             <span className="sr-only">Step {index + 1}: </span>
-            {text}
+            <span className="font-medium">{text}</span>
+            {hint ? <span className="block text-muted-foreground">{hint}</span> : null}
           </span>
         </li>
       ))}
@@ -64,7 +79,8 @@ function InstallStepList({ steps }: { steps: Step[] }) {
 }
 
 export function IOSInstallSteps() {
-  return <InstallStepList steps={IOS_STEPS} />;
+  const safari = typeof navigator === "undefined" || !isOtherIOSBrowser(navigator);
+  return <InstallStepList steps={iosSteps(safari)} />;
 }
 
 /** Manual steps when the browser has not offered its install prompt. */

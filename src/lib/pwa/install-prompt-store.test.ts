@@ -20,6 +20,33 @@ async function loadStore() {
 describe("install prompt store", () => {
   beforeEach(() => {
     (window as unknown as Record<string, unknown>).__vmInstallPrompt = undefined;
+    window.localStorage.clear();
+  });
+
+  it("remembers an install on later visits until the browser offers it again", async () => {
+    const first = await loadStore();
+    first.subscribeInstallPrompt(() => {});
+    window.dispatchEvent(new Event("appinstalled"));
+
+    const later = await loadStore();
+    later.subscribeInstallPrompt(() => {});
+    expect(later.getInstallPromptState().installed).toBe(true);
+
+    window.dispatchEvent(fakePrompt());
+    expect(later.getInstallPromptState().installed).toBe(false);
+    const removed = await loadStore();
+    removed.subscribeInstallPrompt(() => {});
+    expect(removed.getInstallPromptState().installed).toBe(false);
+  });
+
+  it("asks Android Chrome whether the app is already installed", async () => {
+    vi.stubGlobal("navigator", {
+      getInstalledRelatedApps: vi.fn().mockResolvedValue([{ platform: "webapp" }]),
+    });
+    const store = await loadStore();
+    store.subscribeInstallPrompt(() => {});
+    await vi.waitFor(() => expect(store.getInstallPromptState().installed).toBe(true));
+    vi.unstubAllGlobals();
   });
 
   it("picks up an event the inline script caught before the app loaded", async () => {

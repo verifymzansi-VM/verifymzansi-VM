@@ -22,6 +22,11 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "en-ZA",
     dir: "ltr",
     categories: ["shopping", "business", "travel"],
+    // Names this same web app, so Android Chrome can tell us when it is already
+    // installed (getInstalledRelatedApps) and we stop offering it.
+    related_applications: [
+      { platform: "webapp", url: "https://verifymzansi.com/manifest.webmanifest" },
+    ],
     icons: [
       {
         src: `/icons/icon-192.png?${ICON_VERSION}`,

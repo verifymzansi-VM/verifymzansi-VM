@@ -87,3 +87,13 @@ page, wording, contrast and mobile type, ledger group 1019). The owner reviewed
 every screen before and after and approved the change on 14 December 2026. The
 new pictures are the CI run's own output from the pinned Playwright image on
 that pull request's commit.
+
+## Refresh of 23 December 2026 (pull request #599)
+
+Eight 375 px pictures were replaced: home, mzansi-market, mzansi-business,
+tourism-events, post-not-found, pricing, contact and trust-safety. Each now
+shows the "Get the app" card (ledger group 1051): on Home under "Post in 3
+steps", elsewhere at the top of the footer. The owner saw the card on Home, on
+Contact and in the phone menu and approved the design on 23 December 2026. The
+new pictures are the CI run's own output from the pinned Playwright image on
+that pull request's commit `dfc3e0df4`.

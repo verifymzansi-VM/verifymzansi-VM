@@ -73,6 +73,6 @@ describe("InstallPanel", () => {
   it("confirms when already installed", () => {
     standaloneMode = true;
     render(<InstallPanel />);
-    expect(screen.getByRole("heading", { name: "You're using the app" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "You have the app" })).toBeTruthy();
   });
 });
