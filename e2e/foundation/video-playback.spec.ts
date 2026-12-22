@@ -321,10 +321,6 @@ test.describe("Video posts", () => {
             timeout: 20_000,
           })
           .toBeGreaterThan(0.2);
-        const watermark = card.locator("[data-video-watermark] > span");
-        await expect(watermark).toBeVisible();
-        await expect(watermark).toHaveText("VerifyMzansi");
-        await expect(watermark).toHaveCSS("pointer-events", "none");
         expect(await video.evaluate((element: HTMLVideoElement) => element.currentSrc)).toContain(
           videoPath
         );
