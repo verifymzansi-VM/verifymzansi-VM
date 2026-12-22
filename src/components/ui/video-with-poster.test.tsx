@@ -92,4 +92,18 @@ describe("VideoWithPoster", () => {
     expect(video).toHaveAttribute("playsinline");
     expect(video.getAttribute("src")).toBe(`https://media.verifymzansi.com/media/${id}`);
   });
+
+  it("fits the watermark to a video whose details loaded before the page was ready", async () => {
+    const { PostVideo } = await import("@/components/ui/post-video");
+    const width = vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(576);
+    const height = vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(1024);
+    try {
+      const { container } = render(<PostVideo src="https://example.com/video.mp4" />);
+      const mark = container.querySelector<HTMLElement>("[data-video-watermark]");
+      expect(mark?.style.getPropertyValue("--video-ratio")).toBe("0.5625");
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
+    }
+  });
 });
