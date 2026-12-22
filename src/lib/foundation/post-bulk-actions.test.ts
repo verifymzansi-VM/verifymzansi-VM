@@ -49,6 +49,9 @@ describe("spreadsheet upload input (plan B4)", () => {
   });
   it("says why a row did not become a draft", () => {
     expect(postImportRefusal("PT429", null)).toMatch(/drafts/);
+    expect(postImportRefusal("PT409", "posting_terms_changed")).toMatch(/current posting terms/);
+    expect(postImportRefusal("PT409", "posting_terms_required")).toMatch(/current posting terms/);
+    expect(postImportRefusal("PT409", "post_request_changed")).toMatch(/row changed/);
     expect(postImportRefusal("22023", null)).toMatch(/Check this row/);
   });
   it("stages a row without photos as a draft with no media", () => {
