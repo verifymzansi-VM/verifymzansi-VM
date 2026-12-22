@@ -6,6 +6,7 @@ import {
   evaluateWorkerSize,
   parseWranglerUpload,
 } from "./lib/worker-size.mjs";
+import { buildNextConfig } from "./lib/next-config-harness.mjs";
 
 test("reads the compressed size from Wrangler's upload line", () => {
   const output =
@@ -46,4 +47,33 @@ test("the override can only lower the budget", () => {
     () => budgetFromEnvironment({ WORKER_GZIP_BUDGET_BYTES: "9.5MB" }),
     /positive integer/
   );
+});
+
+test("only the Cloudflare build leaves the design previews under /dev out", () => {
+  const swapsOf = (environment) => {
+    const swaps = [];
+    class NormalModuleReplacementPlugin {
+      constructor(pattern, replacement) {
+        swaps.push({ pattern, replacement });
+      }
+    }
+    const config = buildNextConfig({
+      NEXT_PUBLIC_SUPABASE_URL: "https://gntzjtuncsyefujajmjy.supabase.co",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_build_synthetic",
+      ...environment,
+    });
+    config.webpack({ plugins: [] }, { webpack: { NormalModuleReplacementPlugin }, isServer: true });
+    return swaps;
+  };
+  const stub = "./src/lib/dev-page.worker.ts";
+  const [swap] = swapsOf({ NEXT_PRIVATE_STANDALONE: "true" }).filter(
+    (item) => item.replacement === stub
+  );
+  assert.ok(swap.pattern.test("C:\\site\\src\\app\\dev\\immersive\\page.tsx"));
+  assert.ok(swap.pattern.test("/site/src/app/dev/showroom-drag/page.tsx"));
+  assert.ok(!swap.pattern.test("/site/src/app/page.tsx"));
+  assert.ok(!swap.pattern.test("/site/src/app/listing/[id]/page.tsx"));
+  assert.ok(!swap.pattern.test("/site/src/app/dev/immersive/fixtures.ts"));
+  // Browser-test builds keep the real previews.
+  assert.deepEqual(swapsOf({}), []);
 });
