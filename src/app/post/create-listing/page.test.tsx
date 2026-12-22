@@ -1337,6 +1337,59 @@ describe("CreateListingPage", () => {
       expect(localStorage.getItem(`vm-draft:listing:${DRAFT_USER_ID}`)).toBeNull();
     });
 
+    it("typing before the draft question: Continue keeps the typed title, the rest comes back", async () => {
+      seedDraft();
+      render(<CreateListingPage />);
+      fireEvent.change(screen.getByLabelText("Title (Required)"), {
+        target: { value: "Typed early" },
+      });
+      await continueDraft();
+      await waitFor(() =>
+        expect(screen.getByLabelText("Description (Required)")).toHaveValue(
+          "A draft description from last session."
+        )
+      );
+      expect(screen.getByLabelText("Title (Required)")).toHaveValue("Typed early");
+    });
+
+    it("typing before the draft question: Start fresh keeps and saves the typed title", async () => {
+      seedDraft();
+      render(<CreateListingPage />);
+      fireEvent.change(screen.getByLabelText("Title (Required)"), {
+        target: { value: "Typed early" },
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Start fresh" }));
+      const stored = () => localStorage.getItem(`vm-draft:listing:${DRAFT_USER_ID}`);
+      await waitFor(() => expect(stored()).toContain("Typed early"), { timeout: 3000 });
+      expect(stored()).not.toContain("A draft description from last session.");
+    });
+
+    it("saves early typing with no further change, and never an untouched form", async () => {
+      useAuthMock.mockReturnValue({
+        user: { id: DRAFT_USER_ID, email: "draft@test.com" },
+        profile: { location_province: "Gauteng", location_city: "Johannesburg" },
+        isLoading: false,
+      });
+      window.history.replaceState({}, "", "/post/create-listing?category=vehicles");
+      const stored = () => localStorage.getItem(`vm-draft:listing:${DRAFT_USER_ID}`);
+      try {
+        const untouched = render(<CreateListingPage />);
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        });
+        expect(stored()).toBeNull();
+        untouched.unmount();
+
+        render(<CreateListingPage />);
+        fireEvent.change(screen.getByLabelText("Title (Required)"), {
+          target: { value: "Typed early" },
+        });
+        await waitFor(() => expect(stored()).toContain("Typed early"), { timeout: 3000 });
+      } finally {
+        window.history.replaceState({}, "", "/");
+      }
+    });
+
     it("restores an old draft with price 0 and no price choice as Free", async () => {
       seedDraft({ price: "0", negotiable: false, step: 1 });
       render(<CreateListingPage />);
