@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TOURISM_CATEGORY_GROUPS, TOURISM_SUBCATEGORIES } from "@/lib/constants/categories";
 import { PromotionFilterPanel, type PromotionFilterState } from "./promotion-filter-panel";
@@ -18,6 +18,7 @@ function renderPanel(
     onEventStateChange: vi.fn(),
     onClearQuery: vi.fn(),
     onClearAll: vi.fn(),
+    onDetailChange: vi.fn(),
   };
 
   render(
@@ -139,5 +140,78 @@ describe("PromotionFilterPanel", () => {
         .filter(Boolean)
         .sort()
     ).toEqual(TOURISM_SUBCATEGORIES.map((option) => option.value).sort());
+  });
+
+  it("shows the chosen category's own details, and none before a category", () => {
+    renderPanel();
+    expect(screen.queryByRole("group", { name: /details/i })).not.toBeInTheDocument();
+    cleanup();
+
+    renderPanel({ subcategory: "hotel_resort" });
+    const stay = screen.getByRole("group", { name: "Hotel / Resort details" });
+    expect(within(stay).getByLabelText("Room type")).toBeInTheDocument();
+    expect(within(stay).getByLabelText("Number of guests")).toBeInTheDocument();
+    expect(within(stay).queryByLabelText("Vehicle type")).not.toBeInTheDocument();
+    cleanup();
+
+    renderPanel({ subcategory: "car_rental_tourism" });
+    expect(screen.getByLabelText("Vehicle type")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Room type")).not.toBeInTheDocument();
+    cleanup();
+
+    renderPanel({}, "all");
+    expect(screen.queryByRole("group", { name: /details/i })).not.toBeInTheDocument();
+  });
+
+  it("asks the highest event price only for paid entry", () => {
+    const handlers = renderPanel({}, "events");
+    expect(screen.queryByLabelText("Highest entry price")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Entry"), { target: { value: "paid" } });
+    expect(handlers.onDetailChange).toHaveBeenCalledWith("entry", "paid");
+    cleanup();
+
+    renderPanel({ details: { entry: "paid" } }, "events");
+    expect(screen.getByLabelText("Highest entry price")).toBeInTheDocument();
+  });
+
+  it("applies a price when it is finished, a day when it is complete", () => {
+    const handlers = renderPanel({ details: { entry: "paid" } }, "events");
+    const price = screen.getByLabelText("Highest entry price");
+    fireEvent.change(price, { target: { value: "250.75" } });
+    expect(handlers.onDetailChange).not.toHaveBeenCalled();
+    fireEvent.blur(price);
+    expect(handlers.onDetailChange).toHaveBeenLastCalledWith("max_price", "251");
+    fireEvent.change(price, { target: { value: "300" } });
+    fireEvent.keyDown(price, { key: "Enter" });
+    expect(handlers.onDetailChange).toHaveBeenLastCalledWith("max_price", "300");
+
+    handlers.onDetailChange.mockClear();
+    const day = screen.getByLabelText("Event date");
+    expect(day).toHaveAttribute("min", expect.stringMatching(/^20\d{2}-\d{2}-\d{2}$/));
+    // The year is still being typed.
+    fireEvent.change(day, { target: { value: "0002-12-24" } });
+    expect(handlers.onDetailChange).not.toHaveBeenCalled();
+    expect(day).toHaveValue("0002-12-24");
+    fireEvent.blur(day);
+    expect(day).toHaveValue("");
+    fireEvent.change(day, { target: { value: "2026-12-24" } });
+    expect(handlers.onDetailChange).toHaveBeenCalledWith("event_date", "2026-12-24");
+  });
+
+  it("ticks amenities together and removes them one by one", () => {
+    const handlers = renderPanel({
+      subcategory: "hotel_resort",
+      details: { amenities: "Parking,Garden", pets_allowed: "true", max_price: "1500" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Swimming pool" }));
+    expect(handlers.onDetailChange).toHaveBeenLastCalledWith(
+      "amenities",
+      "Parking,Garden,Swimming pool"
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove Parking filter" }));
+    expect(handlers.onDetailChange).toHaveBeenLastCalledWith("amenities", "Garden");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Pets allowed filter" }));
+    expect(handlers.onDetailChange).toHaveBeenLastCalledWith("pets_allowed", undefined);
+    expect(screen.getByRole("button", { name: /Remove Up to R1.500 filter/ })).toBeInTheDocument();
   });
 });

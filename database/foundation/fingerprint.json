@@ -19,13 +19,13 @@
     ],
     "notYetCompared": [],
     "howToCompare": "In the Supabase SQL editor (read-only), run `set search_path to \"$user\", public;` first, so pg_get_indexdef prints `extensions.gin_trgm_ops` as the replay does, then run database/foundation/fingerprint.sql unchanged and compare each row with categories below.",
-    "matchedThroughUpdate": "20261221130000_admin_review_reads_and_take_down.sql",
+    "matchedThroughUpdate": "20261222060000_tourism_event_detail_filters.sql",
     "matchedFingerprints": {
       "column_grants": "5e5623672e80b927048d8553487d5442",
       "columns": "2e17ebb25ebf0505c900e5c1fd5a793b",
       "constraints": "54b9a2b063862fd38246da73f98e748f",
       "event_triggers": "821f7d069c595c075754fad9309136ac",
-      "function_bodies": "f03f88bcaf5a6dd2c0845eeee30d1d45",
+      "function_bodies": "634f04ede051b6f4352f1916ade3b908",
       "function_grants": "88cac220b1b2d3b7026cd1062096d555",
       "function_metadata": "26ca720ba04ca546e741640d58ebd0e4",
       "indexes": "0c0d07e200e3a18804f0528d9eac5c6c",
@@ -39,8 +39,8 @@
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 178,
-  "lastUpdate": "20261221130000_admin_review_reads_and_take_down.sql",
+  "updateCount": 179,
+  "lastUpdate": "20261222060000_tourism_event_detail_filters.sql",
   "categories": {
     "column_grants": {
       "items": 10,
@@ -60,7 +60,7 @@
     },
     "function_bodies": {
       "items": 1355,
-      "fingerprint": "f03f88bcaf5a6dd2c0845eeee30d1d45"
+      "fingerprint": "634f04ede051b6f4352f1916ade3b908"
     },
     "function_grants": {
       "items": 974,

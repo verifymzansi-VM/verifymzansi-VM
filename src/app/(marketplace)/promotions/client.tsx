@@ -29,6 +29,12 @@ import { Button } from "@/components/ui/button";
 import { GridStateMessage } from "@/components/listings/grid-state-message";
 import { ListingGridSkeleton } from "@/components/listings/listing-skeleton";
 import { getCitiesForProvince } from "@/lib/constants/sa-provinces";
+import {
+  detailAddressValues,
+  detailFilterValues,
+  setDetailAddress,
+  type DetailFilterValues,
+} from "@/lib/forms/tourism-event-filters";
 import { parsePromotionFilterType, type PromotionFilterType } from "@/lib/promotions/type-taxonomy";
 import {
   type BusinessCategory,
@@ -216,15 +222,26 @@ export function PromotionsExplorer() {
         PromotionEventState | undefined,
       subcategory: normalizeValue(currentSearchParams.get("subcategory")),
       eventType: normalizeValue(currentSearchParams.get("event_type")),
+      details:
+        activeTab === "all"
+          ? {}
+          : detailFilterValues(
+              activeTab,
+              normalizeValue(currentSearchParams.get("subcategory")),
+              detailAddressValues(currentSearchParams)
+            ),
       page: Number.isInteger(pageNumber)
         ? Math.min(searchLastPage(24), Math.max(1, pageNumber))
         : 1,
     }),
-    [currentSearchParams, pageNumber]
+    [activeTab, currentSearchParams, pageNumber]
   );
 
   const updateFilters = useCallback(
-    (updates: Record<string, string | undefined>, options?: { preservePage?: boolean }) => {
+    (
+      updates: Record<string, string | undefined>,
+      options?: { preservePage?: boolean; details?: DetailFilterValues }
+    ) => {
       const next = new URLSearchParams();
       const nextFilters = {
         tab: activeTab === "all" ? undefined : activeTab,
@@ -248,6 +265,7 @@ export function PromotionsExplorer() {
         }
         next.set(key, value);
       }
+      setDetailAddress(next, options?.details ?? filters.details);
 
       if (!options?.preservePage) {
         next.delete("page");
@@ -270,7 +288,8 @@ export function PromotionsExplorer() {
     filters.organisation ||
     filters.eventState ||
     filters.subcategory ||
-    filters.eventType
+    filters.eventType ||
+    Object.keys(filters.details).length > 0
   );
 
   const cities = filters.province ? getCitiesForProvince(filters.province) : [];
@@ -317,9 +336,23 @@ export function PromotionsExplorer() {
 
   const handleSubcategoryChange = useCallback(
     (value: string | undefined) => {
-      updateFilters({ subcategory: value });
+      // The new category keeps the details it asks for too.
+      updateFilters(
+        { subcategory: value },
+        { details: detailFilterValues("tourism", value, filters.details) }
+      );
     },
-    [updateFilters]
+    [filters.details, updateFilters]
+  );
+
+  const handleDetailChange = useCallback(
+    (key: string, value: string | undefined) => {
+      if (activeTab === "all") return;
+      const { [key]: _replaced, ...details } = filters.details;
+      if (value) details[key] = value;
+      updateFilters({}, { details: detailFilterValues(activeTab, filters.subcategory, details) });
+    },
+    [activeTab, filters.details, filters.subcategory, updateFilters]
   );
 
   const handleEventTypeChange = useCallback(
@@ -389,6 +422,7 @@ export function PromotionsExplorer() {
         tourismParams.set("category", "tourism_hospitality");
         if (activeTab === "tourism" && filters.subcategory) {
           tourismParams.set("subcategory", filters.subcategory);
+          setDetailAddress(tourismParams, filters.details);
         }
 
         const eventParams = new URLSearchParams(params);
@@ -396,6 +430,7 @@ export function PromotionsExplorer() {
         if (activeTab === "events") {
           if (filters.eventType) eventParams.set("event_type", filters.eventType);
           if (filters.eventState) eventParams.set("event_state", filters.eventState);
+          setDetailAddress(eventParams, filters.details);
         }
 
         // A non-JSON error page (e.g. a 502) must not surface as a parser error.
@@ -559,7 +594,10 @@ export function PromotionsExplorer() {
     onClearAll: clearAllFilters,
     onBusinessClear: () => updateFilters({ business_id: undefined }),
     onOrganisationChange: (value: string | undefined) => updateFilters({ org: value }),
+    onDetailChange: handleDetailChange,
   };
+  // With the detail filters the panel can be taller than the screen.
+  const longPanel = activeTab === "events" || Boolean(filters.subcategory);
 
   // The grid is rendered only when it has results, so aria-controls must never
   // point at a panel that is not in the DOM.
@@ -661,7 +699,12 @@ export function PromotionsExplorer() {
 
       <div className="lg:flex lg:gap-8">
         <aside className="hidden w-72 shrink-0 lg:block">
-          <div className="sticky top-24 space-y-4">
+          <div
+            className={cn(
+              "sticky top-24 space-y-4",
+              longPanel && "max-h-[calc(100vh-7rem)] overflow-y-auto pr-1 scrollbar-thin"
+            )}
+          >
             <PromotionFilterPanel {...filterPanelProps} />
           </div>
         </aside>
@@ -711,7 +754,7 @@ export function PromotionsExplorer() {
               title={emptyTitle}
               body={
                 hasActiveFilters
-                  ? "Try broadening the filters or clearing a location filter."
+                  ? "Try broadening the filters or clearing a location or detail filter."
                   : "Be the first ID-reviewed host to list on Tourism & Events."
               }
               icon={<EmptyIcon className="h-7 w-7 text-teal-600 dark:text-teal-300" />}

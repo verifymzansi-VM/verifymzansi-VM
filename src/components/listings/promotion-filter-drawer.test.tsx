@@ -15,6 +15,7 @@ function renderDrawer(filters: PromotionFilterState, activeTab: "all" | "tourism
     onEventStateChange: vi.fn(),
     onClearQuery: vi.fn(),
     onClearAll: vi.fn(),
+    onDetailChange: vi.fn(),
   };
   render(
     <PromotionFilterDrawer
@@ -55,5 +56,21 @@ describe("PromotionFilterDrawer", () => {
     fireEvent.click(screen.getByRole("button", { name: /remove.*pretoria, gauteng/i }));
     expect(handlers.onProvinceChange).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(handlers.onCityChange).not.toHaveBeenCalled();
+  });
+
+  it("counts, lists and removes the detail filters of the chosen category", () => {
+    const handlers = renderDrawer(
+      { subcategory: "hotel_resort", details: { sleeps: "4", amenities: "Parking,Garden" } },
+      "tourism"
+    );
+
+    expect(
+      screen.getByRole("button", { name: /open tourism and events filters/i })
+    ).toHaveTextContent("4");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Garden filter" }));
+    expect(handlers.onDetailChange).toHaveBeenCalledWith("amenities", "Parking");
+    openFilters();
+    fireEvent.change(screen.getByLabelText("Number of guests"), { target: { value: "6" } });
+    expect(handlers.onDetailChange).toHaveBeenCalledWith("sleeps", "6");
   });
 });

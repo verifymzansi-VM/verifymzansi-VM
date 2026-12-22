@@ -10,6 +10,7 @@ import {
   PromotionFilterPanel,
   type PromotionFilterState,
 } from "@/components/listings/promotion-filter-panel";
+import { detailFilterChips } from "@/lib/forms/tourism-event-filters";
 import { getPromotionFilterTypeLabel } from "@/lib/promotions/type-taxonomy";
 import { EVENT_TYPES, TOURISM_SUBCATEGORIES } from "@/lib/constants/categories";
 import { PROMOTION_EVENT_STATE_LABELS } from "@/types/enums";
@@ -53,11 +54,16 @@ export function PromotionFilterDrawer({
   onClearQuery,
   onClearAll,
   onOrganisationChange,
+  onDetailChange,
 }: PromotionFilterDrawerProps) {
   const [open, setOpen] = useState(false);
   // The Events tab always carries type=event: the tab says so, not a filter.
   const showType = Boolean(filters.type) && activeTab !== "events";
-  const activeFilterCount = countActivePromotionFilters(filters, showType);
+  const detailChips =
+    activeTab === "all"
+      ? []
+      : detailFilterChips(activeTab, filters.subcategory, filters.details ?? {});
+  const activeFilterCount = countActivePromotionFilters(filters, showType) + detailChips.length;
 
   /* ── Build active-filter chips for the strip ───────── */
   const activeChips: FilterChip[] = [];
@@ -116,6 +122,13 @@ export function PromotionFilterDrawer({
       key: "eventState",
       label: PROMOTION_EVENT_STATE_LABELS[filters.eventState],
       onRemove: () => onEventStateChange(undefined),
+    });
+  }
+  for (const chip of detailChips) {
+    activeChips.push({
+      key: chip.key,
+      label: chip.label,
+      onRemove: () => onDetailChange(chip.field, chip.next),
     });
   }
 
@@ -190,6 +203,7 @@ export function PromotionFilterDrawer({
           onClearQuery={onClearQuery}
           onClearAll={onClearAll}
           onOrganisationChange={onOrganisationChange}
+          onDetailChange={onDetailChange}
           mode="mobile"
           className="border-0 p-0 shadow-none"
         />
