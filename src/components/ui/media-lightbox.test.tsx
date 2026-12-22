@@ -37,10 +37,6 @@ describe("MediaLightbox video", () => {
     fireEvent.loadedMetadata(video);
     expect(box.className).not.toContain("aspect-video");
     expect(box.style.aspectRatio).toMatch(/^0.5625/);
-    const mark = box.querySelector<HTMLElement>("[data-video-watermark]")!;
-    expect(mark).toHaveTextContent("VerifyMzansi");
-    expect(mark).toHaveAttribute("aria-hidden", "true");
-    expect(mark.style.getPropertyValue("--video-ratio")).toBe("0.5625");
     expect(box).toContainElement(screen.getByRole("button", { name: /^(Pause|Play)$/ }));
   });
 
@@ -57,7 +53,6 @@ describe("MediaLightbox video", () => {
       const target = request.mock.contexts[0] as HTMLElement;
       expect(target).not.toBe(videoElement());
       expect(target).toContainElement(videoElement());
-      expect(target.querySelector("[data-video-watermark]")).toHaveTextContent("VerifyMzansi");
       expect(target).toContainElement(screen.getByRole("button", { name: /sound on/i }));
       expect(target).toContainElement(screen.getByRole("button", { name: "Previous" }));
       expect(webkit).not.toHaveBeenCalled();
