@@ -69,19 +69,49 @@ export async function restoredProgrammeShowcases(
   }
 }
 
+type HomeRows = Awaited<ReturnType<typeof readRestoredCollection>>["rows"];
+
+/** The home rows draw from an area's newest 48 live posts: one database read. */
+const HOME_POOL_SIZE = 48;
+/** Each server copy remembers an area's posts for a minute, as the showroom does. */
+const HOME_POOL_MS = 60_000;
+const homePools = new Map<string, { at: number; rows: HomeRows }>();
+
+/** `count` of the rows in a random order: every row is equally likely to be
+ * picked and to stand in any place (a partial Fisher-Yates shuffle). */
+function equalTurns(rows: HomeRows, count: number): HomeRows {
+  const pool = [...rows];
+  const picked = Math.min(count, pool.length);
+  for (let i = 0; i < picked; i++) {
+    const j = i + Math.floor(Math.random() * (pool.length - i));
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  return pool.slice(0, picked);
+}
+
+/** One home page row: each visit gives the area's live posts equal turns, so an
+ * older post is seen as often as a new one. The browser test copy keeps the
+ * newest first, because its pictures must be stable. */
 export async function restoredHomeCollection(
   collection: PublicCollection,
   tourism = false,
   limit = 8
 ) {
-  const params = new URLSearchParams({ limit: String(limit) });
+  const stable = isPlaywrightTestMode();
+  const key = `${collection}|${tourism}`;
+  const kept = homePools.get(key);
+  if (kept && !stable && Date.now() - kept.at < HOME_POOL_MS)
+    return { data: equalTurns(kept.rows, limit), error: null };
+  const params = new URLSearchParams({ limit: String(stable ? limit : HOME_POOL_SIZE) });
   if (tourism) params.set("category", "tourism_hospitality");
   try {
-    const result = await readRestoredCollection(foundationServerPublicApi(), collection, params, {
+    const { rows } = await readRestoredCollection(foundationServerPublicApi(), collection, params, {
       withStickers: false,
       withEngagement: false,
     });
-    return { data: result.rows, error: null };
+    if (stable) return { data: rows, error: null };
+    homePools.set(key, { at: Date.now(), rows });
+    return { data: equalTurns(rows, limit), error: null };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Posts unavailable";
     log.warn("Home preview unavailable", { collection, error: message });
@@ -124,9 +154,10 @@ async function rememberedPublicDetail(id: string, withEngagement: boolean) {
   return post;
 }
 
-/** Forgets every remembered post detail (unit tests only). */
+/** Forgets every remembered post detail and home row (unit tests only). */
 export function resetPublicDetailMemoryForTests() {
   details.clear();
+  homePools.clear();
 }
 
 /** A publicly live post without its view and like totals (the feed reads

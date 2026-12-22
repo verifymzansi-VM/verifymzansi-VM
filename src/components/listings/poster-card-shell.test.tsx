@@ -59,7 +59,7 @@ vi.mock("@/components/ui/video-duration-badge", () => ({
 
 describe("PosterCardShell", () => {
   it.each(["hero", "showcase"] as const)(
-    "records engaged %s card video playback without counting brief previews",
+    "counts a %s card video after 2 seconds, then its engaged watch",
     async (cardVariant) => {
       const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
         ok: true,
@@ -89,9 +89,11 @@ describe("PosterCardShell", () => {
           video.currentTime = i;
           fireEvent.timeUpdate(video);
         }
-        // Brief preview playback does not call /api/engagement/view or poison page views.
-        await new Promise((resolve) => setTimeout(resolve, 350));
-        expect(fetchSpy).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+        expect(JSON.parse(String(fetchSpy.mock.calls[0]![1]!.body)).events).toEqual([
+          expect.objectContaining({ type: "listing", id, source: "video" }),
+        ]);
+        expect(String(fetchSpy.mock.calls[0]![1]!.body)).not.toContain("engaged");
         // Watching 90% of the 10-second clip records an engaged video view.
         for (let i = 4; i <= 9; i++) {
           now += 1000;

@@ -46,11 +46,13 @@ const photo = (
   mediaKind: "image",
 });
 
-function mockReducedMotion(reduce: boolean) {
+function mockReducedMotion(reduce: boolean, touch = false) {
   vi.stubGlobal(
     "matchMedia",
     vi.fn((query: string) => ({
-      matches: reduce && query.includes("prefers-reduced-motion"),
+      matches: query.includes("prefers-reduced-motion")
+        ? reduce
+        : query.includes("hover") && !touch,
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
@@ -95,6 +97,13 @@ describe("LivePostCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Play video" }));
     expect(screen.getByRole("button", { name: "Pause video" })).toBeInTheDocument();
+  });
+
+  it("leaves play and pause to the player on touch screens", () => {
+    mockReducedMotion(false, true);
+    render(<LivePostCard items={[video("a", "First car")]} />);
+    expect(screen.queryByRole("button", { name: /^(play|pause) video/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /turn sound/i })).toBeInTheDocument();
   });
 
   it("turns the sound on and off with the site-wide sound setting", () => {

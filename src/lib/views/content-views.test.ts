@@ -49,18 +49,21 @@ describe("trackContentView", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).events).toHaveLength(1);
   });
 
-  it("ignores non-engaged video plays so they never block a subsequent page view", async () => {
+  it("sends a card play once, and it never blocks a later page view", async () => {
     const cardPlay = trackContentView({
       type: "business",
       id: ID,
       source: "video",
       surface: "showroom:home",
-      engaged: false,
     });
+    const replay = trackContentView({ type: "business", id: ID, source: "video" });
     await vi.advanceTimersByTimeAsync(1100);
-    await expect(cardPlay).resolves.toBe(false);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(localStorage.getItem(`vmz:view:business:${ID}`)).toBeNull();
+    await expect(cardPlay).resolves.toBe(true);
+    await expect(replay).resolves.toBe(false);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).events).toEqual([
+      { type: "business", id: ID, source: "video", surface: "showroom:home" },
+    ]);
+    fetchMock.mockClear();
 
     const pageView = trackContentView({
       type: "business",
@@ -74,6 +77,15 @@ describe("trackContentView", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).events).toEqual([
       { type: "business", id: ID, source: "page", surface: "detail" },
     ]);
+  });
+
+  it("does not send a card play of a post whose page was already viewed", async () => {
+    void trackContentView({ type: "listing", id: ID, source: "page" });
+    await vi.advanceTimersByTimeAsync(1100);
+    const cardPlay = trackContentView({ type: "listing", id: ID, source: "video" });
+    await vi.advanceTimersByTimeAsync(1100);
+    await expect(cardPlay).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("tracks engaged video signals independently from page views", async () => {

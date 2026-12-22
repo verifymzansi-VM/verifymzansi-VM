@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useReducedMotion } from "./use-reduced-motion";
 import { useDataSaver } from "./use-data-saver";
 import { useVideoPlaybackManager } from "@/contexts/video-playback-context";
 import { useAutoplayPolicy } from "@/contexts/autoplay-policy-context";
 import { useVideoAutoplayStore } from "@/stores/video-autoplay-store";
+import { useVideoPlaying } from "./use-video-playing";
 import { offscreenVideoReleaseMs, releaseVideoElement } from "@/lib/media/video-element";
 
 /** Share of a card that must be on screen before it plays by itself. */
@@ -23,6 +24,8 @@ const PLAYING_MIN_RATIO = 0.25;
  *   itself (muted, one at a time, the most visible card wins); after pause,
  *   no card plays until play is pressed again. Data saver and reduced motion
  *   always keep cards still unless the visitor presses play on that card.
+ * - A card whose play button was pressed keeps playing even if another card is
+ *   more visible, until it has been half on screen and drops below that again.
  * - A video stops when its card scrolls out of view (below 25 % visible) or
  *   stops being the focused card of its rail.
  *
@@ -44,7 +47,12 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
   const manager = useVideoPlaybackManager();
   // True while this card plays because the visitor pressed its play button.
   const previewingRef = useRef(false);
+  // The file changed (HD or light copy) while this card was playing: play on.
+  const resumeRef = useRef(false);
   const ratioRef = useRef(0);
+  // A pressed card may start less than half on screen; it only gives way to a
+  // more visible card after it has been at least half on screen.
+  const reachedHalfRef = useRef(false);
   const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const followsIntentRef = useRef(followsIntent);
   const eligibleRef = useRef(isPreviewEligible);
@@ -56,35 +64,23 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
     }
   }, []);
 
-  useEffect(() => {
-    const el = videoRef.current;
-    return () => {
-      clearReleaseTimer();
-      releaseVideoElement(el);
-    };
-  }, [clearReleaseTimer]);
+  // The `<video>` only exists once there is a file to play, so these follow it.
+  const hasVideo = Boolean(videoSrc);
+  const isPlaying = useVideoPlaying(videoRef, videoSrc);
 
-  // Track playing state for the play / pause controls
-  const [isPlaying, setIsPlaying] = useState(false);
-
-  // Sync isPlaying with the video element's actual state
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
-
-    const onPlay = () => setIsPlaying(true);
     const onPause = () => {
-      previewingRef.current = false;
-      setIsPlaying(false);
+      if (el.paused) previewingRef.current = false;
     };
-
-    el.addEventListener("play", onPlay);
     el.addEventListener("pause", onPause);
     return () => {
-      el.removeEventListener("play", onPlay);
       el.removeEventListener("pause", onPause);
+      clearReleaseTimer();
+      releaseVideoElement(el);
     };
-  }, []);
+  }, [hasVideo, clearReleaseTimer]);
 
   const stopPlayback = useCallback(
     (el: HTMLVideoElement) => {
@@ -107,9 +103,10 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
         eligible &&
         (ratio >= AUTOPLAY_MIN_RATIO || (ratio >= PLAYING_MIN_RATIO && !el.paused));
       if (competes) {
-        // Once the card played from its button is less than half on screen,
-        // the most visible card takes over.
-        if (ratio < AUTOPLAY_MIN_RATIO) manager.releasePriority(el);
+        // Once the card played from its button drops below half on screen, the
+        // most visible card takes over.
+        if (ratio >= AUTOPLAY_MIN_RATIO) reachedHalfRef.current = true;
+        else if (reachedHalfRef.current) manager.releasePriority(el);
         if (el.getAttribute("src") !== videoSrc) el.src = videoSrc;
         // The manager plays the most visible competing card and pauses the rest.
         manager.updateVisibility(el, ratio);
@@ -128,6 +125,12 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
     if (!el || !videoSrc) return;
 
     manager.register(el);
+    if (resumeRef.current) {
+      resumeRef.current = false;
+      previewingRef.current = true;
+      el.src = videoSrc;
+      manager.requestPriority(el);
+    }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -152,6 +155,7 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
     return () => {
       clearReleaseTimer();
       observer.disconnect();
+      resumeRef.current = !el.paused;
       manager.unregister(el);
     };
   }, [videoSrc, manager, sync, clearReleaseTimer]);
@@ -177,6 +181,7 @@ export function useVideoFeed(videoSrc?: string, isPreviewEligible = true) {
         el.src = videoSrc;
       }
       previewingRef.current = true;
+      reachedHalfRef.current = ratioRef.current >= AUTOPLAY_MIN_RATIO;
       setAutoplayEnabled(true);
       manager.requestPriority(el);
     } else {

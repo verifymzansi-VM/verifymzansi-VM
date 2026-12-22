@@ -89,8 +89,8 @@ interface PosterCardShellProps {
   mediaHeight?: number | null;
   /** Override the default video playback mode ("hover") for this card. */
   videoMode?: "hover" | "ambient" | "interactive";
-  /** Called when an active video finishes playing (carousel auto-advance). */
-  onVideoEnded?: () => void;
+  /** Called when an active video finishes; return false to stay and play it again. */
+  onVideoEnded?: () => boolean | void;
   /** Show play/pause toggle on ambient video cards (e.g. showroom center card). */
   showPlaybackControl?: boolean;
   /** Links the card's ambient playback to the sticky showroom autoplay intent. */
@@ -381,6 +381,7 @@ export function PosterCardShell({
             targetType={viewTarget?.type}
             targetId={viewTarget?.id}
             surface={viewSurface}
+            countPlays
           >
             {media}
           </VideoViewTracker>

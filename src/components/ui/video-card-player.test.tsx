@@ -686,6 +686,44 @@ describe("VideoCardPlayer", () => {
     expect(screen.getByTestId("media-fallback")).toHaveTextContent("Fallback media");
   });
 
+  it("does not call a video unavailable while a missing light copy switches to HD", () => {
+    render(
+      <VideoCardPlayer
+        src="https://example.com/clip.mp4"
+        posterUrl="https://example.com/poster.jpg"
+        alt="Clip"
+        mode="ambient"
+      />
+    );
+    const video = document.querySelector("video") as HTMLVideoElement;
+    Object.defineProperty(video, "currentSrc", {
+      configurable: true,
+      value: "https://media.verifymzansi.com/media/0f8fad5b-d9cb-469f-a165-70867728950e.light.mp4",
+    });
+    fireEvent.error(video);
+    expect(screen.queryByTestId("media-fallback")).toBeNull();
+    expect(document.querySelector("video")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["plays an ended video again when its card stays", false, 1],
+    ["leaves an ended video when the showroom moves on", true, 0],
+  ])("%s", (_name, moved, plays) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    onTestFinished(() => play.mockRestore());
+    render(
+      <VideoCardPlayer
+        src="https://example.com/clip.mp4"
+        alt="Clip"
+        mode="ambient"
+        onEnded={() => moved}
+      />
+    );
+    play.mockClear();
+    fireEvent.ended(document.querySelector("video") as HTMLVideoElement);
+    expect(play).toHaveBeenCalledTimes(plays);
+  });
+
   describe("sticky showroom autoplay", () => {
     const stickyShowroomCard = (
       <VideoCardPlayer

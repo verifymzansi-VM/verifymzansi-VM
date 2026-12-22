@@ -43,7 +43,7 @@ export async function HomeMzansiMarketShowcase() {
         surface="home_market"
       />
       <AutoScrollRail
-        ariaLabel="Latest on Mzansi Market"
+        ariaLabel="Mzansi Market"
         showEdgeFades={false}
         flushEdges
         itemClassName="w-[64%] sm:w-auto"

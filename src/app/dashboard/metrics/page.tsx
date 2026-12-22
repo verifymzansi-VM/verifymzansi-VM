@@ -290,9 +290,9 @@ export default async function MetricsPage() {
                 </div>
               </dl>
               <p className="text-xs text-muted-foreground">
-                Views count each visitor once a day per post, on the post&apos;s page or in
-                full-screen. Post opens count every time a post&apos;s page was opened, so one
-                visitor can open a post more than once.
+                Views count each visitor once a day per post: on the post&apos;s page, in
+                full-screen, or when its video plays on a card for 2 seconds. Post opens count every
+                time a post&apos;s page was opened, so one visitor can open a post more than once.
               </p>
 
               {engagement.posts.length > 0 ? (

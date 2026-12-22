@@ -177,6 +177,32 @@ describe("touch feed card playback", () => {
     expect(screen.getByTestId("video")).toHaveProperty("paused", true);
   });
 
+  it("keeps a pressed card playing over a more visible one until it was half on screen", () => {
+    render(
+      <VideoPlaybackProvider>
+        <Probe label="A" />
+        <Probe label="B" src="https://example.com/other.mp4" />
+      </VideoPlaybackProvider>
+    );
+    const show = (index: number, ratio: number) =>
+      act(() => {
+        observers[index]!(
+          [{ isIntersecting: true, intersectionRatio: ratio } as IntersectionObserverEntry],
+          {} as IntersectionObserver
+        );
+        vi.advanceTimersByTime(200);
+      });
+    show(0, 0.4);
+    show(1, 1);
+    fireEvent.click(screen.getByRole("button", { name: "PreviewA" }));
+    show(0, 0.45);
+    expect(screen.getByTestId("videoA")).toHaveProperty("paused", false);
+    show(0, 0.8);
+    show(0, 0.4);
+    expect(screen.getByTestId("videoA")).toHaveProperty("paused", true);
+    expect(screen.getByTestId("videoB")).toHaveProperty("paused", false);
+  });
+
   it("stops below 25 percent visibility and plays again when back in view", () => {
     render(
       <VideoPlaybackProvider>
