@@ -163,3 +163,25 @@ export function documentSample(
     ready: previous?.length === pixels.length && change / (width * height) < 5,
   };
 }
+
+/**
+ * The page's own JPEG without the metadata blocks (EXIF, XMP) some browsers,
+ * such as Safari on an iPhone, may add when saving a canvas. The server refuses
+ * photos that carry them, because gallery photos do. The picture is unchanged.
+ */
+export async function jpegWithoutMetadata(blob: Blob): Promise<Blob> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return blob;
+  const kept: Uint8Array<ArrayBuffer>[] = [bytes.subarray(0, 2)];
+  let removed = false;
+  let at = 2;
+  // Every block up to the start of the image data.
+  while (at + 4 <= bytes.length && bytes[at] === 0xff && bytes[at + 1] !== 0xda) {
+    const end = at + 2 + ((bytes[at + 2] << 8) | bytes[at + 3]);
+    if (end < at + 4 || end > bytes.length) return blob;
+    if (bytes[at + 1] === 0xe1) removed = true;
+    else kept.push(bytes.subarray(at, end));
+    at = end;
+  }
+  return removed ? new Blob([...kept, bytes.subarray(at)], { type: blob.type }) : blob;
+}

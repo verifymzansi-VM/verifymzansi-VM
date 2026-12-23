@@ -6,10 +6,13 @@ import {
   cameraProblem,
   isInAppBrowser,
   isPhoneOrTablet,
+  jpegWithoutMetadata,
   qualityHint,
   scaledSize,
   shouldRetryWithPlainerSettings,
 } from "./camera-capture-helpers";
+import { cameraJpeg } from "@/test/fixtures/camera-jpeg";
+import { cameraPhotoProblem } from "@/lib/foundation/camera-photo";
 
 /** An RGBA frame of `width` x `height` filled by `pixel(x, y)` (grey levels). */
 function frame(width: number, height: number, pixel: (x: number, y: number) => number) {
@@ -121,3 +124,27 @@ it.each(["card", "book"] as const)(
     ).toBe(false);
   }
 );
+
+describe("photos an iPhone browser saves with metadata", () => {
+  const read = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
+
+  it("removes only the metadata, so the server accepts the photo", async () => {
+    const saved = cameraJpeg({ exif: true });
+    expect(cameraPhotoProblem(saved, "id_front")).toBe("has_exif");
+    const sent = await jpegWithoutMetadata(new Blob([saved], { type: "image/jpeg" }));
+    expect(sent.type).toBe("image/jpeg");
+    expect(await read(sent)).toEqual(cameraJpeg());
+    expect(cameraPhotoProblem(await read(sent), "id_front")).toBeNull();
+  });
+
+  it("leaves a clean, cut-off or other file as it is", async () => {
+    for (const bytes of [
+      cameraJpeg(),
+      cameraJpeg({ exif: true }).slice(0, 25),
+      new Uint8Array(3),
+    ]) {
+      const blob = new Blob([bytes], { type: "image/jpeg" });
+      expect(await jpegWithoutMetadata(blob)).toBe(blob);
+    }
+  });
+});
