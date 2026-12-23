@@ -5,8 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Scale } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { readFoundationServerSession } from "@/lib/foundation/server-session";
-import { readFrontendAppeals } from "@/lib/foundation/member-appeals";
+import { readOpenAppeals } from "@/lib/foundation/staff-waiting-reads";
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
@@ -15,7 +14,7 @@ export const metadata = {
   description: "Review and decide on submitted appeals.",
 };
 
-type AppealRow = Awaited<ReturnType<typeof readFrontendAppeals>>["items"][number];
+type AppealRow = Awaited<ReturnType<typeof readOpenAppeals>>["items"][number];
 
 export default async function GovernanceAppealsPage() {
   const { user } = await requireStaff("appeal:decide");
@@ -25,9 +24,8 @@ export default async function GovernanceAppealsPage() {
     items: Array<Omit<AppealRow, "status"> & { status: string }>;
     total: number;
   }> => {
-    const { api } = await readFoundationServerSession();
     try {
-      return await readFrontendAppeals(api, user.id);
+      return await readOpenAppeals(user.id);
     } catch (error) {
       if (error instanceof FoundationStaffCommandError && error.mfaRequired)
         redirect(staffVerifyHref("/staff/two-step", "/admin/governance/appeals"));

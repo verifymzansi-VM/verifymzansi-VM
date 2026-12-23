@@ -20,7 +20,11 @@ import {
   TeamPanel,
 } from "@/components/admin/home/decision-panels";
 import { SiteHealth, SiteHealthSkeleton } from "@/components/admin/home/site-health";
-import { attentionItems } from "@/components/admin/home/attention";
+import {
+  attentionItems,
+  heldByOtherStaff,
+  unreadSections,
+} from "@/components/admin/home/attention";
 import { HomeBanner } from "@/components/admin/home/home-banner";
 
 export const metadata = {
@@ -35,23 +39,9 @@ const DESCRIPTIONS = {
   admin: "Platform health, the team, and everything waiting for a decision.",
 } as const;
 
-/** True when a summary section the viewer should see could not be read. */
-function hasUnreadSection(dashboard: NonNullable<Awaited<ReturnType<typeof getStaffDashboard>>>) {
-  const sections = (
-    ["shift", "decisions", "restrictions", "dsar", "platform", "retention"] as const
-  ).some((key) => key in dashboard && dashboard[key] === null);
-  // The decisions card is filled in parts: a failed appeals or staff-roles read
-  // leaves its own figure out (shown as "Unavailable"), so count it as missing.
-  const { decisions } = dashboard;
-  const parts = Boolean(
-    decisions &&
-    (decisions.appeals_open === undefined || decisions.role_changes_pending === undefined)
-  );
-  return sections || parts;
-}
-
 export default async function AdminHomePage() {
-  const { user, role } = await requireStaff();
+  const staff = await requireStaff();
+  const { user, role } = staff;
   const dashboard = await getStaffDashboard(user.id);
   // A reader whose authenticator code is too old is sent to confirm it, like the area pages.
   if (dashboard?.needs_reverify) redirect(staffVerifyHref("/staff/two-step?confirm=1", "/admin"));
@@ -65,8 +55,9 @@ export default async function AdminHomePage() {
         title={HOME_TITLES[role]}
         description={DESCRIPTIONS[role]}
         firstName={firstName}
-        items={dashboard ? attentionItems(dashboard, role) : null}
-        incomplete={dashboard ? hasUnreadSection(dashboard) : false}
+        items={dashboard ? attentionItems(dashboard, staff) : null}
+        unread={dashboard ? unreadSections(dashboard, staff) : []}
+        withOthers={dashboard ? heldByOtherStaff(dashboard) : 0}
       />
 
       {!dashboard ? (
@@ -75,7 +66,10 @@ export default async function AdminHomePage() {
         <>
           {"shift" in dashboard && (
             <section className="space-y-3" aria-labelledby="home-shift">
-              <div id="home-shift" className="flex flex-wrap items-end justify-between gap-2">
+              <div
+                id="home-shift"
+                className="flex scroll-mt-20 flex-wrap items-end justify-between gap-2"
+              >
                 <SectionHeading
                   title="Your items"
                   description="Only you can decide items you hold. Release what you cannot finish."

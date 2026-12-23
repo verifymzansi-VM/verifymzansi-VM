@@ -37,7 +37,17 @@ const queues: StaffDashboard["queues"] = {
   kyc: { pending: 5, oldest_at: hoursAgo(2), high_risk: 1, claimed: 0 },
   content: { pending: 7, oldest_at: hoursAgo(1), claimed: 1 },
   support: { new: 4, oldest_at: hoursAgo(3) },
+  business_kyc: { pending: 0, oldest_at: null, breached: 0, claimed: 0 },
 };
+
+const emptyQueues: StaffDashboard["queues"] = {
+  reports: { open: 0, oldest_at: null, breached: 0, claimed: 0 },
+  kyc: { pending: 0, oldest_at: null, high_risk: 0, claimed: 0 },
+  content: { pending: 0, oldest_at: null, claimed: 0 },
+  support: { new: 0, oldest_at: null },
+  business_kyc: { pending: 0, oldest_at: null, breached: 0, claimed: 0 },
+};
+const emptyShift = { claims: [], escalations_open: 0, actions_today: 0 };
 
 const decisionSections = {
   decisions: {
@@ -308,6 +318,91 @@ describe("Admin home", () => {
     );
     // A list that could not be read keeps its card, never hidden among the clear ones.
     expect(within(card("Data requests overdue")).getByText("Unavailable")).toBeInTheDocument();
+  });
+
+  describe("all clear", () => {
+    const home = async (change: Partial<StaffDashboard> = {}) => {
+      getStaffDashboard.mockResolvedValue({
+        role: "moderator",
+        generated_at: "",
+        queues: emptyQueues,
+        shift: emptyShift,
+        ...change,
+      });
+      staffGuard.as("moderator");
+      render(await AdminHomePage());
+      return screen.getByRole("status");
+    };
+
+    it("is said when everything was read and nothing waits", async () => {
+      expect(await home()).toHaveTextContent("All clear");
+    });
+
+    it("is not said while a business check waits", async () => {
+      const status = await home({
+        queues: {
+          ...emptyQueues,
+          business_kyc: { pending: 1, oldest_at: null, breached: 0, claimed: 0 },
+        },
+      });
+      expect(status).toHaveTextContent("1 thing needs you");
+      expect(status).not.toHaveTextContent("All clear");
+      expect(screen.getByRole("link", { name: "1 open business check" })).toHaveAttribute(
+        "href",
+        "/admin/business-verification"
+      );
+    });
+
+    it("is not said when a queue could not be read, and names it", async () => {
+      const status = await home({ queues: { ...emptyQueues, support: null } });
+      expect(status).toHaveTextContent("Some figures could not be loaded");
+      expect(status).toHaveTextContent("Support inbox");
+      expect(screen.queryByText(/All clear/)).not.toBeInTheDocument();
+    });
+
+    it("is not said while other staff hold the only open work", async () => {
+      const status = await home({
+        queues: {
+          ...emptyQueues,
+          reports: { open: 1, oldest_at: null, breached: 0, claimed: 1 },
+        },
+      });
+      expect(status).toHaveTextContent("Nothing waiting for you. 1 item is with other staff.");
+      expect(status).not.toHaveTextContent("All clear");
+    });
+  });
+
+  it("names an unread section even when other work is listed", async () => {
+    staffGuard.as("moderator");
+    getStaffDashboard.mockResolvedValue({
+      role: "moderator",
+      generated_at: "",
+      queues: { ...queues, business_kyc: null },
+      shift: emptyShift,
+    });
+    render(await AdminHomePage());
+    expect(screen.getByRole("status")).toHaveTextContent(/things need you/);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Could not be loaded, so not counted: Business checks."
+    );
+  });
+
+  it("keeps items past the fifth reachable in the banner", async () => {
+    staffGuard.as("governance_controller");
+    getStaffDashboard.mockResolvedValue({
+      role: "governance_controller",
+      generated_at: "",
+      queues,
+      shift: emptyShift,
+      ...decisionSections,
+    });
+    render(await AdminHomePage());
+    const needs = screen.getByRole("navigation", { name: "Needs you now" });
+    expect(within(needs).getByText(/^\d+ more$/)).toBeInTheDocument();
+    expect(within(needs).getByText("3 appeals to decide").closest("a")).toHaveAttribute(
+      "href",
+      "/admin/governance/appeals"
+    );
   });
 
   it("says so when the home page cannot be loaded at all", async () => {

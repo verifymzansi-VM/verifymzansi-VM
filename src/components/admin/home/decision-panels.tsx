@@ -53,16 +53,20 @@ export function DecisionsPanel({
   restrictions,
   dsar,
 }: Pick<StaffDashboard, "decisions" | "restrictions" | "dsar">) {
+  const escalations =
+    decisions && decisions.escalated !== null
+      ? decisions.escalated + (decisions.pending_approval ?? 0)
+      : null;
   const cards: DecisionCard[] = [
     {
       label: "Escalations",
       href: "/admin/governance/escalations",
-      value: decisions && decisions.escalated + (decisions.pending_approval ?? 0),
+      value: escalations,
       card: (
         <StatCard
           label="Escalations"
           icon={Gavel}
-          value={decisions && decisions.escalated + (decisions.pending_approval ?? 0)}
+          value={escalations}
           href="/admin/governance/escalations"
           detail={
             decisions && (
@@ -289,7 +293,9 @@ export function PlatformPanel({
           value: retention?.evidence_overdue,
           href: OPERATIONS_HREF,
           urgent: true,
-          detail: retention && `${formatCount(retention.deletions_stuck)} deletions stuck`,
+          detail:
+            retention &&
+            `${plural(retention.deletions_stuck - (retention.deletions_held ?? 0), "deletion", "deletions")} stuck`,
         },
         {
           label: "Expiry job",

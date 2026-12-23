@@ -5,12 +5,15 @@ import { FoundationStaffCommandError } from "./staff-command";
 import { staffVerifyHref } from "../auth/staff-mfa-links";
 import { readFoundationServerSession } from "./server-session";
 import { readRestoredGovernance } from "./governance";
+import { readWaitingEscalations } from "./staff-waiting-reads";
 export const readRestoredGovernancePage = cache(async (limit = 50, id?: string) => {
-  const current = await readFoundationServerSession();
   try {
+    if (!id) return await readWaitingEscalations(limit);
+    const current = await readFoundationServerSession();
     return await readRestoredGovernance(current.api, current.user.id, {
       limit,
-      ...(id ? { id, status: "all" as const } : {}),
+      id,
+      status: "all",
     });
   } catch (error) {
     if (error instanceof FoundationStaffCommandError && error.mfaRequired)
