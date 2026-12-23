@@ -1,17 +1,10 @@
 import { requireStaff } from "@/lib/auth/require-staff";
 import { readStaffAuditPage } from "@/lib/services/staff-audit-page";
 import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { formatRelativeTime } from "@/lib/utils/format";
 import Link from "next/link";
 import { ScrollText } from "lucide-react";
-import { auditActionLabel } from "@/lib/admin/action-labels";
-import {
-  auditTargetName,
-  auditTargetTypeLabel,
-  groupAuditEntries,
-} from "@/lib/admin/audit-display";
+import { groupAuditEntries } from "@/lib/admin/audit-display";
+import { AuditLine } from "./audit-line";
 
 export const metadata = {
   title: "Audit log — Admin",
@@ -64,6 +57,7 @@ export default async function AdminAuditLogPage({
   ].filter((v): v is string => Boolean(v));
 
   const { logs, error, total, hasOlder, actorMap } = await readStaffAuditPage(filters, page);
+  const groups = groupAuditEntries(logs, { hasNewer: page > 1, hasOlder });
   const hrefFor = (nextPage: number) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
@@ -184,60 +178,18 @@ export default async function AdminAuditLogPage({
         </div>
       ) : (
         <div className="space-y-2">
-          {groupAuditEntries(logs).map(({ entry, count }) => (
-            <Card key={entry.id}>
-              <CardContent className="py-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-medium">{auditActionLabel(entry.action)}</span>
-                      {count > 1 && (
-                        <span
-                          className="text-xs font-semibold text-muted-foreground"
-                          title={`${count} identical entries in a row; the newest is shown`}
-                        >
-                          ×{count}
-                        </span>
-                      )}
-                      {entry.target_type && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          {auditTargetTypeLabel(entry.target_type)}
-                        </Badge>
-                      )}
-                    </div>
-                    {entry.target_id && (
-                      <Link
-                        href={`/admin/audit-log?target=${entry.target_id}`}
-                        className="block truncate text-sm underline-offset-2 hover:underline"
-                      >
-                        {auditTargetName(entry)}
-                      </Link>
-                    )}
-                    <p className="text-xs text-muted-foreground">
-                      {entry.actor_id
-                        ? actorMap.get(entry.actor_id) || entry.actor_id.slice(0, 8)
-                        : "System"}{" "}
-                      &middot; {formatRelativeTime(entry.created_at)}
-                    </p>
-                    {entry.reason ? <p className="text-xs">Reason: {entry.reason}</p> : null}
-                    {entry.previous_value || entry.new_value ? (
-                      <details className="text-xs">
-                        <summary className="cursor-pointer text-muted-foreground">
-                          Previous / new value
-                        </summary>
-                        <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-2">
-                          {JSON.stringify(
-                            { previous: entry.previous_value, new: entry.new_value },
-                            null,
-                            2
-                          )}
-                        </pre>
-                      </details>
-                    ) : null}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+          {groups.length < logs.length && (
+            <p className="text-sm text-muted-foreground">
+              {`${logs.length} entries on this page, shown in ${groups.length} ${groups.length === 1 ? "line" : "lines"}. Repeated views within 15 minutes share a line; open it to see each one.`}
+            </p>
+          )}
+          {groups.map((group) => (
+            // The oldest row stays the same when a newer repeat joins the group.
+            <AuditLine
+              key={group.entries[group.entries.length - 1].id}
+              group={group}
+              actorMap={actorMap}
+            />
           ))}
         </div>
       )}
