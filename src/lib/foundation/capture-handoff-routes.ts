@@ -548,8 +548,10 @@ export async function handleCaptureHandoffUpload(request: NextRequest): Promise<
       ...phoneHandoffView(next.state),
     });
   } catch (error) {
-    if (error instanceof CameraRequiredError)
+    if (error instanceof CameraRequiredError) {
+      log.warn("Phone photo refused", { problem: error.problem });
       return answer(409, { error: error.message, code: error.code });
+    }
     if (error instanceof RequestBodyTooLargeError)
       return answer(413, { error: "This photo is too large. Please take it again." });
     if (error instanceof FoundationVerificationError)
