@@ -23,6 +23,8 @@ describe("audit display", () => {
   it("names target types in words and gives an unnamed case a short name", () => {
     expect(auditTargetTypeLabel("case")).toBe("Verification case");
     expect(auditTargetTypeLabel("post")).toBe("Post");
+    expect(auditTargetTypeLabel("support_ticket")).toBe("Support message");
+    expect(auditTargetTypeLabel("cost_alarm")).toBe("Usage alert");
     expect(auditTargetTypeLabel("something_new")).toBe("Something new");
     expect(auditTargetName(row("a"))).toBe("Verification case 1a2b3c4d");
     expect(auditTargetName(row("b", { target_type: "post", target_label: "Nike sneakers" }))).toBe(

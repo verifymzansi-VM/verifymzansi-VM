@@ -10,6 +10,12 @@ const TARGET_TYPE_LABELS: Record<string, string> = {
   account: "Account",
   feature_flag: "Feature flag",
   payment: "Payment",
+  setting: "Setting",
+  support_ticket: "Support message",
+  member_invitation: "Member invitation",
+  phone_number: "Phone number",
+  cost_alarm: "Usage alert",
+  organisation_registration: "Institution registration",
 };
 
 /** "case" -> "Verification case": what an audit row acted on, in words. */

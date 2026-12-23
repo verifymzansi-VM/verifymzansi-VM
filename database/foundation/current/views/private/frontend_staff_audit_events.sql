@@ -39,7 +39,7 @@ UNION ALL
    FROM private.payment_refund_requests q
 UNION ALL
  SELECT 'payment_refund_approved:'::text || q.id::text AS id,
-    q.applied_at AS occurred_at,
+    COALESCE(q.approved_at, q.applied_at) AS occurred_at,
     q.approved_by AS actor_id,
     q.payment_id AS target_id,
     'payment'::text AS target_type,
@@ -153,9 +153,12 @@ UNION ALL
         CASE d.request_type
             WHEN 'subpoena'::text THEN 'subpoena'::text
             WHEN 'court_order'::text THEN 'court order'::text
+            WHEN 'search_warrant'::text THEN 'search warrant'::text
+            WHEN 'urgent_life_risk'::text THEN 'urgent police request, a life at risk'::text
             WHEN 'warrant'::text THEN 'warrant'::text
             WHEN 'police_case'::text THEN 'police request'::text
-            ELSE 'regulator request'::text
+            WHEN 'regulator'::text THEN 'regulator request'::text
+            ELSE 'other request'::text
         END) || ' '::text) || d.request_reference) || ', searched by '::text) || replace(d.lookup_kind, '_'::text, ' '::text) AS reason
    FROM private.identity_disclosures d
 UNION ALL
@@ -171,6 +174,113 @@ UNION ALL
     'identity:disclosure_'::text || e.kind AS action,
     (('D-'::text || lpad(d.number::text, GREATEST(4, length(d.number::text)), '0'::text)) || ' '::text) || replace(e.kind, '_'::text, ' '::text) AS reason
    FROM private.identity_disclosure_events e
-     JOIN private.identity_disclosures d ON d.id = e.disclosure_id;
+     JOIN private.identity_disclosures d ON d.id = e.disclosure_id
+UNION ALL
+ SELECT 'free_credit:'::text || g.id::text AS id,
+    g.created_at AS occurred_at,
+    g.actor_id,
+    e.owner_id AS target_id,
+    'account'::text AS target_type,
+    'free_credit:'::text || g.action AS action,
+    (((g.posts::text ||
+        CASE g.posts
+            WHEN 1 THEN ' post, '::text
+            ELSE ' posts, '::text
+        END) || g.days::text) ||
+        CASE g.days
+            WHEN 1 THEN ' day: '::text
+            ELSE ' days: '::text
+        END) || internal.audit_reason(g.reason) AS reason
+   FROM private.free_credit_events g
+     JOIN private.entitlements e ON e.id = g.entitlement_id
+UNION ALL
+ SELECT 'lost_days:'::text || d.request_id::text AS id,
+    min(d.created_at) AS occurred_at,
+    d.actor_id,
+    min(e.owner_id::text)::uuid AS target_id,
+    'account'::text AS target_type,
+    'lost_days:added'::text AS action,
+    (d.days::text ||
+        CASE d.days
+            WHEN 1 THEN ' day: '::text
+            ELSE ' days: '::text
+        END) || internal.audit_reason(d.reason) AS reason
+   FROM private.lost_day_additions d
+     JOIN private.entitlements e ON e.id = d.entitlement_id
+  GROUP BY d.request_id, d.actor_id, d.days, d.reason
+UNION ALL
+ SELECT 'house_slot:'::text || h.id::text AS id,
+    h.recorded_at AS occurred_at,
+    h.approved_by AS actor_id,
+    e.owner_id AS target_id,
+    'account'::text AS target_type,
+    'house_slot:'::text || h.action AS action,
+        CASE
+            WHEN h.self_granted THEN 'Own slot. '::text
+            ELSE ''::text
+        END || internal.audit_reason(h.reason) AS reason
+   FROM private.house_slot_events h
+     JOIN private.entitlements e ON e.id = h.entitlement_id
+UNION ALL
+ SELECT 'slot_limit_raised:'::text || l.id::text AS id,
+    l.granted_at AS occurred_at,
+    l.granted_by AS actor_id,
+    l.account_id AS target_id,
+    'account'::text AS target_type,
+    'slot_limit:raised'::text AS action,
+    (('Up to '::text || l.slot_limit::text) || ' slots: '::text) || internal.audit_reason(l.reason) AS reason
+   FROM private.individual_slot_limits l
+UNION ALL
+ SELECT 'slot_limit_ended:'::text || l.id::text AS id,
+    l.revoked_at AS occurred_at,
+    l.revoked_by AS actor_id,
+    l.account_id AS target_id,
+    'account'::text AS target_type,
+    'slot_limit:ended'::text AS action,
+    internal.audit_reason(l.revoke_reason) AS reason
+   FROM private.individual_slot_limits l
+  WHERE l.revoked_by IS NOT NULL AND NOT (EXISTS ( SELECT 1
+           FROM private.individual_slot_limits n
+          WHERE n.identity_hmac = l.identity_hmac AND n.id <> l.id AND n.granted_at > l.granted_at AND n.granted_at <= l.revoked_at))
+UNION ALL
+ SELECT 'package_invoice_prepared:'::text || r.id::text AS id,
+    r.prepared_at AS occurred_at,
+    r.prepared_by AS actor_id,
+    r.id AS target_id,
+    'payment'::text AS target_type,
+    'payment:package_invoice_prepared'::text AS action,
+    internal.audit_reason(r.staff_reason) AS reason
+   FROM private.package_invoice_requests r
+  WHERE r.prepared_by IS NOT NULL AND (r.status <> 'issued'::text OR r.approved_by IS NOT NULL)
+UNION ALL
+ SELECT 'package_invoice_approved:'::text || r.id::text AS id,
+    r.approved_at AS occurred_at,
+    r.approved_by AS actor_id,
+    r.id AS target_id,
+    'payment'::text AS target_type,
+    'payment:package_invoice_approved'::text AS action,
+    NULL::text AS reason
+   FROM private.package_invoice_requests r
+  WHERE r.approved_by IS NOT NULL
+UNION ALL
+ SELECT 'package_invoice_declined:'::text || r.id::text AS id,
+    r.closed_at AS occurred_at,
+    r.closed_by AS actor_id,
+    r.id AS target_id,
+    'payment'::text AS target_type,
+    'payment:package_invoice_declined'::text AS action,
+    internal.audit_reason(r.close_reason) AS reason
+   FROM private.package_invoice_requests r
+  WHERE r.closed_by IS NOT NULL
+UNION ALL
+ SELECT 'payment_refund_closed:'::text || q.id::text AS id,
+    q.failed_at AS occurred_at,
+    q.closed_by AS actor_id,
+    q.payment_id AS target_id,
+    'payment'::text AS target_type,
+    'payment:refund_closed'::text AS action,
+    internal.audit_reason(q.close_reason) AS reason
+   FROM private.payment_refund_requests q
+  WHERE q.closed_by IS NOT NULL;
 alter view private.frontend_staff_audit_events owner to postgres;
 revoke all on private.frontend_staff_audit_events from public;
