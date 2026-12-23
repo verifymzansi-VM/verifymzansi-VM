@@ -108,3 +108,25 @@ it("returns to the selected audit filters after native authenticator confirmatio
     expect.stringContaining("next=%2Fadmin%2Faudit-log%3Faction%3Dgovernance_%26page%3D2")
   );
 });
+it.each([
+  "setting",
+  "support_ticket",
+  "member_invitation",
+  "phone_number",
+  "cost_alarm",
+  "organisation_registration",
+])("reads entries about a %s", async (target_type) => {
+  rpc.mockResolvedValue({
+    data: {
+      account_id: actor,
+      page: 1,
+      limit: 50,
+      total: 1,
+      items: [{ ...entry, target_type, target_id: null, action: "example_changed", reason: null }],
+    },
+    error: null,
+  });
+  const result = await readStaffAuditPage({}, 1);
+  expect(result.error).toBeNull();
+  expect(result.logs[0]).toMatchObject({ id: entry.id, target_type, target_id: null });
+});

@@ -32,6 +32,7 @@ create table private.evidence_artifacts (
 alter table private.evidence_artifacts owner to postgres;
 alter table private.evidence_artifacts enable row level security;
 CREATE INDEX evidence_artifacts_case_idx ON private.evidence_artifacts USING btree (case_id, id);
+CREATE INDEX evidence_artifacts_content_sha256_idx ON private.evidence_artifacts USING btree (content_sha256) WHERE (state = ANY (ARRAY['clean'::text, 'uploaded'::text]));
 CREATE INDEX evidence_artifacts_due_idx ON private.evidence_artifacts USING btree (retain_until) WHERE (state = 'clean'::text);
 CREATE INDEX evidence_artifacts_intent_idx ON private.evidence_artifacts USING btree (created_at) WHERE (state = 'intent'::text);
 CREATE INDEX evidence_artifacts_owner_id_idx ON private.evidence_artifacts USING btree (owner_id);

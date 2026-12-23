@@ -41,14 +41,12 @@ describe("selfie preview framing", () => {
     );
   });
   it("asks an oversized face to move further away, not closer", () => {
-    expect(assessSelfieFraming(face(0.1, 0.1, 0.9, 0.9), 720, 960, 360, 480).instruction).toMatch(
-      /further/
-    );
+    expect(assessSelfieFraming(face(0.1, 0.1, 0.9, 0.9), 720, 960, 360, 480).cue).toBe("move-back");
   });
   it("asks a distant face to move closer", () => {
-    expect(
-      assessSelfieFraming(face(0.45, 0.45, 0.55, 0.55), 720, 960, 360, 480).instruction
-    ).toMatch(/closer/);
+    expect(assessSelfieFraming(face(0.45, 0.45, 0.55, 0.55), 720, 960, 360, 480).cue).toBe(
+      "move-closer"
+    );
   });
   it("uses the resized guide in landscape", () => {
     expect(assessSelfieFraming(face(0.4, 0.3, 0.6, 0.7), 1280, 720, 640, 360).faceOk).toBe(true);
