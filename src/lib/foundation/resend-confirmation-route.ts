@@ -9,6 +9,7 @@ import { FoundationRegistrationError } from "./registration";
 import { FOUNDATION_POST_SIGNUP_PATH } from "./auth-navigation";
 import { buildAuthCallbackUrl } from "../utils/auth-redirect";
 import { checkRateLimit } from "../utils/rate-limit";
+import { reachedAuthEmailLimit } from "./auth-email-limit";
 import { createTimeoutFetch } from "../supabase/fetch-with-timeout";
 
 const inputSchema = z.strictObject({
@@ -64,8 +65,10 @@ export function handleFoundationResendConfirmation(request: NextRequest) {
       });
       if (attempt.cookieAccessFailed()) throw new FoundationRegistrationError(503);
       if (error) {
-        if (error.status === 429) throw new FoundationRegistrationError(429);
+        const emailLimit = reachedAuthEmailLimit(error, "confirmation");
+        if (error.status === 429 && !emailLimit) throw new FoundationRegistrationError(429);
         if (
+          emailLimit ||
           ["email_not_found", "user_not_found", "email_exists", "user_already_exists"].includes(
             error.code ?? ""
           )

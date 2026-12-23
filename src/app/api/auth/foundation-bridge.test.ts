@@ -176,21 +176,24 @@ it("refuses confirmation resend when shared protection is degraded or CSRF is ab
   ).toBe(503);
   expect(fetcher).not.toHaveBeenCalled();
 });
-it.each(["email_exists", "user_already_exists", "email_not_found", "user_not_found"])(
-  "does not expose confirmation account state for %s",
-  async (code) => {
-    fetcher.mockResolvedValue(
-      Response.json(
-        { code, msg: "Provider account state" },
-        { status: 400, headers: { "x-supabase-api-version": "2024-01-01" } }
-      )
-    );
-    const response = await resend(
-      request("resend-confirmation", { email: body.email, turnstileToken: body.turnstileToken })
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ success: true });
-    expect(response.headers.get("set-cookie")).toContain("code-verifier");
-    expect(response.headers.get("set-cookie")).not.toContain("Max-Age=0");
-  }
-);
+it.each([
+  ["email_exists", 400],
+  ["user_already_exists", 400],
+  ["email_not_found", 400],
+  ["user_not_found", 400],
+  ["over_email_send_rate_limit", 429],
+])("does not expose confirmation account state for %s", async (code, status) => {
+  fetcher.mockResolvedValue(
+    Response.json(
+      { code, msg: "Provider account state" },
+      { status, headers: { "x-supabase-api-version": "2024-01-01" } }
+    )
+  );
+  const response = await resend(
+    request("resend-confirmation", { email: body.email, turnstileToken: body.turnstileToken })
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ success: true });
+  expect(response.headers.get("set-cookie")).toContain("code-verifier");
+  expect(response.headers.get("set-cookie")).not.toContain("Max-Age=0");
+});

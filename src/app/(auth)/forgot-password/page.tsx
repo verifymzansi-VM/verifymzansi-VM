@@ -39,7 +39,7 @@ export default function ForgotPasswordPage() {
   const isInteractive = useHydrated();
   const recoveryError =
     isInteractive && new URLSearchParams(window.location.search).get("error") === "recovery_failed"
-      ? "That reset link is invalid or has expired. Request a new link below."
+      ? "That reset link didn't work. It may have expired or been used, or it opened in a different browser. Request a new link below, then open it in this same browser."
       : null;
 
   const {
@@ -212,7 +212,7 @@ export default function ForgotPasswordPage() {
           description={
             <>
               If <span className="break-all font-semibold text-foreground">{sentTo}</span> has an
-              account, a reset link is on its way.
+              account, a reset link is on its way. Open it in this same browser, on this device.
             </>
           }
         />

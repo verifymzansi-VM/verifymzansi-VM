@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Mail, MailCheck, Send } from "lucide-react";
+import { Info, Loader2, Mail, MailCheck, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TurnstileWidget } from "@/components/ui/turnstile-widget";
@@ -69,6 +69,7 @@ export default function LoginPage() {
   );
   const [resendPromptVisible, setResendPromptVisible] = useState(false);
   const [emailConfirmedVisible, setEmailConfirmedVisible] = useState(false);
+  const [signInRefused, setSignInRefused] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -146,7 +147,7 @@ export default function LoginPage() {
         description:
           loginPageFlags.reason === "missing_code"
             ? "Your verification link appears incomplete. Please request a new email and try again."
-            : "Your sign-in link has expired or is invalid. Please try again.",
+            : "The link may have expired, or it opened in a different browser. If you were confirming your email, try signing in: it may already be confirmed.",
         variant: "destructive",
       });
     } else if (loginPageFlags.error === "registration_closed") {
@@ -400,6 +401,9 @@ export default function LoginPage() {
         if (result.code === "email_not_confirmed") {
           setResendPromptVisible(true);
         }
+        // Every refused sign-in shows the same help, so it never reveals
+        // whether the address has an account or how it signs in.
+        setSignInRefused(response.status === 401 && result.code !== "email_not_confirmed");
 
         toast({
           title: typeof result.error === "string" ? result.error : "Sign in failed",
@@ -467,6 +471,15 @@ export default function LoginPage() {
       <GoogleOAuthButton mode="login" />
 
       <AuthDivider>or</AuthDivider>
+
+      {signInRefused && (
+        <AuthNotice tone="info" icon={<Info />} title="Joined with Google?" role="status">
+          <p>
+            Use the Google button above. To sign in with a password as well, choose Forgot password
+            to set one.
+          </p>
+        </AuthNotice>
+      )}
 
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
         <AuthEmailField

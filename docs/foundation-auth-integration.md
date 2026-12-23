@@ -189,7 +189,9 @@ check) and signs every session out.
 The forgot-password request checks its whole body before looking at the
 address's budget, and charges that budget only after Auth (which verifies the
 CAPTCHA) accepts the request, so unsolved requests cannot use it up. Its reply
-stays the same for every address.
+stays the same for every address, including when Auth's own email limit is
+reached. Sign-up and resend confirmation do the same, and each case is logged
+without the address (`auth-email-limit.ts`).
 
 ## Current-password changes
 

@@ -8,6 +8,7 @@ import {
   type FoundationAuthCookies,
 } from "./auth-attempt";
 import { createTimeoutFetch } from "../supabase/fetch-with-timeout";
+import { reachedAuthEmailLimit } from "./auth-email-limit";
 const inputSchema = z.strictObject({
   email: foundationAuthEmail,
   turnstileToken: foundationCaptchaToken,
@@ -59,8 +60,9 @@ export async function requestFoundationPasswordRecovery(
     if (attempt.cookieAccessFailed()) throw new FoundationRecoveryRequestError(503);
     if (error) {
       if (error.code === "captcha_failed") throw new FoundationRecoveryRequestError(400);
-      if (error.status === 429) throw new FoundationRecoveryRequestError(429);
-      if (![400, 401, 403, 404, 422].includes(error.status ?? 0))
+      const emailLimit = reachedAuthEmailLimit(error, "recovery");
+      if (error.status === 429 && !emailLimit) throw new FoundationRecoveryRequestError(429);
+      if (!emailLimit && ![400, 401, 403, 404, 422].includes(error.status ?? 0))
         throw new FoundationRecoveryRequestError(503);
       // A refusal must not expose address existence by deleting its random slot.
       await cookies.setAll(verification, {});
