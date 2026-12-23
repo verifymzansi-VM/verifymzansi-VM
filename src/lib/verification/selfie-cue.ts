@@ -9,7 +9,7 @@ export const SELFIE_LINES = {
   "move-closer": "Move a little closer.",
   "move-back": "Move back a little.",
   "one-person": "Only one person in the picture, please.",
-  "close-eyes": "Close both eyes for a second, then open them.",
+  "close-eyes": "Please close both eyes.",
   "open-eyes": "Now open your eyes.",
   "turn-left": "Turn your head a little to your left.",
   "turn-right": "Turn your head a little to your right.",

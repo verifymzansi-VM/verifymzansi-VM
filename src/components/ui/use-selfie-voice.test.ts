@@ -10,12 +10,16 @@ class FakeAudio {
   static made = 0;
   src = "";
   paused = true;
-  ended = false;
+  startedAt = 0;
+  get ended() {
+    return Date.now() - this.startedAt >= 1_000;
+  }
   constructor() {
     FakeAudio.made += 1;
   }
   play() {
     this.paused = false;
+    this.startedAt = Date.now();
     played.push(this.src.replace("/audio/selfie-guide/", "").replace(".mp3", ""));
     return Promise.reject(new Error("blocked"));
   }
@@ -56,7 +60,10 @@ describe("selfie voice", () => {
     rerender({ cue: "close-eyes" });
     await wait(100);
     rerender({ cue: "open-eyes" });
-    await wait(100);
+    await wait(500);
+    // "Close both eyes" is heard in full first.
+    expect(played).toEqual(["start", "close-eyes"]);
+    await wait(500);
     expect(played).toEqual(["start", "close-eyes", "open-eyes"]);
     expect(FakeAudio.made).toBe(1);
   });
@@ -191,5 +198,23 @@ describe("selfie voice", () => {
     expect(await perform(random, poses)).toBe(true);
     // A move done too quickly for one frame may skip a repeat, never change the order.
     expect(played.filter((cue, i) => cue !== played[i - 1])).toEqual(expected);
+  });
+
+  it("says to open the eyes only once the camera has seen them closed", async () => {
+    // Eyes stay open, apart from a natural blink: only the first line is repeated.
+    await perform(0.1, [
+      [{}, 30],
+      [shut, 2],
+      [{}, 60],
+    ]);
+    expect(new Set(played.filter((cue) => cue.includes("eyes")))).toEqual(new Set(["close-eyes"]));
+    cleanup();
+    played.length = 0;
+    await perform(0.1, [
+      [{}, 30],
+      [shut, 30],
+      [{}, 2],
+    ]);
+    expect(played).toEqual(["close-eyes", "open-eyes", "straight-again"]);
   });
 });

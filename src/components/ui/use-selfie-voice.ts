@@ -84,13 +84,13 @@ export function useSelfieVoice(cue: SelfieCue | null) {
       const now = Date.now();
       const spoken = spokenRef.current;
       if (spoken?.cue === cue && now - spoken.at < REPEAT_MS) return;
-      if (!URGENT.has(cue)) {
-        const audio = audioRef.current;
-        const speaking =
-          Boolean(audio && !audio.paused && !audio.ended) &&
-          now - (spoken?.at ?? 0) < LONGEST_CLIP_MS;
-        if (now - since < SETTLE_MS || speaking) return;
-      }
+      const audio = audioRef.current;
+      const speaking =
+        Boolean(audio && !audio.paused && !audio.ended) &&
+        now - (spoken?.at ?? 0) < LONGEST_CLIP_MS;
+      // Let "close both eyes" finish before saying to open them.
+      if (cue === "open-eyes" && spoken?.cue === "close-eyes" && speaking) return;
+      if (!URGENT.has(cue) && (now - since < SETTLE_MS || speaking)) return;
       say(cue);
     }, TICK_MS);
     return () => window.clearInterval(timer);

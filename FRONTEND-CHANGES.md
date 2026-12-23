@@ -7110,7 +7110,7 @@ The group 1056 changes to existing files are recorded in their rows.
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `public/audio/selfie-guide/close-eyes.mp3` | visual | Group 1057: new: the spoken "close eyes" instruction. | Heard during the manual selfie. | keep | awaiting owner | 2026-12-23 | 90451a370a1a |
+| `public/audio/selfie-guide/close-eyes.mp3` | visual | Group 1057: new: the spoken "close eyes" instruction. | Heard during the manual selfie. | keep | awaiting owner | 2026-12-23 | 0a3979c5e08f |
 | `public/audio/selfie-guide/face-in-oval.mp3` | visual | Group 1057: new: the spoken "face in oval" instruction. | Heard during the manual selfie. | keep | awaiting owner | 2026-12-23 | eedd62e7e5fb |
 | `public/audio/selfie-guide/look-straight.mp3` | visual | Group 1057: new: the spoken "look straight" instruction. | Heard during the manual selfie. | keep | awaiting owner | 2026-12-23 | 4f3dff0b68e7 |
 | `public/audio/selfie-guide/move-back.mp3` | visual | Group 1057: new: the spoken "move back" instruction. | Heard during the manual selfie. | keep | awaiting owner | 2026-12-23 | 3af022aa8219 |
@@ -7129,8 +7129,8 @@ The group 1056 changes to existing files are recorded in their rows.
 | `public/audio/selfie-guide/start-again.mp3` | visual | Group 1057: new: the spoken "start again" instruction. | Heard during the manual selfie. | keep | awaiting owner | 2026-12-23 | f69cdfb684f5 |
 | `src/components/ui/use-face-liveness.ts` | wording-behaviour | Group 1057: passes on which instruction to speak; eyes must stay closed for 0.3 seconds, so a normal blink no longer counts. | Manual selfie: "Now open your eyes." once closed eyes are seen. | keep | awaiting owner | 2026-12-23 | 88ad3697f272 |
 | `src/components/ui/use-face-liveness.test.ts` | test | Group 1057: the new wording. | Nothing (test). | keep | awaiting owner | 2026-12-23 | 62deaf7b5816 |
-| `src/components/ui/use-selfie-voice.ts` | helper | Group 1057: new: plays the instructions one at a time and remembers voice on or off on the device. | The voice in the manual selfie. | keep | awaiting owner | 2026-12-23 | 781e097fe405 |
-| `src/components/ui/use-selfie-voice.test.ts` | test | Group 1057: new: tests for the voice. | Nothing (test). | keep | awaiting owner | 2026-12-23 | c5d3dbdb8312 |
+| `src/components/ui/use-selfie-voice.ts` | helper | Group 1057: new: plays the instructions one at a time and remembers voice on or off on the device. | The voice in the manual selfie. | keep | awaiting owner | 2026-12-23 | 960c716ff66c |
+| `src/components/ui/use-selfie-voice.test.ts` | test | Group 1057: new: tests for the voice. | Nothing (test). | keep | awaiting owner | 2026-12-23 | 865d0025a020 |
 
 The group 1057 changes to existing files are recorded in their rows.
 
