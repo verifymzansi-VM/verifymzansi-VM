@@ -5,6 +5,7 @@ import {
   type APIRequestContext,
   type Browser,
   type BrowserContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import { E2E_FIXTURE, LOCAL_OPS_JOBS_SECRET } from "../../scripts/lib/foundation-e2e-target.mjs";
@@ -231,6 +232,20 @@ async function claimQueue(page: Page, claims: () => Reply[], sent: () => number)
     expect(sent()).toBeGreaterThan(0);
   }).toPass({ timeout: 30_000, intervals: [1_000, 2_000, 4_000] });
   await expect.poll(() => claims().map((entry) => entry.status)).toEqual([200]);
+}
+
+/** Opens the small selfie photo of a queue card, once it has loaded. */
+async function openSelfie(page: Page, card: Locator) {
+  const preview = page.getByRole("dialog", { name: "Document preview" });
+  await expect(async () => {
+    if (!(await preview.isVisible()))
+      await card.getByRole("button", { name: "Preview selfie document" }).click();
+    await expect(preview).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(preview.getByRole("img", { name: "Evidence: selfie" })).toBeVisible({
+    timeout: 20_000,
+  });
+  return preview;
 }
 
 /** Runs the website's job route once, as the ops-jobs Worker does every minute. */
@@ -648,6 +663,96 @@ test.describe("staff review with an authenticator", () => {
     expect(failures).toEqual([]);
     expect(outside).toEqual([]);
     expectNoOutboundSince(mark);
+  });
+
+  test("a photo that needs a newer code offers to confirm and never moves the reviewer", async ({
+    context,
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const { outside, failures, reply, sentTo } = await guard(context);
+    const olderCode = { authenticatorAgeSeconds: 20 * 60 };
+    await signInBrowser(context, "admin");
+    await page.goto("/admin/verification");
+    const card = identityCard(page, poster);
+    if ((await card.count()) === 0)
+      await claimQueue(
+        page,
+        () => reply("/api/admin/queue"),
+        () => sentTo("/api/admin/queue")
+      );
+    await expect(card).toHaveCount(1);
+
+    // A decision is being written when the person leaves the tab; the code runs
+    // out before they come back. The photo goes, and the writing stays.
+    const preview = await openSelfie(page, card);
+    await preview.getByRole("button", { name: "Reject" }).click();
+    await preview.getByRole("textbox").fill("Half a sentence that must stay");
+    const showTab = (visible: boolean) =>
+      page.evaluate((hidden) => {
+        Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, !visible);
+    await showTab(false);
+    await signInBrowser(context, "admin", olderCode);
+    await showTab(true);
+    await expect(preview.getByRole("button", { name: "Confirm to see this" })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(preview.getByRole("textbox")).toHaveValue("Half a sentence that must stay");
+    await expect(preview.getByRole("img", { name: "Evidence: selfie" })).toHaveCount(0);
+    await expect(page).toHaveURL(`${APP_ORIGIN}/admin/verification`);
+
+    // The queue opens with this code; its photos load by themselves and need a
+    // newer one, so they say so. Pressing one goes to the two-step page.
+    await page.goto("/admin/verification");
+    // A photo loads only when it is near the screen.
+    await card.scrollIntoViewIfNeeded();
+    const confirm = card.getByRole("button", { name: "Confirm to see this" }).first();
+    await expect(confirm).toBeVisible({ timeout: 20_000 });
+    await expect(page).toHaveURL(`${APP_ORIGIN}/admin/verification`);
+    await confirm.click();
+    // Two parts of the page may start this move, the second replacing the
+    // first, so wait for the page itself and then read its address.
+    await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible({
+      timeout: 20_000,
+    });
+    const arrived = new URL(page.url());
+    expect(arrived.pathname).toBe("/staff/two-step");
+    expect(arrived.searchParams.get("next")).toBe("/admin/verification");
+    expect(failures).toEqual([]);
+    expect(outside).toEqual([]);
+  });
+
+  test("an open ID photo goes away once the reviewer is signed out", async ({ context, page }) => {
+    test.setTimeout(120_000);
+    const { outside } = await guard(context);
+    await signInBrowser(context, "admin");
+    await page.clock.install();
+    await page.goto("/admin/verification");
+    const card = identityCard(page, poster);
+    await expect(card).toHaveCount(1);
+    const preview = await openSelfie(page, card);
+
+    // The next page is cancelled, to see what stays on screen without it.
+    let started = () => {};
+    const leaving = new Promise<void>((resolve) => (started = resolve));
+    await page.route(
+      (url) => url.origin === APP_ORIGIN,
+      async (route) => {
+        if (!route.request().isNavigationRequest()) return route.fallback();
+        await route.abort("aborted");
+        started();
+      }
+    );
+    await context.clearCookies({ name: /^sb-/ });
+    await page.clock.fastForward(121_000);
+    await leaving;
+    await expect(page.locator("body")).toBeHidden();
+    await expect(preview).toHaveCount(0);
+    await expect(page.getByRole("img")).toHaveCount(0);
+    await expect(page.getByRole("button")).toHaveCount(0);
+    expect(outside).toEqual([]);
   });
 
   test("an admin accepts the other member's ID and selfie", async ({ context, page, request }) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { fetchLatestKycArtifact } from "@/lib/auth/kyc-metadata-fetch";
-import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
+import { asksForNewerCode, fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Loader2, ImageIcon, FileText, AlertTriangle, RefreshCw } from "lucide-react";
@@ -11,6 +11,7 @@ import {
   getCachedKycArtifactBlob,
   setCachedKycArtifactBlob,
 } from "@/lib/utils/kyc-artifact-blob-cache";
+import { unaskedRequest } from "@/lib/admin/unasked-request";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import type { NativeIdentityScope } from "@/lib/admin/native-identity-review";
 import {
@@ -60,7 +61,11 @@ export function KycInlinePreview({
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsCode, setNeedsCode] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  // The photo loads by itself, also after a background refresh, so only a
+  // press on its button may move the person to the two-step page.
+  const pressedRef = useRef(false);
   const allowedToLoad = Boolean(reviewScope);
 
   // IntersectionObserver — trigger load when card scrolls into viewport
@@ -90,21 +95,26 @@ export function KycInlinePreview({
 
   // Fetch artifact metadata + blob once visible
   useEffect(() => {
+    const pressed = pressedRef.current;
+    pressedRef.current = false;
     if (!isVisible || !allowedToLoad) return;
 
     let cancelled = false;
     const createdUrls: string[] = [];
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20_000);
+    const request = pressed ? undefined : unaskedRequest;
 
     async function loadThumbnail() {
       setLoading(true);
       setError(null);
+      setNeedsCode(false);
       setArtifact(null);
       setBlobUrl(null);
 
       async function fetchEvidenceByArtifactId(target: Artifact) {
         const evidenceRes = await fetchStaffEvidence(`/api/admin/verification/evidence`, {
+          ...request,
           method: "POST",
           signal: controller.signal,
           headers: withCsrfHeaders({ "Content-Type": "application/json" }),
@@ -119,6 +129,7 @@ export function KycInlinePreview({
         }
 
         const data = await evidenceRes.json().catch(() => null);
+        if (!cancelled) setNeedsCode(asksForNewerCode(data?.code));
         return {
           ok: false as const,
           code: data?.code as string | undefined,
@@ -132,6 +143,7 @@ export function KycInlinePreview({
       try {
         // 1. Resolve the latest uploaded photo through the authorized metadata endpoint.
         const metaRes = await fetchStaffEvidence(`/api/admin/verification/evidence/metadata`, {
+          ...request,
           method: "POST",
           signal: controller.signal,
           headers: withCsrfHeaders({ "Content-Type": "application/json" }),
@@ -143,6 +155,7 @@ export function KycInlinePreview({
             if (!cancelled) setError("No document uploaded");
             return;
           }
+          if (!cancelled) setNeedsCode(asksForNewerCode(data?.code));
           throw new Error(
             getKycEvidenceErrorMessage(data?.code, data?.error || "Failed to load metadata")
           );
@@ -183,7 +196,8 @@ export function KycInlinePreview({
           const latestForStep = await fetchLatestKycArtifact<Artifact>(
             userId,
             stepType,
-            controller.signal
+            controller.signal,
+            request
           );
           if (latestForStep && latestForStep.id !== match.id) {
             resolvedArtifact = latestForStep;
@@ -257,6 +271,7 @@ export function KycInlinePreview({
     }
     setArtifact(null);
     setError(null);
+    pressedRef.current = true;
     setRetryCount((count) => count + 1);
   }, [blobUrl]);
 
@@ -272,17 +287,20 @@ export function KycInlinePreview({
     <div
       ref={containerRef}
       className="flex-shrink-0 w-[100px] h-[100px] rounded-lg border border-border bg-muted overflow-hidden relative cursor-pointer group"
-      onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleClick();
-        }
-      }}
-      aria-label={`Preview ${stepType.replace("_", " ")} document`}
+      // While it only offers to confirm, the button inside is the one control.
+      {...(!needsCode && {
+        onClick: handleClick,
+        role: "button",
+        tabIndex: 0,
+        onKeyDown: (e: React.KeyboardEvent) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleClick();
+          }
+        },
+        "aria-label": `Preview ${stepType.replace("_", " ")} document`,
+      })}
     >
       {/* Loading skeleton */}
       {loading && (
@@ -301,6 +319,19 @@ export function KycInlinePreview({
                 No document
               </span>
             </>
+          ) : needsCode && allowedToLoad ? (
+            <Button
+              type="button"
+              variant="link"
+              className="h-full w-full whitespace-normal p-0 text-xs"
+              aria-label={`Confirm to see this ${stepType.replace("_", " ")} document`}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleRetry();
+              }}
+            >
+              Confirm to see this
+            </Button>
           ) : (
             <>
               <AlertTriangle className="h-4 w-4 text-destructive" />

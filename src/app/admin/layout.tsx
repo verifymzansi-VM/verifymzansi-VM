@@ -75,14 +75,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       )}
 
       <AdminLiveNotifier userId={staff.user.id} userRole={staff.role} />
-      <AdminRealtimeRefresh userId={staff.user.id} />
       <StaffTwoStepReturn />
 
       <div className="flex w-full min-w-0 flex-1 overflow-x-clip">
         <AdminSidebar sections={sections} counts={counts} />
-        <main id="main-content" className="w-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-          <div className="w-full min-w-0 max-w-full px-4 py-4 sm:py-6 lg:px-6">{children}</div>
-        </main>
+        <div className="flex w-0 min-w-0 flex-1 flex-col">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="min-w-0 flex-auto outline-none overflow-x-hidden overflow-y-auto"
+          >
+            <div className="w-full min-w-0 max-w-full px-4 py-4 sm:py-6 lg:px-6">{children}</div>
+          </main>
+          <AdminRealtimeRefresh userId={staff.user.id} staffRole={staff.role} />
+        </div>
       </div>
     </div>
   );

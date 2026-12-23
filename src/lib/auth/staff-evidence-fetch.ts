@@ -1,3 +1,4 @@
+import { isUnaskedRequest } from "@/lib/admin/unasked-request";
 import { getRestoredFoundationBrowserClient } from "@/lib/foundation/restored-browser-client";
 import { privateRequest } from "@/lib/verification/private-request";
 import { staffVerifyHref } from "./staff-mfa-links";
@@ -14,14 +15,22 @@ export async function fetchStaffEvidence(
     path === "/api/foundation/verification/evidence";
   return handleStaffEvidenceResponse(
     await fetch(input, { ...init, ...privateRequest }),
-    sensitiveRead
+    sensitiveRead,
+    isUnaskedRequest(init)
   );
 }
 
-/** Also wraps the existing bounded/retrying evidence transport. */
+/** True when an answer asks for a newer authenticator code. */
+export function asksForNewerCode(code: unknown): boolean {
+  return code === "mfa_required" || code === "step_up_required";
+}
+
+/** Also wraps the existing bounded/retrying evidence transport. An unasked
+ * request (unasked-request.ts) gets its refusal back and moves nobody. */
 export async function handleStaffEvidenceResponse(
   response: Response,
-  sensitiveRead = false
+  sensitiveRead = false,
+  unasked = false
 ): Promise<Response> {
   if (sensitiveRead && response.ok) {
     const actor = response.headers.get("X-VerifyMzansi-Actor");
@@ -30,10 +39,10 @@ export async function handleStaffEvidenceResponse(
     if (current.error || current.data.user?.id !== actor)
       throw new Error("Staff account changed. Reload this page before viewing evidence.");
   }
-  if (response.status !== 403 || typeof window === "undefined") return response;
+  if (unasked || response.status !== 403 || typeof window === "undefined") return response;
   try {
     const body = (await response.clone().json()) as { code?: unknown };
-    if (body.code === "mfa_required" || body.code === "step_up_required") {
+    if (asksForNewerCode(body.code)) {
       const verifyUrl =
         body.code === "step_up_required" ? "/staff/two-step?confirm=1" : "/staff/two-step";
       const next = window.location.pathname + window.location.search;
