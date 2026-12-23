@@ -18,10 +18,14 @@ import {
   Smartphone,
   Sun,
   VideoOff,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFaceLiveness } from "./use-face-liveness";
+import { useSelfieVoice } from "./use-selfie-voice";
+import { SELFIE_LINES, type SelfieCue } from "@/lib/verification/selfie-cue";
 import { SelfieCameraDialog } from "./selfie-camera-dialog";
 import { DocumentGuide, SelfieFaceGuide } from "./selfie-face-guide";
 import {
@@ -82,6 +86,8 @@ type CameraState = "idle" | "streaming" | "review" | "captured" | "error";
 const DEFAULT_CAMERA_START_TIMEOUT_MS = 15_000;
 const PERMISSION_QUERY_TIMEOUT_MS = 1_000;
 const HINT_INTERVAL_MS = 600;
+/** How long someone tries the two moves before a plain photo is offered as well. */
+const MOVES_HELP_AFTER_MS = 45_000;
 
 interface PermissionLookupResult {
   state: PermissionState | null;
@@ -207,6 +213,7 @@ export function CameraCapture({
   const [isStartingCamera, setIsStartingCamera] = useState(false);
   const [documentFormat, setDocumentFormat] = useState<"card" | "book">("card");
   const [manualCapture, setManualCapture] = useState(false);
+  const [movesHelp, setMovesHelp] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [captureError, setCaptureError] = useState("");
   const [hint, setHint] = useState<string | null>(null);
@@ -238,11 +245,28 @@ export function CameraCapture({
   }, [state, onReviewChange]);
 
   // A failed model load requires an explicit manual-review choice.
-  const livenessActive = requireLiveness && livenessStatus.supported;
-  const captureAllowed =
-    !requireLiveness ||
-    livenessStatus.livenessPassed ||
-    (!livenessStatus.supported && manualCapture);
+  const livenessActive = requireLiveness && livenessStatus.supported && !manualCapture;
+  const captureAllowed = !requireLiveness || livenessStatus.livenessPassed || manualCapture;
+  const checkingMoves =
+    state === "streaming" && livenessActive && livenessStatus.phase !== "loading";
+  let spokenCue: SelfieCue | null = null;
+  if (requireLiveness && state === "streaming" && !isCapturing && !captureError) {
+    if (manualCapture) spokenCue = "press-button";
+    else if (!livenessStatus.supported) spokenCue = "check-screen";
+    else if (checkingMoves) spokenCue = livenessStatus.cue;
+  }
+  const voice = useSelfieVoice(spokenCue);
+  const { prepare: prepareVoice, begin: beginVoice, say: sayVoice, stop: stopVoice } = voice;
+  useEffect(() => {
+    if (requireLiveness) prepareVoice();
+  }, [requireLiveness, prepareVoice]);
+  // Glasses, one eye or a stiff neck can make the moves impossible to finish:
+  // after a while, offer the photo for manual review instead of a dead end.
+  useEffect(() => {
+    if (!checkingMoves) return;
+    const timer = window.setTimeout(() => setMovesHelp(true), MOVES_HELP_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [checkingMoves]);
   const subject = documentGuide ? "photograph your ID" : "take your selfie";
   const immersive = requireLiveness || documentGuide;
   const showPhoneOption = Boolean(onContinueOnPhone) && !onPhone;
@@ -379,6 +403,7 @@ export function CameraCapture({
   );
 
   const stopStream = useCallback(() => {
+    stopVoice();
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) {
         track.stop();
@@ -388,7 +413,7 @@ export function CameraCapture({
     setTorchAvailable(false);
     setTorchOn(false);
     setHint(null);
-  }, []);
+  }, [stopVoice]);
 
   const showProblem = useCallback((kind: CameraProblem, message?: string) => {
     setProblem(kind);
@@ -419,9 +444,12 @@ export function CameraCapture({
       setCustomMessage(null);
       setProblem(null);
       setManualCapture(false);
+      setMovesHelp(false);
       onReset?.();
       stopStream();
       resetLiveness();
+      // Still inside the tap: phones only allow sound that a tap started.
+      if (requireLiveness) beginVoice();
 
       // Try with full constraints first, then progressively relax (silently).
       let stream: MediaStream | null = null;
@@ -523,6 +551,7 @@ export function CameraCapture({
     onReset,
     showProblem,
     getCaptureToken,
+    beginVoice,
   ]);
 
   // Cleanup stream on unmount
@@ -685,8 +714,9 @@ export function CameraCapture({
           setCapturedUrl(url);
           stopStream();
           stopLiveness();
+          if (requireLiveness) sayVoice("photo-taken");
           const meta = {
-            livenessPassed: requireLiveness && livenessStatus.livenessPassed,
+            livenessPassed: requireLiveness && !manualCapture && livenessStatus.livenessPassed,
             captureToken: captureTokenRef.current ?? undefined,
           };
           if (documentGuide || confirmSelfie) {
@@ -718,6 +748,8 @@ export function CameraCapture({
     captureAllowed,
     livenessActive,
     canCaptureLiveFrame,
+    sayVoice,
+    manualCapture,
   ]);
 
   const snapDocument = useEffectEvent(takePhoto);
@@ -1086,7 +1118,29 @@ export function CameraCapture({
                 <p className="mt-1 text-xs text-white/70">
                   Keep your face inside the oval in even light.
                 </p>
+                {movesHelp && (
+                  <div className="mt-2 text-sm leading-6 text-white/80">
+                    <p>Can&apos;t finish the moves? Take a plain photo for our team to check.</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="mt-2 h-11 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                      disabled={disabled}
+                      onClick={() => {
+                        stopLiveness();
+                        setManualCapture(true);
+                      }}
+                    >
+                      Take a plain photo
+                    </Button>
+                  </div>
+                )}
               </div>
+            )}
+            {requireLiveness && manualCapture && (
+              <p role="status" className="text-center text-sm leading-6 text-white/80">
+                {SELFIE_LINES["press-button"]} Our team will check your photo.
+              </p>
             )}
             {requireLiveness && !livenessStatus.supported && (
               <div
@@ -1121,6 +1175,21 @@ export function CameraCapture({
                   </Button>
                 </div>
               </div>
+            )}
+            {requireLiveness && (
+              <button
+                type="button"
+                aria-pressed={voice.on}
+                onClick={voice.toggle}
+                className="mx-auto flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              >
+                {voice.on ? (
+                  <Volume2 className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="h-5 w-5" aria-hidden="true" />
+                )}
+                {voice.on ? "Voice on" : "Voice off"}
+              </button>
             )}
             <div
               className={cn(
@@ -1274,6 +1343,7 @@ export function CameraCapture({
                   text: "No sunglasses or hats",
                 },
                 { icon: ScanFace, text: "Follow two short moves. We snap the photo." },
+                { icon: Volume2, text: "Turn your sound up to hear what to do" },
               ].map(({ icon: TipIcon, text }) => (
                 <li key={text} className="flex items-start gap-2.5">
                   <TipIcon className="mt-0.5 h-4 w-4 shrink-0 text-link" aria-hidden="true" />

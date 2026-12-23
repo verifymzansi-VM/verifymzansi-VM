@@ -1,3 +1,5 @@
+import type { SelfieCue } from "./selfie-cue";
+
 /** The actual camera image inside an uncropped, centred preview. */
 export function getSelfiePreviewRect(
   sourceWidth: number,
@@ -30,14 +32,14 @@ export function assessSelfieFraming(
   sourceHeight: number,
   viewportWidth: number,
   viewportHeight: number
-) {
+): { faceOk: boolean; trackingOk: boolean; cue: SelfieCue | null } {
   const preview = getSelfiePreviewRect(sourceWidth, sourceHeight, viewportWidth, viewportHeight);
   if (
     !points.length ||
     !preview ||
     points.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))
   )
-    return { faceOk: false, trackingOk: false, instruction: "Keep your whole face in view." };
+    return { faceOk: false, trackingOk: false, cue: "face-in-oval" };
   const xs = points.map((p) => p.x),
     ys = points.map((p) => p.y);
   const left = Math.min(...xs),
@@ -56,7 +58,7 @@ export function assessSelfieFraming(
     Math.abs((left + right) / 2 - 0.5) < 0.35 &&
     Math.abs((top + bottom) / 2 - 0.5) < 0.35;
   if (left <= 0.005 || right >= 0.995 || top <= 0.005 || bottom >= 0.995)
-    return { faceOk: false, trackingOk, instruction: "Bring your whole face back into view." };
+    return { faceOk: false, trackingOk, cue: "face-in-oval" };
   const guideScale = Math.min((preview.width * 0.8) / 300, (preview.height * 0.8) / 400);
   const guideWidth = 294 * guideScale,
     guideHeight = 394 * guideScale;
@@ -66,16 +68,19 @@ export function assessSelfieFraming(
     return {
       faceOk: false,
       trackingOk,
-      instruction: "Move a little further away to fit your whole face.",
+      cue: "move-back",
     };
   if (faceWidth < guideWidth * 0.4 || faceHeight < guideHeight * 0.45)
-    return { faceOk: false, trackingOk, instruction: "Move a little closer to fill the oval." };
-  if (!trackingOk)
-    return { faceOk: false, trackingOk, instruction: "Bring your whole face back into view." };
+    return {
+      faceOk: false,
+      trackingOk,
+      cue: "move-closer",
+    };
+  if (!trackingOk) return { faceOk: false, trackingOk, cue: "face-in-oval" };
   if (
     Math.abs((left + right) / 2 - 0.5) * preview.width > guideWidth * 0.2 ||
     Math.abs((top + bottom) / 2 - 0.5) * preview.height > guideHeight * 0.2
   )
-    return { faceOk: false, trackingOk, instruction: "Centre your whole face inside the oval." };
-  return { faceOk: true, trackingOk, instruction: "" };
+    return { faceOk: false, trackingOk, cue: "face-in-oval" };
+  return { faceOk: true, trackingOk, cue: null };
 }
