@@ -236,4 +236,44 @@ describe("browser face challenge", () => {
     expect(s.frame({ yaw }).cue).toBe("straight-again");
     expect(s.centre().completedSteps).toBe(1);
   });
+  it("waits again when the mistake happens a second time", () => {
+    const s = session();
+    s.centre();
+    s.blink();
+    s.frame({ faceCount: 2 });
+    for (let i = 0; i < 10; i++) s.frame();
+    s.frame({ faceCount: 2 }, 4_000);
+    for (let i = 0; i < 30; i++) expect(s.frame().cue).toBe("start-again");
+  });
+  it("tells someone holding their eyes closed to open them, then starts again", () => {
+    const s = session();
+    s.centre();
+    s.frame({ eyesClosed: true });
+    s.frame({ faceCount: 2 });
+    for (let i = 0; i < 10; i++) s.frame({ eyesClosed: true });
+    expect(s.frame({ eyesClosed: true }).cue).toBe("open-eyes");
+    expect(s.frame().cue).toBe("start-again");
+  });
+  it("does not ask for closed eyes again after one missed frame", () => {
+    const s = session();
+    s.centre();
+    for (let i = 0; i < 5; i++) s.frame({ eyesClosed: true });
+    s.frame({ faceCount: 0 });
+    expect(s.frame({ eyesClosed: true }).cue).toBe("open-eyes");
+    s.frame();
+    expect(s.centre().completedSteps).toBe(1);
+  });
+  it("can be finished at two camera frames a second", () => {
+    const s = session();
+    const hold = (pose: Partial<FaceFrame>, frames: number) => {
+      let last = s.frame(pose, 500);
+      for (let i = 1; i < frames; i++) last = s.frame(pose, 500);
+      return last;
+    };
+    hold({}, 3);
+    hold({ eyesClosed: true }, 3);
+    hold({}, 4);
+    hold({ yaw: 0.25 }, 3);
+    expect(hold({}, 3).livenessPassed).toBe(true);
+  });
 });

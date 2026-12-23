@@ -17,6 +17,10 @@ export interface FaceFrame {
 const EYES_CLOSED_MS = 300;
 /** After a mistake, time to hear "Let's start again" before the first move. */
 const START_AGAIN_MS = 3_200;
+/** Longer than a blink: outside the blink step, the person must be told to open their eyes. */
+const SHUT_MS = 700;
+/** One missed camera frame does not undo eyes already seen closed. */
+const BRIEF_GAP_MS = 300;
 
 export function createFaceChallenge(random: number) {
   const turn: FaceChallenge = random < 0.5 ? "turn_left" : "turn_right";
@@ -36,13 +40,12 @@ export function createFaceChallenge(random: number) {
   let wrongWay = false;
   let restarted = false;
   let restartSeenAt: number | null = null;
+  let shutSince: number | null = null;
 
   function reset() {
     // Say so only when there was progress to lose.
-    if (step > 0 || stage !== "centre") {
-      restarted = true;
-      restartSeenAt = null;
-    }
+    if (step > 0 || stage !== "centre") restarted = true;
+    restartSeenAt = null;
     wrongWay = false;
     step = 0;
     stage = "centre";
@@ -72,12 +75,15 @@ export function createFaceChallenge(random: number) {
       lostSince ??= now;
       heldFrames = 0;
       neutralSamples = [];
-      actionSeen = false;
+      if (now - lostSince >= BRIEF_GAP_MS) actionSeen = false;
       closedSince = null;
       if (now - lostSince >= 1_200) reset();
     } else {
       lostSince = null;
     }
+    if (valid && frame.eyesClosed) shutSince ??= now;
+    else shutSince = null;
+    const shut = shutSince !== null && now - shutSince >= SHUT_MS;
     const centred =
       valid &&
       frame.faceOk &&
@@ -91,7 +97,7 @@ export function createFaceChallenge(random: number) {
         if (stage === "centre") {
           neutralSamples = centred ? [...neutralSamples, frame.yaw] : [];
         }
-        if (restarted && frame.faceOk) restartSeenAt ??= now;
+        if (restarted && frame.faceOk && !shut) restartSeenAt ??= now;
         const heard =
           !restarted || (restartSeenAt !== null && now - restartSeenAt >= START_AGAIN_MS);
         if (heldFrames >= 3 && heard) {
@@ -150,7 +156,8 @@ export function createFaceChallenge(random: number) {
     if (!valid)
       cue = frame.faceCount > 1 ? "one-person" : frame.faceCount === 0 ? "face-in-oval" : framing;
     else if (!frame.faceOk && stage !== "action") cue = framing;
-    else if (passed) cue = frame.eyesClosed ? "open-eyes" : centred ? null : "look-straight";
+    else if (shut && stage !== "action") cue = "open-eyes";
+    else if (passed) cue = centred ? null : "look-straight";
     else if (stage === "return") cue = "straight-again";
     else if (stage === "action") {
       if (sequence[step] === "blink") cue = actionSeen ? "open-eyes" : "close-eyes";

@@ -8,11 +8,15 @@ import { useSelfieVoice } from "./use-selfie-voice";
 const played: string[] = [];
 class FakeAudio {
   static made = 0;
+  static loadMs = 0;
   src = "";
   paused = true;
   startedAt = 0;
   get ended() {
-    return Date.now() - this.startedAt >= 1_000;
+    return this.currentTime >= 1;
+  }
+  get currentTime() {
+    return Math.max(0, Date.now() - this.startedAt - FakeAudio.loadMs) / 1_000;
   }
   constructor() {
     FakeAudio.made += 1;
@@ -34,6 +38,8 @@ beforeEach(() => {
   window.localStorage.clear();
   played.length = 0;
   FakeAudio.made = 0;
+  FakeAudio.loadMs = 0;
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
 });
 afterEach(() => {
   cleanup();
@@ -57,6 +63,7 @@ describe("selfie voice", () => {
     const { result, rerender } = setup();
     act(() => result.current.begin());
     expect(played).toEqual(["start"]);
+    await wait(1_000);
     rerender({ cue: "close-eyes" });
     await wait(100);
     rerender({ cue: "open-eyes" });
@@ -130,7 +137,7 @@ describe("selfie voice", () => {
         [left, 10],
         [{}, 5],
       ],
-      ["close-eyes", "open-eyes", "straight-again", "turn-left", "straight-again"],
+      ["close-eyes", "open-eyes", "turn-left", "straight-again"],
     ],
     [
       "right, then eyes",
@@ -142,7 +149,7 @@ describe("selfie voice", () => {
         [shut, 10],
         [{}, 5],
       ],
-      ["turn-right", "straight-again", "close-eyes", "open-eyes", "straight-again"],
+      ["turn-right", "straight-again", "close-eyes", "open-eyes"],
     ],
     [
       "the wrong side first",
@@ -152,19 +159,11 @@ describe("selfie voice", () => {
         [right, 10],
         [{}, 5],
         [left, 10],
-        [{}, 10],
-        [shut, 10],
+        [{}, 25],
+        [shut, 15],
         [{}, 5],
       ],
-      [
-        "turn-left",
-        "other-way-left",
-        "turn-left",
-        "straight-again",
-        "close-eyes",
-        "open-eyes",
-        "straight-again",
-      ],
+      ["turn-left", "other-way-left", "turn-left", "straight-again", "close-eyes", "open-eyes"],
     ],
     [
       "someone else walks in, so it starts again",
@@ -183,13 +182,11 @@ describe("selfie voice", () => {
       [
         "close-eyes",
         "open-eyes",
-        "straight-again",
         "turn-left",
         "one-person",
         "start-again",
         "close-eyes",
         "open-eyes",
-        "straight-again",
         "turn-left",
         "straight-again",
       ],
@@ -215,6 +212,24 @@ describe("selfie voice", () => {
       [shut, 30],
       [{}, 2],
     ]);
-    expect(played).toEqual(["close-eyes", "open-eyes", "straight-again"]);
+    expect(played).toEqual(["close-eyes", "open-eyes"]);
+  });
+
+  it("never says an instruction late: a clip still loading gives way to the current one", async () => {
+    FakeAudio.loadMs = 3_000;
+    const { rerender } = setup("close-eyes");
+    await wait(500);
+    rerender({ cue: "open-eyes" });
+    await wait(200);
+    expect(played).toEqual(["close-eyes", "open-eyes"]);
+  });
+
+  it("plays something in the tap that turns the voice on, so phones allow the rest", () => {
+    window.localStorage.setItem("vm_selfie_voice", "off");
+    const { result } = setup();
+    act(() => result.current.begin());
+    expect(played).toEqual([]);
+    act(() => result.current.toggle());
+    expect(played).toEqual(["start"]);
   });
 });

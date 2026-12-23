@@ -195,7 +195,8 @@ export function useFaceLiveness() {
               },
               now
             );
-            latestFrameAt.current = now;
+            // After detection: on a slow phone that alone can take half a second.
+            latestFrameAt.current = performance.now();
             latestPassed.current = next.livenessPassed;
             errors = 0;
             setStatus(next);

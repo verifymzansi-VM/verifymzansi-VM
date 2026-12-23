@@ -166,7 +166,7 @@ export function ContinueCapture() {
         // One retry for a dropped connection or a busy server (same request id).
         let response = await attempt().catch(() => null);
         if (!response || response.status === 503) {
-          await new Promise((resolve) => setTimeout(resolve, 2000));
+          await new Promise((resolve) => setTimeout(resolve, 1500 + Math.random() * 2500));
           response = await attempt();
         }
         const payload = (await response.json().catch(() => ({}))) as Partial<PhoneView> & {

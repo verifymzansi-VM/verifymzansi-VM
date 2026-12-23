@@ -256,7 +256,10 @@ export function CameraCapture({
     else if (checkingMoves) spokenCue = livenessStatus.cue;
   }
   const voice = useSelfieVoice(spokenCue);
-  const { begin: beginVoice, say: sayVoice, stop: stopVoice } = voice;
+  const { prepare: prepareVoice, begin: beginVoice, say: sayVoice, stop: stopVoice } = voice;
+  useEffect(() => {
+    if (requireLiveness) prepareVoice();
+  }, [requireLiveness, prepareVoice]);
   // Glasses, one eye or a stiff neck can make the moves impossible to finish:
   // after a while, offer the photo for manual review instead of a dead end.
   useEffect(() => {
@@ -713,7 +716,7 @@ export function CameraCapture({
           stopLiveness();
           if (requireLiveness) sayVoice("photo-taken");
           const meta = {
-            livenessPassed: requireLiveness && livenessStatus.livenessPassed,
+            livenessPassed: requireLiveness && !manualCapture && livenessStatus.livenessPassed,
             captureToken: captureTokenRef.current ?? undefined,
           };
           if (documentGuide || confirmSelfie) {
@@ -746,6 +749,7 @@ export function CameraCapture({
     livenessActive,
     canCaptureLiveFrame,
     sayVoice,
+    manualCapture,
   ]);
 
   const snapDocument = useEffectEvent(takePhoto);
@@ -1114,19 +1118,6 @@ export function CameraCapture({
                 <p className="mt-1 text-xs text-white/70">
                   Keep your face inside the oval in even light.
                 </p>
-                <button
-                  type="button"
-                  aria-pressed={voice.on}
-                  onClick={voice.toggle}
-                  className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-                >
-                  {voice.on ? (
-                    <Volume2 className="h-5 w-5" aria-hidden="true" />
-                  ) : (
-                    <VolumeX className="h-5 w-5" aria-hidden="true" />
-                  )}
-                  {voice.on ? "Voice on" : "Voice off"}
-                </button>
                 {movesHelp && (
                   <div className="mt-2 text-sm leading-6 text-white/80">
                     <p>Can&apos;t finish the moves? Take a plain photo for our team to check.</p>
@@ -1184,6 +1175,21 @@ export function CameraCapture({
                   </Button>
                 </div>
               </div>
+            )}
+            {requireLiveness && (
+              <button
+                type="button"
+                aria-pressed={voice.on}
+                onClick={voice.toggle}
+                className="mx-auto flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              >
+                {voice.on ? (
+                  <Volume2 className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="h-5 w-5" aria-hidden="true" />
+                )}
+                {voice.on ? "Voice on" : "Voice off"}
+              </button>
             )}
             <div
               className={cn(
