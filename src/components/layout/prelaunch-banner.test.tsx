@@ -94,6 +94,22 @@ describe("PrelaunchBanner", () => {
     }
   );
 
+  it.each(["/login", "/register", "/forgot-password", "/reset-password"])(
+    "never covers the account page %s, and shows once the visitor moves on",
+    async (path) => {
+      mockUsePathname.mockReturnValue(path);
+      vi.useFakeTimers();
+      const { rerender } = render(<PrelaunchBanner />);
+      passPopUpDelay();
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      vi.useRealTimers();
+      mockUsePathname.mockReturnValue("/");
+      rerender(<PrelaunchBanner />);
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    }
+  );
+
   it("steps aside while a check asks for a click, and comes back after it", async () => {
     render(<PrelaunchBanner />);
     await screen.findByRole("dialog");
