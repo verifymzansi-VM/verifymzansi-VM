@@ -1,3 +1,5 @@
+import type { SelfieCue } from "./selfie-cue";
+
 /** The actual camera image inside an uncropped, centred preview. */
 export function getSelfiePreviewRect(
   sourceWidth: number,
@@ -30,7 +32,7 @@ export function assessSelfieFraming(
   sourceHeight: number,
   viewportWidth: number,
   viewportHeight: number
-) {
+): { faceOk: boolean; trackingOk: boolean; instruction: string; cue?: SelfieCue } {
   const preview = getSelfiePreviewRect(sourceWidth, sourceHeight, viewportWidth, viewportHeight);
   if (
     !points.length ||
@@ -67,9 +69,15 @@ export function assessSelfieFraming(
       faceOk: false,
       trackingOk,
       instruction: "Move a little further away to fit your whole face.",
+      cue: "move-back",
     };
   if (faceWidth < guideWidth * 0.4 || faceHeight < guideHeight * 0.45)
-    return { faceOk: false, trackingOk, instruction: "Move a little closer to fill the oval." };
+    return {
+      faceOk: false,
+      trackingOk,
+      instruction: "Move a little closer to fill the oval.",
+      cue: "move-closer",
+    };
   if (!trackingOk)
     return { faceOk: false, trackingOk, instruction: "Bring your whole face back into view." };
   if (

@@ -163,9 +163,12 @@ export function ContinueCapture() {
         });
       };
       try {
-        let response = await attempt();
         // One retry for a dropped connection or a busy server (same request id).
-        if (response.status === 503) response = await attempt();
+        let response = await attempt().catch(() => null);
+        if (!response || response.status === 503) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          response = await attempt();
+        }
         const payload = (await response.json().catch(() => ({}))) as Partial<PhoneView> & {
           success?: boolean;
           error?: string;

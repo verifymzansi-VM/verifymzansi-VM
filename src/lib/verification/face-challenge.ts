@@ -1,3 +1,5 @@
+import type { SelfieCue } from "./selfie-cue";
+
 /** Browser challenge evidence only; never a server attestation or automatic approval. */
 export type FaceChallenge = "blink" | "turn_left" | "turn_right";
 export interface FaceFrame {
@@ -6,10 +8,14 @@ export interface FaceFrame {
   /** A single face remains safely visible, even while it moves outside the capture guide. */
   trackingOk?: boolean;
   framingInstruction?: string;
+  framingCue?: SelfieCue | null;
   eyesClosed: boolean;
   /** Nose offset divided by cheek width; independent of distance from camera. */
   yaw: number;
 }
+
+/** Longer than a natural blink, so only eyes closed on purpose count. */
+const EYES_CLOSED_MS = 300;
 
 export function createFaceChallenge(random: number) {
   const turn: FaceChallenge = random < 0.5 ? "turn_left" : "turn_right";
@@ -20,6 +26,7 @@ export function createFaceChallenge(random: number) {
   let heldFrames = 0;
   let eyesWereOpen = false;
   let actionSeen = false;
+  let closedSince: number | null = null;
   let startedAt = 0;
   let passedAt = 0;
   let lostSince: number | null = null;
@@ -32,6 +39,7 @@ export function createFaceChallenge(random: number) {
     heldFrames = 0;
     eyesWereOpen = false;
     actionSeen = false;
+    closedSince = null;
     startedAt = 0;
     passedAt = 0;
     lostSince = null;
@@ -55,6 +63,7 @@ export function createFaceChallenge(random: number) {
       heldFrames = 0;
       neutralSamples = [];
       actionSeen = false;
+      closedSince = null;
       if (now - lostSince >= 1_200) reset();
     } else {
       lostSince = null;
@@ -85,10 +94,15 @@ export function createFaceChallenge(random: number) {
             stage = "action";
             eyesWereOpen = true;
             actionSeen = false;
+            closedSince = null;
           }
         }
       } else if (sequence[step] === "blink") {
-        if (frame.eyesClosed && eyesWereOpen) actionSeen = true;
+        if (!frame.eyesClosed) closedSince = null;
+        else if (eyesWereOpen) {
+          closedSince ??= now;
+          if (now - closedSince >= EYES_CLOSED_MS) actionSeen = true;
+        }
         if (!frame.eyesClosed && actionSeen) {
           stage = "return";
           heldFrames = 0;
@@ -106,35 +120,41 @@ export function createFaceChallenge(random: number) {
     }
 
     const passed = stage === "passed";
-    let instruction = "Look straight at the camera and hold still.";
+    const say = (instruction: string, cue: SelfieCue | null) => ({ instruction, cue });
+    const framing = (fallback: string) =>
+      say(frame.framingInstruction || fallback, frame.framingCue ?? "face-in-oval");
+    let guide = say("Look straight at the camera and hold still.", "look-straight");
     if (!valid)
-      instruction =
+      guide =
         frame.faceCount > 1
-          ? "Only one person may be in the frame."
+          ? say("Only one person may be in the frame.", "one-person")
           : frame.faceCount === 0
-            ? "Position your face in the oval."
-            : frame.framingInstruction || "Bring your whole face back into view.";
+            ? say("Position your face in the oval.", "face-in-oval")
+            : framing("Bring your whole face back into view.");
     else if (!frame.faceOk && (stage === "centre" || stage === "return" || passed))
-      instruction = frame.framingInstruction || "Centre your whole face inside the oval.";
+      guide = framing("Centre your whole face inside the oval.");
     else if (passed)
-      instruction = frame.eyesClosed
-        ? "Open your eyes for the photo."
+      guide = frame.eyesClosed
+        ? say("Open your eyes for the photo.", "open-eyes")
         : !centred
-          ? "Look straight at the camera again."
-          : "Hold still. Taking your photo automatically.";
-    else if (stage === "return") instruction = "Look straight at the camera again and hold still.";
+          ? say("Look straight at the camera again.", "look-straight")
+          : say("Hold still. Taking your photo automatically.", null);
+    else if (stage === "return")
+      guide = say("Look straight at the camera again and hold still.", "straight-again");
     else if (stage === "action")
-      instruction =
+      guide =
         sequence[step] === "blink"
-          ? "Close both eyes for a moment, then open them."
+          ? actionSeen
+            ? say("Now open your eyes.", "open-eyes")
+            : say("Close both eyes for a second, then open them.", "close-eyes")
           : sequence[step] === "turn_left"
-            ? "Turn a little to your left. Keep both eyes visible."
-            : "Turn a little to your right. Keep both eyes visible.";
+            ? say("Turn a little to your left. Keep both eyes visible.", "turn-left")
+            : say("Turn a little to your right. Keep both eyes visible.", "turn-right");
 
     return {
       phase: passed ? ("passed" as const) : valid ? ("challenge" as const) : ("ready" as const),
       challenge: sequence[Math.min(step, 1)],
-      instruction,
+      ...guide,
       completedSteps: step,
       faceOk: valid && frame.faceOk,
       faceCount: frame.faceCount,

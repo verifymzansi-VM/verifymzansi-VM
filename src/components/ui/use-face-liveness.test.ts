@@ -73,7 +73,7 @@ describe("face model lifecycle", () => {
       });
     };
     for (let i = 0; i < 3; i++) await frame();
-    await frame(true);
+    for (let i = 0; i < 4; i++) await frame(true);
     for (let i = 0; i < 4; i++) await frame();
     expect(result.current.status.completedSteps).toBe(1);
     await frame(false, -0.22, 0.18);

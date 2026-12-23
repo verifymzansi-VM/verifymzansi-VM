@@ -306,6 +306,51 @@ describe("full-screen selfie session", () => {
     encode.mockRestore();
   });
 
+  it("starts speaking when the camera opens, and nothing cuts that first sentence off", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "Audio",
+      class {
+        src = "";
+        paused = true;
+        ended = false;
+        play() {
+          calls.push(this.src);
+          return Promise.resolve();
+        }
+        pause() {
+          calls.push("pause");
+        }
+      }
+    );
+    mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+    render(<CameraCapture onCapture={vi.fn()} facingMode="user" requireLiveness />);
+    await clickOpenCamera();
+    await waitFor(() => expect(livenessMocks.start).toHaveBeenCalled());
+    expect(calls).toEqual(["/audio/selfie-guide/start.mp3"]);
+    fireEvent.click(screen.getByRole("button", { name: "Close camera" }));
+    expect(calls.at(-1)).toBe("pause");
+  });
+
+  it("offers a plain photo for manual review when the moves can't be finished", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+      render(<CameraCapture onCapture={vi.fn()} facingMode="user" requireLiveness />);
+      await clickOpenCamera();
+      await waitFor(() => expect(livenessMocks.start).toHaveBeenCalled());
+      expect(screen.queryByRole("button", { name: "Take a plain photo" })).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(45_000);
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Take a plain photo" }));
+      expect(livenessMocks.stop).toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: /take photo for manual review/i })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("ignores a photo encoding callback after closing the camera", async () => {
     mockGetUserMedia.mockResolvedValueOnce(createMockStream());
     livenessMocks.status.supported = false;

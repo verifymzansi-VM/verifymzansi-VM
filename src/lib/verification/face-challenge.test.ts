@@ -15,7 +15,7 @@ function session(random = 0.1) {
     return frame();
   };
   const blink = () => {
-    frame({ eyesClosed: true });
+    for (let i = 0; i < 4; i++) frame({ eyesClosed: true });
     frame();
     return centre();
   };
@@ -135,6 +135,30 @@ describe("browser face challenge", () => {
     s.turn();
     expect(s.frame({ eyesClosed: true }).livenessPassed).toBe(false);
     expect(s.frame().livenessPassed).toBe(true);
+  });
+  it("ignores a natural blink and only counts eyes closed on purpose", () => {
+    const s = session();
+    s.centre();
+    s.frame({ eyesClosed: true });
+    s.frame({ eyesClosed: true });
+    expect(s.centre()).toMatchObject({ completedSteps: 0, cue: "close-eyes" });
+    expect(s.blink().completedSteps).toBe(1);
+  });
+  it("gives a spoken cue for every move, and says when to open the eyes", () => {
+    const s = session();
+    expect(s.frame().cue).toBe("look-straight");
+    expect(s.centre().cue).toBe("close-eyes");
+    for (let i = 0; i < 3; i++) expect(s.frame({ eyesClosed: true }).cue).toBe("close-eyes");
+    expect(s.frame({ eyesClosed: true }).cue).toBe("open-eyes");
+    expect(s.frame().cue).toBe("straight-again");
+    expect(s.centre().cue).toBe("turn-left");
+    expect(s.frame({ faceCount: 2 }).cue).toBe("one-person");
+    expect(s.frame({ faceCount: 0 }).cue).toBe("face-in-oval");
+    expect(s.frame({ faceOk: false, trackingOk: true, framingCue: "move-closer" }).cue).toBe(
+      "move-closer"
+    );
+    expect(session(0.9).centre().cue).toBe("close-eyes");
+    expect(session(0.6).centre().cue).toBe("turn-right");
   });
   it("expires partial progress after 45 seconds", () => {
     const s = session();
