@@ -706,10 +706,14 @@ test.describe("staff review with an authenticator", () => {
     await expect(confirm).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(`${APP_ORIGIN}/admin/verification`);
     await confirm.click();
-    await expect(page).toHaveURL(
-      (url) =>
-        url.pathname === "/staff/two-step" && url.searchParams.get("next") === "/admin/verification"
-    );
+    // Two parts of the page may start this move, the second replacing the
+    // first, so wait for the page itself and then read its address.
+    await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible({
+      timeout: 20_000,
+    });
+    const arrived = new URL(page.url());
+    expect(arrived.pathname).toBe("/staff/two-step");
+    expect(arrived.searchParams.get("next")).toBe("/admin/verification");
     expect(failures).toEqual([]);
     expect(outside).toEqual([]);
   });
