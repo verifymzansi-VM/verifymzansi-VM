@@ -8,9 +8,19 @@ CREATE OR REPLACE FUNCTION internal.staff_last_admin_guard()
 AS $function$
 begin
   if old.role = 'admin' and old.revoked_at is null
-    and (new.revoked_at is not null or new.role <> 'admin')
-    and not exists (select 1 from private.staff_roles r where r.role = 'admin' and r.revoked_at is null and r.id <> old.id) then
-    raise exception 'the last active administrator cannot be removed' using errcode = '23514';
+    and (new.revoked_at is not null or new.role <> 'admin') then
+    -- One admin role ends at a time. The check below is a new statement, so
+    -- after waiting here it sees what the earlier change committed.
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('private.staff_roles:last_admin', 2408));
+    -- Another admin must remain who can work now: the account and
+    -- authenticator app conditions of internal.staff_actor.
+    if not exists (select 1 from private.staff_roles r
+        join private.current_account_access a on a.id = r.user_id
+        where r.role = 'admin' and r.revoked_at is null and r.id <> old.id
+          and exists (select 1 from auth.mfa_factors f where f.user_id = r.user_id
+            and f.factor_type = 'totp' and f.status = 'verified')) then
+      raise exception 'the last active administrator cannot be removed' using errcode = '23514';
+    end if;
   end if;
   return new;
 end;
