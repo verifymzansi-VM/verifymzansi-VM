@@ -73,6 +73,7 @@ export function AccountSearch({ initialQuery = "" }: { initialQuery?: string }) 
           <Label htmlFor="account-query">Email address or account number</Label>
           <Input
             id="account-query"
+            data-refresh-keeps
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"

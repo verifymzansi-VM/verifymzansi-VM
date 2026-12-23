@@ -99,6 +99,7 @@ export function CaptionBox({
           </Label>
           <select
             id={`${id}-platform`}
+            data-refresh-keeps
             value={platform}
             onChange={(event) => setPlatform(event.target.value as SocialPlatform)}
             className="mt-1.5 flex h-11 rounded-lg border border-input bg-muted px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

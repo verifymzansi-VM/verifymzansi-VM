@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { isUnaskedRequest } from "@/lib/admin/unasked-request";
 import { STAFF_MFA_PATH } from "@/lib/auth/staff-mfa";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
@@ -51,6 +52,10 @@ export function isOwnApiRequest(input: RequestInfo | URL, origin: string): boole
   }
 }
 
+/** How long a move to the two-step page may take before a new refusal starts
+ * it again: a move the person stopped must not switch later ones off. */
+const MOVE_MS = 5_000;
+
 /** True on a staff (back-office) page, the only pages this acts on. */
 function onStaffPage(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
@@ -62,22 +67,26 @@ function onStaffPage(pathname: string): boolean {
  * the two-step page and come back here afterwards, the same as opening a
  * staff page does. Screens that already do this themselves are unaffected:
  * both send the person to the same page. Several refusals at once navigate
- * once. Once the staff area has closed (or outside /admin) it does nothing,
- * even if another wrapper kept it in the fetch chain. Renders nothing.
+ * once; a move that was interrupted can start again. A request the page made by
+ * itself (unasked-request.ts) never moves anyone. Once the staff area has
+ * closed (or outside /admin) it does nothing, even if another wrapper kept it
+ * in the fetch chain. Renders nothing.
  */
 export function StaffTwoStepReturn() {
   useEffect(() => {
     const original = window.fetch;
     let mounted = true;
-    let leaving = false;
+    let move = { from: "", at: 0 };
+    const here = () => window.location.pathname + window.location.search;
+    const leaving = () => move.from === here() && Date.now() - move.at < MOVE_MS;
     const watched: typeof window.fetch = async (input, init) => {
       const response = await original.call(window, input, init);
       if (
         !mounted ||
-        leaving ||
         response.status !== 403 ||
         !onStaffPage(window.location.pathname) ||
         !isOwnApiRequest(input, window.location.origin) ||
+        isUnaskedRequest(init) ||
         !(response.headers.get("content-type") ?? "").includes("application/json")
       )
         return response;
@@ -86,15 +95,10 @@ export function StaffTwoStepReturn() {
         .json()
         .catch(() => null);
       // Checked again: another refusal may have started the move meanwhile.
-      if (!mounted || leaving) return response;
-      const target = staffTwoStepTarget(
-        response.status,
-        body,
-        window.location.pathname + window.location.search,
-        window.location.origin
-      );
+      if (!mounted || leaving()) return response;
+      const target = staffTwoStepTarget(response.status, body, here(), window.location.origin);
       if (target) {
-        leaving = true;
+        move = { from: here(), at: Date.now() };
         window.location.assign(target);
       }
       return response;

@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
+import { isUnaskedRequest } from "@/lib/admin/unasked-request";
 
 // ── Mocks ────────────────────────────────────────────────────
 
@@ -84,7 +85,8 @@ vi.mock("next/link", () => ({
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 // The staff-account check on evidence responses has its own tests.
-vi.mock("@/lib/auth/staff-evidence-fetch", () => ({
+vi.mock("@/lib/auth/staff-evidence-fetch", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   fetchStaffEvidence: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
   handleStaffEvidenceResponse: async (response: Response) => response,
 }));
@@ -507,6 +509,37 @@ describe("KycPreviewLightbox", () => {
     });
     expect(screen.queryByText(/decrypting and loading/i)).toBeNull();
     expect(screen.getByAltText("Evidence: id_doc")).toBeDefined();
+  });
+
+  it("keeps a decision being written when the tab comes back and the document needs a newer code", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(["img"], { type: "image/jpeg" })),
+    });
+    await renderOpenLightbox();
+    await waitFor(() => expect(mockCreateObjectURL).toHaveBeenCalledTimes(1));
+    expect(isUnaskedRequest(mockFetch.mock.calls[0][1])).toBe(false);
+    fireEvent.click(screen.getByText("Reject"));
+    const note = screen.getByRole("textbox");
+    fireEvent.change(note, { target: { value: "The photo is too dark" } });
+
+    mockFetch.mockImplementation(async () =>
+      Response.json({ error: "Verify first", code: "step_up_required" }, { status: 403 })
+    );
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.queryByAltText("Evidence: id_doc")).toBeNull();
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    fireEvent(document, new Event("visibilitychange"));
+
+    const confirm = await screen.findByRole("button", { name: "Confirm to see this" });
+    expect(isUnaskedRequest(mockFetch.mock.calls[1][1])).toBe(true);
+    expect(screen.getByRole("textbox")).toHaveValue("The photo is too dark");
+    expect(screen.queryByAltText("Evidence: id_doc")).toBeNull();
+
+    await act(async () => void fireEvent.click(confirm));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(3));
+    expect(isUnaskedRequest(mockFetch.mock.calls[2][1])).toBe(false);
   });
 
   it("shows purge warning when purge_after is set", async () => {

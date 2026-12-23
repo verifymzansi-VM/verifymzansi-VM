@@ -1,6 +1,11 @@
 "use client";
 import { privateRequest } from "@/lib/verification/private-request";
-import { handleStaffEvidenceResponse, fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
+import {
+  asksForNewerCode,
+  handleStaffEvidenceResponse,
+  fetchStaffEvidence,
+} from "@/lib/auth/staff-evidence-fetch";
+import { unaskedRequest } from "@/lib/admin/unasked-request";
 
 import {
   useState,
@@ -136,6 +141,10 @@ export function KycPreviewLightbox({
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsCode, setNeedsCode] = useState(false);
+  // Coming back to the tab loads the document again by itself: that never
+  // moves the person or clears the decision they are writing.
+  const returnedRef = useRef(false);
   const [visibilityReloadToken, setVisibilityReloadToken] = useState(0);
   const [zoom, setZoom] = useState(1);
   const mousePanRef = useRef<{
@@ -171,23 +180,34 @@ export function KycPreviewLightbox({
     ? artifact.review_risk_level === "high"
     : step.risk_level === "high" || step.risk_level === "critical";
 
-  // Fetch decrypted blob when lightbox opens
+  // A document starts with an empty decision; loading it again keeps one.
   useEffect(() => {
-    if (!open || document.hidden) return;
-
-    let cancelled = false;
-    const controller = new AbortController();
+    if (!open) return;
     queueMicrotask(() => {
-      if (cancelled) return;
-      setLoading(true);
-      setError(null);
-      setZoom(1);
       setDeciding(false);
       setDecision(null);
       setReasonCode("");
       setReasonNote("");
       setOverrideReasonCode("");
       setDecisionError("");
+    });
+  }, [open, artifact.id, artifact.step_type, reviewScope, step.user_id]);
+
+  // Fetch decrypted blob when lightbox opens
+  useEffect(() => {
+    if (!open || document.hidden) return;
+
+    let cancelled = false;
+    const unasked = returnedRef.current;
+    returnedRef.current = false;
+    const request = unasked ? { ...privateRequest, ...unaskedRequest } : privateRequest;
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setLoading(true);
+      setError(null);
+      setNeedsCode(false);
+      setZoom(1);
       // Start after setting loading: a cache hit completes synchronously.
       // Starting outside this microtask lets loading=true overwrite its completion.
       void loadBlob();
@@ -213,7 +233,7 @@ export function KycPreviewLightbox({
             await fetchWithRetry(
               "/api/admin/verification/evidence",
               {
-                ...privateRequest,
+                ...request,
                 method: "POST",
                 headers: withCsrfHeaders({ "Content-Type": "application/json" }),
                 body: JSON.stringify(
@@ -224,7 +244,8 @@ export function KycPreviewLightbox({
               EVIDENCE_FETCH_RETRIES,
               EVIDENCE_FETCH_TIMEOUT_MS
             ),
-            true
+            true,
+            unasked
           );
 
           if (res.ok) {
@@ -237,6 +258,7 @@ export function KycPreviewLightbox({
           }
 
           const data = await res.json().catch(() => ({}));
+          if (!cancelled) setNeedsCode(asksForNewerCode(data.code));
           return {
             ok: false as const,
             code: data.code as string | undefined,
@@ -251,7 +273,7 @@ export function KycPreviewLightbox({
             await fetchWithRetry(
               "/api/admin/verification/evidence/metadata",
               {
-                ...privateRequest,
+                ...request,
                 method: "POST",
                 headers: withCsrfHeaders({ "Content-Type": "application/json" }),
                 body: JSON.stringify({ userId: step.user_id }),
@@ -260,7 +282,8 @@ export function KycPreviewLightbox({
               EVIDENCE_FETCH_RETRIES,
               EVIDENCE_FETCH_TIMEOUT_MS
             ),
-            true
+            true,
+            unasked
           );
 
           if (retryMetaRes.ok) {
@@ -340,6 +363,7 @@ export function KycPreviewLightbox({
         setBlobUrl(null);
         setError(null);
       } else if (!document.hidden && open) {
+        returnedRef.current = true;
         setVisibilityReloadToken((token) => token + 1);
       }
     }
@@ -539,6 +563,9 @@ export function KycPreviewLightbox({
             <div className="flex flex-col items-center justify-center py-6">
               <AlertTriangle className="h-8 w-8 text-destructive" />
               <p className="mt-2 text-sm text-destructive">{error}</p>
+              {needsCode && deciding && (
+                <p className="mt-1 text-sm">Anything typed here is not kept when you go.</p>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -546,7 +573,7 @@ export function KycPreviewLightbox({
                 onClick={retryDocumentLoad}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                Try again
+                {needsCode ? "Confirm to see this" : "Try again"}
               </Button>
             </div>
           )}

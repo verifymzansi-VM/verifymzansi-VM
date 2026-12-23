@@ -6,9 +6,11 @@ import { withCsrfHeaders } from "../utils/csrf";
 export async function fetchLatestKycArtifact<T extends { step_type: string; created_at: string }>(
   userId: string,
   stepType: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  options?: RequestInit
 ): Promise<T | undefined> {
   const response = await fetchStaffEvidence("/api/admin/verification/evidence/metadata", {
+    ...options,
     method: "POST",
     signal,
     headers: withCsrfHeaders({ "Content-Type": "application/json" }),

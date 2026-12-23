@@ -55,6 +55,8 @@ const DESKTOP_ONLY_SPECS = [
   "staff-member-invitations.spec.ts",
   "staff-social-sharing.spec.ts",
   "staff-payments.spec.ts",
+  // Sets its own computer and phone sizes.
+  "staff-background-refresh.spec.ts",
   // Desktop-only by design.
   "capture-handoff.spec.ts",
   "immersive-viewer.spec.ts",

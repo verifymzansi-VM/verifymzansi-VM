@@ -77,6 +77,7 @@ export const ROUTE_ACCESS: Record<string, Partial<Record<RouteMethod, RouteAcces
   "api/admin/organisations/registrations/[id]/letter": { GET: "staff" },
   "api/admin/payments/ozow-refunds": { POST: "staff" },
   "api/admin/queue": { POST: "staff" },
+  "api/admin/refresh-check": { GET: "staff" },
   "api/admin/support/update": { POST: "staff" },
   "api/admin/verification/decide": { POST: "staff" },
   "api/admin/verification/evidence": { GET: "staff", POST: "staff" },
