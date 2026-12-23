@@ -137,7 +137,10 @@ export async function handleStartCaptureHandoff(request: NextRequest): Promise<N
   const reply = (status: number, body: Record<string, unknown>) =>
     context.respond(NextResponse.json(body, { status }));
   try {
-    const ip = await limited(getClientRateLimitIdentity(request).key, "verification:handoff");
+    const ip = await limited(
+      getClientRateLimitIdentity(request).key,
+      "verification:handoff:address"
+    );
     if (ip) return reply(ip, { error: HANDOFF_MESSAGES.busy });
     const caller = await context.authenticateCaller();
     const own = await limited(caller.accountId, "verification:handoff");
@@ -353,7 +356,10 @@ export async function handleOpenCaptureHandoff(request: NextRequest): Promise<Ne
   const blocked = enforceMutationRequest(request, log);
   if (blocked) return blocked;
   try {
-    const ip = await limited(getClientRateLimitIdentity(request).key, "verification:handoff-open");
+    const ip = await limited(
+      getClientRateLimitIdentity(request).key,
+      "verification:handoff-open:address"
+    );
     if (ip) return answer(ip, { error: HANDOFF_MESSAGES.busy });
     const body = z
       .strictObject({ token: handoffSecretSchema })
@@ -363,6 +369,9 @@ export async function handleOpenCaptureHandoff(request: NextRequest): Promise<Ne
     const phone = await phoneCaller(request, "verification:handoff-open");
     if (!phone.ok) return phone.refusal;
     const { context, caller } = phone;
+    const own = await limited(caller.accountId, "verification:handoff-open");
+    if (own)
+      return context.respond(NextResponse.json({ error: HANDOFF_MESSAGES.busy }, { status: own }));
     const grant = newHandoffSecret();
     const opened = await createFoundationServiceApi().rpc("redeem_capture_handoff", {
       p_token_sha256: sha256Hex(body.data.token),
@@ -424,13 +433,21 @@ async function refuse(
 /** GET /api/handoff/state: what the signed-in phone may still do. */
 export async function handleCaptureHandoffState(request: NextRequest): Promise<NextResponse> {
   try {
-    const ip = await limited(getClientRateLimitIdentity(request).key, "verification:status");
+    const ip = await limited(
+      getClientRateLimitIdentity(request).key,
+      "verification:status:address"
+    );
     if (ip) return answer(ip, { error: HANDOFF_MESSAGES.busy });
     const grant = readGrant(request);
     if (!grant)
       return answer(409, { error: HANDOFF_MESSAGES.unavailable, code: "handoff_unavailable" });
     const phone = await phoneCaller(request, "verification:handoff-state");
     if (!phone.ok) return phone.refusal;
+    const own = await limited(phone.caller.accountId, "verification:status");
+    if (own)
+      return phone.context.respond(
+        NextResponse.json({ error: HANDOFF_MESSAGES.busy }, { status: own })
+      );
     const found = await grantState(createFoundationServiceApi(), grant, phone.caller.accountId);
     if (!found.ok) return refuse(request, phone.context, found.refusal);
     return phone.context.respond(NextResponse.json(phoneHandoffView(found.state)));
@@ -456,7 +473,10 @@ export async function handleCaptureHandoffUpload(request: NextRequest): Promise<
   if (blocked) return blocked;
   const apis: unknown[] = [];
   try {
-    const ip = await limited(getClientRateLimitIdentity(request).key, "verification:upload");
+    const ip = await limited(
+      getClientRateLimitIdentity(request).key,
+      "verification:upload:address"
+    );
     if (ip) return answer(ip, { error: "Too many attempts. Please wait a moment." });
     const grant = readGrant(request);
     if (!grant)
@@ -555,7 +575,10 @@ export async function handleCaptureHandoffUpload(request: NextRequest): Promise<
     if (error instanceof RequestBodyTooLargeError)
       return answer(413, { error: "This photo is too large. Please take it again." });
     if (error instanceof FoundationVerificationError)
-      return answer(error.status, { error: error.message });
+      return answer(error.status, {
+        error: error.message,
+        ...(error.code ? { code: error.code } : {}),
+      });
     return answer(503, {
       error: "Your photo couldn't be sent. Please try again.",
       reference: logRequestFailure(log, "Phone photo could not be confirmed", {
@@ -576,13 +599,18 @@ export async function handlePhoneCaptureToken(request: NextRequest) {
   const blocked = enforceMutationRequest(request, log);
   if (blocked) return blocked;
   try {
-    const ip = await refusedByLimit(getClientRateLimitIdentity(request).key);
+    const ip = await refusedByLimit(
+      getClientRateLimitIdentity(request).key,
+      "verification:capture-token:address"
+    );
     if (ip) return tokenAnswer(ip, { error: CAPTURE_TOKEN_UNAVAILABLE });
     const grant = readGrant(request);
     if (!grant)
       return tokenAnswer(409, { error: CAPTURE_TOKEN_UNAVAILABLE, code: "handoff_unavailable" });
     const phone = await phoneCaller(request, "verification:handoff-capture-token");
     if (!phone.ok) return phone.refusal;
+    const own = await refusedByLimit(phone.caller.accountId, "verification:capture-token");
+    if (own) return phone.context.respond(tokenAnswer(own, { error: CAPTURE_TOKEN_UNAVAILABLE }));
     const kind = await readKind(request);
     if (!kind) return phone.context.respond(tokenAnswer(400, { error: CAPTURE_TOKEN_UNAVAILABLE }));
     const found = await grantState(createFoundationServiceApi(), grant, phone.caller.accountId);

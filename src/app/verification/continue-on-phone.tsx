@@ -17,7 +17,9 @@ export type HandoffDetails = {
 
 type HandoffCode = { qr: { size: number; path: string }; expiresAt: string };
 
-const POLL_MS = 4_000;
+/** Each waiting computer counts against the status limits, which people on one
+ * network share: slow enough for many of them, quick enough to feel live. */
+const POLL_MS = 6_000;
 /** A code with less time left than this is not shown again. */
 const MIN_LEFT_MS = 2 * 60_000;
 

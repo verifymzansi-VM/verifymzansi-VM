@@ -95,7 +95,7 @@ beforeEach(() => {
   >);
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
-    authenticateCaller: async () => ({ api: { rpc }, account: null }),
+    authenticateCaller: async () => ({ api: { rpc }, accountId: owner, account: null }),
     respond: async (r: NextResponse) => r,
   } as unknown as ReturnType<typeof createFoundationRouteContext>);
   rpc.mockImplementation(async (name: string) => {
@@ -248,4 +248,35 @@ it("shows a rejected case's explanation, and a reason in another form as written
     reason_code: null,
     reason_note: "Synthetic return written another way",
   });
+});
+it("limits status reads and saved places per account, with a wider ceiling per address", async () => {
+  const place = () => POST(request({ province: "Gauteng", city: "Johannesburg" }));
+  for (const [action, send, degradedMode] of [
+    ["verification:status", () => GET(request()), "open"],
+    ["verification:manual-location", place, "block"],
+  ] as const) {
+    vi.mocked(checkRateLimit).mockReset().mockResolvedValue({ limited: false });
+    expect((await send()).status).toBe(200);
+    expect(vi.mocked(checkRateLimit).mock.calls.map(([o]) => o)).toEqual([
+      { key: "fixture", action: `${action}:address`, degradedMode },
+      { key: owner, action, degradedMode },
+    ]);
+    for (const refused of [`${action}:address`, action]) {
+      vi.mocked(checkRateLimit).mockImplementation(async (o) =>
+        o.action === refused ? { limited: true, retryAfter: 9 } : { limited: false }
+      );
+      const response = await send();
+      expect(response.status, refused).toBe(429);
+      expect(response.headers.get("Retry-After")).toBe("9");
+    }
+  }
+  // A saved place is refused while the limiter is down, whichever check fails.
+  confirmed = false;
+  for (const down of ["verification:manual-location:address", "verification:manual-location"]) {
+    vi.mocked(checkRateLimit).mockImplementation(async (o) =>
+      o.action === down ? { limited: true, degraded: true } : { limited: false }
+    );
+    expect((await place()).status, down).toBe(503);
+  }
+  expect(confirmed).toBe(false);
 });

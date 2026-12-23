@@ -207,20 +207,35 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "profile:avatar:read": [{ limit: 120, ttl: 60 }],
 
   // ── Verification ─────────────────────────────────────
-  "verification:upload": [{ limit: 10, ttl: 60 }],
+  // Many members can share one mobile network address, so each action below is
+  // kept strict per account and has an ":address" ceiling well above it that
+  // only stops floods: room for about 50 people a minute behind one address.
+  "verification:upload": [
+    { limit: 10, ttl: 60 },
+    // Every photo uses the monthly photo conversion allowance.
+    { limit: 40, ttl: 86400 },
+  ],
+  "verification:upload:address": [{ limit: 120, ttl: 60 }],
   "verification:session-start": [
     { limit: 20, ttl: 600 }, // 20 per 10 minutes
     { limit: 60, ttl: 3600 }, // 60 per hour
   ],
   "verification:status": [{ limit: 30, ttl: 60 }], // polling-friendly
+  "verification:status:address": [{ limit: 600, ttl: 60 }],
   // Continue on your phone: the database also allows 5 links an hour per account.
   "verification:handoff": [
     { limit: 10, ttl: 600 },
     { limit: 30, ttl: 3600 },
   ],
+  "verification:handoff:address": [
+    { limit: 200, ttl: 600 },
+    { limit: 600, ttl: 3600 },
+  ],
   "verification:handoff-open": [{ limit: 20, ttl: 600 }],
+  "verification:handoff-open:address": [{ limit: 400, ttl: 600 }],
   // One token per camera start (ID photo, selfie, retakes).
   "verification:capture-token": [{ limit: 30, ttl: 600 }],
+  "verification:capture-token:address": [{ limit: 1200, ttl: 600 }],
   // Automatic ID check: start (or resume) and "ask a person". The database
   // also allows 3 checks per member in 7 days and 60 a day site-wide.
   // Looking again at a check still unfinished after 10 minutes: once per
@@ -231,6 +246,7 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 30, ttl: 86400 },
   ],
   "verification:manual-location": [{ limit: 10, ttl: 60 }],
+  "verification:manual-location:address": [{ limit: 120, ttl: 60 }],
   // "Detect province and city": a suggestion only, kept apart from manual saving.
   "verification:location-detect": [{ limit: 10, ttl: 60 }],
   // Business verification (CIPC / Seen stickers). Submissions are keyed per

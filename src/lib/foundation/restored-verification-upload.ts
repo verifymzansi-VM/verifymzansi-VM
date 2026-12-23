@@ -64,6 +64,10 @@ export const identityReceiptSchema = z.strictObject({
 });
 export type IdentityReceipt = z.infer<typeof identityReceiptSchema>;
 export function rpcFailure(error: { code?: string }): never {
+  // The case already has 5 uploads that never finished. 429, not 503: the
+  // pages send a photo again after a 503, which is refused the same way.
+  if (error.code === "PT429")
+    throw new FoundationVerificationError(429, UNFINISHED_UPLOADS_MESSAGE, "unfinished_uploads");
   throw new FoundationVerificationError(
     error.code === "42501"
       ? 403
@@ -77,6 +81,10 @@ export function rpcFailure(error: { code?: string }): never {
       : "We couldn't confirm your photo. Refresh your verification status, then take it again."
   );
 }
+
+/** Answers when too many photos were started but not finished (PT429). */
+export const UNFINISHED_UPLOADS_MESSAGE =
+  "Too many of your photos were started but not finished. Please wait an hour or two, then try again.";
 
 /** Answers when the photo request limit can't be checked or was reached. */
 const PHOTO_LIMIT_MESSAGES = {
@@ -289,7 +297,7 @@ export async function handleRestoredVerificationUpload(request: NextRequest) {
   try {
     const ip = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
-      action: "verification:upload",
+      action: "verification:upload:address",
       degradedMode: "block",
     });
     if (ip.degraded || ip.limited)
@@ -443,7 +451,8 @@ export async function handleRestoredVerificationUpload(request: NextRequest) {
     }
     if (error instanceof RequestBodyTooLargeError)
       return reply(413, "This photo is too large. Please take it again.");
-    if (error instanceof FoundationVerificationError) return reply(error.status, error.message);
+    if (error instanceof FoundationVerificationError)
+      return reply(error.status, error.message, undefined, error.code);
     return reply(
       503,
       "We couldn't confirm your photo. Refresh your verification status, then take it again.",

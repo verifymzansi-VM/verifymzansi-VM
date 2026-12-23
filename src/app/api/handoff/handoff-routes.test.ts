@@ -335,6 +335,21 @@ describe("the phone opens the link, signed in as the same account", () => {
 });
 
 describe("the phone's state, capture tokens and photos", () => {
+  const photoForm = () =>
+    form(
+      {
+        docType: "id_document",
+        uploadRequestId: receipt,
+        captureMethod: "camera",
+        captureToken: phoneTokenFor("id_front"),
+      },
+      cameraJpegFile(),
+      grantCookie
+    );
+  const phoneRequest = () =>
+    new NextRequest("https://verifymzansi.com/api/handoff/state", {
+      headers: headers(grantCookie),
+    });
   it("answer only the signed-in owner holding a grant", async () => {
     expect(
       (await state(new NextRequest("https://verifymzansi.com/api/handoff/state"))).status
@@ -422,6 +437,63 @@ describe("the phone's state, capture tokens and photos", () => {
     expect(completed.p_owner).toBe(owner);
     expect(completed.p_identity).toEqual(identity);
   });
+
+  it("answers 429, which the phone does not send again, for too many unfinished uploads", async () => {
+    const handler = serviceRpc.getMockImplementation()!;
+    serviceRpc.mockImplementation(async (name: string, ...args: unknown[]) =>
+      name === "reserve_handoff_verification_upload"
+        ? { data: null, error: { code: "PT429" } }
+        : handler(name, ...args)
+    );
+    const response = await upload(photoForm());
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ code: "unfinished_uploads" });
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(putImmutableR2Bytes).not.toHaveBeenCalled();
+  });
+
+  it("answers 429 with the reason when photo processing is used up", async () => {
+    vi.mocked(cleanEvidence).mockRejectedValueOnce(
+      new FoundationVerificationError(429, "Photos are paused", "images_allowance_exhausted")
+    );
+    const response = await upload(photoForm());
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({
+      error: "Photos are paused",
+      code: "images_allowance_exhausted",
+    });
+  });
+
+  it.each([
+    ["verification:upload", () => upload(photoForm())],
+    ["verification:status", () => state(phoneRequest())],
+    ["verification:handoff-open", () => open(json("/api/handoff/open", { token: "T".repeat(43) }))],
+    [
+      "verification:capture-token",
+      () => phoneToken(json("/api/handoff/capture-token", { kind: "selfie" }, grantCookie)),
+    ],
+    [
+      "verification:capture-token",
+      () => memberToken(json("/api/verification/capture-token", { kind: "selfie" })),
+    ],
+    ["verification:handoff", () => start(json("/api/verification/handoff", {}))],
+  ] as const)(
+    "%s: strict per account, wide per address, refused without the limiter",
+    async (action, send) => {
+      expect((await send()).status).toBe(200);
+      expect(vi.mocked(checkRateLimit).mock.calls.map(([o]) => o)).toEqual([
+        { key: "fixture-ip", action: `${action}:address`, degradedMode: "block" },
+        { key: owner, action, degradedMode: "block" },
+      ]);
+      for (const refused of [`${action}:address`, action])
+        for (const degraded of [false, true]) {
+          vi.mocked(checkRateLimit).mockImplementation(async (o) =>
+            o.action === refused ? { limited: true, degraded } : { limited: false }
+          );
+          expect((await send()).status, `${refused} ${degraded}`).toBe(degraded ? 503 : 429);
+        }
+    }
+  );
 
   it("does not report a completed pair when the phone grant expires during an upload", async () => {
     const handler = serviceRpc.getMockImplementation()!;

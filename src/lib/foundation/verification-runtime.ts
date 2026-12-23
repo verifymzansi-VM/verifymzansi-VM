@@ -7,7 +7,8 @@ import { encryptData, decryptData } from "../utils/encryption";
 import { uploadToR2, getR2ObjectBytes } from "../services/storage";
 import { detectMimeFromMagicBytes } from "../utils/file-validation";
 import { scanForMalware } from "../utils/malware-scan";
-import { isReencodableImageType, reencodeImage } from "../utils/image-reencode";
+import { ImageReencodeError, isReencodableImageType, reencodeImage } from "../utils/image-reencode";
+import { createLogger } from "../utils/logger";
 import {
   validateSaIdChecksum,
   extractDobFromSaId,
@@ -16,12 +17,16 @@ import {
 import { readStaffIdentityContext } from "./staff-identity";
 import { foundationEvidenceMetadataSchema } from "./evidence-metadata";
 import { processIdentityNumber } from "../domains/verification/identity-processing";
-import { recordImagesTransformations } from "../media/images-allowance";
+import { openImagesAllowance, recordImagesTransformations } from "../media/images-allowance";
 import {
   IDENTITY_REVIEW_CONSENT_MESSAGE,
   IDENTITY_REVIEW_CONSENT_VERSION,
 } from "../verification/identity-check-consent";
 
+const log = createLogger("VerificationEvidence");
+/** What a member is told when photo processing has run out for the month. */
+export const VERIFICATION_PHOTOS_PAUSED_MESSAGE =
+  "We can't accept new photos right now. Nothing is wrong with your photo, and taking it again won't help. Please try again later: photos open again on the 1st of next month at the latest.";
 const encryptedNumber = z.strictObject({
   ciphertext: z.string().regex(/^[a-f0-9]{26}$/),
   iv: z.string().regex(/^[a-f0-9]{24}$/),
@@ -31,8 +36,10 @@ const encryptedNumber = z.strictObject({
 export class FoundationVerificationError extends Error {
   override name = "FoundationVerificationError";
   constructor(
-    readonly status: 400 | 403 | 409 | 413 | 503,
-    message = "Verification could not be completed"
+    readonly status: 400 | 403 | 409 | 413 | 429 | 503,
+    message = "Verification could not be completed",
+    /** A stable reason the page can read, when there is one. */
+    readonly code?: "images_allowance_exhausted" | "unfinished_uploads"
   ) {
     super(message);
   }
@@ -60,7 +67,22 @@ export async function cleanEvidence(file: File, selfie: boolean) {
       "Choose a clear JPEG, PNG or WebP image. ID documents may also be PDF."
     );
   if (isReencodableImageType(mime)) {
-    bytes = Buffer.from(await reencodeImage(bytes, mime));
+    try {
+      bytes = Buffer.from(await reencodeImage(bytes, mime));
+    } catch (error) {
+      if (!(error instanceof ImageReencodeError && error.code === "exhausted")) throw error;
+      log.error("ALERT Cloudflare Images monthly allowance used up: verification photos refused", {
+        alert: "images_allowance_exhausted",
+      });
+      await (await openImagesAllowance()).markUsedUp();
+      // 429, not 503: the pages send a photo again after a 503, which cannot
+      // work before the allowance is back.
+      throw new FoundationVerificationError(
+        429,
+        VERIFICATION_PHOTOS_PAUSED_MESSAGE,
+        "images_allowance_exhausted"
+      );
+    }
     await recordImagesTransformations(1);
   }
   return bytes;

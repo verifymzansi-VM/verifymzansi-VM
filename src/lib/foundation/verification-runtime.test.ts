@@ -6,12 +6,27 @@ import type { FoundationServiceApi } from "./service-api";
 import { readStaffIdentityContext } from "./staff-identity";
 import { getR2ObjectBytes } from "../services/storage";
 import { decryptData } from "../utils/encryption";
-import { readFoundationEvidenceBytes, readFoundationReviewContext } from "./verification-runtime";
+import {
+  cleanEvidence,
+  readFoundationEvidenceBytes,
+  readFoundationReviewContext,
+  VERIFICATION_PHOTOS_PAUSED_MESSAGE,
+} from "./verification-runtime";
+import { ImageReencodeError, reencodeImage } from "../utils/image-reencode";
 import { processIdentityNumber } from "../domains/verification/identity-processing";
 vi.mock("server-only", () => ({}));
 vi.mock("./staff-identity", () => ({ readStaffIdentityContext: vi.fn() }));
 vi.mock("../services/storage", () => ({ uploadToR2: vi.fn(), getR2ObjectBytes: vi.fn() }));
 vi.mock("../utils/encryption", () => ({ encryptData: vi.fn(), decryptData: vi.fn() }));
+vi.mock("../utils/image-reencode", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  reencodeImage: vi.fn(),
+}));
+const allowance = vi.hoisted(() => ({ markUsedUp: vi.fn(), record: vi.fn() }));
+vi.mock("../media/images-allowance", () => ({
+  openImagesAllowance: async () => ({ markUsedUp: allowance.markUsedUp }),
+  recordImagesTransformations: allowance.record,
+}));
 const id = (value: string) => `00000000-0000-4000-8000-${value.padStart(12, "0")}`;
 const input = { case_id: id("1"), claim_generation: "4", claim_nonce: id("2") };
 const context = {
@@ -187,4 +202,27 @@ it("refuses a caller-selected artifact outside the current reviewed submission",
   });
   expect(machine).not.toHaveBeenCalled();
   expect(getR2ObjectBytes).not.toHaveBeenCalled();
+});
+it("refuses a photo clearly, trying once, when the monthly photo allowance is used up", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const photo = () => new File([png], "id.png", { type: "image/png" });
+  try {
+    vi.mocked(reencodeImage).mockRejectedValueOnce(new ImageReencodeError("exhausted", "9422"));
+    await expect(cleanEvidence(photo(), false)).rejects.toMatchObject({
+      status: 429,
+      code: "images_allowance_exhausted",
+      message: VERIFICATION_PHOTOS_PAUSED_MESSAGE,
+    });
+    expect(reencodeImage).toHaveBeenCalledTimes(1);
+    expect(allowance.markUsedUp).toHaveBeenCalledTimes(1);
+    expect(allowance.record).not.toHaveBeenCalled();
+    expect(errors.mock.calls.flat().join(" ")).toContain("images_allowance_exhausted");
+    // Any other failure stays a temporary one.
+    const outage = new ImageReencodeError("unavailable", "outage");
+    vi.mocked(reencodeImage).mockRejectedValueOnce(outage);
+    await expect(cleanEvidence(photo(), true)).rejects.toBe(outage);
+    expect(allowance.markUsedUp).toHaveBeenCalledTimes(1);
+  } finally {
+    errors.mockRestore();
+  }
 });

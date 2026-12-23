@@ -110,6 +110,7 @@ export async function handleFoundationOwnerRoute<T>({
   successStatus = 200,
   responseHeaders,
   localReadLimit,
+  accountLimit = false,
 }: {
   request: NextRequest;
   log: Logger;
@@ -131,6 +132,10 @@ export async function handleFoundationOwnerRoute<T>({
   /** Opt-in per-minute local rate limit for high-frequency GET read polls,
    * avoiding cross-continental Durable Object calls on read-only polls. */
   localReadLimit?: number;
+  /** Keeps `action`'s limit per account (needs requireCaller) and checks the
+   * address against the wider `<action>:address` ceiling, for pages that many
+   * members open from one shared mobile network address. */
+  accountLimit?: boolean;
 }) {
   const unavailable = (reference: string) =>
     NextResponse.json(
@@ -149,23 +154,18 @@ export async function handleFoundationOwnerRoute<T>({
       logRequestFailure(log, "Foundation binding unavailable", { request, error, action })
     );
   }
-  let api: FoundationAuthenticatedApi | undefined;
-  let caller: FoundationOwnerCaller | undefined;
-  try {
-    const clientKey = getClientRateLimitIdentity(request).key;
-    const limit: { limited: boolean; retryAfter?: number; degraded?: boolean } =
-      localReadLimit !== undefined && !mutate && request.method === "GET"
-        ? checkLocalRateLimit(clientKey, action, localReadLimit)
-        : await checkRateLimit({
-            key: clientKey,
-            action,
-            // Only GET reads go ahead when the limiter is down: some non-mutate
-            // POST commands still write (verification/session/start).
-            degradedMode: request.method === "GET" ? "open" : "block",
-          });
-    if (limit.limited || (limit.degraded && request.method !== "GET"))
-      return context.respond(
-        NextResponse.json(
+  type Limit = { limited: boolean; retryAfter?: number; degraded?: boolean };
+  // Only GET reads go ahead when the limiter is down: some non-mutate POST
+  // commands still write (verification/session/start).
+  const sharedLimit = (key: string, limitAction: string): Promise<Limit> =>
+    checkRateLimit({
+      key,
+      action: limitAction,
+      degradedMode: request.method === "GET" ? "open" : "block",
+    });
+  const limitRefusal = (limit: Limit) =>
+    limit.limited || (limit.degraded && request.method !== "GET")
+      ? NextResponse.json(
           {
             error: limit.degraded
               ? "Protection is temporarily unavailable"
@@ -177,9 +177,19 @@ export async function handleFoundationOwnerRoute<T>({
             headers: { "Retry-After": String(limit.retryAfter ?? 60) },
           }
         )
-      );
+      : null;
+  let api: FoundationAuthenticatedApi | undefined;
+  let caller: FoundationOwnerCaller | undefined;
+  try {
+    const clientKey = getClientRateLimitIdentity(request).key;
+    const refused = limitRefusal(
+      localReadLimit !== undefined && !mutate && request.method === "GET"
+        ? checkLocalRateLimit(clientKey, action, localReadLimit)
+        : await sharedLimit(clientKey, accountLimit ? `${action}:address` : action)
+    );
+    if (refused) return context.respond(refused);
     try {
-      if (includeAccountId || requireCaller) {
+      if (includeAccountId || requireCaller || accountLimit) {
         const verified = await context.authenticateCaller();
         api = verified.api;
         caller = {
@@ -203,6 +213,10 @@ export async function handleFoundationOwnerRoute<T>({
           )
         );
       return context.respond(NextResponse.json({ error: signInMessage }, { status: 401 }));
+    }
+    if (accountLimit && caller) {
+      const own = limitRefusal(await sharedLimit(caller.accountId, action));
+      if (own) return context.respond(own);
     }
     let input: unknown = null;
     if (mutate) {

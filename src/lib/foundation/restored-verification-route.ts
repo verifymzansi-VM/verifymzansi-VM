@@ -109,6 +109,7 @@ export function handleRestoredVerification(request: NextRequest, mutate = false)
     action: mutate ? "verification:manual-location" : "verification:status",
     mutate,
     requireCaller: true,
+    accountLimit: true,
     unavailableMessage: "Verification is temporarily unavailable",
     signInMessage: "Sign in to manage verification",
     command: async (api, input, caller) => {

@@ -28,10 +28,15 @@ export async function readKind(request: NextRequest) {
   }
 }
 
-export async function refusedByLimit(key: string) {
+/** Camera starts: strict per account, with a wider ceiling per address (many
+ * members can share one mobile network address). */
+export async function refusedByLimit(
+  key: string,
+  action: "verification:capture-token" | "verification:capture-token:address"
+) {
   const result = await checkRateLimit({
     key,
-    action: "verification:capture-token",
+    action,
     degradedMode: "block",
   });
   return result.degraded || result.limited ? (result.degraded ? 503 : 429) : null;
@@ -61,9 +66,14 @@ export async function handleMemberCaptureToken(request: NextRequest) {
     return failure(request, error, "verification:capture-token");
   }
   try {
-    const ip = await refusedByLimit(getClientRateLimitIdentity(request).key);
+    const ip = await refusedByLimit(
+      getClientRateLimitIdentity(request).key,
+      "verification:capture-token:address"
+    );
     if (ip) return context.respond(tokenAnswer(ip, { error: CAPTURE_TOKEN_UNAVAILABLE }));
     const caller = await context.authenticateCaller();
+    const own = await refusedByLimit(caller.accountId, "verification:capture-token");
+    if (own) return context.respond(tokenAnswer(own, { error: CAPTURE_TOKEN_UNAVAILABLE }));
     const kind = await readKind(request);
     if (!kind) return context.respond(tokenAnswer(400, { error: CAPTURE_TOKEN_UNAVAILABLE }));
     return context.respond(
