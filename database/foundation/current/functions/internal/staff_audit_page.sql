@@ -12,7 +12,12 @@ declare
   amount integer:=25; before_at timestamptz; before_id text;
   action_filter text; actor_filter uuid; target_filter uuid;
   from_at timestamptz; to_at timestamptz; query_text text; output jsonb; input_key text;
+  sees_payments boolean;
 begin
+  -- As internal.get_frontend_staff_audit_page: payment entries only for staff
+  -- with payments:view.
+  sees_payments:=exists(select 1 from private.staff_roles r join private.staff_capabilities c on c.role=r.role
+    where r.user_id=actor and r.revoked_at is null and c.capability='payments:view');
   if p_request is null or jsonb_typeof(p_request)<>'object' or octet_length(p_request::text)>4096
     or exists(select 1 from jsonb_object_keys(p_request) k where k not in
       ('limit','before_at','before_id','action','actor','target','from','to','q')) then
@@ -95,6 +100,7 @@ begin
       and (target_filter is null or e.target_id=target_filter)
       and (from_at is null or e.occurred_at>=from_at) and (to_at is null or e.occurred_at<to_at)
       and (query_text is null or position(query_text in lower(coalesce(e.reason,'')))>0)
+      and (sees_payments or not internal.audit_action_needs_payments(e.action))
     order by e.occurred_at desc,e.id desc limit amount+1
   ), visible as (select * from page order by occurred_at desc,id desc limit amount)
   select jsonb_build_object('version',1,

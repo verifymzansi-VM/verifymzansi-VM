@@ -24,6 +24,11 @@ describe("auditActionLabel", () => {
     ["privacy_credit_recorded", "Closure credit recorded"],
     ["decision_approved", "Decision approved"],
     ["payment_refunded_recorded", "Payment refunded recorded"],
+    ["free_credit_given", "Free credit given"],
+    ["member_invitation_sent", "Member invited"],
+    ["identity_check_mode_changed", "ID check setting changed"],
+    ["phone_release_proposed", "Release of blocked phone number requested"],
+    ["house_slot_granted", "House slot given"],
   ])("words %s as %s", (key, label) => {
     expect(auditActionLabel(key)).toBe(label);
   });
