@@ -97,6 +97,28 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Audit log entries from admin pages, 23 December 2026
+
+`20261223192600_audit_log_admin_page_entries.sql` is pending (see the
+[applied register](#applied-register)). One replaced body,
+`internal.audit_action_needs_payments(text)`; no table, command, argument,
+result or grant changes.
+
+The staff audit log now shows only admins the entries about pages only admins
+open: member invitations, social sharing, usage alerts, refused institution
+registrations, organisation notes added, and changes of the ID check and sign-up
+settings. Like payment entries, they go to staff with `payments:view`, in the
+list, the total and every filter. Other organisation and partner entries stay as
+they were.
+
+**Order:** after `20261223171000_complete_staff_audit_log.sql`; the website
+needs no change. Read-only preflight:
+`../preflight/20261223192600_audit_log_admin_page_entries.check.sql` ("update
+not applied" before, "already applied" after). Rollback:
+`../rollback/20261223192600_audit_log_admin_page_entries.down.sql`, before the
+rollback of `20261223171000`. Behaviour test:
+`scripts/test-foundation-audit-log-admin-page-entries.mjs`.
+
 ## Index for the identity check's photo search, 23 December 2026
 
 `20261223173500_evidence_content_lookup_index.sql` is pending (see the
@@ -11105,5 +11127,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
 - `20261223093000_last_admin_rule_and_invoice_lookups.sql`: pending
 - `20261223171000_complete_staff_audit_log.sql`: pending
 - `20261223173500_evidence_content_lookup_index.sql`: pending
+- `20261223192600_audit_log_admin_page_entries.sql`: pending
 
 <!-- applied-register:end -->

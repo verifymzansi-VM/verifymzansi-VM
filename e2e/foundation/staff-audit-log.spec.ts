@@ -178,14 +178,19 @@ for (const { role, person } of [
         await expect(main.getByText("Reason: Status: in progress")).toBeVisible();
         await expect(main).not.toContainText(/Synthetic Sender|sender@|private message/);
 
-        // Payment entries are there for an admin only.
-        await page.goto(`/admin/audit-log?q=${TAG}`);
-        await expect(main.getByText("ID check setting changed")).toBeVisible({ timeout: 20_000 });
-        await expect(main.getByText("Setting", { exact: true })).toBeVisible();
-        await expect(
-          main.getByText(`Reason: manual to staff final: Synthetic ${TAG}`)
-        ).toBeVisible();
+        // Payment entries and those from admin pages are there for an admin only.
         const seen = role === "admin" ? 1 : 0;
+        await page.goto(`/admin/audit-log?q=${TAG}`);
+        await expect(
+          main.getByText(seen ? /^3 entries/ : /^No audit entries match these filters/).first()
+        ).toBeVisible({
+          timeout: 20_000,
+        });
+        await expect(main.getByText("ID check setting changed")).toHaveCount(seen);
+        await expect(main.getByText("Setting", { exact: true })).toHaveCount(seen);
+        await expect(main.getByText(`Reason: manual to staff final: Synthetic ${TAG}`)).toHaveCount(
+          seen
+        );
         await expect(main.getByText("Slot limit raised", { exact: true })).toHaveCount(seen);
         await expect(main.getByText("Raised slot limit ended", { exact: true })).toHaveCount(seen);
         await expect(main.getByText(/slot_limit|identity_check_mode/)).toHaveCount(0);
