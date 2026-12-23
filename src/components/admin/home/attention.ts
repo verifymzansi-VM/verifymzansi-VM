@@ -50,8 +50,8 @@ type AttentionRule = {
   needs: readonly Capability[];
   /** The home shows these figures to admins only, though others can open the page. */
   adminOnly?: boolean;
-  /** The figure; null or undefined when it could not be read. */
-  count: (dashboard: StaffDashboard) => number | null | undefined;
+  /** The figure; anything but a number when it could not be read. */
+  count: (dashboard: StaffDashboard) => number | false | null | undefined;
   /** Nothing supplies this figure yet, so its absence is not a failed read. */
   optional?: boolean;
   /** The words after the number, for one and for several. */
@@ -74,6 +74,11 @@ const OPERATIONS = {
   section: "Operations health",
 } as const satisfies Partial<AttentionRule>;
 
+/** Late items, never more than nobody has claimed: how many of the late ones
+ * are claimed is not known. They are part of the queue's open items, listed too. */
+const lateAndFree = (queue: { breached: number; claimed: number }, open: number) =>
+  Math.min(queue.breached, Math.max(0, open - queue.claimed));
+
 const taskCount = (task: StaffTask) => (dashboard: StaffDashboard) => dashboard.tasks?.[task];
 
 /** Late, failing or broken first; then normal work, in the order it is usually picked up. */
@@ -81,7 +86,7 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
   {
     key: "reports-breached",
     needs: QUEUE,
-    count: (d) => d.queues.reports?.breached,
+    count: ({ queues: { reports } }) => reports && lateAndFree(reports, reports.open),
     one: "report past its deadline",
     many: "reports past their deadline",
     href: "/admin/reports",
@@ -91,7 +96,8 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
   {
     key: "business-breached",
     needs: QUEUE,
-    count: (d) => d.queues.business_kyc?.breached,
+    count: ({ queues: { business_kyc: business } }) =>
+      business && lateAndFree(business, business.pending),
     one: "business check past 24 hours",
     many: "business checks past 24 hours",
     href: "/admin/business-verification",
@@ -195,7 +201,8 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
   {
     ...OPERATIONS,
     key: "deletions-stuck",
-    count: (d) => d.retention?.deletions_stuck,
+    count: ({ retention }) =>
+      retention && retention.deletions_stuck - (retention.deletions_held ?? 0),
     one: "stuck deletion",
     many: "stuck deletions",
     severity: "urgent",
@@ -253,8 +260,7 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
   {
     key: "reports",
     needs: QUEUE,
-    // The urgency indicator can overlap claimed reports. Keep the waiting total
-    // exact instead of estimating that overlap from independent counts.
+    // The late reports above are among these: the total stays exact.
     count: ({ queues: { reports } }) => reports && reports.open - reports.claimed,
     one: "open report",
     many: "open reports",
@@ -346,7 +352,9 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
     key: "escalations",
     needs: ["decision:approve"],
     count: ({ decisions }) =>
-      decisions && decisions.escalated + (decisions.pending_approval ?? 0) - decisions.expiring_24h,
+      decisions &&
+      decisions.escalated !== null &&
+      decisions.escalated + (decisions.pending_approval ?? 0) - decisions.expiring_24h,
     one: "escalation waiting",
     many: "escalations waiting",
     href: "/admin/governance/escalations",

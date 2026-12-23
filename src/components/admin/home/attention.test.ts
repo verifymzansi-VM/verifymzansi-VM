@@ -136,7 +136,7 @@ describe("attentionItems", () => {
     [
       "late business checks",
       all,
-      (d, n) => (d.queues.business_kyc!.breached = n),
+      (d, n) => Object.assign(d.queues.business_kyc!, { pending: n, breached: n }),
       "1 business check past 24 hours",
       "2 business checks past 24 hours",
     ],
@@ -299,8 +299,11 @@ describe("attentionItems", () => {
           change(d, n);
         });
       if (roles.includes(role)) {
-        expect(labels(forged(1), role)).toEqual([one]);
-        expect(labels(forged(2), role)).toEqual([many]);
+        // A late item is also one of its queue's open ones, listed after it.
+        expect(labels(forged(1), role)[0]).toBe(one);
+        expect(labels(forged(2), role)[0]).toBe(many);
+        const lines = kind[0] === "late business checks" ? 2 : 1;
+        expect(labels(forged(2), role)).toHaveLength(lines);
       } else {
         expect(labels(forged(2), role)).toEqual([]);
       }
@@ -330,6 +333,32 @@ describe("attentionItems", () => {
     expect(attentionItems(dashboard, as("moderator")).find((i) => i.key === "reports")?.count).toBe(
       6
     );
+  });
+
+  it("never lists more late items than nobody has claimed", () => {
+    const dashboard = withChange("moderator", (d) => {
+      d.queues.reports = { open: 2, oldest_at: null, breached: 2, claimed: 2 };
+      d.queues.business_kyc = { pending: 3, oldest_at: null, breached: 2, claimed: 2 };
+      d.shift!.claims = [claim("reports")];
+    });
+    expect(labels(dashboard, "moderator")).toEqual([
+      "1 business check past 24 hours",
+      "1 item you are holding",
+      "1 open business check",
+    ]);
+    expect(heldByOtherStaff(dashboard)).toBe(3);
+  });
+
+  it("does not ask for work on deletions kept back on purpose", () => {
+    const kept = (deletions_stuck: number, deletions_held: number) =>
+      labels(
+        withChange("admin", (d) =>
+          Object.assign(d.retention!, { deletions_stuck, deletions_held })
+        ),
+        "admin"
+      );
+    expect(kept(2, 2)).toEqual([]);
+    expect(kept(3, 2)).toEqual(["1 stuck deletion"]);
   });
 
   it("counts an item the viewer holds once: as held, not as waiting or with others", () => {
@@ -435,6 +464,7 @@ describe("unreadSections", () => {
     ["own items", "moderator", (d) => (d.shift = null), "Your items"],
     ["restrictions", "governance_controller", (d) => (d.restrictions = null), "Restrictions"],
     ["data requests", "governance_controller", (d) => (d.dsar = null), "Data requests"],
+    ["escalations", "governance_controller", (d) => (d.decisions!.escalated = null), "Escalations"],
     ["appeals", "governance_controller", (d) => delete d.decisions!.appeals_open, "Appeals"],
     [
       "role changes",

@@ -6,6 +6,7 @@ import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import { readFoundationStaffDashboard } from "@/lib/foundation/staff-dashboard";
 import { readStaffHomeSummary } from "@/lib/foundation/staff-home-summary";
 import {
+  countWaitingEscalations,
   readOpenAppeals,
   readPrivacyQueue,
   readStaffRoles,
@@ -68,7 +69,8 @@ export interface StaffDashboard {
     actions_today: Count;
   } | null;
   decisions?: {
-    escalated: Count;
+    /** Null when the escalations could not be read. */
+    escalated: Count | null;
     /** Not read yet; the escalations card then counts them together. */
     pending_approval?: Count;
     expiring_24h: Count;
@@ -104,7 +106,13 @@ export interface StaffDashboard {
     expiry_last_run: Timestamp;
     staff: Record<StaffRole, Count>;
   } | null;
-  retention?: { evidence_overdue: Count; deletions_stuck: Count; legal_holds: Count } | null;
+  retention?: {
+    evidence_overdue: Count;
+    deletions_stuck: Count;
+    /** Those of them kept back on purpose, so nobody's work. */
+    deletions_held?: Count;
+    legal_holds: Count;
+  } | null;
   /** Only the viewer's own kinds of work; null is one that could not be read. */
   tasks?: Partial<Record<StaffTask, Count | null>> | null;
 }
@@ -150,16 +158,21 @@ async function badge<T>(read: Promise<T>, count: (value: T) => number): Promise<
  * waits for these, so the reads run together and are shared with the pages.
  */
 export const getStaffNavCounts = cache(async (actorId: string): Promise<StaffNavCounts> => {
-  const capabilities = await readFoundationServerSession().then(
-    (session) => session.account.staff?.assigned_capabilities ?? [],
-    () => []
-  );
+  const session = await readFoundationServerSession().catch(() => null);
+  const capabilities = session?.account.staff?.assigned_capabilities ?? [];
   const may = (capability: string) => capabilities.includes(capability);
-  const [overview, appeals, overdue, roleChanges] = await Promise.all([
-    readFoundationStaffDashboard(actorId).catch(() => {
+  const reading = readFoundationStaffDashboard(actorId);
+  const [overview, decisions, appeals, overdue, roleChanges] = await Promise.all([
+    reading.catch(() => {
       log.warn("Staff navigation counts unavailable");
       return null;
     }),
+    may("decision:approve")
+      ? badge(
+          reading.then((read) => countWaitingEscalations(read.counts.decisions)),
+          (count) => count
+        )
+      : undefined,
     may("appeal:decide") ? badge(readOpenAppeals(actorId), (list) => list.total) : undefined,
     may("dsar:manage") ? badge(readPrivacyQueue(actorId), (list) => list.overdue) : undefined,
     may("role:review") ? badge(readStaffRoles(actorId), (list) => list.pending.length) : undefined,
@@ -170,7 +183,7 @@ export const getStaffNavCounts = cache(async (actorId: string): Promise<StaffNav
     content: overview?.counts.content ?? null,
     business_kyc: overview?.counts.business_kyc ?? null,
     support: overview?.support?.new ?? null,
-    ...(may("decision:approve") ? { decisions: overview?.counts.decisions ?? null } : {}),
+    ...(decisions === undefined ? {} : { decisions }),
     ...(appeals === undefined ? {} : { appeals }),
     ...(overdue === undefined ? {} : { dsar_overdue: overdue }),
     ...(roleChanges === undefined ? {} : { role_changes: roleChanges }),

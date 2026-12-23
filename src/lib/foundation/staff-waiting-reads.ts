@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { readRestoredGovernance } from "./governance";
 import { readFrontendAppeals } from "./member-appeals";
 import { readStaffOperationsHealth } from "./operations-health";
 import { readFrontendPrivacyQueue } from "./privacy-requests";
@@ -40,3 +41,15 @@ export function readStaffRoles(actorId: string, page = 1, filter?: string) {
 export const readOperationsHealth = cache(async () =>
   readStaffOperationsHealth((await readFoundationServerSession()).api)
 );
+
+/** The escalations waiting for a decision, newest first; lapsed proposals are left out. */
+export const readWaitingEscalations = cache(async (limit: number) => {
+  const { api, user } = await readFoundationServerSession();
+  return readRestoredGovernance(api, user.id, { limit });
+});
+
+/** How many escalations their page lists. The overview's own figure still
+ * includes proposals that lapsed, so it only settles that there are none. */
+export async function countWaitingEscalations(proposed: number): Promise<number> {
+  return proposed === 0 ? 0 : (await readWaitingEscalations(50)).length;
+}

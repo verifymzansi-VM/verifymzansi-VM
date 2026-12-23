@@ -7,6 +7,7 @@ import { FoundationStaffCommandError } from "./staff-command";
 import { FoundationStaffReadError } from "./staff-read";
 import { readStaffTasks } from "./staff-tasks";
 import {
+  countWaitingEscalations,
   readOpenAppeals,
   readOperationsHealth,
   readPrivacyQueue,
@@ -22,6 +23,10 @@ import type { StaffDashboard } from "../services/staff-dashboard";
  * the staff per role, escalations and expiring proposals are the staff home
  * read's own counts (20261130230100_staff_tools_and_closure_credit.sql).
  */
+
+/** Why an account's deletion is kept back on purpose (internal.account_erasure_hold).
+ * The other reasons end with a piece of work, such as an open report or refund. */
+const DELIBERATE_HOLDS = new Set(["legal_hold", "fraud_hold", "content_hold", "request_rejected"]);
 
 type Staff = {
   role: "moderator" | "governor" | "admin";
@@ -61,7 +66,7 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
   const isModerator = current.role === "moderator";
   const idle = Promise.resolve(null);
 
-  const [claims, today, enforcement, privacy, appeals, roles, health, tasks] =
+  const [claims, today, enforcement, privacy, appeals, roles, health, tasks, escalated] =
     await Promise.allSettled([
       readMyFrontendStaffClaims(actorId),
       readNativeAreaActivity(undefined, 1),
@@ -72,9 +77,10 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
       isAdmin ? readOperationsHealth() : idle,
       // By capability, not role: a figure the viewer may not see is never asked for.
       readStaffTasks(api, actorId, account.staff?.assigned_capabilities ?? []),
+      isModerator ? idle : countWaitingEscalations(current.counts.decisions),
     ]);
 
-  const reverify = [claims, today, enforcement, privacy, appeals, roles, health].some(
+  const reverify = [claims, today, enforcement, privacy, appeals, roles, health, escalated].some(
     needsReverify
   );
   const claimsRead = value(claims);
@@ -104,7 +110,7 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
   const appealsRead = value(appeals);
   const rolesRead = value(roles);
   summary.decisions = {
-    escalated: current.counts.decisions,
+    escalated: value(escalated),
     expiring_24h: current.counts.decisions_expiring_24h,
     oldest_at: null,
     ...(appealsRead
@@ -159,6 +165,9 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
   summary.retention = healthRead && {
     evidence_overdue: healthRead.deletions.evidence_overdue,
     deletions_stuck: healthRead.deletions.accounts_blocked + healthRead.deletions.files_stuck,
+    // Of the accounts listed (50 at most): any unlisted one stays in the work.
+    deletions_held: healthRead.deletions.items.filter((item) => DELIBERATE_HOLDS.has(item.reason))
+      .length,
     legal_holds: healthRead.deletions.legal_holds,
   };
   return summary;

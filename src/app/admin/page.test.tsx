@@ -398,7 +398,7 @@ describe("Admin home", () => {
     });
     render(await AdminHomePage());
     const needs = screen.getByRole("navigation", { name: "Needs you now" });
-    expect(within(needs).getByText(/^Show \d+ more$/)).toBeInTheDocument();
+    expect(within(needs).getByText(/^\d+ more$/)).toBeInTheDocument();
     expect(within(needs).getByText("3 appeals to decide").closest("a")).toHaveAttribute(
       "href",
       "/admin/governance/appeals"

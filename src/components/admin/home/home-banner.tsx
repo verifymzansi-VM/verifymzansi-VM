@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
 import { BRAND_SHIELD_LARGE_SRC, BrandSurface } from "@/components/brand";
 import { cn } from "@/lib/utils";
 import { formatCount } from "./home-cards";
@@ -179,9 +179,13 @@ export function HomeBanner({
           </p>
           <ItemLinks items={listed} />
           {more.length > 0 && (
-            <details className="mt-1.5">
-              <summary className="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 text-sm font-medium text-white/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                Show {formatCount(more.length)} more
+            <details className="group/more mt-1.5">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-white/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 transition-transform group-open/more:rotate-180"
+                  aria-hidden="true"
+                />
+                {formatCount(more.length)} more
               </summary>
               <ItemLinks items={more} />
             </details>

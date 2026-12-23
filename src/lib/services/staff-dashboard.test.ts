@@ -6,7 +6,13 @@ import { readStaffHomeSummary } from "@/lib/foundation/staff-home-summary";
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 vi.mock("@/lib/foundation/server-session", () => ({ readFoundationServerSession: vi.fn() }));
 vi.mock("@/lib/foundation/staff-home-summary", () => ({ readStaffHomeSummary: vi.fn() }));
-const reads = vi.hoisted(() => ({ appeals: vi.fn(), privacy: vi.fn(), roles: vi.fn() }));
+const reads = vi.hoisted(() => ({
+  appeals: vi.fn(),
+  privacy: vi.fn(),
+  roles: vi.fn(),
+  governance: vi.fn(),
+}));
+vi.mock("@/lib/foundation/governance", () => ({ readRestoredGovernance: reads.governance }));
 vi.mock("@/lib/foundation/member-appeals", () => ({ readFrontendAppeals: reads.appeals }));
 vi.mock("@/lib/foundation/privacy-requests", () => ({ readFrontendPrivacyQueue: reads.privacy }));
 vi.mock("@/lib/foundation/staff-role-review", () => ({ readRestoredStaffRoles: reads.roles }));
@@ -51,6 +57,8 @@ function signedInAs(role: "moderator" | "governor" | "admin", capabilities: stri
 beforeEach(() => {
   vi.clearAllMocks();
   signedInAs("admin", DECIDER);
+  // Seven proposed, of which the page still lists five.
+  reads.governance.mockResolvedValue([{}, {}, {}, {}, {}]);
   reads.appeals.mockResolvedValue({ total: 2 });
   reads.privacy.mockResolvedValue({ total: 9, overdue: 4 });
   reads.roles.mockResolvedValue({ pending: [{}] });
@@ -82,7 +90,7 @@ it("loads restored staff cards and badges from the verified caller's API", async
     business_kyc: 6,
     // The support inbox read failed here: unknown, never left out or zero.
     support: null,
-    decisions: 7,
+    decisions: 5,
     appeals: 2,
     dsar_overdue: 4,
     role_changes: 1,
@@ -132,9 +140,11 @@ it("shows a badge as unknown, without throwing, when its read needs a newer code
   reads.privacy.mockRejectedValue(new Error("down"));
   expect(await getStaffNavCounts(id)).toMatchObject({
     reports: 3,
-    decisions: 7,
+    decisions: 5,
     appeals: null,
     dsar_overdue: null,
     role_changes: 1,
   });
+  reads.governance.mockRejectedValue(new FoundationStaffCommandError(403, "Verify again", true));
+  expect(await getStaffNavCounts(id)).toMatchObject({ reports: 3, decisions: null });
 });

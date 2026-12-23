@@ -19,6 +19,7 @@ const m = vi.hoisted(() => ({
   registrations: vi.fn(),
   partners: vi.fn(),
   postings: vi.fn(),
+  governance: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("./server-session", () => ({ readFoundationServerSession: m.session }));
@@ -38,6 +39,7 @@ vi.mock("./ozow-refunds", () => ({ readStaffOzowRefunds: m.refunds }));
 vi.mock("./package-invoices", () => ({ readStaffPackageInvoiceRequests: m.invoices }));
 vi.mock("./staff-packages", () => ({ readStaffPackages: m.packages }));
 vi.mock("./staff-organisations", () => ({ readFoundationStaffRegistrations: m.registrations }));
+vi.mock("./governance", () => ({ readRestoredGovernance: m.governance }));
 vi.mock("./partners", () => ({ readRestoredPartnerAdmin: m.partners }));
 vi.mock("./social-share-postings", () => ({ readSocialSharePostings: m.postings }));
 
@@ -74,6 +76,7 @@ function holding(...capabilities: string[]) {
 beforeEach(() => {
   vi.clearAllMocks();
   holding(...TASK_CAPABILITIES);
+  m.governance.mockResolvedValue([{}, {}, {}]);
   m.payments.mockResolvedValue({ needs_attention: 1, awaiting_approval: 2 });
   m.transfers.mockResolvedValue({ waiting: 3 });
   m.expired.mockResolvedValue({ unresolved: 4 });
@@ -139,7 +142,13 @@ beforeEach(() => {
     emails: { waiting: 4, stuck: 6 },
     notices: { stuck: 7 },
     payments: { problems: 8 },
-    deletions: { evidence_overdue: 3, accounts_blocked: 1, files_stuck: 2, legal_holds: 5 },
+    deletions: {
+      evidence_overdue: 3,
+      accounts_blocked: 2,
+      files_stuck: 2,
+      legal_holds: 5,
+      items: [{ reason: "legal_hold" }, { reason: "report_open" }],
+    },
   });
 });
 
@@ -174,7 +183,8 @@ describe("readStaffHomeSummary", () => {
   it("fills the governor cards from the foundation reads", async () => {
     const out = await readStaffHomeSummary(id, staffOf("governor", 4));
     expect(out.decisions).toMatchObject({
-      escalated: 4,
+      // Four were proposed; one lapsed, so the page lists three.
+      escalated: 3,
       appeals_open: 1,
       appeals_oldest_at: "2026-11-20T08:00:00Z",
       role_changes_pending: 2,
@@ -196,7 +206,12 @@ describe("readStaffHomeSummary", () => {
       expiry_last_run: "2026-11-27T09:00:00Z",
       staff: { moderator: 7, governance_controller: 2, admin: 60 },
     });
-    expect(out.retention).toEqual({ evidence_overdue: 3, deletions_stuck: 3, legal_holds: 5 });
+    expect(out.retention).toEqual({
+      evidence_overdue: 3,
+      deletions_stuck: 4,
+      deletions_held: 1,
+      legal_holds: 5,
+    });
   });
 
   it("leaves only the failed read unavailable, never zero", async () => {
@@ -217,6 +232,18 @@ describe("readStaffHomeSummary", () => {
     m.privacy.mockRejectedValue(new Error("down"));
     const other = await readStaffHomeSummary(id, staffOf("governor", 0));
     expect(other.needs_reverify).toBeUndefined();
+    m.governance.mockRejectedValue(new FoundationStaffReadError(403, true));
+    const escalations = await readStaffHomeSummary(id, staffOf("governor", 4));
+    expect(escalations.needs_reverify).toBe(true);
+  });
+
+  it("says there are no escalations without reading the list, and null when it cannot", async () => {
+    const none = await readStaffHomeSummary(id, staffOf("governor", 0));
+    expect(none.decisions?.escalated).toBe(0);
+    expect(m.governance).not.toHaveBeenCalled();
+    m.governance.mockRejectedValue(new Error("down"));
+    const failed = await readStaffHomeSummary(id, staffOf("governor", 4));
+    expect(failed.decisions?.escalated).toBeNull();
   });
 
   it("leaves a failed appeals or staff-roles figure out of the decisions card", async () => {
