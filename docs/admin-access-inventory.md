@@ -278,6 +278,16 @@ The queue tables (`verification_steps`, `listings`, `businesses`, `promotions`,
 publication, so their rows are never broadcast. Open admin pages pick up queue
 changes through the refresh on focus and every two minutes.
 
+Before each of those refreshes the page asks `GET /api/admin/refresh-check`,
+which returns only the caller's role and whether their authenticator code is
+recent. The page refreshes only when it would open; otherwise it stays as it is,
+with a link to the two-step page (or it stops, when staff access has ended). The
+check grants nothing: the page and the database check every refresh in full. A
+refresh also waits while a field is changed or a dialog is open. An ID photo
+that loads by itself follows the same rule: a refusal shows the link and moves
+nobody. Pages that open with a code up to 12 hours old are listed in
+`src/lib/admin/refresh-check.ts`.
+
 ## Storage
 
 KYC evidence lives in the private R2 bucket. It is reached only through

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { unaskedRequest } from "@/lib/admin/unasked-request";
 import { fetchStaffEvidence } from "./staff-evidence-fetch";
 const { getUser } = vi.hoisted(() => ({ getUser: vi.fn() }));
 vi.mock("@/lib/foundation/restored-browser-client", () => ({
@@ -38,6 +39,20 @@ describe("staff evidence re-verification", () => {
       expect(await response.json()).toMatchObject({ code });
     }
   );
+  it("gives a request the page made by itself its refusal, and moves nobody", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { pathname: "/admin/verification", search: "", assign } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ code: "step_up_required" }, { status: 403 }))
+    );
+    const response = await fetchStaffEvidence("/api/admin/verification/evidence", {
+      ...unaskedRequest,
+      method: "POST",
+    });
+    expect(response.status).toBe(403);
+    expect(assign).not.toHaveBeenCalled();
+  });
   // A successful private read is checked by the actor fence below.
   it.each([401, 403])("preserves a non-MFA %i response without redirecting", async (status) => {
     const assign = vi.fn();

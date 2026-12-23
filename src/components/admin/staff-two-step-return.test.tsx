@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { unaskedRequest } from "@/lib/admin/unasked-request";
 import { isOwnApiRequest, StaffTwoStepReturn, staffTwoStepTarget } from "./staff-two-step-return";
 
 const HERE = "/admin/member-invitations?tab=open";
@@ -158,6 +159,41 @@ describe("StaffTwoStepReturn", () => {
       window.fetch("/api/admin/member-invitations", { method: "POST" }),
     ]);
     expect(assign).toHaveBeenCalledOnce();
+  });
+
+  it("moves the person again when an earlier move was interrupted", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      window.fetch = vi.fn().mockImplementation(async () => json(403, { code: "mfa_required" }));
+      render(<StaffTwoStepReturn />);
+      await window.fetch("/api/admin/commercial", { method: "POST" });
+      expect(assign).toHaveBeenCalledOnce();
+      // The browser's Stop button: still here, and the admin layout never reloaded.
+      vi.setSystemTime(Date.now() + 6_000);
+      await window.fetch("/api/admin/commercial", { method: "POST" });
+      expect(assign).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("moves the person at once from another page after an interrupted move", async () => {
+    window.fetch = vi.fn().mockImplementation(async () => json(403, { code: "mfa_required" }));
+    render(<StaffTwoStepReturn />);
+    await window.fetch("/api/admin/commercial", { method: "POST" });
+    window.location.pathname = "/admin/support";
+    await window.fetch("/api/admin/support/update", { method: "POST" });
+    expect(assign).toHaveBeenCalledTimes(2);
+  });
+
+  it("never moves the person for a request the page made by itself", async () => {
+    window.fetch = vi.fn().mockResolvedValue(json(403, { code: "mfa_required" }));
+    render(<StaffTwoStepReturn />);
+    const path = "/api/admin/verification/evidence";
+    await window.fetch(path, { ...unaskedRequest, method: "POST" });
+    expect(assign).not.toHaveBeenCalled();
+    await window.fetch(path, { method: "POST" });
+    expect(assign).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing once the staff area has closed, even if still in the fetch chain", async () => {
