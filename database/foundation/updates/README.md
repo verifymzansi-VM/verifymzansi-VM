@@ -97,6 +97,34 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Stricter last-admin rule and invoice lookup records, 23 December 2026
+
+`20261223093000_last_admin_rule_and_invoice_lookups.sql` is pending (see the
+[applied register](#applied-register)). Two replaced function bodies; no table,
+command, argument, result or grant changes (expand only).
+
+- **Last-admin rule.** `internal.staff_last_admin_guard` (trigger
+  `staff_last_admin`) lets an admin role end only while another admin remains
+  who can work: an active admin role, an account in
+  `private.current_account_access` and a verified authenticator app, as
+  `internal.staff_actor` requires. Changes that end an admin role are checked
+  one at a time, in a read committed transaction (the default). The refusal
+  keeps its code (23514) and message. The rule also covers the emergency path in
+  the SQL editor: the remaining admin needs a verified authenticator app first.
+- **Invoice customer lookups.** `internal.get_staff_invoice_customer` records
+  each answered lookup in `private.staff_account_lookups` (staff member and
+  account, never the email), as the account search does. The staff audit log
+  already lists that table. A refused lookup or an unknown email records
+  nothing.
+
+**Order: apply-first.** The live website needs no change: it already calls the
+lookup with POST and words the refusal. Read-only preflight:
+`../preflight/20261223093000_last_admin_rule_and_invoice_lookups.check.sql`
+("update not applied" before, "already applied" after). Rollback:
+`../rollback/20261223093000_last_admin_rule_and_invoice_lookups.down.sql`
+(recorded lookups stay). Behaviour test:
+`scripts/test-foundation-last-admin-and-invoice-lookups.mjs`.
+
 ## Detail filters for tourism and events, 22 December 2026
 
 `20261222060000_tourism_event_detail_filters.sql` is applied (see the applied
@@ -2371,8 +2399,11 @@ recorded, so they are noted here):
   true, the reason) so the Staff roles history shows it, withdraw any proposal
   still waiting about them, and record the session in the implementation log.
   The last active admin can never be removed (the `staff_last_admin` trigger
-  refuses it). The history row needs every column that has no default; replace
-  the two ids and the reason (5 to 500 characters) before running:
+  refuses it), and from `20261223093000_last_admin_rule_and_invoice_lookups.sql`
+  the admin who remains must be able to work: account access and a verified
+  authenticator app. Set those up first. The history row needs every column that
+  has no default; replace the two ids and the reason (5 to 500 characters)
+  before running:
 
   ```sql
   begin;
@@ -11009,5 +11040,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   internal.search_posts md5 189e27da5609c606b7b6c0eb9d968cbe and grants
   unchanged; production fingerprint after it (fingerprint.sql, read-only)
   matched the full replay (except the known schema grant difference)
+- `20261223093000_last_admin_rule_and_invoice_lookups.sql`: pending
 
 <!-- applied-register:end -->

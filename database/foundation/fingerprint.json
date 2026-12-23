@@ -33,14 +33,16 @@
       "row_level_security": "aa4ffb70e3cd7607aeadf7d216a45d58",
       "triggers": "c67e1bb52578ba2ff189eb216b8589cd"
     },
-    "pendingApplication": []
+    "pendingApplication": [
+      "20261223093000_last_admin_rule_and_invoice_lookups.sql"
+    ]
   },
   "knownDifferences": [
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 179,
-  "lastUpdate": "20261222060000_tourism_event_detail_filters.sql",
+  "updateCount": 180,
+  "lastUpdate": "20261223093000_last_admin_rule_and_invoice_lookups.sql",
   "categories": {
     "column_grants": {
       "items": 10,
@@ -60,7 +62,7 @@
     },
     "function_bodies": {
       "items": 1355,
-      "fingerprint": "634f04ede051b6f4352f1916ade3b908"
+      "fingerprint": "5ef9f92a4ff06b649d0f74b9b2b2ebb8"
     },
     "function_grants": {
       "items": 974,
