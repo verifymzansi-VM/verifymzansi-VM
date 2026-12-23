@@ -102,7 +102,7 @@ describe("ForgotPasswordPage", () => {
 
     expect(await screen.findByRole("heading", { name: /check your email/i })).toBeInTheDocument();
     expect(screen.getByText(/has an account/i)).toHaveTextContent(
-      "If nomsa@example.com has an account, a reset link is on its way."
+      "If nomsa@example.com has an account, a reset link is on its way. Open it in this same browser, on this device."
     );
     expect(callOrder.at(-1)).toBe("fetch");
     expect(callOrder).toContain("csrf");
@@ -180,7 +180,7 @@ describe("ForgotPasswordPage", () => {
   it("shows an alert when redirected back with error=recovery_failed", async () => {
     window.history.replaceState(null, "", "/forgot-password?error=recovery_failed");
     render(<ForgotPasswordPage />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/invalid or has expired/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/different browser.*same browser/i);
   });
 
   it("disables submit and never sends turnstile-unavailable when Turnstile errors", async () => {

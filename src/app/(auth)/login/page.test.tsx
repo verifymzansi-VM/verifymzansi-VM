@@ -291,6 +291,30 @@ describe("LoginPage", () => {
 
     vi.unstubAllGlobals();
   });
+  it.each([
+    ["a refused sign-in", 401, {}, true],
+    ["an unconfirmed email", 401, { code: "email_not_confirmed" }, false],
+    ["too many attempts", 429, {}, false],
+  ])("shows the Google help only after %s", async (_label, status, extra, shown) => {
+    document.cookie = `vm_csrf=${"c".repeat(64)}; path=/`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "Refused", ...extra }, { status }))
+    );
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText("Email")).toBeEnabled());
+    expect(screen.queryByText("Joined with Google?")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "nomsa@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "StrongPass123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
+    await waitFor(() =>
+      expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Refused" }))
+    );
+    if (shown) expect(await screen.findByText("Joined with Google?")).toBeInTheDocument();
+    else expect(screen.queryByText("Joined with Google?")).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("gets a fresh single-use CAPTCHA and keeps input after a network failure", async () => {
     document.cookie = `vm_csrf=${"c".repeat(64)}; path=/`;
     const tokens: string[] = [];

@@ -10,6 +10,7 @@ import { foundationRegistrationSchema } from "./registration-input";
 import { isPwnedPassword, PWNED_PASSWORD_ERROR } from "../security/pwned-passwords";
 import { createTimeoutFetch } from "../supabase/fetch-with-timeout";
 import { parseFoundationConnection } from "./connection";
+import { reachedAuthEmailLimit } from "./auth-email-limit";
 
 export class FoundationRegistrationError extends Error {
   override name = "FoundationRegistrationError";
@@ -102,7 +103,9 @@ export async function registerFoundationAccount(
       // An existing address, or one the sign-up guard turns away while
       // registration is by invitation only (403), gets the same reply as a
       // new account, so the answer never reveals who is invited or registered.
+      // Auth's email limit gets the same reply.
       if (
+        reachedAuthEmailLimit(error, "registration") ||
         error.code === "user_already_exists" ||
         error.code === "email_exists" ||
         (error.status === 403 && error.code !== "signup_disabled")
