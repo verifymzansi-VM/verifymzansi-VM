@@ -1,5 +1,6 @@
 import { requireStaff } from "@/lib/auth/require-staff";
 import { roleHasCapability } from "@/lib/auth/admin-access";
+import { getStaffNavCounts } from "@/lib/services/staff-dashboard";
 import { countMyClaims, getClaimsForItems, getMyClaimedItems } from "@/lib/services/queue-claims";
 import { QueueClaimBar, QueueClaimsProvider } from "@/components/admin/queue-claims";
 import { PageHeader } from "@/components/layout/page-header";
@@ -34,9 +35,11 @@ async function readSettings(): Promise<IdentityCheckSettings | null> {
 
 export default async function AdminVerificationPage() {
   const { user, role } = await requireStaff("queue:view");
-  const [settings, myClaimed] = await Promise.all([
+  const [settings, myClaimed, { kyc: people }] = await Promise.all([
     readSettings(),
     getMyClaimedItems(user.id, "kyc"),
+    // The menu's own count, already read for this request.
+    getStaffNavCounts(user.id),
   ]);
   let loaded: [Awaited<ReturnType<typeof getPendingVerificationGroups>>, number, boolean, number];
   try {
@@ -77,7 +80,9 @@ export default async function AdminVerificationPage() {
         breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Verification" }]}
       >
         <Badge variant="outline" className="gap-1">
-          {totalPending} pending
+          {/* Home and the menu count people; one person's check has an ID part and a selfie part. */}
+          {typeof people === "number" && `${people} ${people === 1 ? "person" : "people"} · `}
+          {totalPending} ID and selfie {totalPending === 1 ? "check" : "checks"}
         </Badge>
       </PageHeader>
 
@@ -100,8 +105,8 @@ export default async function AdminVerificationPage() {
 
       {totalPending > shownCount && (
         <p className="text-sm text-muted-foreground">
-          Showing {shownCount} of {totalPending} pending checks: the oldest, plus any you hold.
-          Claiming always takes the highest-risk checks first, including those not shown.
+          Showing {shownCount} of {totalPending} ID and selfie checks: the oldest, plus any you
+          hold. Claiming always takes the highest-risk checks first, including those not shown.
         </p>
       )}
 

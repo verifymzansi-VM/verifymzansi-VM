@@ -12,8 +12,7 @@ import { UserPlus, UserMinus, Clock, Hourglass } from "lucide-react";
 import { RoleAssignForm } from "@/components/admin/role-assign-form";
 import { RoleChangeReviewActions } from "@/components/admin/role-change-review-actions";
 import type { StaffRole } from "@/types/enums";
-import { readFoundationServerSession } from "@/lib/foundation/server-session";
-import { readRestoredStaffRoles } from "@/lib/foundation/staff-role-review";
+import { readStaffRoles } from "@/lib/foundation/staff-waiting-reads";
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
@@ -53,9 +52,7 @@ interface Person {
 
 type RoleFilter = (typeof ROLE_FILTERS)[number];
 async function readNativeStaffRoles(actorId: string, page: number, filter?: RoleFilter) {
-  const { api } = await readFoundationServerSession();
-  const dto = await readRestoredStaffRoles(
-    api,
+  const dto = await readStaffRoles(
     actorId,
     page,
     filter === "governance_controller" ? "governor" : filter

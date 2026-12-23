@@ -294,17 +294,41 @@ for (const who of ROLES) {
             );
           });
 
-        if (who.role === "moderator")
-          test("a page that opens with an older code keeps updating", async ({ context, page }) => {
-            await useSession(context, who, TWENTY_MINUTES);
-            await openPage(page, "/admin/support");
-            const refreshed = page.waitForRequest((request) => request.headers()["rsc"] === "1");
-            expect(await twoMinutesPass(page)).toBe(200);
-            await refreshed;
-            await expect(page).toHaveURL(`${APP_ORIGIN}/admin/support`);
-            await expect(confirmLink(page)).toHaveCount(0);
-          });
-        else
+        test("a page that opens with an older code keeps updating", async ({ context, page }) => {
+          const moderator = who.role === "moderator";
+          const path = moderator ? "/admin/support" : "/admin/accounts";
+          await useSession(context, who);
+          await openPage(page, path);
+          const search = page.getByLabel("Email address or account number");
+          if (!moderator) await search.fill("someone@verifymzansi.test");
+          await useSession(context, who, TWENTY_MINUTES);
+          const refreshed = page.waitForResponse(
+            (response) =>
+              response.request().headers()["rsc"] === "1" &&
+              !response.request().headers()["next-router-prefetch"] &&
+              new URL(response.url()).pathname === path
+          );
+          expect(await twoMinutesPass(page)).toBe(200);
+          await (await refreshed).finished();
+
+          // The menu's counts that need a newer code say so and move nobody.
+          if (size.name === "phone")
+            await page.getByRole("button", { name: /^Open admin menu/ }).click();
+          const menu = page.getByRole("navigation", { name: "Admin", exact: true });
+          await expect(menu.getByRole("link", { name: "Support inbox" })).toBeVisible();
+          if (moderator) await expect(menu.getByText("–", { exact: true })).toHaveCount(0);
+          else {
+            const appeals = menu.getByRole("link", { name: "Appeals, count unavailable" });
+            await expect(appeals).toBeVisible();
+            await expect(appeals).toContainText("–");
+          }
+          if (size.name === "phone") await page.keyboard.press("Escape");
+          await expect(page).toHaveURL(APP_ORIGIN + path);
+          if (!moderator) await expect(search).toHaveValue("someone@verifymzansi.test");
+          await expect(confirmLink(page)).toHaveCount(0);
+        });
+
+        if (who.role !== "moderator")
           test("typing and an open dialog stay when the code becomes too old", async ({
             context,
             page,

@@ -4,10 +4,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import type { Capability } from "@/lib/auth/roles";
-import { roleHasCapability } from "@/lib/auth/admin-access";
 import { STAFF_MFA_PATH, type StaffMfaState } from "@/lib/auth/staff-mfa";
 import type { StaffRole } from "@/types/enums";
-import { nativeCapabilityFor } from "./native-capabilities";
+import { staffHoldsCapability } from "./staff-capability";
 
 export type StaffSession =
   | { status: "anonymous" }
@@ -73,13 +72,6 @@ export async function requireStaff(
   if (!options.allowPendingMfa && session.mfa.status === "required") {
     redirect(STAFF_MFA_PATH);
   }
-  if (
-    capability &&
-    !(session.assignedCapabilities
-      ? session.assignedCapabilities.includes(nativeCapabilityFor(capability))
-      : roleHasCapability(session.role, capability))
-  ) {
-    redirect("/admin");
-  }
+  if (capability && !staffHoldsCapability(session, capability)) redirect("/admin");
   return session;
 }

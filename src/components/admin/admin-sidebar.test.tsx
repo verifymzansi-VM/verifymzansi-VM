@@ -48,6 +48,37 @@ describe("AdminSidebar", () => {
     expect(screen.getByRole("link", { name: "Appeals, 2 waiting" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Data requests" })).toBeInTheDocument();
   });
+
+  it("says a count is unavailable instead of leaving it out like an empty one", () => {
+    render(
+      <AdminSidebar
+        sections={navFor("governance_controller")}
+        counts={{ appeals: null, reports: 0 }}
+      />
+    );
+
+    expect(screen.getByRole("link", { name: "Appeals, count unavailable" })).toHaveAttribute(
+      "title",
+      "Count unavailable"
+    );
+    expect(screen.getByRole("link", { name: "Reports" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse menu" }));
+    expect(screen.getByRole("link", { name: "Appeals, count unavailable" })).toBeInTheDocument();
+  });
+
+  it("shows overdue data requests and role changes, and calls overdue ones overdue", () => {
+    render(
+      <AdminSidebar
+        sections={navFor("admin")}
+        counts={{ dsar_overdue: 1, role_changes: 2, appeals: 3 }}
+      />
+    );
+
+    expect(screen.getByRole("link", { name: "Data requests, 1 overdue" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Staff roles, 2 waiting" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Appeals, 3 waiting" })).toBeInTheDocument();
+  });
 });
 
 describe("AdminMobileNav", () => {
@@ -61,6 +92,22 @@ describe("AdminMobileNav", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open admin menu, 3 items waiting" }));
 
     expect(screen.getByRole("link", { name: "Reports, 2 waiting" })).toBeInTheDocument();
+  });
+
+  it("says when some counts are missing from the total", () => {
+    const { rerender } = render(
+      <AdminMobileNav sections={navFor("moderator")} counts={{ reports: 1, content: null }} />
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "Open admin menu, 1 item waiting, some counts unavailable",
+      })
+    ).toBeInTheDocument();
+
+    rerender(<AdminMobileNav sections={navFor("moderator")} counts={{ content: null }} />);
+    expect(
+      screen.getByRole("button", { name: "Open admin menu, some counts unavailable" })
+    ).toBeInTheDocument();
   });
 
   it("closes after a choice, even of the page already open", () => {
