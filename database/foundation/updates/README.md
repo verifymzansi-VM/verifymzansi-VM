@@ -117,6 +117,48 @@ applied" before, "already applied" after). Rollback:
 `../rollback/20261223173500_evidence_content_lookup_index.down.sql`. Behaviour
 test: `scripts/test-foundation-evidence-content-index.mjs`.
 
+## Complete the staff audit log, 23 December 2026
+
+`20261223171000_complete_staff_audit_log.sql` is pending (see the
+[applied register](#applied-register)). Two replaced view bodies, two replaced
+function bodies and three helpers that no API role may run; no table, command,
+argument, result field or grant changes. It only reads records.
+
+- **More records.** The audit log now also lists member invitations, ID check
+  and sign-up settings, support message status, social media sharing, released
+  phone numbers, single-reviewer identity acceptances, returned and rejected
+  identity checks, business check decisions and ended approvals, cleared post
+  holds, legal and fraud holds, acknowledged usage alerts, refused institution
+  registrations, organisation notes, flagged duplicate events, free credits,
+  lost days, house slots, raised slot limits, package invoice requests and
+  closed refunds.
+- **Authority requests** name each type the table allows; an unknown type reads
+  "other request".
+- **Payment entries** are returned only to staff with `payments:view`, in the
+  list, the total and every filter, by both read commands:
+  `internal.audit_action_needs_payments` holds the list of actions. It reads the
+  roles directly, so the page asks nobody for a newer code.
+- **Organisation entries** say who or what they were about in `target_label`,
+  for staff with `organisation:manage`. An invited email address is never shown.
+- **Personal data.** The added entries carry no message or note text, and
+  `internal.audit_reason` replaces email addresses, phone numbers and ID numbers
+  that staff typed into their reasons. Entries listed before keep their reason
+  as it was typed.
+- **Approved refunds** still waiting for the payment provider are listed at the
+  time of approval.
+- **Not listed,** because no lasting record names the person: visit city and
+  viewing line changes, and requests to release a phone number that were turned
+  down. A business check approval that ended names the staff member for 30 days.
+
+**Order: website-first.** The website before this change refuses the new target
+types, so deploy the website, then apply this update straight after. The new
+website reads the old answers unchanged. Read-only preflight:
+`../preflight/20261223171000_complete_staff_audit_log.check.sql` ("update not
+applied" before, "already applied" after). Rollback:
+`../rollback/20261223171000_complete_staff_audit_log.down.sql`, before any
+website rollback; no record is touched. Behaviour test:
+`scripts/test-foundation-complete-staff-audit-log.mjs`.
+
 ## Stricter last-admin rule and invoice lookup records, 23 December 2026
 
 `20261223093000_last_admin_rule_and_invoice_lookups.sql` is pending (see the
@@ -11061,6 +11103,7 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   unchanged; production fingerprint after it (fingerprint.sql, read-only)
   matched the full replay (except the known schema grant difference)
 - `20261223093000_last_admin_rule_and_invoice_lookups.sql`: pending
+- `20261223171000_complete_staff_audit_log.sql`: pending
 - `20261223173500_evidence_content_lookup_index.sql`: pending
 
 <!-- applied-register:end -->

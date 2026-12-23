@@ -146,6 +146,12 @@ const ALLOWED_VIEWS = new Map([
   // The staff audit page (audit:view) lists the request's events by id only.
   ["governor:get_frontend_staff_audit_page:privacyRequestId", "audit:view, the event's id only"],
   ["admin:get_frontend_staff_audit_page:privacyRequestId", "audit:view, the event's id only"],
+  // Since 20261223171000_complete_staff_audit_log.sql it lists A's accepted
+  // identity check: the case and the entry's own id, nothing from the check.
+  ...["governor", "admin"].flatMap((role) => [
+    [`${role}:get_frontend_staff_audit_page:caseId`, "audit:view, the case's id only"],
+    [`${role}:get_frontend_staff_audit_page:factId`, "audit:view, the entry's id only"],
+  ]),
   // The seen-check case summary (queue:view, no claim or recent MFA needed)
   // names the business. Since 20261118072601_staff_data_minimisation.sql
   // (pull request #264) it shows the owner's public short name, not the
