@@ -56,6 +56,18 @@ function setModeratorAccess(access: "removed" | "given") {
   );
 }
 
+const NEW_REQUEST = "Request that arrives while the page is open";
+
+/** A support request arrives on the copy, or is taken away again. */
+function setNewSupportRequest(state: "arrives" | "removed") {
+  queryTestCopy(
+    state === "arrives"
+      ? "insert into private.support_tickets(name, email, category, message) values " +
+          `('Fixture Sender', 'sender@verifymzansi.test', 'general_support', '${NEW_REQUEST}');`
+      : `delete from private.support_tickets where message = '${NEW_REQUEST}';`
+  );
+}
+
 /** Gives the browser this person's session, in place of any it had. */
 async function useSession(context: BrowserContext, who: Who, options?: SessionOptions) {
   const { cookies } = await browserSessionCookies(readTestCopy(), who.person, options);
@@ -300,32 +312,49 @@ for (const who of ROLES) {
           await useSession(context, who);
           await openPage(page, path);
           const search = page.getByLabel("Email address or account number");
-          if (!moderator) await search.fill("someone@verifymzansi.test");
-          await useSession(context, who, TWENTY_MINUTES);
-          const refreshed = page.waitForResponse(
-            (response) =>
-              response.request().headers()["rsc"] === "1" &&
-              !response.request().headers()["next-router-prefetch"] &&
-              new URL(response.url()).pathname === path
-          );
-          expect(await twoMinutesPass(page)).toBe(200);
-          await (await refreshed).finished();
-
-          // The menu's counts that need a newer code say so and move nobody.
-          if (size.name === "phone")
-            await page.getByRole("button", { name: /^Open admin menu/ }).click();
+          const arrived = page.getByText(NEW_REQUEST);
           const menu = page.getByRole("navigation", { name: "Admin", exact: true });
-          await expect(menu.getByRole("link", { name: "Support inbox" })).toBeVisible();
-          if (moderator) await expect(menu.getByText("–", { exact: true })).toHaveCount(0);
-          else {
-            const appeals = menu.getByRole("link", { name: "Appeals, count unavailable" });
-            await expect(appeals).toBeVisible();
-            await expect(appeals).toContainText("–");
+          const openMenu = async () => {
+            if (size.name === "phone")
+              await page.getByRole("button", { name: /^Open admin menu/ }).click();
+            await expect(menu.getByRole("link", { name: "Support inbox" })).toBeVisible();
+          };
+          const closeMenu = async () => {
+            if (size.name !== "phone") return;
+            await page.keyboard.press("Escape");
+            await expect(menu).toHaveCount(0);
+          };
+
+          // Before: no new request, and every count in the menu could be read.
+          await expect(arrived).toHaveCount(0);
+          await openMenu();
+          await expect(menu.getByText("–", { exact: true })).toHaveCount(0);
+          await closeMenu();
+          if (!moderator) await search.fill("someone@verifymzansi.test");
+
+          await useSession(context, who, TWENTY_MINUTES);
+          try {
+            if (moderator) setNewSupportRequest("arrives");
+            expect(await twoMinutesPass(page)).toBe(200);
+
+            // Something new on the screen shows that the update arrived: a
+            // moderator sees the new request; for the others the menu's appeals
+            // count, which needs a newer code, now says it could not be read.
+            if (moderator) await expect(arrived).toBeVisible();
+            await openMenu();
+            if (moderator) await expect(menu.getByText("–", { exact: true })).toHaveCount(0);
+            else {
+              const appeals = menu.getByRole("link", { name: "Appeals, count unavailable" });
+              await expect(appeals).toBeVisible();
+              await expect(appeals).toContainText("–");
+            }
+            await closeMenu();
+            await expect(page).toHaveURL(APP_ORIGIN + path);
+            if (!moderator) await expect(search).toHaveValue("someone@verifymzansi.test");
+            await expect(confirmLink(page)).toHaveCount(0);
+          } finally {
+            if (moderator) setNewSupportRequest("removed");
           }
-          if (size.name === "phone") await page.keyboard.press("Escape");
-          await expect(page).toHaveURL(APP_ORIGIN + path);
-          if (!moderator) await expect(search).toHaveValue("someone@verifymzansi.test");
-          await expect(confirmLink(page)).toHaveCount(0);
         });
 
         if (who.role !== "moderator")
