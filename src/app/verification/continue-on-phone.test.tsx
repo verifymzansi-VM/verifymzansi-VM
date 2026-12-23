@@ -62,6 +62,28 @@ describe("Continue on your phone codes", () => {
     await waitFor(() => expect(linksMade()).toBe(3));
   });
 
+  it("asks for the status at most ten times a minute", async () => {
+    const isDone = vi.fn().mockResolvedValue(false);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(
+        <ContinueOnPhonePanel
+          details={details}
+          codeCacheRef={{ current: null }}
+          onBack={() => {}}
+          isDone={isDone}
+          onDone={() => {}}
+        />
+      );
+      await screen.findByRole("img", { name: /QR code/ });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(isDone.mock.calls.length).toBeGreaterThanOrEqual(9);
+      expect(isDone.mock.calls.length).toBeLessThanOrEqual(10);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("pauses polling while hidden and checks immediately when the tab becomes visible", async () => {
     const isDone = vi.fn().mockResolvedValue(false);
     const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, "visibilityState");

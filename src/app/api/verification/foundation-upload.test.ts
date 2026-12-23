@@ -13,6 +13,7 @@ import { refuseWhileAutomaticCheckOpen } from "@/lib/foundation/identity-check";
 import {
   readIdentityDetails,
   rpcFailure,
+  UNFINISHED_UPLOADS_MESSAGE,
   storeReservedVerificationUpload,
 } from "@/lib/foundation/restored-verification-upload";
 import { decryptData } from "@/lib/utils/encryption";
@@ -346,6 +347,46 @@ it("rejects mismatched stored bytes and case conflicts without retrying a native
   expect((await POST(request())).status).toBe(409);
 });
 
+it("answers 429, which the page does not send again, for too many unfinished uploads", async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: "PT429" } });
+  const res = await POST(request());
+  expect(res.status).toBe(429);
+  expect(await res.json()).toEqual({
+    error: UNFINISHED_UPLOADS_MESSAGE,
+    code: "unfinished_uploads",
+  });
+  expect(UNFINISHED_UPLOADS_MESSAGE).toMatch(/try again/);
+  expect(putImmutableR2Bytes).not.toHaveBeenCalled();
+});
+it("answers 429 with a clear reason, reserving nothing, when photo processing is used up", async () => {
+  vi.mocked(cleanEvidence).mockRejectedValueOnce(
+    new FoundationVerificationError(429, "Photos are paused", "images_allowance_exhausted")
+  );
+  const res = await POST(request());
+  expect(res.status).toBe(429);
+  expect(await res.json()).toEqual({
+    error: "Photos are paused",
+    code: "images_allowance_exhausted",
+  });
+  expect(rpc).not.toHaveBeenCalled();
+});
+it("limits photos strictly per account and widely per address, and refuses when the limiter is down", async () => {
+  await POST(request());
+  expect(vi.mocked(checkRateLimit).mock.calls.map(([o]) => o)).toEqual([
+    { key: "fixture-ip", action: "verification:upload:address", degradedMode: "block" },
+    { key: owner, action: "verification:upload", degradedMode: "block" },
+  ]);
+  rpc.mockClear();
+  for (const refused of ["verification:upload:address", "verification:upload"])
+    for (const degraded of [false, true]) {
+      vi.mocked(checkRateLimit).mockImplementation(async ({ action }) =>
+        action === refused ? { limited: true, degraded } : { limited: false }
+      );
+      expect((await POST(request())).status, `${refused} ${degraded}`).toBe(degraded ? 503 : 429);
+    }
+  expect(rpc).not.toHaveBeenCalled();
+});
+
 // The module's own steps (src/lib/foundation/restored-verification-upload.ts),
 // beyond what the route above reaches.
 describe("the ID upload module", () => {
@@ -373,6 +414,7 @@ describe("the ID upload module", () => {
   it("maps each database refusal to its status and words", () => {
     for (const [code, status] of [
       ["42501", 403],
+      ["PT429", 429],
       ["PT409", 409],
       ["22023", 400],
       ["XX000", 503],
@@ -389,7 +431,9 @@ describe("the ID upload module", () => {
       expect((thrown as Error).message).toBe(
         code === "PT409"
           ? "Your verification changed. Refresh the page before continuing."
-          : "We couldn't confirm your photo. Refresh your verification status, then take it again."
+          : code === "PT429"
+            ? UNFINISHED_UPLOADS_MESSAGE
+            : "We couldn't confirm your photo. Refresh your verification status, then take it again."
       );
     }
   });

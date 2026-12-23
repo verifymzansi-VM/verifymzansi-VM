@@ -335,6 +335,39 @@ describe("rate-limiter worker", () => {
     }
   );
 
+  // The limits as the routes use them: the shared address first, then the account.
+  it("lets 50 members on one mobile network address verify in the same minute", async () => {
+    const { env } = createWorkerEnv();
+    const send = async (action: string, key: string) =>
+      (await rateLimiterWorker.fetch(createWorkerRequest(action, key), env as never)).status;
+    for (let member = 0; member < 50; member++)
+      for (const [action, times] of [
+        ["verification:status", 6],
+        ["verification:capture-token", 2],
+        ["verification:upload", 2],
+        ["verification:handoff", 1],
+        ["verification:handoff-open", 1],
+        ["verification:manual-location", 1],
+      ] as const)
+        for (let time = 0; time < times; time++) {
+          expect(await send(`${action}:address`, "203.0.113.5"), action).toBe(200);
+          expect(await send(action, `member-${member}`), action).toBe(200);
+        }
+  });
+
+  it("still stops one member's photo flood, and a flood from one address", async () => {
+    const { env } = createWorkerEnv();
+    const send = async (action: string, key: string) =>
+      (await rateLimiterWorker.fetch(createWorkerRequest(action, key), env as never)).status;
+    for (let time = 0; time < 10; time++)
+      expect(await send("verification:upload", "member-1")).toBe(200);
+    expect(await send("verification:upload", "member-1")).toBe(429);
+    expect(await send("verification:upload", "member-2")).toBe(200);
+    for (let time = 0; time < 120; time++)
+      expect(await send("verification:upload:address", "203.0.113.5")).toBe(200);
+    expect(await send("verification:upload:address", "203.0.113.5")).toBe(429);
+  });
+
   it("counts location detection apart from manual location", async () => {
     const { env } = createWorkerEnv();
     for (let attempt = 0; attempt < 10; attempt++)

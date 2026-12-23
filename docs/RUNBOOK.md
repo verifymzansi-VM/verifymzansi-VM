@@ -1693,7 +1693,11 @@ Each alert fires once per day or month: remembered per server copy, in KV
 the email's idempotency key. When one arrives: emails past 100 fail until the
 allowance resets (sign-in links and receipts included), so hold any bulk sending
 and consider the Resend Pro plan; past 5,000 photo transformations new photo
-uploads fail with `images_allowance_exhausted` until the 1st (UTC).
+uploads fail with `images_allowance_exhausted` until the 1st (UTC). ID photos
+and selfies of the site's own identity check use one transformation each and
+stop too: members are told that photos are paused (429, never sent again by the
+page). To lift the limit, switch on Cloudflare Images Paid (5,000 included, then
+$0.50 per 1,000; https://developers.cloudflare.com/images/pricing/).
 
 ### Owner steps (not done in code)
 

@@ -10307,6 +10307,32 @@
       ]
     },
     {
+      "id": "LIM-RL-verification-capture-token-address",
+      "title": "Shared rate limit for \"verification:capture-token:address\"",
+      "value": "1200 per 10 minutes",
+      "category": "rate",
+      "action": "verification:capture-token:address",
+      "tiers": [
+        {
+          "limit": 1200,
+          "ttl": 600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"verification:capture-token:address\": [{ limit: 1200, ttl: 600 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-verification-identity-check",
       "title": "Shared rate limit for \"verification:identity-check\"",
       "value": "10 per 600 s, 30 per day",
@@ -10393,6 +10419,36 @@
       ]
     },
     {
+      "id": "LIM-RL-verification-handoff-address",
+      "title": "Shared rate limit for \"verification:handoff:address\"",
+      "value": "200 per 600 s, 600 per hour",
+      "category": "rate",
+      "action": "verification:handoff:address",
+      "tiers": [
+        {
+          "limit": 200,
+          "ttl": 600
+        },
+        {
+          "limit": 600,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"verification:handoff:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-verification-handoff-open",
       "title": "Shared rate limit for \"verification:handoff-open\"",
       "value": "20 per 10 minutes",
@@ -10409,6 +10465,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"verification:handoff-open\": [{ limit: 20, ttl: 600 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-verification-handoff-open-address",
+      "title": "Shared rate limit for \"verification:handoff-open:address\"",
+      "value": "400 per 10 minutes",
+      "category": "rate",
+      "action": "verification:handoff-open:address",
+      "tiers": [
+        {
+          "limit": 400,
+          "ttl": 600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"verification:handoff-open:address\": [{ limit: 400, ttl: 600 }],"
         }
       ],
       "tests": [
@@ -10461,6 +10543,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"verification:manual-location\": [{ limit: 10, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-verification-manual-location-address",
+      "title": "Shared rate limit for \"verification:manual-location:address\"",
+      "value": "120 per minute",
+      "category": "rate",
+      "action": "verification:manual-location:address",
+      "tiers": [
+        {
+          "limit": 120,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"verification:manual-location:address\": [{ limit: 120, ttl: 60 }],"
         }
       ],
       "tests": [
@@ -10527,14 +10635,14 @@
       ]
     },
     {
-      "id": "LIM-RL-verification-upload",
-      "title": "Shared rate limit for \"verification:upload\"",
-      "value": "10 per minute",
+      "id": "LIM-RL-verification-status-address",
+      "title": "Shared rate limit for \"verification:status:address\"",
+      "value": "600 per minute",
       "category": "rate",
-      "action": "verification:upload",
+      "action": "verification:status:address",
       "tiers": [
         {
-          "limit": 10,
+          "limit": 600,
           "ttl": 60
         }
       ],
@@ -10542,7 +10650,63 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"verification:upload\": [{ limit: 10, ttl: 60 }],"
+          "contains": "\"verification:status:address\": [{ limit: 600, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-verification-upload",
+      "title": "Shared rate limit for \"verification:upload\"",
+      "value": "10 per 60 s, 40 per day",
+      "category": "rate",
+      "action": "verification:upload",
+      "tiers": [
+        {
+          "limit": 10,
+          "ttl": 60
+        },
+        {
+          "limit": 40,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"verification:upload\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-verification-upload-address",
+      "title": "Shared rate limit for \"verification:upload:address\"",
+      "value": "120 per minute",
+      "category": "rate",
+      "action": "verification:upload:address",
+      "tiers": [
+        {
+          "limit": 120,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"verification:upload:address\": [{ limit: 120, ttl: 60 }],"
         }
       ],
       "tests": [
