@@ -24,6 +24,9 @@ begin
   if internal.staff_actor('payments:refund') is distinct from actor then
     raise exception 'staff actor changed' using errcode='42501';
   end if;
+  -- Who looked up which account, as internal.find_staff_account records it.
+  -- Never the email; a refused or unknown lookup stops above.
+  insert into private.staff_account_lookups (staff_id, account_id) values (actor, buyer);
   return result;
 end;
 $function$;

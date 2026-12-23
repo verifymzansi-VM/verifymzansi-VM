@@ -137,7 +137,8 @@ it("checks the address budget without charging it, and charges it only after Aut
 });
 it.each([
   ["a refused CAPTCHA", 400, { error_code: "captcha_failed" }, 400],
-  ["an Auth limit", 429, { error_code: "over_email_send_rate_limit" }, 429],
+  ["an Auth request limit", 429, { error_code: "over_request_rate_limit" }, 429],
+  ["a hidden Auth email limit", 429, { error_code: "over_email_send_rate_limit" }, 200],
   ["an Auth failure", 500, { error_code: "unexpected_failure" }, 503],
   ["a hidden address refusal", 422, { error_code: "email_address_invalid" }, 200],
 ])("does not charge the address budget after %s", async (_label, status, body, answer) => {
@@ -188,4 +189,23 @@ it("does not expose an address-specific provider refusal or discard its random v
         (cookie) => cookie.name.endsWith("-code-verifier") && cookie.value && cookie.maxAge !== 0
       )
   ).toBe(true);
+});
+it("gives the same answer when Auth's email limit is reached", async () => {
+  const usual = await POST(request());
+  fetcher.mockResolvedValue(
+    Response.json(
+      { error_code: "over_email_send_rate_limit", msg: "PRIVATE_PROVIDER_DETAIL" },
+      { status: 429 }
+    )
+  );
+  const limited = await POST(request());
+  expect(limited.status).toBe(usual.status);
+  expect(await limited.json()).toEqual(await usual.json());
+  expect(limited.headers.get("retry-after")).toBeNull();
+  const verifiers = (response: typeof limited) =>
+    response.cookies
+      .getAll()
+      .filter((cookie) => cookie.name.endsWith("-code-verifier"))
+      .map((cookie) => [Boolean(cookie.value), cookie.maxAge]);
+  expect(verifiers(limited)).toEqual(verifiers(usual));
 });

@@ -173,33 +173,34 @@ it.each([true, "unavailable"])(
     expect(response.cookies.getAll()).toEqual([]);
   }
 );
-it.each(["user_already_exists", "email_exists"])(
-  "does not disclose an already registered email: %s",
-  async (code) => {
-    fetcher.mockImplementation(async () =>
-      Response.json(
-        { code, msg: "PRIVATE_EXISTING_EMAIL" },
-        { status: 422, headers: { "x-supabase-api-version": "2024-01-01" } }
-      )
-    );
-    const response = await POST(registerRequest());
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      ok: true,
-      inviteOnly: false,
-      message: expect.any(String),
-    });
-    expect(response.cookies.getAll().length).toBeGreaterThan(0);
-    expect(
-      response.cookies.getAll().every((cookie) => cookie.value && (cookie.maxAge ?? 0) > 0)
-    ).toBe(true);
-    expect(fetcher).toHaveBeenCalledTimes(1);
-  }
-);
+it.each([
+  ["user_already_exists", 422],
+  ["email_exists", 422],
+  ["over_email_send_rate_limit", 429],
+])("does not disclose an already registered email: %s", async (code, status) => {
+  fetcher.mockImplementation(async () =>
+    Response.json(
+      { code, msg: "PRIVATE_EXISTING_EMAIL" },
+      { status, headers: { "x-supabase-api-version": "2024-01-01" } }
+    )
+  );
+  const response = await POST(registerRequest());
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    ok: true,
+    inviteOnly: false,
+    message: expect.any(String),
+  });
+  expect(response.cookies.getAll().length).toBeGreaterThan(0);
+  expect(
+    response.cookies.getAll().every((cookie) => cookie.value && (cookie.maxAge ?? 0) > 0)
+  ).toBe(true);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
 it.each([
   ["captcha_failed", 400, 400],
   ["signup_disabled", 403, 503],
-  ["over_email_send_rate_limit", 429, 429],
+  ["over_request_rate_limit", 429, 429],
   ["unexpected_failure", 500, 503],
 ])("sanitizes signup provider refusal %s", async (code, status, expected) => {
   fetcher.mockImplementation(async () =>
