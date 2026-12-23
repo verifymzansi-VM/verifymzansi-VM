@@ -29,6 +29,7 @@ import {
   cameraProblem,
   isInAppBrowser,
   isPhoneOrTablet,
+  jpegWithoutMetadata,
   PHOTO_LIMITS,
   QUALITY_LIMITS,
   documentSample,
@@ -629,7 +630,7 @@ export function CameraCapture({
     }
 
     // The saved photo: the camera's own pixels, long edge capped, as a JPEG
-    // drawn on a canvas (it carries no EXIF or location data).
+    // drawn on a canvas, without EXIF or location data.
     const { width, height } = scaledSize(
       video.videoWidth,
       video.videoHeight,
@@ -667,7 +668,8 @@ export function CameraCapture({
         }
       }
       canvas.toBlob(
-        (blob) => {
+        async (encoded) => {
+          const blob = encoded ? await jpegWithoutMetadata(encoded).catch(() => null) : null;
           if (session !== sessionRef.current) return;
           canvas.width = 0;
           capturingRef.current = false;

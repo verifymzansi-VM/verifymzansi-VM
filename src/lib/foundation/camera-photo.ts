@@ -1,8 +1,9 @@
 /**
  * Checks on an ID photo or selfie that the verification page says it took
  * with the camera. The page draws the camera frame onto a canvas and saves it
- * as a JPEG, which carries no EXIF block; a gallery photo or a camera app's
- * file usually does.
+ * as a JPEG, then removes any metadata the browser added (jpegWithoutMetadata
+ * in camera-capture-helpers.ts), so it carries no EXIF block; a gallery photo
+ * or a camera app's file usually does.
  *
  * Honestly: none of this proves the picture came from a live camera. A
  * modified browser, a script or a virtual camera can send any image that
@@ -83,10 +84,11 @@ export function cameraPhotoProblem(
 
 /** What the member is told for each refusal. */
 export const CAMERA_PHOTO_MESSAGES: Record<
-  CameraPhotoProblem | "camera_required" | "capture_expired",
+  CameraPhotoProblem | "camera_required" | "capture_expired" | "capture_unconfirmed",
   string
 > = {
   capture_expired: "That photo is more than 10 minutes old. Please take it again.",
+  capture_unconfirmed: "We couldn't confirm that photo. Please take it again.",
   camera_required:
     "Take the photo with your camera on this page. Photos from your gallery or files can't be used.",
   not_jpeg:

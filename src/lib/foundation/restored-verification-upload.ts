@@ -100,7 +100,7 @@ export class CameraRequiredError extends Error {
 export function assertCaptureToken(token: FormDataEntryValue | null, binding: CaptureBinding) {
   const result = checkCaptureToken(token, binding);
   if (result === "expired") throw new CameraRequiredError("capture_expired");
-  if (result !== "ok") throw new CameraRequiredError();
+  if (result !== "ok") throw new CameraRequiredError("capture_unconfirmed");
 }
 
 /**
@@ -437,8 +437,10 @@ export async function handleRestoredVerificationUpload(request: NextRequest) {
           ? "Sign in to submit verification"
           : "Verification is temporarily unavailable"
       );
-    if (error instanceof CameraRequiredError)
+    if (error instanceof CameraRequiredError) {
+      log.warn("Photo refused", { problem: error.problem });
       return reply(409, error.message, undefined, error.code);
+    }
     if (error instanceof RequestBodyTooLargeError)
       return reply(413, "This photo is too large. Please take it again.");
     if (error instanceof FoundationVerificationError) return reply(error.status, error.message);
