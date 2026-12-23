@@ -6,7 +6,8 @@
 -- admin role, an account in private.current_account_access and a verified
 -- authenticator app, as internal.staff_actor requires. It counted any other
 -- active admin role before. Changes that end an admin role are checked one at a
--- time. The refusal (23514 and its message) is unchanged.
+-- time, in a read committed transaction (the default). The refusal (23514 and
+-- its message) is unchanged.
 -- The trigger function stays security invoker. Only the database owner can
 -- update private.staff_roles: internal.apply_frontend_staff_role runs inside
 -- owner-run commands, and the owner already reads every relation used here. No
@@ -35,7 +36,7 @@ declare body text;
 begin
   select md5(replace(p.prosrc,E'\r\n',E'\n')) into body from pg_proc p
     where p.oid=to_regprocedure('internal.staff_last_admin_guard()');
-  if body is null or body not in('437810f4331f32eccdd5a22b5231ba1a','236bcb4e34c630ab152425d1be875a27') then
+  if body is null or body not in('437810f4331f32eccdd5a22b5231ba1a','93dda2731023d0d049e9d028b9481a55') then
     raise exception 'last admin rule and invoice lookups precondition: internal.staff_last_admin_guard() is not a reviewed body (%)',coalesce(body,'absent')
       using errcode='55000';
   end if;
@@ -56,7 +57,11 @@ begin
   if old.role = 'admin' and old.revoked_at is null
     and (new.revoked_at is not null or new.role <> 'admin') then
     -- One admin role ends at a time. The check below is a new statement, so
-    -- after waiting here it sees what the earlier change committed.
+    -- after waiting here it sees what the earlier change committed; only read
+    -- committed does.
+    if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
+      raise exception 'end an admin role in a read committed transaction' using errcode = '55000';
+    end if;
     perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('private.staff_roles:last_admin', 2408));
     -- Another admin must remain who can work now: the account and
     -- authenticator app conditions of internal.staff_actor.

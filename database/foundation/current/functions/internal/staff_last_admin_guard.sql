@@ -10,7 +10,11 @@ begin
   if old.role = 'admin' and old.revoked_at is null
     and (new.revoked_at is not null or new.role <> 'admin') then
     -- One admin role ends at a time. The check below is a new statement, so
-    -- after waiting here it sees what the earlier change committed.
+    -- after waiting here it sees what the earlier change committed; only read
+    -- committed does.
+    if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
+      raise exception 'end an admin role in a read committed transaction' using errcode = '55000';
+    end if;
     perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('private.staff_roles:last_admin', 2408));
     -- Another admin must remain who can work now: the account and
     -- authenticator app conditions of internal.staff_actor.

@@ -14,7 +14,7 @@ with bodies as (
   select v.sig, v.reviewed, v.updated,
     (select md5(replace(p.prosrc, E'\r\n', E'\n')) from pg_proc p where p.oid = to_regprocedure(v.sig)) as body
   from (values
-    ('internal.staff_last_admin_guard()', '437810f4331f32eccdd5a22b5231ba1a', '236bcb4e34c630ab152425d1be875a27'),
+    ('internal.staff_last_admin_guard()', '437810f4331f32eccdd5a22b5231ba1a', '93dda2731023d0d049e9d028b9481a55'),
     ('internal.get_staff_invoice_customer(text)', '6a57d5ad1c9ab0ff8cd97c991afd38b7', '02bf833c18fd5c05cfa621ff54503242')
   ) v(sig, reviewed, updated)
 ),

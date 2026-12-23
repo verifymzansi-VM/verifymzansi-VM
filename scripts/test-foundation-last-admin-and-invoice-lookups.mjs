@@ -31,7 +31,7 @@ const UPDATE = "20261223093000_last_admin_rule_and_invoice_lookups.sql";
 const GUARD = "internal.staff_last_admin_guard()";
 const LOOKUP = "internal.get_staff_invoice_customer(text)";
 const BODIES = {
-  [GUARD]: ["437810f4331f32eccdd5a22b5231ba1a", "236bcb4e34c630ab152425d1be875a27"],
+  [GUARD]: ["437810f4331f32eccdd5a22b5231ba1a", "93dda2731023d0d049e9d028b9481a55"],
   [LOOKUP]: ["6a57d5ad1c9ab0ff8cd97c991afd38b7", "02bf833c18fd5c05cfa621ff54503242"],
 };
 const LABEL = "last admin rule and invoice lookups";
@@ -42,7 +42,36 @@ const SETUP = { update: UPDATE, label: "lastadmin", title: "Last admin rule and 
 await runTwoAdminUpdateCheck(SETUP, async (run) => {
   const { database, check, kit, world, admin, admin2 } = run;
   const { q, json, fails, member, staff, service, count } = kit;
-  const { session, sessionAfter } = psqlSessions(database);
+  const { session } = psqlSessions(database);
+  q("create table vmtest.gate(name text);");
+  const until = async (name, condition) => {
+    for (let i = 0; i < 100; i++) {
+      if (
+        q(
+          `select exists(select 1 from pg_stat_activity where application_name='${name}' and ${condition});`
+        ) === "t"
+      )
+        return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error(`${name} did not reach: ${condition}`);
+  };
+  /**
+   * Runs `first` in a transaction that stays open until `second`, in another
+   * session, waits for a lock (`waits`) or has finished; returns both results.
+   */
+  const race = async (first, second, waits = true) => {
+    const id = randomUUID().slice(0, 8);
+    const holding =
+      session(`begin;\nset local application_name='first-${id}';\n${first}\nreset role;
+      do $$begin for i in 1..3000 loop exit when exists(select 1 from vmtest.gate where name='${id}'); perform pg_sleep(0.01); end loop; end$$;\ncommit;`);
+    await until(`first-${id}`, "query like '%do $$begin for i%'");
+    const other = session(`set application_name='second-${id}';\n${second}`);
+    if (waits) await until(`second-${id}`, "wait_event_type='Lock'");
+    else await other;
+    q(`insert into vmtest.gate(name) values('${id}');`);
+    return Promise.all([holding, other]);
+  };
   const asOwner = (sql) =>
     q(`set session_replication_role=replica;\n${sql}\nset session_replication_role=origin;`);
   const role = (who) =>
@@ -80,12 +109,6 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
       values('${randomUUID()}','${who.id}','suspension','Synthetic suspension for a check',true,now(),now()+interval '1 day');`);
   const factor = (who, set) =>
     q(`update auth.mfa_factors set ${set} where user_id='${who.id}' and factor_type='totp';`);
-  /** Two admin roles ending at once, each session unaware of the other. */
-  const endBothAtOnce = () =>
-    Promise.all([
-      session(`begin;\n${endRoleSql(admin)}\nselect pg_sleep(1.5);\ncommit;`),
-      sessionAfter(500, endRoleSql(admin2)),
-    ]);
   const activeAdmins = () => count("private.staff_roles where role='admin' and revoked_at is null");
 
   const lookupSql = (email) => `select api.get_staff_invoice_customer('${email}');`;
@@ -100,7 +123,7 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     q(`delete from auth.mfa_factors where user_id='${admin2.id}';`);
     q(endRoleSql(admin));
     onlyAdmins(admin, admin2);
-    const results = await endBothAtOnce();
+    const results = await race(endRoleSql(admin), endRoleSql(admin2), false);
     assert.deepEqual(
       results.map((r) => r.status),
       [0, 0]
@@ -192,13 +215,20 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
 
   await check("two admin roles ending at the same moment: one stays", async () => {
     onlyAdmins(admin, admin2);
-    const [first, second] = await endBothAtOnce();
+    const [first, second] = await race(endRoleSql(admin), endRoleSql(admin2));
     assert.equal(first.status, 0, first.stderr);
     assert.notEqual(second.status, 0);
     assert.match(second.stderr, /23514/);
     assert.match(second.stderr, LAST_ADMIN);
     assert.equal(role(admin2), "admin");
     assert.equal(activeAdmins(), 1);
+  });
+
+  await check("an admin role ends only in a read committed transaction", () => {
+    onlyAdmins(admin, admin2);
+    for (const level of ["repeatable read", "serializable"])
+      fails(`begin isolation level ${level};\n${endRoleSql(admin)}\ncommit;`, "55000");
+    assert.equal(activeAdmins(), 2);
   });
 
   const propose = (who, target, to = "member") =>
@@ -244,10 +274,10 @@ await runTwoAdminUpdateCheck(SETUP, async (run) => {
     onlyAdmins(admin, admin2, admin3);
     const endsAdmin = propose(admin3, admin);
     const endsAdmin2 = propose(admin3, admin2);
-    const [first, second] = await Promise.all([
-      session(`begin;\n${approveSql(admin2, endsAdmin.id)}\nselect pg_sleep(1.5);\ncommit;`),
-      sessionAfter(500, approveSql(admin, endsAdmin2.id)),
-    ]);
+    const [first, second] = await race(
+      approveSql(admin2, endsAdmin.id),
+      approveSql(admin, endsAdmin2.id)
+    );
     assert.equal(first.status, 0, first.stderr);
     assert.notEqual(second.status, 0);
     assert.match(second.stderr, /42501/);

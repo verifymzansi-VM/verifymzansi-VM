@@ -13,7 +13,7 @@ declare body text;
 begin
   select md5(replace(p.prosrc,E'\r\n',E'\n')) into body from pg_proc p
     where p.oid=to_regprocedure('internal.staff_last_admin_guard()');
-  if body is null or body not in('236bcb4e34c630ab152425d1be875a27') then
+  if body is null or body not in('93dda2731023d0d049e9d028b9481a55') then
     raise exception 'last admin rule and invoice lookups rollback precondition: internal.staff_last_admin_guard() is not the update''s body (%)',coalesce(body,'absent')
       using errcode='55000';
   end if;

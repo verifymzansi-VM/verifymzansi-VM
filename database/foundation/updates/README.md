@@ -108,9 +108,9 @@ command, argument, result or grant changes (expand only).
   who can work: an active admin role, an account in
   `private.current_account_access` and a verified authenticator app, as
   `internal.staff_actor` requires. Changes that end an admin role are checked
-  one at a time. The refusal keeps its code (23514) and message. The rule also
-  covers the emergency path in the SQL editor: the remaining admin needs a
-  verified authenticator app first.
+  one at a time, in a read committed transaction (the default). The refusal
+  keeps its code (23514) and message. The rule also covers the emergency path in
+  the SQL editor: the remaining admin needs a verified authenticator app first.
 - **Invoice customer lookups.** `internal.get_staff_invoice_customer` records
   each answered lookup in `private.staff_account_lookups` (staff member and
   account, never the email), as the account search does. The staff audit log
@@ -2399,8 +2399,11 @@ recorded, so they are noted here):
   true, the reason) so the Staff roles history shows it, withdraw any proposal
   still waiting about them, and record the session in the implementation log.
   The last active admin can never be removed (the `staff_last_admin` trigger
-  refuses it). The history row needs every column that has no default; replace
-  the two ids and the reason (5 to 500 characters) before running:
+  refuses it), and from `20261223093000_last_admin_rule_and_invoice_lookups.sql`
+  the admin who remains must be able to work: account access and a verified
+  authenticator app. Set those up first. The history row needs every column that
+  has no default; replace the two ids and the reason (5 to 500 characters)
+  before running:
 
   ```sql
   begin;
