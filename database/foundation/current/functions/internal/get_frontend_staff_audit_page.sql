@@ -9,7 +9,13 @@ CREATE OR REPLACE FUNCTION internal.get_frontend_staff_audit_page(p_request json
 AS $function$
 declare actor uuid:=internal.staff_actor('audit:view');page_number integer:=1;amount integer:=50;
   prefix text;kind text;by_actor uuid;target uuid;from_at timestamptz;to_at timestamptz;query_text text;rows jsonb;total bigint;k text;
+  sees_payments boolean;opens_organisations boolean;
 begin
+  -- What this role may see here, read from the role itself: asking
+  -- internal.staff_actor would refuse a governor or could want a newer code.
+  select coalesce(bool_or(c.capability='payments:view'),false),coalesce(bool_or(c.capability='organisation:manage'),false)
+    into sees_payments,opens_organisations
+    from private.staff_roles r join private.staff_capabilities c on c.role=r.role where r.user_id=actor and r.revoked_at is null;
   if p_request is null or jsonb_typeof(p_request)<>'object' or octet_length(p_request::text)>4096
     or exists(select 1 from jsonb_object_keys(p_request) x where x not in('page','action','type','actor','target','from','to','q')) then
     raise exception 'valid audit filters required' using errcode='22023';end if;
@@ -50,6 +56,7 @@ begin
       and (by_actor is null or e.actor_id=by_actor) and (target is null or e.target_id=target)
       and (from_at is null or e.occurred_at>=from_at) and (to_at is null or e.occurred_at<to_at)
       and (query_text is null or position(query_text in lower(coalesce(e.reason,'')))>0)
+      and (sees_payments or not internal.audit_action_needs_payments(e.action))
   ), visible as(select * from filtered order by occurred_at desc,id desc limit amount offset (page_number-1)*amount)
   select (select count(*) from filtered),coalesce((select jsonb_agg(jsonb_build_object(
     'id',e.id,'occurred_at',e.occurred_at,'actor_id',e.actor_id,'actor_name',internal.profile_public_name(p.display_name),
@@ -57,6 +64,9 @@ begin
     'target_label',case e.target_type
       when 'post' then (select x.title from private.posts x where x.id=e.target_id)
       when 'account' then (select internal.profile_public_name(x.display_name) from private.profiles x where x.account_id=e.target_id)
+      when 'organisation' then case when opens_organisations then internal.audit_organisation_label(e.id,e.target_id) end
+      when 'organisation_registration' then case when opens_organisations then
+        (select left(x.name,100) from private.organisation_registrations x where x.id=e.target_id) end
     end) order by e.occurred_at desc,e.id desc)
     from visible e left join private.profiles p on p.account_id=e.actor_id),'[]'::jsonb) into total,rows;
   perform internal.staff_actor('audit:view');

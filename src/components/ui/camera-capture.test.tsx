@@ -306,6 +306,111 @@ describe("full-screen selfie session", () => {
     encode.mockRestore();
   });
 
+  it("starts speaking when the camera opens, and nothing cuts that first sentence off", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "Audio",
+      class {
+        src = "";
+        paused = true;
+        ended = false;
+        play() {
+          calls.push(this.src);
+          return Promise.resolve();
+        }
+        pause() {
+          calls.push("pause");
+        }
+      }
+    );
+    mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+    render(<CameraCapture onCapture={vi.fn()} facingMode="user" requireLiveness />);
+    await clickOpenCamera();
+    await waitFor(() => expect(livenessMocks.start).toHaveBeenCalled());
+    expect(calls).toEqual(["/audio/selfie-guide/start.mp3"]);
+    fireEvent.click(screen.getByRole("button", { name: "Close camera" }));
+    expect(calls.at(-1)).toBe("pause");
+  });
+
+  it("offers a plain photo for manual review when the moves can't be finished", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+      render(<CameraCapture onCapture={vi.fn()} facingMode="user" requireLiveness />);
+      await clickOpenCamera();
+      await waitFor(() => expect(livenessMocks.start).toHaveBeenCalled());
+      expect(screen.queryByRole("button", { name: "Take a plain photo" })).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(45_000);
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Take a plain photo" }));
+      expect(livenessMocks.stop).toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: /take photo for manual review/i })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("speaks when the face check can't run, and for the plain photo", async () => {
+    const spoken: string[] = [];
+    vi.stubGlobal(
+      "Audio",
+      class {
+        src = "";
+        paused = true;
+        ended = false;
+        play() {
+          spoken.push(this.src);
+          return Promise.resolve();
+        }
+        pause() {}
+      }
+    );
+    livenessMocks.status.supported = false;
+    mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+    render(<CameraCapture onCapture={vi.fn()} facingMode="user" requireLiveness />);
+    await clickOpenCamera();
+    await waitFor(() => expect(spoken.at(-1)).toBe("/audio/selfie-guide/check-screen.mp3"), {
+      timeout: 3000,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Use manual review" }));
+    expect(screen.getByText(/then press the round button/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Voice on" })).toBeInTheDocument();
+    await waitFor(() => expect(spoken.at(-1)).toBe("/audio/selfie-guide/press-button.mp3"), {
+      timeout: 3000,
+    });
+  });
+
+  it("never labels a plain photo as a passed check", async () => {
+    mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+    // The last face reading had passed when the person chose the plain photo.
+    livenessMocks.status.supported = false;
+    const onCapture = vi.fn();
+    render(<CameraCapture onCapture={onCapture} facingMode="user" requireLiveness />);
+    await clickOpenCamera();
+    const choose = await screen.findByRole("button", { name: "Use manual review" });
+    livenessMocks.status.livenessPassed = true;
+    const video = document.querySelector("video")!;
+    Object.defineProperties(video, {
+      videoWidth: { value: 720 },
+      videoHeight: { value: 960 },
+      readyState: { value: 4 },
+    });
+    const context = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+    const encode = vi
+      .spyOn(HTMLCanvasElement.prototype, "toBlob")
+      .mockImplementation((done) => done(new Blob(["photo"], { type: "image/jpeg" })));
+    fireEvent.click(choose);
+    const shutter = screen.queryByRole("button", { name: /take photo for manual review/i });
+    if (shutter) fireEvent.click(shutter);
+    await waitFor(() => expect(onCapture).toHaveBeenCalled());
+    expect(onCapture.mock.calls[0][1]).toMatchObject({ livenessPassed: false });
+    context.mockRestore();
+    encode.mockRestore();
+  });
+
   it("ignores a photo encoding callback after closing the camera", async () => {
     mockGetUserMedia.mockResolvedValueOnce(createMockStream());
     livenessMocks.status.supported = false;
