@@ -650,6 +650,70 @@ test.describe("staff review with an authenticator", () => {
     expectNoOutboundSince(mark);
   });
 
+  test("a photo that needs a newer code offers to confirm and never moves the reviewer", async ({
+    context,
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const { outside, failures, reply, sentTo } = await guard(context);
+    const olderCode = { authenticatorAgeSeconds: 20 * 60 };
+    await signInBrowser(context, "admin");
+    await page.goto("/admin/verification");
+    const card = identityCard(page, poster);
+    if ((await card.count()) === 0)
+      await claimQueue(
+        page,
+        () => reply("/api/admin/queue"),
+        () => sentTo("/api/admin/queue")
+      );
+    await expect(card).toHaveCount(1);
+
+    // A decision is being written when the person leaves the tab; the code runs
+    // out before they come back. The photo goes, and the writing stays.
+    // The small photo opens only once it has loaded.
+    const preview = page.getByRole("dialog", { name: "Document preview" });
+    await expect(async () => {
+      if (!(await preview.isVisible()))
+        await card.getByRole("button", { name: "Preview selfie document" }).click();
+      await expect(preview).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(preview.getByRole("img", { name: "Evidence: selfie" })).toBeVisible({
+      timeout: 20_000,
+    });
+    await preview.getByRole("button", { name: "Reject" }).click();
+    await preview.getByRole("textbox").fill("Half a sentence that must stay");
+    const showTab = (visible: boolean) =>
+      page.evaluate((hidden) => {
+        Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, !visible);
+    await showTab(false);
+    await signInBrowser(context, "admin", olderCode);
+    await showTab(true);
+    await expect(preview.getByRole("button", { name: "Confirm to see this" })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(preview.getByRole("textbox")).toHaveValue("Half a sentence that must stay");
+    await expect(preview.getByRole("img", { name: "Evidence: selfie" })).toHaveCount(0);
+    await expect(page).toHaveURL(`${APP_ORIGIN}/admin/verification`);
+
+    // The queue opens with this code; its photos load by themselves and need a
+    // newer one, so they say so. Pressing one goes to the two-step page.
+    await page.goto("/admin/verification");
+    // A photo loads only when it is near the screen.
+    await card.scrollIntoViewIfNeeded();
+    const confirm = card.getByRole("button", { name: "Confirm to see this" }).first();
+    await expect(confirm).toBeVisible({ timeout: 20_000 });
+    await expect(page).toHaveURL(`${APP_ORIGIN}/admin/verification`);
+    await confirm.click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === "/staff/two-step" && url.searchParams.get("next") === "/admin/verification"
+    );
+    expect(failures).toEqual([]);
+    expect(outside).toEqual([]);
+  });
+
   test("an admin accepts the other member's ID and selfie", async ({ context, page, request }) => {
     test.setTimeout(150_000);
     const mark = readOutboundAttempts().length;

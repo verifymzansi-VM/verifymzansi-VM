@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
+import { isUnaskedRequest } from "@/lib/admin/unasked-request";
 import { clearCachedKycArtifactBlobs } from "@/lib/utils/kyc-artifact-blob-cache";
 
 // ── Mocks ────────────────────────────────────────────────────
@@ -28,7 +29,8 @@ vi.mock("@/components/ui/button", () => ({
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 // The staff-account check on evidence responses has its own tests.
-vi.mock("@/lib/auth/staff-evidence-fetch", () => ({
+vi.mock("@/lib/auth/staff-evidence-fetch", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   fetchStaffEvidence: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
 }));
 
@@ -128,6 +130,25 @@ describe("KycInlinePreview", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("offers to confirm when the photo needs a newer code, and asks as the person only on a press", async () => {
+    mockFetch.mockImplementation(async () =>
+      Response.json({ error: "Verify first", code: "step_up_required" }, { status: 403 })
+    );
+    render(
+      <KycInlinePreview stepId="step-1" userId="user-1" stepType="id_doc" reviewScope={SCOPE} />
+    );
+    await triggerIntersection();
+    const confirm = await screen.findByRole("button", {
+      name: "Confirm to see this id doc document",
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(isUnaskedRequest(mockFetch.mock.calls[0][1])).toBe(true);
+
+    await act(async () => void fireEvent.click(confirm));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+    expect(isUnaskedRequest(mockFetch.mock.calls[1][1])).toBe(false);
   });
 
   it("retries a failed selfie preview without remounting", async () => {

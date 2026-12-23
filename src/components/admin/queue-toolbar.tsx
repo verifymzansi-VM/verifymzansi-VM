@@ -77,6 +77,7 @@ export function QueueToolbar({
         </div>
         <select
           aria-label="How long items have waited"
+          data-refresh-keeps
           value={age}
           onChange={(event) => onAgeChange(event.target.value as QueueAge)}
           className="h-10 rounded-md border border-input bg-background px-3 text-sm"

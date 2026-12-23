@@ -80,6 +80,8 @@ type FoundationOwnerCaller = {
   /** When this session last signed in with a password or Google (seconds),
    * or null (foundationLatestSignIn in sign-in-claims.ts). */
   signedInAt?: number | null;
+  /** When this session last used its authenticator app (seconds), or null. */
+  authenticatorAt?: number | null;
   /** Verified account context handed over by middleware on GET/HEAD reads. */
   account?: FoundationAccountContext;
   /** The account has a verified authenticator app and this session's token
@@ -184,6 +186,7 @@ export async function handleFoundationOwnerRoute<T>({
           accountId: verified.accountId,
           sessionId: verified.sessionId,
           signedInAt: verified.signedInAt,
+          authenticatorAt: verified.authenticatorAt,
           account: verified.account,
           authenticatorStepMissing: verified.authenticatorStepMissing,
         };
