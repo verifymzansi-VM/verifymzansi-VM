@@ -14,6 +14,8 @@ const PrelaunchBannerDialog = dynamic(
 
 // Full-screen viewers cover the page and have their own controls; task pages
 // (posting, the dashboard, staff screens) need their first tap to reach the page.
+// The account pages show messages about sign-in and email links, which often open
+// in a browser that has not seen the pop-up yet: it must not cover them.
 const BANNER_BLOCKED_PATH_PREFIXES = [
   "/video-mode",
   "/post/",
@@ -21,6 +23,10 @@ const BANNER_BLOCKED_PATH_PREFIXES = [
   "/admin",
   "/verification",
   "/verify/",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
 ];
 
 // Tab storage: closing the tab (or the browser) forgets it, so the pop-up shows
