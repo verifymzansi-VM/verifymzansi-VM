@@ -97,6 +97,26 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Index for the identity check's photo search, 23 December 2026
+
+`20261223173500_evidence_content_lookup_index.sql` is pending (see the
+[applied register](#applied-register)). One new index; no table, function,
+command, argument, result or grant changes (expand only).
+
+`internal.assess_identity_upload` looks for the same photo on another account
+each time a selfie is sent. `private.evidence_artifacts` had no index on
+`content_sha256`, so each search read the whole table.
+`evidence_artifacts_content_sha256_idx` covers the rows the search can match
+(state `clean` or `uploaded`). The answers stay the same.
+
+**Order: apply-first**, at a quiet time: writes to the table wait while the
+index is built (reads do not), and it gives up after 5 seconds without the lock.
+The live website needs no change. Read-only preflight:
+`../preflight/20261223173500_evidence_content_lookup_index.check.sql` ("not
+applied" before, "already applied" after). Rollback:
+`../rollback/20261223173500_evidence_content_lookup_index.down.sql`. Behaviour
+test: `scripts/test-foundation-evidence-content-index.mjs`.
+
 ## Complete the staff audit log, 23 December 2026
 
 `20261223171000_complete_staff_audit_log.sql` is pending (see the
@@ -11084,5 +11104,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   matched the full replay (except the known schema grant difference)
 - `20261223093000_last_admin_rule_and_invoice_lookups.sql`: pending
 - `20261223171000_complete_staff_audit_log.sql`: pending
+- `20261223173500_evidence_content_lookup_index.sql`: pending
 
 <!-- applied-register:end -->

@@ -35,15 +35,16 @@
     },
     "pendingApplication": [
       "20261223093000_last_admin_rule_and_invoice_lookups.sql",
-      "20261223171000_complete_staff_audit_log.sql"
+      "20261223171000_complete_staff_audit_log.sql",
+      "20261223173500_evidence_content_lookup_index.sql"
     ]
   },
   "knownDifferences": [
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
     "schema_grants: production has 8 items (d397fed9c8bd9d4fc50ebdd777899d93) and the replay 7 (categories below). The extra production item is `internal supabase_auth_admin:USAGE`, which Supabase grants when the Auth \"Before user created\" hook is switched on; no repository file creates it (see replay/hosted-auth-hook-grants.sql)."
   ],
-  "updateCount": 181,
-  "lastUpdate": "20261223171000_complete_staff_audit_log.sql",
+  "updateCount": 182,
+  "lastUpdate": "20261223173500_evidence_content_lookup_index.sql",
   "categories": {
     "column_grants": {
       "items": 10,
@@ -74,8 +75,8 @@
       "fingerprint": "3eaab840cb14d55934f6761b34bf0a4d"
     },
     "indexes": {
-      "items": 669,
-      "fingerprint": "0c0d07e200e3a18804f0528d9eac5c6c"
+      "items": 670,
+      "fingerprint": "7207251949600d4125e9afb15a6e17da"
     },
     "policies": {
       "items": 4,
