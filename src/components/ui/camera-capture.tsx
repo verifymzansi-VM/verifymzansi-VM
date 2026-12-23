@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFaceLiveness } from "./use-face-liveness";
 import { useSelfieVoice } from "./use-selfie-voice";
+import { SELFIE_LINES, type SelfieCue } from "@/lib/verification/selfie-cue";
 import { SelfieCameraDialog } from "./selfie-camera-dialog";
 import { DocumentGuide, SelfieFaceGuide } from "./selfie-face-guide";
 import {
@@ -248,7 +249,13 @@ export function CameraCapture({
   const captureAllowed = !requireLiveness || livenessStatus.livenessPassed || manualCapture;
   const checkingMoves =
     state === "streaming" && livenessActive && livenessStatus.phase !== "loading";
-  const voice = useSelfieVoice(checkingMoves && !isCapturing ? livenessStatus.cue : null);
+  let spokenCue: SelfieCue | null = null;
+  if (requireLiveness && state === "streaming" && !isCapturing && !captureError) {
+    if (manualCapture) spokenCue = "press-button";
+    else if (!livenessStatus.supported) spokenCue = "check-screen";
+    else if (checkingMoves) spokenCue = livenessStatus.cue;
+  }
+  const voice = useSelfieVoice(spokenCue);
   const { begin: beginVoice, say: sayVoice, stop: stopVoice } = voice;
   // Glasses, one eye or a stiff neck can make the moves impossible to finish:
   // after a while, offer the photo for manual review instead of a dead end.
@@ -1139,10 +1146,9 @@ export function CameraCapture({
                 )}
               </div>
             )}
-            {requireLiveness && livenessStatus.supported && manualCapture && (
+            {requireLiveness && manualCapture && (
               <p role="status" className="text-center text-sm leading-6 text-white/80">
-                Look straight at the camera, then press the round button. Our team will check your
-                photo.
+                {SELFIE_LINES["press-button"]} Our team will check your photo.
               </p>
             )}
             {requireLiveness && !livenessStatus.supported && (

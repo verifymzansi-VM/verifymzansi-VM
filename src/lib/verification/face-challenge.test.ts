@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFaceChallenge, type FaceFrame } from "./face-challenge";
+import { SELFIE_LINES } from "./selfie-cue";
 
 const neutral: FaceFrame = { faceCount: 1, faceOk: true, yaw: 0, eyesClosed: false };
 function session(random = 0.1) {
@@ -165,5 +166,74 @@ describe("browser face challenge", () => {
     s.centre();
     s.blink();
     expect(s.frame({}, 46_000).completedSteps).toBe(0);
+  });
+  it("shows exactly the words it speaks, whatever the person does", () => {
+    const poses: Partial<FaceFrame>[] = [
+      {},
+      {},
+      {},
+      { eyesClosed: true },
+      { yaw: 0.25 },
+      { yaw: -0.25 },
+      { faceCount: 0 },
+      { faceCount: 2 },
+      { faceOk: false, trackingOk: true, framingCue: "move-closer" },
+      { faceOk: false, trackingOk: false, framingCue: "face-in-oval" },
+    ];
+    let seed = 7;
+    const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (const random of [0.1, 0.3, 0.6, 0.9]) {
+      const s = session(random);
+      for (let i = 0; i < 400; i++) {
+        const pose = poses[Math.floor(next() * poses.length)];
+        for (let hold = 0; hold < 1 + next() * 6; hold++) {
+          const { cue, instruction, livenessPassed } = s.frame(pose);
+          if (cue) expect(instruction).toBe(SELFIE_LINES[cue]);
+          else expect(livenessPassed).toBe(true);
+        }
+      }
+    }
+  });
+  it.each([
+    ["a second person", { faceCount: 2 }, 100],
+    ["the face leaving", { faceCount: 0 }, 1300],
+  ])("after %s, says it starts again and goes back to the first move", (_name, patch, gap) => {
+    const s = session();
+    s.centre();
+    expect(s.blink()).toMatchObject({ completedSteps: 1, cue: "turn-left" });
+    s.frame(patch);
+    s.frame(patch, gap);
+    // The line is heard in full before the first move is asked for.
+    for (let i = 0; i < 30; i++)
+      expect(s.frame()).toMatchObject({ completedSteps: 0, cue: "start-again" });
+    for (let i = 0; i < 4; i++) s.frame();
+    expect(s.frame().cue).toBe("close-eyes");
+    expect(s.blink().completedSteps).toBe(1);
+    expect(s.turn().livenessPassed).toBe(true);
+  });
+  it("says it starts again when time runs out, but not when nothing was done yet", () => {
+    const s = session();
+    s.centre();
+    s.blink();
+    expect(s.frame({}, 46_000).cue).toBe("start-again");
+    const fresh = session();
+    fresh.frame();
+    fresh.frame({ faceCount: 2 });
+    expect(fresh.frame().cue).toBe("look-straight");
+  });
+  it.each([
+    [0.3, 0.25, "turn-left", "other-way-left"],
+    [0.6, -0.25, "turn-right", "other-way-right"],
+  ])("corrects a turn to the wrong side (%s)", (random, yaw, right, wrong) => {
+    const s = session(random);
+    expect(s.centre().cue).toBe(right);
+    s.frame({ yaw: -yaw });
+    s.frame({ yaw: -yaw });
+    expect(s.frame({ yaw: -yaw })).toMatchObject({ completedSteps: 0, cue: wrong });
+    expect(s.frame()).toMatchObject({ completedSteps: 0, cue: wrong });
+    expect(s.frame({ yaw }).cue).toBe(right);
+    s.frame({ yaw });
+    expect(s.frame({ yaw }).cue).toBe("straight-again");
+    expect(s.centre().completedSteps).toBe(1);
   });
 });

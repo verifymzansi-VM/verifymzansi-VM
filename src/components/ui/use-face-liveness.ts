@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { assessSelfieFraming } from "@/lib/verification/selfie-framing";
-import type { SelfieCue } from "@/lib/verification/selfie-cue";
+import { SELFIE_LINES, type SelfieCue } from "@/lib/verification/selfie-cue";
 import { createFaceChallenge, type FaceChallenge } from "@/lib/verification/face-challenge";
 
 export type LivenessChallenge = FaceChallenge;
@@ -133,7 +133,7 @@ export function useFaceLiveness() {
         setStatus({
           ...initialStatus,
           phase: "ready",
-          instruction: "Position your face in the oval.",
+          instruction: SELFIE_LINES["face-in-oval"],
           cue: "face-in-oval",
         });
         timerRef.current = setInterval(() => {
@@ -160,7 +160,6 @@ export function useFaceLiveness() {
           try {
             const faces = model.detectForVideo(video, now).faceLandmarks ?? [];
             const points = faces[0];
-            let framingInstruction = "";
             let framingCue: SelfieCue | null = null;
             let trackingOk = false;
             let faceOk = false,
@@ -176,8 +175,7 @@ export function useFaceLiveness() {
               );
               faceOk = framing.faceOk;
               trackingOk = framing.trackingOk;
-              framingInstruction = framing.instruction;
-              framingCue = framing.cue ?? null;
+              framingCue = framing.cue;
               yaw =
                 (points[1].x - (points[234].x + points[454].x) / 2) /
                 Math.max(0.001, Math.abs(points[454].x - points[234].x));
@@ -191,7 +189,6 @@ export function useFaceLiveness() {
                 faceCount: faces.length,
                 faceOk,
                 trackingOk,
-                framingInstruction,
                 framingCue,
                 yaw,
                 eyesClosed,

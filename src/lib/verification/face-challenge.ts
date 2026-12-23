@@ -1,4 +1,4 @@
-import type { SelfieCue } from "./selfie-cue";
+import { SELFIE_LINES, type SelfieCue } from "./selfie-cue";
 
 /** Browser challenge evidence only; never a server attestation or automatic approval. */
 export type FaceChallenge = "blink" | "turn_left" | "turn_right";
@@ -7,7 +7,6 @@ export interface FaceFrame {
   faceOk: boolean;
   /** A single face remains safely visible, even while it moves outside the capture guide. */
   trackingOk?: boolean;
-  framingInstruction?: string;
   framingCue?: SelfieCue | null;
   eyesClosed: boolean;
   /** Nose offset divided by cheek width; independent of distance from camera. */
@@ -16,6 +15,8 @@ export interface FaceFrame {
 
 /** Longer than a natural blink, so only eyes closed on purpose count. */
 const EYES_CLOSED_MS = 300;
+/** After a mistake, time to hear "Let's start again" before the first move. */
+const START_AGAIN_MS = 3_200;
 
 export function createFaceChallenge(random: number) {
   const turn: FaceChallenge = random < 0.5 ? "turn_left" : "turn_right";
@@ -32,8 +33,17 @@ export function createFaceChallenge(random: number) {
   let lostSince: number | null = null;
   let neutralYaw = 0;
   let neutralSamples: number[] = [];
+  let wrongWay = false;
+  let restarted = false;
+  let restartSeenAt: number | null = null;
 
   function reset() {
+    // Say so only when there was progress to lose.
+    if (step > 0 || stage !== "centre") {
+      restarted = true;
+      restartSeenAt = null;
+    }
+    wrongWay = false;
     step = 0;
     stage = "centre";
     heldFrames = 0;
@@ -81,8 +91,14 @@ export function createFaceChallenge(random: number) {
         if (stage === "centre") {
           neutralSamples = centred ? [...neutralSamples, frame.yaw] : [];
         }
-        if (heldFrames >= 3) {
+        if (restarted && frame.faceOk) restartSeenAt ??= now;
+        const heard =
+          !restarted || (restartSeenAt !== null && now - restartSeenAt >= START_AGAIN_MS);
+        if (heldFrames >= 3 && heard) {
+          restarted = false;
+          wrongWay = false;
           if (stage === "centre") {
+            neutralSamples = neutralSamples.slice(-3);
             neutralYaw = neutralSamples.reduce((sum, yaw) => sum + yaw, 0) / neutralSamples.length;
           }
           heldFrames = 0;
@@ -110,8 +126,17 @@ export function createFaceChallenge(random: number) {
       } else {
         // Camera pixels are unmirrored: turning to your left moves the nose right.
         const relativeYaw = frame.yaw - neutralYaw;
-        const turned = sequence[step] === "turn_left" ? relativeYaw > 0.14 : relativeYaw < -0.14;
-        heldFrames = turned ? heldFrames + 1 : 0;
+        const towards = sequence[step] === "turn_left" ? relativeYaw : -relativeYaw;
+        const turned = towards > 0.14;
+        const turnedAway = towards < -0.14;
+        // Counts up while turned the right way and down while turned the wrong way.
+        heldFrames = turned
+          ? Math.max(heldFrames, 0) + 1
+          : turnedAway
+            ? Math.min(heldFrames, 0) - 1
+            : 0;
+        if (heldFrames <= -3) wrongWay = true;
+        else if (turned) wrongWay = false;
         if (heldFrames >= 3) {
           stage = "return";
           heldFrames = 0;
@@ -120,41 +145,24 @@ export function createFaceChallenge(random: number) {
     }
 
     const passed = stage === "passed";
-    const say = (instruction: string, cue: SelfieCue | null) => ({ instruction, cue });
-    const framing = (fallback: string) =>
-      say(frame.framingInstruction || fallback, frame.framingCue ?? "face-in-oval");
-    let guide = say("Look straight at the camera and hold still.", "look-straight");
+    const framing = frame.framingCue ?? "face-in-oval";
+    let cue: SelfieCue | null = restarted ? "start-again" : "look-straight";
     if (!valid)
-      guide =
-        frame.faceCount > 1
-          ? say("Only one person may be in the frame.", "one-person")
-          : frame.faceCount === 0
-            ? say("Position your face in the oval.", "face-in-oval")
-            : framing("Bring your whole face back into view.");
-    else if (!frame.faceOk && (stage === "centre" || stage === "return" || passed))
-      guide = framing("Centre your whole face inside the oval.");
-    else if (passed)
-      guide = frame.eyesClosed
-        ? say("Open your eyes for the photo.", "open-eyes")
-        : !centred
-          ? say("Look straight at the camera again.", "look-straight")
-          : say("Hold still. Taking your photo automatically.", null);
-    else if (stage === "return")
-      guide = say("Look straight at the camera again and hold still.", "straight-again");
-    else if (stage === "action")
-      guide =
-        sequence[step] === "blink"
-          ? actionSeen
-            ? say("Now open your eyes.", "open-eyes")
-            : say("Close both eyes for a second, then open them.", "close-eyes")
-          : sequence[step] === "turn_left"
-            ? say("Turn a little to your left. Keep both eyes visible.", "turn-left")
-            : say("Turn a little to your right. Keep both eyes visible.", "turn-right");
+      cue = frame.faceCount > 1 ? "one-person" : frame.faceCount === 0 ? "face-in-oval" : framing;
+    else if (!frame.faceOk && stage !== "action") cue = framing;
+    else if (passed) cue = frame.eyesClosed ? "open-eyes" : centred ? null : "look-straight";
+    else if (stage === "return") cue = "straight-again";
+    else if (stage === "action") {
+      if (sequence[step] === "blink") cue = actionSeen ? "open-eyes" : "close-eyes";
+      else if (sequence[step] === "turn_left") cue = wrongWay ? "other-way-left" : "turn-left";
+      else cue = wrongWay ? "other-way-right" : "turn-right";
+    }
 
     return {
       phase: passed ? ("passed" as const) : valid ? ("challenge" as const) : ("ready" as const),
       challenge: sequence[Math.min(step, 1)],
-      ...guide,
+      cue,
+      instruction: cue ? SELFIE_LINES[cue] : "Hold still. Taking your photo automatically.",
       completedSteps: step,
       faceOk: valid && frame.faceOk,
       faceCount: frame.faceCount,

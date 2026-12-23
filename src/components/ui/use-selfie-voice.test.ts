@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFaceChallenge, type FaceFrame } from "@/lib/verification/face-challenge";
 import { SELFIE_CUES, type SelfieCue } from "@/lib/verification/selfie-cue";
 import { useSelfieVoice } from "./use-selfie-voice";
 
@@ -89,5 +90,106 @@ describe("selfie voice", () => {
     act(() => second.result.current.begin());
     expect(second.result.current.on).toBe(false);
     expect(played).toEqual([]);
+  });
+  // The real camera check drives the real voice, one camera frame every 100 ms.
+  async function perform(random: number, poses: [Partial<FaceFrame>, number][]) {
+    const challenge = createFaceChallenge(random);
+    const { rerender } = setup();
+    let passed = false;
+    for (const [pose, frames] of poses)
+      for (let i = 0; i < frames; i++) {
+        const status = challenge.update(
+          { faceCount: 1, faceOk: true, yaw: 0, eyesClosed: false, ...pose },
+          Date.now()
+        );
+        passed = status.livenessPassed;
+        rerender({ cue: status.cue });
+        await wait(100);
+      }
+    return passed;
+  }
+  const shut = { eyesClosed: true };
+  const left = { yaw: 0.25 };
+  const right = { yaw: -0.25 };
+
+  it.each<[string, number, [Partial<FaceFrame>, number][], string[]]>([
+    [
+      "eyes, then left",
+      0.1,
+      [
+        [{}, 10],
+        [shut, 10],
+        [{}, 10],
+        [left, 10],
+        [{}, 5],
+      ],
+      ["close-eyes", "open-eyes", "straight-again", "turn-left", "straight-again"],
+    ],
+    [
+      "right, then eyes",
+      0.6,
+      [
+        [{}, 10],
+        [right, 10],
+        [{}, 10],
+        [shut, 10],
+        [{}, 5],
+      ],
+      ["turn-right", "straight-again", "close-eyes", "open-eyes", "straight-again"],
+    ],
+    [
+      "the wrong side first",
+      0.3,
+      [
+        [{}, 10],
+        [right, 10],
+        [{}, 5],
+        [left, 10],
+        [{}, 10],
+        [shut, 10],
+        [{}, 5],
+      ],
+      [
+        "turn-left",
+        "other-way-left",
+        "turn-left",
+        "straight-again",
+        "close-eyes",
+        "open-eyes",
+        "straight-again",
+      ],
+    ],
+    [
+      "someone else walks in, so it starts again",
+      0.1,
+      [
+        [{}, 10],
+        [shut, 10],
+        [{}, 50],
+        [{ faceCount: 2 }, 20],
+        [{}, 45],
+        [shut, 10],
+        [{}, 10],
+        [left, 10],
+        [{}, 5],
+      ],
+      [
+        "close-eyes",
+        "open-eyes",
+        "straight-again",
+        "turn-left",
+        "one-person",
+        "start-again",
+        "close-eyes",
+        "open-eyes",
+        "straight-again",
+        "turn-left",
+        "straight-again",
+      ],
+    ],
+  ])("says each step in the order the camera asks: %s", async (_name, random, poses, expected) => {
+    expect(await perform(random, poses)).toBe(true);
+    // A move done too quickly for one frame may skip a repeat, never change the order.
+    expect(played.filter((cue, i) => cue !== played[i - 1])).toEqual(expected);
   });
 });

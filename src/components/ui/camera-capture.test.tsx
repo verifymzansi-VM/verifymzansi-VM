@@ -351,6 +351,35 @@ describe("full-screen selfie session", () => {
     }
   });
 
+  it("speaks when the face check can't run, and for the plain photo", async () => {
+    const spoken: string[] = [];
+    vi.stubGlobal(
+      "Audio",
+      class {
+        src = "";
+        paused = true;
+        ended = false;
+        play() {
+          spoken.push(this.src);
+          return Promise.resolve();
+        }
+        pause() {}
+      }
+    );
+    livenessMocks.status.supported = false;
+    mockGetUserMedia.mockResolvedValueOnce(createMockStream());
+    render(<CameraCapture onCapture={vi.fn()} facingMode="user" requireLiveness />);
+    await clickOpenCamera();
+    await waitFor(() => expect(spoken.at(-1)).toBe("/audio/selfie-guide/check-screen.mp3"), {
+      timeout: 3000,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Use manual review" }));
+    expect(screen.getByText(/then press the round button/)).toBeInTheDocument();
+    await waitFor(() => expect(spoken.at(-1)).toBe("/audio/selfie-guide/press-button.mp3"), {
+      timeout: 3000,
+    });
+  });
+
   it("ignores a photo encoding callback after closing the camera", async () => {
     mockGetUserMedia.mockResolvedValueOnce(createMockStream());
     livenessMocks.status.supported = false;

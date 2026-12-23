@@ -19,7 +19,10 @@ const URGENT: ReadonlySet<SelfieCue> = new Set([
   "open-eyes",
   "turn-left",
   "turn-right",
+  "other-way-left",
+  "other-way-right",
   "straight-again",
+  "start-again",
 ]);
 
 function readPreference() {
