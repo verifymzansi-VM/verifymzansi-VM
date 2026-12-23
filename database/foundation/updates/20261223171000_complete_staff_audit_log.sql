@@ -38,7 +38,7 @@ begin
   for item in select * from (values
     ('internal.get_frontend_staff_audit_page(jsonb)',(select md5(replace(p.prosrc,E'\r\n',E'\n')) from pg_proc p where p.oid=to_regprocedure('internal.get_frontend_staff_audit_page(jsonb)')),array['eb8432ce7dcb17510868435a35562c50','a8e6215a584d4d16dcc5ab8c9e728500']),
     ('internal.staff_audit_page(jsonb)',(select md5(replace(p.prosrc,E'\r\n',E'\n')) from pg_proc p where p.oid=to_regprocedure('internal.staff_audit_page(jsonb)')),array['444e420d9958b85e01271da2e31be420','f48598fe159ecac495f08a5e20b9dbdd']),
-    ('private.frontend_staff_nonpayment_audit_events',md5(pg_get_viewdef(to_regclass('private.frontend_staff_nonpayment_audit_events'))),array['3688de42784c3d474c109138e263ecb5','57cc44fd737aa8e7728227fda5a296c9']),
+    ('private.frontend_staff_nonpayment_audit_events',md5(pg_get_viewdef(to_regclass('private.frontend_staff_nonpayment_audit_events'))),array['3688de42784c3d474c109138e263ecb5','50ba33a1826bc289b2fd7e8b63bbc6a1']),
     ('private.frontend_staff_audit_events',md5(pg_get_viewdef(to_regclass('private.frontend_staff_audit_events'))),array['79d4c93c1637629c23a46f077320addb','21ba2236d807ecba62438002ab3823a6'])
   ) v(name,body,allowed) loop
     if item.body is null or item.body<>all(item.allowed) then
@@ -395,6 +395,9 @@ UNION ALL
  -- A released phone number: who asked and who approved, once it is released.
  -- One release covers every ban row of the number. Never the number, nor the
  -- typed reason, which is about that number.
+ -- The id is the moment of the request, so it stays when a person's account or
+ -- one of the bans is gone. Only if another number was asked for at that same
+ -- moment is it told apart by the ban's secret-keyed fingerprint.
  SELECT 'phone_release_'::text || v.step || ':'::text || n.release_key AS id,
         CASE v.step WHEN 'proposed'::text THEN n.release_proposed_at ELSE n.released_at END AS occurred_at,
         CASE v.step WHEN 'proposed'::text THEN n.release_proposed_by ELSE n.released_by END AS actor_id,
@@ -402,12 +405,17 @@ UNION ALL
     'phone_number'::text AS target_type,
     'phone_release:'::text || v.step AS action,
     NULL::text AS reason
-   FROM ( SELECT md5(b.release_proposed_by::text || ':'::text
-              || extract(epoch from b.release_proposed_at)::text) AS release_key,
-            b.release_proposed_at, b.release_proposed_by, b.released_at, b.released_by
+   FROM ( SELECT md5(extract(epoch from b.release_proposed_at)::text
+              || CASE WHEN EXISTS ( SELECT 1
+                         FROM private.banned_phone_numbers o
+                        WHERE o.release_proposed_at = b.release_proposed_at AND o.phone <> b.phone)
+                   THEN ':'::text || min(b.identity_hmac) || ':'::text || b.phone
+                   ELSE ''::text END) AS release_key,
+            b.release_proposed_at, min(b.release_proposed_by::text)::uuid AS release_proposed_by,
+            min(b.released_at) AS released_at, min(b.released_by::text)::uuid AS released_by
            FROM private.banned_phone_numbers b
           WHERE b.released_at IS NOT NULL
-          GROUP BY b.phone, b.release_proposed_at, b.release_proposed_by, b.released_at, b.released_by) n
+          GROUP BY b.phone, b.release_proposed_at) n
      CROSS JOIN ( VALUES ('proposed'::text), ('approved'::text)) v(step)
 UNION ALL
  -- An ID accepted by one reviewer. With a second reviewer the decision's own

@@ -294,14 +294,20 @@ UNION ALL
     'phone_number'::text AS target_type,
     'phone_release:'::text || v.step AS action,
     NULL::text AS reason
-   FROM ( SELECT md5((b.release_proposed_by::text || ':'::text) || EXTRACT(epoch FROM b.release_proposed_at)::text) AS release_key,
+   FROM ( SELECT md5(EXTRACT(epoch FROM b.release_proposed_at)::text ||
+                CASE
+                    WHEN (EXISTS ( SELECT 1
+                       FROM private.banned_phone_numbers o
+                      WHERE o.release_proposed_at = b.release_proposed_at AND o.phone <> b.phone)) THEN ((':'::text || min(b.identity_hmac)) || ':'::text) || b.phone
+                    ELSE ''::text
+                END) AS release_key,
             b.release_proposed_at,
-            b.release_proposed_by,
-            b.released_at,
-            b.released_by
+            min(b.release_proposed_by::text)::uuid AS release_proposed_by,
+            min(b.released_at) AS released_at,
+            min(b.released_by::text)::uuid AS released_by
            FROM private.banned_phone_numbers b
           WHERE b.released_at IS NOT NULL
-          GROUP BY b.phone, b.release_proposed_at, b.release_proposed_by, b.released_at, b.released_by) n
+          GROUP BY b.phone, b.release_proposed_at) n
      CROSS JOIN ( VALUES ('proposed'::text), ('approved'::text)) v(step)
 UNION ALL
  SELECT 'identity_accepted:'::text || f.id::text AS id,

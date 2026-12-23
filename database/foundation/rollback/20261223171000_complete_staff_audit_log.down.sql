@@ -14,7 +14,7 @@ begin
   for item in select * from (values
     ('internal.get_frontend_staff_audit_page(jsonb)',(select md5(replace(p.prosrc,E'\r\n',E'\n')) from pg_proc p where p.oid=to_regprocedure('internal.get_frontend_staff_audit_page(jsonb)')),array['a8e6215a584d4d16dcc5ab8c9e728500']),
     ('internal.staff_audit_page(jsonb)',(select md5(replace(p.prosrc,E'\r\n',E'\n')) from pg_proc p where p.oid=to_regprocedure('internal.staff_audit_page(jsonb)')),array['f48598fe159ecac495f08a5e20b9dbdd']),
-    ('private.frontend_staff_nonpayment_audit_events',md5(pg_get_viewdef(to_regclass('private.frontend_staff_nonpayment_audit_events'))),array['57cc44fd737aa8e7728227fda5a296c9']),
+    ('private.frontend_staff_nonpayment_audit_events',md5(pg_get_viewdef(to_regclass('private.frontend_staff_nonpayment_audit_events'))),array['50ba33a1826bc289b2fd7e8b63bbc6a1']),
     ('private.frontend_staff_audit_events',md5(pg_get_viewdef(to_regclass('private.frontend_staff_audit_events'))),array['21ba2236d807ecba62438002ab3823a6'])
   ) v(name,body,allowed) loop
     if item.body is null or item.body<>all(item.allowed) then

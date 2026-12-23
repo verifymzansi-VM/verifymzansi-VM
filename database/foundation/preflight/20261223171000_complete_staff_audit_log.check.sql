@@ -13,7 +13,7 @@ with bodies as (
   select * from (values
     ('internal.get_frontend_staff_audit_page(jsonb)', 'eb8432ce7dcb17510868435a35562c50', 'a8e6215a584d4d16dcc5ab8c9e728500', (select md5(replace(p.prosrc,E'\r\n',E'\n')) from pg_proc p where p.oid=to_regprocedure('internal.get_frontend_staff_audit_page(jsonb)'))),
     ('internal.staff_audit_page(jsonb)', '444e420d9958b85e01271da2e31be420', 'f48598fe159ecac495f08a5e20b9dbdd', (select md5(replace(p.prosrc,E'\r\n',E'\n')) from pg_proc p where p.oid=to_regprocedure('internal.staff_audit_page(jsonb)'))),
-    ('private.frontend_staff_nonpayment_audit_events', '3688de42784c3d474c109138e263ecb5', '57cc44fd737aa8e7728227fda5a296c9', md5(pg_get_viewdef(to_regclass('private.frontend_staff_nonpayment_audit_events')))),
+    ('private.frontend_staff_nonpayment_audit_events', '3688de42784c3d474c109138e263ecb5', '50ba33a1826bc289b2fd7e8b63bbc6a1', md5(pg_get_viewdef(to_regclass('private.frontend_staff_nonpayment_audit_events')))),
     ('private.frontend_staff_audit_events', '79d4c93c1637629c23a46f077320addb', '21ba2236d807ecba62438002ab3823a6', md5(pg_get_viewdef(to_regclass('private.frontend_staff_audit_events'))))
   ) v(sig, reviewed, updated, body)
 ),

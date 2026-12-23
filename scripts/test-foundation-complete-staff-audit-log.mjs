@@ -209,7 +209,7 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
     release_proposed_at: at(),
   });
   const releaseKey = q(
-    `select distinct md5(release_proposed_by||':'||extract(epoch from release_proposed_at)::text) from private.banned_phone_numbers where phone='${PRIVATE[2]}';`
+    `select distinct md5(extract(epoch from release_proposed_at)::text) from private.banned_phone_numbers where phone='${PRIVATE[2]}';`
   );
   expectEntry(
     `phone_release_proposed:${releaseKey}`,
@@ -1236,6 +1236,83 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
       [...times].sort((a, b) => b - a)
     );
     assert.deepEqual(Object.keys(adminItems[0]).sort(), Object.keys(before[0]).sort());
+  });
+  await check("released numbers keep valid, separate ids when a person is cleared", () => {
+    /** The page's phone entries for an admin after `change`, which is undone. */
+    const phones = (change = "") =>
+      JSON.parse(
+        q(`begin;
+          set local session_replication_role=replica;
+          ${change}
+          ${staff(admin, pageSql({ action: "phone_release" }))}
+          reset role;
+          rollback;`)
+      ).items;
+    const valid = (items) => {
+      for (const { id } of items) assert.match(id ?? "null", /^[a-z_]+:[a-zA-Z0-9-]{1,40}$/);
+      assert.equal(new Set(items.map((i) => i.id)).size, items.length);
+      return items.map((i) => i.id).sort();
+    };
+    const listed = valid(phones());
+    assert.equal(listed.length, 2);
+    for (const column of ["release_proposed_by", "released_by"]) {
+      const cleared = phones(`update private.banned_phone_numbers set ${column}=null;`);
+      assert.deepEqual(valid(cleared), listed);
+      assert.equal(cleared.filter((i) => i.actor_id === null).length, 1);
+    }
+    // The number stays listed under the same ids when one of its bans is lifted.
+    for (const pick of ["min", "max"])
+      assert.deepEqual(
+        valid(
+          phones(`delete from private.banned_phone_numbers where identity_hmac=(select
+            ${pick}(identity_hmac) from private.banned_phone_numbers where phone='${PRIVATE[2]}');`)
+        ),
+        listed
+      );
+    // Another number of the same person, asked for by the same staff member at
+    // the same instant, also once nobody is recorded any more.
+    const twin = `insert into private.banned_phone_numbers(identity_hmac,phone,release_reason,
+        release_proposed_by,release_proposed_at,released_by,released_at)
+      select identity_hmac,'+27831234567',release_reason,release_proposed_by,release_proposed_at,
+        released_by,released_at from private.banned_phone_numbers where phone='${PRIVATE[2]}';`;
+    const both = valid(phones(twin));
+    assert.equal(both.length, 4);
+    assert.deepEqual(
+      valid(
+        phones(
+          `${twin} update private.banned_phone_numbers set release_proposed_by=null,released_by=null;`
+        )
+      ),
+      both
+    );
+    // The number, and a plain hash of it, are never part of an id.
+    for (const number of [PRIVATE[2], "+27831234567"])
+      for (const id of [...listed, ...both])
+        assert.ok(!id.includes(number.slice(1)) && !id.includes(md5(number)));
+  });
+  await check("no entry loses its id or time when people are cleared", () => {
+    const entries = (change) =>
+      q(`begin;
+        set local session_replication_role=replica;
+        ${change}
+        select count(*)||' '||count(distinct id)||' '||count(id)||' '||count(occurred_at)
+          from private.frontend_staff_audit_events;
+        rollback;`);
+    // Every person column of the private tables that a deleted account clears.
+    const columns = json(`select jsonb_agg(jsonb_build_array(c.conrelid::regclass::text,a.attname))
+      from pg_constraint c join pg_attribute a on a.attrelid=c.conrelid and a.attnum=c.conkey[1]
+      where c.contype='f' and c.confdeltype='n' and c.confrelid='auth.users'::regclass
+        and c.connamespace='private'::regnamespace;`);
+    const names = columns.map(([table, column]) => `${table}.${column}`);
+    for (const name of ["support_ticket_events.actor_id", "banned_phone_numbers.released_by"])
+      assert.ok(names.includes(`private.${name}`), name);
+    const counts = entries(
+      columns
+        .map(([table, column]) => `update ${table} set ${column}=null where ${column} is not null;`)
+        .join("\n")
+    ).split(" ");
+    assert.ok(Number(counts[0]) > 50);
+    assert.equal(new Set(counts).size, 1, counts.join(" "));
   });
   await check("every action has plain words", () => {
     // Target names: src/lib/admin/audit-display.test.ts.
