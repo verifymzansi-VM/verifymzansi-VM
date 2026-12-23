@@ -22,6 +22,9 @@ const FOCUS_REFRESH_STALE_MS = 30_000;
 /** An answer older than this (a slow connection, a computer that slept) is
  * asked for again: the code may have run out since. */
 const ANSWER_VALID_MS = 15_000;
+/** While a session is being renewed one answer may wrongly say signed out, so
+ * it counts only when a second one, this much later, says the same. */
+const ASK_AGAIN_MS = 3_000;
 
 type RealtimePayload = Record<string, unknown> & {
   new?: Record<string, unknown> | null;
@@ -32,10 +35,22 @@ type Paused = {
   page: string;
   /** The same page's address, to come back to. */
   address: string;
-  why: "waiting" | Exclude<RefreshAnswer, "refresh" | "skip">;
+  why: "waiting" | Extract<RefreshAnswer, "confirm">;
 };
 
 const currentAddress = () => window.location.pathname + window.location.search;
+
+/**
+ * Signed out, no longer staff or in another role. Dialogs and menus are drawn
+ * outside the page's own part of the document, so all of it is hidden at once.
+ * A full load then lets the server decide where the person goes, and drops
+ * every page and photo this one kept in memory; replacing the entry keeps the
+ * Back button from returning to it.
+ */
+function leave() {
+  document.body.hidden = true;
+  window.location.replace(currentAddress());
+}
 
 /**
  * Keeps an open admin page current. Live events come from the viewer's own
@@ -50,6 +65,9 @@ const currentAddress = () => window.location.pathname + window.location.search;
  * also waits while the person has a dialog open or a changed field, because
  * new data can remove the item or rebuild the form they are working in. The
  * page and the database still check every refresh in full.
+ *
+ * Ended staff access is the exception: nothing here may stay on screen, so
+ * everything is hidden and the page is loaded again in full (leave).
  */
 export function AdminRealtimeRefresh({
   userId,
@@ -66,11 +84,12 @@ export function AdminRealtimeRefresh({
   // Opening another page is checked by the server, so an old message goes.
   if (lastPause && lastPause.page !== page) setPaused(null);
   const paused = lastPause?.page === page ? lastPause : null;
-  const ended = paused?.why === "signed-out" || paused?.why === "no-access";
+  const [ended, setEnded] = useState(false);
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRefreshAtRef = useRef(0);
   const askingRef = useRef(false);
+  const openRef = useRef(false);
   const workRef = useRef<UnsavedWork | null>(null);
   const pageRef = useRef(page);
   useEffect(() => {
@@ -80,7 +99,11 @@ export function AdminRealtimeRefresh({
   useEffect(() => {
     const work = watchUnsavedWork(document);
     workRef.current = work;
-    return work.stop;
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+      work.stop();
+    };
   }, []);
 
   const refresh = useCallback(async () => {
@@ -90,11 +113,25 @@ export function AdminRealtimeRefresh({
     }
     if (askingRef.current) return;
     askingRef.current = true;
-    const askedAt = Date.now();
+    let askedAt = Date.now();
     lastRefreshAtRef.current = askedAt;
     const address = currentAddress();
-    const answer = await askRefreshCheck(window.location.pathname, staffRole);
+    let answer = await askRefreshCheck(window.location.pathname, staffRole);
+    if (answer === "signed-out") {
+      await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS));
+      if (!openRef.current) return;
+      askedAt = Date.now();
+      answer = await askRefreshCheck(window.location.pathname, staffRole);
+    }
     askingRef.current = false;
+    // The person has left the admin pages meanwhile.
+    if (!openRef.current) return;
+    // True on every admin page, and however late the answer comes.
+    if (answer === "signed-out" || answer === "no-access") {
+      setEnded(true);
+      leave();
+      return;
+    }
     if (currentAddress() !== address || Date.now() - askedAt > ANSWER_VALID_MS) return;
     if (answer === "skip") return;
     if (answer !== "refresh") {
@@ -117,7 +154,7 @@ export function AdminRealtimeRefresh({
   };
 
   useEffect(() => {
-    // Signed out, no longer staff or in another role: nothing more is asked for on this page.
+    // The page is on its way out: nothing more is asked for.
     if (ended) return;
     lastRefreshAtRef.current = Date.now();
     // Recover missed events without reloading every admin query on every focus.
@@ -194,29 +231,15 @@ function PausedMessage({ address, why, onUpdateNow }: Paused & { onUpdateNow: ()
         </Button>
       </div>
     );
-  const { text, action, href } = {
-    confirm: {
-      text: "This page has stopped updating. Enter a new code from your authenticator app to see the latest. Anything typed here is not kept when you go.",
-      action: "Confirm to see this",
-      href: staffVerifyHref(`${STAFF_MFA_PATH}?confirm=1`, address),
-    },
-    "signed-out": {
-      text: "You are signed out. This page has stopped updating.",
-      action: "Sign in",
-      href: `/login?returnUrl=${encodeURIComponent(address)}`,
-    },
-    "no-access": {
-      text: "Your staff access has changed. This page has stopped updating.",
-      action: "Go to your dashboard",
-      href: "/dashboard",
-    },
-  }[why];
   return (
     <div className={MESSAGE}>
-      <p className="text-sm">{text}</p>
+      <p className="text-sm">
+        This page has stopped updating. Enter a new code from your authenticator app to see the
+        latest. Anything typed here is not kept when you go.
+      </p>
       <Button asChild className="h-11 shrink-0">
-        <Link href={href} prefetch={false}>
-          {action}
+        <Link href={staffVerifyHref(`${STAFF_MFA_PATH}?confirm=1`, address)} prefetch={false}>
+          Confirm to see this
         </Link>
       </Button>
     </div>

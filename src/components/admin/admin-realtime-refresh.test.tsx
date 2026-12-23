@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AdminRealtimeRefresh } from "./admin-realtime-refresh";
 
 const realtimeOptions: Array<Record<string, unknown>> = [];
@@ -180,22 +181,6 @@ describe("a page that needs a newer code", () => {
     expect(notice()).toBeEmptyDOMElement();
   });
 
-  it("does not bring an old message back with its page", async () => {
-    check.mockImplementation(answer(401, { error: "Unauthorized" }));
-    const page = <AdminRealtimeRefresh userId="staff-1" staffRole="admin" />;
-    const { rerender } = render(page);
-    await advance(120_000);
-    expect(screen.getByRole("link", { name: "Sign in" })).toBeVisible();
-    check.mockImplementation(answer(200, FRESH));
-    for (const pathname of ["/admin/moderation", "/admin/dsar"]) {
-      open(pathname);
-      rerender(<AdminRealtimeRefresh userId="staff-1" staffRole="admin" />);
-    }
-    expect(notice()).toBeEmptyDOMElement();
-    await advance(120_000);
-    expect(mockRefresh).toHaveBeenCalledTimes(1);
-  });
-
   it.each(["/admin/moderation", "/admin/moderation/preview/1", "/admin/payments/invoices/VM-1"])(
     "keeps refreshing a page that opens with an older code: %s",
     async (pathname) => {
@@ -210,23 +195,117 @@ describe("a page that needs a newer code", () => {
 });
 
 describe("staff access that has ended", () => {
+  const SIGNED_OUT = answer(401, { error: "Unauthorized" });
+  const replace = vi.fn();
+  // The ID document viewer renders outside the page's own part of the document.
+  const viewer = (
+    <Dialog open>
+      <DialogContent aria-describedby={undefined}>
+        <DialogTitle>Document preview</DialogTitle>
+        <button type="button">Approve</button>
+      </DialogContent>
+    </Dialog>
+  );
+  const openPage = (extra: React.ReactNode = null) =>
+    render(
+      <>
+        <h1>Data requests</h1>
+        {extra}
+        <AdminRealtimeRefresh userId="staff-1" staffRole="admin" />
+      </>
+    );
+
+  beforeEach(() => {
+    replace.mockReset();
+    vi.stubGlobal("location", {
+      pathname: "/admin/dsar",
+      search: "?view=open",
+      replace,
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    document.body.hidden = false;
+  });
+
   it.each([
-    ["signed out", 401, { error: "Unauthorized" }, "Sign in"],
-    ["no longer staff", 403, { error: "Forbidden" }, "Go to your dashboard"],
-    ["in another role", 200, { role: "moderator", recentCode: true }, "Go to your dashboard"],
-  ])("stops for good on the page: %s", async (_name, status, body, link) => {
+    ["signed out", 401, { error: "Unauthorized" }],
+    ["no longer staff", 403, { error: "Forbidden" }],
+    ["in another role", 200, { role: "moderator", recentCode: true }],
+  ])("hides everything and loads the page again: %s", async (_name, status, body) => {
     check.mockImplementation(answer(status, body));
-    render(<AdminRealtimeRefresh userId="staff-1" staffRole="admin" />);
-    await advance(120_000);
-    expect(notice()).toHaveTextContent("This page has stopped updating");
-    expect(screen.getByRole("link", { name: link })).toBeVisible();
+    openPage(viewer);
+    expect(screen.getByRole("dialog", { name: "Document preview" })).toBeVisible();
+    await advance(130_000);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByText("Data requests")).not.toBeVisible();
+    expect(screen.getByText("Document preview")).not.toBeVisible();
+    // The server decides where the person goes: sign-in, their dashboard or
+    // the page their role may open.
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/admin/dsar?view=open");
+    expect(mockRefresh).not.toHaveBeenCalled();
     expect(realtimeOptions.at(-1)?.enabled).toBe(false);
 
     const asked = check.mock.calls.length;
     await advance(600_000);
     await comeBack();
     expect(check).toHaveBeenCalledTimes(asked);
-    expect(mockRefresh).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the session was being renewed", answer(200, FRESH)],
+    ["the service is unavailable", answer(503, { error: "x" })],
+    ["too many requests", answer(429, { error: "x" })],
+    ["no connection", () => Promise.reject(new TypeError("offline"))],
+  ])("asks twice before it counts as signed out: %s", async (_name, second) => {
+    check.mockImplementationOnce(SIGNED_OUT).mockImplementationOnce(second as typeof fetch);
+    openPage();
+    await advance(130_000);
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Data requests" })).toBeVisible();
+  });
+
+  it.each([
+    ["unavailable", answer(503, { error: "x" })],
+    ["too many requests", answer(429, { error: "x" })],
+    ["no connection", () => Promise.reject(new TypeError("offline"))],
+    ["a page instead of an answer", async () => new Response("<html>", { status: 403 })],
+    ["needs a code", answer(403, { code: "mfa_required" })],
+    ["needs a member's second step", answer(403, { code: "second_step_required" })],
+  ])("keeps the page and its typing however often the answer is: %s", async (_name, reply) => {
+    check.mockImplementation(reply as typeof fetch);
+    openPage(<textarea aria-label="Reason" defaultValue="Half a sentence" />);
+    await advance(600_000);
+    expect(check.mock.calls.length).toBeGreaterThan(3);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Reason" })).toHaveValue("Half a sentence");
+  });
+
+  it("hides the page even when the answer comes late or on another admin page", async () => {
+    let reply = (_: Response) => {};
+    check.mockImplementationOnce(() => new Promise((resolve) => (reply = resolve)));
+    openPage();
+    await advance(120_000);
+    window.location.pathname = "/admin/audit-log";
+    vi.setSystemTime(Date.now() + 3_600_000);
+    await act(async () => reply(Response.json({ error: "Forbidden" }, { status: 403 })));
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/admin/audit-log?view=open");
+    expect(screen.getByText("Data requests")).not.toBeVisible();
+  });
+
+  it("does nothing once the person has left the admin pages", async () => {
+    check.mockImplementation(SIGNED_OUT);
+    const { unmount } = openPage();
+    await advance(120_000);
+    unmount();
+    await advance(10_000);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+    expect(document.body).toBeVisible();
   });
 });
 

@@ -14,7 +14,7 @@ import {
 // role at computer and phone sizes, on the private test copy: a page whose
 // authenticator code has become too old stays as it is and offers to confirm.
 // Opening a page, or pressing something that needs a newer code, still goes to
-// the two-step page, and ended staff access stops the refresh.
+// the two-step page. Ended staff access is the exception: the page goes away.
 //
 // The copy has a moderator and an admin. For the governor the moderator's role
 // is changed for these tests only (a trusted local step on the copy) and set
@@ -107,6 +107,38 @@ async function twoMinutesPass(page: Page) {
   return (await asked).status();
 }
 
+const UNAUTHORIZED = {
+  status: 401,
+  contentType: "application/json",
+  body: JSON.stringify({ error: "Unauthorized" }),
+};
+
+/** Cancels the next full page load, so the page that asked for it stays and
+ * what it still shows can be seen. Resolves once that load was asked for. */
+async function cancelNextLoad(page: Page) {
+  let started = () => {};
+  const asked = new Promise<void>((resolve) => (started = resolve));
+  await page.route(
+    (url) => url.origin === APP_ORIGIN,
+    async (route) => {
+      if (!route.request().isNavigationRequest()) return route.fallback();
+      await route.abort("aborted");
+      started();
+    }
+  );
+  return { asked };
+}
+
+/** Nothing to see, to reach with the keyboard or for a screen reader. */
+async function expectNothingShown(page: Page) {
+  await expect(page.locator("body")).toBeHidden();
+  await expect(page.getByRole("heading")).toHaveCount(0);
+  await expect(page.getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("button")).toHaveCount(0);
+  for (let press = 0; press < 3; press += 1) await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.tagName ?? "none")).toBe("BODY");
+}
+
 const confirmLink = (page: Page) => page.getByRole("link", { name: "Confirm to see this" });
 
 for (const who of ROLES) {
@@ -154,41 +186,112 @@ for (const who of ROLES) {
           );
         });
 
-        test("ended access stops the refresh and leaves the page", async ({ context, page }) => {
+        test("signing out takes the page away and goes to sign-in", async ({ context, page }) => {
           await useSession(context, who);
           await openPage(page, "/admin");
-          await context.clearCookies();
-          const seen = watchRefreshes(page);
+          await context.clearCookies({ name: /^sb-/ });
           expect(await twoMinutesPass(page)).toBe(401);
-          await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeInViewport();
-          await expect(page).toHaveURL(`${APP_ORIGIN}/admin`);
-
-          await page.clock.fastForward(121_000);
-          await page.clock.fastForward(121_000);
-          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-          await page.waitForTimeout(500);
-          expect(seen).toEqual({ checks: 1, pages: 0 });
+          await expect(page).toHaveURL(
+            (url) => url.pathname === "/login" && url.searchParams.get("returnUrl") === "/admin",
+            { timeout: 20_000 }
+          );
+          await expect(page.locator("[data-admin-shell]")).toHaveCount(0);
+          // The page's place in the history was taken over, so Back passes it.
+          await page.goBack();
+          await expect(page).toHaveURL("about:blank");
         });
 
         if (who.role === "moderator")
-          test("a removed staff role stops the refresh and leaves the page", async ({
+          test("a removed staff role hides everything, however slow the next page", async ({
+            context,
+            page,
+          }) => {
+            await useSession(context, who);
+            await openPage(page, "/admin");
+            if (size.name === "phone") {
+              // The menu is drawn outside the page itself.
+              await page.getByRole("button", { name: /admin menu/ }).click();
+              await expect(page.getByRole("dialog")).toBeVisible();
+            }
+            const seen = watchRefreshes(page);
+            const { asked } = await cancelNextLoad(page);
+            setModeratorAccess("removed");
+            try {
+              expect(await twoMinutesPass(page)).toBe(403);
+              await asked;
+              await expectNothingShown(page);
+              await page.clock.fastForward(121_000);
+              await page.waitForTimeout(500);
+              expect(seen, "asked once, and for no page").toEqual({ checks: 1, pages: 0 });
+              await page.unrouteAll({ behavior: "wait" });
+              await page.reload();
+              await expect(page).toHaveURL((url) => !url.pathname.startsWith("/admin"));
+            } finally {
+              setModeratorAccess("given");
+            }
+          });
+
+        if (who.role === "moderator")
+          test("a changed role loads the page again once, for the new role", async ({
             context,
             page,
           }) => {
             await useSession(context, who);
             await openPage(page, "/admin");
             const seen = watchRefreshes(page);
-            setModeratorAccess("removed");
+            let loads = 0;
+            page.on("request", (request) => {
+              if (request.isNavigationRequest() && request.frame() === page.mainFrame()) loads += 1;
+            });
+            setModeratorRole("governor");
             try {
-              expect(await twoMinutesPass(page)).toBe(403);
-              await expect(page.getByText("Your staff access has changed.")).toBeInViewport();
+              // The old page reads its notices too, so only the new page's count.
+              const interactive = page
+                .waitForEvent("domcontentloaded")
+                .then(() =>
+                  page.waitForResponse(
+                    (response) => new URL(response.url()).pathname === "/api/notifications"
+                  )
+                );
+              expect(await twoMinutesPass(page)).toBe(200);
+              await interactive;
+              await expect(page.getByText("Governor", { exact: true }).first()).toBeVisible();
               await expect(page).toHaveURL(`${APP_ORIGIN}/admin`);
-              await page.clock.fastForward(121_000);
+              // The new page updates as usual: it is not sent away again.
+              expect(await twoMinutesPass(page)).toBe(200);
               await page.waitForTimeout(500);
-              expect(seen).toEqual({ checks: 1, pages: 0 });
+              expect(loads).toBe(1);
+              expect(seen.checks).toBe(2);
+              await expect(page.locator("body")).toBeVisible();
             } finally {
-              setModeratorAccess("given");
+              setModeratorRole("moderator");
             }
+          });
+
+        // The first answer is made up here; it stands for one that meets a
+        // session halfway through being renewed.
+        if (who.role === "admin")
+          test("one signed-out answer while the session is renewed changes nothing", async ({
+            context,
+            page,
+          }) => {
+            await useSession(context, who);
+            await openPage(page, "/admin/governance/roles");
+            await page.getByLabel("Reason", { exact: true }).fill("Half a sentence that must stay");
+            await page.route(`**${REFRESH_CHECK_PATH}`, (route) => route.fulfill(UNAUTHORIZED), {
+              times: 1,
+            });
+            const second = page.waitForResponse(
+              (response) =>
+                new URL(response.url()).pathname === REFRESH_CHECK_PATH && response.status() === 200
+            );
+            expect(await twoMinutesPass(page)).toBe(401);
+            await second;
+            await expect(page.getByText("This page is waiting to update")).toBeVisible();
+            await expect(page).toHaveURL(`${APP_ORIGIN}/admin/governance/roles`);
+            await expect(page.getByLabel("Reason", { exact: true })).toHaveValue(
+              "Half a sentence that must stay"
+            );
           });
 
         if (who.role === "moderator")
@@ -229,11 +332,14 @@ for (const who of ROLES) {
 
             // Pressing an action that needs a newer code still goes there.
             await dialog.getByRole("button", { name: "Confirm Assignment" }).click();
-            await expect(page).toHaveURL(
-              (url) =>
-                url.pathname === "/staff/two-step" &&
-                url.searchParams.get("next") === "/admin/governance/roles"
-            );
+            // Two parts of the page may start this move, the second replacing
+            // the first, so wait for the page itself and then read its address.
+            await expect(page.getByRole("heading", { name: "Two-step verification" })).toBeVisible({
+              timeout: 20_000,
+            });
+            const arrived = new URL(page.url());
+            expect(arrived.pathname).toBe("/staff/two-step");
+            expect(arrived.searchParams.get("next")).toBe("/admin/governance/roles");
           });
       });
 

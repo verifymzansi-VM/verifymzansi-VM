@@ -61,6 +61,8 @@ export function needsRecentCode(pathname: string, role: StaffRole): boolean {
 export type RefreshAnswer = "refresh" | "confirm" | "signed-out" | "no-access" | "skip";
 
 const ASK_TIMEOUT_MS = 10_000;
+/** Refusals that a code answers; staff access itself has not ended. */
+const NEEDS_CODE = new Set<unknown>(["mfa_required", "step_up_required", "second_step_required"]);
 
 export async function askRefreshCheck(pathname: string, role: StaffRole): Promise<RefreshAnswer> {
   try {
@@ -72,10 +74,7 @@ export async function askRefreshCheck(pathname: string, role: StaffRole): Promis
     if (![200, 401, 403].includes(response.status)) return "skip";
     const body = (await response.json()) as Partial<RefreshCheck> & { code?: unknown };
     if (response.status === 401) return "signed-out";
-    if (response.status === 403)
-      return body.code === "mfa_required" || body.code === "step_up_required"
-        ? "confirm"
-        : "no-access";
+    if (response.status === 403) return NEEDS_CODE.has(body.code) ? "confirm" : "no-access";
     if (typeof body.recentCode !== "boolean" || !body.role) return "skip";
     if (body.role !== role) return "no-access";
     return body.recentCode || !needsRecentCode(pathname, role) ? "refresh" : "confirm";

@@ -293,7 +293,7 @@ the owner has not decided yet; the proposal is the engineers' suggestion.
 | 1050. Video playback and approved social downloads (and the group 1050 part of rows elsewhere) | awaiting owner | Videos play with nothing drawn over them; supported players hide the save action. Admins can download clean copies of approved post media in Social sharing. |
 | 1051. Get the app is easier to find on phones | approved by owner 2026-12-23 | Phones: a "Get the app" card on Home and in the footer, a light green menu button and a clearer iPhone guide. |
 | 1052. The admin menu stays in place (and the group 1052 part of rows elsewhere) | awaiting owner | Staff only: choosing a section no longer sends the side menu back to its top; the header and the menu stay in view while a page scrolls. Public pages: nothing. |
-| 1053. Background refresh never moves staff off a page (and the group 1053 part of rows elsewhere) | awaiting owner | Staff only: an open admin page no longer jumps to the two-step page by itself or clears typing. When it needs a newer code, a message at the bottom offers "Confirm to see this"; when something on it was changed, it waits and offers "Update now". ID photos that load by themselves do the same. Public pages: nothing. |
+| 1053. Background refresh never moves staff off a page (and the group 1053 part of rows elsewhere) | awaiting owner | Staff only: an open admin page no longer jumps to the two-step page by itself or clears typing. When it needs a newer code, a message at the bottom offers "Confirm to see this"; when something on it was changed, it waits and offers "Update now". ID photos that load by themselves do the same. When the person is signed out or their staff access changes, the page is hidden and loads again, so they land where a new visit would take them. Public pages: nothing. |
 
 Questions for the owner:
 
@@ -7081,8 +7081,8 @@ The group 1052 changes to existing files are recorded in their rows.
 
 | File | Kind | Reason | What changes on screen | Proposed | Owner decision | Date | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `src/components/admin/admin-realtime-refresh.tsx` | wording-behaviour | Group 1053: asks the server before a background refresh, waits while a field is changed or a dialog is open, and shows a message when it waits for changes, when the page needs a newer code or when staff access has changed or ended. | Staff: the page stays as it is; a message at the bottom with "Update now", "Confirm to see this", "Sign in" or "Go to your dashboard". | keep | awaiting owner | 2026-12-23 | 6878ee80396a |
-| `src/components/admin/admin-realtime-refresh.test.tsx` | test | Group 1053: tests for the above. | Nothing (tests). | keep | awaiting owner | 2026-12-23 | 4402fdf6f953 |
+| `src/components/admin/admin-realtime-refresh.tsx` | wording-behaviour | Group 1053: asks the server before a background refresh, waits while a field is changed or a dialog is open, and shows a message when it waits for changes or when the page needs a newer code. When staff access has ended or changed, it hides everything and loads the page again. | Staff: the page stays as it is; a message at the bottom with "Update now" or "Confirm to see this". Signed out or access changed: the page goes, and the sign-in page, their dashboard or the page for their new role opens. | keep | awaiting owner | 2026-12-23 | 973111592cad |
+| `src/components/admin/admin-realtime-refresh.test.tsx` | test | Group 1053: tests for the above. | Nothing (tests). | keep | awaiting owner | 2026-12-23 | 6e3c3159cb73 |
 
 The group 1053 changes to existing files are recorded in their rows.
 
