@@ -1,21 +1,24 @@
 import "server-only";
 import { readFoundationServerSession } from "./server-session";
 import { readFrontendEnforcement } from "./enforcement";
-import { readFrontendPrivacyQueue } from "./privacy-requests";
-import { readFrontendAppeals } from "./member-appeals";
-import { readRestoredStaffRoles } from "./staff-role-review";
-import { readStaffOperationsHealth } from "./operations-health";
 import { readMyFrontendStaffClaims } from "./staff-claims-server";
 import { readNativeAreaActivity } from "./area-activity-server";
 import { FoundationStaffCommandError } from "./staff-command";
 import { FoundationStaffReadError } from "./staff-read";
+import { readStaffTasks } from "./staff-tasks";
+import {
+  readOpenAppeals,
+  readOperationsHealth,
+  readPrivacyQueue,
+  readStaffRoles,
+} from "./staff-waiting-reads";
 import type { StaffDashboard } from "../services/staff-dashboard";
 
 /**
  * The staff home's summary cards, built from the same foundation reads the
  * pages behind them use. Every read is separate and runs in parallel; one that
  * fails leaves only its own figures out (they show as "Unavailable"), never as
- * zero. Only bounded, count-bearing reads are used (at most 50 rows each);
+ * zero. Only bounded, count-bearing reads are used;
  * the staff per role, escalations and expiring proposals are the staff home
  * read's own counts (20261130230100_staff_tools_and_closure_credit.sql).
  */
@@ -27,7 +30,14 @@ type Staff = {
 };
 type Summary = Pick<
   StaffDashboard,
-  "shift" | "decisions" | "restrictions" | "dsar" | "platform" | "retention" | "needs_reverify"
+  | "shift"
+  | "decisions"
+  | "restrictions"
+  | "dsar"
+  | "platform"
+  | "retention"
+  | "tasks"
+  | "needs_reverify"
 >;
 
 /** A read refused because the staff member's authenticator code is too old. */
@@ -45,27 +55,31 @@ function value<T>(result: PromiseSettledResult<T>): T | null {
 }
 
 export async function readStaffHomeSummary(actorId: string, current: Staff): Promise<Summary> {
-  const { api, user } = await readFoundationServerSession();
+  const { api, user, account } = await readFoundationServerSession();
   if (user.id !== actorId) throw new Error("Staff overview account changed");
   const isAdmin = current.role === "admin";
   const isModerator = current.role === "moderator";
   const idle = Promise.resolve(null);
 
-  const [claims, today, enforcement, privacy, appeals, roles, health] = await Promise.allSettled([
-    readMyFrontendStaffClaims(actorId),
-    readNativeAreaActivity(undefined, 1),
-    isModerator ? idle : readFrontendEnforcement(api, actorId),
-    isModerator ? idle : readFrontendPrivacyQueue(api, actorId, "open", 1),
-    isModerator ? idle : readFrontendAppeals(api, actorId),
-    isModerator ? idle : readRestoredStaffRoles(api, actorId, 1),
-    isAdmin ? readStaffOperationsHealth(api) : idle,
-  ]);
+  const [claims, today, enforcement, privacy, appeals, roles, health, tasks] =
+    await Promise.allSettled([
+      readMyFrontendStaffClaims(actorId),
+      readNativeAreaActivity(undefined, 1),
+      isModerator ? idle : readFrontendEnforcement(api, actorId),
+      isModerator ? idle : readPrivacyQueue(actorId),
+      isModerator ? idle : readOpenAppeals(actorId),
+      isModerator ? idle : readStaffRoles(actorId),
+      isAdmin ? readOperationsHealth() : idle,
+      // By capability, not role: a figure the viewer may not see is never asked for.
+      readStaffTasks(api, actorId, account.staff?.assigned_capabilities ?? []),
+    ]);
 
   const reverify = [claims, today, enforcement, privacy, appeals, roles, health].some(
     needsReverify
   );
   const claimsRead = value(claims);
   const todayRead = value(today);
+  const tasksRead = value(tasks);
   const summary: Summary = {
     ...(reverify ? { needs_reverify: true } : {}),
     shift:
@@ -83,6 +97,7 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
             actions_today: Object.values(todayRead.today).reduce((a, b) => a + b, 0),
           }
         : null,
+    ...(tasksRead ? { tasks: tasksRead } : {}),
   };
   if (isModerator) return summary;
 
@@ -130,6 +145,8 @@ export async function readStaffHomeSummary(actorId: string, current: Staff): Pro
             .length,
           jobs_dead: healthRead.jobs.filter((j) => j.late).length,
           jobs_waiting: healthRead.emails.waiting,
+          emails_stuck: healthRead.emails.stuck,
+          notices_stuck: healthRead.notices.stuck,
           expiry_last_run:
             healthRead.jobs.find((j) => j.job === "post_lifecycle")?.last_run_at ?? null,
           staff: {

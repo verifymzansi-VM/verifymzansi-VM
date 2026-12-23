@@ -13,8 +13,7 @@ import { DeletionCard } from "./deletion-card";
 import { createLogger } from "@/lib/utils/logger";
 import type { DsarStatus } from "@/types/enums";
 import { redirect } from "next/navigation";
-import { readFoundationServerSession } from "@/lib/foundation/server-session";
-import { readFrontendPrivacyQueue } from "@/lib/foundation/privacy-requests";
+import { readPrivacyQueue } from "@/lib/foundation/staff-waiting-reads";
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
@@ -54,8 +53,7 @@ function daysUntil(iso: string, now: number): number {
 }
 
 async function readNativePrivacyQueue(userId: string, view: DsarView, page: number) {
-  const { api } = await readFoundationServerSession();
-  const data = await readFrontendPrivacyQueue(api, userId, view, page);
+  const data = await readPrivacyQueue(userId, view, page);
   const assigneeNames = new Map(
     data.items.flatMap((item) =>
       item.assigned_to ? [[item.assigned_to, item.assignee_name || "a staff member"] as const] : []

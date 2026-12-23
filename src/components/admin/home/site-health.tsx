@@ -1,6 +1,7 @@
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import { readFoundationStaffCosts } from "@/lib/foundation/staff-costs";
-import { readStaffOperationsHealth } from "@/lib/foundation/operations-health";
+import type { OperationsHealth } from "@/lib/foundation/operations-health";
+import { readOperationsHealth } from "@/lib/foundation/staff-waiting-reads";
 import { readCloudflareTraffic, type CloudflareTraffic } from "@/lib/monitoring/cloudflare";
 import { formatCount, SectionHeading } from "./home-cards";
 
@@ -17,7 +18,7 @@ import { formatCount, SectionHeading } from "./home-cards";
 
 type Costs = Awaited<ReturnType<typeof readFoundationStaffCosts>>;
 type CostLine = Costs["lines"][number];
-type Emails = Awaited<ReturnType<typeof readStaffOperationsHealth>>["emails"];
+type Emails = OperationsHealth["emails"];
 
 const NOT_CONNECTED = "Not connected";
 const COULD_NOT_LOAD = "Could not load";
@@ -181,7 +182,8 @@ export async function SiteHealth() {
   const [traffic, costs, health] = await Promise.allSettled([
     readCloudflareTraffic(),
     readFoundationStaffCosts(api),
-    readStaffOperationsHealth(api),
+    // The same read as the figures above it on the home.
+    readOperationsHealth(),
   ]);
   const costRead = costs.status === "fulfilled" ? costs.value : null;
   return (

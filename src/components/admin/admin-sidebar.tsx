@@ -103,18 +103,27 @@ function NavList({
               const isActive = item.href === activeHref;
               const count = item.badge ? counts[item.badge] : undefined;
               const showCount = typeof count === "number" && count > 0;
+              // Unknown is not empty: a count that could not be read says so.
+              const unknown = count === null;
+              const status = showCount
+                ? `, ${count} ${item.badge === "dsar_overdue" ? "overdue" : "waiting"}`
+                : unknown
+                  ? ", count unavailable"
+                  : "";
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     onClick={onNavigate}
                     aria-current={isActive ? "page" : undefined}
-                    aria-label={
-                      collapsed || showCount
-                        ? `${item.label}${showCount ? `, ${count} waiting` : ""}`
-                        : undefined
+                    aria-label={collapsed || status ? `${item.label}${status}` : undefined}
+                    title={
+                      collapsed
+                        ? `${item.label}${unknown ? status : ""}`
+                        : unknown
+                          ? "Count unavailable"
+                          : undefined
                     }
-                    title={collapsed ? item.label : undefined}
                     className={cn(
                       "relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -137,6 +146,20 @@ function NavList({
                           aria-hidden="true"
                         >
                           {count > 99 ? "99+" : count}
+                        </span>
+                      ))}
+                    {unknown &&
+                      (collapsed ? (
+                        <span
+                          className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full border border-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <span
+                          className="min-w-[20px] text-center text-xs text-muted-foreground"
+                          aria-hidden="true"
+                        >
+                          –
                         </span>
                       ))}
                   </Link>
@@ -182,6 +205,11 @@ export function AdminSidebar({ sections, counts }: AdminNavProps) {
 export function AdminMobileNav({ sections, counts }: AdminNavProps) {
   const [open, setOpen] = useOpenUntilNavigation();
   const total = Object.values(counts).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+  const label = [
+    "Open admin menu",
+    ...(total > 0 ? [`${total} ${total === 1 ? "item" : "items"} waiting`] : []),
+    ...(Object.values(counts).includes(null) ? ["some counts unavailable"] : []),
+  ].join(", ");
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -190,7 +218,7 @@ export function AdminMobileNav({ sections, counts }: AdminNavProps) {
           variant="ghost"
           size="icon"
           className="relative h-11 w-11 md:hidden"
-          aria-label={total > 0 ? `Open admin menu, ${total} items waiting` : "Open admin menu"}
+          aria-label={label}
         >
           <Menu className="h-5 w-5" />
           {total > 0 && (

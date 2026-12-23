@@ -2,8 +2,14 @@ import { cache } from "react";
 import { createLogger } from "@/lib/utils/logger";
 import type { NavBadge } from "@/lib/admin/nav";
 import type { StaffRole } from "@/types/enums";
+import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import { readFoundationStaffDashboard } from "@/lib/foundation/staff-dashboard";
 import { readStaffHomeSummary } from "@/lib/foundation/staff-home-summary";
+import {
+  readOpenAppeals,
+  readPrivacyQueue,
+  readStaffRoles,
+} from "@/lib/foundation/staff-waiting-reads";
 
 /**
  * The staff home and sidebar counts, read from the foundation staff
@@ -16,6 +22,21 @@ const log = createLogger("StaffDashboard");
 
 type Count = number;
 type Timestamp = string | null;
+
+/** Work with no queue of its own, counted on the home (foundation/staff-tasks.ts). */
+export type StaffTask =
+  | "payments_not_delivered"
+  | "refunds_to_approve"
+  | "refunds_failed"
+  | "payment_problems"
+  | "transfers_to_confirm"
+  | "transfers_expired"
+  | "package_invoices"
+  | "package_problems"
+  | "registrations"
+  | "partners_to_activate"
+  | "partner_payouts"
+  | "social_take_down";
 
 export interface StaffDashboard {
   role: StaffRole;
@@ -77,13 +98,19 @@ export interface StaffDashboard {
     incidents_critical: Count;
     jobs_dead: Count;
     jobs_waiting: Count;
+    /** Emails, and privacy request notices, that keep failing to send. */
+    emails_stuck?: Count;
+    notices_stuck?: Count;
     expiry_last_run: Timestamp;
     staff: Record<StaffRole, Count>;
   } | null;
   retention?: { evidence_overdue: Count; deletions_stuck: Count; legal_holds: Count } | null;
+  /** Only the viewer's own kinds of work; null is one that could not be read. */
+  tasks?: Partial<Record<StaffTask, Count | null>> | null;
 }
 
-export type StaffNavCounts = Partial<Record<NavBadge, number>>;
+/** A missing badge is not for the viewer; a null one could not be read. */
+export type StaffNavCounts = Partial<Record<NavBadge, number | null>>;
 
 /** The viewer's role home, or null if it could not be read at all. Deduplicated per request. */
 export const getStaffDashboard = cache(async (actorId: string): Promise<StaffDashboard | null> => {
@@ -107,20 +134,45 @@ export const getStaffDashboard = cache(async (actorId: string): Promise<StaffDas
   }
 });
 
-/** Sidebar badge counts; an empty object (no badges) if they cannot be read. */
-export const getStaffNavCounts = cache(async (actorId: string): Promise<StaffNavCounts> => {
+/** A badge whose read failed is unknown. That includes a read that wants a newer
+ * authenticator code: a badge never sends anyone to confirm it, the page does. */
+async function badge<T>(read: Promise<T>, count: (value: T) => number): Promise<number | null> {
   try {
-    const current = await readFoundationStaffDashboard(actorId);
-    return {
-      reports: current.counts.reports,
-      kyc: current.counts.kyc,
-      content: current.counts.content,
-      business_kyc: current.counts.business_kyc,
-      ...(current.support ? { support: current.support.new } : {}),
-      ...(current.role === "moderator" ? {} : { decisions: current.counts.decisions }),
-    };
+    return count(await read);
   } catch {
-    log.warn("Staff navigation counts unavailable");
-    return {};
+    log.warn("Staff navigation count unavailable");
+    return null;
   }
+}
+
+/**
+ * Sidebar badge counts for the viewer's own capabilities. Every admin page
+ * waits for these, so the reads run together and are shared with the pages.
+ */
+export const getStaffNavCounts = cache(async (actorId: string): Promise<StaffNavCounts> => {
+  const capabilities = await readFoundationServerSession().then(
+    (session) => session.account.staff?.assigned_capabilities ?? [],
+    () => []
+  );
+  const may = (capability: string) => capabilities.includes(capability);
+  const [overview, appeals, overdue, roleChanges] = await Promise.all([
+    readFoundationStaffDashboard(actorId).catch(() => {
+      log.warn("Staff navigation counts unavailable");
+      return null;
+    }),
+    may("appeal:decide") ? badge(readOpenAppeals(actorId), (list) => list.total) : undefined,
+    may("dsar:manage") ? badge(readPrivacyQueue(actorId), (list) => list.overdue) : undefined,
+    may("role:review") ? badge(readStaffRoles(actorId), (list) => list.pending.length) : undefined,
+  ]);
+  return {
+    reports: overview?.counts.reports ?? null,
+    kyc: overview?.counts.kyc ?? null,
+    content: overview?.counts.content ?? null,
+    business_kyc: overview?.counts.business_kyc ?? null,
+    support: overview?.support?.new ?? null,
+    ...(may("decision:approve") ? { decisions: overview?.counts.decisions ?? null } : {}),
+    ...(appeals === undefined ? {} : { appeals }),
+    ...(overdue === undefined ? {} : { dsar_overdue: overdue }),
+    ...(roleChanges === undefined ? {} : { role_changes: roleChanges }),
+  };
 });
