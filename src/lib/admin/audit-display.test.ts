@@ -25,6 +25,10 @@ describe("audit display", () => {
     expect(auditTargetTypeLabel("post")).toBe("Post");
     expect(auditTargetTypeLabel("support_ticket")).toBe("Support message");
     expect(auditTargetTypeLabel("cost_alarm")).toBe("Usage alert");
+    expect(auditTargetTypeLabel("setting")).toBe("Setting");
+    expect(auditTargetTypeLabel("member_invitation")).toBe("Member invitation");
+    expect(auditTargetTypeLabel("phone_number")).toBe("Phone number");
+    expect(auditTargetTypeLabel("organisation_registration")).toBe("Institution registration");
     expect(auditTargetTypeLabel("something_new")).toBe("Something new");
     expect(auditTargetName(row("a"))).toBe("Verification case 1a2b3c4d");
     expect(auditTargetName(row("b", { target_type: "post", target_label: "Nike sneakers" }))).toBe(

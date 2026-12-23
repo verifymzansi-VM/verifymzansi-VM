@@ -27,7 +27,6 @@ import {
   runTwoAdminUpdateCheck,
 } from "./lib/foundation-staff-payment-world.mjs";
 import { auditActionLabel } from "../src/lib/admin/action-labels.ts";
-import { auditTargetTypeLabel } from "../src/lib/admin/audit-display.ts";
 
 const UPDATE = "20261223171000_complete_staff_audit_log.sql";
 const LABEL = "complete staff audit log";
@@ -1238,15 +1237,12 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
     );
     assert.deepEqual(Object.keys(adminItems[0]).sort(), Object.keys(before[0]).sort());
   });
-  await check("every action and target has plain words", () => {
-    for (const item of adminItems) {
-      for (const words of [auditActionLabel(item.action), auditTargetTypeLabel(item.target_type)])
-        assert.match(words, /^[A-Z][A-Za-z ,'-]+$/);
-    }
-    for (const { action, type } of expected.values()) {
+  await check("every action has plain words", () => {
+    // Target names: src/lib/admin/audit-display.test.ts.
+    for (const item of adminItems)
+      assert.match(auditActionLabel(item.action), /^[A-Z][A-Za-z ,'-]+$/);
+    for (const { action } of expected.values())
       assert.notEqual(auditActionLabel(action).toLowerCase(), action);
-      assert.doesNotMatch(auditTargetTypeLabel(type), /_/);
-    }
   });
 
   await check("the commands' own records are listed", () => {
