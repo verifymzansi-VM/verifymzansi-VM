@@ -11124,9 +11124,26 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   internal.search_posts md5 189e27da5609c606b7b6c0eb9d968cbe and grants
   unchanged; production fingerprint after it (fingerprint.sql, read-only)
   matched the full replay (except the known schema grant difference)
-- `20261223093000_last_admin_rule_and_invoice_lookups.sql`: pending
-- `20261223171000_complete_staff_audit_log.sql`: pending
-- `20261223173500_evidence_content_lookup_index.sql`: pending
-- `20261223192600_audit_log_admin_page_entries.sql`: pending
+- `20261223093000_last_admin_rule_and_invoice_lookups.sql`: applied 2026-12-23
+  16:54 UTC; apply-first, owner-approved, before PR #606 merged (16:55 UTC);
+  whole file run in one transaction through the Supabase connector
+  (execute_sql); production fingerprint read at 22:35 UTC (fingerprint.sql,
+  read-only) matched the full replay through
+  `20261223192600_audit_log_admin_page_entries.sql` (except the known schema
+  grant difference)
+- `20261223171000_complete_staff_audit_log.sql`: applied 2026-12-23 19:58 UTC;
+  website-first, owner-approved, after PR #609 merged (19:22 UTC); whole file
+  run in one transaction through the Supabase connector (execute_sql); included
+  in the same fingerprint match
+- `20261223173500_evidence_content_lookup_index.sql`: applied 2026-12-23 20:32
+  UTC; apply-first, owner-approved, before PR #608 merged (20:33 UTC); whole
+  file run in one transaction through the Supabase connector (execute_sql),
+  repeated within the minute by parallel sessions, which changes nothing;
+  read-only preflight before: `not applied`, table size 48 kB; index valid
+  afterwards; included in the same fingerprint match
+- `20261223192600_audit_log_admin_page_entries.sql`: applied 2026-12-23 21:28
+  UTC; owner-approved, after `20261223171000_complete_staff_audit_log.sql` and
+  before PR #612 merged (21:29 UTC); whole file run in one transaction through
+  the Supabase connector (execute_sql); included in the same fingerprint match
 
 <!-- applied-register:end -->
