@@ -143,7 +143,7 @@ function OfferCard({
         ) : null}
         <span
           data-testid="retail-offer-price"
-          className="font-display text-[2.6rem] font-extrabold leading-none tracking-tight text-foreground"
+          className="font-display text-[2.6rem] font-extrabold tracking-tight text-foreground"
         >
           {price}
         </span>
