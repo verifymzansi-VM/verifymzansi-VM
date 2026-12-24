@@ -754,6 +754,7 @@ export type FoundationRuntimeAuthenticatedDatabase = {
       delete_my_post_template: { Args: { p_template: string }; Returns: Json };
       list_identity_disclosures: { Args: Record<never, never>; Returns: Json };
       get_staff_operations_health: { Args: Record<never, never>; Returns: Json };
+      get_staff_growth_overview: { Args: Record<never, never>; Returns: Json };
       get_staff_sales_summary: { Args: Record<never, never>; Returns: Json };
       get_vat_registration: { Args: Record<never, never>; Returns: Json };
       get_identity_check_availability: { Args: Record<never, never>; Returns: Json };
