@@ -11673,12 +11673,12 @@
     {
       "id": "LIM-RL-webhook-ozow",
       "title": "Shared rate limit for \"webhook:ozow\"",
-      "value": "100 per minute",
+      "value": "600 per minute",
       "category": "rate",
       "action": "webhook:ozow",
       "tiers": [
         {
-          "limit": 100,
+          "limit": 600,
           "ttl": 60
         }
       ],
@@ -11686,7 +11686,7 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"webhook:ozow\": [{ limit: 100, ttl: 60 }], // webhooks can be bursty"
+          "contains": "\"webhook:ozow\": [{ limit: 600, ttl: 60 }],"
         }
       ],
       "tests": [
@@ -16865,12 +16865,12 @@
     {
       "id": "LIM-RL-webhook-ozow-refunds",
       "title": "Shared rate limit for \"webhook:ozow-refunds\"",
-      "value": "100 per minute",
+      "value": "600 per minute",
       "category": "rate",
       "action": "webhook:ozow-refunds",
       "tiers": [
         {
-          "limit": 100,
+          "limit": 600,
           "ttl": 60
         }
       ],
@@ -16878,7 +16878,7 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"webhook:ozow-refunds\": [{ limit: 100, ttl: 60 }],"
+          "contains": "\"webhook:ozow-refunds\": [{ limit: 600, ttl: 60 }],"
         }
       ],
       "tests": [

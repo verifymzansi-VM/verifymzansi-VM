@@ -381,8 +381,9 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 25, ttl: 60 },
     { limit: 100, ttl: 3600 },
   ],
-  "webhook:ozow": [{ limit: 100, ttl: 60 }], // webhooks can be bursty
-  "webhook:ozow-refunds": [{ limit: 100, ttl: 60 }],
+  // Payment notices: a refused one waits for the provider to send it again.
+  "webhook:ozow": [{ limit: 600, ttl: 60 }],
+  "webhook:ozow-refunds": [{ limit: 600, ttl: 60 }],
   "webhook:didit": [{ limit: 100, ttl: 60 }],
 
   // ── Media ────────────────────────────────────────────
